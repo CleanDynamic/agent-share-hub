@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildStepsFixture } from "@/dev/fixtures/buildSteps";
 
-import { BeforeYouSend } from "./BeforeYouSend";
+import { BeforeYouSend, hasBeforeYouSend } from "./BeforeYouSend";
 
 const steps = buildStepsFixture("list").steps;
 const step4 = steps.find((entry) => entry.step.number === "4");
@@ -33,6 +33,22 @@ describe("BeforeYouSend", () => {
     const step1 = steps.find((entry) => entry.step.number === "1");
     if (!step1) throw new Error("the list sample has a step 1");
     const { container } = render(<BeforeYouSend entry={step1} toolOf={() => null} onSelect={() => undefined} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("LC-05 (Decision 8): in a step's window the steps to paste are Inputs' chips, so only what Inputs does not say stays: a file's Download", () => {
+    expect(hasBeforeYouSend(step4, true)).toBe(step4.attach.length > 0);
+    render(<BeforeYouSend entry={step4} toolOf={() => "Claude"} onSelect={() => undefined} bare inWindow />);
+    expect(screen.queryByText("Paste what step 2 gave you")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getAllByTestId("before-row")).toHaveLength(step4.attach.length);
+    expect(screen.getByRole("link", { name: "Download CLAUDE.md" })).toBeTruthy();
+  });
+
+  it("LC-05: a window whose step only has steps to paste draws no list at all, so no empty row is left", () => {
+    const pasteOnly = { ...step4, attach: [] };
+    expect(hasBeforeYouSend(pasteOnly, true)).toBe(false);
+    const { container } = render(<BeforeYouSend entry={pasteOnly} toolOf={() => null} onSelect={() => undefined} bare inWindow />);
     expect(container.innerHTML).toBe("");
   });
 });

@@ -27,7 +27,11 @@ const tabsOf = (root: ParentNode, id: string, edge: "top" | "bottom") =>
   [...root.querySelectorAll(`[data-edge-step="${id}"] [data-edge-tabs="${edge}"] [data-edge-tab]`)].map((tab) => ({ key: tab.getAttribute("data-edge-tab"), name: tab.querySelector("span")?.textContent, colour: (tab as HTMLElement).style.color }));
 
 const rowsOf = (section: string) =>
-  [...screen.getByTestId(section).querySelectorAll('[data-testid="edge-row"]')].map((row) => ({ key: row.getAttribute("data-edge-row"), name: row.querySelector("[data-tag]")?.textContent, colour: (row.querySelector("[data-tag]") as HTMLElement).style.color, text: row.textContent ?? "" }));
+  [...screen.getByTestId(section).querySelectorAll('[data-testid="edge-row"]')].map((row) => {
+    /* LC-05: a reader's input from an earlier step is a chip (`OutputChip`), the same tag at the tag's size; a row's is a `RowTab`. */
+    const tag = (row.querySelector("[data-tag]") ?? row.querySelector("[data-output-chip]")) as HTMLElement;
+    return { key: row.getAttribute("data-edge-row"), name: tag.textContent, colour: tag.style.color, text: row.textContent ?? "" };
+  });
 
 function openWindow(step: Step, steps: readonly Step[], names: Record<string, string>) {
   const common = { steps, names, onClose: vi.fn(), onGo: vi.fn() };

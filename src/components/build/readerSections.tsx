@@ -21,6 +21,7 @@ import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
+import { NOTHING_SAID, repeats, useSaidAbove, type SaidAbove } from "@/lib/build/saidAbove";
 import { Block, BlockHead } from "@/pages/site/compose/modalRecipes";
 
 export const READER_SECTION_COPY = {
@@ -63,9 +64,17 @@ export function boxTitleOf(step: Pick<Step, "boxTitles">, ...fields: string[]): 
   return step.boxTitles?.find((box) => fields.includes(box.field))?.title ?? "";
 }
 
-function appliedRows(context: PromptContext): ReaderRow[] {
+/** LC-05 (R1): "Sent from · A harness · Claude Code" says nothing new when the window's place line and the section's heading
+    already name that harness. Another harness, an app, or a harness with no name keeps its row (R2). */
+export function sentFromRepeats(context: PromptContext, said: SaidAbove): boolean {
+  const name = context.fromName?.trim();
+  if (context.from !== "harness" || !name) return false;
+  return repeats(said, { kind: "sentFrom", harness: toolName(name) ?? name });
+}
+
+function appliedRows(context: PromptContext, said: SaidAbove): ReaderRow[] {
   const rows: ReaderRow[] = [];
-  if (context.from) {
+  if (context.from && !sentFromRepeats(context, said)) {
     const name = context.fromName?.trim();
     rows.push({ key: "from", label: READER_SECTION_COPY.sentFrom, value: [SENT_FROM_LABEL[context.from], name].filter(Boolean).join(" · ") });
   }
@@ -83,7 +92,7 @@ export function appliedHeading(harness: string | null | undefined): string {
 }
 
 /** The sections a prompt's window reads, in order, each only when it holds something. */
-export function readerSectionsOf(step: Step, tool: string | null, model: string | null, effort?: Effort | null): ReaderSection[] {
+export function readerSectionsOf(step: Step, tool: string | null, model: string | null, effort?: Effort | null, said: SaidAbove = NOTHING_SAID): ReaderSection[] {
   const sections: ReaderSection[] = [];
   const settings = step.settings;
   const settingsRows: ReaderRow[] = [];
@@ -97,7 +106,7 @@ export function readerSectionsOf(step: Step, tool: string | null, model: string 
   }
   if (settingsRows.length > 0) sections.push({ key: "settings", heading: READER_SECTION_COPY.modelSettings, rows: settingsRows });
 
-  const applied = step.context ? appliedRows(step.context) : [];
+  const applied = step.context ? appliedRows(step.context, said) : [];
   if (applied.length > 0) sections.push({ key: "applied", heading: appliedHeading(tool), rows: applied });
 
   const variables = variablesFor(step.text, step.variables ?? []);
@@ -144,9 +153,10 @@ function Row({ row, children }: { row: ReaderRow; children?: ReactNode }) {
   );
 }
 
-/** The Model settings, What the app added and Variables sections of a reader's prompt window. */
+/** The Model settings, What Claude Code added and Variables sections of a reader's prompt window. */
 export function PromptReaderSections({ step, tool, model, effort, phone, context }: { step: Step; tool: string | null; model: string | null; /** SW-01 P3: the effort it ran on, from `effectiveSettings`. */ effort?: Effort | null; phone: boolean; /** The phone notepad's lead: "Prompt · Build the homepage". */ context?: string }) {
-  const sections = readerSectionsOf(step, tool, model, effort);
+  const said = useSaidAbove();
+  const sections = readerSectionsOf(step, tool, model, effort, said);
   const [open, setOpen] = useState<ReaderRow | null>(null);
   const expands = useRef<Record<string, HTMLButtonElement | null>>({});
   if (sections.length === 0) return null;

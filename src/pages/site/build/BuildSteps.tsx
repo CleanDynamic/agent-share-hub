@@ -1084,7 +1084,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         outputs={windowOutputs}
         renderBefore={(step) => {
           const entry = flat.get(step.id);
-          return entry && hasBeforeYouSend(entry) ? <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={setOpen} /> : null;
+          return entry && hasBeforeYouSend(entry, true) ? <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={setOpen} bare inWindow /> : null;
         }}
         onClose={() => {
           setOpen(null);

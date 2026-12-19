@@ -12,7 +12,7 @@
 
    PURE. The page says which part is open (`open`, a link's `to`) and what going to another part does. */
 
-import { SaidAboveProvider } from "@/lib/build/saidAbove";
+import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -32,7 +32,7 @@ import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf } from "./partFields";
-import { CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
+import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit, useWindowComments, type StepWindowKit } from "./stepWindowKit";
 import { countsLine } from "@/lib/social";
 import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
@@ -50,6 +50,7 @@ import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { stepEdgesOf } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
 import { parseRefTo, refTo } from "@/lib/build/thread";
+import { toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
 import { sessionReaderSections, type SessionReaderSection } from "@/lib/build/sessionReader";
 import { ring } from "@/lib/theme/controls";
@@ -61,7 +62,7 @@ import { text, tnum } from "@/pages/site/compose/refinedStyles";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { BUTTON_PAD_SMALL_TEXT, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, SECTION_TITLE, TITLE, WindowFooter, WindowHeader, scrimAt, stepSheetStyle, windowColumn, windowPlacement, type WindowNav } from "@/pages/site/compose/modalRecipes";
-import { placeDate, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf } from "@/lib/build/windowPlace";
+import { placeDate, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 import { DONE, COPY_TEXT_FAILED, COPY_CODE_FAILED } from "@/lib/copy/copy";
 
 export const PART_WINDOW_COPY = {
@@ -279,6 +280,8 @@ function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionG
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
 function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
+  /* LC-05 (R1): the place line under the title already names the harness, so a prompt's facts do not say it again. */
+  const said = useSaidAbove();
   const names = props.names ?? {};
   const kind = refKindOf(step);
   switch (step.kind) {
@@ -390,7 +393,7 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
       // A prompt sent with another step: its own words.
       return (
         <>
-          <Facts facts={[step.tool, step.model ? modelLabel(step.model) || step.model : null].filter((fact): fact is string => Boolean(fact))} />
+          <Facts facts={[step.tool && !repeats(said, { kind: "sentFrom", harness: toolName(step.tool) ?? step.tool }) ? step.tool : null, step.model ? modelLabel(step.model) || step.model : null].filter((fact): fact is string => Boolean(fact))} />
           <TextWell label={`${kind} text`}>{step.text}</TextWell>
         </>
       );
@@ -846,7 +849,7 @@ function PartWindowBody(props: PartWindowProps) {
             </WindowHeader>
             <div data-testid="part-body" style={partBody(phone)}>
               {/* WD-04: Inputs first, as the tile's top tabs read; Outputs after the content, as its bottom tabs read. */}
-              {edges && edges.inputs.length > 0 ? <InputsSection stepId={(step as Step).id} rows={edges.inputs} phone={phone} onOpen={openPiece} /> : null}
+              {edges && edges.inputs.length > 0 ? <InputsSection stepId={(step as Step).id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> : null}
               {step?.runsWhen ? (
                 <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} />
               ) : null}
@@ -890,8 +893,17 @@ function PartWindowBody(props: PartWindowProps) {
                       {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
                     </RecipeButton>
                   ) : null}
-                  {readerKit && result ? <WindowCommentCount kit={readerKit} ids={[result.id]} testId="result-comment-count" /> : null}
-                  {readerKit && step ? <WindowCommentCount kit={readerKit} ids={[step.id]} /> : null}
+                  {/* LC-05 (R1): the conversation heading in the body counts a step's or a result's comments, so the footer does not. */}
+                  {readerKit && result ? (
+                    <CommentsHeaded kit={readerKit} ids={[result.id]} on>
+                      <WindowCommentCount kit={readerKit} ids={[result.id]} testId="result-comment-count" />
+                    </CommentsHeaded>
+                  ) : null}
+                  {readerKit && step ? (
+                    <CommentsHeaded kit={readerKit} ids={[step.id]} on>
+                      <WindowCommentCount kit={readerKit} ids={[step.id]} />
+                    </CommentsHeaded>
+                  ) : null}
                   {readerKit && group ? <WindowCommentCount kit={readerKit} ids={sessionIds} sessionKey={groupKey(group)} /> : null}
                 </>
               }
@@ -912,7 +924,7 @@ export function PartWindow(props: PartWindowProps) {
   const target = parseRefTo(props.open);
   const step = target?.kind === "node" ? (allParts(props.steps).find((candidate) => candidate.id === target.id) ?? props.built?.find((piece) => piece.step.id === target.id)?.step) : undefined;
   return (
-    <SaidAboveProvider said={step ? saidByStep(step) : {}}>
+    <SaidAboveProvider said={step ? { ...saidByStep(step), ...windowPlaceSaidOf(step, props.groups) } : {}}>
       <PartWindowBody {...props} />
     </SaidAboveProvider>
   );

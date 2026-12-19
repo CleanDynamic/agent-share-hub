@@ -16,6 +16,8 @@ import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { SECTION_TITLE, TextLink } from "@/pages/site/compose/modalRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
 
+import { OutputChip } from "@/pages/site/build/EdgeTabs";
+
 import { linkTab } from "./edgeLink";
 
 const TAB_HIGH = 20;
@@ -114,16 +116,70 @@ export interface InputsProps {
   add?: ReactNode;
   /** LC-03 (Decision 8): a reader's section is headed "Paste before you send it". */
   label?: string;
+  /** LC-05 (Decision 8): a reader's rows for what earlier steps made are chips in each output's colour on one wrapping line (8px gaps), not rows. */
+  chips?: boolean;
+}
+
+/** LC-05: a reader's Inputs as chips: each the tag of its tile's edge at the tag's size, in its output's colour, opening the piece. */
+function InputChips({ stepId, rows, onOpen }: { stepId: string; rows: readonly EdgeRow[]; onOpen?: (id: string) => void }) {
+  const theme = useResolvedTheme();
+  return (
+    <div data-testid="edge-input-chips" style={{ display: "flex", flexWrap: "wrap", gap: 8, minWidth: 0 }}>
+      {rows.map((row) => (
+        <InputChip key={row.key} stepId={stepId} row={row} ink={fileInk(row.order, theme)} onOpen={onOpen} />
+      ))}
+    </div>
+  );
+}
+
+function InputChip({ stepId, row, ink, onOpen }: { stepId: string; row: EdgeRow; ink: string; onOpen?: (id: string) => void }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  const full = [row.name, row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : null].filter(Boolean).join(", ");
+  const link = { onMouseEnter: () => linkTab(stepId, row.key, true), onMouseLeave: () => linkTab(stepId, row.key, false), onFocus: () => linkTab(stepId, row.key, true), onBlur: () => linkTab(stepId, row.key, false) };
+  return (
+    <button
+      type="button"
+      data-edge-row={row.key}
+      data-edge-of={stepId}
+      data-testid="edge-row"
+      data-hit=""
+      title={full}
+      aria-label={full}
+      disabled={!onOpen}
+      onClick={() => onOpen?.(row.open)}
+      {...handlers}
+      {...link}
+      style={{ background: "none", border: 0, padding: 0, borderRadius: r.control, cursor: onOpen ? "pointer" : "default", maxWidth: "100%", ...ring(state.focusVisible) }}
+    >
+      <OutputChip name={row.name} ink={ink} id={row.key} />
+    </button>
+  );
+}
+
+/** LC-05 (Decision 7): "Used in" and a chip for each later step that takes the output in, in the output's colour. */
+export function UsedInChips({ names, ink }: { names: readonly string[]; ink: string }) {
+  if (names.length === 0) return null;
+  return (
+    <span data-testid="used-in" style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <span style={text(textStep.meta, 400, t.label)}>{EDGES_COPY.usedInLabel}</span>
+      {names.map((name) => (
+        <OutputChip key={name} name={name} ink={ink} />
+      ))}
+    </span>
+  );
 }
 
 /** "Inputs · 3", one row per top tab, in the tab's order. Left out when there are none and nothing can be added. */
-export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, label }: InputsProps) {
+export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, label, chips }: InputsProps) {
   const id = useId();
   if (rows.length === 0 && !add) return null;
   return (
     <section data-testid="edge-inputs" aria-labelledby={id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <Head id={id} label={label ?? EDGES_COPY.inputs} count={rows.length} action={add} />
-      {rows.map((row) => (
+      {/* LC-05: what an earlier step made is a chip. A tile sent with the prompt is attached, not passed on (LC-02), so its row stays
+          and says what it is ("1.2 · Dataset · sent with the prompt"). */}
+      {chips && rows.some((row) => !row.sent) ? <InputChips stepId={stepId} rows={rows.filter((row) => !row.sent)} onOpen={onOpen} /> : null}
+      {(chips ? rows.filter((row) => row.sent) : rows).map((row) => (
         <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={row.sent ? [row.place, row.how ?? EDGES_COPY.sentWith].join(" · ") : row.place} />
       ))}
     </section>
