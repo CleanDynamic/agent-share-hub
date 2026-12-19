@@ -237,13 +237,14 @@ function CardBody(props: SandboxCardProps & { guard: CloseGuard }) {
   const candidate = useMemo(() => (data ? applyDraft(stored, data.derived, draft) : null), [data, stored, draft]);
   const questions = useMemo(() => (data ? data.questions.filter((question) => !draft.dismissed.includes(question.id)) : []), [data, draft.dismissed]);
 
-  /* Suggestions read the title, the summary and the prompts as the maker is typing them. */
-  const texts = useMemo(() => [title, summary, ...(data?.texts ?? [])], [title, summary, data?.texts]);
+  /* Suggestions read the title, the summary and the prompts as the maker is typing them. CL-03: a single word in the
+     prompts needs the title, the summary or a second prompt to agree, so the prompts go apart. */
+  const texts = useMemo(() => [title, summary], [title, summary]);
   const suggestions = useMemo(() => {
     const out = {} as Record<SuggestFacet, ReturnType<typeof suggestFor>>;
     for (const facet of ["field", "task", "setting", "data", "stack"] as const) {
       const chosen = facet === "stack" ? [...draft.stack, ...(data?.derived.stack?.values ?? []).map((id) => ({ id }))] : draft[facet];
-      out[facet] = data ? suggestFor(facet, { texts, derived: data.derived, chosen }) : [];
+      out[facet] = data ? suggestFor(facet, { texts, prompts: data.texts, derived: data.derived, chosen }) : [];
     }
     return out;
   }, [data, texts, draft]);
