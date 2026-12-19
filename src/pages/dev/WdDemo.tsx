@@ -12,6 +12,8 @@
    - `dataset-old-reader`: tickets.csv as a build saved before WD-06 stored it: description, role, format, count, columns, a sample
      and a licence, none of the newer keys (WD-08 Part 3).
 
+   LC-07: `&lens=map` draws the composer's Map lens on the build (the map editor, `useDevMap`), writing nothing.
+
    `file-builder` is not a state, because main has no such window (`design/audits/wd/wd-00-before.md`, Part 0 step 3):
    `TileEditDialog` has no file case; a file is edited in Details. `result-reader` is the result's window, given the build's
    results as the build page gives them (WD-00 follow-up). Nothing is written anywhere. */
@@ -42,6 +44,7 @@ import { TileEditDialog } from "@/pages/site/compose/TileEditDialog";
 import ReaderMap from "@/pages/site/build/ReaderMap";
 
 import { ComposerList, stepsViewOf } from "./ConnectedGrouped";
+import { useDevMap } from "./DevMap";
 import type { DesignPageProps } from "./KitPages";
 
 const none = () => undefined;
@@ -165,7 +168,10 @@ export default function WdDemo(_props: DesignPageProps) {
   const phone = useIsPhone();
   const state = params.get("window");
   const { steps, groups, making, tree } = useMemo(() => wdBuild(), []);
+  const fixture = useMemo(() => ({ steps, groups, files: stepsViewOf(tree, making).map.files }), [steps, groups, tree, making]);
+  const map = useDevMap({ fixture, making });
   if (state) return <WdWindow state={state} />;
+  if (params.get("lens") === "map") return <div data-testid="wd-map" style={{ padding: phone ? 16 : 32 }}>{map.column}</div>;
   return (
     <div data-testid="wd-list" style={{ padding: phone ? 16 : 32 }}>
       <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId={null} tree={tree} names={WD_NAMES} />

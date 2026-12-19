@@ -159,6 +159,13 @@ export interface TileVariant {
   menu?: ReactNode;
   /** MS-10: the tile's indent level in its box. Indented, its title is one step smaller (on the same line height). */
   level?: number;
+  /**
+   * LC-07 (LC-03's Maps, R4): the tile is an output a later step takes in. Its title is in the output's colour and "Used in …" sits
+   * at the right of its kind line, so it never makes the tile taller. The map draws the 2px left edge (`StepTile`).
+   */
+  output?: { ink: string; usedIn: string; order: number };
+  /** LC-07: room kept at the right of the kind line for what the map draws over the tile's top right corner (a chevron). */
+  headRoom?: number;
 }
 export const TileVariantContext = createContext<TileVariant>({ variant: "list" });
 /** CS-02: the List is the build page's, read only. Set by `BuildList` from `reader`. */
@@ -1158,10 +1165,11 @@ function mentionedIn(step: Step, props: BuildListProps) {
 }
 
 /** LC-03: when this step's own result is taken in by a later step, its Response label is in the output's colour and says where it is used. */
-function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey): { ink?: string; usedIn?: string } {
+function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, headSaysIt = false): { ink?: string; usedIn?: string } {
   const use = outputUseOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? [], step.id);
   if (!use) return {};
-  return { ink: fileInk(use.order, theme), usedIn: use.line };
+  /* LC-07: on the map, "Used in" sits at the top right of the tile (`MapUsedIn`), so the Response line says it no second time (R1). */
+  return headSaysIt ? { ink: fileInk(use.order, theme) } : { ink: fileInk(use.order, theme), usedIn: use.line };
 }
 
 /** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
@@ -1478,6 +1486,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
   const badge = variant.badge ?? step.number;
   /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
   const full = useTileFull();
+  const output = onMap ? variant.output : undefined;
   if (phone) {
     /* Prompt 23: on a phone, a header row (the grip, the number box, the kind's icon at 16 and the kind 13 Text 2, the first
        titled box's title at the right), then the title 15/600 under it. The boxes themselves open from the step's sheet. */
@@ -1493,6 +1502,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           <span data-testid={typeTestId} style={wholeIf(full, { ...text(textStep.meta, 400, t.text2), lineHeight: "16px", flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" })}>
             {typeLine}
           </span>
+          {output ? <MapUsedIn output={output} /> : null}
           {boxTitle ? (
             <span data-testid="tile-box-title" style={{ ...text(textStep.meta, 400, t.text2), lineHeight: "16px", maxWidth: "40%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flexShrink: 1 }}>
               {boxTitle}
@@ -1501,7 +1511,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           {onMap ? null : <CardColour step={step} phone={phone} inMenu />}
           {menu}
         </div>
-        {title}
+        <OutputTitle output={output}>{title}</OutputTitle>
         <RebuildMark id={step.id} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
@@ -1513,10 +1523,19 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
       {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
       <div style={TILE_TEXT}>
-        <span data-testid={typeTestId} style={wholeIf(full, TILE_EYEBROW)}>
-          {typeLine}
-        </span>
-        {title}
+        {output ? (
+          <span style={{ display: "flex", alignItems: "baseline", gap: space[2], minWidth: 0, paddingRight: variant.headRoom }}>
+            <span data-testid={typeTestId} style={{ ...wholeIf(full, TILE_EYEBROW), flex: "1 1 auto", minWidth: 0 }}>
+              {typeLine}
+            </span>
+            <MapUsedIn output={output} />
+          </span>
+        ) : (
+          <span data-testid={typeTestId} style={wholeIf(full, TILE_EYEBROW)}>
+            {typeLine}
+          </span>
+        )}
+        <OutputTitle output={output}>{title}</OutputTitle>
         <RebuildMarkLine id={step.id} />
         <BoxRows step={step} phone={phone} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
@@ -1525,6 +1544,28 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
       {onMap ? null : <CardColour step={step} phone={phone} inMenu />}
       {menu}
     </div>
+  );
+}
+
+/** LC-07: "Used in Step 4 and Step 6" at the right of a map tile's kind line, in the output's colour, at meta size, on the kind line's own line height. */
+function MapUsedIn({ output }: { output: NonNullable<TileVariant["output"]> }) {
+  return (
+    <span data-testid="map-used-in" data-output-order={output.order} style={{ ...TILE_EYEBROW, color: output.ink, flex: "0 1 auto", maxWidth: "60%" }}>
+      {output.usedIn}
+    </span>
+  );
+}
+
+/**
+ * LC-07: a map tile's title in its output's colour. The title reads `--text` (or `--text2` while it is the automatic one), so the
+ * wrapper re-declares both from the output's ink and lays out as if it were not there.
+ */
+function OutputTitle({ output, children }: { output?: TileVariant["output"]; children: ReactNode }) {
+  if (!output || !children) return <>{children}</>;
+  return (
+    <span data-testid="map-output-title" data-output-ink={output.ink} style={{ display: "contents", ["--text" as string]: output.ink, ["--text2" as string]: output.ink }}>
+      {children}
+    </span>
   );
 }
 
@@ -1669,6 +1710,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const [over, setOver] = useState(false);
   const { ref: textRef } = useClamped<HTMLParagraphElement>(step.text);
   const outputTheme = useResolvedTheme();
+  /* LC-07: the map's head says where this step's output is used. */
+  const onMapHead = Boolean(useTileVariant().output);
   const open = props.onOpenPrompt ? () => props.onOpenPrompt?.(step.id) : undefined;
   const editable = step.kind === "prompt";
 
@@ -1864,7 +1907,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       </p>
       </KeyText>
       ) : null}
-      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
+      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme, onMapHead)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />

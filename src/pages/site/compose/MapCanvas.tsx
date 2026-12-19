@@ -18,9 +18,14 @@
       session, holding its tiles as list items. Lines, frames and outlines are hidden from screen readers; each tile's
       description says what it uses and what uses it, from the lines' sentences.
    4. PAINT. The canvas's tokens are re-declared from the theme whose ink reads on its background (`canvasScope`), so the
-      canvas looks the same in either theme. */
+      canvas looks the same in either theme.
 
-import { SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
+   LC-07: each box's head (or the frame's tab that names its session) provides what it says to the tiles under it
+   (`SaidAboveContext`: the harness, the session's title and how many steps the session holds), in the drawn tiles and in the
+   measuring layer alike, so a line the head already says is left out of both and the slot is measured at the tile's new
+   height (R6). A line that hands an output on is drawn in that output's colour (R4), the List's colour from `takenOrderOf`. */
+
+import { NOTHING_SAID, SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
 import { createContext, Fragment, forwardRef, memo, useContext, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
@@ -35,6 +40,8 @@ import { mapNumbers } from "@/lib/build/mapStart";
 import { MAP_VIEW, lineWords, stackedLayout, type View } from "@/lib/build/mapView";
 import { sessionsMetaOf } from "@/lib/build/making";
 import { sessionMapFor, tileName, type MapPieceLike } from "@/lib/build/sessionMap";
+import { takenOrderOf } from "@/lib/build/stepEdges";
+import { toolName } from "@/lib/tools/registry";
 
 import type { ListResult } from "./buildListModel";
 import {
@@ -64,6 +71,7 @@ import {
   TILE_WORDS,
   canvasScope,
   dotGrid,
+  fileInk,
   fillFor,
   inkFor,
   themeScope,
@@ -227,6 +235,9 @@ const outputsDrawnOf = (outputs: ReturnType<typeof outputsOfFiles>, steps: reado
 
 const MapOutputsContext = createContext<ReturnType<typeof outputsOfFiles>>({});
 
+/** LC-07: what the head over each tile already says, by tile id, and the build's file names (the map's tiles name made files by them). */
+const MapSaidContext = createContext<{ saidOf: (id: string) => SaidAbove; names: Readonly<Record<string, string>> }>({ saidOf: () => NOTHING_SAID, names: {} });
+
 export function MapCanvas({
   layout: stored,
   steps,
@@ -379,6 +390,28 @@ export function MapCanvas({
       return { title, tab: session ? MAP_CANVAS_COPY.sessionTab(session.number) : undefined, side, explanation: box.explanation, name, hint, placeholder };
     },
     [sessionOfTile, model, resultById, drawn, editing, emptyHints],
+  );
+
+  /**
+   * LC-07: what a box's head says, for the tiles under it: the harness its side line names, and the session's title when the head
+   * or the frame's tab draws it, with how many steps the session holds (LC-04 Decision 5). A box of no session says nothing.
+   */
+  const saidOfBox = useCallback(
+    (box: MapBox): SaidAbove => {
+      const group = box.tiles.map((id) => sessionOfTile.get(id)).find(Boolean);
+      if (!group) return NOTHING_SAID;
+      const head = headOf(box);
+      const key = groupKey(group);
+      const title = group.title?.trim();
+      const region = drawn.around[box.id]?.regions.find((each) => "session" in each.of && each.of.session === key);
+      const titleShown = Boolean(title) && (head.title === title || (region !== undefined && !region.title));
+      const sessionSteps = steps.filter((step) => sessionOfTile.get(step.id) === group).length;
+      return {
+        ...(head.side ? { harness: toolName(head.side) ?? head.side } : null),
+        ...(titleShown && title ? { sessionTitle: title, sessionSteps } : null),
+      };
+    },
+    [sessionOfTile, headOf, drawn, steps],
   );
 
   /* ── 1. measure ── */
@@ -662,8 +695,30 @@ export function MapCanvas({
   });
   const hidden = hiddenCount(lines);
   const outputs = useMemo(() => outputsOfFiles(steps, files), [steps, files]);
+  /* LC-07: what each tile's head says, and the file names the tiles and the lines name outputs by. */
+  const names = useMemo<Readonly<Record<string, string>>>(() => Object.fromEntries(files.filter((file) => file.name).map((file) => [file.id, file.name])), [files]);
+  const saidByTile = useMemo(() => {
+    const out = new Map<string, SaidAbove>();
+    for (const box of allBoxes) {
+      const said = saidOfBox(box);
+      for (const id of box.tiles) out.set(id, said);
+    }
+    return out;
+  }, [allBoxes, saidOfBox]);
+  const mapSaid = useMemo(() => ({ saidOf: (id: string) => saidByTile.get(id) ?? NOTHING_SAID, names }), [saidByTile, names]);
+  /* LC-07 (R4): a line that hands an output on, in the output's colour, as the canvas's ink draws it on its background. */
+  const lineInks = useMemo(() => {
+    const order = takenOrderOf({ steps, names });
+    const out = new Map<string, { ink: string; order: number }>();
+    for (const line of lines) {
+      const place = line.carries ? order.get(line.carries) : undefined;
+      if (place !== undefined) out.set(line.id, { ink: fileInk(place, ink.theme), order: place });
+    }
+    return out;
+  }, [lines, steps, names, ink.theme]);
 
   return (
+    <MapSaidContext.Provider value={mapSaid}>
     <MapOutputsContext.Provider value={outputs}>
     {/* The top padding leaves room for a frame's name tab, which sits across the canvas's top edge when a frame starts there. */}
     <div ref={wrap} data-testid="map-canvas-wrap" style={{ position: "relative", minWidth: 0, paddingTop: FRAME_TAB_ROOM }}>
@@ -742,7 +797,7 @@ export function MapCanvas({
             ),
           )}
         </ul>
-        {stack ? null : <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />}
+        {stack ? null : <Lines geometry={geometry} layout={layout} routes={routes} ink={ink} lineInks={lineInks} markerId={markerId} chosen={selectedLine ?? markedLine} onSelectLine={editing ? onSelectLine : undefined} />}
       </div>
       {/* MS-11: a reader is never misled: the hidden links are counted under the map, as the editor's toolbar counts them. */}
       {reader && !stack && hidden > 0 ? (
@@ -753,6 +808,7 @@ export function MapCanvas({
       <MeasuringLayer layerRef={layer} tiles={wanted.tiles} heads={wanted.heads} headOf={headOf} stepById={stepById} resultById={resultById} builtById={builtById} sessionNumberOf={sessionNumberOfTile} steps={steps} badgeOf={badgeOf} scope={scope} words={words} pieces={pieces} />
     </div>
     </MapOutputsContext.Provider>
+    </MapSaidContext.Provider>
   );
 }
 
@@ -802,6 +858,7 @@ function MeasuringLayer({
   words: ReadonlyMap<string, string[]> | null;
 }) {
   const outputs = useContext(MapOutputsContext);
+  const { saidOf, names } = useContext(MapSaidContext);
   return (
     <div ref={layerRef} aria-hidden="true" data-canvas-paint="" data-testid="map-measure" style={{ ...scope, position: "absolute", left: 0, top: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden", pointerEvents: "none" }}>
       {tiles.map((request) => {
@@ -814,7 +871,7 @@ function MeasuringLayer({
               <BuiltTile piece={piece} sessionNumber={sessionNumberOf(piece.step.id)} phone={false} selected={false} onSelect={() => undefined} />
             ) : step ? (
               <>
-                <SaidAboveProvider said={outputsDrawnOf(outputs, steps, step.id)}><StepTile tile={{ step }} steps={steps} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} /></SaidAboveProvider>
+                <SaidAboveProvider said={{ ...saidOf(step.id), ...outputsDrawnOf(outputs, steps, step.id) }}><StepTile tile={{ step }} steps={steps} names={names} outputs={outputs} show={request.parts} badge={badgeOf(step.id)} menu={tileMenu(step, pieces)} /></SaidAboveProvider>
                 <TileWords words={words?.get(step.id)} />
               </>
             ) : result ? (
@@ -1016,6 +1073,7 @@ function BoxItemView({
   words: ReadonlyMap<string, string[]> | null;
 }) {
   const outputs = useContext(MapOutputsContext);
+  const { saidOf, names } = useContext(MapSaidContext);
   const rect = geometry.nodes[box.id];
   const chosen = selected.includes(box.id);
   const standsFor = region !== undefined && selected.includes(region);
@@ -1192,7 +1250,7 @@ function BoxItemView({
                     <BuiltTile piece={piece} sessionNumber={sessionNumberOf(id)} phone={false} selected={selected.includes(id)} onSelect={onClick} />
                   ) : step ? (
                     <>
-                      <SaidAboveProvider said={outputsDrawnOf(outputs, steps, id)}><StepTile tile={{ step }} steps={steps} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} /></SaidAboveProvider>
+                      <SaidAboveProvider said={{ ...saidOf(id), ...outputsDrawnOf(outputs, steps, id) }}><StepTile tile={{ step }} steps={steps} names={names} outputs={outputs} show={partsOf(box, id)} badge={badgeOf(id)} level={slot.level} selected={selected.includes(id)} onSelect={onClick} menu={tileMenu(step, reader)} /></SaidAboveProvider>
                       <TileWords words={tileWords?.get(id)} />
                     </>
                   ) : result ? (
@@ -1539,6 +1597,7 @@ function LinesView({
   layout,
   routes,
   ink,
+  lineInks,
   markerId,
   chosen,
   onSelectLine,
@@ -1547,6 +1606,8 @@ function LinesView({
   layout: MapLayout;
   routes: MapRoute[];
   ink: ReturnType<typeof inkFor>;
+  /** LC-07: the lines that hand an output on, by line id: drawn in its colour, with an arrowhead of the same colour. */
+  lineInks?: ReadonlyMap<string, { ink: string; order: number }>;
   markerId: string;
   /** MS-11: the line or two-way arrow selected, or the one L points at. */
   chosen: string | null;
@@ -1575,6 +1636,7 @@ function LinesView({
     const y = (Math.max(left.y, right.y) + Math.min(left.y + left.height, right.y + right.height)) / 2;
     return [{ id: twoWayId(at), x1: left.x + left.width, x2: right.x, y }];
   });
+  const outputPlaces = [...new Map([...(lineInks?.values() ?? [])].map((each) => [each.order, each])).values()];
   return (
     <svg aria-hidden="true" width={geometry.width} height={geometry.height} style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "visible" }}>
       <defs>
@@ -1587,22 +1649,29 @@ function LinesView({
         <marker id={`${markerId}-two`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
           <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={LINES.twoWayColour} />
         </marker>
+        {outputPlaces.map((place) => (
+          <marker key={place.order} id={`${markerId}-o${place.order}`} viewBox={`0 0 ${arrow} ${arrow}`} refX={arrow} refY={arrow / 2} markerWidth={arrow} markerHeight={arrow} markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d={`M0 0L${arrow} ${arrow / 2}L0 ${arrow}z`} fill={place.ink} />
+          </marker>
+        ))}
       </defs>
       {routes.map((route) => {
         const points = route.points.map((point) => `${point.x},${point.y}`).join(" ");
         const on = chosen === route.id;
+        const output = lineInks?.get(route.id);
         return (
           <Fragment key={route.id}>
             <polyline
               data-testid="map-line"
               data-line-id={route.id}
               data-selected={on || undefined}
+              data-output-order={output?.order}
               points={points}
               fill="none"
-              stroke={on ? t.evidence : ink.line}
+              stroke={on ? t.evidence : (output?.ink ?? ink.line)}
               strokeWidth={on ? LINE_EDIT.selected : LINES.width}
               strokeDasharray={route.dashed ? LINES.dash : undefined}
-              markerEnd={`url(#${markerId}-${on ? "chosen" : "head"})`}
+              markerEnd={`url(#${markerId}-${on ? "chosen" : output ? `o${output.order}` : "head"})`}
             />
             {onSelectLine ? <polyline data-testid="map-line-hit" data-line-id={route.id} points={points} fill="none" stroke="transparent" strokeWidth={LINE_EDIT.hit} style={{ pointerEvents: "stroke", cursor: "pointer" }} {...pick(route.id)} /> : null}
           </Fragment>

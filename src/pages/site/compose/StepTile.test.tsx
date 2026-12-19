@@ -52,6 +52,9 @@ describe("StepTile: the List's tile on the map", () => {
 
     render(<StepTile tile={{ step }} steps={fixture.steps} />);
     const mapped = screen.getByTestId("step-card");
+    // LC-07: the map says where an output is used at the right of its kind line; the List says it on its edge tags, outside the card.
+    const used = within(mapped).queryByTestId("map-used-in");
+    used?.remove();
     expect(wordsOf(mapped)).toBe(listWords);
     expect(within(mapped).queryAllByRole("button", { name: /^Move / })).toHaveLength(0);
     expect(within(mapped).queryByRole("button", { name: /options$/ })).toBeNull();

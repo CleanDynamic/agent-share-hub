@@ -178,6 +178,8 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   }, [view.madeBy, view.map.files]);
   // WD-11: made code is its step's output, not a step; the build's files carry its name.
   const outputNames = useMemo(() => new Map(view.map.files.filter((file) => file.name).map((file) => [file.id, file.name])), [view.map.files]);
+  /* LC-07: the same names for the tiles, which name a made file by it, as the List does. */
+  const outputNameRecord = useMemo<Readonly<Record<string, string>>>(() => Object.fromEntries(outputNames), [outputNames]);
   const placed = useMemo(() => placeSteps(steps, making, madeBy, outputNames), [steps, making, madeBy, outputNames]);
   const meta = useMemo(() => sessionsMetaOf(making), [making]);
   const parts = useMemo(() => storedWorkstreamsOf(making), [making]);
@@ -327,7 +329,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   };
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
     <SaidAboveProvider key={p.step.id} said={{ ...saidOfBox(p.session), ...saidByStep(p.step) }}>
-      <MapTile placed={p} steps={steps} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
+      <MapTile placed={p} steps={steps} names={outputNameRecord} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
     </SaidAboveProvider>
   );
 
@@ -443,6 +445,9 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     if (!root || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(() => measure());
     watch.observe(root);
+    /* LC-07 (R6): a tile that grows or shrinks moves the tiles below it in its lane alone, which need not resize the Map: each
+       tile is watched too, so the lines are drawn again from where the tiles now stand. */
+    root.querySelectorAll<HTMLElement>("[data-tile-wrap]").forEach((el) => watch.observe(el));
     return () => watch.disconnect();
   }, [measure, expanded, boxes, editField]);
 
@@ -898,7 +903,7 @@ function Hatch() {
  * step is a tab on its top edge; an output a later step takes in, a tab on its bottom edge; under it, what was sent with it
  * and what it made that nobody takes in.
  */
-function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, picksForDetails, scope }: { placed: Placed; steps: readonly Step[]; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; picksForDetails: boolean; scope: CSSProperties }) {
+function MapTile({ placed, steps, names, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, picksForDetails, scope }: { placed: Placed; steps: readonly Step[]; names: Readonly<Record<string, string>>; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; picksForDetails: boolean; scope: CSSProperties }) {
   const { step, outputs, sentWith } = placed;
   const sent = sentWith.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => Boolean(s));
   const inkOf = (id: string) => fileInk(handoff.colour.get(id) ?? 0, theme);
@@ -935,7 +940,8 @@ function MapTile({ placed, steps, handoff, theme, align, open, selected, dim, hi
           <div data-compact={open ? "false" : "true"} style={{ borderRadius: 12, ...(!open && (step.kind === "agent" || step.kind === "team") ? { maxHeight: M.compactMax, overflow: "hidden" } : null) }}>
             {/* LC-02: this map draws the step's outputs beside the tile (tabs and chips), so the tile's foot does not count them. */}
             <SaidAboveProvider said={{ outputsShown: true }}>
-              <StepTile tile={{ step }} steps={steps} show={open ? MAP_TILE_PARTS : []} badge={String(placed.moment)} selected={selected} onSelect={onPick} />
+              {/* LC-07: an output's "Used in" keeps clear of the chevron drawn over the tile's top right corner. */}
+              <StepTile tile={{ step }} steps={steps} names={names} show={open ? MAP_TILE_PARTS : []} badge={String(placed.moment)} selected={selected} onSelect={onPick} headRoom={M.expand.width} />
             </SaidAboveProvider>
           </div>
           <button
