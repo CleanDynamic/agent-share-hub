@@ -20,6 +20,10 @@ Inputs, Workflow with Node list first (a branch says where it goes: "if false, s
 
 The right-hand panel lists "1 workflow" beside the tools, linking to the piece ("Workflow · 7.1"), with a To use it line.
 
-## Part 5: tests
+## Part 5: fixing what the reader missed
 
-The newsletter fixture's workflow; an n8n file with an inline token and an Authorization header (both removed and counted); a branching workflow whose node list keeps the branch.
+The builder can edit, add and remove To use it rows in the window (action, what, which node, a note). Rows the builder adds or changes are labelled "You said"; rows read from the file stay labelled with the file. A workflow from a platform the reader does not know is still a File with `workflow.platform` typed by the builder and To use it rows typed by hand.
+
+## Part 6: tests
+
+The newsletter fixture's workflow; an n8n file with an inline token and an Authorization header (both removed and counted); a branching workflow whose node list keeps the branch; a To use it row added by hand shows "You said".

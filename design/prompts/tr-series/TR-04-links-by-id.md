@@ -12,6 +12,10 @@ TR-00 item 5: each link and how it is stored. Anything stored as a number or as 
 
 A step's inputs are drawn as "2 inputs" with one reference per piece: an arrow, the name and the number of the piece it points at ("config-by-command.md 2.1"). Never a new number. An input points at the version of a piece the step used; when the piece changed later, the window says "A later version is 5.2".
 
+## Part 1b: picking an input by hand
+
+The input picker in a step's window and in the composer reaches every session of the build, grouped by session, newest last, with a search box ("Find a piece or branch"). When a piece has more than one version (`codeVersions.ts`), the picker offers the version, defaulting to the newest before this step. A session's branch (from its facts) is offered as an input too, for the join steps in the LP series.
+
 ## Part 2: Used in
 
 A piece's footer names the steps that use it ("Used in 5 and 7"), worked out from inputs.

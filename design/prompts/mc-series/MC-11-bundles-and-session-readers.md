@@ -28,7 +28,9 @@ Both readers place what they read by the tile rule (`design/reference/tile-rule/
 - a file the harness wrote or edited is code or a file inside that step; a later edit of the same path is a new version linked to the earlier one, never a copy;
 - a plan (Claude Code plan mode and its plan file, `TodoWrite` lists; Codex `update_plan`) is a `text` with `variant: "plan"`, the items, and states in the log's own words with where and when they were recorded; a later plan in the same session links as `revision_of`;
 - an output the log cuts short records `cut_by_source` with the count it gives;
-- anything that cannot be tied to a step goes on the session with Producing step not recorded.
+- anything that cannot be tied to a step goes on the session with Producing step not recorded;
+- subagent and teammate work is placed by explicit parent links before timestamps; a Codex child log that repeats its parent's history keeps only its own turns (LP-08);
+- a hook configuration, `/loop` or scheduled task found in the bundle becomes a definition piece, and its turns a `repeats` proposal (LP-07).
 
 ## Part 5: fixtures and tests
 

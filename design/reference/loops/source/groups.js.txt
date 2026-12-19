@@ -1,0 +1,205 @@
+/* Loops, parallel sessions, planners and swarms on the real CLI build. Needs wd.js and nt2.js. */
+(() => {
+  const W = window.WD.W, N = window.NT2, P = N.P, el = N.el;
+  const C = { win: "#1B1F1C", ctl: "#242925", edge: "#646B66", well: "#121513", rule: "#2A302C", label: "#8C938E", txt2: "#A4AAA5", txt: "#EDEFEC" };
+  const F = "Geist,system-ui,sans-serif", M = "'Geist Mono',ui-monospace,monospace";
+  const font = (w, s, l, c, f = F) => `font:${w} ${s}px/${l}px ${f};color:${c}`;
+  const UI = "var(--font-ui,Geist,system-ui,sans-serif)", DATA = "var(--font-data,'Geist Mono',ui-monospace,monospace)";
+  const t = (w, s, l, c) => `font:${w} ${s}px/${l}px ${UI};color:${c}`;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const head = (n) => $$('[data-testid="session-head"]')[n - 1];
+  const wrap = (n) => head(n).parentElement;
+  const tiles = (n) => $('[data-testid="session-tiles"]', wrap(n));
+  const tpl = () => $('[data-testid="step-card"]');
+  const link = (x) => el("span", `${t(500, 14, 20, "var(--text)")};text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--label)`, x);
+  const sentence = (parts) => { const d = el("p", `margin:0;${t(400, 15, 28, "var(--text)")}`); parts.forEach((p, i) => { if (typeof p === "string") d.append((/^[,.]/.test(p) ? "" : " ") + p); else { if (i) d.append(" "); d.append(el("span", `display:inline-block;line-height:22px;padding:0 8px;border-radius:6px;background:var(--control);${t(500, 13, 22, "var(--text)")}`, p.chip)); } }); return d; };
+  const source = (x) => el("span", t(400, 12, 16, "var(--label)"), x);
+  /* A group: navigation around pieces that keep their own homes. */
+  const group = ({ title, sub, body, join, open }) => el("section", "display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--module-border);background:color-mix(in oklab,var(--surface) 70%,transparent)", [
+    el("div", "display:flex;justify-content:space-between;align-items:flex-start;gap:12px", [
+      el("div", "display:flex;flex-direction:column;gap:2px", [el("h3", `margin:0;${t(600, 17, 24, "var(--text)")}`, title), sub ? el("span", t(400, 13, 18, "var(--text2)"), sub) : null]),
+      open ? link(open) : null]),
+    ...body,
+    join ? el("div", `display:flex;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--module-border);${t(400, 14, 20, "var(--text2)")}`, [el("span", "color:var(--label)", "↓"), ...join]) : null,
+  ]);
+  const row = (lead, main, sub, right) => el("div", "display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-card);background:var(--control)", [
+    lead, el("div", "display:flex;flex-direction:column;gap:2px;min-width:0", [el("span", t(600, 15, 20, "var(--text)"), main), el("span", t(400, 13, 18, "var(--text2)"), sub)]), right || el("span")]);
+  const logo = (n) => { const m = $('[data-testid="session-mark"]', head(n)).cloneNode(true); m.style.width = "32px"; m.style.height = "32px"; m.style.flexShrink = "0"; [m, ...m.querySelectorAll("*")].forEach((x) => { x.style.maxWidth = "32px"; x.style.maxHeight = "32px"; }); return m; };
+
+  const L = window.LP = {
+    /* ---------- Parallel sessions: 4 and 5 grouped in Part 2, 6 linked from Part 3 ---------- */
+    parallel() {
+      const w4 = wrap(4), w5 = wrap(5);
+      const g = group({
+        title: "3 sessions ran beside each other", sub: "Set up by the builder · branches from the session facts", open: "Open group",
+        body: [
+          el("div", "display:flex;flex-direction:column;gap:8px", [
+            row(logo(4), "Wire the commands", "Session 4 · Codex · feat/wire-commands", el("span", t(400, 13, 18, "var(--label)"), "4 steps")),
+            row(logo(5), "Tests", "Session 5 · Cursor · test/v1-fixtures", el("span", t(400, 13, 18, "var(--label)"), "5 steps")),
+            row(logo(6), "Errors people can read", "Session 6 · Claude Code · fix/error-messages · in Part 3", el("span", t(400, 13, 18, "var(--label)"), "Linked")),
+          ]),
+          el("div", "display:flex;flex-direction:column;gap:4px", [
+            sentence([{ chip: "Codex" }, ",", { chip: "Cursor" }, "and", { chip: "Claude Code" }, "work beside each other, each in its own worktree of", { chip: "typed-config" }, "."]),
+            sentence(["The builder brings their changes together in", { chip: "Step 14" }, "."]),
+            source("You said · branches from the session facts"),
+          ]),
+        ],
+        join: [el("span", "", "Their changes were brought together in "), link("Step 14 · Merge the three branches")],
+      });
+      g.dataset.lp = "parallel";
+      w4.before(g);
+      // The two sessions in this part fold under the group: their heads stay, their steps collapse.
+      [w4, w5].forEach((w) => { const tl = $('[data-testid="session-tiles"]', w); if (tl) tl.style.display = "none"; w.style.marginLeft = "16px"; w.style.opacity = "0.92"; });
+      // The join: an ordinary manual step with three inputs, at the end of Session 5.
+      const j = N.step(tpl(), { n: "14", eyebrow: "Manual step", title: "Merge the three branches", inputs: [["feat/wire-commands", "S4"], ["test/v1-fixtures", "S5"], ["fix/error-messages", "S6"]], children: [
+        P.child({ num: "14.1", eyebrow: "Command · by hand", title: "git merge feat/wire-commands test/v1-fixtures", mono: true, foot: "Exit code 0" }),
+        P.child({ num: "14.2", eyebrow: "Command · by hand", title: "git merge fix/error-messages", mono: true, body: P.term(["CONFLICT (content): Merge conflict in src/config/load.ts"]), foot: "Exit code 1 · fixed by hand in 14.3" }),
+        P.child({ num: "14.3", eyebrow: "Code · TypeScript · 12 lines", title: "src/config/load.ts", foot: "The conflict as the builder resolved it", open: "Open code" }),
+      ], foot: "Approved by the builder after each branch was read" });
+      j.dataset.lp = "join"; j.style.marginTop = "12px";
+      w5.after(j);
+      return g;
+    },
+
+    /* ---------- Loop: Session 6's reviews repeat ---------- */
+    loop() {
+      const tl = tiles(6); [...tl.children].forEach((k) => (k.style.display = "none"));
+      const g = group({
+        title: "Reviews repeat", sub: "Set up in .claude/settings.json · version 2", open: "Open loop",
+        body: [
+          el("div", "display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;padding:12px;border-radius:var(--r-card);background:var(--control)", [
+            ["When", "Claude Code stops after a change"],
+            ["Then", "A review agent reads the diff"],
+            ["Continue", "When the review asks for changes"],
+            ["Stop", "After 3 reviews, or when the builder stops it"],
+          ].flatMap(([k, v]) => [el("span", t(400, 14, 20, "var(--label)"), k), el("span", t(400, 15, 20, "var(--text)"), v)])),
+          el("div", `${t(500, 14, 20, "var(--text2)")}`, "4 turns recorded · 2 shown"),
+        ],
+      });
+      g.dataset.lp = "loop";
+      const turn = (n, title, review, foot) => N.step(tpl(), { n, eyebrow: "Prompt · turn " + n.split(".")[0], title, children: [P.child({ num: n + ".1", eyebrow: "Check · review agent", title: review, foot })] });
+      const turns = el("div", "display:flex;flex-direction:column;gap:12px", [
+        N.step(tpl(), { n: "15", eyebrow: "Prompt · turn 1", title: "Make every schema error name the file and the line", children: [
+          P.child({ num: "15.1", eyebrow: "Code · TypeScript · 40 lines", title: "src/config/errors.ts", open: "Open code" }),
+          P.child({ num: "15.2", eyebrow: "Check · review agent", title: "Asks for changes: the line is off by one in YAML", foot: "Review 1 of at most 3" }),
+        ] }),
+        el("div", `display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--module-border);${t(500, 14, 20, "var(--text2)")}`, ["2 turns folded here", el("span", "margin-left:auto", link("Show"))]),
+        N.step(tpl(), { n: "18", eyebrow: "Prompt · turn 4", title: "Stop here: the messages read well", children: [
+          P.child({ num: "18.1", eyebrow: "Check · review agent", title: "No changes asked for", foot: "The loop stopped by its rule" }),
+        ] }),
+      ]);
+      tl.append(g, turns);
+      return g;
+    },
+
+    /* ---------- Planner with subagents: Session 1 ---------- */
+    planner() {
+      const tl = tiles(1); [...tl.children].forEach((k) => (k.style.display = "none"));
+      const sub = (num, task, foot) => P.child({ num, eyebrow: "Subagent · Haiku 5.5 · Explore v1", title: task, foot, open: "Open" });
+      const s = N.step(tpl(), { n: "1", eyebrow: "Prompt · Opus 5.5", title: "List every config read in the codebase", children: [
+        P.child({ num: "1.1", eyebrow: "Plan · Proposed approach", title: "Split the reading three ways, then merge", foot: "3 items", open: "Open plan" }),
+        P.group("3 delegated tasks", [
+          sub("1.2", "Read src/commands and list each config key", "Returned 31 keys"),
+          sub("1.3", "Read src/config and list defaults", "Returned 18 defaults"),
+          sub("1.4", "Read test/ and list keys the tests set", "Returned 12 keys"),
+        ]),
+        P.child({ num: "1.5", eyebrow: "File · Markdown · 9 KB", title: "config-audit.md", foot: "Combines 1.2, 1.3 and 1.4 · used in 2", open: "Open file" }),
+      ] });
+      s.dataset.lp = "planner";
+      const facts = el("div", `display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 0 0;${t(400, 13, 18, "var(--text2)")}`, ["Planner model: Opus 5.5", "Subagent model: Haiku 5.5", "Tokens: 84,000 across 3 subagents", "From Session 1's log"].map((x) => el("span", "", x)));
+      tl.append(s, facts);
+      return s;
+    },
+
+    /* ---------- Large fan-out: Session 2 ---------- */
+    swarm() {
+      const tl = tiles(2); [...tl.children].forEach((k) => (k.style.display = "none"));
+      const setup = (name, v, line) => el("div", "display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:var(--r-card);background:var(--control)", [el("span", t(600, 15, 20, "var(--text)"), `${name} · ${v}`), el("span", t(400, 13, 18, "var(--text2)"), line)]);
+      const s = N.step(tpl(), { n: "3", eyebrow: "Prompt · GPT-5.5", title: "Find every open issue about config and say what each needs", children: [
+        el("div", "display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px var(--module-border)", [
+          el("div", "display:flex;flex-direction:column;gap:2px", [el("span", t(600, 15, 20, "var(--text)"), "20 agents from 2 setups"), el("span", t(400, 13, 18, "var(--text2)"), "Tasks chosen during the work · 6 conversations included")]),
+          el("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px", [setup("Issue reader", "v1", "One issue in, a short summary out"), setup("Repro writer", "v1", "Writes a failing config file for one bug")]),
+          el("div", `display:flex;justify-content:space-between;align-items:center;${t(400, 13, 18, "var(--text2)")}`, ["14 issue readers · 6 repro writers", link("Show the 20 tasks")]),
+          el("span", t(400, 12, 16, "var(--label)"), "How many ran at once: Not recorded · 14 conversations were not supplied"),
+        ]),
+        P.child({ num: "3.1", eyebrow: "File · Markdown · 12 KB", title: "config-issues.md", foot: "Combines what 20 agents returned · duplicates merged", open: "Open file" }),
+      ] });
+      s.dataset.lp = "swarm";
+      tl.append(s);
+      return s;
+    },
+
+    /* ---------- Composer: what an import proposes, and the sentences ---------- */
+    composerProposal() {
+      const col = $('[data-testid="details-column"]');
+      [...col.children].forEach((k) => (k.style.display = "none"));
+      const btn = (x, pri) => el("button", `height:32px;padding:0 14px;border-radius:var(--r-control);border:0;background:${pri ? "var(--text)" : "var(--control)"};${t(500, 14, 20, pri ? "var(--surface)" : "var(--text)")}`, x);
+      const rule = "border-top:1px solid var(--control);padding-top:20px;display:flex;flex-direction:column;gap:10px";
+      const h4 = (x, sub) => el("div", "display:flex;flex-direction:column;gap:2px", [el("h4", `margin:0;${t(500, 17, 24, "var(--text)")}`, x), sub ? el("span", t(400, 13, 18, "var(--label)"), sub) : null]);
+      const check = (x, sub, on) => el("label", `display:flex;gap:10px;align-items:flex-start;${t(400, 15, 20, "var(--text)")}`, [el("span", `margin-top:2px;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.5px ${on ? "var(--brand-accent)" : "var(--label)"};background:${on ? "var(--brand-accent)" : "transparent"}`), el("span", "display:flex;flex-direction:column", [x, el("span", t(400, 13, 18, "var(--label)"), sub)])]);
+      $$('[data-node-id]').forEach((n) => { n.style.border = "1px solid var(--module-border)"; n.style.boxShadow = "none"; const b = n.querySelector('[data-testid="number-badge"]'); if (b) { b.style.background = "var(--control)"; b.style.color = "var(--text2)"; } });
+      col.append(el("div", "display:flex;flex-direction:column;gap:20px;padding:64px 0 16px", [
+        el("div", "display:flex;flex-direction:column;gap:2px", [el("span", t(500, 18, 24, "var(--text)"), "Sessions that ran beside each other"), el("span", t(400, 15, 20, "var(--label)"), "Proposed from your imports")]),
+        el("div", rule, [h4("Which sessions?", "Each worked in its own worktree of typed-config"), check("Session 4 · Codex", "feat/wire-commands · 5 Nov 10:02 to 10:31", true), check("Session 5 · Cursor", "test/v1-fixtures · 5 Nov 10:04 to 10:28", true), check("Session 6 · Claude Code", "fix/error-messages · no times recorded", true)]),
+        el("div", rule, [h4("Where did you bring their work together?"), el("div", `display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:var(--r-card);background:var(--control);${t(400, 15, 20, "var(--text)")}`, ["Step 14 · Merge the three branches", el("span", t(400, 13, 18, "var(--label)"), "Change")])]),
+        el("div", rule, [h4("What happens", "Edit any sentence"), sentence([{ chip: "Codex" }, ",", { chip: "Cursor" }, "and", { chip: "Claude Code" }, "work beside each other."]), sentence(["The builder brings their changes together in", { chip: "Step 14" }, "."]), el("span", t(400, 14, 20, "var(--label)"), "+ Add a sentence")]),
+        el("div", "display:flex;justify-content:flex-end;gap:8px", [btn("Not now"), btn("Group them", true)]),
+      ]));
+    },
+
+    /* ---------- Windows ---------- */
+    groupWindow() {
+      const body = [
+        W.section("Sessions", 3, null, [W.facts([["Session 4", "Wire the commands · Codex", { note: "feat/wire-commands · worktree ../cli-wire" }], ["Session 5", "Tests · Cursor", { note: "test/v1-fixtures · worktree ../cli-tests" }], ["Session 6", "Errors people can read · Claude Code", { note: "fix/error-messages · in Part 3" }]])]),
+        W.section("How they worked together", 2, "Edit", [
+          el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "Codex, Cursor and Claude Code work beside each other, each in its own worktree of typed-config."),
+          el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "The builder brings their changes together in Step 14."),
+          W.hint("You said. Branches and folders are from each session's facts."),
+        ]),
+        W.section("Where it came together", null, null, [W.facts([["Step 14", "Merge the three branches", { note: "Manual step · 3 inputs · 1 conflict fixed by hand" }]])]),
+        W.section("Facts", null, null, [W.facts([
+          ["Ran at the same time", "Recorded for 4 and 5", { note: "Session 6: You said", open: false }],
+          ["Elapsed time", "26 minutes", { note: "From the session logs; not the sum of the three", open: false }],
+          ["Isolation", "One worktree each", { note: "Shared: the same database for tests", open: false }],
+        ])]),
+        W.names("More details", ["Worktree commands", "Setup each worktree needed"]),
+      ];
+      W.mount(W.frame(440, W.head("Group · Part 2", "3 sessions ran beside each other", "Typed config for an open-source CLI", ["close"]), body, W.foot("", [["Copy the setup", true]])));
+    },
+    loopWindow() {
+      const code = (lines) => el("div", `display:flex;flex-direction:column;padding:12px;border-radius:6px;background:${C.well}`, lines.map((l) => el("span", `${font(400, 12, 18, C.txt, M)};white-space:pre`, l)));
+      const body = [
+        W.section("Loop", null, null, [W.facts([["When", "Claude Code stops after a change", { open: false }], ["Then", "A review agent reads the diff", { open: false }], ["Continue", "When the review asks for changes", { open: false }], ["Stop", "After 3 reviews, or when the builder stops it", { open: false }]]), W.hint("From the file: .claude/settings.json, version 2.")]),
+        W.section("Definition", "2 files", null, [code(['"hooks": { "Stop": [{', '  "hooks": [{ "type": "agent",', '    "agent": "review" }]', '}] }']), W.facts([["Agent", "review · v1", { note: ".claude/agents/review.md" }]])]),
+        W.section("Turns", "4 recorded", null, [W.facts([["Turn 1", "Step 15 · review asked for changes"], ["Turn 2", "Step 16 · folded here"], ["Turn 3", "Step 17 · folded here"], ["Turn 4", "Step 18 · no changes asked for"]]), W.hint("Older turns used version 1 of the definition.")]),
+        W.section("Facts", null, null, [W.facts([["Limit", "At most 3 review cycles", { open: false }], ["Stopped by", "Its rule", { open: false }], ["Source", "Imported session and its settings file", { open: false }]])]),
+      ];
+      W.mount(W.frame(440, W.head("Loop · Session 6", "Reviews repeat", "Typed config for an open-source CLI", ["close"]), body, W.foot("", [["Copy the loop", true]])));
+    },
+    swarmWindow() {
+      const body = [
+        W.section("Setups", 2, null, [W.facts([["Issue reader · v1", "Made in Step 3", { note: "One issue in, a short summary out" }], ["Repro writer · v1", "Made in Step 3", { note: "Writes a failing config file for one bug" }]])]),
+        W.section("How they worked together", null, "Edit", [
+          el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "GPT-5.5 starts one Issue reader for each open issue labelled config."),
+          el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "It starts one Repro writer for each issue a reader marks as a bug."),
+          el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "It combines their replies into config-issues.md, merging duplicates."),
+          W.hint("From Session 2's log. Roles were chosen during the work."),
+        ]),
+        W.section("Tasks", "20", "Find a task", [W.facts([["#412", "Issue reader · deploy ignores outDir"], ["#398", "Repro writer · YAML comments lost"], ["#377", "Issue reader · env vars override order"]]), W.hint("17 more. 6 have their conversation; 14 were not supplied.")]),
+        W.section("Facts", null, null, [W.facts([["Agents reported", "20", { open: false }], ["Conversations included", "6", { open: false }], ["How many ran at once", "Not recorded", { muted: true, open: false }], ["Tokens", "212,000 across the 6 included", { open: false }]])]),
+      ];
+      W.mount(W.frame(440, W.head("3 · Fan-out", "20 agents from 2 setups", "Typed config for an open-source CLI · Step 3", ["close"]), body, W.foot("", [["Copy the setups", true]])));
+    },
+    copyLoop() {
+      const code = (lines) => el("div", `display:flex;flex-direction:column;padding:12px;border-radius:6px;background:${C.well}`, lines.map((l) => el("span", `${font(400, 12, 18, C.txt, M)};white-space:pre`, l)));
+      const body = [
+        W.section("What you get", 3, null, [W.facts([["settings.json", "The Stop hook", { note: ".claude/", open: false }], ["review.md", "The review agent", { note: ".claude/agents/", open: false }], ["README", "How the loop starts and stops", { open: false }]])]),
+        W.section("You will need", 2, null, [W.facts([["Claude Code", "With hooks and agents", { open: false }], ["Replace", "{repo} in review.md", { open: false }]])]),
+        W.section("Left out", null, null, [el("p", `margin:0;${font(400, 15, 24, C.txt)}`, "The 4 recorded turns, their outputs and the builder's paths."), W.hint("Copy a turn on its own from its step.")]),
+        W.section("Preview", null, null, [code(["# review.md", "---", "name: review", "model: sonnet", "---", "Read the diff. Ask for changes only when..."])]),
+      ];
+      W.mount(W.frame(440, W.head("Copy", "Reviews repeat", "From Typed config for an open-source CLI by @maya", ["close"]), body, W.foot("Credit kept", [["Download 3 files"], ["Copy to clipboard", true]])));
+    },
+  };
+})();

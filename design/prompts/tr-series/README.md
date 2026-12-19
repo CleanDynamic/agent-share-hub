@@ -61,7 +61,7 @@ The CS and SW house rules all hold: migrations written, never applied; no secret
 | TR-07 | Workflow: a File that says what it needs; node list, graph, credentials removed | no |
 | TR-08 | A Check and its commands: Tried with, Listed in | no |
 | TR-09 | What is missing and where it came from: completeness, provenance, Producing step not recorded | no |
-| TR-10 | The composer: Add split into steps and pieces, Who ran it, live renumbering with Added | no |
+| TR-10 | The composer: Add split into steps and pieces, Text, Who ran it, order inside a step, live renumbering with Added | no |
 | TR-11 | Phone and every width | no |
 | TR-12 | Words, cleanup, the full walk | no |
 

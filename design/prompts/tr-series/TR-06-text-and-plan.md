@@ -19,8 +19,18 @@ Inputs, Plan (the approach text, then numbered items), Recorded item states (one
 
 ## Part 4: editing
 
-After review the builder can edit the text and items; recorded states stay as recorded and are labelled with their source. There is no blank Plan form in Add.
+After review the builder can edit the text and items; recorded states stay as recorded and are labelled with their source. There is no separate blank Plan form; Part 5 makes one from pasted Text.
 
-## Part 5: tests
+## Part 5: making one by hand
 
-The fixture's 4.1 and 5.1 draw and link both ways; Copy as a fresh checklist has no states; Markdown with a script tag shows as text.
+Add step › Inside Step › Text (TR-10) opens one screen:
+- Text: a pasted box. Shown as text, never rendered.
+- "This is a plan": sets `variant: "plan"` and splits the text into items, one per numbered or bulleted line; the builder can fix the split. Item states stay empty unless the builder types them, and those are labelled "You said".
+- "It revises an earlier plan": a picker of the plans earlier in the build; sets `plan.revision_of`.
+- "I pasted only part of it": sets `completeness.cut_by_source` with no count (TR-09).
+
+This is the hand path for people whose harness has no import (Claude.ai, ChatGPT, Gemini, any chat).
+
+## Part 6: tests
+
+A pasted numbered list ticked as a plan becomes four items with no states; a revision picked by hand links both ways; the fixture's 4.1 and 5.1 draw and link both ways; Copy as a fresh checklist has no states; Markdown with a script tag shows as text.

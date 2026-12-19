@@ -1,0 +1,101 @@
+/* How a builder makes each new thing in the composer. Needs wd.js, nt2.js. */
+(() => {
+  const N = window.NT2, el = N.el;
+  const UI = "var(--font-ui,Geist,system-ui,sans-serif)", DATA = "var(--font-data,'Geist Mono',ui-monospace,monospace)";
+  const t = (w, s, l, c) => `font:${w} ${s}px/${l}px ${UI};color:${c}`;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const card = (id) => $(`[data-node-id="${id}"]`);
+  const id = (n) => `30000003-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
+  const btn = (x, pri) => el("button", `height:32px;padding:0 14px;border-radius:var(--r-control);border:0;background:${pri ? "var(--text)" : "var(--control)"};${t(500, 14, 20, pri ? "var(--surface)" : "var(--text)")}`, x);
+  const radio = (x, sub, on, right) => el("div", `display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px;border-radius:var(--r-card);box-shadow:inset 0 0 0 1px ${on ? "var(--brand-accent)" : "var(--module-border)"}`, [
+    el("span", `margin-top:2px;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 ${on ? "5px var(--brand-accent)" : "1.5px var(--label)"}`),
+    el("span", "display:flex;flex-direction:column;gap:2px", [el("span", t(500, 15, 20, "var(--text)"), x), sub ? el("span", t(400, 13, 18, "var(--text2)"), sub) : null]),
+    right ? el("span", t(400, 13, 18, "var(--label)"), right) : el("span")]);
+  const check = (x, sub, on) => el("div", `display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0`, [
+    el("span", `margin-top:2px;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1.5px ${on ? "var(--brand-accent)" : "var(--label)"};background:${on ? "var(--brand-accent)" : "transparent"}`),
+    el("span", "display:flex;flex-direction:column;gap:2px", [el("span", t(400, 15, 20, "var(--text)"), x), sub ? el("span", t(400, 13, 18, "var(--label)"), sub) : null])]);
+  const field = (label, value, mono) => el("div", "display:flex;flex-direction:column;gap:6px", [el("span", t(500, 14, 20, "var(--text2)"), label), el("div", `min-height:40px;box-sizing:border-box;padding:9px 12px;border-radius:var(--r-control);background:var(--control);${mono ? `font:400 13px/20px ${DATA};color:var(--text);white-space:pre-wrap` : t(400, 15, 22, "var(--text)")}`, value)]);
+  const chips = (xs) => el("div", "display:flex;flex-wrap:wrap;gap:6px", xs.map(([x, on]) => el("span", `display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:var(--r-control);${on ? "background:var(--text);" + t(500, 13, 18, "var(--surface)") : "background:var(--control);" + t(500, 13, 18, "var(--text)")}`, x)));
+  const plain = () => $$('[data-node-id]').forEach((n) => { n.style.border = "1px solid var(--module-border)"; n.style.boxShadow = "none"; const b = n.querySelector('[data-testid="number-badge"]'); if (b) { b.style.background = "var(--control)"; b.style.color = "var(--text2)"; } });
+  /* One question per screen in the details column, as the SW and AG series do. */
+  function screen({ title, place, step, of, question, hint, body, back = true, next = "Next" }) {
+    const col = $('[data-testid="details-column"]');
+    [...col.children].forEach((k) => (k.style.display = "none"));
+    col.append(el("div", "display:flex;flex-direction:column;gap:20px;padding:64px 0 16px", [
+      el("div", "display:flex;flex-direction:column;gap:2px", [el("span", t(500, 18, 24, "var(--text)"), title), el("span", t(400, 15, 20, "var(--label)"), place)]),
+      el("div", "display:flex;align-items:center;gap:8px", [el("span", t(500, 13, 18, "var(--text2)"), `${step} of ${of}`), el("div", "flex:1;height:2px;border-radius:1px;background:var(--control);position:relative", [el("div", `position:absolute;inset:0 ${100 - (step / of) * 100}% 0 0;background:var(--text2);border-radius:1px`)])]),
+      el("div", "display:flex;flex-direction:column;gap:4px", [el("h4", `margin:0;${t(500, 17, 24, "var(--text)")}`, question), hint ? el("span", t(400, 13, 18, "var(--label)"), hint) : null]),
+      el("div", "display:flex;flex-direction:column;gap:8px", body),
+      el("div", "display:flex;justify-content:space-between;gap:8px", [back ? btn("Back") : el("span"), btn(next, true)]),
+    ]));
+  }
+  /* A real composer menu with new rows: clone a row, keep its look. */
+  function addRows(menu, rows, at = 0) {
+    const items = $$('[role="menuitem"]', menu);
+    const proto = items[0];
+    const made = rows.map(([x, isNew]) => { const c = proto.cloneNode(true); const leaf = $$("*", c).filter((e) => !e.children.length && e.textContent.trim())[0] || c; leaf.textContent = x; if (isNew) c.style.boxShadow = "inset 0 0 0 1px var(--brand-accent)"; c.style.borderRadius = "6px"; return c; });
+    const anchor = items[at] || proto;
+    made.forEach((m) => anchor.parentElement.insertBefore(m, anchor));
+    if (rows.some((r) => r[2])) { const sep = el("div", "height:1px;margin:4px 0;background:var(--module-border)"); anchor.parentElement.insertBefore(sep, anchor); }
+  }
+
+  window.MK = {
+    addRows,
+    /* Sessions that ran beside each other: from the session's own menu. */
+    groupQ1() {
+      plain();
+      screen({ title: "Ran beside other sessions", place: "Session 4 · Codex · Wire the commands", step: 1, of: 2,
+        question: "Which sessions ran at the same time as this one?", hint: "Branches come from each session's facts.",
+        body: [check("Session 5 · Cursor · Tests", "test/v1-fixtures · 5 Nov", true), check("Session 6 · Claude Code · Errors people can read", "fix/error-messages · in Part 3", true), check("Session 3 · Claude Code · The schema", "main · 4 Nov", false), check("Session 7 · Codex · Docs", "main · 7 Nov", false)], back: false });
+    },
+    groupQ2() {
+      screen({ title: "Ran beside other sessions", place: "Session 4 · Codex · Wire the commands", step: 2, of: 2,
+        question: "Where did their work come together?",
+        body: [radio("Step 14 · Merge the three branches", "Manual step · Session 5", true), radio("Add a step for it", "A manual step with the three sessions as inputs", false), radio("It didn't", "They stayed separate", false), radio("Not recorded", null, false)], next: "Done" });
+    },
+    /* A loop: select its turns, then three questions. */
+    loopQ1() {
+      plain();
+      [card(id(16)) || null].forEach(() => {});
+      screen({ title: "Repeats", place: "3 steps selected · Session 6", step: 1, of: 3,
+        question: "What made it repeat?",
+        body: [radio("A file in the project", "A hook, a script, a workflow or a schedule", true, "Pick or add the file"), radio("The harness's own loop", "Such as /loop or a scheduled task", false), radio("I asked each time", "Then it isn't a loop: the steps stay as they are", false), radio("Describe it instead", null, false)], back: false });
+    },
+    loopQ2() {
+      screen({ title: "Repeats", place: "3 steps selected · Session 6", step: 2, of: 3,
+        question: "When did it go round again, and when did it stop?", hint: "Filled from settings.json where it could be read.",
+        body: [field("When", "Claude Code stops after a change"), field("Then", "A review agent reads the diff"), field("Continue", "When the review asks for changes"), field("Stop", "After 3 reviews, or when I stop it")] });
+    },
+    /* Fan-out on a step: three questions. */
+    fanQ1() {
+      plain();
+      screen({ title: "Agents this step started", place: "Step 5 · Summarise the 40 config issues", step: 1, of: 3,
+        question: "How many agents did it start?",
+        body: [field("Agents", "20"), chips([["Not recorded", false], ["Chosen during the work", false]]), field("How many ran at once", "Not recorded"), el("span", t(400, 13, 18, "var(--label)"), "Add the conversations you have later. Counts never need them.")], back: false });
+    },
+    fanQ2() {
+      screen({ title: "Agents this step started", place: "Step 5 · Summarise the 40 config issues", step: 2, of: 3,
+        question: "What setups did they start from?",
+        body: [check("Issue reader · v1", "Made in Step 5 · 14 started", true), check("Repro writer · v1", "Made in Step 5 · 6 started", true), el("span", t(500, 14, 20, "var(--text2)"), "+ Add a setup"), el("div", "height:8px"), el("span", t(500, 14, 20, "var(--text2)"), "Their tasks"), radio("Chosen during the work", null, true), radio("Paste the list", "One task per line", false)] });
+    },
+    /* Text and Plan: added inside a step. */
+    textQ() {
+      plain();
+      screen({ title: "Text", place: "Inside Step 7 · Write the schema from the audit", step: 1, of: 2,
+        question: "Paste what came back",
+        body: [field("Text", "1. Write the schema from config-by-command.md\n2. Add a migration for v1 files\n3. Move build, serve, deploy and init\n4. Errors that name the file and line", true), check("This is a plan", "Shown with its items, and copied as a fresh checklist", true), check("It revises an earlier plan", "Pick which", false), check("I pasted only part of it", "Shown as Cut by the source", false)], back: false });
+    },
+    /* A join: a manual step whose inputs come from several sessions. */
+    joinQ() {
+      plain();
+      const grp = (h, rows) => el("div", "display:flex;flex-direction:column;gap:0;padding-top:4px", [el("span", t(500, 13, 18, "var(--label)"), h), ...rows]);
+      screen({ title: "Manual step", place: "New step after Session 5", step: 2, of: 4,
+        question: "What did you bring together?", hint: "Pick from any session.",
+        body: [el("div", `height:36px;box-sizing:border-box;padding:8px 12px;border-radius:var(--r-control);background:var(--control);${t(400, 14, 20, "var(--label)")}`, "Find a piece or branch"),
+          grp("Session 4 · Codex", [check("feat/wire-commands", "Branch · 4 steps of changes", true)]),
+          grp("Session 5 · Cursor", [check("test/v1-fixtures", "Branch · 5 steps of changes", true), check("test/build.test.ts", "Code · 17.2", false)]),
+          grp("Session 6 · Claude Code", [check("fix/error-messages", "Branch · 3 steps of changes", true)])] });
+    },
+  };
+})();
