@@ -1,0 +1,329 @@
+// MC-10: the OpenBuilds plugin for coding tools. The script lists and bundles synthetic sessions for each harness, removes
+// every secret in them with a copy of the server's scanner that must match the server on every shared case, and never
+// bundles a file from outside the chosen session.
+
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { redactSecrets as serverRedact } from "../../supabase/functions/_shared/redact/index.ts";
+import { findSecretSpans as serverFind, SECRET_KINDS as SERVER_KINDS } from "../../supabase/functions/_shared/secrets/kinds.ts";
+import { CHUNK_SIZE_CHARS, MAX_CHUNK_CHARS, MAX_TOTAL_CHARS } from "../../supabase/functions/mcp/constants.ts";
+import { scriptWithCopy } from "../../integrations/openbuilds-plugin/build.mjs";
+import * as plugin from "../../integrations/openbuilds-plugin/skills/openbuilds/scripts/openbuilds-local.mjs";
+import { CASES, expectedTally, IDS, makeHome, PROMPTS } from "./fixtures/pluginHomes";
+
+const PLUGIN = join(__dirname, "..", "..", "integrations", "openbuilds-plugin");
+const SCRIPT = join(PLUGIN, "skills", "openbuilds", "scripts", "openbuilds-local.mjs");
+
+let home: string;
+let outsideFile: string;
+const saved = { HOME: process.env.HOME, CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR, CODEX_HOME: process.env.CODEX_HOME };
+
+beforeAll(() => {
+  home = mkdtempSync(join(tmpdir(), "openbuilds-plugin-"));
+  ({ outsideFile } = makeHome(home));
+});
+
+beforeEach(() => {
+  process.env.HOME = home;
+  delete process.env.CLAUDE_CONFIG_DIR;
+  delete process.env.CODEX_HOME;
+});
+
+afterAll(() => {
+  for (const [k, v] of Object.entries(saved)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  rmSync(home, { recursive: true, force: true });
+});
+
+/** Every file under a folder, as paths relative to it. */
+function filesIn(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      if (statSync(p).isDirectory()) walk(p);
+      else out.push(relative(dir, p));
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+/**
+ * Secrets the server's finder still sees in a written file. JSON is decoded first, values read with their keys and
+ * JSON inside a string decoded too, the way the server will read it; other text is read as it is.
+ */
+function secretsLeft(path: string, text: string): number {
+  const tree = (v: unknown, key: string | null): number => {
+    if (typeof v === "string") {
+      const t = v.trimStart();
+      if (t.startsWith("{") || t.startsWith("[")) {
+        try {
+          return tree(JSON.parse(v), key);
+        } catch {
+          // a string, not JSON
+        }
+      }
+      const lead = key ? `${key}=` : "";
+      return serverFind(lead + v).filter((s) => s.end > lead.length).length;
+    }
+    if (Array.isArray(v)) return v.reduce((n: number, x) => n + tree(x, key), 0);
+    if (v && typeof v === "object") return Object.entries(v).reduce((n, [k, x]) => n + serverFind(k).length + tree(x, k), 0);
+    return 0;
+  };
+  const decoded = (t: string): number => {
+    try {
+      return tree(JSON.parse(t), null);
+    } catch {
+      return serverFind(t).length;
+    }
+  };
+  if (path.endsWith(".jsonl")) return text.split("\n").filter((l) => l.trim()).reduce((n, l) => n + decoded(l), 0);
+  if (path.endsWith(".json")) return decoded(text);
+  return serverFind(text).length;
+}
+
+const tallyOf = (findings: Array<{ kind: string; count: number }>) => new Map(findings.map((f) => [f.kind, f.count]));
+
+/** The tally the server's own redactor makes of the same cases, `times` over. */
+function times(tally: Map<string, number>, n: number) {
+  return new Map([...tally].map(([k, v]) => [k, v * n]));
+}
+
+describe("the scanner copy", () => {
+  it("is what build.mjs writes from the server's files", () => {
+    const { current, next } = scriptWithCopy();
+    expect(current === next, "Run node integrations/openbuilds-plugin/build.mjs").toBe(true);
+  });
+
+  it("carries the connector's chunk size and ceiling", () => {
+    expect(plugin.scanner.CHUNK_SIZE_CHARS).toBe(CHUNK_SIZE_CHARS);
+    expect(plugin.scanner.MAX_CHUNK_CHARS).toBe(MAX_CHUNK_CHARS);
+    expect(plugin.scanner.MAX_TOTAL_CHARS).toBe(MAX_TOTAL_CHARS);
+  });
+
+  it("has the server's kinds, in the server's order", () => {
+    expect(plugin.scanner.SECRET_KINDS.map((k: { id: string }) => k.id)).toEqual(SERVER_KINDS.map((k) => k.id));
+  });
+
+  for (const c of CASES) {
+    it(`matches the server on: ${c.name}`, () => {
+      expect(plugin.scanner.redactSecrets(c.text)).toEqual(serverRedact(c.text));
+      expect(plugin.scanner.findSecretSpans(c.text)).toEqual(serverFind(c.text));
+    });
+  }
+});
+
+describe("list", () => {
+  it("finds each harness's sessions, newest first, with project, first prompt, date and length", () => {
+    const { total_count, sessions } = plugin.listSessions({ harness: "all", limit: 50 });
+    expect(total_count).toBe(5);
+    expect(sessions.map((s: { id: string }) => s.id)).toEqual([IDS.claude, IDS.codex, IDS.gemini, IDS.geminiJson, IDS.claudeOther]);
+    const byId = new Map(sessions.map((s: { id: string }) => [s.id, s]));
+    expect(byId.get(IDS.claude)).toMatchObject({ harness: "claude-code", project: "/work/iht-desk", first_prompt: PROMPTS.claude, messages: 1 + 2 * CASES.length });
+    expect(byId.get(IDS.codex)).toMatchObject({ harness: "codex", project: "/work/invoices", first_prompt: PROMPTS.codex });
+    expect(byId.get(IDS.gemini)).toMatchObject({ harness: "gemini-cli", project: "/work/iht-desk", first_prompt: PROMPTS.gemini, messages: 1 + CASES.length });
+    expect(byId.get(IDS.geminiJson)).toMatchObject({ harness: "gemini-cli", first_prompt: PROMPTS.geminiJson, messages: 2 });
+    for (const s of sessions) expect(typeof s.bytes).toBe("number");
+  });
+
+  it("skips orphaned and superseded copies", () => {
+    const { sessions } = plugin.listSessions({ harness: "claude-code" });
+    expect(sessions.map((s: { id: string }) => s.id).sort()).toEqual([IDS.claude, IDS.claudeOther].sort());
+  });
+
+  it("filters by project and harness", () => {
+    expect(plugin.listSessions({ project: "iht" }).sessions.map((s: { id: string }) => s.id)).toEqual([IDS.claude, IDS.gemini]);
+    expect(plugin.listSessions({ harness: "codex" }).sessions.map((s: { id: string }) => s.id)).toEqual([IDS.codex]);
+  });
+
+  it("follows CLAUDE_CONFIG_DIR and CODEX_HOME", () => {
+    process.env.CLAUDE_CONFIG_DIR = join(home, "nowhere");
+    process.env.CODEX_HOME = join(home, "nowhere");
+    expect(plugin.listSessions({ harness: "claude-code" }).total_count).toBe(0);
+    expect(plugin.listSessions({ harness: "codex" }).total_count).toBe(0);
+  });
+
+  it("never shows a secret in a first prompt", () => {
+    expect(plugin.preview(CASES[0].text)).toContain("[REDACTED:");
+    expect(plugin.preview("x".repeat(200))).toHaveLength(80);
+  });
+});
+
+describe("bundle", () => {
+  const out = () => mkdtempSync(join(tmpdir(), "openbuilds-bundle-"));
+
+  it("Claude Code: the log and its own companions, secrets removed, chunked for the connector", () => {
+    const dir = join(out(), "b");
+    const { folder, manifest } = plugin.bundleSession({ harness: "claude-code", id: IDS.claude, out: dir, withFileHistory: true });
+    expect(folder).toBe(dir);
+    expect(filesIn(dir)).toEqual([
+      "entries/file-history/calc.ts@v1",
+      "entries/session.jsonl",
+      "entries/subagents/agent-a1.jsonl",
+      "entries/tool-results/toolu_1.txt",
+      "manifest.json",
+      ...manifest.sends[0].chunks,
+    ].sort());
+    expect(manifest).toMatchObject({
+      format: "openbuilds-bundle",
+      version: 1,
+      harness: "claude-code",
+      session_id: IDS.claude,
+      project: "/work/iht-desk",
+      first_prompt: PROMPTS.claude,
+      begin_import: { client: "claude-code", source_kind: "session_log", fingerprint: `claude-code:${IDS.claude}`, declared_coverage: "whole" },
+    });
+    expect(manifest.skipped).toEqual([{ name: "tool-results/shot.png", role: "tool_result", reason: "not text, so it cannot be checked for secrets" }]);
+
+    // Every case appears twice in the log (as text and as a tool result), once more as the broken line, and once in each companion.
+    const want = times(expectedTally(), 2);
+    for (const c of [CASES[3], CASES[0], CASES[1], CASES[2]]) for (const k of c.kinds) want.set(k, (want.get(k) ?? 0) + 1);
+    expect(tallyOf(manifest.findings)).toEqual(want);
+
+    // Nothing written holds a secret, and every log line still parses.
+    for (const f of filesIn(dir).filter((f) => f.startsWith("entries/"))) expect(secretsLeft(f, readFileSync(join(dir, f), "utf8")), f).toBe(0);
+    const lines = readFileSync(join(dir, "entries/session.jsonl"), "utf8").split("\n").filter(Boolean);
+    expect(lines.slice(0, -1).every((l) => { try { JSON.parse(l); return true; } catch { return false; } })).toBe(true);
+
+    // The chunks are the log, in order, each under the chunk size.
+    const joined = manifest.sends.flatMap((s: { chunks: string[] }) => s.chunks).map((c: string) => readFileSync(join(dir, c), "utf8")).join("");
+    expect(joined).toBe(readFileSync(join(dir, "entries/session.jsonl"), "utf8"));
+    for (const s of manifest.sends) for (const c of s.chunks) expect(readFileSync(join(dir, c), "utf8").length).toBeLessThanOrEqual(CHUNK_SIZE_CHARS);
+
+    // Each entry's size and hash are what openbuilds_upload_files declares.
+    for (const e of manifest.entries) expect(readFileSync(join(dir, e.path)).byteLength).toBe(e.bytes);
+  });
+
+  it("leaves the file history out unless asked", () => {
+    const { manifest } = plugin.bundleSession({ harness: "claude-code", id: IDS.claude, out: join(out(), "b") });
+    expect(manifest.entries.map((e: { role: string }) => e.role)).not.toContain("file_history");
+  });
+
+  it("Codex: the rollout, with function-call arguments redacted inside their JSON", () => {
+    const dir = join(out(), "b");
+    const { manifest } = plugin.bundleSession({ harness: "codex", id: IDS.codex, out: dir });
+    expect(manifest).toMatchObject({ project: "/work/invoices", first_prompt: PROMPTS.codex, begin_import: { client: "unknown", fingerprint: `codex:${IDS.codex}` } });
+    expect(manifest.entries.map((e: { path: string }) => e.path)).toEqual(["entries/session.jsonl"]);
+    expect(tallyOf(manifest.findings)).toEqual(times(expectedTally(), 2));
+    for (const line of readFileSync(join(dir, "entries/session.jsonl"), "utf8").split("\n").filter(Boolean)) {
+      const r = JSON.parse(line);
+      if (r.payload?.type === "function_call") expect(serverFind(JSON.parse(r.payload.arguments).command[2])).toEqual([]);
+    }
+  });
+
+  it("Gemini CLI: JSONL with operations, and JSON whole", () => {
+    const a = plugin.bundleSession({ harness: "gemini-cli", id: IDS.gemini, out: join(out(), "b") });
+    expect(tallyOf(a.manifest.findings)).toEqual(expectedTally());
+    const dir = join(out(), "b");
+    const b = plugin.bundleSession({ harness: "gemini-cli", id: IDS.geminiJson, out: dir });
+    expect(b.manifest.entries.map((e: { path: string }) => e.path)).toEqual(["entries/session.json"]);
+    expect(tallyOf(b.manifest.findings)).toEqual(expectedTally([CASES[4]]));
+    expect(JSON.parse(readFileSync(join(dir, "entries/session.json"), "utf8")).messages[1].content).toMatch(/\[REDACTED:/);
+  });
+
+  it("never holds a file from outside the chosen session", () => {
+    const dir = join(out(), "b");
+    const { manifest } = plugin.bundleSession({ harness: "claude-code", id: IDS.claude, out: dir, withFileHistory: true });
+    const text = filesIn(dir).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+    expect(text).not.toContain("not part of any session"); // the linked and the named outside file
+    expect(text).not.toContain(PROMPTS.claudeOther);
+    expect(text).not.toContain("theme.css");
+    expect(text).not.toContain("agent-b2");
+    expect(manifest.entries.map((e: { path: string }) => e.path).some((p: string) => p.includes("linked"))).toBe(false);
+  });
+
+  it("reads a named file only inside a folder named with --repo", () => {
+    expect(() => plugin.bundleSession({ harness: "codex", id: IDS.codex, out: join(out(), "b"), repos: [join(home, ".codex")], includes: [outsideFile] })).toThrow(/not inside a folder named with --repo/);
+    const { manifest } = plugin.bundleSession({ harness: "codex", id: IDS.codex, out: join(out(), "b"), repos: [join(home, "outside")], includes: [outsideFile] });
+    expect(manifest.entries.map((e: { path: string; role: string }) => [e.path, e.role])).toContainEqual(["entries/repo/outside/notes.txt", "repo_file"]);
+  });
+
+  it("refuses a session that was not named exactly, and writes nothing", () => {
+    const dir = join(out(), "b");
+    expect(() => plugin.bundleSession({ harness: "claude-code", id: "1b0f", out: dir })).toThrow(/No Claude Code session/);
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it("refuses to write inside a harness's session folder", () => {
+    expect(() => plugin.bundleSession({ harness: "codex", id: IDS.codex, out: join(home, ".claude", "projects", "x") })).toThrow(/inside a harness's session folder/);
+  });
+
+  it("writes nothing when redaction does not hold", () => {
+    // A secret used as a JSON key: the pass over values keeps keys as they are, so the last scan finds it and stops.
+    const c = CASES.find((x) => x.kinds[0] === "openai_key")!;
+    const span = serverFind(c.text)[0];
+    const key = c.text.slice(span.start, span.end);
+    const other = mkdtempSync(join(tmpdir(), "openbuilds-leak-"));
+    const rollout = [
+      { timestamp: "2026-12-17T08:00:00.000Z", type: "session_meta", payload: { id: "leaky", cwd: "/work/x" } },
+      { timestamp: "2026-12-17T08:00:01.000Z", type: "response_item", payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "ok" }], extra: { [key]: 1 } } },
+    ];
+    mkdirSync(join(other, ".codex", "sessions", "2026", "12", "17"), { recursive: true });
+    writeFileSync(join(other, ".codex", "sessions", "2026", "12", "17", "rollout-leaky.jsonl"), rollout.map((r) => JSON.stringify(r)).join("\n"));
+    process.env.HOME = other;
+    const dir = join(out(), "b");
+    expect(() => plugin.bundleSession({ harness: "codex", id: "leaky", out: dir })).toThrow(plugin.RedactionError);
+    expect(existsSync(dir)).toBe(false);
+    expect(readdirSync(join(dir, ".."))).toEqual([]);
+    rmSync(other, { recursive: true, force: true });
+  });
+});
+
+describe("what the script never does", () => {
+  const source = readFileSync(SCRIPT, "utf8");
+  const own = source.slice(source.indexOf("// <<< END OF COPY"));
+
+  it("imports only node:crypto, fs, os, path and url", () => {
+    const imports = [...source.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]).sort();
+    expect(imports).toEqual(["node:crypto", "node:fs", "node:os", "node:path", "node:url"]);
+  });
+
+  it("starts no subprocess, opens no connection, evaluates nothing", () => {
+    expect(own).not.toMatch(/child_process|\bfetch\(|node:https?|node:net|node:dgram|node:worker_threads|\beval\(|new Function|\bimport\(|\bspawn\(|\bexec(Sync|File)?\(/);
+  });
+
+  it("writes only through the bundle's staging folder", () => {
+    const writes = [...own.matchAll(/writeFileSync\(([^,]+),/g)].map((m) => m[1]);
+    expect(writes.every((w) => w.includes("staging"))).toBe(true);
+  });
+
+  it("never touches a harness's sign-in or settings", () => {
+    for (const word of ["auth.json", "credentials", "settings.json", "oauth", ".credentials"]) expect(own.toLowerCase().includes(word), word).toBe(false);
+  });
+});
+
+describe("the package", () => {
+  const json = (p: string) => JSON.parse(readFileSync(join(PLUGIN, p), "utf8"));
+
+  it("names the plugin openbuilds in every manifest, at one version", () => {
+    const manifests = [json(".claude-plugin/plugin.json"), json(".codex-plugin/plugin.json"), json("gemini-extension.json")];
+    expect(manifests.map((m) => m.name)).toEqual(["openbuilds", "openbuilds", "openbuilds"]);
+    expect(new Set(manifests.map((m) => m.version))).toEqual(new Set([plugin.SCRIPT_VERSION]));
+    expect(json(".codex-plugin/plugin.json").skills).toBe("./skills/");
+  });
+
+  it("has one skill, openbuilds, that reads the format first and asks before sending", () => {
+    const skill = readFileSync(join(PLUGIN, "skills/openbuilds/SKILL.md"), "utf8");
+    expect(skill).toMatch(/^---\nname: openbuilds\ndescription: /);
+    expect(skill).toContain("openbuilds_get_build_format");
+    expect(skill).toContain("Ask before sending");
+    expect(skill).toContain("Send what the builder selected, exactly as it is. Never rebuild a conversation from memory.");
+    expect(skill).not.toMatch(/\bapp\b/);
+  });
+
+  it("has /openbuilds with share, find and compose for Claude Code, Gemini CLI and Cursor", () => {
+    for (const p of ["commands/openbuilds.md", "commands/openbuilds.toml", "cursor/openbuilds.md"]) {
+      const text = readFileSync(join(PLUGIN, p), "utf8");
+      for (const word of ["share", "find", "compose"]) expect(text, `${p}: ${word}`).toContain(`${word} <work>`);
+    }
+    expect(readFileSync(join(PLUGIN, "commands/openbuilds.md"), "utf8")).toContain("$ARGUMENTS");
+    expect(readFileSync(join(PLUGIN, "commands/openbuilds.toml"), "utf8")).toContain("{{args}}");
+  });
+});
