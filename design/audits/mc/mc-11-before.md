@@ -72,8 +72,8 @@ Branch `claude/inspiring-euler-hyhusx` (the session's branch stands in for `mc-1
 
 ### Checks run
 
-- `npx vitest run src/test/sessionReaders.test.ts`: 32 passed (bundles, bounds, structured redaction, both readers on every fixture, the tile rule, held kinds, fixtures listed and secret-free).
-- `npx vitest run src/test/openbuildsPlugin.test.ts`: 87 passed (the plugin's bundle document read back by the server and routed to the Claude Code reader).
+- `npx vitest run src/test/sessionReaders.test.ts`: 31 passed (bundles, bounds, structured redaction, both readers on every fixture, the tile rule, held kinds, fixtures listed and secret-free).
+- `npx vitest run src/test/openbuildsPlugin.test.ts`: 86 passed (the plugin's bundle document read back by the server and routed to the Claude Code reader).
 - `npx vitest run` (whole suite): 23 failed, 15,056 passed. The same 23 fail on main before this change (copy rules, compose UI, gallery, sitemap, UX-10 migration and others), none touched here.
 - `tsc --strict --noUnusedLocals` over `_shared/intake` (readers and bundle modules): clean.
 - Not run: the Deno suites (`deno` is not installed here), including `mcp/index.test.ts`, which covers the two `finish_import` paths this changes.
