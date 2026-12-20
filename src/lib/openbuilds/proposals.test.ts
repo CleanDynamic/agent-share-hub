@@ -136,6 +136,9 @@ describe("a prepared post as the review reads it", () => {
     const labels = Object.fromEntries(KIND_COPY.ask_for_help.questions.map((q) => [q.key, q.label]));
     expect(connector).toContain(`stuck: "${labels.stuck}"`);
     expect(connector).toContain(`tried: "${labels.tried}"`);
+    // Only the form's own labels: a prepared post reads exactly like one a person wrote in the form.
+    const block = connector.slice(connector.indexOf("export const HELP_POST_LABELS"), connector.indexOf("} as const;", connector.indexOf("export const HELP_POST_LABELS")));
+    expect(block.match(/^\s+\w+: "/gm)).toHaveLength(KIND_COPY.ask_for_help.questions.length);
   });
 });
 

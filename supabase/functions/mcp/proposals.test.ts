@@ -171,7 +171,7 @@ const POSTING = new Set(["create_post", "post_from_proposal", "claim_post_propos
 Deno.test("MC-14: a help post's words are the site's Ask for help shape: each answer under its label", () => {
   assertEquals(
     helpPostBody({ problem: "It is off by one", expected: "175,000", observed: "174,999", attempted: "Rounding later" }),
-    `${HELP_POST_LABELS.stuck}\nIt is off by one\n\n${HELP_POST_LABELS.expected}\n175,000\n\n${HELP_POST_LABELS.observed}\n174,999\n\n${HELP_POST_LABELS.tried}\nRounding later`,
+    `${HELP_POST_LABELS.stuck}\nIt is off by one\n\n175,000\n\n174,999\n\n${HELP_POST_LABELS.tried}\nRounding later`,
   );
   assertEquals(helpPostBody({ problem: "  Only this  ", attempted: " " }), `${HELP_POST_LABELS.stuck}\nOnly this`);
 });

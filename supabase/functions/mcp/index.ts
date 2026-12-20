@@ -1618,10 +1618,10 @@ const PrepareHelpPostInput = z
   .object({
     space_id: z.string().min(1).max(300).describe('The space the builder named: its id, its address ("https://openbuilds.ai/openbuilds/spaces/tax-tools") or its slug.'),
     title: z.string().min(1).max(PROPOSAL_TITLE_MAX_CHARS).describe('What the post is about, e.g. "The residence band taper rounds the wrong way".'),
-    problem: z.string().min(1).max(MAX_PROPOSAL_BODY_CHARS).describe("What they are trying to do, and where they are stuck."),
-    expected: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they expected to happen."),
-    observed: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What happened instead."),
-    attempted: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they have tried."),
+    problem: z.string().min(1).max(MAX_PROPOSAL_BODY_CHARS).describe("What they are trying to do. Written under the form's first question, before where they are stuck."),
+    expected: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they expected to happen. With observed, this is where they are stuck."),
+    observed: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What happened instead. With expected, this is where they are stuck."),
+    attempted: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they have tried. Written under What have you tried?, which is never required."),
     ...ProposalCommon,
     piece_refs: ProposalCommon.piece_refs.default([]),
   })

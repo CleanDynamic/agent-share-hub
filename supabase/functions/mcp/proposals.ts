@@ -83,13 +83,12 @@ export const postLink = (rootId: string): string => `${SITE_URL}/openbuilds/topi
 // -----------------------------------------------------------------------------
 
 /**
- * The labels the site's own post window writes (KIND_COPY.ask_for_help in src/lib/openbuilds/kinds.ts), plus two for
- * the parts of the problem the tool may send apart. src/lib/openbuilds/proposals.test.ts holds the browser to the same.
+ * The labels the site's own Ask for help window writes (KIND_COPY.ask_for_help in src/lib/openbuilds/kinds.ts), and no
+ * others: a prepared post reads exactly like one a person wrote in the form. src/lib/openbuilds/proposals.test.ts holds
+ * the browser to the same.
  */
 export const HELP_POST_LABELS = {
   stuck: "What are you trying to do, and where are you stuck?",
-  expected: "What I expected",
-  observed: "What happened",
   tried: "What have you tried?",
 } as const;
 
@@ -102,15 +101,17 @@ export interface HelpPostFields {
 
 /**
  * The words a help post shows, as the site writes an Ask for help post (bodyOf): each answer under its label on a line
- * of its own. Expected and observed go inside the first answer, under their own labels. Only the builder's tool's own
- * text and fixed labels: nothing written here.
+ * of its own. The form's first question is what you are trying to do and where you are stuck: problem is the first,
+ * expected and observed together the second, as paragraphs of the one answer. attempted is What have you tried?,
+ * which is never required. Only the builder's tool's own text and the form's labels: nothing written here.
  */
 export function helpPostBody(fields: HelpPostFields): string {
-  const part = (label: string, text: string | undefined) => (text && text.trim() ? `${label}\n${text.trim()}` : null);
-  const stuck = [fields.problem.trim(), part(HELP_POST_LABELS.expected, fields.expected), part(HELP_POST_LABELS.observed, fields.observed)]
+  const text = (value: string | undefined) => (value && value.trim() ? value.trim() : null);
+  const part = (label: string, answer: string | null) => (answer ? `${label}\n${answer}` : null);
+  const stuck = [text(fields.problem), text(fields.expected), text(fields.observed)]
     .filter((p): p is string => Boolean(p))
     .join("\n\n");
-  return [part(HELP_POST_LABELS.stuck, stuck), part(HELP_POST_LABELS.tried, fields.attempted)]
+  return [part(HELP_POST_LABELS.stuck, stuck || null), part(HELP_POST_LABELS.tried, text(fields.attempted))]
     .filter((p): p is string => Boolean(p))
     .join("\n\n");
 }
@@ -131,8 +132,8 @@ const PREPARE_COMMON =
 
 export const PREPARE_HELP_POST_DESCRIPTION =
   `Prepares a help post for the builder to review and post in one of ${SITE_NAME}'s spaces. Use it only when the ` +
-  "builder asks for help with something they are making, with the space they name. Write the problem, and what " +
-  "they expected, what happened and what they tried when known. " + PREPARE_COMMON;
+  "builder asks for help with something they are making, with the space they name. Write what they are trying to do, " +
+  "then where they are stuck (what they expected and what happened) and what they tried when known. " + PREPARE_COMMON;
 
 export const PREPARE_REPLY_DESCRIPTION =
   `Prepares a reply for the builder to review and post in a thread on ${SITE_NAME}. Use it only for the one thread ` +
