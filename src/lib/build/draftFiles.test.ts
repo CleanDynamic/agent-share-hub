@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("./media", () => ({ uploadMedia: vi.fn(), deleteMedia: vi.fn() }));
 
-import { CHECK_FAILED, DRAFT_FILES_COPY, filesStillPrivate, privateFilesLine, refusePrivateFiles, type DraftFilesClient, type DraftFilesMover } from "./draftFiles";
+import { CHECK_FAILED, DRAFT_FILES_COPY, privateFilesLine, refusePrivateFiles, type DraftFilesClient, type DraftFilesMover } from "./draftFiles";
 
 const B = "b0000000-0000-4000-8000-0000000006bb";
 const U = "u0000000-0000-4000-8000-0000000006aa";
@@ -78,7 +78,7 @@ function fake(setup: Setup = {}) {
 describe("files still private to a draft", () => {
   it("reads only this build's checked files", async () => {
     const { client, calls } = fake({ files: { data: [row("f1", "chart.png")], error: null } });
-    expect(await filesStillPrivate(B, client)).toEqual(["chart.png"]);
+    await expect(refusePrivateFiles(B, client)).rejects.toThrow(privateFilesLine(["chart.png"]));
     expect(calls).toContainEqual(["select", "draft_files", "id, name, path, media_type"]);
     expect(calls).toContainEqual(["eq", "draft_files", "build_id", B]);
     expect(calls).toContainEqual(["eq", "draft_files", "state", "checked"]);
@@ -86,7 +86,6 @@ describe("files still private to a draft", () => {
 
   it("is empty until MC-06 is applied, and Post goes ahead", async () => {
     const { client } = fake({ files: { data: null, error: { code: "PGRST205" } } });
-    expect(await filesStillPrivate(B, client)).toEqual([]);
     await expect(refusePrivateFiles(B, client)).resolves.toBeUndefined();
   });
 

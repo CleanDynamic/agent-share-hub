@@ -301,7 +301,7 @@ import {
   sealImport,
   sumFindings,
 } from "./pipe.ts";
-import type { ManifestEntry, PipeAction } from "./pipe.ts";
+import type { ManifestEntry } from "./pipe.ts";
 import { entryName, rawOverdue, sourcePath, sourcesLive, sourceTitle, toolOf } from "./sources.ts";
 import {
   ARRIVAL_WORDS,

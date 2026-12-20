@@ -86,11 +86,6 @@ async function readFiles(buildId: string, client: DraftFilesClient): Promise<Dra
   return (data ?? []) as DraftFileRow[];
 }
 
-/** The names of the files this build still holds in private draft storage, oldest first. Empty until MC-06 is applied. */
-export async function filesStillPrivate(buildId: string, client: DraftFilesClient = db()): Promise<string[]> {
-  return (await readFiles(buildId, client)).map((row) => row.name);
-}
-
 const MISSING_FUNCTION = new Set(["PGRST202", "42883"]);
 const NO_FILE = "00000000-0000-0000-0000-000000000000";
 
