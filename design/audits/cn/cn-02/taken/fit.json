@@ -1,0 +1,3856 @@
+{
+ "prompt": "cn-02",
+ "base": "design/audits/cn/baseline/fit.json",
+ "runs": [
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "build-page-1440-dusk-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 1501
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 1501
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 104,
+     "y": 24,
+     "w": 876,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 452,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 462,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 104,
+     "y": 109,
+     "w": 876,
+     "h": 717
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 120,
+     "y": 122,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 120,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 869,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 932,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 120,
+     "y": 166,
+     "w": 844,
+     "h": 647
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 104,
+     "y": 850,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 104,
+     "y": 854,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 765,
+     "y": 850,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 104,
+     "y": 898,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 104,
+     "y": 904,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 469,
+     "y": 904,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 104,
+     "y": 944,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 104,
+     "y": 944,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 120,
+     "y": 957,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 120,
+     "y": 969,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 175,
+     "y": 969,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 814,
+     "y": 970,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 104,
+     "y": 1046,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 120,
+     "y": 1059,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 120,
+     "y": 1071,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 178,
+     "y": 1071,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 814,
+     "y": 1072,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 120,
+     "y": 1111,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 120,
+     "y": 1111,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 137,
+     "y": 1137,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 197,
+     "y": 1124,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 257,
+     "y": 1129,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 197,
+     "y": 1156,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 197,
+     "y": 1178,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 197,
+     "y": 1179,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 270,
+     "y": 1179,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 312,
+     "y": 1179,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 133,
+     "y": 1241,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 150,
+     "y": 1267,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 210,
+     "y": 1254,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 270,
+     "y": 1259,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 210,
+     "y": 1286,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 210,
+     "y": 1308,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 210,
+     "y": 1309,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 283,
+     "y": 1309,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 325,
+     "y": 1309,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 104,
+     "y": 1388,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 155,
+     "y": 1401,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 155,
+     "y": 1419,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 155,
+     "y": 1440,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 155,
+     "y": 1442,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 103,
+     "y": 943,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "aside[Details]",
+     "x": 996,
+     "y": 24,
+     "w": 340,
+     "h": 56
+    },
+    {
+     "key": "testid:reader-details",
+     "x": 1016,
+     "y": 44,
+     "w": 300,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 452,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 104,
+       "y": 65,
+       "w": 876,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 104,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "build-page-1440-exhibition-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 1501
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 1501
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 104,
+     "y": 24,
+     "w": 876,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 452,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 462,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 104,
+     "y": 109,
+     "w": 876,
+     "h": 717
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 120,
+     "y": 122,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 120,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 869,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 932,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 120,
+     "y": 166,
+     "w": 844,
+     "h": 647
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 104,
+     "y": 850,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 104,
+     "y": 854,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 765,
+     "y": 850,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 104,
+     "y": 898,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 104,
+     "y": 904,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 469,
+     "y": 904,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 104,
+     "y": 944,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 104,
+     "y": 944,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 120,
+     "y": 957,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 120,
+     "y": 969,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 175,
+     "y": 969,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 814,
+     "y": 970,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 104,
+     "y": 1046,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 120,
+     "y": 1059,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 120,
+     "y": 1071,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 178,
+     "y": 1071,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 814,
+     "y": 1072,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 120,
+     "y": 1111,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 120,
+     "y": 1111,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 137,
+     "y": 1137,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 197,
+     "y": 1124,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 257,
+     "y": 1129,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 197,
+     "y": 1156,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 197,
+     "y": 1178,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 197,
+     "y": 1179,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 270,
+     "y": 1179,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 312,
+     "y": 1179,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 133,
+     "y": 1241,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 150,
+     "y": 1267,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 210,
+     "y": 1254,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 270,
+     "y": 1259,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 210,
+     "y": 1286,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 210,
+     "y": 1308,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 210,
+     "y": 1309,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 283,
+     "y": 1309,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 325,
+     "y": 1309,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 104,
+     "y": 1388,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 155,
+     "y": 1401,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 155,
+     "y": 1419,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 155,
+     "y": 1440,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 155,
+     "y": 1442,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 103,
+     "y": 943,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "aside[Details]",
+     "x": 996,
+     "y": 24,
+     "w": 340,
+     "h": 56
+    },
+    {
+     "key": "testid:reader-details",
+     "x": 1016,
+     "y": 44,
+     "w": 300,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 452,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 104,
+       "y": 65,
+       "w": 876,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 104,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "build-page-1180-dusk-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 1467
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 1467
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 24,
+     "y": 24,
+     "w": 816,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 372,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 382,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 24,
+     "y": 109,
+     "w": 816,
+     "h": 683
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 40,
+     "y": 122,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 40,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 729,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 792,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 40,
+     "y": 166,
+     "w": 784,
+     "h": 613
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 816,
+     "w": 816,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 820,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 625,
+     "y": 816,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 864,
+     "w": 816,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 870,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 870,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 910,
+     "w": 816,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 910,
+     "w": 816,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 923,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 936,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 936,
+     "w": 571,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 674,
+     "y": 937,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 1012,
+     "w": 816,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 1025,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 1038,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 1038,
+     "w": 568,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 674,
+     "y": 1039,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 1077,
+     "w": 784,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 1077,
+     "w": 784,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 1104,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 1090,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 1096,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 1122,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 1144,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 1145,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 1145,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 1145,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 1207,
+     "w": 758,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 1234,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 1220,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 1226,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 1252,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 1274,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 1275,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 1275,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 1275,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 1354,
+     "w": 816,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 1367,
+     "w": 750,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 1385,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 1406,
+     "w": 750,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 1409,
+     "w": 672,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 909,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "aside[Details]",
+     "x": 856,
+     "y": 24,
+     "w": 300,
+     "h": 56
+    },
+    {
+     "key": "testid:reader-details",
+     "x": 876,
+     "y": 44,
+     "w": 260,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 372,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 24,
+       "y": 65,
+       "w": 816,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 24,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "build-page-1180-exhibition-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 1467
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 1467
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 24,
+     "y": 24,
+     "w": 816,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 372,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 382,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 24,
+     "y": 109,
+     "w": 816,
+     "h": 683
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 40,
+     "y": 122,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 40,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 729,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 792,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 40,
+     "y": 166,
+     "w": 784,
+     "h": 613
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 816,
+     "w": 816,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 820,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 625,
+     "y": 816,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 864,
+     "w": 816,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 870,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 870,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 910,
+     "w": 816,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 910,
+     "w": 816,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 923,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 936,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 936,
+     "w": 571,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 674,
+     "y": 937,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 1012,
+     "w": 816,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 1025,
+     "w": 784,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 1038,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 1038,
+     "w": 568,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 674,
+     "y": 1039,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 1077,
+     "w": 784,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 1077,
+     "w": 784,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 1104,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 1090,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 1096,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 1122,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 1144,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 1145,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 1145,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 1145,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 1207,
+     "w": 758,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 1234,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 1220,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 1226,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 1252,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 1274,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 1275,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 1275,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 1275,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 1354,
+     "w": 816,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 1367,
+     "w": 750,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 1385,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 1406,
+     "w": 750,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 1409,
+     "w": 672,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 909,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "aside[Details]",
+     "x": 856,
+     "y": 24,
+     "w": 300,
+     "h": 56
+    },
+    {
+     "key": "testid:reader-details",
+     "x": 876,
+     "y": 44,
+     "w": 260,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 372,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 24,
+       "y": 65,
+       "w": 816,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 24,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "build-page-900-dusk-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 1487
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 1487
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 24,
+     "y": 24,
+     "w": 852,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 372,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 382,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 24,
+     "y": 109,
+     "w": 852,
+     "h": 704
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 40,
+     "y": 122,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 40,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 765,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 828,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 40,
+     "y": 166,
+     "w": 820,
+     "h": 634
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 836,
+     "w": 852,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 840,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 661,
+     "y": 836,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 884,
+     "w": 852,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 890,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 890,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 930,
+     "w": 852,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 930,
+     "w": 852,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 943,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 956,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 956,
+     "w": 607,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 710,
+     "y": 957,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 1032,
+     "w": 852,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 1045,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 1058,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 1058,
+     "w": 604,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 710,
+     "y": 1059,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 1097,
+     "w": 820,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 1097,
+     "w": 820,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 1124,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 1110,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 1116,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 1142,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 1164,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 1165,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 1165,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 1165,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 1227,
+     "w": 794,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 1254,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 1240,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 1246,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 1272,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 1294,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 1295,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 1295,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 1295,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 1374,
+     "w": 852,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 1387,
+     "w": 786,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 1405,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 1426,
+     "w": 786,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 1429,
+     "w": 708,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 929,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 372,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 24,
+       "y": 65,
+       "w": 852,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 24,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 900,
+   "theme": "noon",
+   "picture": "build-page-900-exhibition-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 1487
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 1487
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 24,
+     "y": 24,
+     "w": 852,
+     "h": 61
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 372,
+     "y": 65,
+     "w": 169,
+     "h": 20
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 382,
+     "y": 65,
+     "w": 159,
+     "h": 20
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 24,
+     "y": 109,
+     "w": 852,
+     "h": 704
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 40,
+     "y": 122,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 40,
+     "y": 134,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 765,
+     "y": 134,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 828,
+     "y": 128,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 40,
+     "y": 166,
+     "w": 820,
+     "h": 634
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 836,
+     "w": 852,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 840,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 661,
+     "y": 836,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 884,
+     "w": 852,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 890,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 890,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 930,
+     "w": 852,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 930,
+     "w": 852,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 943,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 956,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 956,
+     "w": 607,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 710,
+     "y": 957,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 1032,
+     "w": 852,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 1045,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 1058,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 1058,
+     "w": 604,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 710,
+     "y": 1059,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 1097,
+     "w": 820,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 1097,
+     "w": 820,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 1124,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 1110,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 1116,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 1142,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 1164,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 1165,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 1165,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 1165,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 1227,
+     "w": 794,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 1254,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 1240,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 1246,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 1272,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 1294,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 1295,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 1295,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 1295,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 1374,
+     "w": 852,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 1387,
+     "w": 786,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 1405,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 1426,
+     "w": 786,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 1429,
+     "w": 708,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 929,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "· Rebuilt from Corner café",
+     "box": {
+      "x": 372,
+      "y": 65,
+      "w": 169,
+      "h": 20
+     },
+     "host": {
+      "tag": "p",
+      "testid": null,
+      "box": {
+       "x": 24,
+       "y": 65,
+       "w": 852,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "span",
+       "testid": null,
+       "box": {
+        "x": 24,
+        "y": 65,
+        "w": 348,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 32,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 0,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "build-page-390-dusk-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 392,
+    "scrollHeight": 1403
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1403
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 14,
+     "y": 68,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 14,
+     "y": 68,
+     "w": 159,
+     "h": 44
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 14,
+     "y": 136,
+     "w": 362,
+     "h": 539
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 14,
+     "y": 136,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 22,
+     "y": 148,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 273,
+     "y": 148,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 332,
+     "y": 136,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 14,
+     "y": 180,
+     "w": 362,
+     "h": 495
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 14,
+     "y": 698,
+     "w": 362,
+     "h": 689
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 14,
+     "y": 698,
+     "w": 275,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 278,
+     "y": 736,
+     "w": 98,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 14,
+     "y": 790,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:build-list",
+     "x": 14,
+     "y": 850,
+     "w": 362,
+     "h": 537
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 14,
+     "y": 890,
+     "w": 362,
+     "h": 60
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 14,
+     "y": 890,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 18,
+     "y": 903,
+     "w": 46,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 68,
+     "y": 903,
+     "w": 130,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 202,
+     "y": 904,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 14,
+     "y": 942,
+     "w": 362,
+     "h": 8
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 14,
+     "y": 974,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 14,
+     "y": 974,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 18,
+     "y": 987,
+     "w": 49,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 71,
+     "y": 987,
+     "w": 127,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 202,
+     "y": 988,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body~1",
+     "x": 14,
+     "y": 1026,
+     "w": 362,
+     "h": 248
+    },
+    {
+     "key": "testid:session-head",
+     "x": 22,
+     "y": 1026,
+     "w": 346,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 37,
+     "y": 1055,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open",
+     "x": 89,
+     "y": 1039,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 149,
+     "y": 1045,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 89,
+     "y": 1071,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 89,
+     "y": 1093,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 89,
+     "y": 1094,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 162,
+     "y": 1094,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 204,
+     "y": 1094,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 35,
+     "y": 1156,
+     "w": 320,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 50,
+     "y": 1185,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 102,
+     "y": 1169,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 162,
+     "y": 1175,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 102,
+     "y": 1201,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 102,
+     "y": 1223,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 102,
+     "y": 1224,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 175,
+     "y": 1224,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 217,
+     "y": 1224,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 14,
+     "y": 1298,
+     "w": 362,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 65,
+     "y": 1311,
+     "w": 296,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 65,
+     "y": 1329,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 65,
+     "y": 1350,
+     "w": 296,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 65,
+     "y": 1353,
+     "w": 218,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 13,
+     "y": 849,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "Rebuilt from Corner café",
+     "box": {
+      "x": 14,
+      "y": 68,
+      "w": 362,
+      "h": 44
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 14,
+       "y": 48,
+       "w": 362,
+       "h": 64
+      },
+      "direction": "column",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "p",
+       "testid": null,
+       "box": {
+        "x": 14,
+        "y": 48,
+        "w": 362,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 24,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": true,
+   "moved": [],
+   "grew": 44,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "build-page",
+   "views": [],
+   "url": "connected?shot=page&links=taken",
+   "width": 390,
+   "theme": "noon",
+   "picture": "build-page-390-exhibition-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 392,
+    "scrollHeight": 1403
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1403
+    },
+    {
+     "key": "testid:page-title-block",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:byline-links",
+     "x": 14,
+     "y": 68,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:byline-rebuilt-from",
+     "x": 14,
+     "y": 68,
+     "w": 159,
+     "h": 44
+    },
+    {
+     "key": "testid:build-thread",
+     "x": 14,
+     "y": 136,
+     "w": 362,
+     "h": 539
+    },
+    {
+     "key": "testid:post-group-head",
+     "x": 14,
+     "y": 136,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-label",
+     "x": 22,
+     "y": 148,
+     "w": 32,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-count",
+     "x": 273,
+     "y": 148,
+     "w": 55,
+     "h": 20
+    },
+    {
+     "key": "testid:post-group-chevron",
+     "x": 332,
+     "y": 136,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:post-group-body",
+     "x": 14,
+     "y": 180,
+     "w": 362,
+     "h": 495
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 14,
+     "y": 698,
+     "w": 362,
+     "h": 689
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 14,
+     "y": 698,
+     "w": 275,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 278,
+     "y": 736,
+     "w": 98,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 14,
+     "y": 790,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:build-list",
+     "x": 14,
+     "y": 850,
+     "w": 362,
+     "h": 537
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 14,
+     "y": 890,
+     "w": 362,
+     "h": 60
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 14,
+     "y": 890,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 18,
+     "y": 903,
+     "w": 46,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 68,
+     "y": 903,
+     "w": 130,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 202,
+     "y": 904,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 14,
+     "y": 942,
+     "w": 362,
+     "h": 8
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 14,
+     "y": 974,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 14,
+     "y": 974,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 18,
+     "y": 987,
+     "w": 49,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 71,
+     "y": 987,
+     "w": 127,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 202,
+     "y": 988,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body~1",
+     "x": 14,
+     "y": 1026,
+     "w": 362,
+     "h": 248
+    },
+    {
+     "key": "testid:session-head",
+     "x": 22,
+     "y": 1026,
+     "w": 346,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 37,
+     "y": 1055,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open",
+     "x": 89,
+     "y": 1039,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 149,
+     "y": 1045,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 89,
+     "y": 1071,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 89,
+     "y": 1093,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 89,
+     "y": 1094,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 162,
+     "y": 1094,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 204,
+     "y": 1094,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 35,
+     "y": 1156,
+     "w": 320,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 50,
+     "y": 1185,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 102,
+     "y": 1169,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 162,
+     "y": 1175,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 102,
+     "y": 1201,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 102,
+     "y": 1223,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 102,
+     "y": 1224,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 175,
+     "y": 1224,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 217,
+     "y": 1224,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 14,
+     "y": 1298,
+     "w": 362,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 65,
+     "y": 1311,
+     "w": 296,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 65,
+     "y": 1329,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 65,
+     "y": 1350,
+     "w": 296,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 65,
+     "y": 1353,
+     "w": 218,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 13,
+     "y": 849,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"byline-links\"]",
+     "text": "Rebuilt from Corner café",
+     "box": {
+      "x": 14,
+      "y": 68,
+      "w": 362,
+      "h": 44
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 14,
+       "y": 48,
+       "w": 362,
+       "h": 64
+      },
+      "direction": "column",
+      "gaps": []
+     },
+     "siblings": [
+      {
+       "tag": "p",
+       "testid": null,
+       "box": {
+        "x": 14,
+        "y": 48,
+        "w": 362,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 14,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Bakery homepage",
+      "style": {
+       "fontSize": 24,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": true,
+   "moved": [],
+   "grew": 44,
+   "flags": []
+  }
+ ]
+}

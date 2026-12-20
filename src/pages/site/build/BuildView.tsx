@@ -686,6 +686,7 @@ export function BuildByline({ maker, thread, phone, flush = false, links }: { ma
   /* SV-16: "with @kit and @dax", the part of the credit line after the maker. */
   const withLine = (maker?.contributors?.length ?? 0) > 0 ? creditLine("", maker?.contributors ?? []).trim() : "";
   const published = thread?.published;
+  const linked = (links?.length ?? 0) > 0;
   const nameNode = profileHref ? (
     <Link to={profileHref} data-testid="build-author-name" style={{ color: t.text, textDecoration: "none", ...(phone ? { display: "inline-flex", alignItems: "center", minHeight: 44 } : null) }}>
       {name}
@@ -698,13 +699,14 @@ export function BuildByline({ maker, thread, phone, flush = false, links }: { ma
       {name || handle || published || (links?.length ?? 0) > 0 ? (
         <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: flush ? 0 : 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
           {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
-          {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
-          <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
+          {/* CN-02: with links, the source's title gives way before the handle, and the handle before the name. */}
+          {name ? <span style={{ ...text(15, 600, t.text), flex: linked ? "none" : "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
+          <span style={{ ...text(15, 400, t.label), display: "flex", flex: linked ? "0 100 auto" : "0 1 auto", minWidth: 0 }}>
             {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
             {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
             {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
             {/* CN-02 H2, H22: the links after @builder, in this span's own type and colour. */}
-            <BylineLinks links={links} phone={false} lead={Boolean(handle || published || withLine)} style={{ flex: "0 1 auto" }} />
+            <BylineLinks links={links} phone={false} lead={Boolean(handle || published || withLine)} style={{ flex: "0 1000 auto" }} />
           </span>
           {follow ? (
             <Button data-testid="build-follow" variant="secondary" size={phone ? 44 : 32} fontSize={13} disabled={follow.busy} onClick={follow.onToggle} style={{ marginLeft: "auto" }}>

@@ -31,7 +31,7 @@
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
-import { BuildByline } from "@/pages/site/build/BuildView";
+import { BylineLinks } from "@/pages/site/build/BylineLinks";
 import { bylineLinksOf, type BylineLink } from "@/pages/site/build/bylineLinks";
 import { ConnectedPostShot } from "./ConnectedPost";
 import { useMemo, useState } from "react";
@@ -378,23 +378,35 @@ function MenusShot({ view, phone, open, builder }: { view: BuildStepsView; phone
 }
 
 /**
- * CN-02: `?links=` draws the build page's byline with its links, as `BuildPage` gives them (`bylineLinksOf`): `top` a build with
- * rebuilds and posts; `rebuild` a posted rebuild whose source changed a step, seen by its builder; `taken` the same after Take it.
- * Absent: no byline, the page as it was.
+ * CN-02: `?links=` draws the byline's links as `BuildPage` gives them (`bylineLinksOf`), after the line's `@maya` as the reference
+ * has them: `top` a rebuild with rebuilds and posts of its own; `rebuild` the builder's rebuild whose source changed Step 4; `taken`
+ * the same after Take it. Absent: no links, the page as it was (F5).
  */
 function bylineShot(state: string | null): readonly BylineLink[] | null {
-  if (state === "top") return bylineLinksOf({ slug: "bakery-homepage", relations: [], credit: null, rebuildCount: 3, posts: [{ to: "/openbuilds/topics/t1" }, { to: "/openbuilds/topics/t0" }] });
-  if (state === "rebuild" || state === "taken")
-    return bylineLinksOf({
-      slug: "crumb-and-co",
-      relations: [],
-      credit: { title: "Bakery homepage", handle: "maya" },
-      sourceSlug: "bakery-homepage",
-      rebuildCount: 1,
-      posts: [{ to: "/openbuilds/topics/t2" }],
-      sourceChanged: state === "rebuild" ? { steps: ["4"], to: "/compose/crumb?step=r4&source=r4&from=s4", source: "Bakery homepage" } : undefined,
-    });
+  const rebuilt = { slug: "bakery-homepage", relations: [], credit: { title: "Corner café", handle: "kofi" }, sourceSlug: "corner-cafe" };
+  if (state === "top") return bylineLinksOf({ ...rebuilt, rebuildCount: 3, posts: [{ to: "/openbuilds/topics/t1" }, { to: "/openbuilds/topics/t0" }] });
+  if (state === "rebuild") return bylineLinksOf({ ...rebuilt, sourceChanged: { steps: ["4"], to: "/compose/bakery?step=n4&source=n4&from=c4", source: "Corner café" } });
+  if (state === "taken") return bylineLinksOf(rebuilt);
   return null;
+}
+
+/** CN-02: the title block's line with its links: in the line on desktop (`BuildView`'s byline row), its second line on a phone (`PhoneBuild`). */
+function ShotLine({ line, links, phone }: { line: string; links: readonly BylineLink[] | null; phone: boolean }) {
+  const type = { margin: 0, fontSize: 14, color: t.text2 } as const;
+  if (!links) return <p style={type}>{line}</p>;
+  if (phone)
+    return (
+      <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <p style={type}>{line}</p>
+        <BylineLinks links={links} phone style={type} />
+      </div>
+    );
+  return (
+    <p style={{ ...type, display: "flex", minWidth: 0, whiteSpace: "nowrap" }}>
+      <span style={{ flex: "none" }}>{line}</span>
+      <BylineLinks links={links} phone={false} lead style={{ flex: "0 1 auto" }} />
+    </p>
+  );
 }
 
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
@@ -407,8 +419,7 @@ function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view
           <div style={{ background: t.surface, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
             <header data-testid="page-title-block" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>{thread.build.title}</h1>
-              <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>{line}</p>
-              {byline ? <BuildByline maker={byline.some((link) => link.key === "rebuilt-from") ? { name: "Kofi Mensah", handle: "kofi", avatarUrl: null, userId: "u-kofi" } : { name: "Maya Okafor", handle: "maya", avatarUrl: null, userId: "u-maya" }} thread={{ published: "3 days ago" }} phone={phone} links={byline} /> : null}
+              <ShotLine line={line} links={byline} phone={phone} />
             </header>
             <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
               <PostGroup thread={thread} phone={phone} startFolded={fold} />
