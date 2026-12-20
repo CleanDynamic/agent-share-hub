@@ -28,6 +28,10 @@
      grouped build in those places. Three shots of its own, in `ConnectedGrouped.tsx`: `groups` (its List, composer and build page),
      `everywhere` (Step 1 in every place a step is drawn) and `windows&window=<key>` (each window, every optional detail filled).
 
+   - TR-00 `&build=cli` and `&build=newsletter`: the tile rule's two example builds (`src/dev/fixtures/tileRule.ts`, from the Map
+     visualiser fixture under the rule), in every shot drawn from the build here. The CLI build opens on Session 3 with Step 4 selected,
+     the newsletter on Session 7 with Step 7 selected: `page` is the build page, `list` the composer's List and `editor` its window.
+
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
@@ -85,6 +89,7 @@ import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/de
 import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
+import { isTileRuleName, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
 const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
@@ -114,6 +119,10 @@ const BUILDS = {
   iht: { names: IHT_NAMES, results: IHT_RESULTS, media: ihtBuild.media, src: IHT_PICTURES, step: "30000000-0000-4000-8000-000000000009", session: 3, build: ihtBuild.ref, line: ihtBuild.line },
   grouped: { names: GROUPED_NAMES, results: GROUPED_RESULTS, media: new Map(), src: new Map(), step: "g1", session: 1, build: GROUPED_BUILD, line: "A ticket router, built in three sessions · @maya" },
 } as const;
+
+/** TR-00: what changes with `&build=cli` or `&build=newsletter`. Neither build has a Result or pictures. */
+const tileRuleKit = (one: TileRuleBuild) => ({ names: one.names, results: [] as ListResult[], media: one.media, src: new Map<string, string>() as ReadonlyMap<string, string>, step: one.step, session: one.session, build: one.ref, line: one.line });
+const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter) };
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
 const DEMO_BUILD = "connected-bakery";
@@ -157,10 +166,13 @@ function ConnectedShots(_: DesignPageProps) {
   const grouped = params.get("build") === "grouped";
   /* BP-00: \`&build=iht\`, the inheritance tax desk calculator the BP series films. */
   const iht = params.get("build") === "iht";
-  const kit = iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery;
+  /* TR-00: `&build=cli`, `&build=newsletter`, the tile rule's example builds. */
+  const named = params.get("build");
+  const rule = isTileRuleName(named) ? TILE_RULE_BUILDS[named] : null;
+  const kit = isTileRuleName(named) ? TILE_RULE_KITS[named] : iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery;
   // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
   const extra = params.get("extra") === "sw05a";
-  const build = useMemo(() => (iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [iht, grouped, extra]);
+  const build = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
   const { steps, groups, making, post } = build;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);
