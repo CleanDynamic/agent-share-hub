@@ -24,8 +24,10 @@ vi.mock("./postColumns", () => ({ kindTitleLive: () => true, carriesKind: () => 
 import { KIND_COPY } from "./kinds";
 import { postFromProposal } from "./posts";
 import {
+  PREPARED_LIST_COPY,
   PROPOSAL_COPY,
   attachmentOfRef,
+  listPreparedPosts,
   labelPreselected,
   postProposal,
   proposalErrorLine,
@@ -60,7 +62,7 @@ function fake(tables: Record<string, { data: unknown; error: unknown }> = {}) {
   const removed: string[][] = [];
   const chain = (table: string) => {
     const self: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "in", "limit", "maybeSingle"]) self[m] = () => self;
+    for (const m of ["select", "eq", "in", "gt", "order", "limit", "maybeSingle"]) self[m] = () => self;
     self.then = (resolve: (v: unknown) => unknown) => {
       reads.push(table);
       return Promise.resolve(tables[table] ?? { data: null, error: null }).then(resolve);
@@ -139,6 +141,35 @@ describe("a prepared post as the review reads it", () => {
     // Only the form's own labels: a prepared post reads exactly like one a person wrote in the form.
     const block = connector.slice(connector.indexOf("export const HELP_POST_LABELS"), connector.indexOf("} as const;", connector.indexOf("export const HELP_POST_LABELS")));
     expect(block.match(/^\s+\w+: "/gm)).toHaveLength(KIND_COPY.ask_for_help.questions.length);
+  });
+});
+
+describe("the posts to review on Drafts", () => {
+  it("before the migration, or on a failed read, there are none", async () => {
+    expect(await listPreparedPosts(fake({ post_proposals: { data: null, error: { code: "PGRST205" } } }).db)).toEqual([]);
+    expect(await listPreparedPosts(fake({ post_proposals: { data: null, error: { code: "57014" } } }).db)).toEqual([]);
+    expect(await listPreparedPosts(fake({ post_proposals: { data: [], error: null } }).db)).toEqual([]);
+  });
+
+  it("names the space or thread each is for, and when it expires, and never its words", async () => {
+    const { db } = fake({
+      post_proposals: {
+        data: [
+          { id: "p1", kind: "help_post", space_id: "s1", thread_id: null, expires_at: "2026-12-24T10:00:00Z", body: "never read" },
+          { id: "p2", kind: "reply", space_id: null, thread_id: "t1", expires_at: "2026-12-26T10:00:00Z" },
+        ],
+        error: null,
+      },
+      spaces: { data: [{ id: "s1", name: "Tax tools" }], error: null },
+      openbuild_posts: { data: [{ id: "t1", title: null, body: "Taper is off by a pound\nWhere is the rounding?" }], error: null },
+    });
+    const list = await listPreparedPosts(db, Date.parse("2026-12-20T00:00:00Z"));
+    expect(list).toEqual([
+      { id: "p1", where: "A post asking for help, in Tax tools", expiresAt: "2026-12-24T10:00:00Z" },
+      { id: "p2", where: 'A reply in "Taper is off by a pound"', expiresAt: "2026-12-26T10:00:00Z" },
+    ]);
+    expect(PREPARED_LIST_COPY.head(1)).toBe("1 post to review");
+    expect(PREPARED_LIST_COPY.head(2)).toBe("2 posts to review");
   });
 });
 

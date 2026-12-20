@@ -256,6 +256,65 @@ async function readContext(p: Proposal, db: ProposalClient): Promise<ProposalCon
   };
 }
 
+/* ── the group on Drafts ── */
+
+/** The words of the "posts to review" group on Drafts. */
+export const PREPARED_LIST_COPY = {
+  head: (n: number) => `${n} ${n === 1 ? "post" : "posts"} to review`,
+  help: (space: string | null) => (space ? `A post asking for help, in ${space}` : "A post asking for help, in a space"),
+  reply: (thread: string | null) => (thread ? `A reply in "${thread}"` : "A reply in a thread"),
+  expires: (iso: string) => `Expires ${new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+} as const;
+
+/** One prepared post waiting for its builder: what it is for and when it expires. Never its words. */
+export interface PreparedSummary {
+  id: string;
+  where: string;
+  expiresAt: string;
+}
+
+/** The most rows the group reads. A builder has at most five open (MAX_OPEN_PROPOSALS). */
+const PREPARED_LIST_MAX = 20;
+
+/**
+ * The builder's prepared posts still waiting for review, soonest to expire first, each naming the space or thread it is
+ * for. Only the builder reads these (the table is owner-only): it is not in a feed and sends nothing. Before the migration
+ * the table is missing and there are none; a failed read shows none too, since every one is still at its own address.
+ */
+export async function listPreparedPosts(db: ProposalClient = client(), now: number = Date.now()): Promise<PreparedSummary[]> {
+  const read = await db
+    .from("post_proposals")
+    .select("id, kind, space_id, thread_id, expires_at")
+    .eq("status", "needs_review")
+    .gt("expires_at", new Date(now).toISOString())
+    .order("expires_at", { ascending: true })
+    .limit(PREPARED_LIST_MAX);
+  if (read.error) {
+    if (!isMissingTable(read.error)) log("list failed", read.error);
+    return [];
+  }
+  const rows = (read.data ?? []) as Array<{ id: string; kind: "help_post" | "reply"; space_id: string | null; thread_id: string | null; expires_at: string }>;
+  if (!rows.length) return [];
+  const spaceIds = [...new Set(rows.flatMap((r) => (r.space_id ? [r.space_id] : [])))];
+  const threadIds = [...new Set(rows.flatMap((r) => (r.thread_id ? [r.thread_id] : [])))];
+  const none = Promise.resolve({ data: null, error: null });
+  const [spaces, threads] = await Promise.all([
+    spaceIds.length ? db.from("spaces").select("id, name").in("id", spaceIds).limit(spaceIds.length) : none,
+    threadIds.length ? db.from("openbuild_posts").select("id, title, body").in("id", threadIds).limit(threadIds.length) : none,
+  ]);
+  if (spaces.error) log("list spaces read failed", spaces.error);
+  if (threads.error) log("list threads read failed", threads.error);
+  const spaceName = new Map(((spaces.data ?? []) as Array<{ id: string; name: string }>).map((x) => [x.id, x.name]));
+  const threadName = new Map(
+    ((threads.data ?? []) as Array<{ id: string; title: string | null; body: string }>).map((x) => [x.id, (x.title ?? x.body.split("\n")[0] ?? "").slice(0, PROPOSAL_TITLE_MAX)]),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    where: r.kind === "help_post" ? PREPARED_LIST_COPY.help(spaceName.get(r.space_id ?? "") ?? null) : PREPARED_LIST_COPY.reply(threadName.get(r.thread_id ?? "") || null),
+    expiresAt: r.expires_at,
+  }));
+}
+
 /** A change to the words: a new revision. Returns the new revision's number. */
 export async function reviseProposal(p: Proposal, edit: { title: string | null; body: string }, db: ProposalClient = client()): Promise<number> {
   const { data, error } = await db.rpc("revise_post_proposal", { _id: p.id, _revision: p.revision, _title: edit.title, _body: edit.body });

@@ -50,7 +50,10 @@ import { hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
+import type { PreparedSummary } from "@/lib/openbuilds/proposals";
+
 import { DraftsPhone } from "./DraftsPhone";
+import { PreparedGroup } from "./PreparedGroup";
 import { GroupsSection, KeptSection, ReadsSection, SourcesSection, ToolsSection } from "./HubSections";
 import { GroupPanel, ManagePanel } from "./HubPanels";
 import {
@@ -132,6 +135,8 @@ export interface DraftsViewProps {
   onSwitch?: (tool: HubTool, key: Scope, on: boolean) => void;
   /** MC-07: Disconnect: the block and the revoke. Its sources stay. */
   onDisconnect?: (tool: HubTool) => void;
+  /** MC-14: the posts a connected tool prepared, waiting for review. None, or absent before the migration: no group. */
+  prepared?: readonly PreparedSummary[];
 }
 
 /** A source as the + menu reads it: its latest import, in no draft as far as the menu knows. */
@@ -569,6 +574,7 @@ function DraftsDesktop(props: DraftsViewProps) {
   const draftsSection = (
     <>
       <StartRow phone={phone} onDropSession={onAddToNew} />
+      <PreparedGroup items={props.prepared} />
       {pageFailed ? (
         <PageFailed reads={[draftsRead, sessionsRead]} region="Drafts" logs={["[Drafts] drafts read failed", "[Drafts] sessions read failed"]} style={{ padding: "16px" }} />
       ) : (
