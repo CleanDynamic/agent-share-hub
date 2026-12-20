@@ -2,8 +2,8 @@
    20261227120000_mc06_composed_drafts.sql). Readers of a posted build cannot open them.
 
    MC-14: when the builder posts, under their own browser session, each checked file is moved into the build's own media:
-   copied with uploadMedia (the File piece of the same name keeps it, when exactly one has that name; otherwise it is the
-   build's), the private row released (public.release_draft_file, 20270102120000_mc14_post_proposals.sql), and the private
+   copied with uploadMedia (the File piece of the same name keeps it and points its payload.media_id at it, when exactly one
+   has that name; otherwise it is the build's), the private row released (public.release_draft_file, 20270102120000_mc14_post_proposals.sql), and the private
    object removed. Post stops only for a file the move could not take, and says which.
 
    THE TABLE IS NEWER THAN THE GENERATED TYPES. Before MC-06 is applied it does not exist, no build has such a file, and Post
@@ -103,15 +103,34 @@ async function moveLive(client: DraftFilesClient): Promise<boolean> {
   return false;
 }
 
-/** The File piece of this name, when exactly one has it. */
-async function pieceNamed(buildId: string, name: string, client: DraftFilesClient): Promise<string | null> {
-  const { data, error } = await client.from("build_nodes").select("id").eq("build_id", buildId).eq("type", "document").eq("payload->>title", name).limit(2);
-  if (error) return null;
-  const rows = (data ?? []) as Array<{ id: string }>;
-  return rows.length === 1 ? rows[0].id : null;
+interface Piece {
+  id: string;
+  payload: Record<string, unknown>;
 }
 
-/** One file into the build's media. False when it could not be taken; the private copy is then left as it was. */
+/** The File piece of this name, when exactly one has it. */
+async function pieceNamed(buildId: string, name: string, client: DraftFilesClient): Promise<Piece | null> {
+  const { data, error } = await client.from("build_nodes").select("id, payload").eq("build_id", buildId).eq("type", "document").eq("payload->>title", name).limit(2);
+  if (error) return null;
+  const rows = (data ?? []) as Array<{ id: string; payload: unknown }>;
+  if (rows.length !== 1) return null;
+  const payload = rows[0].payload && typeof rows[0].payload === "object" && !Array.isArray(rows[0].payload) ? (rows[0].payload as Record<string, unknown>) : {};
+  return { id: rows[0].id, payload };
+}
+
+/** The piece's payload, written whole. False when the write was refused. */
+async function setPayload(piece: Piece, payload: Record<string, unknown>, client: DraftFilesClient): Promise<boolean> {
+  const { error } = await client.from("build_nodes").update({ payload }).eq("id", piece.id);
+  if (error) log("file piece write failed", error);
+  return !error;
+}
+
+/**
+ * One file into the build's media. False when it could not be taken; the private copy is then left as it was.
+ *
+ * The File piece of the same name is pointed at the copy (payload.media_id), so the posted build shows its name, size and
+ * Download, as readerSteps reads a File piece. A file a step made keeps the reader's rule: kept, named, never downloaded.
+ */
 async function moveOne(buildId: string, row: DraftFileRow, client: DraftFilesClient, mover: DraftFilesMover): Promise<boolean> {
   const bucket = client.storage!.from("draft-files");
   const blob = await bucket.download(row.path);
@@ -119,17 +138,24 @@ async function moveOne(buildId: string, row: DraftFileRow, client: DraftFilesCli
     log("draft file download failed", blob.error);
     return false;
   }
+  const piece = await pieceNamed(buildId, row.name, client);
   let media: { id: string };
   try {
-    media = await mover.upload({ buildId, nodeId: await pieceNamed(buildId, row.name, client), file: new File([blob.data], row.name, { type: row.media_type }) });
+    media = await mover.upload({ buildId, nodeId: piece?.id ?? null, file: new File([blob.data], row.name, { type: row.media_type }) });
   } catch (error) {
     // uploadMedia refuses a type or size the build's media does not take; the file stays private and is named.
     log("draft file upload failed", error);
     return false;
   }
+  if (piece && !(await setPayload(piece, { ...piece.payload, media_id: media.id }, client))) {
+    await mover.undo(media.id).catch(() => undefined);
+    return false;
+  }
   const released = await client.rpc!("release_draft_file", { _file_id: row.id });
   if (released.error || typeof released.data !== "string") {
     if (released.error) log("release_draft_file failed", released.error);
+    // The piece goes back to what it held before, and the copy is taken back.
+    if (piece) await setPayload(piece, piece.payload, client);
     await mover.undo(media.id).catch(() => undefined);
     return false;
   }

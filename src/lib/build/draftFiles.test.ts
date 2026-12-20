@@ -16,7 +16,9 @@ interface Setup {
   /** release_draft_file: missing before MC-14, else the path for a file id (null when not the caller's). */
   release?: "missing" | ((id: string) => { data: unknown; error: unknown });
   download?: (path: string) => { data: unknown; error: unknown };
-  pieces?: (name: string) => Array<{ id: string }>;
+  pieces?: (name: string) => Array<{ id: string; payload?: Record<string, unknown> }>;
+  /** build_nodes update: refused when it returns an error. */
+  write?: () => { data: unknown; error: unknown };
 }
 
 function fake(setup: Setup = {}) {
@@ -24,6 +26,12 @@ function fake(setup: Setup = {}) {
   const chain = (table: string) => {
     const filters: Array<[string, unknown]> = [];
     const self: Record<string, unknown> = {};
+    let writing = false;
+    self.update = (...a: unknown[]) => {
+      calls.push(["update", table, ...a]);
+      writing = true;
+      return self;
+    };
     for (const m of ["select", "eq", "order", "limit"]) {
       self[m] = (...a: unknown[]) => {
         calls.push([m, table, ...a]);
@@ -33,6 +41,7 @@ function fake(setup: Setup = {}) {
     }
     self.then = (resolve: (v: unknown) => unknown) => {
       if (table === "draft_files") return Promise.resolve(setup.files ?? { data: [], error: null }).then(resolve);
+      if (writing) return Promise.resolve(setup.write?.() ?? { data: null, error: null }).then(resolve);
       const name = filters.find(([c]) => c === "payload->>title")?.[1] as string;
       return Promise.resolve({ data: setup.pieces?.(name) ?? [], error: null }).then(resolve);
     };
@@ -142,6 +151,47 @@ describe("Post moves them into the build (MC-14)", () => {
     const { client, mover, undone } = fake({ files: { data: [row("f1", "chart.png")], error: null }, release: () => ({ data: null, error: null }) });
     await expect(refusePrivateFiles(B, client, mover)).rejects.toThrow(DRAFT_FILES_COPY.notMoved(["chart.png"]));
     expect(undone).toEqual(["m-chart.png"]);
+  });
+
+  it("points the File piece at the moved copy, keeping the rest of its payload, so the posted build shows it", async () => {
+    const files = [row("f1", "chart.png")];
+    const { client, calls } = fake({
+      files: { data: files, error: null },
+      release: (id) => ({ data: files.find((f) => f.id === id)!.path, error: null }),
+      pieces: () => [{ id: "n-chart", payload: { title: "chart.png", made_by: "s1" } }],
+    });
+    await expect(refusePrivateFiles(B, client, fake().mover)).resolves.toBeUndefined();
+    expect(calls).toContainEqual(["update", "build_nodes", { payload: { title: "chart.png", made_by: "s1", media_id: "m-chart.png" } }]);
+    expect(calls).toContainEqual(["eq", "build_nodes", "id", "n-chart"]);
+  });
+
+  it("when the piece will not take the copy, takes the copy back and leaves the file private", async () => {
+    const files = [row("f1", "chart.png")];
+    const { client, calls, mover, undone } = fake({
+      files: { data: files, error: null },
+      release: (id) => ({ data: files.find((f) => f.id === id)!.path, error: null }),
+      pieces: () => [{ id: "n-chart", payload: { title: "chart.png" } }],
+      write: () => ({ data: null, error: { code: "42501" } }),
+    });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(refusePrivateFiles(B, client, mover)).rejects.toThrow(DRAFT_FILES_COPY.notMoved(["chart.png"]));
+    log.mockRestore();
+    expect(undone).toEqual(["m-chart.png"]);
+    expect(calls).not.toContainEqual(["rpc", "release_draft_file", "f1"]);
+  });
+
+  it("when the row will not release, puts the piece back as it was", async () => {
+    const { client, calls, mover } = fake({
+      files: { data: [row("f1", "chart.png")], error: null },
+      release: () => ({ data: null, error: null }),
+      pieces: () => [{ id: "n-chart", payload: { title: "chart.png", media_id: "old" } }],
+    });
+    await expect(refusePrivateFiles(B, client, mover)).rejects.toThrow(DRAFT_FILES_COPY.notMoved(["chart.png"]));
+    const writes = calls.filter((c) => c[0] === "update");
+    expect(writes).toEqual([
+      ["update", "build_nodes", { payload: { title: "chart.png", media_id: "m-chart.png" } }],
+      ["update", "build_nodes", { payload: { title: "chart.png", media_id: "old" } }],
+    ]);
   });
 
   it("says one file as one", () => {
