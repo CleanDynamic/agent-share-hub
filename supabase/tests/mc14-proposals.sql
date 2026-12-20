@@ -330,4 +330,30 @@ SELECT pg_temp.check((SELECT count(*) FROM public.source_reads WHERE user_id = (
   AND kind IN ('list_notifications', 'get_notification_context') AND source_ids = '{}' AND group_id IS NULL) = 2,
   'the two inbox reads are in the read log, with no sources');
 
+
+-- ---------------------------------------------------------------------------
+-- 12. A draft's files are readable by its builder alone
+-- ---------------------------------------------------------------------------
+-- MC-13 asked whether the browser can read a draft's files. It cannot: build-media is private, and its SELECT policy
+-- (20260825140200) reads a draft's objects for its builder (and an admin, as the draft's own rows); draft-files is the
+-- owner's (MC-06). These checks hold both, for a builder's draft, against someone else and against anyone signed out.
+INSERT INTO storage.objects (bucket_id, name, owner)
+SELECT 'build-media', draft::text || '/unplaced/' || repeat('e', 32) || '.png', a FROM ids
+UNION ALL SELECT 'draft-files', a::text || '/' || draft::text || '/' || repeat('a', 64), a FROM ids;
+SET ROLE authenticated;
+SELECT pg_temp.become((SELECT b FROM ids));
+SELECT pg_temp.check((SELECT count(*) FROM storage.objects WHERE name LIKE (SELECT draft FROM ids)::text || '/%'
+  OR name LIKE '%/' || (SELECT draft FROM ids)::text || '/%') = 0, 'someone else reads none of a draft''s files, in build-media or draft-files');
+SELECT pg_temp.become((SELECT a FROM ids));
+SELECT pg_temp.check((SELECT count(*) FROM storage.objects WHERE name LIKE (SELECT draft FROM ids)::text || '/%'
+  OR name LIKE '%/' || (SELECT draft FROM ids)::text || '/%') = 2, 'the builder reads both of their draft''s files');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', true);
+SET ROLE anon;
+SELECT pg_temp.check((SELECT count(*) FROM storage.objects WHERE name LIKE '%' || (SELECT draft FROM ids)::text || '%') = 0,
+  'nobody signed out reads a draft''s files');
+RESET ROLE;
+SELECT pg_temp.check(NOT (SELECT public FROM storage.buckets WHERE id = 'build-media') AND NOT (SELECT public FROM storage.buckets WHERE id = 'draft-files'),
+  'both buckets are private, so no public address reads round the policies');
+
 ROLLBACK;
