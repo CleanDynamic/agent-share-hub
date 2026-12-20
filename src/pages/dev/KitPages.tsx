@@ -84,6 +84,8 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
   "vision-library": lazy(() => import("./VisionLibrary")),
   "vision-composer-add-from-library": lazy(() => import("./VisionComposerAddFromLibrary")),
   "vision-drafts": lazy(() => import("./VisionDrafts")),
+  /* CN-00: OpenBuilds and a space (`?view=space`) with sample posts, drawn at the window's width for the fit check. */
+  "vision-openbuilds": lazy(() => import("./VisionOpenBuilds")),
   /* CS-00: the bakery build with the real List, post and windows, one state per `?shot=` (no board is compared). */
   connected: lazy(() => import("./ConnectedDemo")),
 };
@@ -131,7 +133,7 @@ const CHROME: Record<string, Partial<DevChromeOptions>> = {
 
 const WIDTH: Record<DesignViewport, number> = { desktop: 1440, mobile: 390 };
 /** Pages drawn at the window's own width, whatever `viewport` says. */
-const FLUID_PAGES = new Set(["connected"]);
+const FLUID_PAGES = new Set(["connected", "vision-openbuilds"]);
 
 export default function KitPages() {
   useSaidCheck(); // LC-00: `?said=1` outlines every line R1 would leave out.
