@@ -225,7 +225,7 @@ export function PostView(view: PostViewProps) {
 
       <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
       {view.aiLabel ? (
-        <p data-testid="post-ai-label" style={{ ...words(13, t.label), fontSize: 12, marginTop: 8 }}>
+        <p data-testid="post-ai-label" style={{ ...words(13, t.label), marginTop: 8 }}>
           {view.aiLabel}
         </p>
       ) : null}
