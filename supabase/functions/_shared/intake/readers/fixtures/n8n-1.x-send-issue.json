@@ -1,0 +1,204 @@
+{
+  "name": "Send the issue",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "a1f0c2d4-0001-4b1e-9e01-000000000001",
+      "name": "Every Monday 07:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "6c1e0b7a2f3d4e5f8a9b0c1d2e3f4a5b",
+          "mode": "id"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "key": "Status|status",
+              "condition": "equals",
+              "statusValue": "Approved"
+            }
+          ]
+        }
+      },
+      "id": "a1f0c2d4-0002-4b1e-9e01-000000000002",
+      "name": "Get the approved page",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "Xq7cN1",
+          "name": "Newsletter Notion"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.property_status }}",
+              "rightValue": "Approved",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "a1f0c2d4-0003-4b1e-9e01-000000000003",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://us21.api.mailchimp.com/3.0/campaigns",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "__AUTH_HEADER__"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"type\":\"regular\",\"recipients\":{\"list_id\":\"b42f7e19c0\"},\"settings\":{\"subject_line\":\"{{ $json.name }}\",\"from_name\":\"The Weekly\"},\"notify\":\"__INLINE_TOKEN__\"}"
+      },
+      "id": "a1f0c2d4-0004-4b1e-9e01-000000000004",
+      "name": "Create campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "campaignId": "={{ $json.id }}"
+      },
+      "id": "a1f0c2d4-0005-4b1e-9e01-000000000005",
+      "name": "Send campaign",
+      "type": "n8n-nodes-base.mailchimp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        -100
+      ],
+      "credentials": {
+        "mailchimpApi": {
+          "id": "Lm4pQ8",
+          "name": "Newsletter Mailchimp"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Get the approved page": [
+      {
+        "json": {
+          "name": "Issue 142",
+          "property_status": "Approved"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Every Monday 07:00": {
+      "main": [
+        [
+          {
+            "node": "Get the approved page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the approved page": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Create campaign",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Create campaign": {
+      "main": [
+        [
+          {
+            "node": "Send campaign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3e9d2b1a-7c64-4f0e-a8b5-2d1c0e9f8a71",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5e4d3c2b1a0f9e"
+  },
+  "id": "wfSendIssue142",
+  "tags": []
+}

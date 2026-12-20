@@ -129,6 +129,21 @@ export function isWrongFile(outcome: ReadOutcome): boolean {
   return outcome !== READ_OUTCOME.SESSION;
 }
 
+/**
+ * MC-12: whether a `source_only` result filled anything. A notebook, an n8n
+ * workflow or a ComfyUI graph is not a session, and its reader says so with
+ * `source_only` and the pieces it read; that is kept, as a source. A
+ * source-code download fills nothing, and stays the wrong file it always was.
+ */
+export function filledSource(result: { envelope: { events: unknown[]; nodes: unknown[] } }): boolean {
+  return result.envelope.events.length > 0 || result.envelope.nodes.length > 0;
+}
+
+/** MC-12: `read_as: "source_only"` for a proposal of a source that is not a session; nothing otherwise. */
+export function readAs(result: { outcome: ReadOutcome }): { read_as?: "source_only" } {
+  return result.outcome === READ_OUTCOME.SOURCE_ONLY ? { read_as: "source_only" } : {};
+}
+
 // -----------------------------------------------------------------------------
 // Version and provenance
 // -----------------------------------------------------------------------------

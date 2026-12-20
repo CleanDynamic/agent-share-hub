@@ -40,10 +40,15 @@ export function sourcePath(userId: string, importId: string): string {
 
 /** The harness a reader names, when it names one: the source came from that tool, whoever carried it. */
 const READER_TOOL: Record<string, string> = {
+  chatgpt: "ChatGPT",
   claude: "Claude",
   "claude-code": "Claude Code",
   codex: "Codex",
+  comfyui: "ComfyUI",
+  "gemini-cli": "Gemini CLI",
   lovable: "Lovable",
+  n8n: "n8n",
+  // MC-12: a notebook is Jupyter's or Colab's; the reader's id does not say which, so the send's client names it.
 };
 
 /** The connected tool a send named at begin (the six the import_sessions CHECK admits). */
