@@ -104,6 +104,7 @@ import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { toast } from "sonner";
 import { writeZip } from "@/lib/build/zip";
 import { getCreatedVia, type CreatedVia } from "@/lib/build/provenance";
+import { readComposedLine, type ComposedLine } from "@/lib/build/composedLine";
 import { shareDescription, shareTitle } from "@/lib/build/shareMeta";
 import { isBuildHidden } from "@/lib/moderation";
 import { followMaker, isFollowingMaker, unfollowMaker } from "@/lib/profile/follow";
@@ -433,6 +434,14 @@ function BuildPageBody() {
   const createdVia = useQuery<CreatedVia | null>({
     queryKey: ["build", "getCreatedVia", buildId],
     queryFn: () => getCreatedVia(buildId as string),
+    enabled: Boolean(buildId),
+    staleTime: STALE_TIME,
+    refetchOnWindowFocus: false,
+  });
+  /* MC-15: the line for a build a connected tool composed; none before 20270103120000_mc15_composed_line.sql. */
+  const composedLine = useQuery<ComposedLine | null>({
+    queryKey: ["build", "readComposedLine", buildId],
+    queryFn: () => readComposedLine(buildId as string),
     enabled: Boolean(buildId),
     staleTime: STALE_TIME,
     refetchOnWindowFocus: false,
@@ -1227,7 +1236,8 @@ function BuildPageBody() {
           title: build.title,
           outcome: (build.outcome ?? "").trim(),
           shape: build.shape,
-          viaConnector: createdVia.data?.source === "connector",
+          composed: composedLine.data ?? null,
+          copiedFrom: createdVia.data?.reuse ?? [],
           cover: coverNode,
           // UX-03 P2: no cover media, no picture area. While the media is on its way, a build that names a cover keeps its ground.
           hasCover: Boolean(coverStill) || (media.isPending && Boolean(build.cover_media_id || build.hero_node_id)),

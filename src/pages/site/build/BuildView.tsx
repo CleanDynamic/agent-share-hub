@@ -56,6 +56,7 @@ import type {
   BuildThreadView,
   BuildViewerView,
 } from "./buildModel";
+import type { ComposedLine, ReuseSource } from "@/lib/build/composedLine";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
 import { PostGroup } from "./PostGroup";
@@ -636,6 +637,56 @@ function ActionDock({
   );
 }
 
+/**
+ * MC-15: the build page's line for a build a connected tool composed (picture 06-proposed-build-line.jpg), and the credit
+ * for work copied from posted builds. Facts only, from `composed_line` and `created_via.reuse`: no score, no "verified".
+ */
+export const COMPOSED_LINE_COPY = {
+  composed: (line: ComposedLine): string => {
+    const head = line.composedBy ? `Composed with ${line.composedBy}` : "Composed by a connected tool";
+    const from =
+      line.sessions > 0
+        ? ` from ${plural(line.sessions, "session", "sessions")}${line.tools > 0 ? ` in ${plural(line.tools, "tool", "tools")}` : ""}`
+        : "";
+    const prompts =
+      line.rebuilt > 0
+        ? `${plural(line.rebuilt, "prompt", "prompts")} rebuilt`
+        : line.sessions === 1
+          ? "prompts quoted from its session"
+          : "prompts quoted from their sessions";
+    return `${head}${from} · ${prompts}`;
+  },
+  /** "From Inheritance tax desk calculator by @mel", one per build, at most three named. */
+  copied: (sources: readonly ReuseSource[]): string => {
+    const named = sources.slice(0, 3).map((source) => `From ${source.buildTitle ?? "a posted build"} ${source.handle ? `by @${source.handle}` : "by a builder"}`);
+    const more = sources.length - named.length;
+    return [...named, ...(more > 0 ? [`and ${plural(more, "more build", "more builds")}`] : [])].join(" · ");
+  },
+} as const;
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** MC-15: the composed line and the copied credit, under the builder. Nothing when there is neither. */
+function MadeFromLines({ composed, copiedFrom }: { composed?: ComposedLine | null; copiedFrom?: readonly ReuseSource[] }) {
+  const line: CSSProperties = { ...text(13, 400, t.label), margin: "8px 0 0", maxWidth: 680, lineHeight: "16px", overflowWrap: "anywhere" };
+  return (
+    <>
+      {composed ? (
+        <p data-testid="build-composed-line" style={line}>
+          {COMPOSED_LINE_COPY.composed(composed)}
+        </p>
+      ) : null}
+      {copiedFrom && copiedFrom.length > 0 ? (
+        <p data-testid="build-copied-from" style={line}>
+          {COMPOSED_LINE_COPY.copied(copiedFrom)}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 /** The credit under the title: "made by @maya", or the rebuild's source first. No italics under the refined look. */
 function Credit({ credit }: { credit: BuildCreditView }) {
   const madeBy = credit.madeBy ? (
@@ -753,6 +804,7 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           {rebuilt ? <p style={{ ...text(13, 400, t.label), margin: 0 }}><Credit credit={hero.credit} /></p> : null}
           <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
           <BuildByline maker={hero.maker} thread={thread} phone={phone} />
+          <MadeFromLines composed={hero.composed} copiedFrom={hero.copiedFrom} />
           </TitleFold>
         </div>
         <ActionDock actions={actions} phone={phone} announce={announce} inline />

@@ -6,6 +6,7 @@
 
 import type { SetupItemView } from "@/lib/build/setupWindow";
 import type { ReactNode } from "react";
+import type { ComposedLine, ReuseSource } from "@/lib/build/composedLine";
 
 import type { PartViewerMode } from "@/components/brand/PartViewer";
 import type { PlaqueBuild } from "@/components/brand/Plaque";
@@ -116,8 +117,10 @@ export interface BuildHeroView {
   outcome: string;
   /** The build's shape, as its tag says it: "agent". */
   shape: string;
-  /** `getCreatedVia()` says the whole record arrived through the connector. */
-  viaConnector: boolean;
+  /** MC-15: a connected tool composed it (`composed_line`). Absent or null: no line. */
+  composed?: ComposedLine | null;
+  /** MC-15: the posted builds work here was copied from (`created_via.reuse`). Absent or empty: no credit. */
+  copiedFrom?: readonly ReuseSource[];
   /** The picture: the resolved cover as an `<img>`, else a `CoverFallback`. Fills the hero. */
   cover: ReactNode;
   /** UX-03 P2: the build has cover media. False: the hero is its title block only, with no picture area. Absent: it has one. */

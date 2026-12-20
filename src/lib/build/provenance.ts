@@ -34,6 +34,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "./types";
 import type { StoredReuse } from "./reuseCredit";
+import { reuseSourcesOf, type ReuseSource } from "./composedLine";
 
 /** The column, named once. */
 const CREATED_VIA = "created_via";
@@ -62,6 +63,8 @@ export interface CreatedVia {
   reader_id?: string | null;
   /** The import_sessions ids that contributed, in the order they arrived. */
   imports: string[];
+  /** MC-15: the posted builds work here was copied from (MC-13's `reuse`), one each. Absent when there are none. */
+  reuse?: ReuseSource[];
 }
 
 /** One arrival, as claimImport knows it at the moment the creator confirms. */
@@ -195,7 +198,8 @@ export function parseCreatedVia(value: unknown): CreatedVia | null {
   const client = typeof stored.client === "string" ? stored.client : null;
   const readerId = typeof stored.reader_id === "string" ? stored.reader_id : null;
 
-  return { source, client, reader_id: readerId, imports };
+  const reuse = reuseSourcesOf(stored);
+  return { source, client, reader_id: readerId, imports, ...(reuse.length ? { reuse } : null) };
 }
 
 // -----------------------------------------------------------------------------
