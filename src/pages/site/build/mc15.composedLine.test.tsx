@@ -86,9 +86,9 @@ describe("MC-15 the read", () => {
   it("draws nothing before the migration, for a build nobody composed, and on a failed read", async () => {
     expect(await readComposedLine("b1", client({ data: null, error: { code: "PGRST202" } }).client)).toBeNull();
     expect(await readComposedLine("b1", client({ data: null, error: null }).client)).toBeNull();
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(await readComposedLine("b1", client({ data: null, error: { code: "42501", message: "secret words" } }).client)).toBeNull();
-    expect(console.warn).toHaveBeenCalledWith("[readComposedLine] line unreadable", { code: "42501", buildId: "b1" });
+    expect(warn).toHaveBeenCalledWith("[readComposedLine] line unreadable", { code: "42501", buildId: "b1" });
   });
 
   it("reads defensively: a name too long, a negative or odd count, an array", () => {
