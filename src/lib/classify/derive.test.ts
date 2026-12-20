@@ -4,6 +4,8 @@ import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import { asksForCode, deriveClassification, GAP_QUESTION_COPY, languageNamedIn, type DeriveBuild } from "./derive";
+import { emptyClassification, shapeFromBuilt, shownValues } from "./facets";
+import { classificationLines } from "./lines";
 import type { Facet } from "./taxonomy";
 
 let counter = 0;
@@ -88,6 +90,61 @@ describe("deriveClassification: What was built", () => {
   it("reads Code tiles with no deployed result as a Script or tool", () => {
     expect(values([code()], "built")).toContain("script-or-tool");
     expect(values([code(), result({ url: "https://example.com" })], "built")).not.toContain("script-or-tool");
+  });
+});
+
+describe("deriveClassification: results that count (CL-05)", () => {
+  const counted = (extra: Record<string, unknown> = {}) => result({ counts: true, ...extra });
+
+  it("a screenshot with counts: false gives no Image", () => {
+    const got = run([prompt(), counted({ summary: "The report" }), result({ counts: false, media_id: "m1", caption: "Screenshot" })]);
+    expect(got.derived.built?.values).toEqual(["document-or-report"]);
+    expect(got.suggested.built).toBeUndefined();
+  });
+
+  it("a remote MCP server with no repository gives MCP server", () => {
+    const got = run([prompt(), counted({ kind: "deployed", url: "https://tax.example.com/mcp" })]);
+    expect(got.derived.built?.values).toEqual(["mcp-server"]);
+    expect(got.derived.built?.scope).toBe("result");
+  });
+
+  it("coding subagents that made a report give Document or report, not Multi-agent system", () => {
+    const subagents = [agent({ harness: "claude-code" }), agent({ harness: "claude-code" }), agent({ harness: "claude-code" })];
+    const report = counted({ kind: "text", text: "The audit", uses: subagents.map((a) => ({ kind: "output", node_id: a.id })) });
+    const got = values([...subagents, report], "built");
+    expect(got).toEqual(["document-or-report"]);
+    expect(got).not.toContain("multi-agent-system");
+  });
+
+  it("only one main: the main result is the first value", () => {
+    const report = counted({ summary: "Printed summary" });
+    const app = counted({ media_id: "m1", file_name: "iht-desk-calculator.html", main: true });
+    const second = counted({ media_id: "m2", file_name: "deck.pptx", main: true });
+    const tree = [prompt(), report, app, second];
+    expect(values(tree, "built")).toEqual(["web-app", "document-or-report", "presentation"]);
+    // The card line and the old shape read the main result first.
+    const c = { ...emptyClassification(), derived: run(tree).derived };
+    expect(classificationLines(c).line1[0]).toBe("Web app");
+    expect(shapeFromBuilt(shownValues(c, "built").values)).toBe("app");
+  });
+
+  it("a result not yet answered gives a suggestion, never a value", () => {
+    const pending = result({ media_id: "m1", file_name: "train.ipynb" });
+    const got = run([prompt(), counted({ summary: "The report" }), pending]);
+    expect(got.derived.built?.values).toEqual(["document-or-report"]);
+    expect(got.suggested.built?.values).toEqual(["notebook"]);
+    expect(got.suggested.built?.from).toEqual([pending.id]);
+  });
+
+  it("once answered, tiles that are not results give no What was built", () => {
+    const tree = [file("estates.csv"), code(), prompt("You are {{role}}", { role: "system" }), result({ counts: false })];
+    expect(run(tree).derived.built).toBeUndefined();
+  });
+
+  it("old builds read as before: no answer, the same values", () => {
+    const tree = [prompt(), result({ media_id: "m1" }), result(), file("estates.csv"), result({ kind: "trained-model", base_model: "llama", method: "LoRA" })];
+    expect(values(tree, "built")).toEqual(["image-set", "document-or-report", "fine-tuned-model", "dataset"]);
+    expect(run(tree).derived.built?.scope).toBe("result");
   });
 });
 

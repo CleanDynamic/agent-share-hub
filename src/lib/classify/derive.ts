@@ -43,6 +43,7 @@ import type { NodeTree } from "@/lib/build/types";
 import { CUSTOM_PREFIX } from "./facets";
 import type { DerivedFacet, DerivedMap } from "./types";
 import { scopeOf } from "./record";
+import { isAnswered, mainResultOf, resultKindOf, resultMarksOf } from "./results";
 import { stackFor, valueByLabel, type Facet } from "./taxonomy";
 
 /** What the derivation reads of the build, beside its steps. */
@@ -317,28 +318,44 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const suggest = new Collector();
 
   /* ── What was built ── */
-  // CL-02: a link alone is not a Web app. A deployed result whose link opens a page suggests one, until CL-05 lets the builder mark it.
+  // CL-05: once the builder has said which results count, only those give What was built, by their kind, the main result
+  // first; a result not yet answered gives a suggestion, and one made along the way gives nothing. A build where no result
+  // is answered (every old build) reads as today: the rules below, with each result's kind suggested beside them.
+  const answered = isAnswered(resultTiles.map((tile) => ({ payload: tile.payload })));
+  const builtOut = answered ? null : out;
+  const kindOf = (tile: Tile) => resultKindOf({ payload: tile.payload }, mediaKind);
+  if (answered) {
+    const main = mainResultOf(resultTiles.map((tile) => ({ id: tile.id, payload: tile.payload })));
+    const ordered = [...resultTiles.filter((tile) => tile.id === main), ...resultTiles.filter((tile) => tile.id !== main)];
+    for (const tile of ordered) {
+      const counts = resultMarksOf({ payload: tile.payload }).counts;
+      const kind = counts === false ? null : kindOf(tile);
+      if (kind && counts === true) out.add("built", kind, [tile.id]);
+      else if (kind) suggest.add("built", kind, [tile.id]);
+    }
+  }
+  // CL-02: a link alone is not a Web app. A deployed result whose link opens a page suggests one.
   const pages = results.filter((result) => result.page);
-  if (pages.length > 0) suggest.add("built", "web-app", ids(pages.map((result) => result.tile)));
+  if (pages.length > 0 && !answered) suggest.add("built", "web-app", ids(pages.map((result) => result.tile)));
   const imageResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "image"));
   const videoResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "video"));
   const audioResults = results.filter((result) => result.media.some((id) => mediaKind(id) === "audio"));
-  if (imageResults.length > 0) out.add("built", "image-set", ids(imageResults.map((result) => result.tile)));
-  if (videoResults.length > 0) out.add("built", "video", ids(videoResults.map((result) => result.tile)));
-  if (audioResults.length > 0) out.add("built", "audio", ids(audioResults.map((result) => result.tile)));
+  if (imageResults.length > 0) builtOut?.add("built", "image-set", ids(imageResults.map((result) => result.tile)));
+  if (videoResults.length > 0) builtOut?.add("built", "video", ids(videoResults.map((result) => result.tile)));
+  if (audioResults.length > 0) builtOut?.add("built", "audio", ids(audioResults.map((result) => result.tile)));
   const documentResults = results.filter((result) => result.textOnly || (result.file && ["pdf", "text"].includes(result.file.kind)));
-  if (documentResults.length > 0) out.add("built", "document-or-report", ids(documentResults.map((result) => result.tile)));
+  if (documentResults.length > 0) builtOut?.add("built", "document-or-report", ids(documentResults.map((result) => result.tile)));
   const tableResults = results.filter((result) => result.metric || result.file?.kind === "spreadsheet");
-  if (tableResults.length > 0) out.add("built", "spreadsheet-or-data-model", ids(tableResults.map((result) => result.tile)));
+  if (tableResults.length > 0) builtOut?.add("built", "spreadsheet-or-data-model", ids(tableResults.map((result) => result.tile)));
   const modelResults = results.filter((result) => result.model);
-  if (modelResults.length > 0) out.add("built", "fine-tuned-model", ids(modelResults.map((result) => result.tile)));
+  if (modelResults.length > 0) builtOut?.add("built", "fine-tuned-model", ids(modelResults.map((result) => result.tile)));
 
   const isDataset = (tile: Tile): boolean => {
     const name = tile.step?.fileFacts?.name ?? str(tile.payload.title);
     return str(tile.payload.role) === "dataset" || str(tile.payload.kind) === "dataset" || /\.(csv|tsv|parquet|jsonl|ndjson)$/i.test(name);
   };
   const datasets = files.filter(isDataset);
-  if (datasets.length > 0) out.add("built", "dataset", ids(datasets));
+  if (datasets.length > 0) builtOut?.add("built", "dataset", ids(datasets));
 
   // CL-02: agents and Decisions are how the work was made, not the result. Autonomous agent, Multi-agent system, AI feature
   // in a product and MCP server are results the builder marks (CL-05); a repository is never required.
@@ -346,15 +363,22 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const mcpTools = toolTiles.filter((tile) => (tile.step?.app?.connection ?? str(tile.payload.connection)) === "mcp");
 
   const workflowTriggers = scheduled.length > 0 && toolTiles.length > 0;
-  if (workflowTriggers) out.add("built", "automation-workflow", ids([...scheduled, ...toolTiles]));
+  if (workflowTriggers) builtOut?.add("built", "automation-workflow", ids([...scheduled, ...toolTiles]));
 
   const onlyPrompts = tiles.length > 0 && prompts.length > 0 && tiles.every((tile) => tile.kind === "prompt" || tile.kind === "result");
   const hasSystemPrompt = agents.some((tile) => str(tile.payload.system_prompt).trim() !== "" || (tile.step?.text ?? "") !== "") || prompts.some((tile) => str(tile.payload.role) === "system");
   const variableTiles = prompts.filter((tile) => truthy(tile.payload.variables) || /\{\{\s*[\w.-]+\s*\}\}/.test(promptTextOf(tile)));
   const systemTiles = prompts.filter((tile) => str(tile.payload.role) === "system");
-  if (onlyPrompts && (systemTiles.length > 0 || variableTiles.length > 0)) out.add("built", "prompt-library", ids([...systemTiles, ...variableTiles]));
+  if (onlyPrompts && (systemTiles.length > 0 || variableTiles.length > 0)) builtOut?.add("built", "prompt-library", ids([...systemTiles, ...variableTiles]));
 
-  if (codes.length > 0 && !hasDeployed) out.add("built", "script-or-tool", ids(codes));
+  if (codes.length > 0 && !hasDeployed) builtOut?.add("built", "script-or-tool", ids(codes));
+
+  if (!answered) {
+    for (const tile of resultTiles) {
+      const kind = kindOf(tile);
+      if (kind && !out.has("built", kind)) suggest.add("built", kind, [tile.id]);
+    }
+  }
 
   /* ── Role of AI ── */
   // CL-02: no value for AI when used. AI to make it says Used only when a step made the result with a model.

@@ -3,7 +3,7 @@
 // A row whose rule CL-02 changed is live: a small fixture for its false positive, asserting the old wrong value is not
 // given. Every other row needs facts a later prompt adds, and waits as `it.todo` named by its replacement predicate:
 // CL-04 (the record: code changes, setup, payment, tool relations), CL-05 (results the builder marks), CL-06 (actions
-// and review from the steps) or CL-10 (ML facts). That prompt turns it on.
+// and review from the steps) or CL-10 (ML facts). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`).
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -184,9 +184,83 @@ const LIVE: Record<string, () => void> = {
   },
 };
 
+/** CL-05: the `built` rows, turned on. Each builds a build whose results are answered and asserts the old wrong value is not
+    given, and that a counted result of that kind gives it. */
+const code = (source = "print('hi')") => node("code", { source, language: "python" });
+const check = () => node("eval_run", { tested: "Does it answer?" });
+const counted = (extra: Record<string, unknown> = {}) => result({ counts: true, ...extra });
+const along = (extra: Record<string, unknown> = {}) => result({ counts: false, ...extra });
+const builtOf = (tree: NodeTree[], build: DeriveBuild = {}) => valuesOf(tree, "built", build);
+
+const CL05: Record<string, () => void> = {
+  "built|Image set / Video / Audio": () => {
+    // A screenshot illustrates a text report; it is not the deliverable.
+    const got = builtOf([prompt(), counted({ summary: "Quarterly report" }), along({ media_id: "m1", caption: "Screenshot of the report" })]);
+    expect(got).toEqual(["document-or-report"]);
+    expect(builtOf([prompt(), counted({ media_id: "m1" })], { mediaKinds: new Map([["m1", "video" as const]]) })).toEqual(["video"]);
+  },
+  "built|Document or report": () => {
+    // A text result is a short error message or JSON response.
+    expect(builtOf([prompt(), along({ summary: "Error: 500" }), counted({ kind: "message", channel: "email", message: "Sent" })])).toEqual([]);
+    expect(builtOf([prompt(), counted({ kind: "text", text: "The brief" })])).toEqual(["document-or-report"]);
+  },
+  "built|Spreadsheet or data model": () => {
+    // A metric is the accuracy of a classifier, not a spreadsheet.
+    const got = builtOf([prompt(), counted({ kind: "metric", value: "0.91", label: "accuracy" })]);
+    expect(got).not.toContain("spreadsheet-or-data-model");
+    expect(got).not.toContain("spreadsheet");
+    expect(builtOf([prompt(), counted({ media_id: "m1", file_name: "estates.csv" })])).toEqual(["spreadsheet"]);
+  },
+  "built|Fine-tuned model": () => {
+    // A model tile links an existing downloaded model.
+    expect(builtOf([along({ kind: "trained-model", base_model: "llama", method: "downloaded" }), counted()])).not.toContain("fine-tuned-model");
+    expect(builtOf([counted({ kind: "trained-model", base_model: "llama", method: "QLoRA" })])).toEqual(["model-adapter"]);
+  },
+  "built|Dataset": () => {
+    // Input dataset is cleaned transiently but not offered as a deliverable.
+    expect(builtOf([node("document", { title: "estates-clean.csv" }), prompt(), counted()])).not.toContain("dataset");
+    expect(builtOf([prompt(), counted({ media_id: "m1", file_name: "labels.jsonl" })])).toEqual(["dataset"]);
+  },
+  "built|Automation workflow": () => {
+    // A scheduled agent and unrelated tool tile coexist.
+    expect(builtOf([agent({ runs: { how: "schedule" } }), tool("Slack"), counted()])).not.toContain("automation-workflow");
+    expect(builtOf([prompt(), counted({ media_id: "m1", file_name: "n8n-invoices.json" })])).toEqual(["automation-workflow"]);
+  },
+  "built|Prompt library": () => {
+    // An ordinary chat has a system prompt and variables but publishes only a report.
+    const tree = [prompt("You are {{role}}", { role: "system" }), prompt("Write about {{topic}}"), counted({ summary: "The report" })];
+    expect(builtOf(tree)).toEqual(["document-or-report"]);
+    expect(builtOf([prompt("Summarise {{text}}"), counted({ summary: "Twelve prompts", built: "prompt-library" })])).toEqual(["prompt-library"]);
+  },
+  "built|Script or tool": () => {
+    // Code merely demonstrates a deployed web app.
+    expect(builtOf([code(), counted({ kind: "deployed", url: "https://crumb.example" })])).toEqual(["web-app"]);
+    // Deployment does not exclude a script the builder marks as the result.
+    expect(builtOf([code(), counted({ kind: "deployed", url: "https://crumb.example" }), counted({ media_id: "m1", file_name: "rename.py" })])).toEqual(["web-app", "script-or-tool"]);
+  },
+  "built|Mobile app / Browser extension / API or service / Game": () => {
+    // No current rule; borrowed examples must not become outputs.
+    expect(builtOf([prompt("Like the mobile app Duolingo, or a browser extension"), counted()])).toEqual(["document-or-report"]);
+    expect(builtOf([prompt(), counted({ summary: "Pocket quiz", built: "mobile-app" })])).toEqual(["mobile-app"]);
+  },
+  "built|Chatbot or assistant / Configured assistant": () => {
+    // Session ChatGPT is mistaken for a created assistant.
+    const got = builtOf([prompt("Draft it", { tool: "chatgpt" }), counted({ summary: "The draft" })]);
+    expect(got).not.toContain("chatbot-or-assistant");
+    expect(got).not.toContain("configured-assistant");
+    expect(builtOf([prompt(), counted({ summary: "Tax helper", built: "configured-assistant" }), counted({ summary: "Its chat page", built: "chatbot-or-assistant" })])).toEqual(["configured-assistant", "chatbot-or-assistant"]);
+  },
+  "built|Evaluation suite / Presentation": () => {
+    // An incidental test or a single chart is not an evaluation suite or slides.
+    const got = builtOf([check(), counted({ media_id: "m1", caption: "Accuracy by month" })]);
+    expect(got).not.toContain("evaluation-suite");
+    expect(got).not.toContain("presentation");
+    expect(builtOf([prompt(), counted({ media_id: "m1", file_name: "launch.pptx" })])).toEqual(["presentation"]);
+  },
+};
+
 /** The prompt each waiting row needs, by its key; a facet's default first. */
 const WAITS: Record<string, string> = {
-  built: "CL-05",
   technique: "CL-06",
   "technique|Fine-tuning": "CL-10",
   "technique|Evaluations": "CL-10",
@@ -206,8 +280,8 @@ describe("rule-tests.csv", () => {
     expect(ROWS.length).toBe(74);
     const keys = new Set(ROWS.map(keyOf));
     expect(keys.size).toBe(74);
-    for (const key of Object.keys(LIVE)) expect(keys.has(key), key).toBe(true);
-    for (const row of ROWS) if (!LIVE[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
+    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05)]) expect(keys.has(key), key).toBe(true);
+    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
   });
 });
 
@@ -217,8 +291,14 @@ describe("live: the rules CL-02 changed", () => {
   }
 });
 
-for (const prompt of ["CL-04", "CL-05", "CL-06", "CL-10"]) {
+describe("live: results that count (CL-05)", () => {
+  for (const row of ROWS.filter((r) => CL05[keyOf(r)])) {
+    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL05[keyOf(row)]);
+  }
+});
+
+for (const prompt of ["CL-04", "CL-06", "CL-10"]) {
   describe(`waits for ${prompt}`, () => {
-    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
+    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
   });
 }

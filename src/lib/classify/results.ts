@@ -30,10 +30,12 @@ export interface ResultMarks {
 }
 
 type Payload = Record<string, unknown>;
-type ResultNode = Pick<NodeTree, "id" | "type" | "payload"> & { position?: number | null };
+/** Anything with a payload: a node, or a tile's payload as derive reads it. Read defensively. */
+type WithPayload = { payload?: unknown };
+type ResultNode = WithPayload & { id: string };
 
 const isRecord = (value: unknown): value is Payload => Boolean(value) && typeof value === "object" && !Array.isArray(value);
-const payloadOf = (node: Pick<NodeTree, "payload">): Payload => (isRecord(node.payload) ? node.payload : {});
+const payloadOf = (node: WithPayload): Payload => (isRecord(node.payload) ? node.payload : {});
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
 /** A What was built id the builder may still choose: known, not a heading, not kept only for old builds. */
@@ -43,7 +45,7 @@ export const isResultKind = (id: string): boolean => {
 };
 
 /** The three answers a result's payload holds. Anything but `true` or `false` is not an answer. */
-export function resultMarksOf(node: Pick<NodeTree, "payload">): ResultMarks {
+export function resultMarksOf(node: WithPayload): ResultMarks {
   const payload = payloadOf(node);
   const counts = payload.counts === true ? true : payload.counts === false ? false : null;
   const built = str(payload.built).trim();
@@ -64,7 +66,7 @@ export function resultNodesOf(tree: readonly NodeTree[]): NodeTree[] {
 }
 
 /** Whether the builder has answered for any result: then only counted results give What was built (Part 3). */
-export const isAnswered = (results: readonly Pick<NodeTree, "payload">[]): boolean => results.some((node) => resultMarksOf(node).counts !== null);
+export const isAnswered = (results: readonly WithPayload[]): boolean => results.some((node) => resultMarksOf(node).counts !== null);
 
 /** The one main result: the first counted result marked main, or null. A second `main` is never read. */
 export function mainResultOf(results: readonly ResultNode[]): string | null {
@@ -140,7 +142,7 @@ const suggestion = (kind: string, ...alternatives: string[]): KindSuggestion => 
  * suggests nothing: the builder marks it as an app. A metric is a number about the build, never a spreadsheet. An agent's
  * saved setup and a team are the builder's to mark (AG has no tile for them yet).
  */
-export function suggestResultKind(node: Pick<NodeTree, "payload">, mediaKind: (id: string) => MediaKind = () => "image"): KindSuggestion | null {
+export function suggestResultKind(node: WithPayload, mediaKind: (id: string) => MediaKind = () => "image"): KindSuggestion | null {
   const payload = payloadOf(node);
   const facts = resultFactsOf({ payload: payload as never });
 
@@ -203,7 +205,7 @@ export function suggestResultKind(node: Pick<NodeTree, "payload">, mediaKind: (i
 }
 
 /** The kind a result is: the builder's, else what its tile suggests. */
-export function resultKindOf(node: Pick<NodeTree, "payload">, mediaKind?: (id: string) => MediaKind): string | null {
+export function resultKindOf(node: WithPayload, mediaKind?: (id: string) => MediaKind): string | null {
   return resultMarksOf(node).built ?? suggestResultKind(node, mediaKind)?.kind ?? null;
 }
 
@@ -213,7 +215,7 @@ export function resultKindOf(node: Pick<NodeTree, "payload">, mediaKind?: (id: s
 const SHOWS_THE_BUILD = /screen[\s_-]?shots?|\bshows\b/i;
 
 /** Whether a result holds a picture whose caption, summary or name says it shows the build. */
-export function showsTheBuild(node: Pick<NodeTree, "payload">, mediaKind: (id: string) => MediaKind = () => "image"): boolean {
+export function showsTheBuild(node: WithPayload, mediaKind: (id: string) => MediaKind = () => "image"): boolean {
   const payload = payloadOf(node);
   const facts = resultFactsOf({ payload: payload as never });
   const picture = facts.mediaIds.some((id) => mediaKind(id) === "image") || (facts.file ? IMAGE_EXT.has(extOf(facts.file.name)) : false);
