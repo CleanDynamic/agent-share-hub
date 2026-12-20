@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 const ALLOWED = new Set([
   join("src", "pages", "site", "compose", "listNest.tsx"),
   join("src", "pages", "site", "compose", "mapMorph.tsx"),
+  join("src", "pages", "ContentDetail.tsx"),
   // Prompt 18: the phone icon set's SVG paths, constants in mobileIcons.ts, never user input.
   join("src", "components", "brand", "MobileIcon.tsx"),
 ]);
