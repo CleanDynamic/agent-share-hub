@@ -61,8 +61,11 @@ const nodeName = (node: FamilyNodeView) => (node.draft ? "Your rebuild" : node.t
 
 /** G7: the name follows what the node draws, in its order: the name, then the maker. */
 function nodeLabel(node: FamilyNodeView): string {
-  return `${nodeName(node)}, ${node.maker}`;
+  return node.note ? `${nodeName(node)}, ${node.maker}, ${node.note}` : `${nodeName(node)}, ${node.maker}`;
 }
+
+/** CN-02 H25: the meta line under the maker, cloned from it: what the branch changed. */
+const noteLine: CSSProperties = { display: "block", fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
 /* ── one node, as a link or as a choice ── */
 
@@ -152,6 +155,12 @@ function TreeNode({
       <span style={{ ...nodeTitle, display: "block" }}>{nodeName(node)}</span>
       {/* G7: the space keeps the words apart in the text a voice-control user matches the name against. */}{" "}
       <span style={{ display: "block", fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{node.maker}</span>
+      {node.note ? (
+        <>
+          {" "}
+          <span data-testid="family-node-note" style={noteLine}>{node.note}</span>
+        </>
+      ) : null}
     </NodeTarget>
   );
 }
@@ -229,6 +238,12 @@ export function FamilyList({
             >
               <span style={{ ...nodeTitle, display: "block" }}>{nodeName(node)}</span>{" "}
               <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.label }}>{node.maker}</span>
+              {node.note ? (
+                <>
+                  {" "}
+                  <span data-testid="family-node-note" style={noteLine}>{node.note}</span>
+                </>
+              ) : null}
             </NodeTarget>
           </li>
         );

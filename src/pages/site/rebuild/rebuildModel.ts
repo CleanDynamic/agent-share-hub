@@ -40,7 +40,20 @@ export interface FamilyNodeView {
   draft: boolean;
   /** The build the page is about (the lineage page's address). */
   current: boolean;
+  /** CN-02 H25: what the branch changed, the first words of its rebuild note cut with "…" (`noteWords`). Absent: no line. */
+  note?: string | null;
   children: FamilyNodeView[];
+}
+
+/** CN-02 H25: how many of a rebuild note's words a node shows. */
+export const NOTE_WORDS = 4;
+
+/** "Multi-currency", or "Adds a triage step for…": the first few words of a rebuild's note; null when it has none. */
+export function noteWords(note: string | null | undefined): string | null {
+  const words = (note ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
+  const cut = words.slice(0, NOTE_WORDS).join(" ").replace(/[.,;:]+$/, "");
+  return words.length > NOTE_WORDS ? `${cut}…` : cut;
 }
 
 /** The viewer's draft, drawn into the family under the build it rebuilds. */
@@ -95,6 +108,7 @@ export function familyView(
       seed: node.id,
       draft: false,
       current: node.id === currentId,
+      ...(noteWords(node.rebuild_note) ? { note: noteWords(node.rebuild_note) } : null),
       children,
     };
   };
@@ -161,6 +175,8 @@ export const ROW_TOP = 18;
 export const ROW_STEP = 96;
 /** From a node's top to where its connectors leave it: Synth 14's node is two 16px lines in 10px of padding. */
 export const NODE_HEIGHT = 56;
+/** CN-02 H25: a node's note is one more 16px line: with any note in the family, every node is this much taller. */
+export const NOTE_LINE = 16;
 /** The canvas's height on the board. */
 export const CANVAS_HEIGHT = 280;
 
@@ -190,6 +206,7 @@ export interface FamilyLayout {
  */
 export function layoutFamily(root: FamilyNodeView): FamilyLayout {
   const slot = NODE_WIDTH + NODE_GAP;
+  const nodeHeight = NODE_HEIGHT + (familyRows(root).some((row) => row.node.note) ? NOTE_LINE : 0);
   const centres = new Map<string, number>();
   let leaves = 0;
 
@@ -217,7 +234,7 @@ export function layoutFamily(root: FamilyNodeView): FamilyLayout {
     nodes.push({ node, x: centre - NODE_WIDTH / 2, y, depth });
     for (const child of node.children) {
       const x2 = centres.get(child.id) ?? 0;
-      const y1 = y + NODE_HEIGHT;
+      const y1 = y + nodeHeight;
       const y2 = ROW_TOP + ROW_STEP * (depth + 1);
       links.push({ key: `${node.id}>${child.id}`, d: `M ${centre} ${y1} C ${centre} ${y1 + 26}, ${x2} ${y2 - 26}, ${x2} ${y2}` });
       walk(child, depth + 1);
@@ -229,7 +246,7 @@ export function layoutFamily(root: FamilyNodeView): FamilyLayout {
     nodes,
     links,
     width: Math.max(leaves, 1) * slot - NODE_GAP,
-    height: ROW_TOP + ROW_STEP * deepest + NODE_HEIGHT + ROW_TOP,
+    height: ROW_TOP + ROW_STEP * deepest + nodeHeight + ROW_TOP,
   };
 }
 

@@ -47,6 +47,8 @@ function props(over: { thread?: BuildThreadView | null; rebuilt?: boolean; viewp
       title,
       outcome,
       credit: { rebuiltFrom: rebuilt ? { title: "Inbox sorter", handle: "kofi" } : null, madeBy: "@maya" },
+      // CN-02 H2: the page turns the credit into the byline's Rebuilt from link.
+      links: rebuilt ? [{ key: "rebuilt-from", label: "Rebuilt from Inbox sorter", to: "/b2/inbox-sorter", title: "Rebuilt from Inbox sorter by @kofi" }] : [],
       delta: rebuilt ? "Δ swapped model" : null,
       thread: over.thread === undefined ? threadView() : over.thread,
       maker: { name: "Maya Okafor", handle: "maya", avatarUrl: null, userId: "u-maya" },
@@ -186,12 +188,19 @@ describe("the build page with a thread", () => {
     expect(screen.queryByTestId("build-thread")).toBeNull();
   });
 
-  it("draws the credit line for a rebuild, and leaves it to the author row on an original", () => {
+  it("CN-02 H2: says a rebuild's source once, as a link in the byline after @builder, and an original's byline as it was", () => {
     const { unmount } = mount(props({ rebuilt: true }));
-    expect(screen.getByTestId("build-hero").textContent).toContain("Rebuilt from Inbox sorter by @kofi · made by @maya");
+    const row = screen.getByTestId("build-author-row");
+    expect(row.textContent).toContain("@maya · posted 6 Oct · Rebuilt from Inbox sorter");
+    const link = within(row).getByTestId("byline-rebuilt-from");
+    expect(link.getAttribute("href")).toBe("/b2/inbox-sorter");
+    expect(link.getAttribute("title")).toBe("Rebuilt from Inbox sorter by @kofi");
+    expect(screen.getByTestId("build-hero").textContent?.match(/Rebuilt from/g)).toHaveLength(1);
+    expect(screen.getByTestId("build-hero").textContent).not.toContain("made by");
     unmount();
 
     mount(props({ rebuilt: false }));
+    expect(screen.queryByTestId("byline-links")).toBeNull();
     expect(screen.getByTestId("build-hero").textContent).not.toContain("made by");
   });
 

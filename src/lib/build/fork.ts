@@ -53,6 +53,7 @@ import { getNodeTree } from "./nodes";
 import { getNodeTypes } from "./nodeTypes";
 import { deploymentMethodOf } from "./deployment";
 import { methodOf, readyChecks } from "./forkRules";
+import { sourceWasOf } from "./sourceChanges";
 import type { Json } from "@/integrations/supabase/types";
 import {
   buildLayerError,
@@ -152,7 +153,7 @@ export async function forkBuild({
       note: node.note,
       // CA-13 P15: the method, not the evidence: no costs, no "what it did", no trace link; a decision's answer is the original's.
       // SV-27 P3: a front end's address and screenshot are the original's deployment, and go too.
-      payload: deploymentMethodOf(node.type, methodOf(rewritePayload(node.payload, typesByKey.get(node.type), copiedNodeIds) as object)) as Json,
+      payload: keepSourceWas(deploymentMethodOf(node.type, methodOf(rewritePayload(node.payload, typesByKey.get(node.type), copiedNodeIds) as object)), node) as Json,
       // Provenance of the original capture, which is still true of this text.
       source_ref: node.source_ref,
       event_id: null,
@@ -335,6 +336,12 @@ async function insertForkHeader({
 
   if (error) throw buildLayerError("forkBuild (header)", error);
   return data as unknown as Build;
+}
+
+/** CN-02 H22: the copy keeps the source step's words as the fork found them, for "when you rebuilt" (sourceChanges.ts). */
+function keepSourceWas(payload: unknown, node: Pick<BuildNode, "type" | "title" | "payload">): unknown {
+  const was = sourceWasOf(node);
+  return was && payload && typeof payload === "object" && !Array.isArray(payload) ? { ...payload, source_was: was } : payload;
 }
 
 // --- payload rewriting -------------------------------------------------------

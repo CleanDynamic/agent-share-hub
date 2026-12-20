@@ -30,6 +30,7 @@ import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PostGroup } from "./PostGroup";
 import { useSaveAndShare } from "@/components/social/useSaveAndShare";
 import { TitleFold } from "./TitleFold";
+import { BylineLinks } from "./BylineLinks";
 import { creditLine } from "@/lib/build/contributors";
 import { mappedHarnesses } from "@/lib/build/harnessMap";
 import type { NeedGroup, NeedRow, ReaderStep } from "@/lib/build/readerSteps";
@@ -91,7 +92,6 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
   const published = thread?.published;
   const withLine = (maker?.contributors?.length ?? 0) > 0 ? creditLine("", maker?.contributors ?? []).trim() : "";
   const follow = thread?.follow;
-  const rebuilt = hero.credit.rebuiltFrom;
   const profileHref = handle ? `/profile/${encodeURIComponent(handle)}` : null;
   const meta = [handle ? `@${handle}` : null, published ? `posted ${published}` : null, withLine || null].filter(Boolean).join(" · ");
   return (
@@ -119,6 +119,8 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
           ) : null}
         </div>
       ) : null}
+      {/* CN-02 H2, H22: the byline's second line: its links, in the meta's type. The credit is the Rebuilt from link, said once. */}
+      <BylineLinks links={hero.links} phone style={type(15, 400, t.label, "20px")} />
       {hero.summary ? (
         <p data-testid="build-summary" title={hero.summary} style={{ ...type(13, 400, t.text2, "16px"), margin: 0, minWidth: 0, ...ellipsis }}>
           {hero.summary}
@@ -126,12 +128,6 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
       ) : null}
       {/* Without a post the outcome is the only words about the build: it stays, under the summary. */}
       {!thread && hero.outcome ? <p style={{ ...type(15, 400, t.text2, "20px"), margin: 0 }}>{hero.outcome}</p> : null}
-      {rebuilt ? (
-        <p data-testid="build-credit" style={{ ...type(13, 400, t.label, "16px"), margin: 0 }}>
-          Rebuilt from <span style={{ fontFamily: SENTIENT, color: t.text2 }}>{rebuilt.title}</span>
-          {rebuilt.handle ? ` by @${rebuilt.handle}` : ""}
-        </p>
-      ) : null}
       <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
       </TitleFold>
     </div>

@@ -44,4 +44,17 @@ describe("Use this panel", () => {
     fireEvent.click(screen.getByText("Keep mine"));
     expect(close).toHaveBeenCalled();
   });
+
+  it("CN-02 H22: a rebuild's source changed the step: the same panel, with only its words changed", () => {
+    render(<UseThisShot versions={3} merge phone={false} source />);
+    expect(screen.getByTestId("use-this-line").textContent).toBe("Corner café changed Step 4 after you rebuilt it.");
+    expect(screen.getByLabelText(/when you rebuilt/)).toBeTruthy();
+    expect(screen.getByLabelText(/Corner café now/)).toBeTruthy();
+    expect(screen.getByLabelText(/Step 4, yours/)).toBeTruthy();
+    expect(screen.getByTestId("use-both").textContent).toBe("Take it, keep my edit");
+    expect(screen.getByTestId("use-both").getAttribute("data-variant") ?? "primary").toBeTruthy();
+    expect(screen.getByTestId("use-only").textContent).toBe("Take it");
+    expect(screen.getByTestId("use-mine").textContent).toBe("Keep mine");
+    expect(screen.queryByText(/After posting/)).toBeNull();
+  });
 });
