@@ -152,13 +152,14 @@ would collide. The EX series wrote `buildgallery_`; the code is the name.
 
 ## The tools
 
-The tool set when the MC series is done. Today's seven are marked; every other
-tool is added by the prompt named beside its group, and not before.
+The tool set, all built by MC-14 (checked against `index.ts` by MC-15). The
+seven raw-send tools came before the series and are marked; every other tool
+was added by the prompt named beside its group.
 
 | Group | Tools | Added by |
 |---|---|---|
 | Format | `get_build_format`, `check_build` | MC-04 |
-| Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**today's seven**), `upload_files` | today; `upload_files` MC-06 |
+| Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
 | Composed drafts | `create_draft`, `update_draft`, `preview_draft` | MC-06 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
@@ -185,7 +186,7 @@ design conversation, not an addition.
   reported and draft content is excluded from every read route.
 - **Preparation** writes private proposals the builder finishes in the browser.
 
-### Today's seven
+### The first seven
 
 Each label is written the way every tool description must be written: what it
 does, when to use it, what it never does, what it returns. MC-03 reworded the
@@ -286,7 +287,7 @@ Every tool carries all four annotations. They are hints to the client, **not
 security**; nothing may make a security decision on the strength of one, and a
 client's approval of a call is not a person's approval of a publication.
 
-Today's seven:
+The first seven:
 
 | Tool | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 |---|---|---|---|---|
@@ -298,8 +299,15 @@ Today's seven:
 | `openbuilds_append_chunk` | false | false | true | false |
 | `openbuilds_finish_import` | false | false | true | false |
 
-A tool added later declares its annotations in the prompt that adds it, under
-the same three commitments:
+The tools the series added, as `index.ts` declares them (`readOnly` or
+`write`; `destructiveHint` false, `idempotentHint` true and `openWorldHint`
+false on every one):
+
+| readOnlyHint true | readOnlyHint false |
+|---|---|
+| `get_build_format`, `check_build`, `preview_draft`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+
+Every tool, first or added, holds to the same three commitments:
 
 **1. Nothing is destructive.** Nothing the connector can do removes or
 overwrites anything the builder made themselves, or anything published. A
@@ -334,7 +342,7 @@ imported everywhere else. A number typed twice is a bug waiting. Where the
 database enforces a limit, the migration names the constant it mirrors and a
 test reads both.
 
-Today's constants:
+The first constants (the file holds many more since; it is the list):
 
 | Constant | Value | Why |
 |---|---|---|
@@ -347,18 +355,19 @@ Today's constants:
 | `DEFAULT_PAGE_SIZE` | 20 | For every list tool |
 | `MAX_PAGE_SIZE` | 50 | For every list tool |
 
-The limits the series adds, as starting values. Each becomes a constant in the
-prompt that needs it:
+The limits the series added, and the constant each became:
 
-| Limit | Value |
-|---|---|
-| Raw sends per day | 20 (`MAX_IMPORTS_PER_DAY`) |
-| Open raw sends | 5 (`MAX_OPEN_IMPORTS`) |
-| Composed drafts per day | 10 |
-| Composed document size | 400,000 characters |
-| Files per draft | 20, 20 MiB each |
-| Reads of Sources per hour, per tool | 60 |
-| Page size for lists | 20, at most 50 |
+| Limit | Value | Constant |
+|---|---|---|
+| Raw sends per day | 20 | `MAX_IMPORTS_PER_DAY` |
+| Open raw sends | 5 | `MAX_OPEN_IMPORTS` |
+| Composed drafts per day | 10 | `MAX_COMPOSED_PER_DAY` |
+| Composed document size | 400,000 characters | `MAX_COMPOSED_CHARS` (`_shared/format/limits.ts`) |
+| Files per draft | 20, 20 MiB each | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES` |
+| Reads of Sources per hour, per tool | 60 | `MAX_SOURCE_READS_PER_HOUR` |
+| Read log kept | 90 days | `READ_LOG_DAYS` |
+| Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
+| Page size for lists | 20, at most 50 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` |
 
 Ceilings are enforced in the database, because an edge function cannot be
 trusted to count across concurrent requests, and an in-memory counter does not
@@ -430,7 +439,7 @@ kept.
 
 ## The raw-send instruction
 
-The verbatim instruction stays for raw sends, reworded. MC-00 stated it; MC-03
+The raw-send instruction replaces the old verbatim one. MC-00 stated it; MC-03
 put it into the code as `RAW_SEND_INSTRUCTION` in `constants.ts`, replacing
 `VERBATIM_INSTRUCTION`.
 
@@ -507,6 +516,16 @@ format, outline". What the contract requires of it:
 The server checks a composed draft (`check_build`) and stores it; it never
 rewrites it.
 
+**On the build page (MC-15).** A posted build that was composed says so under
+its byline: "Composed with <tool> from <n> sessions in <n> tools · prompts
+quoted from their sessions", or "· <n> prompts rebuilt" when any were
+(`COMPOSED_LINE_COPY` in `src/pages/site/build/BuildView.tsx`). The numbers come
+from `public.composed_line(build_id)`, which returns only the composer, the
+session and tool counts and the rebuilt count, for a build anyone may see,
+because `composed_drafts` is readable by its owner alone. Work copied with
+`export_reuse` and recorded in `created_via.reuse` (MC-13) is credited on the
+same page as "From <build> by @<builder>".
+
 ---
 
 ## Protocol notes
@@ -567,10 +586,13 @@ editable metadata.
    `materialiseProposal`**, or **`materialiseProposal` alone** against a draft
    the builder chose.
 
-Steps 1 and 3 change in the series: MC-02 makes begin, append and finish
+Steps 1 and 3 changed in the series: MC-02 made begin, append and finish
 atomic and removes secrets before a raw chunk is kept where it can; MC-05 keeps
 every send as a Source, raw and redacted, with its tool and project; MC-11
-replaces "one string" with a bundle of files.
+replaced "one string" with a bundle of files, read by the readers in
+`_shared/intake/readers/`. Until a database has MC-02's functions, `index.ts`
+still runs the older begin, append and finish path it replaced; each tool
+chooses by whether the function answers.
 
 ### Composed
 
@@ -912,14 +934,21 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
 1. ~~**The SDK cannot speak `2026-07-28`.**~~ Resolved by MC-00: it can, through
    `server/discover`; see **Protocol notes**. What remains is pinning the
    version (MC-03).
-2. **`CHARACTER_LIMIT` is missing from the constants table** (RECON answer 21,
-   conflict 1). `get_import_status` carries
-   `_meta["anthropic/maxResultSizeChars"]`; the read tools MC-08 and MC-13 add
-   need a bound on every reply.
-3. **`Origin` validation is absent** (a spec MUST). MC-01 adds it.
-4. **The token's `client_id` is not on `ctx.userClaims`.** MC-01 has to read
-   it from the verified claims some other way, and the database has to read it
-   from `auth.jwt()`; neither may trust a header or editable metadata.
+2. ~~**`CHARACTER_LIMIT` is missing from the constants table.**~~ Resolved:
+   each group of tools has its own bound (`FORMAT_RESULT_MAX_CHARS`,
+   `HUB_RESULT_MAX_CHARS`, `PUBLIC_RESULT_MAX_CHARS`,
+   `PREPARATION_RESULT_MAX_CHARS`), carried as
+   `_meta["anthropic/maxResultSizeChars"]`.
+3. ~~**`Origin` validation is absent.**~~ Resolved: `originRefusal` in
+   `supabase/functions/mcp/connect.ts`.
+4. ~~**The token's `client_id` is not on `ctx.userClaims`.**~~ Resolved: the
+   server reads the verified claims in `admitConnector` (`connect.ts`), and the
+   database reads `auth.jwt()` in `connector_blocked()` (MC-01).
+6. **Pieces the registry does not hold yet are held back unseen** (MC-15). Until
+   the TR series adds `command` and `text` to the node types, a raw send's
+   commands and plans are held out of its proposal (`holdUnregistered`) and
+   counted as the `piece_kind_not_live` loss, but the review screen lists only
+   the reader's warnings, so the builder is not told they were held.
 5. ~~**EX-P07's redaction cannot import `scanForSecrets` from `src/`.**~~
    Resolved by EX-P07: the connector has its own pure module at
    `supabase/functions/_shared/redact`.
