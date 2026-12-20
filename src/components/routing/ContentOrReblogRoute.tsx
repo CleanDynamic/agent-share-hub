@@ -2,7 +2,7 @@
 
 import { useParams } from "react-router-dom";
 import { lazy, Suspense } from "react";
-import ContentDetail from "@/pages/ContentDetail";
+import ContentRedirect from "@/components/routing/ContentRedirect";
 
 const ReblogDetail = lazy(() => import("@/pages/ReblogDetail"));
 
@@ -13,7 +13,7 @@ interface Props {
 /**
  * Route switcher for /b/:id and /b/:id/thread.
  * Reblog slugs are prefixed with "reblog-" — branch to ReblogDetail.
- * Everything else falls through to the canonical ContentDetail page.
+ * Everything else falls through to the build's page (CN-01).
  */
 export default function ContentOrReblogRoute({ mode = "detail" }: Props) {
   const { id } = useParams<{ id: string }>();
@@ -24,5 +24,5 @@ export default function ContentOrReblogRoute({ mode = "detail" }: Props) {
       </Suspense>
     );
   }
-  return <ContentDetail />;
+  return <ContentRedirect />;
 }

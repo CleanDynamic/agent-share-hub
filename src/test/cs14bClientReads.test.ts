@@ -16,7 +16,7 @@ const files = (dir: string): string[] =>
   });
 
 // content_items keeps its own money columns (it is not dropped); the builds and profiles paths are the ones that must be clear.
-const KEPT_FOR_CONTENT_ITEMS = ["src/pages/Upload.tsx", "src/components/ProjectUploadForm.tsx", "src/lib/remix/createRemix.ts", "src/lib/content-detail/getCanonicalPayload.ts"];
+const KEPT_FOR_CONTENT_ITEMS = ["src/components/ProjectUploadForm.tsx", "src/lib/remix/createRemix.ts", "src/lib/content-detail/getCanonicalPayload.ts"];
 
 describe("the client after CS-14b", () => {
   it("names no dropped column outside the content_items paths that keep theirs", () => {

@@ -35,7 +35,7 @@ import { MediaProvider, useComposeMedia } from "@/hooks/useComposeMedia";
 import { nodeMediaId } from "@/components/build/MediaFigure";
 import { ComposeTopBar } from "@/components/compose/ComposeTopBar";
 import { CoverStrip } from "@/components/compose/CoverStrip";
-import { CompletenessPanel } from "@/components/compose/CompletenessPanel";
+import { focusRequirement as focusRequirementTarget } from "@/components/compose/requirementTarget";
 import { Inspector } from "@/components/compose/Inspector";
 import { LayerStaleNotice } from "@/components/compose/LayerStaleNotice";
 import { findNodeInRecord } from "@/components/compose/SchemaForm";
@@ -167,15 +167,11 @@ function DragGhost({ compose, drag }: PanelProps) {
 }
 
 /**
- * The inspector, the checklist beneath it, and the staleness line beneath that.
+ * The inspector and the staleness line beneath it.
  *
  * One component so the set travels together into the bottom sheet below the
  * breakpoint: a creator on a narrow screen gets the same panels in the same
- * order, rather than a checklist that only exists on a wide one.
- *
- * The checklist adds a node through the tree's own add — the same call the
- * "+ Add node" menu makes — so a node it creates lands at the selected level
- * and is selected, exactly as one added by hand would be.
+ * order.
  */
 function RightPanelContent({
   compose,
@@ -191,15 +187,6 @@ function RightPanelContent({
         // The tree's delete, not a second one: it is the path that closes the
         // position gap the removed node leaves behind.
         onDelete={drag.removeNode}
-      />
-      <CompletenessPanel
-        build={build}
-        completeness={compose.completeness}
-        tree={compose.tree}
-        nodeTypes={compose.nodeTypes}
-        onPatch={compose.patchBuild}
-        onSelectNode={compose.setSelectedNodeId}
-        onAddNode={drag.addNode}
       />
       {/* Last in the rail and quiet by design: it is a question about text a
           reader may be seeing, not a step in making the build. */}
@@ -337,47 +324,14 @@ function ComposeWorkspace({
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   /**
-   * A row in the publish sheet's checklist, resolved by the panel that already
-   * knows what each requirement needs.
-   *
-   * CompletenessPanel's rows have opened the right field, selected the right
-   * node or created a missing one since NS-P17. Reproducing that decision in
-   * the sheet would be a second copy of it, free to drift; pressing the row is
-   * the same act a creator would perform by hand. Below the breakpoint the
-   * panel lives inside the inspector sheet, so that has to be open first.
+   * A row in the publish sheet's checklist: the step that would tick it is selected, or added (requirementTarget.ts).
+   * The tree's own select and add, so the node lands where one made by hand would.
    */
   const focusRequirement = useCallback(
     (key: RequirementKey) => {
-      if (isSingleColumn) setInspectorOpen(true);
-
-      /**
-       * Not on this frame, and not always on the next one either.
-       *
-       * On a wide screen the panel is already mounted and the first attempt
-       * lands. Below the breakpoint it lives inside the inspector sheet, which
-       * has only just been asked to open and animates in — so this looks again
-       * for a few frames rather than giving up on the first miss. Bounded, so
-       * a requirement whose row genuinely is not rendered stops rather than
-       * spinning.
-       */
-      let framesLeft = 12;
-      const find = () => {
-        const row = document.querySelector<HTMLButtonElement>(
-          `[data-requirement="${key}"]`
-        );
-        if (!row) {
-          framesLeft -= 1;
-          if (framesLeft > 0) window.requestAnimationFrame(find);
-          return;
-        }
-        if (typeof row.scrollIntoView === "function") {
-          row.scrollIntoView({ block: "center" });
-        }
-        row.click();
-      };
-      window.requestAnimationFrame(find);
+      focusRequirementTarget(key, compose.tree, compose.nodeTypes, compose.setSelectedNodeId, drag.addNode);
     },
-    [isSingleColumn]
+    [compose.tree, compose.nodeTypes, compose.setSelectedNodeId, drag.addNode]
   );
 
   /** Whether the selected node could be the hero. See HeroControl. */

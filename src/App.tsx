@@ -43,12 +43,8 @@ const PresenceProvider = lazy(() => import("@/components/PresenceProvider").then
 const QuotableSelectionProvider = lazy(() =>
   import("@/components/quoting/QuotableSelectionProvider").then((m) => ({ default: m.QuotableSelectionProvider })),
 );
-const Upload = lazy(() => import("./pages/Upload"));
-const UploadTypeSelector = lazy(() => import("./pages/UploadTypeSelector"));
-const BlogUpload = lazy(() => import("./pages/BlogUpload"));
-import { LegacyUploadRoute } from "@/components/upload/LegacyUploadNotice";
 const About = lazy(() => import("./pages/About"));
-const ContentDetail = lazy(() => import("./pages/ContentDetail"));
+const ContentRedirect = lazy(() => import("@/components/routing/ContentRedirect"));
 const ContentOrReblogRoute = lazy(() => import("@/components/routing/ContentOrReblogRoute"));
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail"));
 const Admin = lazy(() => import("./pages/Admin"));
@@ -308,13 +304,10 @@ const App = () => (
                 <Route path="/fyp" element={<KeepSearchRedirect to="/builds" />} />
                 <Route path="/search" element={<SearchRedirect />} />
                 <Route path="/category/:slug" element={<KeepSearchRedirect to="/builds" />} />
-                {/* The previous publishing tool. Still registered, still
-                    saving, still publishing — wrapped in a banner that names
-                    it as previous and links to the replacement. No redirect:
-                    a draft in progress has to be finishable. */}
-                <Route path="/upload" element={<LegacyUploadRoute><UploadTypeSelector /></LegacyUploadRoute>} />
-                <Route path="/upload/blueprint" element={<LegacyUploadRoute><Upload /></LegacyUploadRoute>} />
-                <Route path="/upload/blog" element={<LegacyUploadRoute><BlogUpload /></LegacyUploadRoute>} />
+                {/* CN-01 L3: the previous publishing tool is gone. Its addresses land on the composer. */}
+                <Route path="/upload" element={<KeepSearchRedirect to="/compose/new" />} />
+                <Route path="/upload/blueprint" element={<KeepSearchRedirect to="/compose/new" />} />
+                <Route path="/upload/blog" element={<KeepSearchRedirect to="/compose/new" />} />
                 {/* UX-11: every form of /upload/bounty, with or without ?id, lands on Drafts. Old bounty drafts stay in the database, unopened. */}
                 <Route path="/upload/bounty" element={<Navigate to="/drafts" replace />} />
                 <Route path="/about" element={<About />} />
@@ -324,7 +317,7 @@ const App = () => (
                 <Route path="/report" element={<ReportSitePage />} />
                 <Route path="/contact" element={<ContactSitePage />} />
                 <Route path="/api-docs" element={<ApiDocs />} />
-                <Route path="/content/:id" element={<ContentDetail />} />
+                <Route path="/content/:id" element={<ContentRedirect />} />
                 <Route path="/b/:id" element={<ContentOrReblogRoute />} />
                 <Route path="/b/:id/thread" element={<ContentOrReblogRoute mode="thread" />} />
                 {/* UX-08 P5: the solvers board and the legacy leaderboard (/b/:id/leaderboard) are retired: the three addresses

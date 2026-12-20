@@ -21,11 +21,10 @@ export function useUploadPicker() {
   return ctx;
 }
 
-// Blueprint is the one the build workspace replaces. Blog keeps its existing
-// editor.
+// CN-01: the old blog editor is gone; both land on the composer.
 const ROUTE_FOR_TYPE: Record<UploadContentType, string> = {
   blueprint: "/compose/new",
-  blog: "/upload/blog",
+  blog: "/compose/new",
 };
 
 export function UploadPickerProvider({ children }: { children: ReactNode }) {
