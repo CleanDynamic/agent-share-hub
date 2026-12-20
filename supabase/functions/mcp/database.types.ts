@@ -141,6 +141,8 @@ export interface Database {
           title: string;
           status: string;
           updated_at: string;
+          /** MC-13: a posted build is named by its slug in its address (/b2/<slug>). */
+          slug: string;
         };
         Insert: {
           id?: string;

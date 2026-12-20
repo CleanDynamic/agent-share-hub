@@ -368,3 +368,29 @@ export const MCP_CORS_METHODS = "GET, POST, DELETE, OPTIONS";
 
 /** WWW-Authenticate is how a browser client finds the sign-in after a 401. */
 export const MCP_CORS_EXPOSE_HEADERS = "www-authenticate, mcp-session-id";
+
+// -----------------------------------------------------------------------------
+// MC-13 — reading published work
+// -----------------------------------------------------------------------------
+
+/** Matches openbuilds_search returns by default, and at most (research 04, 3.2). public.published_search clamps to the same 10. */
+export const SEARCH_DEFAULT_LIMIT = 5;
+export const SEARCH_MAX_LIMIT = 10;
+
+/** The longest search query. public.published_search refuses a longer one with the same number. */
+export const SEARCH_QUERY_MAX_CHARS = 500;
+
+/** Outline nodes openbuilds_get_build returns a page by default, and at most. public.published_build clamps to the same 50. */
+export const OUTLINE_DEFAULT_LIMIT = 20;
+export const OUTLINE_MAX_LIMIT = 50;
+
+/** Characters of a piece openbuilds_get_piece returns at once by default, and at most (the prompt's 24,000). */
+export const PIECE_DEFAULT_CHARS = 12_000;
+export const PIECE_MAX_CHARS = 24_000;
+
+/** Pieces one openbuilds_export_reuse call takes, and the characters of content it returns at most. */
+export const EXPORT_MAX_PIECES = 10;
+export const EXPORT_MAX_CHARS = 32_000;
+
+/** The bound on a public reading reply: the content twice (markdown and structured), escaped, and its facts. */
+export const PUBLIC_RESULT_MAX_CHARS = 100_000;

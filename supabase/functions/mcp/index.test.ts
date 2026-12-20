@@ -60,6 +60,7 @@ import {
   RAW_SEND_INSTRUCTION,
   VOCABULARY_MAX_CHARS,
   HUB_RESULT_MAX_CHARS,
+  PUBLIC_RESULT_MAX_CHARS,
 } from "./constants.ts";
 import { EXTRACT_PROMPT_DESCRIPTION, EXTRACT_PROMPT_NAME, EXTRACT_PROMPT_TEXT } from "./extract.ts";
 import { FORMAT_PROMPTS, FORMAT_PUBLIC_URL, FORMAT_RESOURCE_BASE, FORMAT_RESOURCES, FORMAT_RESULT_MAX_CHARS } from "./format.ts";
@@ -103,6 +104,11 @@ const TOOLS = [
   "openbuilds_list_sources",
   "openbuilds_get_source",
   "openbuilds_group_sources",
+  "openbuilds_search",
+  "openbuilds_get_build",
+  "openbuilds_get_piece",
+  "openbuilds_get_setup",
+  "openbuilds_export_reuse",
 ];
 
 const CALLER = { id: "3f6c1e02-9b1a-4f7d-8d02-1c2f5a9e77b4", email: "mel@example.com" };
@@ -550,7 +556,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the seventeen tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the twenty-two tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -568,6 +574,11 @@ Deno.test("every tool carries the four annotations from the contract's table", a
     "openbuilds_list_my_work",
     "openbuilds_list_sources",
     "openbuilds_get_source",
+    "openbuilds_search",
+    "openbuilds_get_build",
+    "openbuilds_get_piece",
+    "openbuilds_get_setup",
+    "openbuilds_export_reuse",
   ];
 
   for (const tool of tools) {
@@ -603,7 +614,7 @@ Deno.test("every tool declares an input schema and an output schema", async () =
   }
 });
 
-Deno.test("get_import_status, get_build_format and MC-08's three reads are annotated with anthropic/maxResultSizeChars in tools/list", async () => {
+Deno.test("get_import_status, get_build_format, MC-08's three reads and MC-13's five are annotated with anthropic/maxResultSizeChars in tools/list", async () => {
   const tools = await listTools();
   const status = tools.find((t) => t.name === "openbuilds_get_import_status");
   assertEquals(status?._meta, { "anthropic/maxResultSizeChars": 20000 });
@@ -613,8 +624,12 @@ Deno.test("get_import_status, get_build_format and MC-08's three reads are annot
   for (const name of hubReads) {
     assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": HUB_RESULT_MAX_CHARS }, name);
   }
+  const publicReads = ["openbuilds_search", "openbuilds_get_build", "openbuilds_get_piece", "openbuilds_get_setup", "openbuilds_export_reuse"];
+  for (const name of publicReads) {
+    assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS }, name);
+  }
   for (const tool of tools) {
-    if (tool.name !== "openbuilds_get_import_status" && tool.name !== "openbuilds_get_build_format" && !hubReads.includes(tool.name as string)) {
+    if (tool.name !== "openbuilds_get_import_status" && tool.name !== "openbuilds_get_build_format" && !hubReads.includes(tool.name as string) && !publicReads.includes(tool.name as string)) {
       assertEquals(tool._meta, undefined);
     }
   }
@@ -3970,6 +3985,11 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_list_sources: "Lists the builder's Sources",
     openbuilds_get_source: "Returns the text of one of the builder's sources",
     openbuilds_group_sources: "Puts some of the builder's sources together in a group",
+    openbuilds_search: "Finds posted work on OpenBuilds.ai",
+    openbuilds_get_build: "Reads one posted build on OpenBuilds.ai",
+    openbuilds_get_piece: "Reads one piece of a posted build on OpenBuilds.ai exactly",
+    openbuilds_get_setup: "Reads a session's setup on a posted build",
+    openbuilds_export_reuse: "Returns a copy of selected pieces of posted builds",
   };
   for (const tool of await listTools()) {
     const description = tool.description as string;
