@@ -208,21 +208,44 @@ export interface CardExtras {
   work: CardWork;
   digests: Map<string, ReplyDigest>;
   signed: Map<string, string>;
+  /** MC-14: the posts that carry "Mostly written with AI". Absent or empty before the migration. */
+  labelled?: Set<string>;
 }
 
 export interface CardsPage extends PostsPage {
   extras: CardExtras;
 }
 
-/** The three reads a page of cards needs beyond its posts, started together: one round. */
+/** The four reads a page of cards needs beyond its posts, started together: one round. */
 export async function readCardExtras(posts: readonly Post[]): Promise<CardExtras> {
   const media = posts.flatMap((post) => post.attachments.flatMap((attachment) => (attachment.kind === "media" && attachment.mediaPath ? [{ path: attachment.mediaPath, mediaKind: attachment.mediaKind ?? ("file" as const) }] : [])));
-  const [work, digests, signed] = await Promise.all([
+  const [work, digests, signed, labelled] = await Promise.all([
     readCardWork(posts),
     readReplyDigests(posts.filter((post) => post.replyCount > 0).map((post) => post.id)),
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
+    readDisclosures(posts.map((post) => post.id)),
   ]);
-  return { work, digests, signed };
+  return { work, digests, signed, labelled };
+}
+
+/**
+ * MC-14: which of these posts carry the label "Mostly written with AI" (public.post_disclosures, readable wherever the post is).
+ * The label is beside the post, never in the way of it: before the migration, or on a failed read, there are none.
+ */
+export async function readDisclosures(ids: readonly string[]): Promise<Set<string>> {
+  const wanted = unique([...ids]);
+  if (!wanted.length) return new Set();
+  try {
+    const response = await db.from("post_disclosures" as never).select("post_id").in("post_id", wanted).limit(wanted.length);
+    if (response.error) {
+      // eslint-disable-next-line no-console -- a deliberate, structured log: a code only
+      if (!["PGRST205", "42P01"].includes(String((response.error as { code?: unknown }).code))) console.error("[Post] post_disclosures read failed", { code: (response.error as { code?: unknown }).code ?? null });
+      return new Set();
+    }
+    return new Set(((response.data ?? []) as unknown as { post_id: string }[]).map((row) => row.post_id));
+  } catch {
+    return new Set();
+  }
 }
 
 /** A page of topics with its cards' extras: two rounds in all (the posts, then the extras), so a list changes in one step. */

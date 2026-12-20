@@ -11,7 +11,7 @@
 
 import { currentUserId } from "@/lib/social/types";
 
-import { readCardWork, type CardWork } from "./cardWork";
+import { readCardWork, readDisclosures, type CardWork } from "./cardWork";
 import { signEntryMedia } from "./media";
 import { readSpaceStaff, readSpacesWith } from "./spaceRoles";
 import { crowdOf, type SpaceCrowd } from "./spacesFeed";
@@ -93,25 +93,6 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   return { work, signed, facts: factMap, liked, crowd, labelled };
 }
 
-/**
- * MC-14: which of these posts carry the label "Mostly written with AI" (public.post_disclosures, readable wherever the post is).
- * The label is beside the post, never in the way of it: before the migration, or on a failed read, there are none.
- */
-export async function readDisclosures(ids: readonly string[]): Promise<Set<string>> {
-  const wanted = unique([...ids]);
-  if (!wanted.length) return new Set();
-  try {
-    const response = await db.from("post_disclosures" as never).select("post_id").in("post_id", wanted).limit(wanted.length);
-    if (response.error) {
-      // eslint-disable-next-line no-console -- a deliberate, structured log: a code only
-      if (!["PGRST205", "42P01"].includes(String((response.error as { code?: unknown }).code))) console.error("[Post] post_disclosures read failed", { code: (response.error as { code?: unknown }).code ?? null });
-      return new Set();
-    }
-    return new Set(((response.data ?? []) as unknown as { post_id: string }[]).map((row) => row.post_id));
-  } catch {
-    return new Set();
-  }
-}
 
 
 /** A space by its id with its maker's handle, who runs and moderates it and the reader's role: the same answer as getSpaceCrowd. */
