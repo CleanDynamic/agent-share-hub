@@ -308,4 +308,26 @@ SELECT pg_temp.check(NOT EXISTS (
   SELECT 1 FROM pg_trigger t WHERE t.tgrelid = 'public.notifications'::regclass AND NOT t.tgisinternal
      AND pg_get_functiondef(t.tgfoid) ILIKE '%post_proposals%'), 'no trigger on notifications writes a proposal');
 
+
+-- ---------------------------------------------------------------------------
+-- 11. The inbox's reads, in the read log
+-- ---------------------------------------------------------------------------
+SET ROLE authenticated;
+SELECT pg_temp.become((SELECT a FROM ids), 'inbox-off-client');
+SELECT pg_temp.raises($q$SELECT public.log_source_read('list_notifications', '{}', NULL)$q$, 'BGSCP',
+  'a tool with Prepare posts and replies off reads no notifications');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude-client');
+SELECT pg_temp.check((public.log_source_read('list_notifications', '{}', NULL) ->> 'limit')::int = 60,
+  'a tool with Prepare posts and replies on logs a read of the notifications');
+SELECT pg_temp.check((public.log_source_read('get_notification_context') ->> 'reads_this_hour')::int = 2,
+  'reading a thread is counted in the same hour');
+SELECT pg_temp.raises(format($q$SELECT public.log_source_read('list_notifications', ARRAY[%L]::uuid[], NULL)$q$,
+  (SELECT draft FROM ids)), 'BGARG', 'an inbox read names no sources');
+SELECT pg_temp.raises($q$SELECT public.log_source_read('get_source', '{}', NULL)$q$, 'BGSCP',
+  'Prepare posts and replies does not open Read your Sources');
+RESET ROLE;
+SELECT pg_temp.check((SELECT count(*) FROM public.source_reads WHERE user_id = (SELECT a FROM ids) AND client_id = 'claude-client'
+  AND kind IN ('list_notifications', 'get_notification_context') AND source_ids = '{}' AND group_id IS NULL) = 2,
+  'the two inbox reads are in the read log, with no sources');
+
 ROLLBACK;

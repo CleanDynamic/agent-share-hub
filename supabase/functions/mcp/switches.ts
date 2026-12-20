@@ -59,10 +59,12 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],
   openbuilds_group_sources: ["sources:read"],
-  // MC-14: preparing needs Prepare posts and replies. The inbox needs no switch, as the prompt says: it reads only the
-  // builder's own notifications, and never writes.
+  // MC-14: preparing needs Prepare posts and replies, and so does the inbox: notifications hold other people's words,
+  // and reading them is there to prepare replies. Every inbox read is logged (public.log_source_read).
   openbuilds_prepare_help_post: ["proposals:write"],
   openbuilds_prepare_reply: ["proposals:write"],
+  openbuilds_list_notifications: ["proposals:write"],
+  openbuilds_get_notification_context: ["proposals:write"],
 };
 
 const OURS = /^(sources|drafts|proposals|builds):/;
@@ -128,7 +130,7 @@ const WHAT_NOT: Record<string, string> = {
   "sources:write": "nothing was sent",
   "drafts:write": "nothing was stored",
   "sources:read": "nothing was read",
-  "proposals:write": "nothing was prepared",
+  "proposals:write": "nothing was prepared or read",
 };
 
 /** A refusal that names the switch, says nothing happened, and says where the builder turns it on. */

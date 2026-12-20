@@ -18,6 +18,7 @@ import {
   mayDo,
   missingLines,
   readLines,
+  manageReadLines,
   reasonWords,
   sourceWhere,
   spanWords,
@@ -92,9 +93,9 @@ const hubOf = (over: Partial<HubData> = {}): HubData => ({
   tools: [tool("cc", "Claude Code", { lastSentAt: "2026-12-18T13:00:00Z", permissions: { ...DEFAULT_PERMISSIONS, drafts_write: false, sources_read: true } }), tool("claude", "Claude", { lastSentAt: "2026-12-12T10:00:00Z" })],
   readsLive: true,
   reads: [
-    { clientId: "claude", tool: "Claude", sourceIds: ["s1", "s2", "s3"], groupId: "g1", at: "2026-12-18T14:02:00Z" },
-    { clientId: "cc", tool: "Claude Code", sourceIds: ["s3"], groupId: null, at: "2026-12-18T11:40:00Z" },
-    { clientId: "claude", tool: "Claude", sourceIds: ["s6"], groupId: null, at: "2026-12-16T09:12:00Z" },
+    { clientId: "claude", tool: "Claude", sourceIds: ["s1", "s2", "s3"], groupId: "g1", kind: "list_sources", at: "2026-12-18T14:02:00Z" },
+    { clientId: "cc", tool: "Claude Code", sourceIds: ["s3"], groupId: null, kind: "get_source", at: "2026-12-18T11:40:00Z" },
+    { clientId: "claude", tool: "Claude", sourceIds: ["s6"], groupId: null, kind: "get_source", at: "2026-12-16T09:12:00Z" },
   ],
   permissionsLive: false,
   composed: [{ buildId: "d1", clientId: "claude", composedBy: "Claude", composedAt: "2026-12-18T14:06:00Z" }],
@@ -187,6 +188,17 @@ describe("the hub's words (MC-07)", () => {
     expect(readLines(hub.reads[0], hub.tools, hub.sources, hub.groups)).toEqual({ title: "Claude read 3 sources", line: expect.stringMatching(/^\d{2}:\d{2} · Inheritance tax calculator$/) });
     expect(readLines(hub.reads[1], hub.tools, hub.sources, hub.groups).title).toBe("Claude Code read 1 source");
     expect(readLines(hub.reads[1], hub.tools, hub.sources, hub.groups).line).toMatch(/· Fix the residence band taper$/);
+  });
+
+  it("names a read of the notifications as such, not as the group list (MC-14)", () => {
+    const hub = hubOf();
+    const list = { clientId: "claude", tool: "Claude", sourceIds: [], groupId: null, kind: "list_notifications", at: "2026-12-18T15:00:00Z" };
+    const thread = { ...list, kind: "get_notification_context" };
+    expect(readLines(list, hub.tools, hub.sources, hub.groups).title).toBe("Claude read your notifications");
+    expect(readLines(thread, hub.tools, hub.sources, hub.groups).title).toBe("Claude read a thread from your notifications");
+    expect(manageReadLines(list, hub.sources, hub.groups, Date.parse("2026-12-18T16:00:00Z")).title).toBe("Notifications");
+    expect(manageReadLines(thread, hub.sources, hub.groups, Date.parse("2026-12-18T16:00:00Z")).title).toBe("A thread from your notifications");
+    expect(readLines({ ...list, kind: "list_my_work" }, hub.tools, hub.sources, hub.groups).title).toBe("Claude read the group list");
   });
 });
 

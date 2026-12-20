@@ -25,6 +25,7 @@ import {
   errDailyProposals,
   errPieceRef,
   ERR_BAD_NOTIFICATION_CURSOR,
+  ERR_INBOX_NOT_LIVE,
   ERR_NOTIFICATION_NOT_FOUND,
   ERR_PROPOSALS_NOT_LIVE,
   ERR_SPACE_NOT_FOUND,
@@ -74,6 +75,8 @@ interface Setup {
   switchOn?: boolean;
   prepare?: (c: Call) => { data?: unknown; error?: Record<string, unknown> | null };
   rows?: Record<string, unknown[]>;
+  /** What public.log_source_read answers: a row id, or a refusal. */
+  log?: { data?: unknown; error?: Record<string, unknown> | null };
 }
 
 const PREPARED = { id: PROPOSAL, revision: 1, status: "needs_review", expires_at: "2026-12-27T12:00:00Z", kind: "help_post", reused: false, revised: false };
@@ -118,6 +121,10 @@ function fake(setup: Setup = {}) {
       rpcs.push(c);
       if (fn === "prepare_post_proposal") {
         const a = setup.prepare?.(c) ?? { data: { ...PREPARED, kind: args._kind } };
+        return Promise.resolve({ data: a.data ?? null, error: a.error ?? null });
+      }
+      if (fn === "log_source_read") {
+        const a = setup.log ?? { data: { id: "log-1", reads_this_hour: 1, limit: 60 } };
         return Promise.resolve({ data: a.data ?? null, error: a.error ?? null });
       }
       return Promise.resolve({ data: null, error: { code: "PGRST202" } });
@@ -307,8 +314,45 @@ Deno.test("MC-14: a post longer than the limit is refused before anything is sen
 // The inbox
 // -----------------------------------------------------------------------------
 
-Deno.test("MC-14: listing notifications needs no switch, reads only the builder's own, and marks nothing read", async () => {
-  const { result, rpcs, reads, text } = await call("openbuilds_list_notifications", { limit: 1 }, { switchOn: false }, SENDER);
+Deno.test("MC-14: the inbox needs Prepare posts and replies: without it nothing is read", async () => {
+  for (const [caller, setup] of [[SENDER, {}], [NO_SCOPES, { switchOn: false }]] as const) {
+    for (const [tool, args] of [["openbuilds_list_notifications", {}], ["openbuilds_get_notification_context", { notification_id: N1 }]] as const) {
+      const { result, text, reads, rpcs } = await call(tool, args, setup, caller);
+      assert(result.isError, tool);
+      assertEquals(text, errSwitchesOff(["proposals:write"]));
+      assertStringIncludes(text, "nothing was prepared or read");
+      assert(!reads.some((r) => r.table === "notifications"), `${tool} read no notification`);
+      assertEquals(rpcs.length, 0);
+    }
+  }
+});
+
+Deno.test("MC-14: before the migration, the inbox says it is not available and reads nothing", async () => {
+  for (const [tool, args] of [["openbuilds_list_notifications", {}], ["openbuilds_get_notification_context", { notification_id: N1 }]] as const) {
+    const { result, text, reads } = await call(tool, args, { live: false });
+    assert(result.isError);
+    assertEquals(text, ERR_INBOX_NOT_LIVE);
+    assert(!reads.some((r) => r.table === "notifications"));
+  }
+});
+
+Deno.test("MC-14: every inbox read is logged, and a read the log refuses returns nothing", async () => {
+  const listed = await call("openbuilds_list_notifications", {});
+  assertEquals(listed.rpcs, [{ fn: "log_source_read", args: { _kind: "list_notifications", _source_ids: [], _group_id: null } }]);
+  const rows = { openbuild_posts: [{ id: REPLY, parent_id: null, root_id: REPLY, author_id: OTHER, created_at: "2026-12-20T11:00:00Z", title: null, body: HOSTILE }] };
+  const read = await call("openbuilds_get_notification_context", { notification_id: N1 }, { rows });
+  assertEquals(read.rpcs.map((c) => c.args._kind), ["get_notification_context"]);
+
+  const capped = await call("openbuilds_get_notification_context", { notification_id: N1 }, { rows, log: { error: { code: "BGCAP", details: '{"limit":60,"retry_after_seconds":120}' } } });
+  assert(capped.result.isError);
+  assert(!capped.text.includes(HOSTILE), "a refused read returns none of the words");
+  const off = await call("openbuilds_list_notifications", {}, { log: { error: { code: "BGSCP" } } });
+  assertEquals(off.text, errSwitchesOff(["proposals:write"]));
+  assertEquals(off.result.structuredContent, undefined);
+});
+
+Deno.test("MC-14: listing notifications reads only the builder's own, and marks nothing read", async () => {
+  const { result, rpcs, reads, text } = await call("openbuilds_list_notifications", { limit: 1 });
   assert(!result.isError, text);
   const out = result.structuredContent as { items: Array<Record<string, unknown>>; has_more: boolean; next_cursor: string | null; total_count: number };
   assertEquals(out.items.length, 1);
@@ -319,7 +363,7 @@ Deno.test("MC-14: listing notifications needs no switch, reads only the builder'
   assertEquals(readNotificationCursor(out.next_cursor!, await accountBinding(USER))?.id, N1);
   assert(reads.filter((r) => r.table === "notifications").every((r) => r.methods.includes("eq")), "filtered to the recipient");
   assert(!reads.some((r) => r.methods.some((m) => WRITES.has(m))), "nothing written: nothing marked read");
-  assertEquals(rpcs.length, 0);
+  assertEquals(rpcs.map((c) => c.fn), ["log_source_read"]);
   assert(!("body" in out.items[0]), "no one's words in a list");
 });
 
@@ -354,9 +398,8 @@ Deno.test("MC-14: a notification's context comes back as other people's words to
   // The hostile words sit inside a fence longer than any they hold, after the facts, before the warning.
   assert(text.indexOf(HOSTILE) > text.indexOf("What they wrote"));
   assert(text.lastIndexOf(INBOX_WARNING.message) > text.indexOf(HOSTILE));
-  // Reading never prepares, posts or marks anything.
-  assertEquals(rpcs.length, 0);
-  assert(!reads.some((r) => r.table === "post_proposals"));
+  // Reading never prepares, posts or marks anything: its one database call is the read log's row.
+  assertEquals(rpcs.map((c) => c.fn), ["log_source_read"]);
   assert(!reads.some((r) => r.methods.some((m) => WRITES.has(m))));
 });
 

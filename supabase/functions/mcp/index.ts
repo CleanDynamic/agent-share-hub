@@ -388,6 +388,7 @@ import {
   ERR_BAD_NOTIFICATION_CURSOR,
   ERR_NOTIFICATION_NOT_FOUND,
   ERR_PROPOSAL_MALFORMED,
+  ERR_INBOX_NOT_LIVE,
   ERR_PROPOSALS_NOT_LIVE,
   ERR_SPACE_NOT_FOUND,
   ERR_THREAD_NOT_FOUND,
@@ -5372,6 +5373,22 @@ export function buildServer(
     `- **${f.kind}**${f.count > 1 ? ` (${f.count})` : ""} (${f.id}) · ${f.actor_handle ? `@${f.actor_handle}` : "someone"} · ` +
     `${humanTime(f.created_at, now())} · ${f.read ? "read" : "unread"}${f.link ? ` · ${f.link}` : f.build_id ? ` · build ${f.build_id}` : ""}`;
 
+  /**
+   * One row of the read log for an inbox read, after reading and before answering: a read the log refuses returns
+   * nothing. The database checks Prepare posts and replies again underneath the server's own check.
+   */
+  async function logInboxRead(kind: "list_notifications" | "get_notification_context", tool: string): Promise<ToolReply | null> {
+    const { error } = await db.rpc("log_source_read", { _kind: kind, _source_ids: [], _group_id: null });
+    if (!error) return null;
+    const { code, limit, retryAfter } = hubFailure(error);
+    if (code === "BGSCP") return fail(errSwitchesOff(["proposals:write"]));
+    if (code === "BGBLK") return fail(ERR_REVOKED);
+    if (code === "BGCAP") return fail(errReadsPerHour(limit ?? MAX_SOURCE_READS_PER_HOUR, retryAfter));
+    if (code === "BGARG" || code === "PGRST202" || code === "42883") return fail(ERR_INBOX_NOT_LIVE);
+    logFailure(`${kind}: log`, error);
+    return fail(errUnexpected(tool));
+  }
+
   // --- openbuilds_list_notifications (MC-14) ---------------------------------
   server.registerTool(
     "openbuilds_list_notifications",
@@ -5384,6 +5401,7 @@ export function buildServer(
       _meta: { "anthropic/maxResultSizeChars": PREPARATION_RESULT_MAX_CHARS },
     },
     guard("openbuilds_list_notifications", async ({ after, limit, kinds, response_format }) => {
+      if (!(await proposalsLive(supabase))) return fail(ERR_INBOX_NOT_LIVE);
       const binding = await accountBinding(caller.id);
       const from = after === undefined ? null : readNotificationCursor(after, binding);
       if (after !== undefined && !from) return fail(ERR_BAD_NOTIFICATION_CURSOR);
@@ -5409,6 +5427,8 @@ export function buildServer(
       const who = await handles(shown.map((n) => n.actor_id));
       const items = shown.map((n) => factsOf(n, who));
       const last = shown[shown.length - 1];
+      const logged = await logInboxRead("list_notifications", "openbuilds_list_notifications");
+      if (logged) return logged;
       const output = {
         items,
         total_count: counted.count ?? items.length,
@@ -5437,6 +5457,7 @@ export function buildServer(
       _meta: { "anthropic/maxResultSizeChars": PREPARATION_RESULT_MAX_CHARS },
     },
     guard("openbuilds_get_notification_context", async ({ notification_id, max_chars, response_format }) => {
+      if (!(await proposalsLive(supabase))) return fail(ERR_INBOX_NOT_LIVE);
       const found = await table("notifications").select(NOTIFICATION_COLUMNS).eq("id", notification_id).eq("recipient_id", caller.id).limit(1).maybeSingle();
       if (found.error) {
         logFailure("get_notification_context", found.error);
@@ -5477,6 +5498,8 @@ export function buildServer(
         }
       }
 
+      const logged = await logInboxRead("get_notification_context", "openbuilds_get_notification_context");
+      if (logged) return logged;
       const who = await handles([n.actor_id, item?.author_id ?? null, parent?.author_id ?? null]);
       const wrap = (s: Said | null) => {
         if (!s) return null;

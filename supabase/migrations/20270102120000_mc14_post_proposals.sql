@@ -26,6 +26,10 @@
 --      answers the same post and makes nothing new. claim_post_proposal and finish_post_proposal are its two halves.
 --   6. public.release_draft_file: the browser's Post moves a checked draft file into the build's own media
 --      (src/lib/build/draftFiles.ts), then removes the private row with this. Browser only.
+--   7. The inbox's reads in the read log: public.source_reads takes two more kinds, list_notifications and
+--      get_notification_context, and public.log_source_read (MC-08) writes them for a tool with Prepare posts and
+--      replies on. The notifications hold other people's words, so a connected tool reads them only with that switch,
+--      and every read is written down where the builder sees it.
 --
 -- A connector token cannot post by any route: create_post inserts into openbuild_posts, which MC-01's restrictive insert
 -- policy refuses it; post_from_proposal, claim_post_proposal, finish_post_proposal, revise_post_proposal,
@@ -41,7 +45,7 @@
 --   BGNOF no such proposal of the caller's · BGREV a stale revision · BGGON discarded or expired · BGBND the payload is
 --   not the revision
 --
--- Until this is applied, the prepare tools answer that preparing posts is not available yet, the review page says so,
+-- Until this is applied, the prepare tools and the inbox answer that they are not available yet, the review page says so,
 -- and Post on a build stops for files still private to it, as before.
 -- =============================================================================
 
@@ -642,3 +646,91 @@ $$;
 
 REVOKE ALL ON FUNCTION public.release_draft_file(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.release_draft_file(uuid) TO authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 7. The inbox's reads, in the read log
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.source_reads DROP CONSTRAINT IF EXISTS source_reads_kind_check;
+ALTER TABLE public.source_reads ADD CONSTRAINT source_reads_kind_check
+  CHECK (kind IN ('list_my_work', 'list_sources', 'get_source', 'list_notifications', 'get_notification_context'));
+COMMENT ON COLUMN public.source_reads.kind IS
+  'Which read: list_my_work, list_sources or get_source (MC-08); list_notifications or get_notification_context (MC-14).';
+
+-- MC-08's function, with the two inbox kinds: allowed with Prepare posts and replies (proposals:write), counted in the
+-- same sixty an hour, with no source ids and no group. Everything else is as MC-08 wrote it.
+CREATE OR REPLACE FUNCTION public.log_source_read(_kind text, _source_ids uuid[] DEFAULT '{}', _group_id uuid DEFAULT NULL)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  _uid    uuid := (SELECT auth.uid());
+  _client text := coalesce((SELECT auth.jwt()) ->> 'client_id', '');
+  _limit  constant int := 60;          -- MAX_SOURCE_READS_PER_HOUR
+  _keep   constant interval := '90 days';  -- READ_LOG_DAYS
+  _inbox  boolean := _kind IN ('list_notifications', 'get_notification_context');
+  _count  int;
+  _oldest timestamptz;
+  _ids    uuid[];
+  _group  uuid;
+  _id     uuid;
+BEGIN
+  -- Not refuse_connector(): connected tools are who this function is for. MC-01's loop leaves a body that names it
+  -- alone. A revoked tool is refused here, first.
+  IF public.connector_blocked() THEN
+    RAISE EXCEPTION 'This connection was revoked.' USING ERRCODE = 'BGBLK';
+  END IF;
+  IF _uid IS NULL OR _client = '' THEN
+    RAISE EXCEPTION 'only a connected tool logs a read' USING ERRCODE = 'BGAUT';
+  END IF;
+  IF _kind IS NULL OR _kind NOT IN ('list_my_work', 'list_sources', 'get_source', 'list_notifications', 'get_notification_context') THEN
+    RAISE EXCEPTION 'argument out of bounds' USING ERRCODE = 'BGARG';
+  END IF;
+  IF cardinality(coalesce(_source_ids, '{}')) > 200 OR (_inbox AND (cardinality(coalesce(_source_ids, '{}')) > 0 OR _group_id IS NOT NULL)) THEN
+    RAISE EXCEPTION 'argument out of bounds' USING ERRCODE = 'BGARG';
+  END IF;
+  IF _inbox THEN
+    IF NOT public.connector_may('proposals:write') THEN
+      RAISE EXCEPTION 'Prepare posts and replies is off for this tool.' USING ERRCODE = 'BGSCP';
+    END IF;
+  ELSIF NOT (public.connector_may('sources:read')
+          OR (_kind = 'list_my_work' AND cardinality(coalesce(_source_ids, '{}')) = 0 AND _group_id IS NULL
+              AND public.connector_may('drafts:write'))) THEN
+    RAISE EXCEPTION 'Read your Sources is off for this tool.' USING ERRCODE = 'BGSCP';
+  END IF;
+
+  -- One tool's reads are counted one at a time, so parallel reads cannot all pass the count.
+  PERFORM pg_advisory_xact_lock(hashtextextended('source_reads:' || _uid::text || ':' || _client, 0));
+
+  DELETE FROM public.source_reads WHERE user_id = _uid AND at < now() - _keep;
+
+  SELECT count(*), min(at) INTO _count, _oldest
+    FROM public.source_reads
+   WHERE user_id = _uid AND client_id = _client AND at > now() - interval '1 hour';
+  IF _count >= _limit THEN
+    RAISE EXCEPTION 'too many reads this hour' USING ERRCODE = 'BGCAP',
+      DETAIL = jsonb_build_object('limit', _limit,
+        'retry_after_seconds', greatest(1, ceil(extract(epoch FROM (_oldest + interval '1 hour' - now())))::int))::text;
+  END IF;
+
+  -- Only the caller's own sources and group are written down, whatever was passed.
+  SELECT coalesce(array_agg(s.id ORDER BY s.id), '{}') INTO _ids
+    FROM public.import_sources s
+   WHERE s.id = ANY (coalesce(_source_ids, '{}')) AND s.user_id = _uid;
+  SELECT g.id INTO _group FROM public.source_groups g WHERE g.id = _group_id AND g.user_id = _uid;
+
+  INSERT INTO public.source_reads (user_id, client_id, tool, kind, source_ids, group_id)
+  VALUES (_uid, left(_client, 200), public.connector_tool_name(_client), _kind, _ids, _group)
+  RETURNING id INTO _id;
+
+  RETURN jsonb_build_object('id', _id, 'reads_this_hour', _count + 1, 'limit', _limit);
+END;
+$$;
+
+COMMENT ON FUNCTION public.log_source_read(text, uuid[], uuid) IS
+  'MC-08, MC-14. Writes one row of the read log for the calling connected tool, after checking Read your Sources (or Compose drafts, for a list of drafts; or Prepare posts and replies, for the inbox) and counting its reads in the last hour (60). Removes the caller''s rows older than 90 days. Definer.';
+
+REVOKE ALL ON FUNCTION public.log_source_read(text, uuid[], uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.log_source_read(text, uuid[], uuid) TO authenticated, service_role;
