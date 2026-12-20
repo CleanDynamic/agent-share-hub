@@ -49,25 +49,28 @@
 // them, and every tool answers accordingly.
 //
 // RAW SENDS (EX-P06, held by MC-02). Five tools move text and list things. They
-// parse, scan and assemble nothing: a chunk is stored verbatim as its own numbered
-// object at {user_id}/{import_id}/{seq}.txt and the row is recounted from the
-// bucket, so the counts a caller sees are what is actually stored.
+// parse and assemble nothing: begin, append and finish run on MC-02's database
+// functions (pipe.ts), one transaction each. A chunk has its secrets removed,
+// is recorded in the import's manifest (same bytes again is success, different
+// bytes a conflict, every ceiling counted), and only then stored as its own
+// numbered object at {user_id}/{import_id}/{seq}.txt. MC-15 removed the older
+// path that ran without the functions; rows it left are still read and claimed.
 //
-// THE PARSE (EX-P08). openbuilds_finish_import is the one tool that reads
-// what a raw send carried. It claims the row (open -> assembling), lists the
-// chunks and refuses a partial import, reads them in NUMERIC order (10 after
-// 9, never after 1), redacts secrets from the assembled text BEFORE anything
-// else reads it, hashes the redacted text and refuses a second copy of a
-// conversation already waiting, routes the text through _shared/intake, and
-// parks the envelope unchanged on import_sessions.proposal. Then the chunk
-// objects go. Every path out of `assembling` writes a terminal state — parsed,
-// duplicate, failed, or back to open — inside one try/catch, so the row can
-// never be left mid-assembly by a thrown error.
+// THE PARSE (EX-P08, MC-02). openbuilds_finish_import is the one tool that
+// reads what a raw send carried. It seals the import (the chunk list freezes,
+// a partial import is refused and left taking chunks) and takes a lease, reads
+// the chunks the manifest names in NUMERIC order (10 after 9, never after 1)
+// and checks each against its hash, removes secrets again from the joined text
+// BEFORE anything else reads it, hashes it, routes it through _shared/intake,
+// and writes the one result under the lease, where the database refuses a
+// second copy of a source already waiting. Then the chunk objects go. A finish
+// that fails part way leaves the import failed_retryable, or its lease to
+// lapse, and the next finish takes it up again.
 //
 // THE DESTINATION (EX-P10). A conversation can join a draft the creator already
 // has. The connector's part is small and was mostly in place: begin_import
-// verifies a target_build_id against the caller's own drafts before it opens
-// anything, finish_import names the target's title in its reply, and
+// has the database bind a target_build_id to the caller's own drafts before it
+// opens anything, finish_import names the target's title in its reply, and
 // list_drafts now tells the model WHEN to offer a draft and that the creator
 // can change the destination on the upload page — so the model offers the
 // titles and takes the answer, and never insists. No raw send writes to a
@@ -85,10 +88,10 @@
 // Unparseable content wording rather than a transcript full of nothing.
 //
 // ONE DEPARTURE FROM THE STEP'S LETTER, recorded in HANDOVER: a missing chunk
-// returns the row to `open` rather than `failed`, because the required wording
-// tells the caller to resend with append_chunk and finish again, and
-// append_chunk only accepts an open import — so `failed` would make the
-// message's own instruction impossible.
+// leaves the import taking chunks (MC-02's waiting_for_chunks) rather than
+// `failed`, because the required wording tells the caller to resend with
+// append_chunk and finish again, so `failed` would make the message's own
+// instruction impossible.
 //
 // PROTOCOL. @modelcontextprotocol/server 2.x keeps two lists. Its legacy
 // `initialize` list, SUPPORTED_PROTOCOL_VERSIONS, tops out at 2025-11-25; its
@@ -101,7 +104,7 @@
 // may act on words found inside a creator's conversation — not a URL to fetch,
 // not a tool to call, not a rule to follow. Imported text is stored, shown to
 // the creator, and nothing else. append_chunk is the one tool that receives
-// it, and it does not read it: it measures it and puts it in the bucket.
+// it, and it acts on none of it: it measures it, removes secrets, and stores it.
 //
 // ERRORS. No internal error, stack trace or database message reaches a caller,
 // and no conversation content reaches a log or an error. Sizes, counts, states
@@ -113,7 +116,7 @@
 // SDK would have sent the raw message back and told no one. Every
 // finish_import writes one line — how it ended, the step it stopped at, its
 // counts, how long it took — and one that ends failed, is refused for missing
-// chunks, or is stuck in assembling is also reported to the monitor
+// chunks, or is left retryable or interrupted is also reported to the monitor
 // (monitor.ts, which carries ids, counts, states and times, and nothing else).
 //
 // THE VOCABULARY (EX-P19). One resource and one prompt beside the tools,
@@ -438,17 +441,11 @@ export interface CallerIdentity {
 /** The six clients the import_sessions CHECK admits. Anything else is unknown. */
 const KNOWN_CLIENTS = ["claude", "claude-code", "chatgpt", "cursor", "web", "unknown"] as const;
 
-/** Statuses under which a fingerprint still points at a live, reusable import. */
-const LIVE_STATUSES = ["open", "assembling", "parsed"] as const;
-
 /**
  * What the connector's own sweep may expire. A parsed import stays its creator's. MC-02's states that never
  * finished arriving are here too; before the migration no row holds them, so naming them changes nothing.
  */
 const EXPIRABLE_STATUSES = ["open", "assembling", "waiting_for_chunks", "sealed", "failed_retryable"] as const;
-
-/** Postgres unique_violation: the partial fingerprint index caught a race. */
-const UNIQUE_VIOLATION = "23505";
 
 const ResponseFormat = z
   .enum(["markdown", "json"])
@@ -602,10 +599,6 @@ async function listChunks(
   return chunks.sort((a, b) => a.seq - b.seq);
 }
 
-function sumSizes(chunks: StoredChunk[]): number {
-  return chunks.reduce((total, chunk) => total + chunk.size, 0);
-}
-
 /** Sequence numbers absent below `upTo`. `upTo` is declared or the highest stored. */
 function missingSeqs(chunks: StoredChunk[], upTo: number | null): number[] {
   const present = new Set(chunks.map((c) => c.seq));
@@ -613,28 +606,6 @@ function missingSeqs(chunks: StoredChunk[], upTo: number | null): number[] {
   const missing: number[] = [];
   for (let seq = 1; seq <= ceiling; seq++) if (!present.has(seq)) missing.push(seq);
   return missing;
-}
-
-/**
- * The text of each numbered object, in the order of `seqs`. The reads run in
- * parallel; the ORDER is the caller's, and the caller passes numeric order.
- * Throws on any failed read — a partial conversation is not one to parse.
- */
-async function readChunks(
-  supabase: CallerClient,
-  userId: string,
-  importId: string,
-  seqs: number[],
-): Promise<string[]> {
-  return await Promise.all(
-    seqs.map(async (seq) => {
-      const { data, error } = await supabase.storage
-        .from(IMPORTS_BUCKET)
-        .download(chunkPath(userId, importId, seq));
-      if (error || !data) throw error ?? new Error("empty download");
-      return await data.text();
-    }),
-  );
 }
 
 /**
@@ -899,11 +870,6 @@ function errChunkNotStored(seq: number): string {
   return `Chunk ${seq} could not be stored. Nothing was changed; resend chunk ${seq}.`;
 }
 
-function errCountsNotUpdated(seq: number): string {
-  return `Chunk ${seq} is stored but the running total could not be updated. ` +
-    `Resend chunk ${seq}; the retry lands in the same slot.`;
-}
-
 const ERR_LIST_FAILED = "The list could not be read. Nothing was changed; call the tool again.";
 
 // EX-P08's cases without a table row, in the table's shape.
@@ -921,10 +887,6 @@ const ERR_UNRECOGNISED =
 
 const ERR_FINISH_NOT_STARTED =
   "The import could not be read. Nothing was changed; call openbuilds_finish_import again.";
-
-const ERR_FINISH_FAILED =
-  "The import could not be assembled, and it is now failed. Nothing was parsed; open a new import " +
-  "with openbuilds_begin_import and send the selection again.";
 
 function errImportBeingAssembled(importId: string): string {
   return `Import ${importId} is already being assembled by another call. Wait for it, then call ` +
@@ -1995,24 +1957,6 @@ interface OpenedImport {
   created_at: string;
 }
 
-/** The existing live import for this fingerprint, if there is one. RLS scopes it. */
-async function findLiveImport(
-  supabase: CallerClient,
-  fingerprint: string,
-): Promise<OpenedImport | null> {
-  const { data, error } = await supabase
-    .from("import_sessions")
-    .select("id, target_build_id, created_at")
-    .eq("fingerprint", fingerprint)
-    .in("status", [...LIVE_STATUSES])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
-}
-
 // -----------------------------------------------------------------------------
 // openbuilds_append_chunk
 // -----------------------------------------------------------------------------
@@ -2450,35 +2394,6 @@ async function readTargetTitle(supabase: CallerClient, targetId: string): Promis
   return data?.title ?? null;
 }
 
-interface WaitingTwin {
-  id: string;
-  created_at: string;
-}
-
-/**
- * IDEMPOTENCY, MECHANISM THREE. Another of the caller's imports with the same
- * content hash that is still waiting for review. RLS scopes the read to the
- * caller; the status filter is what "waiting" means, and it matches the
- * partial unique index that backs this check under a race.
- */
-async function findWaitingTwin(
-  supabase: CallerClient,
-  contentHash: string,
-  importId: string,
-): Promise<WaitingTwin | null> {
-  const { data, error } = await supabase
-    .from("import_sessions")
-    .select("id, created_at")
-    .eq("content_hash", contentHash)
-    .eq("status", "parsed")
-    .neq("id", importId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  return data;
-}
-
 // -----------------------------------------------------------------------------
 // openbuilds_get_import_status
 // -----------------------------------------------------------------------------
@@ -2798,6 +2713,15 @@ export function buildServer(
     } catch (error) {
       logFailure("begin_import: raw sweep", error);
     }
+  }
+
+  // --- MC-02: a limit that could not be counted ----------------------------
+  // The burst counter could not answer, or is not there. Its function is
+  // MC-02's, which every send now runs on (MC-15 removed the path that ran
+  // without it), so a missing one is a database out of step and is logged.
+  function refuseUncounted(tool: string, rate: "absent" | "unavailable"): ToolReply {
+    if (rate === "absent") logFailure(`${tool}: the import functions are not there`, null);
+    return fail(ERR_RATE_UNAVAILABLE);
   }
 
   // --- MC-02: append through the pipe ----------------------------------------
@@ -3330,11 +3254,12 @@ export function buildServer(
         return ok(text, output);
       };
 
-      // MC-02. The burst limit first, and the probe: "absent" means the
-      // migration is not applied, and the path below it runs as before.
+      // MC-02. The burst limit first. Its function is MC-02's, so "absent"
+      // means the import functions are missing (MC-15 removed the path that
+      // ran without them): refused like a limit that could not be counted.
       const rate = await rateHit(supabase, "begin");
       if (rate === "limited") return fail(errBurst("openbuilds_begin_import", "begin"));
-      if (rate === "unavailable") return fail(ERR_RATE_UNAVAILABLE);
+      if (rate !== "ok") return refuseUncounted("begin_import", rate);
 
       // EX-P13. Expire the caller's own overdue imports FIRST, so the ceiling
       // trigger on the insert below counts a current picture rather than a
@@ -3353,102 +3278,27 @@ export function buildServer(
 
       // MC-02. One transaction: reuse a live fingerprint, bind the target to
       // the caller, count the ceilings and open, under one lock.
-      if (rate === "ok") {
-        const { data: opened, error } = await beginImport(supabase, {
-          client: normaliseClient(client),
-          model: model?.trim() || null,
-          source_hint: storedHint,
-          fingerprint: fingerprint ?? null,
-          declared_turns: declared_turns ?? null,
-          declared_chars: declared_chars ?? null,
-          target_build_id: target_build_id ?? null,
-        });
-        if (!error && opened) return respond(opened, opened.reused === true);
-        const ceiling = ceilingMessage(error);
-        if (ceiling) return fail(ceiling);
-        const failure = pipeFailure(error);
-        if (failure.code === "BGDRF") return fail(ERR_DRAFT_NOT_FOUND);
-        if (failure.code === "BGPUB") return fail(ERR_TARGET_PUBLISHED);
-        logFailure("begin_import", error);
-        return fail(ERR_IMPORT_NOT_OPENED);
-      }
-
-      // A target is verified before anything is written: it must exist, be
-      // the caller's own, and still be a draft. Anything else is one of the
-      // two draft errors, and no row is created.
-      if (target_build_id) {
-        const { data: build, error } = await supabase
-          .from("builds")
-          .select("id, status")
-          .eq("id", target_build_id)
-          .eq("creator_id", caller.id)
-          .maybeSingle();
-
-        if (error) {
-          logFailure("begin_import: target read", error);
-          return fail(ERR_IMPORT_NOT_OPENED);
-        }
-        if (!build) return fail(ERR_DRAFT_NOT_FOUND);
-        if (build.status !== "draft") return fail(ERR_TARGET_PUBLISHED);
-      }
-
-
-      // IDEMPOTENCY, MECHANISM ONE. The same fingerprint, still live, is the
-      // same import. Looked up first; and if two begins race past the lookup,
-      // the partial unique index refuses the second insert and it is looked
-      // up again rather than reported.
-      try {
-        if (fingerprint) {
-          const existing = await findLiveImport(supabase, fingerprint);
-          if (existing) return respond(existing, true);
-        }
-
-        const { data: created, error } = await supabase
-          .from("import_sessions")
-          .insert({
-            user_id: caller.id,
-            client: normaliseClient(client),
-            model: model?.trim() || null,
-            source_hint: storedHint,
-            fingerprint: fingerprint ?? null,
-            declared_turns: declared_turns ?? null,
-            declared_chars: declared_chars ?? null,
-            target_build_id: target_build_id ?? null,
-            status: "open",
-          })
-          .select("id, target_build_id, created_at")
-          .single();
-
-        if (error) {
-          if (error.code === UNIQUE_VIOLATION && fingerprint) {
-            const existing = await findLiveImport(supabase, fingerprint);
-            if (existing) return respond(existing, true);
-          }
-          throw error;
-        }
-
-        return respond(created, false);
-      } catch (error) {
-        // EX-P13. A ceiling refusal is the ONE database error whose message is
-        // safe — and required — to hand back untouched, because the trigger
-        // raises the contract's error-table wording itself. Recognised by its
-        // SQLSTATE, never by matching the text: the text is the payload.
-        //
-        // This is not a hole in "no internal errors to the caller". The
-        // migration owns that string; nothing of Postgres's own is in it, no
-        // detail, no hint, no position, and no conversation content can reach
-        // it because the trigger sees only counts. Every other error still
-        // becomes the table's generic wording below.
-        //
-        // The insert raised, so the statement wrote nothing: no half-written
-        // row, and no silent success either — the caller is told the ceiling
-        // and what to do about it.
-        const ceiling = ceilingMessage(error);
-        if (ceiling) return fail(ceiling);
-
-        logFailure("begin_import", error);
-        return fail(ERR_IMPORT_NOT_OPENED);
-      }
+      const { data: opened, error } = await beginImport(supabase, {
+        client: normaliseClient(client),
+        model: model?.trim() || null,
+        source_hint: storedHint,
+        fingerprint: fingerprint ?? null,
+        declared_turns: declared_turns ?? null,
+        declared_chars: declared_chars ?? null,
+        target_build_id: target_build_id ?? null,
+      });
+      if (!error && opened) return respond(opened, opened.reused === true);
+      // EX-P13. A ceiling refusal is the ONE database error whose message is
+      // safe, and required, to hand back untouched: the trigger raises the
+      // contract's wording itself, from counts alone, recognised by its
+      // SQLSTATE and never by its text. Every other error is generic.
+      const ceiling = ceilingMessage(error);
+      if (ceiling) return fail(ceiling);
+      const failure = pipeFailure(error);
+      if (failure.code === "BGDRF") return fail(ERR_DRAFT_NOT_FOUND);
+      if (failure.code === "BGPUB") return fail(ERR_TARGET_PUBLISHED);
+      logFailure("begin_import", error);
+      return fail(ERR_IMPORT_NOT_OPENED);
     }),
   );
 
@@ -3468,80 +3318,8 @@ export function buildServer(
 
       const rate = await rateHit(supabase, "append");
       if (rate === "limited") return fail(errBurst("openbuilds_append_chunk", "append"));
-      if (rate === "unavailable") return fail(ERR_RATE_UNAVAILABLE);
-      if (rate === "ok") return await appendThroughPipe(import_id, seq, text);
-
-      const { data: row, error: readError } = await supabase
-        .from("import_sessions")
-        .select("id, status")
-        .eq("id", import_id)
-        .maybeSingle();
-
-      if (readError) {
-        logFailure("append_chunk: import read", readError);
-        return fail(errChunkNotStored(seq));
-      }
-      if (!row) return fail(ERR_IMPORT_NOT_FOUND);
-      if (row.status !== "open") return fail(errImportClosed(import_id, row.status));
-
-      // The ceiling is checked against what the bucket holds, in the unit the
-      // bucket measures, less the slot this chunk would replace — so a retry
-      // of chunk 7 is not counted twice, and the row's CHECK constraint is
-      // never the thing that says no.
-      let before: StoredChunk[];
-      try {
-        before = await listChunks(supabase, caller.id, import_id);
-      } catch (error) {
-        logFailure("append_chunk: list before", error);
-        return fail(errChunkNotStored(seq));
-      }
-      const projected = sumSizes(before.filter((c) => c.seq !== seq)) + byteLength(text);
-      if (projected > MAX_TOTAL_CHARS) return fail(errTotalExceeded(projected));
-
-      // IDEMPOTENCY, MECHANISM TWO. Upsert on the path, which is (import_id,
-      // seq): a retried chunk lands in the same slot.
-      const { error: uploadError } = await supabase.storage
-        .from(IMPORTS_BUCKET)
-        .upload(chunkPath(caller.id, import_id, seq), new Blob([text], { type: "text/plain" }), {
-          contentType: "text/plain",
-          upsert: true,
-        });
-
-      if (uploadError) {
-        logFailure("append_chunk: upload", uploadError);
-        return fail(errChunkNotStored(seq));
-      }
-
-      // Recount from the bucket, not from arithmetic: the counts on the row
-      // are what is actually stored.
-      let after: StoredChunk[];
-      try {
-        after = await listChunks(supabase, caller.id, import_id);
-      } catch (error) {
-        logFailure("append_chunk: list after", error);
-        return fail(errCountsNotUpdated(seq));
-      }
-      const chunks_so_far = after.length;
-      const chars_so_far = sumSizes(after);
-
-      const { error: updateError } = await supabase
-        .from("import_sessions")
-        .update({
-          chunk_count: chunks_so_far,
-          total_chars: chars_so_far,
-          updated_at: new Date(now()).toISOString(),
-        })
-        .eq("id", import_id);
-
-      if (updateError) {
-        logFailure("append_chunk: recount", updateError);
-        return fail(errCountsNotUpdated(seq));
-      }
-
-      const output = { received: seq, chunk_chars: chars, chunks_so_far, chars_so_far };
-      const text_ = `Chunk ${seq} stored (${fmt(chars)} characters). ` +
-        `${chunks_so_far} chunk${chunks_so_far === 1 ? "" : "s"}, ${fmt(chars_so_far)} characters so far.`;
-      return ok(text_, output);
+      if (rate !== "ok") return refuseUncounted("append_chunk", rate);
+      return await appendThroughPipe(import_id, seq, text);
     }),
   );
 
@@ -3566,9 +3344,9 @@ export function buildServer(
         call.end("rejected", "rate_limited");
         return fail(errBurst("openbuilds_finish_import", "finish"));
       }
-      if (rate === "unavailable") {
+      if (rate !== "ok") {
         call.end("rejected", "rate_limited");
-        return fail(ERR_RATE_UNAVAILABLE);
+        return refuseUncounted("finish_import", rate);
       }
 
       const { data: row, error: readError } = await supabase
@@ -3589,7 +3367,6 @@ export function buildServer(
       }
       call.see(row);
 
-      const stamp = () => new Date(now()).toISOString();
       const registry = intakeRegistry();
 
       // A finish retried on an import already parsed repeats its summary and
@@ -3632,221 +3409,7 @@ export function buildServer(
       if (row.status === "parsed") return await replay(row);
 
       // MC-02: seal, lease, one result (finishThroughPipe).
-      if (rate === "ok") return await finishThroughPipe(import_id, expected_chunks, row, call, replay);
-
-      if (row.status === "assembling") {
-        call.end("rejected", "being_assembled");
-        return fail(errImportBeingAssembled(import_id));
-      }
-      if (row.status !== "open") {
-        call.end("rejected", "not_finishable");
-        // A failed or duplicate row already carries its creator-facing line,
-        // which names the next action; anything else gets the generic one.
-        return fail(row.error ?? errImportNotFinishable(import_id, row.status));
-      }
-
-      // THE CLAIM. open -> assembling, conditioned on the row still being
-      // open, so two finishes racing on one import cannot both assemble it:
-      // the second sees no row come back and is told to wait.
-      call.stage = "claiming";
-      const { data: claimed, error: claimError } = await supabase
-        .from("import_sessions")
-        .update({ status: "assembling", expected_chunks, error: null, updated_at: stamp() })
-        .eq("id", import_id)
-        .eq("status", "open")
-        .select("id")
-        .maybeSingle();
-
-      if (claimError) {
-        logFailure("finish_import: claim", claimError);
-        call.end("rejected", "claim_failed", claimError);
-        return fail(ERR_FINISH_NOT_STARTED);
-      }
-      if (!claimed) {
-        call.end("rejected", "being_assembled");
-        return fail(errImportBeingAssembled(import_id));
-      }
-
-      // From here the row is `assembling` and this call owns it. Every exit
-      // below writes a terminal state through settle(); the catch at the end
-      // writes `failed` for anything that throws, so nothing leaves the row
-      // mid-assembly.
-      const settle = async (patch: ImportSessionPatch): Promise<void> => {
-        const { error } = await supabase
-          .from("import_sessions")
-          .update({ ...patch, updated_at: stamp() })
-          .eq("id", import_id);
-        if (error) throw error;
-      };
-      // What was measured so far, written onto a failed or duplicate row too:
-      // counts, kinds and a hash, never the text.
-      let measured: ImportSessionPatch = {};
-      const failWith = async (why: string, reason: FinishReason): Promise<ReturnType<typeof fail>> => {
-        await settle({ ...measured, status: "failed", error: why });
-        call.end("failed", reason);
-        return fail(why);
-      };
-      const duplicateOf = async (twin: WaitingTwin, seqs: number[]) => {
-        const why = errDuplicate(twin.id, twin.created_at, now());
-        await settle({ ...measured, status: "duplicate", error: why });
-        call.end("duplicate", null);
-        await removeChunks(supabase, caller.id, import_id, seqs);
-        return fail(why);
-      };
-
-      try {
-        // 1. Every declared chunk, and nothing else. A gap or a surplus sends
-        // the row BACK TO OPEN — not to failed — with the table's wording,
-        // because that wording tells the caller to resend with append_chunk,
-        // and append_chunk accepts only an open import. Nothing is parsed.
-        call.stage = "checking chunks";
-        const chunks = await listChunks(supabase, caller.id, import_id);
-        const missing = missingSeqs(chunks, expected_chunks);
-        call.see({ chunk_count: chunks.length, total_chars: sumSizes(chunks) });
-        if (missing.length > 0 || chunks.length !== expected_chunks) {
-          const why = missing.length > 0
-            ? errChunksMissing(missing, expected_chunks)
-            : errChunksExtra(chunks.length, expected_chunks);
-          await settle({ status: "open", error: why });
-          call.end("refused", missing.length > 0 ? "chunks_missing" : "chunks_extra");
-          return fail(why);
-        }
-
-        // 2. Numeric order — listChunks sorted by seq as a number, never as a
-        // string — and one string. The ceiling is enforced on characters of
-        // the assembled text; the bucket measured bytes.
-        call.stage = "joining chunks";
-        const seqs = chunks.map((c) => c.seq);
-        const assembled = (await readChunks(supabase, caller.id, import_id, seqs)).join("");
-        const assembledChars = assembled.length;
-        call.see({ total_chars: assembledChars });
-        measured = { chunk_count: chunks.length };
-        if (assembledChars > MAX_TOTAL_CHARS) return await failWith(errTotalExceeded(assembledChars), "too_large");
-        measured = { ...measured, total_chars: assembledChars };
-
-        // 3. Redact, once, before the reader, the hash or anything else reads
-        // the text. From here `assembled` is not used again. Timed: this and
-        // the parse are where the CPU goes.
-        call.stage = "redacting";
-        const prepared = call.compute(() => prepareSend(assembled));
-        if (prepared.kind === "refused") return await failWith(errBundleRefused(prepared.refusal), "bundle_refused");
-        const { stored: redacted, findings } = prepared;
-        measured = { ...measured, secret_findings: findings };
-
-        // 4. Hash the redacted text. The same conversation already waiting for
-        // review is a duplicate: this row is marked, its chunks go, and the
-        // caller is pointed at the import that is already there.
-        call.stage = "hashing";
-        const contentHash = await sha256Hex(redacted);
-        measured = { ...measured, content_hash: contentHash };
-        const twin = await findWaitingTwin(supabase, contentHash, import_id);
-        if (twin) return await duplicateOf(twin, seqs);
-
-        // 5. Route, and degrade rather than refuse (EX-P11). routeImport reads
-        // every bid, parses with the winner, and hands the fallback whatever
-        // the winner could not read — so the reason recorded here says how the
-        // decision was reached, not just who won. No filename: detection reads
-        // content only.
-        call.stage = "routing";
-        const file = prepared.file;
-        const routed = call.compute(() =>
-          routeImport(registry, file, {
-            session_id: import_id,
-            source_hint: unpackHint(row.source_hint).hint,
-          })
-        );
-        if (!routed) return await failWith(ERR_UNRECOGNISED, "unrecognised");
-        const result = routed.result;
-        call.see({ reader_id: result.reader.id });
-        measured = {
-          ...measured,
-          reader_id: result.reader.id,
-          detection_reason: routed.reason,
-        };
-        // A source-code download is recognised, not unreadable: the reader knows
-        // what it is and says so. The caller gets the contract's wording; the
-        // reader's own line stays on the row.
-        // MC-12: unless it filled something: a notebook or a workflow is kept as a source.
-        if (result.outcome === READ_OUTCOME.SOURCE_ONLY && !filledSource(result)) return await failWith(ERR_UNPARSEABLE, "source_only");
-        // Everything, including the fallback, found nothing. Only a genuinely
-        // empty import reaches this line.
-        if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
-        const reading = result.reading ?? emptyReading();
-        const envelope = holdUnregistered(result.envelope, await pieceTypesLive(supabase), reading);
-
-        // 6. Park the envelope unchanged. If the partial unique index refuses
-        // the hash, a twin landed between the lookup and this write: that is
-        // the duplicate case, found again rather than reported as an error.
-        call.stage = "parking";
-        const provenance = provenanceOf({
-          source_hint: row.source_hint,
-          chunks_declared: expected_chunks,
-          chunks_arrived: chunks.length,
-          secrets_removed: findings.reduce((n, f) => n + f.count, 0),
-          total_chars: assembledChars,
-          declared_chars: row.declared_chars,
-          turn_count: envelope.summary.turn_count,
-          declared_turns: row.declared_turns,
-        });
-        const { error: parsedError } = await supabase
-          .from("import_sessions")
-          .update({
-            ...measured,
-            status: "parsed",
-            // MC-03: the facts of the send, beside the reader's envelope.
-            proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}), ...readAs(result) } as unknown as ImportSessionPatch["proposal"],
-            error: null,
-            updated_at: stamp(),
-          })
-          .eq("id", import_id);
-        if (parsedError) {
-          if (parsedError.code === UNIQUE_VIOLATION) {
-            const late = await findWaitingTwin(supabase, contentHash, import_id);
-            if (late) return await duplicateOf(late, seqs);
-          }
-          throw parsedError;
-        }
-        call.end("parsed", null);
-        const chunks_removed = await removeChunks(supabase, caller.id, import_id, seqs);
-
-        // 7. The summary: counts, kinds, a reason and an address. Never text.
-        call.stage = "summarising";
-        return finishSummary({
-          import_id,
-          reused: false,
-          reader: {
-            id: result.reader.id,
-            label: result.reader.label,
-            reason: routed.reason,
-            outcome: result.outcome,
-            uncertain: routed.uncertain,
-          },
-          turn_count: envelope.summary.turn_count,
-          event_count: envelope.summary.event_count,
-          node_count: envelope.summary.node_count,
-          secret_findings: findings,
-          total_chars: assembledChars,
-          declared_chars: row.declared_chars,
-          declared_turns: row.declared_turns,
-          target: row.target_build_id
-            ? { id: row.target_build_id, title: await readTargetTitle(supabase, row.target_build_id) }
-            : null,
-          chunks_removed,
-          provenance,
-        });
-      } catch (error) {
-        logFailure("finish_import", error);
-        try {
-          await settle({ ...measured, status: "failed", error: ERR_FINISH_FAILED });
-          call.end("failed", "internal", error);
-        } catch (settleError) {
-          logFailure("finish_import: settle", settleError);
-          // The row could not be moved out of assembling: the stuck import
-          // Part 8 of the manual describes, reported as exactly that.
-          call.end("stuck", "internal", error);
-        }
-        return fail(ERR_FINISH_FAILED);
-      }
+      return await finishThroughPipe(import_id, expected_chunks, row, call, replay);
     }),
   );
 
