@@ -250,7 +250,7 @@ function ConnectedShots(_: DesignPageProps) {
   if (shot === "pieces") return page(<PiecesShot place={params.get("place")} collapsed={params.get("collapsed") === "1"} phone={phone} />);
 
   if (shot === "use-this") {
-    return page(<UseThisShot versions={params.get("versions") === "2" ? 2 : 3} merge={params.get("merge") !== "0"} phone={phone} />);
+    return page(<UseThisShot versions={params.get("versions") === "2" ? 2 : 3} merge={params.get("merge") !== "0"} phone={phone} source={params.get("from") === "source"} />);
   }
 
   if (shot === "menus") {

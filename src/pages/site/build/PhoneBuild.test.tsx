@@ -56,8 +56,16 @@ describe("the build page on a phone (prompt 22)", () => {
 
   it("says a rebuild's source and offers Compare with the original", () => {
     const props = stepsProps();
-    mount({ ...props, actions: { ...props.actions, compareTo: "/b2/a/compare/b" }, hero: { ...props.hero, credit: { rebuiltFrom: { title: "Inbox sorter", handle: "kofi" }, madeBy: null } } });
-    expect(screen.getByTestId("build-credit").textContent).toBe("Rebuilt from Inbox sorter by @kofi");
+    const links = [
+      { key: "rebuilt-from" as const, label: "Rebuilt from Inbox sorter", to: "/b2/inbox-sorter", title: "Rebuilt from Inbox sorter by @kofi" },
+      { key: "rebuilds" as const, label: "3 rebuilds", to: "/b2/a/lineage", title: "See the family on the lineage page" },
+    ];
+    mount({ ...props, actions: { ...props.actions, compareTo: "/b2/a/compare/b" }, hero: { ...props.hero, credit: { rebuiltFrom: { title: "Inbox sorter", handle: "kofi" }, madeBy: null }, links } });
+    // CN-02 H2: the byline's second line holds its links, in the meta's type; the credit is said there once.
+    const line = screen.getByTestId("byline-links");
+    expect(line.textContent).toBe("Rebuilt from Inbox sorter · 3 rebuilds");
+    expect(within(line).getByTestId("byline-rebuilt-from").getAttribute("href")).toBe("/b2/inbox-sorter");
+    expect(screen.queryByTestId("build-credit")).toBeNull();
     expect(screen.getByRole("link", { name: "Compare with the original" }).getAttribute("href")).toBe("/b2/a/compare/b");
   });
 

@@ -159,6 +159,7 @@ import { useReferences } from "./useReferences";
 import { BoxTitleSinkContext } from "./modalRecipes";
 import { BuildHistoryContext, useBuildHistory } from "./useBuildHistory";
 import { useUseThis } from "./useUseThis";
+import { useSourceChange } from "./useSourceChange";
 import { rowOf } from "./useComposeNodes";
 import { ComposeDnd } from "./ComposeDnd";
 import type { IncomingAdd } from "./useBuildSorting";
@@ -460,13 +461,16 @@ function SandboxPageBody() {
   }, [tree, made, order, arriving]);
   /* CS-08: `?use=<comment id>` opens the suggestion beside the builder's step, at the top of the Build column. */
   const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, takeGroup: prompts.takeGroupSuggestion, current: nodes.current });
+  /* CN-02 H22: `?source=<step>&from=<source step>` opens the same panel for a change the rebuild's source made after the rebuild. */
+  const sourceChange = useSourceChange({ build, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSourceChange, current: nodes.current });
   const strips =
-    sessionEnded || offline || twoTabs.changedElsewhere || useThis ? (
+    sessionEnded || offline || twoTabs.changedElsewhere || useThis || sourceChange ? (
       <Strips>
         {sessionEnded ? <SignedOutStrip /> : null}
         {offline ? <OfflineStrip /> : null}
         {twoTabs.changedElsewhere ? <OtherTabStrip onShow={() => void twoTabs.showChanges()} /> : null}
         {useThis}
+        {sourceChange}
       </Strips>
     ) : null;
   /* CA-17 P5: the sessions of a part, for its picker's "Also colour its sessions that have no colour", and the parts with the previewed colour on. */

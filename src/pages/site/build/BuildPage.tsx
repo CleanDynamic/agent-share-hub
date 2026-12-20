@@ -126,6 +126,10 @@ import { PageArrival } from "@/components/shell/PageArrival";
 import { BuildView, BuildViewSkeleton, BuildViewState } from "./BuildView";
 import { ClassificationSection } from "@/components/build/ClassificationSection";
 import { DiscussedSection, discussedRowMeta } from "@/components/build/DiscussedSection";
+import { useRelations } from "@/lib/relations/useRelations";
+import { sourceChangesOf } from "@/lib/build/sourceChanges";
+import { readStepVersions } from "@/lib/build/sourceChangesRead";
+import { bylineLinksOf } from "./bylineLinks";
 import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
 import { EMPTY_DRAFT, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
@@ -504,6 +508,21 @@ function BuildPageBody() {
     refetchOnWindowFocus: false,
   });
   const viewerIsCreator = Boolean(user && build && user.id === build.creator_id);
+  /* CN-02 H2: the byline's links, from the one read of every link (CN-00). */
+  const relations = useRelations(buildId, build ? `/b2/${build.slug}` : null, { inside: true });
+  /* CN-02 H22: on the builder's own posted rebuild, the steps its source changed after the rebuild. Read only for them. */
+  const hearsSource = viewerIsCreator && Boolean(build?.parent_build_id && build.source_title_at_fork && build.status !== "draft");
+  const sourceStamps = useQuery({
+    queryKey: ["build", "sourceChanges", sourceId],
+    queryFn: () => readStepVersions(sourceId as string),
+    enabled: hearsSource && Boolean(sourceId),
+    staleTime: STALE_TIME,
+    refetchOnWindowFocus: false,
+  });
+  const sourceChanges = useMemo(
+    () => (hearsSource && record && source.data && sourceStamps.data ? sourceChangesOf({ source: source.data, rebuild: record, stamps: sourceStamps.data, rebuiltAt: record.build.created_at }) : []),
+    [hearsSource, record, source.data, sourceStamps.data],
+  );
   /* CA-16 P7: the classification, read apart from the record (the columns may not exist yet: then there is nothing to show). */
   const classification = useQuery({
     queryKey: ["build", "getClassification", buildId],
@@ -1239,6 +1258,21 @@ function BuildPageBody() {
           },
           delta,
           note: build.source_title_at_fork?.trim() ? build.rebuild_note?.trim() || null : null,
+          links: bylineLinksOf({
+            slug: build.slug,
+            relations: relations.relations,
+            credit: build.source_title_at_fork?.trim() ? { title: build.source_title_at_fork.trim(), handle: build.source_handle_at_fork?.trim() || null } : null,
+            sourceSlug: source.data?.build.slug ?? null,
+            rebuildCount: rebuilds.data?.length ?? 0,
+            posts: discussedPosts,
+            sourceChanged: sourceChanges.length > 0
+              ? {
+                  steps: sourceChanges.map((change) => change.number),
+                  source: build.source_title_at_fork?.trim() ?? "",
+                  to: `/compose/${build.id}?step=${encodeURIComponent(sourceChanges[0].nodeId)}&source=${encodeURIComponent(sourceChanges[0].nodeId)}&from=${encodeURIComponent(sourceChanges[0].sourceNodeId)}`,
+                }
+              : null,
+          }),
           thread: threaded
             ? {
                 posts: threadPosts,

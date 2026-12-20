@@ -56,6 +56,24 @@ export const USE_THIS_COPY = {
   afterTiles: (place: string, who: string) => `After posting: each tile you took in ${place} shows "Suggested by @${who}", the suggestion shows Used.`,
 } as const;
 
+/**
+ * CN-02 H22: the same panel, for a rebuild whose source changed a step after the rebuild (`sourceChanges.ts`). Only the words differ:
+ * "when you rebuilt" stands where "when @kofi suggested" does, the source now where the suggestion does, yours where the step now does.
+ */
+export const SOURCE_CHANGE_COPY = {
+  line: (source: string, place: string) => `${source} changed ${place} after you rebuilt it.`,
+  was: "when you rebuilt",
+  now: (source: string) => `${source} now`,
+  yours: "yours",
+  both: "Take it, keep my edit",
+  only: "Take it",
+  keepMine: "Keep mine",
+  /** The history step's sentence, so Undo says what it puts back. */
+  took: (source: string, place: string) => `Took ${source}'s change to ${place}`,
+  failed: "Couldn't take the change. Try again.",
+  gone: "This step is no longer in your build or its source, so there is nothing to take.",
+} as const;
+
 type Words = { text?: string; model?: string | null; tool?: string | null };
 
 const clean = (value: unknown): string => (typeof value === "string" ? value : "");

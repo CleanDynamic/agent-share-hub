@@ -24,11 +24,19 @@ export const EVIDENCE_KEYS = ["build_cost", "run_cost", "trace_url", "measured"]
 
 const isRecord = (value: unknown): value is Payload => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+/**
+ * CN-02 H22: what a rebuild keeps on its steps about its source (`sourceChanges.ts`): the source step as it was at the fork, the
+ * source version last answered, and the source a change was taken from. They are this rebuild's bookkeeping, so they are not
+ * method: a further rebuild starts without them, and they are never a change the rebuilder made.
+ */
+export const SOURCE_KEYS = ["source_was", "source_seen", "updated_from"] as const;
+
 /** The payload a copy starts with. Idempotent: a payload that is already the method comes back equal. */
 export function methodOf<T extends object | null | undefined>(payload: T): T {
   if (!isRecord(payload)) return payload;
   const out: Payload = { ...payload };
   for (const key of EVIDENCE_KEYS) delete out[key];
+  for (const key of SOURCE_KEYS) delete out[key];
   if (Array.isArray(out.helpers)) {
     out.helpers = out.helpers.map((helper) => {
       if (!isRecord(helper)) return helper;

@@ -39,6 +39,7 @@ import {
   setPromptReplyKind,
   setPromptModel,
   takeSuggestion,
+  takeSourceChange,
   addSentTile,
 } from "@/lib/build/composePrompts";
 import { addAttachmentUses, addFile, addSentAgain, keepAsOwnStep, makeSetupOf, placeFile, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
@@ -300,6 +301,8 @@ export interface ComposePrompts {
   takeSuggestion: (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) => Promise<void>;
   /** SW-03a P2: only what was taken of a suggestion to a group: its words, the tiles it adds, the tiles it takes out. One call, so one history step around it is one Undo. */
   takeGroupSuggestion: (id: string, plan: GroupPlan, credit: Record<string, unknown>) => Promise<void>;
+  /** CN-02 H22: a rebuild's answer to its source's change: the words taken (null: kept) and the answer. Resolves once written. */
+  takeSourceChange: (id: string, words: { text?: string; model?: string | null; tool?: string | null } | null, answer: Record<string, unknown>) => Promise<void>;
   /** UI-P66: change the text fields of a file, a tool or a result. */
   setFields: (id: string, fields: Record<string, string | null>) => void;
   /** CA-06 P4: a tile's colour, "#RRGGBB", or null to take it off. */
@@ -772,6 +775,8 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't change the model. Try again.", (node) => setPromptModel(node, model));
   const takeSuggestionOf = (id: string, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>) =>
     writeStep(id, "Couldn't use the suggestion. Try again.", (node) => takeSuggestion(node, words, credit));
+  const takeSourceChangeOf = (id: string, words: { text?: string; model?: string | null; tool?: string | null } | null, answer: Record<string, unknown>) =>
+    writeStep(id, "Couldn't answer the change. Try again.", (node) => takeSourceChange(node, words, answer));
   const takeGroupSuggestionOf = (id: string, plan: GroupPlan, credit: Record<string, unknown>) =>
     attempt("Couldn't use the suggestion. Try again.", async () => {
       const head = findNode(nodes.current(), id);
@@ -1174,5 +1179,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }
