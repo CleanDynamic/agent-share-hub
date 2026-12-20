@@ -6,7 +6,8 @@
 --   1. A reader of a posted build, signed in or not, gets the line's facts: the tool's name, sessions, tools, rebuilt
 --   2. The facts and nothing else: no sources, values, gaps, secrets or client id
 --   3. A removed rebuilt prompt is not counted; kept and undecided ones are
---   4. A draft is read by its builder only; a hidden build by its builder and admins only
+--   4. A draft or a hidden build is read by its builder and by admins (for moderation), and by no one else;
+--      an admin gets the same four facts as anyone, nothing from the sources
 --   5. A build nobody composed answers NULL
 --   6. A revoked connector token is refused
 --   7. composed_drafts itself stays the builder's alone
@@ -54,6 +55,7 @@ DO $$ BEGIN EXECUTE format('GRANT USAGE ON SCHEMA %I TO anon, authenticated', pg
 CREATE TEMP TABLE ids AS SELECT
   'a0000000-0000-4000-8000-0000000015aa'::uuid AS a,   -- the builder
   'b0000000-0000-4000-8000-0000000015bb'::uuid AS b,   -- another member
+  'f0000000-0000-4000-8000-0000000015ff'::uuid AS admin, -- an admin
   'c0000000-0000-4000-8000-0000000015cc'::uuid AS posted,
   'c0000000-0000-4000-8000-0000000015cd'::uuid AS draft,
   'c0000000-0000-4000-8000-0000000015ce'::uuid AS hidden,
@@ -64,6 +66,9 @@ INSERT INTO auth.users (id, email, invited_at) SELECT a, 'mc15a@example.com', no
 INSERT INTO auth.users (id, email, invited_at) SELECT b, 'mc15b@example.com', now() FROM ids ON CONFLICT DO NOTHING;
 INSERT INTO public.profiles (id, username) SELECT a, 'mc15_a' FROM ids ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.profiles (id, username) SELECT b, 'mc15_b' FROM ids ON CONFLICT (id) DO NOTHING;
+INSERT INTO auth.users (id, email, invited_at) SELECT admin, 'mc15admin@example.com', now() FROM ids ON CONFLICT DO NOTHING;
+INSERT INTO public.profiles (id, username) SELECT admin, 'mc15_admin' FROM ids ON CONFLICT (id) DO NOTHING;
+UPDATE public.profiles SET is_admin = true WHERE id = (SELECT admin FROM ids);
 
 INSERT INTO public.builds (id, creator_id, slug, title, status, is_hidden, published_at)
 SELECT posted, a, 'mc15-posted', 'Inheritance tax desk calculator', 'published', false, now() FROM ids
@@ -109,10 +114,16 @@ SELECT pg_temp.check(public.composed_line((SELECT hidden FROM ids)) IS NULL, '4 
 SELECT pg_temp.become((SELECT a FROM ids));
 SELECT pg_temp.check((public.composed_line((SELECT draft FROM ids)) ->> 'composed_by') = 'Claude', '4 the builder reads their draft''s line');
 SELECT pg_temp.check((public.composed_line((SELECT hidden FROM ids)) ->> 'rebuilt')::int = 0, '4 the builder reads their hidden build''s line');
+SELECT pg_temp.become((SELECT admin FROM ids));
+SELECT pg_temp.check(public.composed_line((SELECT draft FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0}'::jsonb,
+  '4 an admin reads a draft''s line: the four facts and nothing else');
+SELECT pg_temp.check(public.composed_line((SELECT hidden FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0}'::jsonb,
+  '4 an admin reads a hidden build''s line: the four facts and nothing else');
 RESET ROLE;
 SET ROLE anon;
 SELECT pg_temp.become(NULL);
 SELECT pg_temp.check(public.composed_line((SELECT draft FROM ids)) IS NULL, '4 signed out: no draft''s line');
+SELECT pg_temp.check(public.composed_line((SELECT hidden FROM ids)) IS NULL, '4 signed out: no hidden build''s line');
 RESET ROLE;
 
 -- ---------------------------------------------------------------------------
