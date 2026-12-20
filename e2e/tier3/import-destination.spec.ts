@@ -771,7 +771,7 @@ for (const viewport of WIDTHS) {
 
       await expect(page).toHaveURL(new RegExp(`/compose/${DRAFT}$`));
       await expect(arrival(page)).toContainText(
-        "“Inbox triage agent” already held this conversation, so nothing was added."
+        "“Inbox triage agent” already held this source, so nothing was added."
       );
       expect(db.tables.build_nodes).toHaveLength(nodeCount);
       expect(db.tables.build_events).toHaveLength(eventCount);

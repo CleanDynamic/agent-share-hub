@@ -26,7 +26,6 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { data as dataText } from "@/lib/theme/type";
 import { feedback } from "@/lib/theme/motion";
-import { SITE_NAME } from "@/lib/site";
 
 /** The six clients the connector admits, as a creator would name them. */
 const TOOL_NAMES: Record<string, string> = {
@@ -213,13 +212,13 @@ export function WaitingImports({
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
         <span style={{ ...labelText, textTransform: "none" }}>Waiting for your review</span>
         <span data-testid="waiting-imports-count" style={{ ...dataText, color: t.text2 }}>
-          {plural(imports.length, "conversation", "conversations")}
+          {plural(imports.length, "source", "sources")}
         </span>
       </div>
 
       <span style={{ ...bodyText, fontSize: 12, color: t.text2 }}>
-        Sent from a chat through the {SITE_NAME} connector. Nothing is saved to a
-        build until you have looked at it and chosen what to keep.
+        Sent raw from your connected tools. Nothing is saved to a build until you
+        have looked at it and chosen what to keep.
       </span>
 
       <ul
@@ -288,7 +287,7 @@ export function WaitingImports({
                     style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
                   >
                     <span style={{ ...bodyText, fontSize: 12, color: t.text }}>
-                      Discard this conversation? It cannot be brought back here.
+                      Discard this source? It cannot be brought back here.
                     </span>
                     <button
                       type="button"
