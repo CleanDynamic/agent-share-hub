@@ -130,7 +130,7 @@ SELECT pg_temp.become((SELECT a FROM ids), 'claude-client');
 SELECT public.prepare_post_proposal('help_post', jsonb_build_object('space_id', :'space'), 'The taper rounds the wrong way',
   E'The band tapers by one pound too many.', jsonb_build_object('problem', 'The band tapers by one pound too many.'),
   jsonb_build_array(jsonb_build_object('build_id', (SELECT draft FROM ids), 'node_id', (SELECT step FROM ids))),
-  ARRAY[(SELECT file_ok FROM ids)], 'model_drafted', 'key-help-1', 'Claude') ->> 'id' AS help \gset
+  ARRAY[(SELECT file_ok FROM ids)], 'model_drafted', 'key-help-1') ->> 'id' AS help \gset
 SELECT pg_temp.check((public.prepare_post_proposal('help_post', jsonb_build_object('space_id', :'space'), 'Anything else', 'Other',
   '{}', '[]', '{}', 'human_supplied', 'key-help-1') ->> 'id') = :'help', 'the same idempotency key is the same proposal');
 SELECT pg_temp.check((SELECT body FROM public.post_proposals WHERE id = :'help') = 'The band tapers by one pound too many.',

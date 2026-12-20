@@ -41,7 +41,7 @@ const BY_SCOPE = new Map(SWITCHES.map((s) => [s.scope, s]));
 
 /**
  * The switches each tool needs, any one of them. A tool not listed needs none: whoami (identity), get_build_format
- * and check_build (the public format). list_drafts names drafts for a send and for a compose; list_my_work lists
+ * and check_build (the public format), MC-13's public reading and MC-14's inbox. list_drafts names drafts for a send and for a compose; list_my_work lists
  * drafts and builds with Compose drafts, and groups too with Read your Sources (MC-08).
  */
 export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
@@ -59,6 +59,10 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],
   openbuilds_group_sources: ["sources:read"],
+  // MC-14: preparing needs Prepare posts and replies. The inbox needs no switch, as the prompt says: it reads only the
+  // builder's own notifications, and never writes.
+  openbuilds_prepare_help_post: ["proposals:write"],
+  openbuilds_prepare_reply: ["proposals:write"],
 };
 
 const OURS = /^(sources|drafts|proposals|builds):/;

@@ -1,4 +1,4 @@
-// UX-14 P4. The connector's tools are named openbuilds_*, exactly these (MC-04 adds the two format tools, MC-06 the four draft tools, MC-08 the four hub tools, MC-13 the five public reading tools). The connector's own tests run under Deno,
+// UX-14 P4. The connector's tools are named openbuilds_*, exactly these (MC-04 adds the two format tools, MC-06 the four draft tools, MC-08 the four hub tools, MC-13 the five public reading tools, MC-14 the two prepare tools and the inbox). The connector's own tests run under Deno,
 // which the repo's Vitest run does not have, so this reads the source: a later edit cannot rename or drop a tool by accident.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -16,6 +16,7 @@ const TOOLS = [
   "openbuilds_get_build",
   "openbuilds_get_build_format",
   "openbuilds_get_import_status",
+  "openbuilds_get_notification_context",
   "openbuilds_get_piece",
   "openbuilds_get_setup",
   "openbuilds_get_source",
@@ -23,7 +24,10 @@ const TOOLS = [
   "openbuilds_list_drafts",
   "openbuilds_list_imports",
   "openbuilds_list_my_work",
+  "openbuilds_list_notifications",
   "openbuilds_list_sources",
+  "openbuilds_prepare_help_post",
+  "openbuilds_prepare_reply",
   "openbuilds_preview_draft",
   "openbuilds_search",
   "openbuilds_update_draft",
@@ -36,7 +40,7 @@ function walk(dir: string): string[] {
 }
 
 describe("UX-14 P4 · the connector's tool names", () => {
-  it("registers exactly the twenty-two openbuilds_ tools", () => {
+  it("registers exactly the twenty-six openbuilds_ tools", () => {
     const source = readFileSync(join(MCP, "index.ts"), "utf8");
     const registered = [...source.matchAll(/server\.registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]).sort();
     expect(registered).toEqual(TOOLS);

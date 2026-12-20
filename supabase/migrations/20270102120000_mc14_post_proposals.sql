@@ -83,6 +83,7 @@ COMMENT ON TABLE public.post_proposals IS
 COMMENT ON COLUMN public.post_proposals.fields IS 'What the tool sent, by name (problem, expected, observed, attempted for a help post). body is the public text they make.';
 COMMENT ON COLUMN public.post_proposals.piece_refs IS '[{ build_id, node_id? | session_key? | part_key? }]: the work it attaches, as a post attaches work. A draft''s work is copied at Post, never made readable.';
 COMMENT ON COLUMN public.post_proposals.attachment_ids IS 'The builder''s own draft_files, checked, copied into post media at Post.';
+COMMENT ON COLUMN public.post_proposals.prepared_by IS 'The connected tool''s registered name (connector_tool_name), never a name the request gave.';
 COMMENT ON COLUMN public.post_proposals.content_origin IS 'As the tool declared it: a declaration, not a verified fact. model_drafted and mixed preselect the label on review.';
 COMMENT ON COLUMN public.post_proposals.revision IS 'Every edit is a new revision. Post is bound to one.';
 
@@ -248,8 +249,7 @@ CREATE OR REPLACE FUNCTION public.prepare_post_proposal(
   _piece_refs jsonb,
   _attachment_ids uuid[],
   _content_origin text,
-  _idempotency_key text,
-  _prepared_by text DEFAULT NULL
+  _idempotency_key text
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -260,6 +260,7 @@ AS $$
 DECLARE
   _uid    uuid := (SELECT auth.uid());
   _client text := nullif((SELECT auth.jwt()) ->> 'client_id', '');
+  _name   text := public.connector_tool_name(nullif((SELECT auth.jwt()) ->> 'client_id', ''));  -- registered, never from the request
   _row    public.post_proposals%ROWTYPE;
   _space  uuid;
   _thread uuid;
@@ -288,8 +289,7 @@ BEGIN
      OR (_kind = 'reply' AND _title IS NOT NULL)
      OR jsonb_typeof(coalesce(_fields, '{}'::jsonb)) <> 'object' OR octet_length(coalesce(_fields, '{}'::jsonb)::text) > 64000
      OR jsonb_typeof(coalesce(_piece_refs, '[]'::jsonb)) <> 'array' OR jsonb_array_length(coalesce(_piece_refs, '[]'::jsonb)) > 10
-     OR cardinality(_att) > 5
-     OR char_length(coalesce(_prepared_by, '')) > 64 THEN
+     OR cardinality(_att) > 5 THEN
     RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
   END IF;
 
@@ -348,7 +348,7 @@ BEGIN
       UPDATE public.post_proposals
          SET body = _body, fields = coalesce(_fields, '{}'::jsonb), piece_refs = _refs, attachment_ids = _att,
              content_origin = _content_origin, revision = revision + 1, idempotency_key = _idempotency_key,
-             client_id = _client, prepared_by = nullif(_prepared_by, ''),
+             client_id = _client, prepared_by = _name,
              expires_at = now() + interval '7 days', updated_at = now()
        WHERE id = _row.id
       RETURNING * INTO _row;
@@ -370,7 +370,7 @@ BEGIN
 
   INSERT INTO public.post_proposals (user_id, client_id, prepared_by, kind, space_id, thread_id, reply_to_id, title, body,
                                      fields, piece_refs, attachment_ids, content_origin, idempotency_key)
-  VALUES (_uid, _client, nullif(_prepared_by, ''), _kind, _space, _thread, _reply,
+  VALUES (_uid, _client, _name, _kind, _space, _thread, _reply,
           CASE WHEN _kind = 'help_post' THEN btrim(_title) END, _body, coalesce(_fields, '{}'::jsonb), _refs, _att,
           _content_origin, _idempotency_key)
   RETURNING * INTO _row;
@@ -379,10 +379,10 @@ BEGIN
 END;
 $$;
 
-COMMENT ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text, text) IS
+COMMENT ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text) IS
   'MC-14. A connected tool prepares a help post or a reply for its builder to review and post. Needs Prepare posts and replies (proposals:write). Never posts.';
-REVOKE ALL ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.prepare_post_proposal(text, jsonb, text, text, jsonb, jsonb, uuid[], text, text) TO authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 4. The builder's edit and Discard

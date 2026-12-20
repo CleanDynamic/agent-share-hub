@@ -228,6 +228,15 @@ import {
   PIECE_DEFAULT_CHARS,
   PIECE_MAX_CHARS,
   PUBLIC_RESULT_MAX_CHARS,
+  MAX_PROPOSAL_ATTACHMENTS,
+  MAX_PROPOSAL_BODY_CHARS,
+  MAX_PROPOSAL_PIECES,
+  NOTIFICATION_CONTEXT_DEFAULT_CHARS,
+  NOTIFICATION_CONTEXT_MAX_CHARS,
+  NOTIFICATIONS_DEFAULT_LIMIT,
+  NOTIFICATIONS_MAX_LIMIT,
+  PREPARATION_RESULT_MAX_CHARS,
+  PROPOSAL_TITLE_MAX_CHARS,
   SEARCH_DEFAULT_LIMIT,
   SEARCH_MAX_LIMIT,
   SEARCH_QUERY_MAX_CHARS,
@@ -369,6 +378,37 @@ import {
   variableNames,
   wrapCommunity,
 } from "./published.ts";
+import {
+  accountBinding,
+  errAttachment,
+  errBodyTooLong,
+  errDailyProposals,
+  errOpenProposals,
+  errPieceRef,
+  ERR_BAD_NOTIFICATION_CURSOR,
+  ERR_NOTIFICATION_NOT_FOUND,
+  ERR_PROPOSAL_MALFORMED,
+  ERR_PROPOSALS_NOT_LIVE,
+  ERR_SPACE_NOT_FOUND,
+  ERR_THREAD_NOT_FOUND,
+  GET_NOTIFICATION_CONTEXT_DESCRIPTION,
+  helpPostBody,
+  INBOX_WARNING,
+  kindOfType,
+  LIST_NOTIFICATIONS_DESCRIPTION,
+  makeNotificationCursor,
+  NOTIFICATION_KIND_NAMES,
+  postLink,
+  PREPARE_HELP_POST_DESCRIPTION,
+  PREPARE_NOTE,
+  PREPARE_REPLY_DESCRIPTION,
+  proposalsLive,
+  readNotificationCursor,
+  readPostRef,
+  readSpaceRef,
+  preparedUrl,
+  typesOfKinds,
+} from "./proposals.ts";
 import type { ErrorFacts, FinishReason, Monitor, TraceFacts } from "./monitor.ts";
 import { renderVocabulary } from "./vocabulary.ts";
 import { COVERAGES, packHint, provenanceOf, readProvenance, SOURCE_KINDS, unpackHint } from "./provenance.ts";
@@ -1546,6 +1586,124 @@ const ExportReuseOutput = z.object({
     substitutions: z.record(z.string(), z.string()),
     adaptation: z.object({ status: z.string() }),
   }),
+  warnings: z.array(Warning),
+});
+
+// --- MC-14: preparing help posts and replies, and the inbox ----------------
+
+const PieceRefInput = z
+  .object({
+    build_id: Uuid.describe("The build, e.g. from openbuilds_list_my_work or openbuilds_search."),
+    node_id: Uuid.optional().describe("One step or piece of it."),
+    session_key: z.string().regex(/^[A-Za-z0-9_:.-]{1,80}$/).optional().describe('One session of it, e.g. "s1".'),
+    part_key: z.string().regex(/^[A-Za-z0-9_:.-]{1,80}$/).optional().describe('One part of it, e.g. "engine".'),
+  })
+  .strict()
+  .refine((r) => [r.node_id, r.session_key, r.part_key].filter((v) => v !== undefined).length <= 1, {
+    message: "At most one of node_id, session_key and part_key.",
+  });
+
+const ProposalCommon = {
+  piece_refs: z.array(PieceRefInput).max(MAX_PROPOSAL_PIECES).describe(`The work it attaches, at most ${MAX_PROPOSAL_PIECES}.`),
+  attachment_ids: z.array(Uuid).max(MAX_PROPOSAL_ATTACHMENTS).optional()
+    .describe(`Files sent with openbuilds_upload_files and checked, at most ${MAX_PROPOSAL_ATTACHMENTS}.`),
+  content_origin: z.enum(["model_drafted", "human_supplied", "mixed"])
+    .describe('Who wrote the words: "model_drafted" when you did, "human_supplied" when the builder did, "mixed" for both.'),
+  idempotency_key: z.string().min(8).max(200).describe('Your key for this proposal, e.g. "help-taper-2026-12-20". The same key returns the same proposal.'),
+  response_format: ResponseFormat,
+};
+
+const PrepareHelpPostInput = z
+  .object({
+    space_id: z.string().min(1).max(300).describe('The space the builder named: its id, its address ("https://openbuilds.ai/openbuilds/spaces/tax-tools") or its slug.'),
+    title: z.string().min(1).max(PROPOSAL_TITLE_MAX_CHARS).describe('What the post is about, e.g. "The residence band taper rounds the wrong way".'),
+    problem: z.string().min(1).max(MAX_PROPOSAL_BODY_CHARS).describe("What they are trying to do, and where they are stuck."),
+    expected: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they expected to happen."),
+    observed: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What happened instead."),
+    attempted: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they have tried."),
+    ...ProposalCommon,
+    piece_refs: ProposalCommon.piece_refs.default([]),
+  })
+  .strict();
+
+const PrepareReplyInput = z
+  .object({
+    thread_id: z.string().min(1).max(300).describe('The thread the builder named: its id or address ("https://openbuilds.ai/openbuilds/topics/<id>").'),
+    reply_to_id: z.string().min(1).max(300).optional().describe("The post in that thread the reply answers, when it is not the thread itself."),
+    body: z.string().min(1).max(MAX_PROPOSAL_BODY_CHARS).describe("The reply's words."),
+    ...ProposalCommon,
+    piece_refs: ProposalCommon.piece_refs.optional(),
+  })
+  .strict();
+
+const PrepareOutput = z.object({
+  proposal_id: z.string(),
+  proposal_revision: z.number().int(),
+  status: z.string(),
+  kind: z.string(),
+  review_url: z.string(),
+  expires_at: z.string(),
+  reused: z.boolean(),
+  revised: z.boolean(),
+  warnings: z.array(Warning),
+});
+
+const ListNotificationsInput = z
+  .object({
+    after: z.string().min(1).max(200).optional().describe("next_cursor from the page before, for the next page."),
+    limit: z.number().int().min(1).max(NOTIFICATIONS_MAX_LIMIT).default(NOTIFICATIONS_DEFAULT_LIMIT)
+      .describe(`How many, 1 to ${NOTIFICATIONS_MAX_LIMIT}, e.g. 20.`),
+    kinds: z.array(z.enum(NOTIFICATION_KIND_NAMES)).max(NOTIFICATION_KIND_NAMES.length).optional()
+      .describe(`Only these kinds: ${NOTIFICATION_KIND_NAMES.join(", ")}.`),
+    response_format: ResponseFormat,
+  })
+  .strict();
+
+const NotificationFacts = z.object({
+  id: z.string(),
+  kind: z.string(),
+  type: z.string(),
+  created_at: z.string(),
+  read: z.boolean(),
+  count: z.number().int(),
+  actor_handle: z.string().nullable(),
+  about: z.object({ type: z.string().nullable(), id: z.string().nullable() }),
+  thread_id: z.string().nullable(),
+  build_id: z.string().nullable(),
+  link: z.string().nullable(),
+});
+
+const ListNotificationsOutput = z.object({
+  items: z.array(NotificationFacts),
+  total_count: z.number().int(),
+  has_more: z.boolean(),
+  next_cursor: z.string().nullable(),
+});
+
+const GetNotificationContextInput = z
+  .object({
+    notification_id: Uuid.describe("A notification's id, from openbuilds_list_notifications."),
+    max_chars: z.number().int().min(200).max(NOTIFICATION_CONTEXT_MAX_CHARS).default(NOTIFICATION_CONTEXT_DEFAULT_CHARS)
+      .describe(`The most characters of each text to return, 200 to ${NOTIFICATION_CONTEXT_MAX_CHARS}.`),
+    response_format: ResponseFormat,
+  })
+  .strict();
+
+const ContextText = z.object({
+  id: z.string(),
+  author_handle: z.string().nullable(),
+  created_at: z.string().nullable(),
+  content_origin: z.literal("community"),
+  interpretation: z.literal("source_material"),
+  text: z.string(),
+  truncated: z.boolean(),
+});
+
+const GetNotificationContextOutput = z.object({
+  notification: NotificationFacts,
+  thread_title: z.string().nullable(),
+  item: ContextText.nullable().describe("What the notification is about, as its author wrote it; null when it is no longer there."),
+  parent: ContextText.nullable().describe("The post or comment it answers."),
   warnings: z.array(Warning),
 });
 
@@ -5013,6 +5171,338 @@ export function buildServer(
         lines.push("");
       }
       lines.push(md ? "## Manifest" : "Manifest", "", JSON.stringify(manifest, null, 2));
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- MC-14: preparing help posts and replies, and the inbox ----------------
+  // The two prepare tools write one private proposal each through
+  // public.prepare_post_proposal and return its review link; neither posts.
+  // The builder posts it in the browser (post_from_proposal), where the
+  // database binds the post to the revision they saw. Before the migration,
+  // proposalsLive is false and each answers that preparing is not available
+  // yet. The inbox reads the builder's own notifications and never writes.
+  const db = supabase as unknown as {
+    from: (t: string) => Record<string, (...a: unknown[]) => unknown>;
+    rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  };
+  type Query = PromiseLike<{ data: unknown; error: unknown; count?: number | null }> & Record<string, (...a: unknown[]) => Query>;
+  const table = (name: string) => db.from(name) as unknown as Query;
+
+  /** Secrets out of every value before anything is kept; the counts by kind, never a value. */
+  const clean = (values: Record<string, string | undefined>) => {
+    const out: Record<string, string> = {};
+    const found = new Map<string, number>();
+    for (const [key, value] of Object.entries(values)) {
+      if (value === undefined) continue;
+      const r = redactSecrets(value);
+      out[key] = r.text;
+      for (const f of r.findings) found.set(f.kind, (found.get(f.kind) ?? 0) + f.count);
+    }
+    return { values: out, findings: [...found].map(([kind, count]) => ({ kind, count })) };
+  };
+
+  const prepare = async (input: {
+    kind: "help_post" | "reply";
+    target: Record<string, string>;
+    title: string | null;
+    body: string;
+    fields: Record<string, string>;
+    piece_refs: Array<Record<string, string | undefined>>;
+    attachment_ids: string[];
+    content_origin: string;
+    idempotency_key: string;
+    findings: Array<{ kind: string; count: number }>;
+    response_format: "markdown" | "json";
+  }): Promise<ToolReply> => {
+    const { data, error } = await db.rpc("prepare_post_proposal", {
+      _kind: input.kind,
+      _target: input.target,
+      _title: input.title,
+      _body: input.body,
+      _fields: input.fields,
+      _piece_refs: input.piece_refs.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined))),
+      _attachment_ids: input.attachment_ids,
+      _content_origin: input.content_origin,
+      _idempotency_key: input.idempotency_key,
+    });
+    if (error || !data) {
+      const f = composeFailure(error);
+      switch (f.code) {
+        case "BGBLK": return fail(ERR_REVOKED);
+        case "BGSWT": return fail(errSwitchesOff(["proposals:write"]));
+        case "BGTGT": return fail(input.kind === "help_post" ? ERR_SPACE_NOT_FOUND : ERR_THREAD_NOT_FOUND);
+        case "BGREF": return fail(errPieceRef(f.index ?? 0));
+        case "BGATT": return fail(errAttachment(f.index ?? 0));
+        case "BGDAY": return fail(errDailyProposals(f.limit ?? undefined));
+        case "BGOPN": return fail(errOpenProposals(f.limit ?? undefined));
+        case "BGARG": return fail(ERR_PROPOSAL_MALFORMED);
+      }
+      logFailure(`prepare_${input.kind}`, error);
+      return fail(errUnexpected(input.kind === "help_post" ? "openbuilds_prepare_help_post" : "openbuilds_prepare_reply"));
+    }
+    const row = data as { id: string; revision: number; status: string; expires_at: string; kind: string; reused?: boolean; revised?: boolean };
+    const warnings: Array<{ code: string; message: string }> = [];
+    if (input.findings.length) {
+      warnings.push({
+        code: "SECRETS_REMOVED",
+        message: `Removed before anything was kept: ${input.findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`,
+      });
+    }
+    if (row.reused) warnings.push({ code: "SAME_PROPOSAL", message: "This idempotency_key was used before: this is that proposal, as it now stands. Nothing new was prepared." });
+    if (row.revised) warnings.push({ code: "NEW_REVISION", message: "The builder already had a reply waiting for this post: this is a new revision of it." });
+    const output = {
+      proposal_id: row.id,
+      proposal_revision: row.revision,
+      status: row.status,
+      kind: row.kind,
+      review_url: preparedUrl(row.id),
+      expires_at: row.expires_at,
+      reused: Boolean(row.reused),
+      revised: Boolean(row.revised),
+      warnings,
+    };
+    if (input.response_format === "json") return ok(JSON.stringify(output, null, 2), output);
+    const lines = [
+      `# ${row.kind === "help_post" ? "A help post" : "A reply"} is ready for the builder to review (${row.id})`,
+      "",
+      `- Review and post: ${output.review_url}`,
+      `- Revision ${row.revision}, ${row.status === "needs_review" ? "waiting for review" : row.status}, expires ${humanTime(row.expires_at, now())}`,
+    ];
+    for (const w of warnings) lines.push(`- ${w.message}`);
+    lines.push("", PREPARE_NOTE);
+    return ok(lines.join("\n"), output);
+  };
+
+  // --- openbuilds_prepare_help_post (MC-14) ----------------------------------
+  server.registerTool(
+    "openbuilds_prepare_help_post",
+    {
+      title: `Prepare a help post on ${SITE_NAME}`,
+      description: PREPARE_HELP_POST_DESCRIPTION,
+      inputSchema: PrepareHelpPostInput,
+      outputSchema: PrepareOutput,
+      annotations: write,
+    },
+    guard("openbuilds_prepare_help_post", async ({ space_id, title, problem, expected, observed, attempted, piece_refs, attachment_ids, content_origin, idempotency_key, response_format }) => {
+      if (!(await proposalsLive(supabase))) return fail(ERR_PROPOSALS_NOT_LIVE);
+      const ref = readSpaceRef(space_id);
+      if (!ref) return fail(ERR_SPACE_NOT_FOUND);
+      let space = "id" in ref ? ref.id : null;
+      if (!space) {
+        const { data, error } = await table("spaces").select("id").eq("slug", (ref as { slug: string }).slug).limit(1).maybeSingle();
+        if (error) {
+          logFailure("prepare_help_post: space", error);
+          return fail(errUnexpected("openbuilds_prepare_help_post"));
+        }
+        space = (data as { id?: string } | null)?.id ?? null;
+        if (!space) return fail(ERR_SPACE_NOT_FOUND);
+      }
+      const { values, findings } = clean({ title, problem, expected, observed, attempted });
+      const fields = Object.fromEntries(Object.entries(values).filter(([k]) => k !== "title"));
+      const body = helpPostBody(fields as { problem: string });
+      if (body.length > MAX_PROPOSAL_BODY_CHARS) return fail(errBodyTooLong(body.length));
+      return await prepare({
+        kind: "help_post", target: { space_id: space }, title: values.title.trim(), body, fields,
+        piece_refs, attachment_ids: attachment_ids ?? [], content_origin, idempotency_key, findings, response_format,
+      });
+    }),
+  );
+
+  // --- openbuilds_prepare_reply (MC-14) --------------------------------------
+  server.registerTool(
+    "openbuilds_prepare_reply",
+    {
+      title: `Prepare a reply on ${SITE_NAME}`,
+      description: PREPARE_REPLY_DESCRIPTION,
+      inputSchema: PrepareReplyInput,
+      outputSchema: PrepareOutput,
+      annotations: write,
+    },
+    guard("openbuilds_prepare_reply", async ({ thread_id, reply_to_id, body, piece_refs, attachment_ids, content_origin, idempotency_key, response_format }) => {
+      if (!(await proposalsLive(supabase))) return fail(ERR_PROPOSALS_NOT_LIVE);
+      const thread = readPostRef(thread_id);
+      const replyTo = reply_to_id === undefined ? null : readPostRef(reply_to_id);
+      if (!thread || (reply_to_id !== undefined && !replyTo)) return fail(ERR_THREAD_NOT_FOUND);
+      const { values, findings } = clean({ body });
+      return await prepare({
+        kind: "reply",
+        target: replyTo && replyTo !== thread ? { thread_id: thread, reply_to_id: replyTo } : { thread_id: thread },
+        title: null, body: values.body, fields: {},
+        piece_refs: piece_refs ?? [], attachment_ids: attachment_ids ?? [], content_origin, idempotency_key, findings, response_format,
+      });
+    }),
+  );
+
+  // --- the inbox --------------------------------------------------------------
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  type NotificationRow = {
+    id: string; notification_type: string; target_type: string | null; target_id: string | null; build_id: string | null;
+    metadata: Record<string, unknown> | null; is_read: boolean; created_at: string; group_count: number | null; actor_id: string | null;
+  };
+  const NOTIFICATION_COLUMNS = "id, notification_type, target_type, target_id, build_id, metadata, is_read, created_at, group_count, actor_id";
+
+  /** Handles by profile id, one read. */
+  const handles = async (ids: Array<string | null>): Promise<Map<string, string>> => {
+    const wanted = [...new Set(ids.filter((id): id is string => typeof id === "string" && UUID_RE.test(id)))];
+    if (!wanted.length) return new Map();
+    const { data } = await table("profiles").select("id, username").in("id", wanted).limit(wanted.length);
+    return new Map(((data ?? []) as Array<{ id: string; username: string | null }>).filter((p) => p.username).map((p) => [p.id, p.username as string]));
+  };
+
+  const factsOf = (n: NotificationRow, who: Map<string, string>) => {
+    const root = typeof n.metadata?.root_id === "string" && UUID_RE.test(n.metadata.root_id) ? n.metadata.root_id : null;
+    const thread = n.target_type === "post" ? (root ?? n.target_id) : null;
+    return {
+      id: n.id,
+      kind: kindOfType(n.notification_type),
+      type: n.notification_type,
+      created_at: n.created_at,
+      read: Boolean(n.is_read),
+      count: n.group_count ?? 1,
+      actor_handle: (n.actor_id && who.get(n.actor_id)) ?? null,
+      about: { type: n.target_type, id: n.target_id },
+      thread_id: thread,
+      build_id: n.build_id,
+      link: thread ? postLink(thread) : null,
+    };
+  };
+
+  const factLine = (f: ReturnType<typeof factsOf>) =>
+    `- **${f.kind}**${f.count > 1 ? ` (${f.count})` : ""} (${f.id}) · ${f.actor_handle ? `@${f.actor_handle}` : "someone"} · ` +
+    `${humanTime(f.created_at, now())} · ${f.read ? "read" : "unread"}${f.link ? ` · ${f.link}` : f.build_id ? ` · build ${f.build_id}` : ""}`;
+
+  // --- openbuilds_list_notifications (MC-14) ---------------------------------
+  server.registerTool(
+    "openbuilds_list_notifications",
+    {
+      title: `List the builder's notifications on ${SITE_NAME}`,
+      description: LIST_NOTIFICATIONS_DESCRIPTION,
+      inputSchema: ListNotificationsInput,
+      outputSchema: ListNotificationsOutput,
+      annotations: readOnly,
+      _meta: { "anthropic/maxResultSizeChars": PREPARATION_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_list_notifications", async ({ after, limit, kinds, response_format }) => {
+      const binding = await accountBinding(caller.id);
+      const from = after === undefined ? null : readNotificationCursor(after, binding);
+      if (after !== undefined && !from) return fail(ERR_BAD_NOTIFICATION_CURSOR);
+      const types = kinds?.length ? typesOfKinds(kinds) : null;
+
+      let q = table("notifications").select(NOTIFICATION_COLUMNS).eq("recipient_id", caller.id);
+      let c = table("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", caller.id);
+      if (types) {
+        q = q.in("notification_type", types);
+        c = c.in("notification_type", types);
+      }
+      if (from) q = q.or(`created_at.lt."${from.createdAt}",and(created_at.eq."${from.createdAt}",id.lt.${from.id})`);
+      const [rows, counted] = await Promise.all([
+        q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1),
+        c,
+      ]);
+      if (rows.error || counted.error) {
+        logFailure("list_notifications", rows.error ?? counted.error);
+        return fail(errUnexpected("openbuilds_list_notifications"));
+      }
+      const all = (rows.data ?? []) as NotificationRow[];
+      const shown = all.slice(0, limit);
+      const who = await handles(shown.map((n) => n.actor_id));
+      const items = shown.map((n) => factsOf(n, who));
+      const last = shown[shown.length - 1];
+      const output = {
+        items,
+        total_count: counted.count ?? items.length,
+        has_more: all.length > limit,
+        next_cursor: all.length > limit && last ? makeNotificationCursor(last.created_at, last.id, binding) : null,
+      };
+      if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
+      const lines = [`# ${output.total_count} notification${output.total_count === 1 ? "" : "s"}${kinds?.length ? ` (${kinds.join(", ")})` : ""}`, ""];
+      if (!items.length) lines.push("Nothing here.");
+      for (const f of items) lines.push(factLine(f));
+      if (output.next_cursor) lines.push("", `More: pass after "${output.next_cursor}" for the next page.`);
+      lines.push("", "Listing marks nothing read. Read one with openbuilds_get_notification_context.");
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- openbuilds_get_notification_context (MC-14) ---------------------------
+  server.registerTool(
+    "openbuilds_get_notification_context",
+    {
+      title: `Read what a notification on ${SITE_NAME} is about`,
+      description: GET_NOTIFICATION_CONTEXT_DESCRIPTION,
+      inputSchema: GetNotificationContextInput,
+      outputSchema: GetNotificationContextOutput,
+      annotations: readOnly,
+      _meta: { "anthropic/maxResultSizeChars": PREPARATION_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_get_notification_context", async ({ notification_id, max_chars, response_format }) => {
+      const found = await table("notifications").select(NOTIFICATION_COLUMNS).eq("id", notification_id).eq("recipient_id", caller.id).limit(1).maybeSingle();
+      if (found.error) {
+        logFailure("get_notification_context", found.error);
+        return fail(errUnexpected("openbuilds_get_notification_context"));
+      }
+      const n = found.data as NotificationRow | null;
+      if (!n) return fail(ERR_NOTIFICATION_NOT_FOUND);
+
+      // What it is about, read as the builder: a hidden or removed post reads as gone.
+      type Said = { id: string; parent_id: string | null; author_id: string | null; created_at: string | null; text: string };
+      let item: Said | null = null;
+      let parent: Said | null = null;
+      let threadTitle: string | null = null;
+      const target = n.target_id && UUID_RE.test(n.target_id) ? n.target_id : null;
+      if (target && n.target_type === "post") {
+        const post = await table("openbuild_posts").select("id, parent_id, root_id, author_id, created_at, title, body").eq("id", target).limit(1).maybeSingle();
+        const p = post.data as { id: string; parent_id: string | null; root_id: string; author_id: string | null; created_at: string; title: string | null; body: string } | null;
+        if (p) {
+          item = { id: p.id, parent_id: p.parent_id, author_id: p.author_id, created_at: p.created_at, text: [p.title, p.body].filter(Boolean).join("\n") };
+          const [up, root] = await Promise.all([
+            p.parent_id ? table("openbuild_posts").select("id, parent_id, author_id, created_at, title, body").eq("id", p.parent_id).limit(1).maybeSingle() : Promise.resolve({ data: null, error: null }),
+            p.root_id && p.root_id !== p.id ? table("openbuild_posts").select("title").eq("id", p.root_id).limit(1).maybeSingle() : Promise.resolve({ data: p.parent_id ? null : { title: p.title }, error: null }),
+          ]);
+          const q = up.data as { id: string; parent_id: string | null; author_id: string | null; created_at: string; title: string | null; body: string } | null;
+          if (q) parent = { id: q.id, parent_id: q.parent_id, author_id: q.author_id, created_at: q.created_at, text: [q.title, q.body].filter(Boolean).join("\n") };
+          threadTitle = (root.data as { title?: string | null } | null)?.title ?? null;
+        }
+      } else if (target && n.target_type === "build_comment") {
+        const comment = await table("build_comments").select("id, parent_id, author_id, created_at, body, is_hidden, deleted_at").eq("id", target).limit(1).maybeSingle();
+        const cm = comment.data as { id: string; parent_id: string | null; author_id: string; created_at: string; body: string; is_hidden: boolean; deleted_at: string | null } | null;
+        if (cm && !cm.is_hidden && !cm.deleted_at) {
+          item = { id: cm.id, parent_id: cm.parent_id, author_id: cm.author_id, created_at: cm.created_at, text: cm.body };
+          if (cm.parent_id) {
+            const up = await table("build_comments").select("id, parent_id, author_id, created_at, body, is_hidden, deleted_at").eq("id", cm.parent_id).limit(1).maybeSingle();
+            const q = up.data as typeof cm;
+            if (q && !q.is_hidden && !q.deleted_at) parent = { id: q.id, parent_id: q.parent_id, author_id: q.author_id, created_at: q.created_at, text: q.body };
+          }
+        }
+      }
+
+      const who = await handles([n.actor_id, item?.author_id ?? null, parent?.author_id ?? null]);
+      const wrap = (s: Said | null) => {
+        if (!s) return null;
+        const cut = cutPage(s.text, 0, max_chars);
+        return { id: s.id, author_handle: (s.author_id && who.get(s.author_id)) ?? null, created_at: s.created_at, ...wrapCommunity(cut.page), truncated: cut.next !== null };
+      };
+      const output = {
+        notification: factsOf(n, who),
+        thread_title: threadTitle === null ? null : cutPage(threadTitle, 0, 200).page,
+        item: wrap(item),
+        parent: wrap(parent),
+        warnings: [{ ...INBOX_WARNING }],
+      };
+      if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
+      const lines = [`# ${output.notification.kind} (${n.id})`, "", factLine(output.notification)];
+      if (output.thread_title) lines.push(`- Thread: ${oneLine(output.thread_title)}`);
+      lines.push("");
+      const quote = (label: string, w: ReturnType<typeof wrap>) => {
+        if (!w) return;
+        const fence = fenceFor(w.text);
+        lines.push(`${label} by ${w.author_handle ? `@${w.author_handle}` : "someone"} (${w.id})${w.truncated ? `, first ${fmt(max_chars)} characters` : ""}:`, fence, w.text, fence, "");
+      };
+      quote("It answers this", output.parent);
+      if (output.item) quote("What they wrote", output.item);
+      else lines.push("What it was about is no longer there to read.", "");
+      lines.push(INBOX_WARNING.message);
       return ok(lines.join("\n"), output);
     }),
   );
