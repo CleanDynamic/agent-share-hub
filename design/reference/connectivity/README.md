@@ -54,5 +54,5 @@ Extend these; never build them twice.
 - **`VIEWS=./views3.js`:** the opened states.
 - **`lib.js`:** the helpers.
 - **Running it:** run from the repo root with a dev server on port 8080.
-- **`source/ScratchOpenBuilds.tsx.txt`:** draws OpenBuilds and the space with sample posts. Copy it into `src/pages/dev/`, register it as `vision-scratch-openbuilds` in `KitPages.tsx`, and never commit it. CN-00 replaces it with a fixture.
+- **`source/ScratchOpenBuilds.tsx.txt`:** the scratch page that drew OpenBuilds and the space for these pictures, kept as a record. CN-00 replaced it with the fixture page `vision-openbuilds` (`src/pages/dev/VisionOpenBuilds.tsx`, `?view=space` for the space), which `views2.js` now opens.
 - **`HYPOTHESIS.md`:** every addition, with what main showed.

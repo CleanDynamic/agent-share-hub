@@ -28,11 +28,11 @@ module.exports = [
     const t=[...document.querySelectorAll("*")].filter(e=>!e.children.length&&e.textContent.trim()==="· 1h")[0];if(t)t.textContent=" · 1h · Following";})()` },
 { name: "home-answer", url: "vision-home?theme=dusk", prep: scrollTo("Dax", 60),
   p: `(()=>{RL(document.body,"gbngd","Answers ‘Keeping layouts consistent’");const s=L("suntzu");const meta=s&&upTo(s,e=>e.textContent.includes('1d'));const t=[...document.querySelectorAll('*')].filter(e=>!e.children.length&&e.textContent.trim()==='· 1d')[0];if(t)t.textContent=' · 1d · Design systems';})()` },
-{ name: "openbuilds", url: "vision-scratch-openbuilds?theme=dusk",
+{ name: "openbuilds", url: "vision-openbuilds?theme=dusk",
   p: `(()=>{const panel=card(L("Most new posts this week"));RL(panel,"Most new posts this week","Spaces");
     [["Claude Code","Prompt evals"],["Made by @sam · 412 members","Testing prompts · 6 posts"],["Design systems","Data work"],["Made by @ana · 230 members","Cleaning data · 12 posts"],["Data work","Claude Code"],["Made by @kofi · 96 members","Builds in Claude Code · 48 posts"]].forEach(([x,y])=>RL(panel,x,y));
     const so=L("Still open",{nth:0});if(so)(upTo(so,e=>e.tagName==='BUTTON')||so).title='Not marked answered';})()` },
-{ name: "space", url: "vision-scratch-openbuilds?theme=dusk",
+{ name: "space", url: "vision-openbuilds?theme=dusk",
   p: `(()=>{RL(document.body,"Post anything, reply with anything. Spaces are made and run by the people in them.","Tokens, components and themes.");RL(document.body,"Your spaces","Posts");RL(document.body,"Everyone","Work");RL(document.body,"3 spaces","Design systems");
     [["Keeping layouts consistent across generated pages","Consistent page layouts"],["Each new page drifts from the first. How do you keep spacing and type the same?","Answers ‘Keeping layouts consistent’"],["Best way to test a Cursor rule before sharing it?","Step 2 · Write the tokens"],["I have three versions of a rule and no way to compare them.","Quoted in ‘Naming colour tokens’"],["Show your homepage builds","Bakery homepage"],["Post a homepage you built this month, with the steps.","Shared in ‘Show your homepage builds’"]].forEach(([x,y])=>RL(document.body,x,y));
     document.querySelectorAll('*').forEach(e=>{if(!e.children.length&&e.textContent.trim()==='Still open'&&e.closest('article,li,div')&&e.getBoundingClientRect().left>450)upTo(e,x=>x.offsetHeight>=18).style.display='none'});})()` },

@@ -12,7 +12,7 @@
 
    Every page is opened with `fluid=1`, so the dev page is drawn at the window's own width, as the site is. For each width and theme
    it films the whole page, then records:
-     - the page: its width, its scroll width and height;
+     - the page's size: its width, its scroll width and height (`size`);
      - its regions: every header, nav, main, aside, section, footer, [role=region] and [data-testid] that is drawn, by a stable key;
      - each addition (an element matching a --sel): its box, its host's box (--host, else the nearest ancestor with two or more
        element children), the boxes of the host's other children, and the computed font size, weight, colour and margins of the
@@ -198,7 +198,7 @@ function measure({ sel, host: hostSel }) {
   }
 
   return {
-    page: { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
+    size: { width: innerWidth, scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight },
     regions,
     additions,
   };
@@ -241,11 +241,11 @@ async function film(browser, opts, target, base) {
 
       const was = base?.runs?.find((r) => r.page === target.page && r.width === width && r.theme === theme) ?? null;
       const flags = new Set(found.additions.flatMap((a) => a.flags));
-      const sideways = found.page.scrollWidth > found.page.width + 1;
-      if (sideways && !(was && was.page.scrollWidth > was.page.width + 1) && opts.mode === "after") flags.add("overflow");
+      const sideways = found.size.scrollWidth > found.size.width + 1;
+      if (sideways && !(was && was.size.scrollWidth > was.size.width + 1) && opts.mode === "after") flags.add("overflow");
       const moved = opts.mode === "after" ? movedRegions(found.regions, was) : [];
       if (moved.length) flags.add("moved");
-      runs.push({ page: target.page, views: target.views ?? [], url: target.url, width, theme: THEME_NAME[theme] === "exhibition" ? "noon" : theme, picture, ...found, sideways, moved, grew: was ? found.page.scrollHeight - was.page.scrollHeight : null, flags: [...flags] });
+      runs.push({ page: target.page, views: target.views ?? [], url: target.url, width, theme, picture, ...found, sideways, moved, grew: was ? found.size.scrollHeight - was.size.scrollHeight : null, flags: [...flags] });
       console.log(`${target.page} ${width} ${THEME_NAME[theme]}: ${flags.size ? [...flags].join(", ") : "holds"}`);
     }
   return runs;
