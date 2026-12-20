@@ -152,7 +152,7 @@ describe("Drafts, the board's words", () => {
     view({ drafts: many(28) });
     expect(screen.getByRole("heading", { level: 1, name: "28 drafts" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: `${sessionsFixture.length} sessions` })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /connection/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /connected tool/ })).toBeInTheDocument();
   });
 
   it("names a session by its first prompt and details it '<date> · In n drafts', with no tool or model", () => {
@@ -180,12 +180,12 @@ describe("Drafts, the board's words", () => {
     ]);
     view({ sessions: sessions.map((x, i) => ({ ...sessionsFixture[0], id: `c${i}`, ...x })) });
     expect(screen.getByText("Last import 4 Oct")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "2 connections" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "2 connected tools" })).toBeInTheDocument();
   });
 
   it("says there are no connections, and offers one, when no session names a tool", () => {
     view({ sessions: [] });
-    expect(screen.getByRole("heading", { level: 2, name: "No connections" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "No connected tools" })).toBeInTheDocument();
     expect(screen.queryByText(/^Last import/)).toBeNull();
   });
 });

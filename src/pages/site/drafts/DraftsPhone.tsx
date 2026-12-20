@@ -40,6 +40,7 @@ import {
   SESSIONS_SHOWN,
   connectedTools,
   connectionsMeta,
+  CONNECTED_TOOLS_LINE,
   draftForLine,
   draftRowTitle,
   draftSessions,
@@ -309,11 +310,11 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
       </section>}
 
       {sessionsShown && !hub ? (
-        <section aria-label="Connections">
+        <section aria-label="Connected tools">
           <SectionFact fact={connectionsMeta(tools.length)} />
           <div style={{ padding: `0 ${PHONE_MARGIN}px`, display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
             {tools.length > 0 ? <p style={{ margin: 0, fontSize: 15, lineHeight: "20px", color: t.text }}>{`Last import ${tools[0].lastImport}`}</p> : null}
-            <p style={{ margin: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>Sessions arrive through the OpenBuilds connector.</p>
+            <p style={{ margin: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>{CONNECTED_TOOLS_LINE}</p>
             <PhoneConnect onClick={onConnect} />
           </div>
         </section>

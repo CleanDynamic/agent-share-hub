@@ -1,8 +1,8 @@
 // =============================================================================
-// buildgallery — mcp (EX-P02 the door, EX-P04 the lock, EX-P06 the pipe, EX-P08 the parse,
+// buildgallery — mcp (EX-P02 the door, EX-P04 the lock, EX-P06 raw sends, EX-P08 the parse,
 //                     EX-P10 the destination, EX-P11 the honest fallback)
 // =============================================================================
-// The MCP door, locked, with a pipe behind it. Every request that is not OAuth
+// The MCP door, locked, with the builder's own work behind it. Every request that is not OAuth
 // discovery must carry a valid user JWT, and every database and storage call
 // this function makes goes through the caller's own client, under the
 // caller's own RLS and the bucket's own object policies.
@@ -48,13 +48,13 @@
 // segment. A row the caller does not own is a row that does not exist to
 // them, and every tool answers accordingly.
 //
-// THE PIPE (EX-P06). Five tools move text and list things. Nothing here
-// parses, scans or assembles: a chunk is stored verbatim as its own numbered
+// RAW SENDS (EX-P06, held by MC-02). Five tools move text and list things. They
+// parse, scan and assemble nothing: a chunk is stored verbatim as its own numbered
 // object at {user_id}/{import_id}/{seq}.txt and the row is recounted from the
 // bucket, so the counts a caller sees are what is actually stored.
 //
 // THE PARSE (EX-P08). openbuilds_finish_import is the one tool that reads
-// what the pipe carried. It claims the row (open -> assembling), lists the
+// what a raw send carried. It claims the row (open -> assembling), lists the
 // chunks and refuses a partial import, reads them in NUMERIC order (10 after
 // 9, never after 1), redacts secrets from the assembled text BEFORE anything
 // else reads it, hashes the redacted text and refuses a second copy of a
@@ -70,8 +70,9 @@
 // anything, finish_import names the target's title in its reply, and
 // list_drafts now tells the model WHEN to offer a draft and that the creator
 // can change the destination on the upload page — so the model offers the
-// titles and takes the answer, and never insists. Nothing here writes to a
-// build; the choice is resolved in the browser, by claimImport.
+// titles and takes the answer, and never insists. No raw send writes to a
+// build; the choice is resolved in the browser, by claimImport. (A composed
+// draft is the one write to builds, through MC-06's functions.)
 //
 // THE HONEST FALLBACK (EX-P11). Unrecognised input degrades rather than fails.
 // Routing reads every bid, not just the winner: a win under 0.3, a tie at the
