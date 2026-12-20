@@ -41,7 +41,9 @@ Branch `claude/funny-brown-gakfsc` (the session's branch stands in for `mc-15-wo
 
 - Part 1: the build page line under the byline, "Composed with Claude from 6 sessions in 6 tools · prompts quoted from their sessions", or "· n prompts rebuilt"; copy in `COMPOSED_LINE_COPY` (`BuildView.tsx`). Read through `public.composed_line` (new migration, written, not applied); with the migration absent the line is simply not shown. The reuse credit "From <build> by @<builder>" (MC-14's report, "as answered") is shown from `created_via.reuse`.
 - Part 2: the old connector words replaced in the connector dialog, Drafts (desktop and phone), the extract prompt, `CONNECTOR_STATEMENT` and the comments; "source" for "import" on the waiting list and its errors. `src/test/mc15Words.test.ts` keeps them out.
-- Part 3: `PipeAction`'s unused import and `filesStillPrivate` removed. The pre-MC-02 path kept (see Questions).
+- Part 3: `PipeAction`'s unused import and `filesStillPrivate` removed. Then, as answered, the pre-MC-02 begin, append and finish path removed from `mcp/index.ts` once its tests had moved: 72 tests ran on it; 69 now run against `Pipe`, an in-memory MC-02 in `index.test.ts`, and 3 are dropped on purpose. `design/audits/mc/mc-15-tests-moved.md` names every one, with what changed and why. Kept: the replay of parsed rows, `get_import_status`, `list_imports` and the expiry of old `assembling` rows, so an old import still waiting opens and claims. A database without MC-02's functions now refuses a send, changing nothing.
+- As answered: the review says what is held back. `heldPiecesWarning` (`readers/pieces.ts`) adds one line headed by its count, "8 commands and plans aren't shown yet. They're kept with the session's source.", and "aren't included" when the source is not kept (MC-05 not applied). TR-05 and TR-06 replace it with tiles.
+- As answered: `composed_line` follows the page's rules. The SQL test now has an admin reading a draft's and a hidden build's line and getting the four facts only.
 - Part 4: the walk covers Connect with the four switches, the hub, a group, Manage, Disconnect, Drafts on a phone, the composed draft's panel with the rebuilt card, the build page line, and a raw Claude Code send read by the real reader from MC-11's fixture: in Sources, waiting for review, then its three steps with the files each edited.
 - Part 5: the contract re-read against the code and corrected (tool table, annotations, limits and their constants, the build line, open questions).
 
@@ -50,31 +52,37 @@ Branch `claude/funny-brown-gakfsc` (the session's branch stands in for `mc-15-wo
 - The series table says MC-15 writes no migration. It needs one: `composed_drafts` is readable by its owner only, so a visitor cannot read the line's numbers. `composed_line` returns four numbers and a name, nothing else.
 - The line sits under the byline, as text; the reuse credit is text too, not a link (the stored credit holds a title and handle, not a route).
 - The walk's rebuilt card stands on the last top-level prompt of the sample (it has no "step 9").
-- "Commands and plan land inside their steps": until the TR series runs, `command` and `text` are not node types, so a raw send's 6 commands and 2 plans are held out of the proposal (`piece_kind_not_live`, 8) and kept in the source. The walk asserts that, and the edited files inside their steps.
+- "Commands and plan land inside their steps": until the TR series runs, `command` and `text` are not node types, so a raw send's 6 commands and 2 plans are held out of the proposal (`piece_kind_not_live`, 8) and kept in the source. The walk checks for the review's line instead ("8 commands and plans aren't shown yet. They're kept with the session's source."), in the proposal and on the screen, and the edited files inside their steps.
 - `WaitingImports.tsx` and `ComposeNew.tsx` words were not in the prompt's list; they said "import" to the builder and now say "source".
 
 ### Questions
 
-1. The pre-MC-02 begin, append and finish path in `mcp/index.ts` never runs live (MC-02 is applied), but most of the 188 tests in `mcp/index.test.ts` run on it. Remove it once those tests move onto the MC-02 fake?
-2. Held pieces are counted as a loss but not shown on the review screen, which lists only the reader's warnings. Should `holdUnregistered` add a warning ("8 × piece kind not live", in the reader's form), or wait for the TR series to make it moot?
-3. `composed_line` answers an admin for a draft or hidden build, as the build page does. Keep?
+All three answered and done:
+
+1. ~~Remove the pre-MC-02 path once its tests move?~~ Yes: removed; the tests moved (72 on the old path, not 188 as first asked: the file has 172 in all).
+2. ~~Say on the review what is held back?~~ Yes, now: one line headed by its count.
+3. ~~`composed_line` for an admin on a draft or hidden build?~~ Keep, never showing more than the page: the tool's name and counts.
+
+None open.
 
 ### Dead code seen
 
-- The pre-MC-02 path above (MC-03).
+- `monitor.ts`: the `stuck` outcome (an import left in `assembling`) and the mapping of `refused` to the status `open` belong to the removed path; MC-02 has no `assembling`, and a refused finish leaves the import `waiting_for_chunks`. Left as they are, to stay surgical; nothing reaches them now.
+- `EXPIRABLE_STATUSES` in `mcp/index.ts` still lists `assembling`: kept on purpose, so old rows left there still expire.
 
 ### Migrations written
 
-- `supabase/migrations/20270103120000_mc15_composed_line.sql`: not applied. Test: `supabase/tests/mc15-composed-line.sql`, 13 checks pass on a local replay.
+- `supabase/migrations/20270103120000_mc15_composed_line.sql`: not applied. Test: `supabase/tests/mc15-composed-line.sql`, 16 checks pass on a local replay.
 
 ### Checks run
 
 - tsc (`tsconfig.app.json`): clean. ESLint on changed files: 0 errors.
 - Vitest, whole suite: 15,295 passed, 25 failed in 19 files. None is a file this work touched; 18 match MC-14's list of files failing on main, and the 19th (`ux02.p2.test.tsx`) passes when run alone.
-- Deno `mcp`: 326 passed, 2 failed; the same 2 fail on main at `96fde12` (the 401 header and discovery, from `@supabase/middleware` resolution). Deno `_shared`: 170 passed, 1 failed, failing on main too. `deno check index.ts`: clean.
+- Deno `mcp`, after the old path's removal: 324 passed, 2 failed; the same 2 fail on main at `96fde12` (the 401 header and discovery, from `@supabase/middleware` resolution). Before this work it was 326 passed: 3 tests dropped on purpose and 1 added (the held line through the real pipe, `pipe.test.ts`). Deno `_shared`: 173 passed (3 new in `readers/held.test.ts`), 1 failed ("MC-04: a label is accepted…"), failing on main too. `deno check` on every file in `mcp`: clean. `deno lint`: only the lint findings already there.
 - Conformance (`@modelcontextprotocol/conformance@0.2.0`): baseline passed at 2025-11-25 and 2026-07-28.
-- Playwright: `e2e/connector/walk.spec.ts` 6 passed. `e2e/tier3/waiting-imports` and `import-destination`: 16 passed, 6 failed, the same 6 failing before this work (mobile layout and "posted" for "published").
+- Postgres (local replay `mc15`): `supabase/tests/mc15-composed-line.sql`, 16 checks, all pass.
+- Playwright: `e2e/connector/walk.spec.ts` 6 passed, with the held line asserted. `e2e/tier3/waiting-imports` and `import-destination`: 16 passed, 6 failed, the same 6 failing before this work (mobile layout and "posted" for "published").
 
 ### Pictures
 
-Frames in `test-results/connector/` (01 to 08), read beside `design/reference/connector/pictures/`. 05 and 06 match their pictures; 05 lacks the picture's "Written by Claude" label and "Ask Claude about the gaps", which belong to earlier prompts.
+Frames in `test-results/connector/` (01 to 08), read beside `design/reference/connector/pictures/`. 08 is the raw send's review, with the held line last in the warnings. 05 and 06 match their pictures; 05 lacks the picture's "Written by Claude" label and "Ask Claude about the gaps", which belong to earlier prompts.

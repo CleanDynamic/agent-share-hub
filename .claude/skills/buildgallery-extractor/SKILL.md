@@ -590,9 +590,11 @@ Steps 1 and 3 changed in the series: MC-02 made begin, append and finish
 atomic and removes secrets before a raw chunk is kept where it can; MC-05 keeps
 every send as a Source, raw and redacted, with its tool and project; MC-11
 replaced "one string" with a bundle of files, read by the readers in
-`_shared/intake/readers/`. Until a database has MC-02's functions, `index.ts`
-still runs the older begin, append and finish path it replaced; each tool
-chooses by whether the function answers.
+`_shared/intake/readers/`. MC-15 removed the older begin, append and finish
+path: a database without MC-02's functions refuses a send, changing nothing
+("The limit on calls could not be checked"). Old `import_sessions` rows and their stored
+proposals still open and claim (`get_import_status`, `list_imports`, the
+replay of parsed rows).
 
 ### Composed
 
@@ -944,11 +946,13 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
 4. ~~**The token's `client_id` is not on `ctx.userClaims`.**~~ Resolved: the
    server reads the verified claims in `admitConnector` (`connect.ts`), and the
    database reads `auth.jwt()` in `connector_blocked()` (MC-01).
-6. **Pieces the registry does not hold yet are held back unseen** (MC-15). Until
-   the TR series adds `command` and `text` to the node types, a raw send's
-   commands and plans are held out of its proposal (`holdUnregistered`) and
-   counted as the `piece_kind_not_live` loss, but the review screen lists only
-   the reader's warnings, so the builder is not told they were held.
 5. ~~**EX-P07's redaction cannot import `scanForSecrets` from `src/`.**~~
    Resolved by EX-P07: the connector has its own pure module at
    `supabase/functions/_shared/redact`.
+6. ~~**Pieces the registry does not hold yet are held back unseen.**~~
+   Resolved by MC-15: until the TR series adds `command` and `text` to the node
+   types, a raw send's commands and plans are held out of its proposal
+   (`holdUnregistered`), and `heldPiecesWarning` puts one line on the review
+   headed by their count: "8 commands and plans aren't shown yet. They're kept
+   with the session's source." ("aren't included" when the source is not kept).
+   TR-05 and TR-06 replace the line with real tiles.
