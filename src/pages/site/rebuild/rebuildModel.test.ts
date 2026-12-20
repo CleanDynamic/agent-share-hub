@@ -19,6 +19,7 @@ import {
   NODE_GAP,
   NODE_HEIGHT,
   NODE_WIDTH,
+  NOTE_LINE,
   ROW_STEP,
   ROW_TOP,
   changeGroups,
@@ -31,6 +32,7 @@ import {
   familyView,
   fieldValue,
   layoutFamily,
+  noteWords,
   readinessView,
 } from "./rebuildModel";
 
@@ -133,6 +135,32 @@ describe("the tree's geometry", () => {
     const y2 = at("c").y;
     expect(link.d).toBe(`M ${x1} ${y1} C ${x1} ${y1 + 26}, ${x2} ${y2 - 26}, ${x2} ${y2}`);
     expect(layout.links).toHaveLength(4);
+  });
+});
+
+describe("CN-02 H25: what each branch changed", () => {
+  it("is the first few words of the rebuild's note, cut with …", () => {
+    expect(noteWords("Multi-currency")).toBe("Multi-currency");
+    expect(noteWords("Adds a triage step for invoices.")).toBe("Adds a triage step…");
+    expect(noteWords("Receipts only.")).toBe("Receipts only");
+    expect(noteWords("  ")).toBeNull();
+    expect(noteWords(null)).toBeNull();
+  });
+
+  it("sits on each rebuild's node, never on the source, and the connectors leave from under it", () => {
+    const view = familyView(treeNode("a", [treeNode("b", [], { depth: 1, rebuild_note: "Euro run log" }), treeNode("c", [], { depth: 1 })]))!;
+    expect(view.note).toBeUndefined();
+    expect(view.children.map((child) => child.note)).toEqual(["Euro run log", undefined]);
+    const layout = layoutFamily(view);
+    const top = layout.nodes.find((placed) => placed.node.id === "a")!;
+    expect(layout.links[0].d.startsWith(`M ${top.x + NODE_WIDTH / 2} ${top.y + NODE_HEIGHT + NOTE_LINE} `)).toBe(true);
+  });
+
+  it("changes nothing for a family with no notes (F5)", () => {
+    const view = familyView(treeNode("a", [treeNode("b", [], { depth: 1 })]))!;
+    const layout = layoutFamily(view);
+    expect(layout.links[0].d.startsWith(`M ${layout.nodes[0].x + NODE_WIDTH / 2} ${layout.nodes[0].y + NODE_HEIGHT} `)).toBe(true);
+    expect(layout.height).toBe(ROW_TOP + ROW_STEP + NODE_HEIGHT + ROW_TOP);
   });
 });
 

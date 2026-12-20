@@ -1,4 +1,4 @@
-/* UI-P31 — /dev/kit/pages/lineage?theme=noon|dusk&viewport=desktop|mobile.
+/* UI-P31 — /dev/kit/pages/lineage?theme=noon|dusk&viewport=desktop|mobile[&notes=1].
 
    `LineageView` with the rebuild board's sample family. There is no board for
    the lineage page; this is for looking at it, and for the tier-1 spec to drive.
@@ -6,6 +6,7 @@
    build shows the sample's change list against its parent. */
 
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import { changesFixture, familyFixture } from "@/dev/fixtures/rebuild";
 import { findNode } from "@/pages/site/rebuild/rebuildModel";
@@ -14,7 +15,9 @@ import { LineageView } from "@/pages/site/rebuild/LineageView";
 import type { DesignPageProps } from "./KitPages";
 
 export default function LineageDemo({ fit = "board", viewport, state = "populated" }: DesignPageProps) {
-  const full = familyFixture({ currentIndex: 1 });
+  /* CN-02 H25: `?notes=1` gives each rebuild its note, which the node draws under its builder. */
+  const [params] = useSearchParams();
+  const full = familyFixture({ currentIndex: 1, notes: params.get("notes") === "1" });
   /* UI-P37 — the other three states: the family waiting, a family of one, the family failing. */
   const family = state === "empty" ? { ...full, children: [] } : full;
   const [selectedId, setSelectedId] = useState<string | null>(null);
