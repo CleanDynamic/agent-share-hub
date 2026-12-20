@@ -31,6 +31,8 @@
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
+import { BuildByline } from "@/pages/site/build/BuildView";
+import { bylineLinksOf, type BylineLink } from "@/pages/site/build/bylineLinks";
 import { ConnectedPostShot } from "./ConnectedPost";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -220,7 +222,7 @@ function ConnectedShots(_: DesignPageProps) {
   );
 
   if (shot === "page") {
-    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} />;
+    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} byline={bylineShot(params.get("links"))} />;
   }
 
   if (shot === "delta") return page(<Sw05aDeltaShot />);
@@ -375,8 +377,28 @@ function MenusShot({ view, phone, open, builder }: { view: BuildStepsView; phone
   );
 }
 
+/**
+ * CN-02: `?links=` draws the build page's byline with its links, as `BuildPage` gives them (`bylineLinksOf`): `top` a build with
+ * rebuilds and posts; `rebuild` a posted rebuild whose source changed a step, seen by its builder; `taken` the same after Take it.
+ * Absent: no byline, the page as it was.
+ */
+function bylineShot(state: string | null): readonly BylineLink[] | null {
+  if (state === "top") return bylineLinksOf({ slug: "bakery-homepage", relations: [], credit: null, rebuildCount: 3, posts: [{ to: "/openbuilds/topics/t1" }, { to: "/openbuilds/topics/t0" }] });
+  if (state === "rebuild" || state === "taken")
+    return bylineLinksOf({
+      slug: "crumb-and-co",
+      relations: [],
+      credit: { title: "Bakery homepage", handle: "maya" },
+      sourceSlug: "bakery-homepage",
+      rebuildCount: 1,
+      posts: [{ to: "/openbuilds/topics/t2" }],
+      sourceChanged: state === "rebuild" ? { steps: ["4"], to: "/compose/crumb?step=r4&source=r4&from=s4", source: "Bakery homepage" } : undefined,
+    });
+  return null;
+}
+
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
-function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string }) {
+function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string; /** CN-02: the byline with its links, or null. */ byline: readonly BylineLink[] | null }) {
   const side = !phone && tier !== "stacked";
   return (
     <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? "16px 14px" : "24px", boxSizing: "border-box" }}>
@@ -386,6 +408,7 @@ function ConnectedPage({ view, phone, tier, thread, fold, line }: { view: BuildS
             <header data-testid="page-title-block" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <h1 style={{ margin: 0, fontSize: phone ? 24 : 32, lineHeight: 1.15, fontWeight: 600, color: t.text }}>{thread.build.title}</h1>
               <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>{line}</p>
+              {byline ? <BuildByline maker={byline.some((link) => link.key === "rebuilt-from") ? { name: "Kofi Mensah", handle: "kofi", avatarUrl: null, userId: "u-kofi" } : { name: "Maya Okafor", handle: "maya", avatarUrl: null, userId: "u-maya" }} thread={{ published: "3 days ago" }} phone={phone} links={byline} /> : null}
             </header>
             <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
               <PostGroup thread={thread} phone={phone} startFolded={fold} />

@@ -824,6 +824,8 @@ function BuildPageBody() {
           ? { isSaved: (size, piece) => (size === "step" || size === "session") && connections.save!.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && connections.save!.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") }
           : null,
       signIn: isLoggedIn ? undefined : () => navigate(loginBack(`${location.pathname}${location.search}`)),
+      /* CN-02 H29: a signed-in reader watches a build from its menu (a rebuild's in a comment, here). H24's Edits waits on EDIT_LOG_ENABLED. */
+      watch: isLoggedIn,
       draft: (size, piece) => {
         if (!published) return null;
         if (size === "step") return piece.id ? { kind: "published", buildId: build.id, nodeId: piece.id } : null;

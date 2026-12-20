@@ -542,7 +542,7 @@ export default function LibraryPage() {
         openHref: `/b2/${chosenBuild.slug}`,
         onCopy: () => void copyLink(chosenBuild.slug),
         copyLabel: "Copy link",
-        piece: { size: "build", ref: { name: chosenBuild.title?.trim() || "Untitled build" }, build: { id: chosenBuild.id, slug: chosenBuild.slug }, actions: { comment: () => navigate(pieceAddress(chosenBuild.slug, { kind: "comments" }) ?? `/b2/${chosenBuild.slug}`), rebuild: () => navigate(`/rebuild/${chosenBuild.slug}`) } },
+        piece: { size: "build", ref: { name: chosenBuild.title?.trim() || "Untitled build" }, build: { id: chosenBuild.id, slug: chosenBuild.slug }, actions: { comment: () => navigate(pieceAddress(chosenBuild.slug, { kind: "comments" }) ?? `/b2/${chosenBuild.slug}`), rebuild: () => navigate(`/rebuild/${chosenBuild.slug}`), watch: viewerId !== null } },
         onAddToCollection: viewerId ? () => requestAddToCollection(chosenBuild.id) : undefined,
         onRemoveFromCollection:
           own && open
