@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { BUNDLE_FORMAT } from "../../../supabase/functions/_shared/intake/bundle.ts";
 import { prepareSend } from "../../../supabase/functions/_shared/intake/bundle-redact.ts";
 import { intakeRegistry } from "../../../supabase/functions/_shared/intake/readers/index.ts";
-import { holdUnregistered } from "../../../supabase/functions/_shared/intake/readers/pieces.ts";
+import { heldPiecesWarning, holdUnregistered } from "../../../supabase/functions/_shared/intake/readers/pieces.ts";
 import { provenanceOf } from "../../../supabase/functions/mcp/provenance.ts";
 
 import { MEMBER } from "../../pagestate/network";
@@ -74,7 +74,10 @@ export function claudeCodeSend() {
   const result = routed.reader.parse(prepared.file, { session_id: CLAUDE_CODE_SEND.id });
   const reading = result.reading ?? { known_losses: [], recognition: [], missing_references: [], grouping_doubts: [] };
   const all = result.envelope.nodes;
-  const envelope = holdUnregistered(result.envelope, LIVE_TYPES, reading);
+  const held = holdUnregistered(result.envelope, LIVE_TYPES, reading);
+  // As finish_import does: the line for what was held back. The walk's Sources show the send kept (MC-05 live).
+  const heldLine = heldPiecesWarning(result.envelope, held, true);
+  const envelope = heldLine ? { ...held, warnings: [...held.warnings, heldLine] } : held;
   const provenance = provenanceOf({
     source_hint: "session_log",
     chunks_declared: 1,

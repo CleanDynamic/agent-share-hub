@@ -170,7 +170,7 @@ import { redactSecrets } from "../_shared/redact/index.ts";
 import { findReuseManifests } from "../_shared/intake/reuse.ts";
 import { prepareSend } from "../_shared/intake/bundle-redact.ts";
 import type { BundleRefusal } from "../_shared/intake/bundle.ts";
-import { holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
+import { heldPiecesWarning, holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
 import type { RedactFinding } from "../_shared/redact/index.ts";
 
 import {
@@ -3022,7 +3022,14 @@ export function buildServer(
       // MC-11: pieces of a kind the registry does not hold yet wait in the kept
       // source; the reader's account of what it could not read goes beside.
       const reading = result.reading ?? emptyReading();
-      const envelope = holdUnregistered(result.envelope, await pieceTypesLive(supabase), reading);
+      const held = holdUnregistered(result.envelope, await pieceTypesLive(supabase), reading);
+      // MC-05. Whether this send's source is kept: before the migration there is
+      // no table, and the finish keeps no copy, as it did.
+      const keep = (await sourcesLive(supabase)) === "live";
+      // MC-15: what was held back is said on the review, headed by its count, and
+      // "kept" only when the source is.
+      const heldLine = heldPiecesWarning(result.envelope, held, keep);
+      const envelope = heldLine ? { ...held, warnings: [...held.warnings, heldLine] } : held;
 
       // 4. The one result. A duplicate is the same source again; a later
       // version of a source session is a new revision, kept beside the first.
@@ -3048,10 +3055,8 @@ export function buildServer(
 
       // MC-05. Keep the source: the redacted copy first (an object cannot join
       // a transaction; a retry writes the same path again), then the proposal
-      // and the source row in one transaction. Before the migration there is
-      // no table, and the finish keeps no copy, as it did.
+      // and the source row in one transaction.
       call.stage = "keeping";
-      const keep = (await sourcesLive(supabase)) === "live";
       const copyPath = sourcePath(caller.id, importId);
       if (keep) {
         const { error: copyError } = await supabase.storage

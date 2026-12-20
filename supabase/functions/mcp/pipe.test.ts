@@ -6,9 +6,9 @@
 //   SUPABASE_ANON_KEY=test SUPABASE_PUBLISHABLE_KEY=sb_publishable_test \
 //   deno test --config supabase/functions/mcp/deno.json --allow-net --allow-env --allow-read supabase/functions/mcp/
 //
-// index.test.ts holds the tools to their pre-MC-02 path (its fake answers every
-// database function "not there", as PostgREST does before the migration). Here
-// the fake database implements the four functions' contract in memory: begin,
+// index.test.ts runs the tools on its own in-memory copy of these functions
+// (MC-15 moved its tests there when the pre-MC-02 path was removed). Here the
+// fake database implements the four functions' contract in memory: begin,
 // append (same bytes success, different bytes a conflict), seal and lease,
 // complete under the lease, duplicates and revisions. What they do in Postgres
 // is proved by supabase/tests/mc02-imports.sql and the race script; this file
@@ -25,6 +25,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { buildServer, serveCaller } from "./index.ts";
 import type { CallerClient, CallerIdentity } from "./index.ts";
 import {
+  CHUNK_SIZE_CHARS,
   IMPORT_BURST_RULES,
   IMPORT_LEASE_SECONDS,
   IMPORT_TTL_DAYS,
@@ -44,6 +45,7 @@ import { createMonitor } from "./monitor.ts";
 import type { MonitorEnv } from "./monitor.ts";
 import { joinRedacted, pipeFailure, sumFindings } from "./pipe.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { BUNDLE_FORMAT } from "../_shared/intake/bundle.ts";
 
 const ENDPOINT = "https://zybdotagjwektucfdkri.supabase.co/functions/v1/mcp";
 const CALLER: CallerIdentity = { id: "3f6c1e02-9b1a-4f7d-8d02-1c2f5a9e77b4", email: "mel@example.com" };
@@ -1009,4 +1011,61 @@ Deno.test("MC-05: begin removes raw bytes that outlived their time and reports h
   LOGS.length = 0;
   await begin(world, { client: "claude" });
   assert(!LOGS.some((l) => l.includes("raw_overdue")));
+});
+
+// -----------------------------------------------------------------------------
+// MC-15 — pieces held back are said on the review
+// -----------------------------------------------------------------------------
+
+const CLAUDE_CODE_FIXTURE = new URL("../_shared/intake/readers/fixtures/claude-code-2.1.353/", import.meta.url);
+
+/** The Claude Code fixture folder as the plugin's bundle document, as the walk sends it. */
+async function claudeCodeBundle(): Promise<string> {
+  const names: string[] = [];
+  const walk = async (dir: URL, prefix: string) => {
+    const found: Array<{ name: string; isDirectory: boolean }> = [];
+    for await (const entry of Deno.readDir(dir)) found.push(entry);
+    for (const entry of found.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isDirectory) await walk(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
+      else names.push(`${prefix}${entry.name}`);
+    }
+  };
+  await walk(CLAUDE_CODE_FIXTURE, "");
+  const entries = await Promise.all(names.map(async (name) => ({
+    name,
+    media_type: name.endsWith(".jsonl") ? "application/jsonl" : "text/plain",
+    text: await Deno.readTextFile(new URL(name, CLAUDE_CODE_FIXTURE)),
+  })));
+  return JSON.stringify({
+    format: BUNDLE_FORMAT,
+    version: 1,
+    acquisition: { method: "local-exporter", exported_at: "2026-12-18T14:39:00.000Z", producer_version: "openbuilds-local.mjs 1.0.0" },
+    selected: ["session.jsonl"],
+    entries,
+  });
+}
+
+Deno.test("MC-15: commands and plans held back are said on the review, headed by their count, and 'kept' only when the source is", async () => {
+  const bundle = await claudeCodeBundle();
+  const cases: Array<[boolean, string]> = [
+    [true, "8 commands and plans aren't shown yet. They're kept with the session's source."],
+    [false, "8 commands and plans aren't included."],
+  ];
+  for (const [live, line] of cases) {
+    const world = new World();
+    world.sourcesLive = live;
+    const id = await begin(world, { client: "claude-code", source_hint: "session_log" });
+    let seq = 0;
+    for (let at = 0; at < bundle.length; at += CHUNK_SIZE_CHARS) {
+      const sent = await append(world, id, ++seq, bundle.slice(at, at + CHUNK_SIZE_CHARS));
+      assert(!sent.isError, sent.text);
+    }
+    const done = await finish(world, id, seq);
+    assert(!done.isError, done.text);
+    assertEquals(world.only().reader_id, "claude-code");
+    const proposal = world.only().proposal as { nodes: Array<{ type: string }>; warnings: Array<{ code: string; message: string }> };
+    assertEquals(proposal.warnings.filter((w) => w.code === "piece_kind_not_live"), [{ code: "piece_kind_not_live", message: line }], `sources live: ${live}`);
+    assert(proposal.nodes.every((n) => n.type !== "command" && n.type !== "text"), "held out of the proposal until the TR series");
+    assertEquals(world.sources.size, live ? 1 : 0, "kept only when MC-05 is there");
+  }
 });

@@ -10,11 +10,13 @@
 //   05-composed-draft    /compose/<iht>              beside 05-proposed-composed-draft.jpg: the composer's source panel
 //   06-build-line        /b2/<iht slug>              beside 06-proposed-build-line.jpg
 //   07-raw-send          /drafts, a raw send arrived (no picture: the hub with the Claude Code send in it)
-//   08-claude-code-review  /compose/start, its review  (no picture: commands, plan and edited files inside their steps)
+//   08-claude-code-review  /compose/start, its review  (no picture: edited files inside their steps, and the held line)
 //
 // The walk, in the prompt's order: connect with the four switches; a raw send from a session fixture (07, 08); a composed draft
 // (05); the hub with groups, sources, reads (01, 02); Manage and Disconnect (03); the composer's source panel (05); the build
-// page line (06); a raw Claude Code session whose commands, plan and edited files land inside their steps (08).
+// page line (06); a raw Claude Code session whose edited files land inside their steps (08). Its commands and plans cannot
+// land there until the TR series adds their kinds (TR-05 commands, TR-06 plans): until then the walk checks the review's
+// line that says they are held back and kept with the source, which TR replaces with the pieces themselves.
 //
 // The Drafts frames are taken at the pictures' today. Frames go to test-results/connector/.
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -156,10 +158,13 @@ test.describe("the connector walk", () => {
     expect(send.steps.map((step) => step.text)).toEqual(["Write the schema from the audit", "Add the migration from v1 files", "Commit it"]);
     // Edited files are pieces inside the step that made them, never steps.
     expect(send.steps.map((step) => step.files)).toEqual([["src/config/schema.ts"], ["src/config/schema.ts", "src/config/migrate.ts"], []]);
-    // Commands and plans wait in the kept source until the registry has their kinds (TR), and the reading says so.
+    // Commands and plans wait in the kept source until the registry has their kinds (TR); the reading counts them and
+    // the review says so.
     expect(send.held).toEqual({ commands: 6, plans: 2 });
     expect(send.proposal.reading.known_losses).toContainEqual({ code: "piece_kind_not_live", count: 8 });
     expect(send.proposal.nodes.every((node) => node.type === "code")).toBe(true);
+    const HELD_LINE = "8 commands and plans aren't shown yet. They're kept with the session's source.";
+    expect(send.proposal.warnings).toContainEqual({ code: "piece_kind_not_live", message: HELD_LINE });
 
     const extras = { import_sessions: [send.row], import_sources: [send.source] };
     const { page, errors } = await open(browser, "/drafts", "draft", CONNECTOR_WORLD.now, extras);
@@ -185,6 +190,8 @@ test.describe("the connector walk", () => {
     for (const step of send.steps) await expect(page.getByText(step.text, { exact: true }).first()).toBeVisible();
     // The edited files sit in the steps that edited them: schema.ts in turn 1, migrate.ts in turn 2.
     await expect(page.getByText("src/config/migrate.ts").first()).toBeVisible();
+    // The commands and plans held back are said, headed by their count, so nothing goes missing unseen.
+    await expect(page.getByText(HELD_LINE, { exact: true })).toBeVisible();
     await page.waitForTimeout(800);
     await frame(page, "08-claude-code-review", true);
     expect(errors).toEqual([]);
