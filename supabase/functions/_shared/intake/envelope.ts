@@ -173,6 +173,29 @@ export interface ParseResult<
    * operation names only, never text.
    */
   source_history?: SourceOperation[];
+  /**
+   * MC-13: pieces of posted builds the source says it copied, read from the
+   * `openbuilds-reuse` manifests it carries (reuse.ts). The review shows each
+   * and asks the builder what they changed. Absent when it carries none.
+   */
+  reuse?: ReuseCredit[];
+}
+
+/**
+ * MC-13: one piece an `openbuilds-reuse` v1 manifest names. A claim the
+ * builder confirms in review; it never assigns authorship by itself.
+ */
+export interface ReuseCredit {
+  build_id: string;
+  piece_id: string;
+  /** The build's page on the site, as the manifest gives it. */
+  canonical_url: string;
+  creator_handle: string | null;
+  title: string | null;
+  build_title: string | null;
+  /** SHA-256 of the piece as it was exported, lowercase hex. */
+  content_sha256: string;
+  exported_at: string | null;
 }
 
 /**

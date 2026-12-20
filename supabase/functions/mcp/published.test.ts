@@ -18,6 +18,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { buildServer, SERVER_INSTRUCTIONS } from "./index.ts";
 import type { CallerClient, CallerIdentity } from "./index.ts";
 import { EXPORT_MAX_CHARS, PIECE_MAX_CHARS } from "./constants.ts";
+import { findReuseManifests } from "../_shared/intake/reuse.ts";
 import {
   bindingOf,
   compareSetup,
@@ -423,6 +424,10 @@ Deno.test("MC-13: an export keeps the prompt exact, fills variables beside it, a
   const md = await call("openbuilds_export_reuse", { selection: [STEP] });
   assertStringIncludes(md.text, "````\n" + HOSTILE_PROMPT + "\n````", "the original in its own fence");
   assert(md.text.indexOf("## Manifest") > md.text.indexOf(HOSTILE_PROMPT), "the manifest after the prompt, apart from it");
+
+  // Part 3: the copy, pasted back into a session and imported, is recognised by its manifest.
+  const credits = findReuseManifests(`I used this:\n${md.text}\nand changed the rate.`);
+  assertEquals(credits.map((c) => [c.piece_id, c.content_sha256, c.creator_handle]), [[STEP, await sha256Hex(HOSTILE_PROMPT), "mel"]]);
 });
 
 Deno.test("MC-13: an export refuses an unknown variable, a value that holds a secret, and a selection too large", async () => {

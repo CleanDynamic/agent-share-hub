@@ -166,6 +166,7 @@ import type {
 } from "../_shared/intake/index.ts";
 import { intakeRegistry } from "../_shared/intake/readers/index.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { findReuseManifests } from "../_shared/intake/reuse.ts";
 import { prepareSend } from "../_shared/intake/bundle-redact.ts";
 import type { BundleRefusal } from "../_shared/intake/bundle.ts";
 import { holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
@@ -2006,6 +2007,10 @@ export function routeImport(
       }
     }
   }
+
+  // MC-13: work copied from posted builds, by the manifests the source carries. Whatever read it, the review asks.
+  const reuse = findReuseManifests(file.text);
+  if (reuse.length) result = { ...result, envelope: { ...result.envelope, reuse } };
 
   return {
     result,

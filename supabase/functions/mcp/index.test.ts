@@ -1895,6 +1895,29 @@ Deno.test("EX-P11: routeImport never falls back on a source-code download, and r
   assertEquals(empty.uncertain, false, "a refusal is not an uncertainty");
 });
 
+Deno.test("MC-13: routeImport credits copied work by its manifest, whatever reader read it, and nothing else", () => {
+  const registry = intakeRegistry();
+  const manifest = JSON.stringify({
+    format: "openbuilds-reuse",
+    version: 1,
+    exported_at: "2026-12-19T10:00:00.000Z",
+    sources: [{
+      build_id: "11111111-1111-4111-8111-111111111111",
+      piece_id: "22222222-2222-4222-8222-222222222222",
+      canonical_url: "https://openbuilds.ai/b2/iht-desk",
+      creator_handle_at_export: "mel",
+      title_at_export: "Build the taper",
+      build_title_at_export: "Inheritance tax desk calculator",
+      content_sha256: "c".repeat(64),
+    }],
+  });
+  const copied = routeImport(registry, intakeFile(chunkText(1, `I reused this: ${manifest}`)), { session_id: IMPORT_ID })!;
+  assertEquals(copied.result.envelope.reuse?.map((c) => c.piece_id), ["22222222-2222-4222-8222-222222222222"]);
+
+  const plain = routeImport(registry, intakeFile(chunkText(1)), { session_id: IMPORT_ID })!;
+  assertEquals("reuse" in plain.result.envelope, false, "no key at all when nothing was copied");
+});
+
 Deno.test("EX-P11: finish_import parks an undecidable import, records the uncertain reason, and says the structure may be rougher", async () => {
   const undeclared = { row: { declared_chars: null, declared_turns: null } };
   const { result, last, updates } = await finish(1, { 1: UNDECIDABLE_JSON }, undeclared);
