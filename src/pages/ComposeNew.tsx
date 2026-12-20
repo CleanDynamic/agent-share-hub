@@ -140,6 +140,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, hero } from "@/lib/theme/type";
 import { screenError } from "@/lib/auth/authMessages";
+import { allAnswered, reuseCreditsOf, storedReuse, type ReuseAnswer } from "@/lib/build/reuseCredit";
 
 /** A build is never asked to name itself before it exists. */
 const DRAFT_TITLE = "Untitled build";
@@ -397,6 +398,8 @@ export default function ComposeNew() {
   const [selection, setSelection] = useState<IntakeSelectionState | null>(null);
   /** SW-04a: where the builder sent each file the reader could not place; started afresh with each proposal. */
   const [looseChoices, setLooseChoices] = useState<LooseChoices>(() => new Map());
+  /** MC-13: the builder's answer for each copied piece an import credits; started afresh with each review. */
+  const [reuseAnswers, setReuseAnswers] = useState<ReadonlyMap<string, ReuseAnswer>>(() => new Map());
   const [error, setError] = useState<string | null>(null);
   const [isWriting, setWriting] = useState(false);
   const [isDragging, setDragging] = useState(false);
@@ -657,6 +660,8 @@ export default function ComposeNew() {
 
   const confirm = useCallback(async () => {
     if (stage.name !== "review" || !selection) return;
+    // MC-13: the button waits for every answer; so does the write, should anything reach it sooner.
+    if (stage.origin.kind === "import" && !allAnswered(reuseCreditsOf(stage.proposal), reuseAnswers)) return;
     setWriting(true);
     setError(null);
 
@@ -672,6 +677,7 @@ export default function ComposeNew() {
         // counts are the writer's own — for an existing draft, what was
         // ticked and what was written can differ.
         const { destination } = stage.origin;
+        const credits = reuseCreditsOf(stage.proposal);
         const claimed = await claimImport(
           stage.origin.importId,
           withLooseChoices(stage.proposal, looseChoices),
@@ -679,6 +685,7 @@ export default function ComposeNew() {
           destination.kind === "existing"
             ? { kind: "existing", buildId: destination.buildId }
             : { kind: "new", title: DRAFT_TITLE },
+          storedReuse(credits, reuseAnswers, stage.origin.importId),
         );
         buildId = claimed.buildId;
         counts = claimed.counts;
@@ -720,7 +727,7 @@ export default function ComposeNew() {
       setWriting(false);
       setError(messageOf(cause, "Couldn't save that. Nothing was lost. Try again."));
     }
-  }, [goToWorkspace, selection, stage, looseChoices]);
+  }, [goToWorkspace, selection, stage, looseChoices, reuseAnswers]);
 
   const skipProposal = useCallback(() => {
     if (stage.name !== "review") return;
@@ -791,6 +798,7 @@ export default function ComposeNew() {
       if (stage.name !== "destination") return;
       setSelection(keepEverything(stage.proposal));
       setLooseChoices(new Map());
+      setReuseAnswers(new Map());
       setError(null);
       setStage({
         name: "review",
@@ -974,6 +982,10 @@ export default function ComposeNew() {
             ? {
                 sourceLine: stage.origin.sourceLine,
                 sendLine: stage.origin.sendLine,
+                // MC-13: copied work the import credits, each answered before the confirm.
+                reuse: reuseCreditsOf(stage.proposal),
+                reuseAnswers,
+                onReuseAnswer: (key: string, answer: ReuseAnswer) => setReuseAnswers((before) => new Map(before).set(key, answer)),
                 testId: "waiting-import-proposal",
                 confirmTestId: "waiting-import-confirm",
                 // The one difference on the tick-box screen for an existing

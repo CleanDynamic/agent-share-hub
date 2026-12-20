@@ -390,6 +390,27 @@ describe("claimImport into an existing draft", () => {
     });
   });
 
+  // MC-13: the builder's answers about copied work go to provenance with the arrival.
+  it("passes the copied work and the builder's answers to provenance", async () => {
+    answer({ data: [CLAIMED_ROW], error: null });
+    const reuse = [{
+      build_id: "11111111-1111-4111-8111-111111111111",
+      piece_id: "22222222-2222-4222-8222-222222222222",
+      canonical_url: "https://openbuilds.ai/b2/iht-desk",
+      creator_handle: "mel",
+      title: "Build the taper",
+      build_title: "Inheritance tax desk calculator",
+      content_sha256: "a".repeat(64),
+      exported_at: null,
+      adaptation: "changed" as const,
+      import_id: IMPORT_ID,
+    }];
+
+    await claimImport(IMPORT_ID, proposal, selections, INTO_DRAFT, reuse);
+
+    expect(recordCreatedVia).toHaveBeenCalledWith(BUILD_ID, expect.objectContaining({ importId: IMPORT_ID, reuse }));
+  });
+
   /**
    * The label is the last thing and the least of them: by the time it runs the
    * conversation is in the draft and the import is marked claimed, so a failure

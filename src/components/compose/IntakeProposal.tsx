@@ -58,6 +58,7 @@ import { PieceView } from "@/components/build/PieceView";
 import { looseFilesOf, PREVIEW_SESSION, proposalPreview, type LooseChoice, type LooseChoices } from "@/lib/build/proposalGroups";
 import { readerViewOf } from "@/pages/site/build/readerView";
 import { COLLAPSE_OVER } from "@/lib/build/buildSessions";
+import { allAnswered, creditSentence, REUSE_COPY, reuseKey, type ReuseAnswer, type ReuseCredit } from "@/lib/build/reuseCredit";
 import { proposalPlacesFiles } from "@/lib/build/importItems";
 import { UnplacedFiles } from "@/pages/site/compose/UnplacedFiles";
 
@@ -645,6 +646,68 @@ interface IntakeProposalProps {
    */
   looseChoices?: LooseChoices;
   onLooseChoice?: (key: string, choice: LooseChoice) => void;
+  /**
+   * MC-13: pieces this import says were copied from posted builds, with the builder's answer about each. The confirm
+   * waits until every one is answered. Absent or empty: nothing is asked.
+   */
+  reuse?: readonly ReuseCredit[];
+  reuseAnswers?: ReadonlyMap<string, ReuseAnswer>;
+  onReuseAnswer?: (key: string, answer: ReuseAnswer) => void;
+}
+
+const NO_ANSWERS: ReadonlyMap<string, ReuseAnswer> = new Map();
+
+/**
+ * MC-13: copied work, credited. Each line names the piece, the build and the builder as plain text (never HTML, never a
+ * link the file chose: the link is the one OpenBuilds gives each posted build) and asks what the builder did with it.
+ */
+function ReuseSection({ credits, answers, onAnswer }: { credits: readonly ReuseCredit[]; answers: ReadonlyMap<string, ReuseAnswer>; onAnswer?: (key: string, answer: ReuseAnswer) => void }) {
+  if (credits.length === 0) return null;
+  return (
+    <section data-testid="intake-reuse" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <SectionHeading>{REUSE_COPY.heading}</SectionHeading>
+      <p style={{ ...bodyText, ...measure, margin: 0, color: t.text2 }}>{REUSE_COPY.intro}</p>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        {credits.map((credit) => {
+          const key = reuseKey(credit);
+          const answer = answers.get(key);
+          return (
+            <li key={key} data-testid="intake-reuse-item" style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+              <span style={{ ...bodyText, color: t.text, overflowWrap: "anywhere" }}>{creditSentence(credit)}</span>
+              <div role="radiogroup" aria-label={creditSentence(credit)} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {(["unchanged", "changed"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={answer === value}
+                    data-testid={`intake-reuse-${value}`}
+                    onClick={() => onAnswer?.(key, value)}
+                    style={{
+                      ...labelText,
+                      textTransform: "none",
+                      fontFamily: "inherit",
+                      minHeight: 32,
+                      padding: "0 10px",
+                      borderRadius: r.panel,
+                      borderWidth: 1,
+                      borderStyle: "solid",
+                      borderColor: answer === value ? t.action : t.line,
+                      backgroundColor: answer === value ? tokenAlpha("action", 0.12) : "transparent",
+                      color: answer === value ? t.text : t.text2,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {REUSE_COPY[value]}
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /**
@@ -696,6 +759,9 @@ export function IntakeProposal({
   confirmTestId,
   looseChoices,
   onLooseChoice,
+  reuse,
+  reuseAnswers,
+  onReuseAnswer,
 }: IntakeProposalProps) {
   const { events, nodes, summary, warnings } = proposal;
 
@@ -719,6 +785,8 @@ export function IntakeProposal({
   const keptTotal =
     selection.eventOrdinals.size + selection.nodeLocalIds.size;
   const phone = useIsPhone();
+  const credits = reuse ?? [];
+  const waiting = !allAnswered(credits, reuseAnswers ?? NO_ANSWERS);
 
   return (
     <div
@@ -761,6 +829,7 @@ export function IntakeProposal({
       </div>
 
       <SecretsBanner secrets={secrets ?? []} />
+      <ReuseSection credits={credits} answers={reuseAnswers ?? NO_ANSWERS} onAnswer={onReuseAnswer} />
 
       {warnings.length > 0 ? (
         <ul
@@ -870,10 +939,10 @@ export function IntakeProposal({
               full
               {...(confirmTestId ? { "data-testid": confirmTestId } : {})}
               onClick={onConfirm}
-              disabled={isWriting}
+              disabled={isWriting || waiting}
               style={{ cursor: isWriting ? "wait" : undefined }}
             >
-              {isWriting ? "Adding to the draft…" : keptTotal === 0 ? "Continue with nothing kept" : arrivalNote ? `Add ${keptTotal} to the draft` : "Make the build"}
+              {isWriting ? "Adding to the draft…" : waiting ? REUSE_COPY.waiting : keptTotal === 0 ? "Continue with nothing kept" : arrivalNote ? `Add ${keptTotal} to the draft` : "Make the build"}
             </BigButton>
           </div>
         </>
@@ -901,12 +970,14 @@ export function IntakeProposal({
           type="button"
           {...(confirmTestId ? { "data-testid": confirmTestId } : {})}
           onClick={onConfirm}
-          disabled={isWriting}
+          disabled={isWriting || waiting}
           style={{ marginTop: 10, cursor: isWriting ? "wait" : undefined }}
         >
           {isWriting
             ? "Adding to the draft…"
-            : keptTotal === 0
+            : waiting
+              ? REUSE_COPY.waiting
+              : keptTotal === 0
               ? "Continue with nothing kept"
               : `Add ${keptTotal} to the draft`}
         </Button>

@@ -49,6 +49,7 @@ import {
 } from "./intake";
 import { secretKindLabel } from "../../../supabase/functions/_shared/secrets/kinds.ts";
 import { recordCreatedVia } from "./provenance";
+import type { StoredReuse } from "./reuseCredit";
 import { buildLayerError } from "./types";
 
 /** The private bucket the connector's chunks land in. */
@@ -466,6 +467,7 @@ export async function claimImport(
   proposal: TranscriptProposal,
   selections: IntakeSelections,
   destination: ClaimDestination,
+  reuse: readonly StoredReuse[] = [],
 ): Promise<ClaimResult> {
   const buildId =
     destination.kind === "new"
@@ -506,6 +508,8 @@ export async function claimImport(
     importId,
     client: data[0]?.client ?? null,
     readerId: data[0]?.reader_id ?? null,
+    // MC-13: copied pieces and the builder's own answer about each, only when some came.
+    ...(reuse.length ? { reuse } : {}),
   });
 
   return { buildId, counts };

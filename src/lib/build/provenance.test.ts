@@ -323,3 +323,52 @@ describe("recordCreatedVia", () => {
     expect(warn.mock.calls[0][1]).toEqual({ code: "unknown", buildId: BUILD_ID });
   });
 });
+
+// MC-13 Part 3: copied work and the builder's answer, kept beside the imports.
+describe("nextCreatedVia: reuse (MC-13)", () => {
+  const credit = (piece: string, sha = "a".repeat(64), adaptation: "unchanged" | "changed" = "changed") => ({
+    build_id: "11111111-1111-4111-8111-111111111111",
+    piece_id: piece,
+    canonical_url: "https://openbuilds.ai/b2/iht-desk",
+    creator_handle: "mel",
+    title: "Build the taper",
+    build_title: "Inheritance tax desk calculator",
+    content_sha256: sha,
+    exported_at: "2026-12-19T10:00:00.000Z",
+    adaptation,
+    import_id: "imp-1",
+  });
+
+  it("writes nothing for an import that copied nothing", async () => {
+    const { nextCreatedVia } = await import("./provenance");
+    expect(nextCreatedVia(null, { destination: "new", importId: "imp-1", reuse: [] })).not.toHaveProperty("reuse");
+  });
+
+  it("keeps each credit with its answer on a new build", async () => {
+    const { nextCreatedVia } = await import("./provenance");
+    const next = nextCreatedVia(null, { destination: "new", importId: "imp-1", reuse: [credit("p1")] });
+    expect(next.reuse).toEqual([credit("p1")]);
+    expect(next.imports).toEqual(["imp-1"]);
+  });
+
+  it("appends to what is stored, once per piece and hash, and keeps every other key", async () => {
+    const { nextCreatedVia } = await import("./provenance");
+    const stored = { source: "connector", client: "claude", imports: ["imp-0"], later: 1, reuse: [credit("p1")] };
+    const next = nextCreatedVia(stored, {
+      destination: "existing",
+      importId: "imp-1",
+      reuse: [credit("p1"), credit("p1", "b".repeat(64), "unchanged"), credit("p2")],
+    });
+    expect(next.reuse).toEqual([credit("p1"), credit("p1", "b".repeat(64), "unchanged"), credit("p2")]);
+    expect(next.imports).toEqual(["imp-0", "imp-1"]);
+    expect(next.later).toBe(1);
+    expect(next.source).toBe("connector");
+  });
+
+  it("a retried claim changes nothing", async () => {
+    const { nextCreatedVia } = await import("./provenance");
+    const once = nextCreatedVia(null, { destination: "new", importId: "imp-1", reuse: [credit("p1")] });
+    const twice = nextCreatedVia(once, { destination: "existing", importId: "imp-1", reuse: [credit("p1")] });
+    expect(twice).toEqual(once);
+  });
+});

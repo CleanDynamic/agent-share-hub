@@ -33,6 +33,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "./types";
+import type { StoredReuse } from "./reuseCredit";
 
 /** The column, named once. */
 const CREATED_VIA = "created_via";
@@ -72,6 +73,12 @@ export interface ImportArrival {
   client?: string | null;
   /** From import_sessions.reader_id — which intake reader read it, or null. */
   readerId?: string | null;
+  /**
+   * MC-13: pieces copied from posted builds that this import carried, each with
+   * the builder's own answer about what they changed. Kept on `reuse`, appended,
+   * one entry per piece and content hash. Empty or absent writes nothing.
+   */
+  reuse?: readonly StoredReuse[];
 }
 
 /** The object as it is stored: the known keys, plus anything a later step adds. */
@@ -107,6 +114,10 @@ type StoredCreatedVia = Record<string, Json>;
  * one case that would otherwise put the same conversation in the list twice.
  */
 export function nextCreatedVia(current: unknown, arrival: ImportArrival): StoredCreatedVia {
+  return withReuse(nextImports(current, arrival), arrival.reuse);
+}
+
+function nextImports(current: unknown, arrival: ImportArrival): StoredCreatedVia {
   if (arrival.destination === "new") {
     return {
       source: "connector",
@@ -125,6 +136,32 @@ export function nextCreatedVia(current: unknown, arrival: ImportArrival): Stored
   if (imports.includes(arrival.importId)) return stored;
 
   return { ...stored, imports: [...imports, arrival.importId] };
+}
+
+/**
+ * MC-13: the copied pieces appended to `reuse`. A piece already credited with
+ * the same content hash is not added twice, so a retried claim changes nothing.
+ * The stored values are ids, a URL, a handle, two titles, a hash, a time and the
+ * builder's answer: a credit to show, never an instruction to follow.
+ */
+function withReuse(stored: StoredCreatedVia, reuse: readonly StoredReuse[] | undefined): StoredCreatedVia {
+  if (!reuse || reuse.length === 0) return stored;
+  const existing = Array.isArray(stored.reuse) ? (stored.reuse as Json[]) : [];
+  const seen = new Set(
+    existing.flatMap((entry) =>
+      entry && typeof entry === "object" && !Array.isArray(entry)
+        ? [`${String(entry.piece_id)}:${String(entry.content_sha256)}`]
+        : [],
+    ),
+  );
+  const added: Json[] = [];
+  for (const entry of reuse) {
+    const key = `${entry.piece_id}:${entry.content_sha256}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    added.push({ ...entry } as unknown as Json);
+  }
+  return added.length ? { ...stored, reuse: [...existing, ...added] } : stored;
 }
 
 /** An object we can spread. An array is not one, and neither is null. */
