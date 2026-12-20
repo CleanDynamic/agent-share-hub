@@ -95,6 +95,8 @@ export interface PostViewProps {
   sharedWork?: ReactNode;
   /** CM-09: Notifications sits between the space and Shared work. Absent: not drawn (signed out, or before the migration). */
   side: { space: PostSideSpace | null; shared: readonly PostSideShared[]; notifications?: ReactNode };
+  /** MC-14: "Mostly written with AI. Reviewed and posted by @maya", under the post, when its author labelled it so. */
+  aiLabel?: string;
 }
 
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0, ...extra });
@@ -222,6 +224,11 @@ export function PostView(view: PostViewProps) {
       ) : null}
 
       <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
+      {view.aiLabel ? (
+        <p data-testid="post-ai-label" style={{ ...words(13, t.label), marginTop: 8 }}>
+          {view.aiLabel}
+        </p>
+      ) : null}
 
       {phone ? <PhonePills pills={items} value={tab} onChange={view.onTab} label="Show" /> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: phone ? 0 : 16, paddingBottom: 12 }}>

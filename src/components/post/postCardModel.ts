@@ -122,6 +122,8 @@ export interface PostCardData {
   pinned: boolean;
   /** Shown to moderators only: the post is hidden. */
   hidden: { by: string; reason: string | null } | null;
+  /** MC-14: "Mostly written with AI", the short form of the post page's line, when its author labelled it so. */
+  aiLabel?: string | null;
   /** The build the card's engagement row acts on. */
   engagementBuild: { id: string; slug: string; title: string; rebuild_count: number | null } | null;
 }
@@ -284,6 +286,8 @@ export interface CardContext {
   handleOf?: (userId: string) => string | null;
   /** Replies strips belong to lists. */
   strip?: boolean;
+  /** MC-14: the posts their authors labelled "Mostly written with AI". */
+  labelled?: ReadonlySet<string>;
 }
 
 /** "Maya" from "Maya Chen": the state line names the starter as the reference does. */
@@ -295,6 +299,8 @@ export const STATE_COPY = {
   answered: (by: string) => `Answered · ${by} marked it`,
   /** CM-11: under the step a request for help is about (was "Still open"). */
   requested: "Help requested for this step",
+  /** MC-14: the short form of the post page's "Mostly written with AI. Reviewed and posted by @name". */
+  aiLabel: "Mostly written with AI",
 } as const;
 
 /** A post as the card draws it. */
@@ -323,6 +329,7 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
     tags: post.tags,
     replies: context.strip !== false && post.replyCount > 0 ? { count: post.replyCount, people: digest?.people ?? [], detail: repliesDetail(digest, context.now), to: href } : null,
     pinned: post.pinnedBy !== null,
+    aiLabel: context.labelled?.has(post.id) ? STATE_COPY.aiLabel : null,
     hidden: post.hiddenBy !== null && context.moderator?.(post) ? { by: context.handleOf?.(post.hiddenBy) ? `@${context.handleOf(post.hiddenBy)}` : "a moderator", reason: post.hiddenReason } : null,
     engagementBuild: buildFacts?.slug && buildFacts.status !== "draft" ? { id: buildFacts.id, slug: buildFacts.slug, title: buildFacts.title ?? "", rebuild_count: null } : null,
   };

@@ -38,6 +38,10 @@ export const HUB_COPY = {
   neverLine: "It can never post anything, or read anyone else's drafts.",
   noReadsWeek: "No reads this week.",
   nothingSent: "Nothing sent.",
+  readNotifications: "read your notifications",
+  readThread: "read a thread from your notifications",
+  notifications: "Notifications",
+  thread: "A thread from your notifications",
 } as const;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -274,17 +278,27 @@ function readAbout(read: HubRead, sources: readonly HubSource[], groups: readonl
   return null;
 }
 
+/** A read of the inbox (MC-14), in the hub's words, or null for a read of Sources. */
+function inboxRead(read: HubRead): { verb: string; what: string } | null {
+  if (read.kind === "list_notifications") return { verb: HUB_COPY.readNotifications, what: HUB_COPY.notifications };
+  if (read.kind === "get_notification_context") return { verb: HUB_COPY.readThread, what: HUB_COPY.thread };
+  return null;
+}
+
 /** "Claude read 3 sources" over "14:02 · Inheritance tax calculator". A read of no sources is a list ("Group list"). */
 export function readLines(read: HubRead, tools: readonly HubTool[], sources: readonly HubSource[], groups: readonly HubGroup[]): { title: string; line: string } {
   const n = read.sourceIds.length;
-  const title = n === 0 ? `${readerName(read, tools)} read the group list` : `${readerName(read, tools)} read ${plural(n, "source")}`;
+  const inbox = inboxRead(read);
+  const title = inbox
+    ? `${readerName(read, tools)} ${inbox.verb}`
+    : n === 0 ? `${readerName(read, tools)} read the group list` : `${readerName(read, tools)} read ${plural(n, "source")}`;
   return { title, line: [clock(read.at), readAbout(read, sources, groups)].filter(Boolean).join(" · ") };
 }
 
 /** Manage's read row: "3 sources · Inheritance tax calculator" over "Today 14:02". */
 export function manageReadLines(read: HubRead, sources: readonly HubSource[], groups: readonly HubGroup[], now: number): { title: string; line: string } {
   const n = read.sourceIds.length;
-  const what = n === 0 ? "Group list" : plural(n, "source");
+  const what = inboxRead(read)?.what ?? (n === 0 ? "Group list" : plural(n, "source"));
   return { title: [what, readAbout(read, sources, groups)].filter(Boolean).join(" · "), line: dayAndClock(read.at, now) };
 }
 

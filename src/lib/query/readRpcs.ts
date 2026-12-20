@@ -42,4 +42,9 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "settle_composed_rebuilt",
   "soft_delete_primitive_comment",
   "suggest_source_groups",
+  // MC-14: Post from a prepared post, its edits and discard, and a draft file moved into its build.
+  "post_from_proposal",
+  "revise_post_proposal",
+  "discard_post_proposal",
+  "release_draft_file",
 ]);

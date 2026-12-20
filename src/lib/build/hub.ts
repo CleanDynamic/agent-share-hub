@@ -87,6 +87,8 @@ export interface HubRead {
   tool: string | null;
   sourceIds: string[];
   groupId: string | null;
+  /** Which read (MC-08, MC-14): list_my_work, list_sources, get_source, list_notifications, get_notification_context. */
+  kind: string | null;
   at: string;
 }
 
@@ -240,8 +242,8 @@ export async function readHub(userId: string | null, now: number = Date.now(), d
     optional<{ build_id: string; client_id: string | null; composed_by: string | null; composed_at: string; source_ids: string[] | null }>(
       client.from("composed_drafts").select("build_id, client_id, composed_by, composed_at, source_ids").eq("user_id", userId).order("composed_at", { ascending: false }),
     ),
-    optional<{ client_id: string | null; tool: string | null; source_ids: string[] | null; group_id: string | null; at: string }>(
-      client.from("source_reads").select("client_id, tool, source_ids, group_id, at").eq("user_id", userId).gte("at", since).order("at", { ascending: false }).limit(500),
+    optional<{ client_id: string | null; tool: string | null; kind: string | null; source_ids: string[] | null; group_id: string | null; at: string }>(
+      client.from("source_reads").select("client_id, tool, kind, source_ids, group_id, at").eq("user_id", userId).gte("at", since).order("at", { ascending: false }).limit(500),
     ),
     optional<Record<string, unknown>>(client.from("connector_permissions").select("client_id, sources_write, drafts_write, sources_read, proposals_write").eq("user_id", userId)),
     optional<{ client_id: string; blocked_at: string }>(client.from("blocked_grants").select("client_id, blocked_at").eq("user_id", userId)),
@@ -325,7 +327,7 @@ export async function readHub(userId: string | null, now: number = Date.now(), d
     groups: hubGroups,
     tools,
     readsLive: reads !== null,
-    reads: (reads ?? []).map((r) => ({ clientId: r.client_id, tool: r.tool, sourceIds: r.source_ids ?? [], groupId: r.group_id, at: r.at })),
+    reads: (reads ?? []).map((r) => ({ clientId: r.client_id, tool: r.tool, sourceIds: r.source_ids ?? [], groupId: r.group_id, kind: r.kind ?? null, at: r.at })),
     permissionsLive: permissions !== null,
     composed: (composed ?? []).map((c) => ({ buildId: c.build_id, clientId: c.client_id, composedBy: c.composed_by, composedAt: c.composed_at })),
   };

@@ -61,6 +61,7 @@ import {
   VOCABULARY_MAX_CHARS,
   HUB_RESULT_MAX_CHARS,
   PUBLIC_RESULT_MAX_CHARS,
+  PREPARATION_RESULT_MAX_CHARS,
 } from "./constants.ts";
 import { EXTRACT_PROMPT_DESCRIPTION, EXTRACT_PROMPT_NAME, EXTRACT_PROMPT_TEXT } from "./extract.ts";
 import { FORMAT_PROMPTS, FORMAT_PUBLIC_URL, FORMAT_RESOURCE_BASE, FORMAT_RESOURCES, FORMAT_RESULT_MAX_CHARS } from "./format.ts";
@@ -109,6 +110,10 @@ const TOOLS = [
   "openbuilds_get_piece",
   "openbuilds_get_setup",
   "openbuilds_export_reuse",
+  "openbuilds_prepare_help_post",
+  "openbuilds_prepare_reply",
+  "openbuilds_list_notifications",
+  "openbuilds_get_notification_context",
 ];
 
 const CALLER = { id: "3f6c1e02-9b1a-4f7d-8d02-1c2f5a9e77b4", email: "mel@example.com" };
@@ -556,7 +561,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the twenty-two tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the twenty-six tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -579,6 +584,8 @@ Deno.test("every tool carries the four annotations from the contract's table", a
     "openbuilds_get_piece",
     "openbuilds_get_setup",
     "openbuilds_export_reuse",
+    "openbuilds_list_notifications",
+    "openbuilds_get_notification_context",
   ];
 
   for (const tool of tools) {
@@ -628,8 +635,12 @@ Deno.test("get_import_status, get_build_format, MC-08's three reads and MC-13's 
   for (const name of publicReads) {
     assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS }, name);
   }
+  const inbox = ["openbuilds_list_notifications", "openbuilds_get_notification_context"];
+  for (const name of inbox) {
+    assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": PREPARATION_RESULT_MAX_CHARS }, name);
+  }
   for (const tool of tools) {
-    if (tool.name !== "openbuilds_get_import_status" && tool.name !== "openbuilds_get_build_format" && !hubReads.includes(tool.name as string) && !publicReads.includes(tool.name as string)) {
+    if (tool.name !== "openbuilds_get_import_status" && tool.name !== "openbuilds_get_build_format" && !hubReads.includes(tool.name as string) && !publicReads.includes(tool.name as string) && !inbox.includes(tool.name as string)) {
       assertEquals(tool._meta, undefined);
     }
   }
@@ -4013,6 +4024,10 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_get_piece: "Reads one piece of a posted build on OpenBuilds.ai exactly",
     openbuilds_get_setup: "Reads a session's setup on a posted build",
     openbuilds_export_reuse: "Returns a copy of selected pieces of posted builds",
+    openbuilds_prepare_help_post: "Prepares a help post for the builder to review and post",
+    openbuilds_prepare_reply: "Prepares a reply for the builder to review and post",
+    openbuilds_list_notifications: "Lists the builder's OpenBuilds.ai notifications",
+    openbuilds_get_notification_context: "Returns what one of the builder's OpenBuilds.ai notifications is about",
   };
   for (const tool of await listTools()) {
     const description = tool.description as string;

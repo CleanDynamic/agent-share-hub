@@ -10,6 +10,7 @@ import { useState, type CSSProperties } from "react";
 
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
+import { PreparedGroup } from "./PreparedGroup";
 import { allFailed, shownState } from "@/components/pagestate/pageStateModel";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
 import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
@@ -184,6 +185,7 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
   return (
     <div data-testid="drafts-view" data-phone="" style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, fontVariantNumeric: "tabular-nums", paddingBottom: 24 }}>
       <h1 className="sr-only">{fact ?? "Drafts"}</h1>
+      <PreparedGroup items={props.prepared} />
       <section aria-label="Drafts">
         {pageFailed ? (
           <PageFailed reads={[draftsRead, sessionsRead]} region="Drafts" logs={["[Drafts] drafts read failed", "[Drafts] sessions read failed"]} style={{ padding: PHONE_MARGIN }} />

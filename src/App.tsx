@@ -72,6 +72,8 @@ const ApiDocs = lazy(() => import("./pages/ApiDocs"));
 // UI-P46 — /drafts is the new page (builds and sessions); the old one, which reads
 // content_items and content_blocks, is routed at /drafts/posts unchanged.
 const DraftsPage = lazy(ROUTE_TABLE.drafts.load as () => Promise<{ default: React.ComponentType }>);
+// MC-14: a help post or reply a connected tool prepared, reviewed and posted by its builder.
+const PreparedPostPage = lazy(() => import("./pages/site/drafts/PreparedPostPage"));
 // UX-15: Settings, its own chunk.
 const SettingsPage = lazy(ROUTE_TABLE.settings.load as () => Promise<{ default: React.ComponentType }>);
 const PostPreviewPage = lazy(() => import("./pages/PostPreview"));
@@ -382,6 +384,7 @@ const App = () => (
                 <Route path="/library/:handle" element={<LibraryPage />} />
                 
                 <Route path="/drafts" element={<ProtectedRoute><DraftsPage /></ProtectedRoute>} />
+                <Route path="/drafts/prepared/:id" element={<ProtectedRoute><RouteBoundary><PreparedPostPage /></RouteBoundary></ProtectedRoute>} />
                 {/* UI-P46 — the content path stays live (RULES §3). PublishMetadata,
                     PostPreview and MyUploads send people to /drafts for content_items
                     drafts, which the new page does not show; this is deliberate. */}

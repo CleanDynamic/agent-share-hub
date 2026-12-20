@@ -9,7 +9,7 @@ import type { WallBuildFacts } from "@/lib/openbuilds/postPage";
 import { sharedWorkOf } from "./sharedWork";
 import { NOW, attachment, entry, postNodes, work } from "./postModel.fixtures";
 
-import { postSearch, readPostAddress, repliesByStep, stepsOf, threadItems, threadOrder, type ThreadContext } from "./postModel";
+import { aiLabelLine, postSearch, readPostAddress, repliesByStep, stepsOf, threadItems, threadOrder, type ThreadContext } from "./postModel";
 
 const labels = new Map(stepsOf(postNodes).map((step) => [step.id, step.label]));
 const context: ThreadContext = { work, signed: new Map(), liked: new Set(["b"]), now: NOW, stepLabels: labels, handleOf: (id) => (id === "maya-id" ? "maya" : null), canPin: false, canHide: false };
@@ -46,6 +46,16 @@ describe("the Thread's order", () => {
     const thread = entry("p1", 100, { parentId: null, replies: [entry("b", 40, { pinnedBy: "maya-id", pinnedAt: "2026-11-04T11:30:00Z", aboutNodeId: "n4", likeCount: 2 })] });
     const [item] = threadItems(thread, context, null);
     expect(item).toMatchObject({ pinnedBy: "@maya", liked: true, likes: 2, about: "Step 4 · Prompt", age: "40m" });
+  });
+
+  it("MC-14: carries the label beside a reply its author labelled, and only that one", () => {
+    const thread = entry("p1", 100, { parentId: null, replies: [entry("b", 40), entry("c", 30)] });
+    const items = threadItems(thread, { ...context, labelled: new Set(["b"]) }, null);
+    const b = items.find((item) => item.id === "b")!;
+    expect(b.aiLabel).toBe(aiLabelLine(thread.replies[0].author?.handle ?? null));
+    expect(b.aiLabel).toMatch(/^Mostly written with AI\. Reviewed and posted by /);
+    expect(items.find((item) => item.id === "c")!.aiLabel).toBeUndefined();
+    expect(threadItems(thread, context, null).every((item) => item.aiLabel === undefined)).toBe(true);
   });
 });
 

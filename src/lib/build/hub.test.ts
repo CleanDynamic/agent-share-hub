@@ -122,14 +122,14 @@ describe("readHub (MC-07)", () => {
   it("reads MC-08's log and MC-09's switches when they are there", async () => {
     const { client, calls } = fake({
       import_sources: SOURCES,
-      source_reads: [{ client_id: "cc", tool: "Claude Code", source_ids: ["s1"], group_id: null, at: "2026-12-18T11:40:00Z" }],
+      source_reads: [{ client_id: "cc", tool: "Claude Code", kind: "get_source", source_ids: ["s1"], group_id: null, at: "2026-12-18T11:40:00Z" }],
       connector_permissions: [{ client_id: "cc", sources_write: true, drafts_write: false, sources_read: true, proposals_write: false }],
     });
     const apps = async () => [{ clientId: "cc", name: "Claude Code", uri: null, scopes: [], grantedAt: "2026-11-26T09:00:00Z" }];
     const hub = await readHub(A, NOW, deps(client, apps));
     if (!hub.live) throw new Error("expected the hub");
     expect(hub.readsLive).toBe(true);
-    expect(hub.reads).toEqual([{ clientId: "cc", tool: "Claude Code", sourceIds: ["s1"], groupId: null, at: "2026-12-18T11:40:00Z" }]);
+    expect(hub.reads).toEqual([{ clientId: "cc", tool: "Claude Code", sourceIds: ["s1"], groupId: null, kind: "get_source", at: "2026-12-18T11:40:00Z" }]);
     expect(calls).toContainEqual({ table: "source_reads", op: "gte", args: ["at", "2026-12-11T15:00:00.000Z"] });
     expect(hub.permissionsLive).toBe(true);
     expect(hub.tools[0].permissions).toEqual({ sources_write: true, drafts_write: false, sources_read: true, proposals_write: false });

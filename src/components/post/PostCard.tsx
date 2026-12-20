@@ -397,6 +397,13 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
           </p>
         ) : null}
 
+        {/* MC-14: wherever the post's text appears, the short label, at 13 in `--label`. */}
+        {card.aiLabel ? (
+          <div data-testid="post-card-ai-label" style={{ ...plain, fontSize: 13, lineHeight: "20px", color: label, marginTop: 4 }}>
+            {card.aiLabel}
+          </div>
+        ) : null}
+
         {card.attachments.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
             {card.attachments.map((attachment, index) => {

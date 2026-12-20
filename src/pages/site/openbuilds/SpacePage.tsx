@@ -148,7 +148,7 @@ export default function SpacePage() {
   const pages = feed.data?.pages ?? [];
   const posts = pages.flatMap((page) => page.posts.map((post) => ({ post, extras: page.extras })));
   const view = space?.defaultView === "wall" ? ("shared" as const) : ("thread" as const);
-  const contextFor = (extras: CardsPage["extras"]) => ({ work: extras.work, signed: extras.signed, digests: extras.digests, now, hrefOf: (target: { id: string }) => topicHref(target.id, { view }), moderator: () => moderator, handleOf: (id: string) => handles.get(id) ?? null });
+  const contextFor = (extras: CardsPage["extras"]) => ({ work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, now, hrefOf: (target: { id: string }) => topicHref(target.id, { view }), moderator: () => moderator, handleOf: (id: string) => handles.get(id) ?? null });
   const buildIds = posts.flatMap(({ post, extras }) => {
     const id = toCardData(post, contextFor(extras)).engagementBuild?.id;
     return id ? [id] : [];

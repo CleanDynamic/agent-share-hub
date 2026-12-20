@@ -394,3 +394,38 @@ export const EXPORT_MAX_CHARS = 32_000;
 
 /** The bound on a public reading reply: the content twice (markdown and structured), escaped, and its facts. */
 export const PUBLIC_RESULT_MAX_CHARS = 100_000;
+
+// -----------------------------------------------------------------------------
+// MC-14 — preparing help posts and replies, and the inbox
+// -----------------------------------------------------------------------------
+
+/** Where the builder reviews and posts a prepared post: `${PREPARED_URL}/<id>`. Opening it posts nothing. */
+export const PREPARED_URL = `${SITE_URL}/drafts/prepared`;
+
+/** A help post's title, as the site's own post window takes it (HEADING_MAX in src/components/post/postCardModel.ts). */
+export const PROPOSAL_TITLE_MAX_CHARS = 140;
+
+/** The public text of a prepared post (research 03, 11.2). public.post_proposals checks the same number. */
+export const MAX_PROPOSAL_BODY_CHARS = 12_000;
+
+/** Work and files one prepared post attaches. public.post_proposals checks the same numbers. */
+export const MAX_PROPOSAL_PIECES = 10;
+export const MAX_PROPOSAL_ATTACHMENTS = 5;
+
+/** New prepared posts a day and open at once, per builder (research 03, 11.2). prepare_post_proposal counts them. */
+export const MAX_PROPOSALS_PER_DAY = 10;
+export const MAX_OPEN_PROPOSALS = 5;
+
+/** How long a prepared post waits for review. post_proposals.expires_at says the same. */
+export const PROPOSAL_TTL_DAYS = 7;
+
+/** Notifications openbuilds_list_notifications returns a page by default, and at most. */
+export const NOTIFICATIONS_DEFAULT_LIMIT = 20;
+export const NOTIFICATIONS_MAX_LIMIT = 50;
+
+/** Characters of a notification's context returned by default, and at most. */
+export const NOTIFICATION_CONTEXT_DEFAULT_CHARS = 4_000;
+export const NOTIFICATION_CONTEXT_MAX_CHARS = 12_000;
+
+/** The bound on a preparation or inbox reply. */
+export const PREPARATION_RESULT_MAX_CHARS = 60_000;

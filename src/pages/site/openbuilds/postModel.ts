@@ -172,6 +172,8 @@ export interface ReplyItem {
   canReport: boolean;
   /** CM-02: the author's own reply, sent and not yet through the check. Nobody else has it. */
   checking?: boolean;
+  /** MC-14: "Mostly written with AI. Reviewed and posted by @kit", when its author labelled it so. */
+  aiLabel?: string;
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
@@ -192,7 +194,12 @@ export interface ThreadContext {
   canHide: boolean;
   /** UX-09 P8: the reader (null signed out), so a reply's author is not offered Report. Absent: Report is not offered. */
   viewerId?: string | null;
+  /** MC-14: the posts labelled "Mostly written with AI". */
+  labelled?: ReadonlySet<string>;
 }
+
+/** MC-14: the line beside a post its author labelled when they posted it from a prepared post. */
+export const aiLabelLine = (handle: string | null): string => `Mostly written with AI. Reviewed and posted by ${handle ? `@${handle}` : "its author"}`;
 
 const buildLinks = (attachment: PostAttachment, work: CardWork): ReplyItem["build"] => {
   const facts = attachment.buildId ? work.builds.get(attachment.buildId) : undefined;
@@ -238,6 +245,7 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
     canHide: context.canHide,
     canReport: context.viewerId !== undefined && reply.authorId !== context.viewerId,
     ...(isChecking(reply) ? { checking: true } : null),
+    ...(context.labelled?.has(reply.id) ? { aiLabel: aiLabelLine(reply.author?.handle ?? null) } : null),
   };
 }
 

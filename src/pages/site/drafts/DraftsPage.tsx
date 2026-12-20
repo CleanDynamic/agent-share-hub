@@ -38,6 +38,7 @@ import { librarySessionsKey, useLibrarySessions } from "@/hooks/useLibrarySessio
 import { listDraftFirstPrompts, listDraftTopics, listDraftsWithSessions, listEmptyDraftIds, removeEmptyDrafts, type DraftListItem } from "@/lib/build/drafts";
 import { attachSession } from "@/lib/build/sessions";
 import { deleteSource, listSources, type SourceSummary } from "@/lib/build/sources";
+import { listPreparedPosts } from "@/lib/openbuilds/proposals";
 import { disconnectTool, dismissGroup, readHub, setPermission, type HubData, type HubGroup, type HubTool, type Scope } from "@/lib/build/hub";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { shownState } from "@/components/pagestate/pageStateModel";
@@ -96,6 +97,13 @@ export function DraftsPage() {
   const hubQuery = useQuery({
     queryKey: ["build", "readHub", userId],
     queryFn: () => readHub(userId),
+    enabled: userId !== null,
+    staleTime: STALE_MS,
+  });
+  /* MC-14: the posts a connected tool prepared, waiting for review. Until the migration is applied there are none. */
+  const preparedQuery = useQuery({
+    queryKey: ["openbuilds", "listPreparedPosts", userId],
+    queryFn: () => listPreparedPosts(),
     enabled: userId !== null,
     staleTime: STALE_MS,
   });
@@ -306,6 +314,7 @@ export function DraftsPage() {
           onDismissGroup={(group) => void notOneBuild(group)}
           onSwitch={(tool, key, on) => void switchTool(tool, key, on)}
           onDisconnect={(tool) => void disconnect(tool)}
+          prepared={preparedQuery.data}
           emptyDrafts={emptyQuery.data && emptyQuery.data.length > 0 ? { count: emptyQuery.data.length, onRemove: () => void removeEmpty() } : undefined}
         />
       </PageArrival>

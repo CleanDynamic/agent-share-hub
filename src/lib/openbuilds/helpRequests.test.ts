@@ -103,4 +103,13 @@ describe("CM-04 · a card's state", () => {
     expect(toCardData(post("p2", { author: maya }), context as never).state).toEqual({ answered: false, by: "Maya" });
     expect(toCardData(post("p3", { kind: "discuss", author: maya }), context as never).state).toBeNull();
   });
+
+  it("MC-14: a card carries the short label only for a post its author labelled", async () => {
+    const { toCardData, STATE_COPY } = await import("@/components/post/postCardModel");
+    const context = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), digests: new Map(), now: Date.parse("2026-12-16T12:00:00Z"), hrefOf: () => "/x", labelled: new Set(["p1"]) };
+    expect(STATE_COPY.aiLabel).toBe("Mostly written with AI");
+    expect(toCardData(post("p1"), context as never).aiLabel).toBe("Mostly written with AI");
+    expect(toCardData(post("p2"), context as never).aiLabel).toBeNull();
+    expect(toCardData(post("p1"), { ...context, labelled: undefined } as never).aiLabel).toBeNull();
+  });
 });

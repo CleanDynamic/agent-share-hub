@@ -102,7 +102,7 @@ export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefine
   const root = read?.posts.get(entry.postId) ?? postOfRow(entry);
   // The feed row's reply count is exact and newer than nothing: it wins over the post read's.
   const topic: Post = { ...root, replyCount: entry.kind === "post" ? entry.replyCount : entry.root.replyCount };
-  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), now, hrefOf: (post) => topicHref(post.id) });
+  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, now, hrefOf: (post) => topicHref(post.id) });
 
   if (entry.kind === "post") {
     return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount };

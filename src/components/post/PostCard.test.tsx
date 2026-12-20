@@ -82,6 +82,16 @@ describe("PostCard", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Can anyone make the scorer faster?");
   });
 
+  it("MC-14: a labelled post's card says Mostly written with AI, at 13, under its text; an unlabelled one says nothing", () => {
+    draw({ aiLabel: "Mostly written with AI" });
+    const line = screen.getByTestId("post-card-ai-label");
+    expect(line).toHaveTextContent("Mostly written with AI");
+    expect(line.style.fontSize).toBe("13px");
+    cleanup();
+    draw({});
+    expect(screen.queryByTestId("post-card-ai-label")).toBeNull();
+  });
+
   it("CM-02: the author's own post, sent and not yet through the check, says Checking; a written post does not", () => {
     draw({ id: "pending-1790000000000" });
     expect(screen.getByTestId("post-checking")).toHaveTextContent("Checking");

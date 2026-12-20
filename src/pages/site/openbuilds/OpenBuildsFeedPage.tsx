@@ -91,7 +91,7 @@ export default function OpenBuildsFeedPage() {
   });
   const engagement = useEngagement(buildIds);
   const items = posts.map(({ post, extras }) => {
-    const card = toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, now, hrefOf: (target) => topicHref(target.id) });
+    const card = toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, now, hrefOf: (target) => topicHref(target.id) });
     return { card, engagement: card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined };
   });
 
