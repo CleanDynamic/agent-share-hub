@@ -71,6 +71,7 @@ import { markPostRead, readPostFollow, setPostFollow, type FollowLevel, type Pos
 import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
 import { PostNotifications } from "./PostNotifications";
 import {
+  aiLabelLine,
   allReplies,
   postBuildOf,
   postExtrasKey,
@@ -351,6 +352,7 @@ export default function PostPage() {
     canPin: viewerId !== null && (moderator || thread?.authorId === viewerId),
     canHide: viewerId !== null && moderator,
     viewerId,
+    labelled: data.labelled,
   };
   /* SW-03a P5: a step's count is the sum over its group, from the counts already made; a tile's is its own. */
   const byStep = repliesByGroup(shown ? repliesByStep(shown) : new Map<string, number>(), buildNodes);
@@ -589,6 +591,7 @@ export default function PostPage() {
               }
               crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }, ...(crowd ? [{ label: crowd.space.name, to: `/openbuilds/spaces/${crowd.space.slug}` }] : [])]}
               card={card}
+              aiLabel={data.labelled?.has(shown.id) ? aiLabelLine(shown.author?.handle ?? null) : undefined}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
               renderTile={renderTile}
               onReport={shown.authorId === viewerId ? undefined : () => report(shown.id, shown.parentId ? "reply" : "topic")}

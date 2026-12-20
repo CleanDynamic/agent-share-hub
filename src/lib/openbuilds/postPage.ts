@@ -48,6 +48,8 @@ export interface PostPageExtras {
   /** The posts the reader liked. Empty signed out. */
   liked: Set<string>;
   crowd: SpaceCrowd | null;
+  /** MC-14: the posts their authors labelled "Mostly written with AI" when they posted them. Absent or empty before the migration. */
+  labelled?: ReadonlySet<string>;
 }
 
 const FACT_COLUMNS = "id, slug, title, status, creator_id, parent_build_id, source_handle_at_fork";
@@ -74,12 +76,13 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   const media = posts.flatMap((post) => post.attachments.flatMap((attachment) => (attachment.kind === "media" && attachment.mediaPath ? [{ path: attachment.mediaPath, mediaKind: attachment.mediaKind ?? ("file" as const) }] : [])));
   const space = thread.spaces[0] ?? null;
 
-  const [work, signed, facts, liked, crowd] = await Promise.all([
+  const [work, signed, facts, liked, crowd, labelled] = await Promise.all([
     readCardWork(posts),
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
     builds.length ? db.from("builds").select(FACT_COLUMNS).in("id", builds).limit(builds.length) : Promise.resolve({ data: [], error: null }),
     viewerId ? listMyLikes(posts.map((post) => post.id)) : Promise.resolve(new Set<string>()),
     space ? readSpaceCrowd(space.id, viewerId) : Promise.resolve(null),
+    readDisclosures(posts.map((post) => post.id)),
   ]);
   if (facts.error) throw postLayerError("readPostExtras", facts);
 
@@ -87,7 +90,27 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   for (const row of (facts.data ?? []) as { id: string; slug: string | null; title: string | null; status: string; creator_id: string; parent_build_id: string | null; source_handle_at_fork: string | null }[]) {
     factMap.set(row.id, { id: row.id, slug: row.slug, title: row.title, status: row.status, creatorId: row.creator_id, parentBuildId: row.parent_build_id, sourceHandle: row.source_handle_at_fork });
   }
-  return { work, signed, facts: factMap, liked, crowd };
+  return { work, signed, facts: factMap, liked, crowd, labelled };
+}
+
+/**
+ * MC-14: which of these posts carry the label "Mostly written with AI" (public.post_disclosures, readable wherever the post is).
+ * The label is beside the post, never in the way of it: before the migration, or on a failed read, there are none.
+ */
+export async function readDisclosures(ids: readonly string[]): Promise<Set<string>> {
+  const wanted = unique([...ids]);
+  if (!wanted.length) return new Set();
+  try {
+    const response = await db.from("post_disclosures" as never).select("post_id").in("post_id", wanted).limit(wanted.length);
+    if (response.error) {
+      // eslint-disable-next-line no-console -- a deliberate, structured log: a code only
+      if (!["PGRST205", "42P01"].includes(String((response.error as { code?: unknown }).code))) console.error("[Post] post_disclosures read failed", { code: (response.error as { code?: unknown }).code ?? null });
+      return new Set();
+    }
+    return new Set(((response.data ?? []) as unknown as { post_id: string }[]).map((row) => row.post_id));
+  } catch {
+    return new Set();
+  }
 }
 
 

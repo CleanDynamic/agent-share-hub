@@ -194,7 +194,14 @@ export interface ReplyInput {
  * CM-02: the one place a post or reply is written, so the one place it is checked. The check runs on exactly what `create_post` will
  * be given (a draft piece's copy included), and a post it stops is never created: it is in no feed, for anyone, until it has passed.
  */
-async function write(operation: string, payload: Record<string, unknown>, attachments: AttachmentInput[] | undefined, fileNames: Record<string, string> = {}): Promise<string> {
+async function write(
+  operation: string,
+  payload: Record<string, unknown>,
+  attachments: AttachmentInput[] | undefined,
+  fileNames: Record<string, string> = {},
+  /** MC-14: a prepared post is sent through post_from_proposal, after the same check. */
+  send: (body: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown; status?: number | null }> = (body) => db.rpc("create_post", { p: body }),
+): Promise<string> {
   const userId = await currentUserId();
   if (!userId) throw signedOut(operation);
   const body = { ...payload, attachments: await Promise.all((attachments ?? []).map(attachmentPayload)) };
@@ -202,9 +209,10 @@ async function write(operation: string, payload: Record<string, unknown>, attach
   const words = [payload.title, payload.body].filter((one): one is string => typeof one === "string").join("\n");
   const tags = Array.isArray(payload.tags) ? (payload.tags as unknown[]).filter((tag): tag is string => typeof tag === "string") : [];
   const text = [words, ...tags].join("\n");
-  await checkBeforeSending(operation, operation === "createReply" ? "reply" : "post", text, body.attachments, fileNames);
-  const response = await db.rpc("create_post", { p: body });
-  if (response.error) throw postLayerError(operation, response, operation === "createReply" ? "You can't reply there." : "You can't start a post there.");
+  const asReply = operation === "createReply" || payload.parent_id != null;
+  await checkBeforeSending(operation, asReply ? "reply" : "post", text, body.attachments, fileNames);
+  const response = await send(body);
+  if (response.error) throw postLayerError(operation, response, asReply ? "You can't reply there." : "You can't start a post there.");
   return response.data as string;
 }
 
@@ -244,6 +252,49 @@ export function createReply(input: ReplyInput): Promise<string> {
     },
     input.attachments,
     input.fileNames,
+  );
+}
+
+/** MC-14: a post or reply the builder prepared with a connected tool, exactly as the revision they reviewed holds it. */
+export interface ProposalPostInput {
+  proposalId: string;
+  revision: number;
+  /** "mostly_ai" when the builder kept the label; null when they took it off. */
+  label: "mostly_ai" | null;
+  kind: "help_post" | "reply";
+  spaceId: string | null;
+  /** The post the reply answers: the post named, or the thread itself. */
+  parentId: string | null;
+  title: string | null;
+  body: string;
+  /** The work first, in the proposal's order, then one media attachment per file. */
+  attachments: AttachmentInput[];
+  fileNames?: Record<string, string>;
+}
+
+/**
+ * MC-14: Post a prepared post or reply. The database binds it to the builder, the proposal, this revision, its target, its
+ * work and files and the label, and makes it once: a second call answers the same post. Nothing else is sent with it.
+ */
+export function postFromProposal(input: ProposalPostInput): Promise<string> {
+  const live = kindTitleLive() === true;
+  const payload: Record<string, unknown> =
+    input.kind === "help_post"
+      ? (() => {
+          const stored = storedWords(input.title ?? "", input.body, live);
+          return {
+            body: stored.body,
+            ...(live && stored.title !== null ? { title: stored.title, kind: "ask_for_help" } : null),
+            space_ids: input.spaceId ? [input.spaceId] : [],
+            about_build_id: null,
+            about_node_id: null,
+            tags: [],
+            mention_ids: [],
+          };
+        })()
+      : { parent_id: input.parentId, body: input.body, about_build_id: null, about_node_id: null, mention_ids: [] };
+  return write(input.kind === "reply" ? "createReply" : "createPost", payload, input.attachments, input.fileNames, (p) =>
+    db.rpc("post_from_proposal" as never, { _id: input.proposalId, _revision: input.revision, _label: input.label, p } as never),
   );
 }
 

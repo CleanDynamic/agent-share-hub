@@ -84,7 +84,7 @@ COMMENT ON COLUMN public.post_proposals.fields IS 'What the tool sent, by name (
 COMMENT ON COLUMN public.post_proposals.piece_refs IS '[{ build_id, node_id? | session_key? | part_key? }]: the work it attaches, as a post attaches work. A draft''s work is copied at Post, never made readable.';
 COMMENT ON COLUMN public.post_proposals.attachment_ids IS 'The builder''s own draft_files, checked, copied into post media at Post.';
 COMMENT ON COLUMN public.post_proposals.prepared_by IS 'The connected tool''s registered name (connector_tool_name), never a name the request gave.';
-COMMENT ON COLUMN public.post_proposals.content_origin IS 'As the tool declared it: a declaration, not a verified fact. model_drafted and mixed preselect the label on review.';
+COMMENT ON COLUMN public.post_proposals.content_origin IS 'As the tool declared it: a declaration, not a verified fact. model_drafted ticks the label on review; it is offered on every one.';
 COMMENT ON COLUMN public.post_proposals.revision IS 'Every edit is a new revision. Post is bound to one.';
 
 CREATE UNIQUE INDEX IF NOT EXISTS post_proposals_user_key
