@@ -19,6 +19,7 @@
    The views (`shapeListProps`, `shapeMapProps`, `shapeDetailsProps`) are derived the way SandboxPage derives them,
    so `/dev/kit/pages/sandbox?build=shape-<key>` draws them for a screenshot. */
 
+import { labelOf } from "@/lib/build/customEntry";
 import type { Json } from "@/integrations/supabase/types";
 import { sessionsMetaOf, type Making } from "@/lib/build/making";
 import { runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
@@ -574,7 +575,7 @@ function listFacts(tree: readonly NodeTree[], steps: readonly Step[]) {
   const numberOf = new Map(steps.flatMap((step) => [step, ...step.children]).map((step) => [step.id, step.number]));
   for (const entry of tree) {
     if (entry.type === FILE_TYPE) names[entry.id] = strOf(entry.payload, "title") ?? "Untitled file";
-    else if (entry.type === TOOL_TYPE) names[entry.id] = strOf(entry.payload, "service") ?? "Tool";
+    else if (entry.type === TOOL_TYPE) names[entry.id] = labelOf((entry.payload as Record<string, unknown> | null)?.service) ?? "Tool";
     else if (entry.type === RESULT_TYPE) {
       const outputs = usesOf(entry).filter((use) => use.kind === "output");
       for (const use of outputs) intoResult.add(use.node_id);

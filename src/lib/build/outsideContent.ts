@@ -6,6 +6,7 @@
 // `payload.tools` whose service is one. A typed tool the registry does not know is not counted: it cannot be checked.
 // An agent inside a team is checked on its own.
 
+import { labelOf } from "@/lib/build/customEntry";
 import { toolFor } from "@/lib/tools/registry";
 
 import { TOOL_TYPE, type Step } from "./graph";
@@ -16,7 +17,7 @@ type ToolNode = Pick<BuildNode, "id" | "type"> & { payload?: unknown };
 const serviceOf = (node: ToolNode): string | null => {
   const payload = node.payload;
   const service = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>).service : null;
-  return typeof service === "string" && service.trim() ? service.trim() : null;
+  return labelOf(service)?.trim() || null;
 };
 
 /** The names of the outside tools an agent can use, in order and once each: its harness first, then its tools. */

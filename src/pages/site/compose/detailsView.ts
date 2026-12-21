@@ -5,6 +5,7 @@
    a result. Nothing is guessed: a field the build does not hold is left out,
    and a title the maker did not type stays the default. */
 
+import { labelOf } from "@/lib/build/customEntry";
 import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
@@ -113,7 +114,7 @@ export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[]):
     if (node.parent_id !== null || isSetupPayload(node.payload)) continue;
     const payload = payloadOf(node);
     if (node.type === FILE_TYPE) fileRows.push({ id: node.id, name: text(payload.title) || "Untitled file", note: `File · ${notes.get(node.id) ?? "added by you"}` });
-    if (node.type === TOOL_TYPE) toolRows.push({ id: node.id, name: text(payload.service) || "Untitled tool", note: "Tool" });
+    if (node.type === TOOL_TYPE) toolRows.push({ id: node.id, name: text(labelOf(payload.service)) || "Untitled tool", note: "Tool" });
   }
   const byId: Record<string, NamedPiece> = {};
   for (const piece of [...fileRows, ...toolRows]) byId[piece.id] = piece;
@@ -410,7 +411,7 @@ function toolView(node: NodeTree, ctx: ViewContext): ToolView {
   return {
     kind: "tool",
     id: node.id,
-    service: text(payload.service) || "Untitled tool",
+    service: text(labelOf(payload.service)) || "Untitled tool",
     scopes: text(payload.scopes),
     usedBy: usedBy(ctx.steps, { kind: "tool", node_id: node.id }),
     // CA-04 P5: how it was connected, and the tools it was seen calling.

@@ -7,6 +7,7 @@
 // PURE: no I/O. `setExtras` in `graph.ts` writes what `cleanExtras` returns.
 
 import type { Json } from "@/integrations/supabase/types";
+import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 
 import { EVIDENCE_KINDS, EVIDENCE_TEXT_MAX, measurementOf, measurementRefusal, type EvidenceKind, type EvidenceMeasurement } from "./evidenceKinds";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -70,7 +71,10 @@ export const SETTINGS_MODEL_MAX = 80;
 
 /** What a prompt ran with. `payload.settings`; the older `payload.model` is left alone and read as the fallback. */
 export interface PromptSettings {
+  /** The model's name; a custom model (RT-03) is read by its name. */
   model: string;
+  /** RT-03: the model is one the registry doesn't list, stored as a custom entry in `settings.model`. */
+  modelEntry?: CustomEntry;
   effort: Effort;
   instructions: string;
 }
@@ -78,10 +82,11 @@ export interface PromptSettings {
 /** The settings as saved; null when none of the three was given (an effort of "default" is "not given"). */
 export function settingsOf(raw: unknown): PromptSettings | null {
   if (!isRecord(raw)) return null;
-  const model = clean(raw.model, SETTINGS_MODEL_MAX);
+  const entry = customEntryOf(raw.model);
+  const model = clean(labelOf(raw.model), SETTINGS_MODEL_MAX);
   const instructions = clean(raw.instructions, SETTINGS_INSTRUCTIONS_MAX);
   const effort = EFFORTS.includes(raw.effort as Effort) ? (raw.effort as Effort) : "default";
-  return model || instructions || effort !== "default" ? { model, effort, instructions } : null;
+  return model || instructions || effort !== "default" ? { model, effort, instructions, ...(entry ? { modelEntry: entry } : null) } : null;
 }
 
 export const VARIABLE_DESCRIPTION_MAX = 140;
@@ -467,7 +472,8 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
       const raw = isRecord(value) ? value : {};
       if (clean(raw.instructions).length > SETTINGS_INSTRUCTIONS_MAX) throw new ShownError(`Custom instructions: ${SETTINGS_INSTRUCTIONS_MAX} characters max`);
       const settings = settingsOf(raw);
-      return settings ? { model: settings.model, effort: settings.effort, instructions: settings.instructions } : null;
+      // RT-03: a custom model is kept whole where its name would go.
+      return settings ? { model: settings.modelEntry ? (settings.modelEntry as unknown as Json) : settings.model, effort: settings.effort, instructions: settings.instructions } : null;
     },
     variables: (value) => cleanVariablesValue(value),
     /* SV-30 P3: how it was sent (the maker's own is not stored) and what it asks for. */
