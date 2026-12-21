@@ -9,8 +9,8 @@
 // `import_sources` row (MC-05) in a `source_groups` group (MC-07); the connected tools are the auth server's grants
 // (`/auth/v1/user/oauth/grants`); `suggest_source_groups` answers a count, as MC-07's function does. The reads and the switches
 // are served in the shapes MC-08 and MC-09 name (`source_reads`, `connector_permissions`), so the hub's frames show what the
-// pictures show; the page reads each only when it answers. `composed_drafts` (MC-06) is not served here: the composer's frame
-// is MC-06's. `import_sessions.client` admits six values (`claude`, `claude-code`, `chatgpt`, `cursor`, `web`,
+// pictures show; the page reads each only when it answers. Since MC-15 the iht draft's `composed_drafts` row (MC-06) and the
+// build page's `composed_line` answer (MC-15) are served too, so frames 05 and 06 show what the pictures show. `import_sessions.client` admits six values (`claude`, `claude-code`, `chatgpt`, `cursor`, `web`,
 // `unknown`), so a source from Codex, n8n or Lovable is stored as `unknown`, as the live table would store it. The fake answers
 // whole rows, so the columns Drafts selects by JSON path (`first_prompt`, `user_turns`, `assistant_turns`) are on the row itself.
 //
@@ -268,15 +268,72 @@ function sessionRow(source: SampleSource) {
   };
 }
 
+/**
+ * The iht draft's rebuilt prompt. The reference rebuilt step 9 of its own sample; the fixture's draft numbers its steps its own
+ * way and holds eight prompts, so the last of them stands in, and the card names it by the composer's own number.
+ */
+function rebuiltNodeId(seed: Record<string, unknown[]>): string | null {
+  const prompts = (seed.build_nodes as { id: string; type: string; parent_id: string | null; position: number | null }[])
+    .filter((n) => n.type === "prompt" && !n.parent_id)
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  return prompts[prompts.length - 1]?.id ?? null;
+}
+
+/**
+ * MC-15: the iht draft's MC-06 record, as `05-proposed-composed-draft.jpg` shows it: composed by Claude today at 14:06 from 5
+ * sources in 3 tools, 48 values (31 quoted, 9 read from files, 7 written by Claude, 1 rebuilt), 2 gaps, step 9 rebuilt, no
+ * secrets. The source ids are the iht group's.
+ */
+function composedRow(seed: Record<string, unknown[]>) {
+  return {
+    build_id: COMPOSED.buildId,
+    user_id: MEMBER.id,
+    client_id: CLIENT_IDS.Claude,
+    composed_by: COMPOSED.composedBy,
+    composed_at: "2026-12-18T14:06:00Z",
+    revision: 1,
+    source_ids: SOURCES.filter((s) => s.group === "iht").map((s) => s.id),
+    tools: ["Claude Code", "Cursor", "ChatGPT"],
+    counts: { values: COMPOSED.values.total, sessions: 6, by_source: { quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1 } },
+    gaps: [
+      { text: "How the chart in session 4 reached the calculator", node_id: null },
+      { text: "Cursor's export left out its tool calls", node_id: null },
+    ],
+    rebuilt: [{ key: "step-9", node_id: rebuiltNodeId(seed), settled: null }],
+    ai_written: [],
+    description_ai: true,
+    secrets: [],
+  };
+}
+
+/** MC-15: what `composed_line` answers for the posted iht build (`06-proposed-build-line.jpg`). */
+export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, tools: 6, rebuilt: 0 };
+
+/** What else a walk adds to the world: a raw send's rows (`claudeCodeSend`). */
+export interface WorldExtras {
+  import_sessions?: unknown[];
+  import_sources?: unknown[];
+}
+
 /** The rows the fake database is seeded with: the iht build as a draft (or published, for `/b2`), and every source as a session. */
-export function connectorSeed(build: "draft" | "published" = "draft"): Record<string, unknown[]> {
+export function connectorSeed(build: "draft" | "published" = "draft", extras: WorldExtras = {}): Record<string, unknown[]> {
   const seed = build === "draft" ? draftSeed("iht") : seedFor("iht");
-  return { ...seed, import_sessions: SOURCES.map(sessionRow), ...hubSeed() };
+  const hub = hubSeed();
+  return {
+    ...seed,
+    // The fake answers rows in the order they are seeded, not by `order`: a send made today goes first, as the hub lists it.
+    import_sessions: [...(extras.import_sessions ?? []), ...SOURCES.map(sessionRow)],
+    ...hub,
+    import_sources: [...(extras.import_sources ?? []), ...hub.import_sources],
+    composed_drafts: [composedRow(seed)],
+  };
 }
 
 /** The fake backend with the sample hub, the iht pictures, and the builder signed in. Call before the first `goto`. */
-export async function installConnectorWorld(page: Page, options: { build?: "draft" | "published" } = {}): Promise<FakeDb> {
-  const db = await installFakeDb(page, connectorSeed(options.build ?? "draft"), { rpcs: { suggest_source_groups: GROUPS.length } });
+export async function installConnectorWorld(page: Page, options: { build?: "draft" | "published"; extras?: WorldExtras } = {}): Promise<FakeDb> {
+  const db = await installFakeDb(page, connectorSeed(options.build ?? "draft", options.extras), {
+    rpcs: { suggest_source_groups: GROUPS.length, composed_line: COMPOSED_LINE },
+  });
   await servePictures(page);
   await signIn(page);
   // Registered last, so it answers before the sign-in's own auth routes.

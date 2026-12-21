@@ -89,7 +89,6 @@ export function buildFixture(viewport: "desktop" | "mobile" = "desktop"): Omit<B
       title: build.title,
       outcome: phone ? PHONE_OUTCOME : page.outcome,
       shape: build.shape,
-      viaConnector: page.created_via === "connector",
       cover: <CoverFallback seed={build.id} sky={build.cover_sky} radius={0} />,
       credit: {
         rebuiltFrom: { title: page.rebuilt_from.title, handle: page.rebuilt_from.maker.replace(/^@/, "") },

@@ -400,7 +400,7 @@ for (const viewport of WIDTHS) {
       await openIntake(page, db);
 
       await expect(panel(page)).toBeVisible();
-      await expect(page.getByTestId("waiting-imports-count")).toHaveText("2 conversations");
+      await expect(page.getByTestId("waiting-imports-count")).toHaveText("2 sources");
       await expect(page.getByTestId("waiting-import")).toHaveCount(2);
 
       const row = rowFor(page, IMPORT);
@@ -543,7 +543,7 @@ for (const viewport of WIDTHS) {
 
       const confirm = row.getByRole("group", { name: "Confirm discard" });
       await expect(confirm).toBeVisible();
-      await expect(confirm).toContainText("Discard this conversation?");
+      await expect(confirm).toContainText("Discard this source?");
 
       // Keeping it drops the question and writes nothing.
       await row.getByRole("button", { name: "Keep it" }).click();
@@ -556,7 +556,7 @@ for (const viewport of WIDTHS) {
 
       await expect(rowFor(page, IMPORT)).toHaveCount(0);
       await expect(page.getByTestId("waiting-import")).toHaveCount(1);
-      await expect(page.getByTestId("waiting-imports-count")).toHaveText("1 conversation");
+      await expect(page.getByTestId("waiting-imports-count")).toHaveText("1 source");
 
       // Expired in the database, not merely hidden; and the chunk folder swept.
       const binned = db.tables.import_sessions.find((r) => r.id === IMPORT);

@@ -70,15 +70,15 @@ const STEP_LABELS = ["Add the connector", "Send a session", "Use it in a build"]
 
 const PHRASES = [
   {
-    say: `put this conversation on ${SITE_NAME}`,
-    line: "Sends the whole conversation to Sessions on your Drafts page.",
+    say: `send this session to ${SITE_NAME} raw`,
+    line: "Sends the session you choose, unchanged, to your Drafts page.",
   },
   {
     say: `what drafts do I have on ${SITE_NAME}?`,
     line: "Lists your drafts, most recently worked on first.",
   },
   {
-    say: "add this conversation to my [title] draft",
+    say: "add this session to my [title] draft",
     line: "Put your draft's name in place of [title]. It arrives marked for that draft; add it from Drafts in one tap.",
   },
   {
@@ -356,8 +356,8 @@ function StepOne({ tool, onTool, phone }: { tool: ConnectorTool; onTool: (tool: 
   return (
     <>
       <p style={{ ...text14, color: t.text2 }}>
-        Add the connector once. After that, any chat where you built something can send itself to Sessions on your
-        Drafts page.
+        Add the connector once. After that, any chat where you built something can send what you choose to your Drafts
+        page.
       </p>
       {phone ? (
         <ScrollRow label="AI tool">
@@ -420,9 +420,10 @@ function StepTwo({ phone }: { phone: boolean }) {
           color: t.text2,
         }}
       >
-        <strong style={{ fontWeight: 600 }}>What gets sent.</strong> The whole conversation, word for word. Anything that
-        looks like an API key or other secret is removed before it is saved. Nothing is posted unless you post it,
-        and the connector cannot change or delete anything you have made.
+        <strong style={{ fontWeight: 600 }}>What gets sent.</strong> Only what you choose: raw, unchanged, or composed
+        into a draft by your AI and linked to what it came from. Anything that looks like an API key or other secret is
+        removed before it is saved. Nothing is posted unless you post it, and the connector cannot change or delete
+        anything you have made.
       </div>
     </>
   );

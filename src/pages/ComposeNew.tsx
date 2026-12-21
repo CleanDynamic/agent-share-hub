@@ -289,7 +289,7 @@ function joinedDraftMessage(title: string, counts: MaterialiseCounts): string {
   const landed = counts.events + counts.nodes;
   if (landed === 0) {
     return counts.alreadyMaterialised
-      ? `“${title}” already held this conversation, so nothing was added.`
+      ? `“${title}” already held this source, so nothing was added.`
       : `Nothing kept. “${title}” is as it was.`;
   }
   const added = [
@@ -781,7 +781,7 @@ export default function ComposeNew() {
           targetsError,
         });
       } catch (cause) {
-        setWaitingError(messageOf(cause, "Couldn't open that conversation. Try again."));
+        setWaitingError(messageOf(cause, "Couldn't open that source. Try again."));
       } finally {
         setOpeningId(null);
       }
@@ -832,7 +832,7 @@ export default function ComposeNew() {
         await discardImport(item.id);
         setWaiting((rows) => (rows ?? []).filter((row) => row.id !== item.id));
       } catch (cause) {
-        setWaitingError(messageOf(cause, "Couldn't discard that conversation. Try again."));
+        setWaitingError(messageOf(cause, "Couldn't discard that source. Try again."));
       } finally {
         setDiscardingId(null);
       }

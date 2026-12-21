@@ -119,10 +119,13 @@ export function sessionMeta(session: SessionSummary, drafts: readonly DraftListI
 /** The sessions shown before "Show all". */
 export const SESSIONS_SHOWN = 8;
 
-/** "2 connections", "1 connection", "No connections". */
+/** "2 connected tools", "1 connected tool", "No connected tools": the hub's words (MC-15). */
 export function connectionsMeta(count: number): string {
-  return count === 0 ? "No connections" : `${count} ${count === 1 ? "connection" : "connections"}`;
+  return count === 0 ? "No connected tools" : `${count} ${count === 1 ? "connected tool" : "connected tools"}`;
 }
+
+/** MC-15: under the connected tools, before the hub: what they send and where it lands. */
+export const CONNECTED_TOOLS_LINE = "Your connected tools send sessions here, raw or composed into a draft.";
 
 /** SV-08: the drafts shown before "Show n more". */
 export const DRAFTS_SHOWN = 12;

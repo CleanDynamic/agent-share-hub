@@ -33,15 +33,19 @@ export const SERVER_VERSION = "0.7.0";
 /**
  * What this connector is, in one line, for a caller deciding whether to use it.
  *
- * It restates the principle — a pipe, not an editor — and the three things the
- * connector cannot do, so a client reading only this knows the shape of the
- * thing before it calls anything. MC-03: what the builder selects, never "a
- * conversation", and never a promise of byte identity: secrets are removed.
+ * It restates the principle (MC-00): raw sends kept unchanged, drafts the
+ * builder's AI composes, reads only of the builder's own work with their
+ * permission and of work anyone can see, and never a publish. So a client
+ * reading only this knows the shape of the thing before it calls anything.
+ * MC-03: what the builder selects, never "a conversation", and never a promise
+ * of byte identity: secrets are removed. MC-15: it no longer says it never
+ * reads a build or edits nothing, which MC-06, MC-08 and MC-13 made untrue.
  */
 export const CONNECTOR_STATEMENT =
-  `This connector carries what the builder selects into ${SITE_NAME}, unchanged apart from ` +
-  "secrets removed, where it waits for the builder to review; it never publishes, never edits " +
-  "or deletes anything they already have, and never reads the content of a build.";
+  `This connector brings ${SITE_NAME} into the builder's AI tools. It carries what the builder selects ` +
+  `into ${SITE_NAME}, unchanged apart from secrets removed; writes drafts the builder's AI composes, for ` +
+  "the builder to review; and reads only the builder's own work, as they allow, and work anyone can see. " +
+  "It never publishes: a person presses Post.";
 
 import { SITE_URL } from "../_shared/site.ts";
 import { SITE_NAME } from "../_shared/site.ts";

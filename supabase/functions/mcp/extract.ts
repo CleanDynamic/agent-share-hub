@@ -39,8 +39,8 @@ export const EXTRACT_PROMPT_TEXT = [
   "",
   `The builder wants to send something they selected to ${SITE_NAME} (a platform for sharing AI builds): ` +
   "a file, an export, a session log, or text they pointed you to. Send it through this connector as it is. " +
-  `The connector is a pipe, not an editor: the builder chooses what to keep later, on ${SITE_NAME}, so you ` +
-  "do not select, sort or summarise anything.",
+  `A raw send is kept unchanged, apart from secrets removed: the builder chooses what to keep later, on ${SITE_NAME}, ` +
+  "so you do not select, sort or summarise anything.",
   "",
   "## What to do",
   "",

@@ -75,6 +75,7 @@ import {
   SESSIONS_SHOWN,
   connectedTools,
   connectionsMeta,
+  CONNECTED_TOOLS_LINE,
   draftForLine,
   draftMeta,
   draftRowTitle,
@@ -507,10 +508,10 @@ function Sources({ sources, now, onDelete }: { sources: SourcesRead; now: number
 
 function Connections({ tools, onConnect }: { tools: ReturnType<typeof connectedTools>; onConnect: () => void }) {
   return (
-    <SideSection label="Connections" head={<SideHead title={connectionsMeta(tools.length)} />}>
+    <SideSection label="Connected tools" head={<SideHead title={connectionsMeta(tools.length)} />}>
       <div style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
         {tools.length > 0 ? <p style={{ margin: 0, fontSize: 15, lineHeight: "20px", color: t.text }}>{`Last import ${tools[0].lastImport}`}</p> : null}
-        <p style={{ margin: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>Sessions arrive through the OpenBuilds connector. Drag one into a draft.</p>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>{`${CONNECTED_TOOLS_LINE} Drag one into a draft.`}</p>
         <Button variant="secondary" size={32} onClick={onConnect}>
           Connect a tool
         </Button>

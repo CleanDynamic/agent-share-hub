@@ -434,3 +434,33 @@ export function holdUnregistered<T extends { nodes: { type: string }[]; summary:
   noteLoss(reading, "piece_kind_not_live", held);
   return { ...envelope, nodes: kept, summary: { ...envelope.summary, node_count: kept.length } };
 }
+
+/**
+ * MC-15. The one line the review shows for what `holdUnregistered` held back,
+ * headed by its count, or null when nothing was. `kept` says whether the send's
+ * source was kept (MC-05's table is live): only then are the held pieces still
+ * there for a later reading, and only then does the line say so. The TR series
+ * replaces the line with the pieces themselves (TR-05 commands, TR-06 plans).
+ */
+export function heldPiecesWarning(
+  before: { nodes: { type: string }[] },
+  after: { nodes: { type: string }[] },
+  kept: boolean,
+): ParseWarning | null {
+  const held = (type: string) =>
+    before.nodes.filter((node) => node.type === type).length - after.nodes.filter((node) => node.type === type).length;
+  const commands = held("command");
+  const plans = held("text");
+  const total = commands + plans;
+  if (total <= 0) return null;
+  const one = total === 1;
+  const what = commands > 0 && plans > 0
+    ? "commands and plans"
+    : commands > 0
+    ? (one ? "command" : "commands")
+    : (one ? "plan" : "plans");
+  const message = kept
+    ? `${total} ${what} ${one ? "isn't" : "aren't"} shown yet. ${one ? "It's" : "They're"} kept with the session's source.`
+    : `${total} ${what} ${one ? "isn't" : "aren't"} included.`;
+  return { code: "piece_kind_not_live", message };
+}

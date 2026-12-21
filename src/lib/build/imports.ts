@@ -1,7 +1,7 @@
 // Waiting imports: what the connector parked, and the creator picking it up.
 //
-// The extractive connector (EX-P00 to EX-P19) is a pipe, not an editor. The
-// mcp edge function assembles a conversation, redacts secrets, routes it
+// A raw send (EX-P00 to EX-P19, MC-02) is kept as it was sent, apart from
+// secrets removed. The mcp edge function assembles what the builder selected, redacts secrets, routes it
 // through the shared intake readers and parks the resulting envelope on
 // import_sessions.proposal. It never creates a build. THIS module is the other
 // half of that bargain: the browser, with the creator's own session, reads the
