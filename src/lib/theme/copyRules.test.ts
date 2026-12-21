@@ -274,7 +274,6 @@ export const ALLOW: Record<string, Record<string, string>> = {
   },
   workflow: {
     "src/pages/site/compose/detailsModel.ts|The command or workflow": "a tool's command or CI workflow file; not a build",
-    "src/pages/site/compose/toolPickerModel.ts|Add its workflow with Add › File": "a tool's workflow file; not a build",
   },
 };
 

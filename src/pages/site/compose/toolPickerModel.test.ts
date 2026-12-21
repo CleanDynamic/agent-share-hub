@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { WORKSPACE_AI_TOOLS, APPS, excludeRuntime, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOLS, TOOL_GROUPS } from "@/lib/tools/registry";
+import { SUGGESTED_TOOLS, TOOLS, excludeRuntime, toolFor } from "@/lib/tools/registry";
 
-import { OTHER_LIST_COPY, TOOL_PICKER_COPY, pickerRows, toolsForStep, type PickerRow } from "./toolPickerModel";
+import { PICKER_JOBS, pickerRows, toolsFor, type PickerRow } from "./toolPickerModel";
 
-/** A manual step: every tool but the retired one fits it, so these rows are the whole list. */
-const base = { query: "", inBuild: [], expanded: false, allowNone: false, step: "manual" as const };
-const PICKABLE = WORKSPACE_AI_TOOLS.filter((tool) => tool.status !== "retired");
+/** A session's harness (job 1). RT-02: every current tool is offered, so these rows are the whole list. */
+const base = { query: "", inBuild: [], expanded: false, allowNone: false, jobs: PICKER_JOBS.session };
+const PICKABLE = excludeRuntime(TOOLS).filter((tool) => tool.status !== "retired");
 const ids = (rows: PickerRow[]) => rows.flatMap((row) => (row.kind === "tool" ? [row.tool.id] : []));
 
 describe("pickerRows", () => {
@@ -16,34 +16,46 @@ describe("pickerRows", () => {
     expect(pickerRows({ ...base, allowNone: true, query: "lov" })[0]).toEqual({ kind: "none" });
   });
 
-  it("puts the build's tools first, then suggestions without repeats, at most six tool rows", () => {
+  it("RT-02: puts the build's tools first, then the tools that do the job, then More, each six at most, without repeats", () => {
     const rows = pickerRows({ ...base, inBuild: ["Lovable", "lovable", "Midjourney", "nothing known"] });
+    const headings = rows.flatMap((row) => (row.kind === "heading" ? [row.label] : []));
+    expect(headings).toEqual(["In this build", "Suggested", "More"]);
     expect(rows[0]).toEqual({ kind: "heading", label: "In this build" });
     expect(ids(rows).slice(0, 2)).toEqual(["lovable", "midjourney"]);
-    expect(ids(rows)).toHaveLength(6);
-    expect(new Set(ids(rows)).size).toBe(6);
+    expect(ids(rows)).toHaveLength(14);
+    expect(new Set(ids(rows)).size).toBe(14);
     expect(rows[rows.length - 1]).toEqual({ kind: "showAll", count: PICKABLE.length });
   });
 
-  it("shows the suggestions alone when the build uses nothing", () => {
+  it("RT-02: leads the tools that do the job with the old suggestions", () => {
     const rows = pickerRows(base);
     expect(rows[0]).toEqual({ kind: "heading", label: "Suggested" });
-    expect(ids(rows)).toEqual([...SUGGESTED_TOOLS]);
+    expect(ids(rows).slice(0, 6)).toEqual([...SUGGESTED_TOOLS]);
   });
 
-  it("caps the build's own tools at six, leaving no suggestions", () => {
-    const rows = pickerRows({ ...base, inBuild: TOOLS.slice(0, 9).map((tool) => tool.id) });
-    expect(ids(rows)).toHaveLength(6);
-    expect(rows.some((row) => row.kind === "heading" && row.label === "Suggested")).toBe(false);
+  it("RT-02: the order puts the tools that do the job first", () => {
+    const order = toolsFor(PICKER_JOBS.addTool).map((tool) => tool.id);
+    expect(order.indexOf("github")).toBeLessThan(order.indexOf("chatgpt"));
+    expect(order.indexOf("higgsfield")).toBeLessThan(order.indexOf("chatgpt"));
+    const session = toolsFor(PICKER_JOBS.session).map((tool) => tool.id);
+    expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("github"));
+    expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("midjourney"));
+    // The Result's application: 8, then 9. Nothing has job 8 yet (RT-09), so the apps lead.
+    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("github");
+    expect(toolsFor(PICKER_JOBS.session, { inBuild: ["Gmail"] })[0].id).toBe("gmail");
   });
 
-  it("expands to every tool under its group heading, in group order", () => {
+  it("RT-02: offers every current tool in every picker", () => {
+    for (const [name, jobs] of Object.entries(PICKER_JOBS)) {
+      expect(toolsFor(jobs).map((tool) => tool.id).sort(), name).toEqual(PICKABLE.map((tool) => tool.id).sort());
+    }
+  });
+
+  it("expands to every tool, the build's, the job's and More", () => {
     const rows = pickerRows({ ...base, expanded: true });
     expect(ids(rows)).toHaveLength(PICKABLE.length);
     expect(ids(rows)).not.toContain("sora");
-    const headings = rows.flatMap((row) => (row.kind === "heading" ? [row.label] : []));
-    // "Other apps" held only Vercel and Gmail, which are apps now, so the AI list has no such heading.
-    expect(headings).toEqual(TOOL_GROUPS.filter((group) => group.key !== "other").map((group) => group.label));
+    expect(rows.flatMap((row) => (row.kind === "heading" ? [row.label] : []))).toEqual(["Suggested", "More"]);
     expect(rows.some((row) => row.kind === "showAll")).toBe(false);
   });
 
@@ -78,133 +90,60 @@ describe("pickerRows", () => {
   });
 });
 
-describe("pickerRows for a step (CA-02)", () => {
-  const prompt = { ...base, step: "prompt" as const };
-  const row = (rows: PickerRow[], id: string) => rows.find((r) => r.kind === "tool" && r.tool.id === id);
+describe("RT-02 · suggest, never refuse", () => {
+  const picks = (jobs: (typeof PICKER_JOBS)[keyof typeof PICKER_JOBS], name: string, id: string) => {
+    const rows = pickerRows({ ...base, jobs, query: name });
+    expect(ids(rows), name).toContain(id);
+    expect(rows.some((row) => row.kind === "use")).toBe(false);
+  };
 
-  it("leaves tools that do not fit a prompt out of Suggested and Show all", () => {
-    const all = ids(pickerRows({ ...prompt, expanded: true }));
-    expect(all).not.toContain("hermes-agent");
-    expect(all).not.toContain("manus");
-    expect(all).not.toContain("gmail");
-    expect(all).not.toContain("sora");
-    expect(all).toContain("claude");
-    expect(all).toEqual(toolsForStep("prompt").map((tool) => tool.id));
-    const rows = pickerRows(prompt);
-    expect(rows[rows.length - 1]).toEqual({ kind: "showAll", count: toolsForStep("prompt").length });
+  it("Higgsfield, Lovable and Claude Code can be picked in Add a tool and as the Result's application", () => {
+    for (const [name, id] of [["Higgsfield", "higgsfield"], ["Lovable", "lovable"], ["Claude Code", "claude-code"]]) {
+      picks(PICKER_JOBS.addTool, name, id);
+      picks(PICKER_JOBS.resultApplication, name, id);
+      picks(PICKER_JOBS.agentTools, name, id);
+    }
   });
 
-  it("leaves the build's own tools out too when they do not fit", () => {
-    expect(ids(pickerRows({ ...prompt, inBuild: ["Hermes Agent", "Claude"] })).slice(0, 1)).toEqual(["claude"]);
+  it("Midjourney and n8n can be picked as a session's harness, and GitHub on a prompt", () => {
+    picks(PICKER_JOBS.session, "Midjourney", "midjourney");
+    picks(PICKER_JOBS.session, "n8n", "n8n");
+    picks(PICKER_JOBS.prompt, "GitHub", "github");
+    picks(PICKER_JOBS.prompt, "Hermes Agent", "hermes-agent");
   });
 
-  it("still shows a named tool that answers prompts by itself, last, unavailable but pickable, with where it goes", () => {
-    const rows = pickerRows({ ...prompt, query: "hermes" });
-    expect(rows[0]).toEqual({ kind: "tool", tool: TOOLS.find((t) => t.id === "hermes-agent"), unavailable: true, pickable: true, line: TOOL_PICKER_COPY.runsItself("Hermes Agent") });
-    expect(TOOL_PICKER_COPY.runsItself("Hermes Agent")).toBe("Hermes Agent answers prompts by itself. Add it as an agent.");
-    const mixed = pickerRows({ ...prompt, query: "ma", expanded: true });
-    const manus = mixed.findIndex((r) => r.kind === "tool" && r.tool.id === "manus");
-    const gamma = mixed.findIndex((r) => r.kind === "tool" && r.tool.id === "gamma");
-    expect(gamma).toBeLessThan(manus);
+  it("no row is a note or drawn as unavailable", () => {
+    for (const jobs of Object.values(PICKER_JOBS)) {
+      for (const query of ["", "github", "supabase", "claude", "hermes", "n8n"]) {
+        for (const row of pickerRows({ ...base, jobs, query, expanded: true })) {
+          expect(["none", "code", "heading", "tool", "showAll", "showMore", "use"]).toContain(row.kind);
+          expect(Object.keys(row).sort()).toEqual(row.kind === "tool" ? ["kind", "tool"] : Object.keys(row).sort());
+        }
+      }
+    }
   });
 
-  it("shows any other tool that does not fit as unavailable, and not pickable", () => {
-    expect(row(pickerRows({ ...base, step: "tool", query: "claude" }), "claude")).toMatchObject({ unavailable: true, pickable: false, line: "Add it with Add › Prompt" });
+  it("typing GitHub finds GitHub and GitHub Copilot, and a typed name that matches picks that tool", () => {
+    const rows = pickerRows({ ...base, jobs: PICKER_JOBS.addTool, query: "github" });
+    expect(ids(rows)).toEqual(["github", "github-copilot"]);
+    expect(rows.some((row) => row.kind === "use")).toBe(false);
+    expect(toolFor("GitHub")?.id).toBe("github");
   });
 
   it("never shows a retired tool, even by name", () => {
     // "cursor ai" contains "sora", so Cursor still matches; Sora itself never shows.
-    expect(ids(pickerRows({ ...prompt, query: "sora" }))).not.toContain("sora");
-    expect(ids(pickerRows({ ...base, query: "Sora" }))).not.toContain("sora");
+    expect(ids(pickerRows({ ...base, query: "sora" }))).not.toContain("sora");
     expect(pickerRows({ ...base, query: "Sora" }).some((r) => r.kind === "use")).toBe(false);
   });
 
-  it("keeps Use \"{query}\" for a tool nobody knows", () => {
-    expect(pickerRows({ ...prompt, query: "My own script" })).toEqual([{ kind: "use", name: "My own script" }]);
-  });
-
-  it("notes the workflow of an automation tool named on a prompt", () => {
-    expect(row(pickerRows({ ...prompt, query: "n8n" }), "n8n")).toMatchObject({ line: "Add its workflow with Add › File" });
-    expect(row(pickerRows({ ...prompt, query: "n8n" }), "n8n")).not.toHaveProperty("unavailable");
-    expect(row(pickerRows({ ...base, query: "n8n" }), "n8n")).not.toHaveProperty("line");
-  });
-
-  it("offers harnesses for an agent, and Hermes Agent as an agent", () => {
-    const all = ids(pickerRows({ ...base, step: "agent", expanded: true }));
-    expect(all).toContain("hermes-agent");
-    expect(all).toContain("claude-code");
-    expect(all).not.toContain("gemini");
-  });
-});
-
-
-describe("CA-12 P13 · two lists", () => {
-  const apps = { query: "", inBuild: [], expanded: false, allowNone: false, step: "tool" as const, list: "app" as const };
-
-  it("splits the registry: GitHub, Stripe and the rest of the 24 are apps; ChatGPT, Claude Code and Cursor are AI tools; a few are both", () => {
-    const appIds = APPS.map((tool) => tool.id);
-    for (const id of ["github", "gitlab", "stripe", "supabase", "postgres", "vercel", "netlify", "cloudflare", "slack", "gmail", "google-drive", "google-sheets", "notion", "linear", "jira", "figma", "airtable", "shopify", "twilio", "resend", "n8n", "zapier", "make", "elevenlabs"]) {
-      expect(appIds, id).toContain(id);
-    }
-    // SV-27 P8: Google Calendar joins the apps.
-    expect(APPS).toHaveLength(26);
-    const aiIds = WORKSPACE_AI_TOOLS.map((tool) => tool.id);
-    for (const id of ["chatgpt", "claude", "claude-code", "cursor", "lovable", "github-copilot", "midjourney", "suno"]) expect(aiIds, id).toContain(id);
-    for (const id of ["github", "stripe", "vercel", "gmail"]) expect(aiIds, id).not.toContain(id);
-    for (const id of ["chatgpt", "claude-code", "cursor", "lovable"]) expect(appIds, id).not.toContain(id);
-    expect(aiIds.filter((id) => appIds.includes(id)).sort()).toEqual(["elevenlabs", "figma", "make", "n8n", "notion", "zapier"]);
-    expect(excludeRuntime(TOOLS)).toHaveLength(new Set([...aiIds, ...appIds]).size);
-  });
-
-  it("offers apps first suggested, and every app under one heading, never an AI tool", () => {
-    const rows = pickerRows(apps);
-    expect(rows[0]).toEqual({ kind: "heading", label: "Suggested" });
-    expect(ids(rows)).toEqual([...SUGGESTED_APPS]);
-    expect(rows[rows.length - 1]).toEqual({ kind: "showAll", count: APPS.length });
-    const all = pickerRows({ ...apps, expanded: true });
-    expect(all[0]).toEqual({ kind: "heading", label: "Apps and services" });
-    expect(ids(all)).toHaveLength(26);
-    expect(ids(all)).not.toContain("chatgpt");
-  });
-
-  it("the AI list offers no app", () => {
-    const all = pickerRows({ ...base, expanded: true });
-    expect(ids(all)).not.toContain("github");
-    expect(ids(all)).not.toContain("vercel");
-    expect(ids(all)).toContain("n8n");
-  });
-
-  it("typing GitHub in the apps list finds GitHub and says plainly that GitHub Copilot is an AI tool", () => {
-    const rows = pickerRows({ ...apps, query: "github" });
-    expect(ids(rows)).toEqual(["github"]);
-    expect(rows.find((row) => row.kind === "note")).toEqual({ kind: "note", text: "GitHub Copilot is an AI tool. Add it to a session or a prompt." });
-    expect(OTHER_LIST_COPY.isAiTool("GitHub Copilot")).toBe("GitHub Copilot is an AI tool. Add it to a session or a prompt.");
-    // GitHub is a known name, so there is no Use row for it.
-    expect(rows.some((row) => row.kind === "use")).toBe(false);
-  });
-
-  it("typing Supabase in the AI list says it is an app", () => {
-    const rows = pickerRows({ ...base, step: "prompt", query: "supabase" });
-    expect(rows.find((row) => row.kind === "note")).toEqual({ kind: "note", text: "Supabase is an app. Add it with Add › Tool." });
-    expect(ids(rows)).toEqual([]);
-  });
-
-  it("says nothing about a tool that is in both lists, and free text still works in either", () => {
-    expect(pickerRows({ ...apps, query: "n8n" }).some((row) => row.kind === "note")).toBe(false);
-    expect(pickerRows({ ...base, step: "prompt", query: "n8n" }).some((row) => row.kind === "note")).toBe(false);
-    expect(pickerRows({ ...apps, query: "Acme CRM" }).slice(-1)[0]).toEqual({ kind: "use", name: "Acme CRM" });
-    expect(pickerRows({ ...base, step: "prompt", query: "My local thing" }).slice(-1)[0]).toEqual({ kind: "use", name: "My local thing" });
-  });
-
-  it("an app does not run itself, and an app can be named on a Tool tile, a manual step and an agent", () => {
-    expect(toolsForStep("tool", "app")).toHaveLength(26);
-    expect(toolsForStep("manual", "app")).toHaveLength(26);
-    expect(toolsForStep("agent", "app")).toHaveLength(26);
+  it("keeps Use \"{query}\" for a tool nobody knows, in any picker", () => {
+    expect(pickerRows({ ...base, jobs: PICKER_JOBS.prompt, query: "My own script" })).toEqual([{ kind: "use", name: "My own script" }]);
+    expect(pickerRows({ ...base, jobs: PICKER_JOBS.addTool, query: "Acme CRM" }).slice(-1)[0]).toEqual({ kind: "use", name: "Acme CRM" });
   });
 });
 
 describe("CA-13 rule 5 · Runtime models and services in the pickers", () => {
-  const ai = { query: "", inBuild: [], expanded: false, allowNone: false, step: "agent" as const };
+  const ai = { query: "", inBuild: [], expanded: false, allowNone: false, jobs: PICKER_JOBS.runsIn };
 
   it("leaves runtime models out of every ordinary picker, by id or by typing", () => {
     expect(ids(pickerRows({ ...ai, expanded: true }))).not.toContain("typesafe-jev");

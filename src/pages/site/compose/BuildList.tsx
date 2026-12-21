@@ -260,7 +260,7 @@ import { ListMotionContext, MotionBoundary, NO_SLIDE, useListMotion, type SlideO
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { ArrivingBlock, useArrival, type Arriving } from "./arrival";
 import { SESSION_HEAD_COPY, SessionHead, SetupRow, headName, type SessionOps } from "./SessionHead";
-import { TOOL_PICKER_COPY, runsItself } from "./toolPickerModel";
+import { PICKER_JOBS } from "./toolPickerModel";
 import {
   bareButton,
   ellipsis,
@@ -2665,7 +2665,7 @@ export const ADD_PROMPT_COPY = {
   /** CA-02 P4: the tool changed and does not offer the model that was chosen. */
   cleared: MODEL_PICKER_COPY.cleared,
   /** CA-02 P4: a tool that runs prompts by itself, named on a prompt. */
-  runsItself: TOOL_PICKER_COPY.runsItself,
+  runsItself: (tool: string) => `${tool} answers prompts by itself. Add it as an agent.`,
   addAsAgent: "Add as an agent",
 } as const;
 
@@ -2741,7 +2741,7 @@ function AddPrompt({
   const toolLabel = tool ? (toolName(tool) ?? tool.trim()) : null;
   const known = toolFor(tool);
   /* A tool that runs prompts by itself saves no prompt: the field offers to add it as an agent instead. */
-  const redirect = known !== null && runsItself(known);
+  const redirect = known !== null && known.steps.includes("agent") && !known.steps.includes("prompt");
 
   const changeTool = (next: string | null) => {
     setTool(next);
@@ -2813,7 +2813,7 @@ function AddPrompt({
         </div>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <ToolPicker label={`Prompt tool · ${toolLabel ?? "pick a tool"}`} value={tool} onChange={changeTool} inBuild={inBuild} allowNone phone={phone} step="prompt" />
+        <ToolPicker label={`Prompt tool · ${toolLabel ?? "pick a tool"}`} value={tool} onChange={changeTool} inBuild={inBuild} allowNone phone={phone} jobs={PICKER_JOBS.prompt} />
         {/* CA-03: this row has no field label, so the model menu says it is the model while empty (F41: "Model"); chosen, it shows the model's name. */}
         {redirect ? null : <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} placeholder={MODEL_PICKER_COPY.label} />}
         <span style={{ flexGrow: 1 }} />

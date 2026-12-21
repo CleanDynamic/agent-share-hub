@@ -75,8 +75,8 @@ describe("each modal as its board (CA-15b P2)", () => {
   it("Add a tool: the Tool progression (SW-07 P1)", () => {
     mount(<AddToolDialog open onOpenChange={() => {}} onAdd={() => {}} />);
     expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 1 of 5");
-    expect(screen.getByTestId("progression-title").textContent).toBe("Which app?");
-    expect(screen.getByRole("button", { name: /(^|, )App$/ }).textContent).toBe("Select an app");
+    expect(screen.getByTestId("progression-title").textContent).toBe("Which tool?");
+    expect(screen.getByRole("button", { name: /(^|, )Tool$/ }).textContent).toBe("Select a tool");
     expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 

@@ -123,14 +123,15 @@ describe("Add › Code (CA-02 P7)", () => {
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("names code tools only in Generated with", () => {
+  it("RT-02: Generated with offers the tools that hold sessions first, and any other tool after them", () => {
     open();
     openRow("Generated with");
     fireEvent.click(screen.getByRole("button", { name: /, Generated with$/ }));
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
-    const names = screen.getAllByRole("option").map((option) => option.textContent);
+    const names = screen.getAllByRole("option").map((option) => option.getAttribute("aria-labelledby") ? document.getElementById(option.getAttribute("aria-labelledby")!)?.textContent : option.textContent);
     expect(names).toContain("Claude Code");
-    expect(names).not.toContain("Midjourney");
+    expect(names).toContain("Midjourney");
+    expect(names.indexOf("Claude Code")).toBeLessThan(names.indexOf("Midjourney"));
   });
 
   it("makes each uploaded text file its own step, named by its file, and refuses the rest by name", async () => {

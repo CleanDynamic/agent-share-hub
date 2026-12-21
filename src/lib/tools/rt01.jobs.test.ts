@@ -2,9 +2,9 @@
 // `rt01.before.json`, written from main before RT-01 changed the registry); former names match; retired entries are not suggested.
 import { describe, expect, it } from "vitest";
 import { MODEL_VERSIONS, isSuggestedModel } from "@/lib/models/registry";
-import { pickerRows } from "@/pages/site/compose/toolPickerModel";
+import { PICKER_JOBS, pickerRows } from "@/pages/site/compose/toolPickerModel";
 import { markFor } from "@/lib/models/marks";
-import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, isSuggested, listsOf, stepsOf, toolFor, type StepKey } from "./registry";
+import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, isSuggested, listsOf, stepsOf, toolFor } from "./registry";
 import before from "./rt01.before.json";
 
 const BEFORE = before as Record<string, { lists: string[]; steps: string[] }>;
@@ -71,7 +71,7 @@ describe("RT-01 surfaces and former names", () => {
   });
 
   it("typing a former name in the picker finds the product", () => {
-    const rows = pickerRows({ query: "windsurf", inBuild: [], expanded: false, allowNone: false, step: "session" });
+    const rows = pickerRows({ query: "windsurf", inBuild: [], expanded: false, allowNone: false, jobs: PICKER_JOBS.session });
     expect(rows.some((row) => row.kind === "tool" && row.tool.id === "devin-desktop")).toBe(true);
     expect(rows.some((row) => row.kind === "use")).toBe(false);
   });
@@ -93,9 +93,9 @@ describe("RT-01 retired with a date", () => {
     for (const tool of retired) {
       expect(isSuggested(tool)).toBe(false);
       expect(SUGGESTED_TOOLS).not.toContain(tool.id);
-      for (const step of ["prompt", "session", "agent", "manual", "result"] as StepKey[]) {
-        const rows = pickerRows({ query: "", inBuild: [tool.id], expanded: false, allowNone: false, step });
-        expect(rows.some((row) => row.kind === "tool" && row.tool.id === tool.id), `${tool.id} on ${step}`).toBe(false);
+      for (const [name, jobs] of Object.entries(PICKER_JOBS)) {
+        const rows = pickerRows({ query: "", inBuild: [tool.id], expanded: true, allowNone: false, jobs });
+        expect(rows.some((row) => row.kind === "tool" && row.tool.id === tool.id), `${tool.id} in ${name}`).toBe(false);
       }
     }
   });

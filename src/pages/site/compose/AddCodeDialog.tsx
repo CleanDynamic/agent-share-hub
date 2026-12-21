@@ -38,6 +38,7 @@ import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { PickMenu } from "./PickMenu";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 
 export const CODE_DIALOG_COPY = {
   /** WD-15: the eyebrow of the adding window when the place is not known: the kind alone. */
@@ -304,7 +305,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit, place
             allowNone
             unpicked={tool === null}
             phone={phone}
-            step="code"
+            jobs={PICKER_JOBS.code}
             placeholder={CODE_DIALOG_COPY.selectTool}
             field
           />
