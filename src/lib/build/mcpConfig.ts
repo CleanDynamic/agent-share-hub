@@ -15,7 +15,7 @@
 import { findSecretSpans } from "../../../supabase/functions/_shared/secrets/kinds.ts";
 import { toolFor, type Tool } from "@/lib/tools/registry";
 
-import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, type CustomRunsAt } from "./customEntry";
+import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, type CustomEntry, type CustomRunsAt } from "./customEntry";
 
 /** What a secret in the box is cut to: its provider's prefix, then this. An argument that holds it is dropped. */
 export const MASK = "\u2026";
@@ -251,4 +251,35 @@ export function commandLine(server: Pick<FoundServer, "command" | "args">): stri
   if (!server.command) return null;
   const base = server.command.split(/[\\/]/).pop() ?? server.command;
   return [base, ...(server.args ?? []).filter((arg) => !arg.startsWith("-"))].join(" ").slice(0, 60);
+}
+
+/**
+ * A custom entry with any secret taken out, for an entry that arrives from outside (a build file). A link loses the
+ * credentials and the query that hold a key, a name that holds one is masked, and a nested entry is cleaned the same way.
+ * `dropped` names what went, never its value.
+ */
+export function redactEntry(entry: CustomEntry): { entry: CustomEntry; dropped: string[] } {
+  const found: DroppedValue[] = [];
+  const clean = (current: CustomEntry): CustomEntry => {
+    const next: CustomEntry = { ...current };
+    if (findSecretSpans(next.name).length > 0) {
+      next.name = maskSecrets(next.name);
+      found.push({ name: `part of ${next.name}'s name`, server: next.name });
+    }
+    if (next.link) {
+      const link = cleanUrl(next.link, next.name, found);
+      if (link) next.link = link;
+      else delete next.link;
+    }
+    for (const key of ["built_on", "ran_in"] as const) {
+      const ref = next[key];
+      if (typeof ref === "string" && findSecretSpans(ref).length > 0) {
+        delete next[key];
+        found.push({ name: `${next.name}'s ${key === "built_on" ? "base model" : "app"}`, server: next.name });
+      } else if (ref && typeof ref === "object") next[key] = clean(ref);
+    }
+    return next;
+  };
+  const cleaned = clean(entry);
+  return { entry: cleaned, dropped: found.map((item) => item.name) };
 }

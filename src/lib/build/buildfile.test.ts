@@ -925,3 +925,82 @@ describe("a genuine site export", () => {
     expect(result.meta.counts.nodes).toBe(4);
   });
 });
+
+describe("parseBuildFile: a tool's service (RT-03, Decision 7)", () => {
+  const TOOLS = [
+    ...REGISTRY,
+    nodeType("integration", [
+      { key: "service", label: "Service", type: "string", required: true },
+      { key: "scopes", label: "Scopes", type: "string" },
+    ]),
+  ];
+  // Built from pieces so no key-shaped literal sits in the repository.
+  const KEY = ["ghp", "abcdefghijklmnopqrstuvwxyz0123456789"].join("_");
+  const tool = (service: unknown) =>
+    expectOk(parse(envelope({ nodes: [{ type: "integration", title: "Use it", payload: { service } }] }), TOOLS)).proposal.nodes[0];
+
+  it("saves a plain name as it always did", () => {
+    const node = tool("Blender");
+    expect(node.payload).toEqual({ service: "Blender" });
+    expect(node.note).toBeNull();
+  });
+
+  it("keeps a custom entry with its details, its secrets taken out first", () => {
+    const result = expectOk(
+      parse(
+        envelope({
+          nodes: [
+            {
+              type: "integration",
+              title: "Use it",
+              payload: {
+                service: {
+                  custom: true,
+                  kind: "server",
+                  name: "Blender MCP",
+                  link: `https://mcp.example.com/blender?token=${KEY}`,
+                  runs_at: "local",
+                  made_by: "other",
+                },
+              },
+            },
+          ],
+        }),
+        TOOLS
+      )
+    );
+    const node = result.proposal.nodes[0];
+    expect(node.payload.service).toEqual({
+      custom: true,
+      kind: "server",
+      name: "Blender MCP",
+      link: "https://mcp.example.com/blender",
+      runs_at: "local",
+      made_by: "other",
+    });
+    expect(JSON.stringify(result.proposal)).not.toContain(KEY);
+    expect(codes(result)).toContain("SECRET_REMOVED");
+    expect(result.proposal.warnings.find((item) => item.code === "SECRET_REMOVED")?.message).toContain("token");
+    expect(node.note).toBeNull();
+  });
+
+  it("gives an entry it can't keep its name as the tool, and the rest to the note", () => {
+    const result = expectOk(
+      parse(
+        envelope({ nodes: [{ type: "integration", title: "Use it", payload: { service: { name: "Blender MCP", link: "https://github.com/ahujasid/blender-mcp" } } }] }),
+        TOOLS
+      )
+    );
+    const node = result.proposal.nodes[0];
+    expect(node.payload.service).toBe("Blender MCP");
+    expect(node.note).toBe('service: {"link":"https://github.com/ahujasid/blender-mcp"}');
+    expect(codes(result)).toContain("UNKNOWN_FIELD");
+    expect(codes(result)).not.toContain("FIELD_COERCION");
+  });
+
+  it("never makes the tool's name a block of JSON, even with no name to give", () => {
+    const node = tool({ custom: true, kind: "server", link: "https://example.com" });
+    expect(node.payload.service).toBeUndefined();
+    expect(node.note).toBe('service: {"custom":true,"kind":"server","link":"https://example.com"}');
+  });
+});
