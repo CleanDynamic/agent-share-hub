@@ -100,6 +100,7 @@ import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
+import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
 
@@ -316,6 +317,11 @@ export interface Step {
   runCost?: RunCost;
   /** SV-29 P5, a runtime tile: how many items it processes a day (`payload.volume`). */
   volume?: Volume;
+  /** RT-05, a prompt, an agent or code: its own route (`payload.route`), outermost first. Absent: `routeOf` reads one from the build. */
+  route?: RouteLink[];
+  /** RT-05: who served the model (`payload.served_by`), and the model that answered (`payload.ran_as`), when the maker said. */
+  servedBy?: RouteRef;
+  ranAs?: string;
 }
 
 /** CA-12 P7: a tool tile's facts. */
@@ -1012,6 +1018,9 @@ export const CONNECTION_LABEL: Record<ToolConnection, string> = {
   manual: "Manual copy and paste",
 };
 
+/** RT-03: the connection mark's words, for the four ways the reference names; the other ways draw no mark. */
+export const CONNECTION_MARK_COPY: Partial<Record<string, string>> = { mcp: "MCP", api_key: "API", cli: "CLI", plugin: "Plugin" };
+
 /** The most lines a manual step has, and the longest each is. */
 export const MANUAL_LINES_MAX = 12;
 
@@ -1208,6 +1217,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...((kind === "prompt" || kind === "agent" || kind === "code") && modelRunOf(payload.modelRun) ? { modelRun: modelRunOf(payload.modelRun) as ModelRun } : null),
     ...(kind === "prompt" && changesOf(payload, text).length > 0 ? { changes: changesOf(payload, text) } : null),
     ...(kind === "agent" ? agentFacts(payload) : null),
+    ...(kind === "prompt" || kind === "agent" || kind === "code" ? routeFactsOf(payload) : null),
     ...(kind === "team" && patternOf(payload.pattern) ? { pattern: patternOf(payload.pattern) as AgentPattern } : null),
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
@@ -1241,6 +1251,14 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(boxTitlesOf(payload).length > 0 ? { boxTitles: boxTitlesOf(payload) } : null),
     ...(creditOf(payload, node.source_ref) ? { credit: creditOf(payload, node.source_ref) as StepCredit } : null),
   };
+}
+
+/** RT-05: a step's own route, who served its model and which model answered, each only when stored. */
+function routeFactsOf(payload: Payload): Pick<Step, "route" | "servedBy" | "ranAs"> {
+  const route = routeLinksOf(payload.route);
+  const servedBy = servedByOf(payload.served_by);
+  const ranAs = ranAsOf(payload.ran_as);
+  return { ...(route.length > 0 ? { route } : null), ...(servedBy ? { servedBy } : null), ...(ranAs ? { ranAs } : null) };
 }
 
 /** SV-28: a team's instructions, workspace and example run; an agent's handoffs, output rules and rules followed. Each only when said. */
@@ -1326,6 +1344,9 @@ function instructionsOf(agent: NodeTree, number: string): Step {
     outputShape: undefined,
     buildCost: undefined,
     runCost: undefined,
+    route: undefined,
+    servedBy: undefined,
+    ranAs: undefined,
     handoffs: undefined,
     role: undefined,
     outputRules: undefined,
@@ -2001,7 +2022,9 @@ export async function addUse(
 
   const payload = payloadOf(node);
   const dismissed = Array.isArray(payload.dismissed) ? payload.dismissed.filter((key) => key !== useKey(use)) : undefined;
-  const next: Payload = { ...payload, uses: [...current, use] as unknown as Json };
+  const added: Payload = { ...payload, uses: [...current, use] as unknown as Json };
+  // RT-05: a Tool tile joins the step's own route, when it has one.
+  const next = use.kind === "tool" ? withRouteTool(added, use.node_id) : added;
   if (dismissed) next.dismissed = dismissed;
   return upsertNode(withPayload(node, next));
 }
@@ -2011,7 +2034,22 @@ export async function removeUse(node: BuildNode, use: Use): Promise<BuildNode> {
   const current = usesOf(node);
   const kept = current.filter((entry) => useKey(entry) !== useKey(use));
   if (kept.length === current.length) return node;
-  return upsertNode(withPayload(node, { ...payloadOf(node), uses: kept as unknown as Json }));
+  const payload: Payload = { ...payloadOf(node), uses: kept as unknown as Json };
+  return upsertNode(withPayload(node, use.kind === "tool" ? withoutRouteRefs(payload, new Set([use.node_id])) : payload));
+}
+
+/** RT-05: these tiles have gone: every link that names one comes off this step's route. Nothing is written when none did. */
+export async function dropRouteRefs(node: BuildNode, ids: ReadonlySet<string>): Promise<BuildNode> {
+  const payload = payloadOf(node);
+  const next = withoutRouteRefs(payload, ids);
+  return next === payload ? node : upsertNode(withPayload(node, next));
+}
+
+/** RT-05: a Tool tile was put inside this step: it joins the step's own route, when it has one. */
+export async function addRouteTool(node: BuildNode, toolId: string): Promise<BuildNode> {
+  const payload = payloadOf(node);
+  const next = withRouteTool(payload, toolId);
+  return next === payload ? node : upsertNode(withPayload(node, next));
 }
 
 /** Keep a suggestion from being offered again. `key` is "<kind>:<node_id>". */
@@ -2411,7 +2449,7 @@ export async function setRunsWhen(node: BuildNode, steps: readonly Step[], runsW
 export async function setAgentSetup(node: BuildNode, { model, ...setup }: { model: string } & AgentSetup): Promise<BuildNode> {
   if (node.type !== AGENT_TYPE) throw refuse("setAgentSetup", "Only an agent names what ran it.");
   const keys = setupPayload("setAgentSetup", model, setup);
-  const payload = { ...payloadOf(node) };
+  let payload: Payload = { ...payloadOf(node) };
   payload.model = keys.model;
   if ("harness" in setup || "builtInCode" in setup) {
     if (keys.harness) payload.harness = keys.harness;
@@ -2425,8 +2463,13 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
     else delete payload.models;
   }
   if ("toolRefs" in setup) {
+    const before = toolRefsOf(payload);
     if (keys.tools) payload.tools = keys.tools;
     else delete payload.tools;
+    // RT-05: the agent's own route follows the tools it could call.
+    const after = toolRefsOf(payload);
+    payload = withoutRouteRefs(payload, new Set(before.filter((ref) => !after.includes(ref))));
+    for (const ref of after) if (!before.includes(ref)) payload = withRouteTool(payload, ref);
   }
   if ("memory" in setup) {
     if (keys.memory) payload.memory = keys.memory;

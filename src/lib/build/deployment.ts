@@ -436,6 +436,9 @@ export function rewriteDeploymentRefs<T>(payload: T, map: ReadonlyMap<string, st
   if (isRecord(out.gate)) out.gate = { ...out.gate, ...(Array.isArray(out.gate.blocks) ? { blocks: out.gate.blocks.map(swap) } : null), ...(typeof out.gate.reviewer_agent === "string" ? { reviewer_agent: swap(out.gate.reviewer_agent) } : null) };
   if (isRecord(out.workspace) && typeof out.workspace.merged_by === "string") out.workspace = { ...out.workspace, merged_by: swap(out.workspace.merged_by) };
   if (Array.isArray(out.example_run)) out.example_run = out.example_run.map((entry) => (isRecord(entry) ? { ...entry, agent: swap(entry.agent) } : entry));
+  // RT-05: a route's links to Tool tiles, and who served the model.
+  if (Array.isArray(out.route)) out.route = out.route.map((link) => (isRecord(link) ? { ...link, ref: swap(link.ref) } : link));
+  if (typeof out.served_by === "string") out.served_by = swap(out.served_by);
   if (isRecord(out.modelRun)) {
     const run = { ...out.modelRun };
     if (typeof run.server === "string") run.server = swap(run.server);
