@@ -35,7 +35,7 @@ export interface StepViewerPlace {
   session: number | null;
   harness: string | null;
   day: string | null;
-  /** "Step 6 of 19": the build's numbered steps. */
+  /** "Step n of N": the build's numbered steps, as the page numbers them. */
   at: number;
   of: number;
 }

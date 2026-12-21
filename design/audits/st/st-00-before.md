@@ -20,6 +20,8 @@ The most important finding. Since WD-11 (Decision 20) code a step made is its ma
 | 13, the gifts code | 10.2, an output of Step 10 |
 | 14 to 22 | 11 to 19 |
 
+TR-02 will move made files inside their steps too, so the total will drop again: the tests and the walk read the page's numbering and write no total down.
+
 A file a step made (3, 5, 12, 15) is still a numbered step, and it also has a place in its maker's group (3 is also 2.2).
 
 ### 2. How a step opens today
