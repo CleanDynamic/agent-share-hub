@@ -55,8 +55,9 @@ describe("RT-01 surfaces and former names", () => {
     expect(toolFor("windsurf")?.name).toBe("Devin Desktop");
     expect(toolFor("NotebookLM")?.id).toBe("gemini-notebook");
     expect(toolFor("NotebookLM")?.name).toBe("Gemini Notebook");
-    expect(markFor("Windsurf")).toBe(markFor("Devin Desktop"));
-    expect(markFor("NotebookLM")).toBe(markFor("Gemini Notebook"));
+    expect(markFor({ tool: "Windsurf" })).toBe(markFor({ tool: "Devin Desktop" }));
+    expect(markFor({ tool: "NotebookLM" })).toBe(markFor({ tool: "Gemini Notebook" }));
+    expect(markFor({ name: "Windsurf" })).toBe("devin-color");
   });
 
   it("a former name is not an alias as well, and carries its date and source", () => {
