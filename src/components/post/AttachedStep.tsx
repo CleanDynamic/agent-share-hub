@@ -128,6 +128,7 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
         mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
         marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
+        opens
         /* A plain step keeps the menu of its own tile; the head's menu is for a session, a part and a suggestion. */
         menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />
