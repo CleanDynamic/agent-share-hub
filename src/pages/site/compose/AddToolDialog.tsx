@@ -98,7 +98,7 @@ export const TOOL_DIALOG_COPY = {
   serverLink: "Its link, npm package or repo",
   /** A server's address or link may hold a key: what was taken out, by name only. */
   linkNotSaved: (name: string) => `Not saved: ${name}.`,
-  models: (tool: string, n: number) => (n > 0 ? `${tool} runs ${n} ${n === 1 ? "model" : "models"}` : "Models"),
+  models: (tool: string, n: number) => (n > 0 ? `${tool}: ${n} ${n === 1 ? "model" : "models"}` : "Models"),
   anotherModel: "Another model",
   anotherModelPlaceholder: "Type a model name",
   setupCount: (n: number) => `${n} setup ${n === 1 ? "step" : "steps"}`,

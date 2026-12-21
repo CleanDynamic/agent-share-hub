@@ -206,7 +206,7 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
     next();
     expect(questionTitle()).toBe("Which models did it run?");
     expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 3 of 6");
-    const grid = () => within(screen.getByRole("group", { name: "Higgsfield runs 15 models" })).getAllByRole("button");
+    const grid = () => within(screen.getByRole("group", { name: "Higgsfield: 15 models" })).getAllByRole("button");
     expect(grid()).toHaveLength(6);
     fireEvent.click(screen.getByRole("button", { name: "Show all 15" }));
     expect(grid()).toHaveLength(15);
