@@ -62,6 +62,7 @@ import { SessionSettingsLine } from "./SessionSettingsLine";
 import { toolFor } from "@/lib/tools/registry";
 import { ExpandButton, PromptReaderSections, boxTitleOf, readerSectionsOf, READER_SECTION_COPY } from "./readerSections";
 import { Notepad } from "@/components/brand/Notepad";
+import type { CustomEntry } from "@/lib/build/customEntry";
 import { EFFORTS, EFFORT_LABEL, SETTINGS_INSTRUCTIONS_MAX, TRIGGER_EVENT_MAX, VARIABLE_DESCRIPTION_MAX, markVariable, variablesFor, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
@@ -494,7 +495,11 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
   const shownModel = model && !modelElsewhere && !metaSays ? modelLabel(model) : null;
   const settingsLine = summaryOf(shownModel, effortHeld ? `${EFFORT_LABEL[settings.effort]} effort` : null, settings.instructions);
   const variablesLine = summaryOf(variables.map((variable) => `{${variable.name}}`));
-  const saveSettings = (patch: Partial<PromptSettings>) => onExtras?.(step.id, { settings: { ...settings, ...patch } });
+  // RT-03: a custom model is kept whole in `settings.model`, and stays so when the effort or the instructions change.
+  const saveSettings = (patch: Partial<Omit<PromptSettings, "model" | "modelEntry">> & { model?: string | CustomEntry }) => {
+    const { modelEntry, ...rest } = settings;
+    onExtras?.(step.id, { settings: { ...rest, model: modelEntry ?? rest.model, ...patch } });
+  };
   const saveVariables = (next: Record<string, string>) =>
     onExtras?.(step.id, { variables: variables.map((variable) => ({ name: variable.name, description: (next[variable.name] ?? variable.description).trim() })) });
   const canMark = Boolean(onText) && picked !== null && picked.end > picked.start && markVariable(step.text, picked.start, picked.end) !== null;
@@ -528,7 +533,7 @@ function PromptOptional({ props, step, tool, model, phone, picked, onMarked, mod
         </OptionalField>
       ) : (
       <OptionalField name={FULL_PROMPT_COPY.modelSettings} summary={settingsLine} phone={phone}>
-        {modelElsewhere ? null : <ModelPicker tool={tool} value={model} onChange={(next) => saveSettings({ model: next ?? "" })} phone={phone} field />}
+        {modelElsewhere ? null : <ModelPicker tool={tool} value={model} onChange={(next) => saveSettings({ model: next ?? "" })} onEntry={(entry) => saveSettings({ model: entry })} phone={phone} field />}
         <SegmentedField<Effort> label={FULL_PROMPT_COPY.effort} phone={phone} scroll items={EFFORTS.map((effort) => ({ value: effort, label: EFFORT_LABEL[effort] }))} value={settings.effort} onChange={(effort) => saveSettings({ effort })} />
         <FieldArea
           phone={phone}

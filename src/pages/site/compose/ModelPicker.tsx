@@ -14,21 +14,28 @@
    "model", or "model {name}" once one is chosen ("model 2 Sonnet 5.5" for an agent's second row).
 
    CA-03 P2: the button shows the chosen model alone ("Fable 5.1"), or a quiet "Select a model" when there is none;
-   the field label above it says what it is. Typed here has no field label, so it passes its own word ("model"). */
+   the field label above it says what it is. Typed here has no field label, so it passes its own word ("model").
+
+   RT-03: the typed row is "Another model". It opens "Which model?" (`AnotherModelDialog`): a name alone saves as a typed model
+   always did; with its kind, what it was built on, what it ran in or a link, a caller that passes `onEntry` keeps the whole
+   custom entry. The button reads a custom entry by its name (`labelOf`). */
 
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+
+import type { CustomEntry } from "@/lib/build/customEntry";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { MenuButton } from "@/components/brand/MenuButton";
 import { harnessTool, modelMenu } from "@/lib/tools/modelRules";
 import { t } from "@/lib/theme/tokens";
 
-import { TextButton } from "./composeControls";
 import { FLOATING_Z } from "./ToolPicker";
-import { menuItem, menuSurface, text, wellField } from "./refinedStyles";
+import { menuItem, menuSurface, text } from "./refinedStyles";
+import { menuSeparatorStyle } from "@/lib/theme/controls";
 import { MenuContent } from "./ComposeMenu";
 import { PickerFieldButton } from "./modalRecipes";
+import { AnotherModelDialog } from "./AnotherModelDialog";
 import { PhonePickList } from "@/components/phone/PhonePickList";
 import { size, space } from "@/lib/theme/space";
 
@@ -49,8 +56,9 @@ export const MODEL_PICKER_COPY = {
   /** F6: shown beside the disabled button, so the reason is not only in its accessible name. */
   pickToolReason: "Select a tool first, then pick its model",
   noModel: "No model",
-  other: "Other model…",
-  otherField: "Other model",
+  /** RT-03: the typed row, which opens "Which model?". */
+  other: "Another model",
+  otherField: "Another model",
   save: "Save",
   cancel: "Cancel",
   /** The tool changed and does not offer the model that was chosen. */
@@ -78,17 +86,21 @@ export interface ModelPickerProps {
   block?: boolean;
   /** CA-15b: drawn as the modals' picker field: full width, the well, the model or the placeholder, a chevron at the right. */
   field?: boolean;
+  /** RT-03: a model the registry doesn't list, with more than its name: kept whole. Absent: "Another model" asks for a name only. */
+  onEntry?: (entry: CustomEntry) => void;
 }
+
+/** RT-03: the phone list's value for "Another model". */
+const ANOTHER = "\u0000another";
 
 const labelStyle: CSSProperties = { ...text(textStep.meta, 500, t.label), padding: "8px 12px 4px" };
 
 const quiet: CSSProperties = text(textStep.meta, 400, t.text2);
 
-export function ModelPicker({ tool, value, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false }: ModelPickerProps) {
+export function ModelPicker({ tool, value, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false, onEntry }: ModelPickerProps) {
   const menu = modelMenu(anyWithoutTool ? harnessTool(tool) : tool);
   const [open, setOpen] = useState(false);
-  const [typing, setTyping] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [another, setAnother] = useState(false);
   const seen = useRef(openSignal);
   const opens = menu.state === "options" || menu.state === "tiers";
 
@@ -120,20 +132,10 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
     );
   }
 
-  const openChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      setTyping(false);
-      setDraft("");
-    }
-  };
+  const openChange = (next: boolean) => setOpen(next);
 
-  const save = () => {
-    const typed = draft.trim().slice(0, MODEL_TYPED_MAX);
-    if (!typed) return;
-    onChange(typed);
-    openChange(false);
-  };
+  const anotherWindow = another ? <AnotherModelDialog max={MODEL_TYPED_MAX} onName={(typed) => onChange(typed)} onEntry={onEntry} onClose={() => setAnother(false)} /> : null;
+  const offersAnother = menu.state === "options" && menu.other;
 
   /* Prompt 24: on a phone a 44 tall field with a chevron pushes the models as a searchable list inside the sheet. */
   if (phone) {
@@ -149,10 +151,10 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
           onClose={() => setOpen(false)}
           title={MODEL_PICKER_COPY.label}
           value={value ?? (allowNone ? "" : null)}
-          groups={allowNone ? [{ items: [{ value: "", label: MODEL_PICKER_COPY.noModel }] }, ...groups] : groups}
-          onPick={(next) => onChange(next || null)}
-          other={menu.state === "options" && menu.other ? { label: MODEL_PICKER_COPY.other, field: MODEL_PICKER_COPY.otherField, max: MODEL_TYPED_MAX, save: MODEL_PICKER_COPY.save, onSave: (typed) => onChange(typed) } : undefined}
+          groups={[...(allowNone ? [{ items: [{ value: "", label: MODEL_PICKER_COPY.noModel }] }] : []), ...groups, ...(offersAnother ? [{ items: [{ value: ANOTHER, label: MODEL_PICKER_COPY.other }] }] : [])]}
+          onPick={(next) => (next === ANOTHER ? setAnother(true) : onChange(next || null))}
         />
+        {anotherWindow}
       </>
     );
   }
@@ -169,6 +171,7 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
   );
 
   return (
+    <>
     <Menu.Root open={open} onOpenChange={openChange}>
       <Menu.Trigger asChild>
         {field ? (
@@ -184,42 +187,6 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
          
           style={{ ...menuSurface(), zIndex: FLOATING_Z, maxHeight: "min(360px, var(--radix-dropdown-menu-content-available-height))", overflowY: "auto" }}
         >
-          {typing ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                save();
-              }}
-              style={{ display: "flex", flexDirection: "column", gap: 8, padding: 6, width: 240, maxWidth: "calc(100vw - 48px)" }}
-            >
-              <input
-                autoFocus
-                type="text"
-                aria-label={MODEL_PICKER_COPY.otherField}
-                value={draft}
-                maxLength={MODEL_TYPED_MAX}
-                autoComplete="off"
-                onChange={(event) => setDraft(event.target.value)}
-                /* The menu's typeahead and arrow keys must not take the keys typed here. */
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    setTyping(false);
-                  }
-                  event.stopPropagation();
-                }}
-                style={{ ...wellField, height: phone ? size.touch : size.control, padding: `0 ${space[3]}px`, fontSize: phone ? 16 : 13 }}
-              />
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                <TextButton onClick={() => setTyping(false)} target={phone} style={text(textStep.meta, 500, t.text2)}>
-                  {MODEL_PICKER_COPY.cancel}
-                </TextButton>
-                <TextButton onClick={save} disabled={!draft.trim()} target={phone} style={text(textStep.meta, 500, draft.trim() ? t.text : t.text2)}>
-                  {MODEL_PICKER_COPY.save}
-                </TextButton>
-              </div>
-            </form>
-          ) : (
             <>
               <Menu.RadioGroup value={value ?? ""} onValueChange={(next) => onChange(next || null)}>
                 {allowNone ? item("none", "", MODEL_PICKER_COPY.noModel) : null}
@@ -232,23 +199,23 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
                       </Menu.Group>
                     ))}
               </Menu.RadioGroup>
-              {menu.state === "options" && menu.other ? (
-                <Menu.Item
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    setDraft("");
-                    setTyping(true);
-                  }}
-                  style={{ ...menuItem(true, phone), paddingLeft: 32 }}
-                >
-                  {MODEL_PICKER_COPY.other}
-                </Menu.Item>
+              {offersAnother ? (
+                <>
+                  <Menu.Separator style={{ ...menuSeparatorStyle, height: 1, margin: "4px 0" }} />
+                  <Menu.Item onSelect={() => setAnother(true)} style={{ ...menuItem(true, phone), gap: 6 }}>
+                    <span style={{ width: 14, display: "inline-flex" }}>
+                      <Glyph name="plus" size={size.icon} />
+                    </span>
+                    {MODEL_PICKER_COPY.other}
+                  </Menu.Item>
+                </>
               ) : null}
             </>
-          )}
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>
+    {anotherWindow}
+    </>
   );
 }
 
