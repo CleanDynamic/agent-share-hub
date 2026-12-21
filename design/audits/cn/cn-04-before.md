@@ -1,6 +1,6 @@
 # CN-04 before: references link both ways
 
-The session's branch is `claude/hopeful-heisenberg-povf4z` (the prompt's name would be `cn-04-references`), from `main` at `4296597`. CN-00 to CN-02 are on it. **CN-03 is not**, so nothing yet shows a `mentioned_in` row.
+The session's branch is `claude/hopeful-heisenberg-povf4z` (the prompt's name would be `cn-04-references`), from `main` at `4296597`. CN-00 to CN-02 are on it. CN-03 was not when this was written; it was merged in before the PR. Its count row counts `discussed_in` and `answers` only, so nothing yet shows a `mentioned_in` row.
 
 ## What is there today
 
