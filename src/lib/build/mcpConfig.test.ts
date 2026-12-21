@@ -29,6 +29,8 @@ describe("readMcpConfig", () => {
     ]);
     expect(read.servers[0].tool?.id).toBe("higgsfield");
     expect(read.servers[1].tool).toBeNull();
+    // RT-03 brought Replicate forward from RT-09, so it is listed, as the picture shows.
+    expect(read.servers[2].tool?.id).toBe("replicate");
     expect(commandLine(read.servers[1])).toBe("uvx blender-mcp");
     expect(commandLine(read.servers[2])).toBe("npx replicate-mcp");
   });

@@ -84,7 +84,7 @@ describe("Add a tool: a pasted config (Part 3)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "MCP config" }), {
       target: { value: '{ "mcpServers": { "higgsfield": { "url": "https://mcp.higgsfield.ai" }, "blender": { "command": "uvx", "args": ["blender-mcp"] }, "replicate": { "command": "npx", "args": ["-y", "replicate-mcp"], "env": { "REPLICATE_API_TOKEN": "r8_9fKq0000000000000000000000000000000" } } } }' },
     });
-    expect(screen.getAllByTestId("found-server").map((row) => row.textContent)).toEqual(["HiggsfieldRemote (HTTP) · listed", "BLblenderLocal (stdio) · uvx blender-mcp", "REreplicateLocal (stdio) · npx replicate-mcp"]);
+    expect(screen.getAllByTestId("found-server").map((row) => row.textContent)).toEqual(["HiggsfieldRemote (HTTP) · listed", "BLblenderLocal (stdio) · uvx blender-mcp", "ReplicateLocal (stdio) · npx replicate-mcp · listed"]);
     expect(screen.getAllByTestId("not-saved").map((line) => line.textContent)).toEqual(["Not saved: the value of REPLICATE_API_TOKEN."]);
     expect(document.body.textContent).not.toContain("r8_9fKq0000");
     const add = screen.getByTestId("progression-primary");
@@ -94,7 +94,7 @@ describe("Add a tool: a pasted config (Part 3)", () => {
     expect(vi.mocked(props.onAdd!).mock.calls.map(([input]) => [input.service, input.runsAt, input.custom?.link ?? null])).toEqual([
       ["Higgsfield", "web", null],
       ["blender", "local", "blender-mcp"],
-      ["replicate", "local", "replicate-mcp"],
+      ["Replicate", "local", null],
     ]);
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });

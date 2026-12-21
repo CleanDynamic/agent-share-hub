@@ -826,6 +826,26 @@ const APP_ENTRIES: readonly ToolEntry[] = [
   app("google-calendar", "Google Calendar", ["gcal", "calendar"], "google-calendar", true),
   /* BP-05: one entry for Microsoft's apps, so each name finds the Microsoft mark. */
   app("microsoft-365", "Microsoft 365", ["m365", "office 365", "microsoft office", "microsoft teams", "teams", "outlook", "microsoft outlook", "excel", "microsoft excel", "sharepoint", "microsoft sharepoint"], "microsoft-color", true),
+  /* RT-03: brought forward from RT-09 so a pasted Replicate server reads as listed. Its row in
+     design/reference/routes/research/products.csv: jobs 2, 4, 5, 6, 8 and 9, read on 16 December 2026. RT-09 updates this
+     entry rather than adding a second one. */
+  {
+    id: "replicate", name: "Replicate", group: "services", logo: "replicate", aliases: ["replicate.com", "replicate mcp"],
+    kind: "app",
+    models: { mode: "any", suggested: [] },
+    jobs: [
+      { job: 2, source: "https://replicate.com/", checked: "2026-12" },
+      { job: 4, server: { kind: "official", runs: "both" }, source: "https://replicate.com/docs/reference/mcp", checked: "2026-12" },
+      { job: 5, source: "https://replicate.com/docs/reference/skills", checked: "2026-12" },
+      { job: 6, routesTo: ["OpenAI", "ByteDance", "Kling", "xAI", "Black Forest Labs"], source: "https://replicate.com/", checked: "2026-12" },
+      { job: 8, hosts: ["endpoint"], source: "https://replicate.com/", checked: "2026-12" },
+      { job: 9, source: "https://replicate.com/blog/remote-mcp-server", checked: "2026-12" },
+    ],
+    status: "current",
+    // Its models are its own catalog, read nowhere here: no model list, so no source for one. Each job carries its own.
+    source: null,
+    checked: null,
+  },
 ];
 
 /** CA-13: a model or service that is part of the finished product. Its logo where the site has one (BP-05); it runs no session, so it fits no Add item. */

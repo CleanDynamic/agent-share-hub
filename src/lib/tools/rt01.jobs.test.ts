@@ -9,9 +9,16 @@ import before from "./rt01.before.json";
 
 /** Steps a later prompt gave a tool on purpose: RT-02 gave Higgsfield its job 1 (it holds sessions), from the research. */
 const SINCE: Record<string, readonly string[]> = { higgsfield: ["session"] };
-const BEFORE = Object.fromEntries(
-  Object.entries(before as Record<string, { lists: string[]; steps: string[] }>).map(([id, entry]) => [id, { ...entry, steps: [...entry.steps, ...(SINCE[id] ?? [])] }]),
-);
+/** Entries a later prompt added: RT-03 brought Replicate forward from RT-09 (jobs 2 and 9 give both lists). */
+const ADDED: Record<string, { lists: string[]; steps: string[] }> = {
+  replicate: { lists: ["ai", "app"], steps: ["prompt", "tool", "manual", "result"] },
+};
+const BEFORE = {
+  ...Object.fromEntries(
+    Object.entries(before as Record<string, { lists: string[]; steps: string[] }>).map(([id, entry]) => [id, { ...entry, steps: [...entry.steps, ...(SINCE[id] ?? [])] }]),
+  ),
+  ...ADDED,
+};
 
 describe("RT-01 jobs", () => {
   it("every job has a source, or is marked unverified or derived", () => {

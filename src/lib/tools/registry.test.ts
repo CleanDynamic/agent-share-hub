@@ -8,12 +8,13 @@ const squash = (raw: string) => raw.toLowerCase().replace(/[\s._-]+/g, "");
 
 describe("tool registry", () => {
   it("has 43 AI tools and 24 apps (6 are both), 8 runtime models and services, 69 entries with unique ids (CA-12 P13, CA-13)", () => {
-    expect(WORKSPACE_AI_TOOLS).toHaveLength(43);
+    // RT-03: Replicate, brought forward from RT-09, is an AI tool (job 2) and an app (job 9).
+    expect(WORKSPACE_AI_TOOLS).toHaveLength(44);
     // SV-27 P8: CrewAI (a runtime framework), Google Calendar (an app) and fifteen deployment providers in no picker list.
-    expect(AI_TOOLS).toHaveLength(52);
-    expect(APPS).toHaveLength(26); // BP-05: Microsoft 365
+    expect(AI_TOOLS).toHaveLength(53);
+    expect(APPS).toHaveLength(27); // BP-05: Microsoft 365; RT-03: Replicate
     expect(RUNTIME_TOOLS).toHaveLength(9);
-    expect(TOOLS).toHaveLength(87);
+    expect(TOOLS).toHaveLength(88);
     expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
   });
 
@@ -191,7 +192,7 @@ describe("models run on your own computer (CA-05 P8)", () => {
 
     it("is taken out of session and prompt pickers by the one helper", () => {
       expect(excludeRuntime(AI_TOOLS).every((t) => t.category !== "runtime")).toBe(true);
-      expect(excludeRuntime(AI_TOOLS)).toHaveLength(43);
+      expect(excludeRuntime(AI_TOOLS)).toHaveLength(44);
       expect(WORKSPACE_AI_TOOLS.map((t) => t.id)).not.toContain("typesafe-jev");
     });
   });

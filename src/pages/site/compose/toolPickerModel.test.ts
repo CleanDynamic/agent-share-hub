@@ -40,8 +40,9 @@ describe("pickerRows", () => {
     const session = toolsFor(PICKER_JOBS.session).map((tool) => tool.id);
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("github"));
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("midjourney"));
-    // The Result's application: 8, then 9. Nothing has job 8 yet (RT-09), so the apps lead.
-    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("github");
+    // The Result's application: 8, then 9. RT-03's Replicate is the one entry with job 8 so far (RT-09 adds the rest), then the apps.
+    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("replicate");
+    expect(toolsFor(PICKER_JOBS.resultApplication)[1].id).toBe("github");
     expect(toolsFor(PICKER_JOBS.session, { inBuild: ["Gmail"] })[0].id).toBe("gmail");
   });
 
