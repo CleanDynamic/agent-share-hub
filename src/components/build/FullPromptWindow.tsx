@@ -73,13 +73,14 @@ import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
+import { PromptModelsField, listsModels } from "@/pages/site/compose/PromptModelsField";
 import { RouteField } from "@/pages/site/compose/RouteField";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
-import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TextLink, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
 import { windowEyebrowOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
@@ -149,6 +150,8 @@ export interface FullPromptWindowProps {
   onRemoveAttachment?: (id: string, fileId: string) => void;
   /** Maker mode: an attachment's note or captured day. */
   onAttachmentExtras?: (fileId: string, patch: Record<string, unknown>) => void;
+  /** RT-06, maker mode: "Add a subagent", which opens its own window. Absent: no row. */
+  onAddSubagent?: (id: string) => void;
   /** Maker mode: crop or blur an attached picture. */
   onEditPicture?: (attachment: Attachment) => void;
 }
@@ -165,6 +168,7 @@ export const FULL_PROMPT_COPY = {
   saved: DONE.saved,
   previous: "Previous step",
   next: "Next step",
+  addSubagent: "Add a subagent",
   readerChanges: "A reader changes this",
   keepAsWritten: "Keep as written",
   prompt: "Prompt",
@@ -915,6 +919,13 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
             </HideSection>
           ) : null}
+          {maker && props.onAddSubagent && step.kind === "prompt" && !isInstructions(step) ? (
+            <Block>
+              <TextLink phone={phone} onClick={() => props.onAddSubagent?.(step.id)}>
+                {FULL_PROMPT_COPY.addSubagent}
+              </TextLink>
+            </Block>
+          ) : null}
           {mode === "reader" ? null : sentWithBlock ? <HideSection id="partof">{sentWithBlock}</HideSection> : null}
           {!isInstructions(step) && step.kind === "prompt" ? (
             <Sec scoped={drawn.response} id="response">
@@ -946,8 +957,19 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               const view = props.details?.(step.id);
               // F37: the session the prompt sits in, so Model can read the session's model; a legacy group of typed prompts is no session.
               const session = group && groupKind(group) !== "legacy" ? { tool: group.tool ?? null, model: group.model ?? null } : null;
-              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
+              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine || Boolean(props.onExtras && listsModels(step))} /> : null;
             })()
+          ) : null}
+          {/* RT-06: the prompt's other models, under its own. */}
+          {hideOn && drawn.facts && props.onExtras && step.kind === "prompt" ? (
+            <PromptModelsField
+              key={`models-${step.id}`}
+              step={step}
+              tool={tool}
+              phone={phone}
+              main={sessionLine ? undefined : { model, onChange: (next) => props.handlers?.onModel(step.id, next) }}
+              onChange={(models) => props.onExtras?.(step.id, { models })}
+            />
           ) : null}
           {/* RT-05: the route, under the model. */}
           {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={{ steps: props.steps, groups: props.groups ?? [], names: props.names }} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}

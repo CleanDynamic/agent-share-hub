@@ -27,6 +27,7 @@ import { AddRetrievalDialog } from "./AddRetrievalDialog";
 import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddManualStepDialog } from "./AddManualStepDialog";
 import { AddRepoDialog } from "./AddRepoDialog";
+import { SubagentFields } from "./AddSubagentDialog";
 import { AddResultDialog } from "./AddResultDialog";
 import { AddSystemPromptDialog } from "./AddSystemPromptDialog";
 import { AddToolDialog } from "./AddToolDialog";
@@ -118,6 +119,14 @@ function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtr
   const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
   if (!steps || !step || !onExtras) return null;
   return <RouteField step={step} build={{ steps, groups: groups ?? [], names }} phone={phone} onChange={(route) => onExtras(id, { route })} />;
+}
+
+/** RT-06: what a subagent returned and its own messages, in its edit window. */
+function SubagentEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
+  const { steps } = useContext(EditPlace);
+  const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  if (!step?.subagent || !onExtras) return null;
+  return <SubagentFields facts={step.subagent} phone={phone} onChange={(facts) => onExtras(id, { ...facts })} />;
 }
 
 /** The kinds this window takes. */
@@ -430,6 +439,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
           <>
             {view.kind === "agent" && h.onModelRun && asksHowRun(input.harness, input.model) ? <ModelRunFields id={view.id} run={view.modelRun ?? null} hosts={view.runHosts} phone={phone} onChange={(run) => h.onModelRun?.(view.id, run)} /> : null}
             {view.kind === "agent" ? <RouteEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
+            {view.kind === "agent" ? <SubagentEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
             {/* SV-28: SV-27's and SV-28's fields take the window's inset, as a Block from modalRecipes. */}
             <Block>
               {/* SV-27 P5: framework, compatible models, model routing, sandbox, role, tool permissions, the Deployment line. Approvals are question 6. */}
