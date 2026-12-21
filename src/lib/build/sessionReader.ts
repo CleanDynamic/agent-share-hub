@@ -7,7 +7,7 @@ import { APPROVALS_COPY } from "./agentFields";
 import { approvalLabel, approvalNote } from "./harnessMap";
 import { goalLine, type SessionGoal } from "./making";
 import { accessLine, environmentLine } from "./sessionAccess";
-import { FACTS_COPY, type SessionExtras } from "./sessionFacts";
+import { FACTS_COPY, sessionLengthOf, type RunFacts, type SessionExtras } from "./sessionFacts";
 import { SESSION_EFFORT_LABEL } from "./tileExtras";
 
 export const SESSION_READER_COPY = {
@@ -17,12 +17,14 @@ export const SESSION_READER_COPY = {
   access: "Access",
   goal: "Worked until",
   cost: "Time, tokens and cost",
+  /** TR-01: "8 messages", which left the List for the window's facts. */
+  length: "Length",
   note: "Note",
   minutes: (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`,
 } as const;
 
 export interface SessionReaderSection {
-  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost" | "note";
+  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost" | "length" | "note";
   label: string;
   value: string;
   /** SW-06a P2: the approvals' harness note, said under the value. */
@@ -30,7 +32,7 @@ export interface SessionReaderSection {
 }
 
 /** The session's filled facts, each a section, in the progression's order. Tokens and cost only when the builder shows readers the cost. */
-export function sessionReaderSections({ tool, extras = {}, goal }: { tool: string | null; extras?: SessionExtras; goal?: SessionGoal | null }): SessionReaderSection[] {
+export function sessionReaderSections({ tool, extras = {}, goal, run }: { tool: string | null; extras?: SessionExtras; goal?: SessionGoal | null; run?: RunFacts }): SessionReaderSection[] {
   const out: SessionReaderSection[] = [];
   if (extras.effort && extras.effort !== "default") out.push({ key: "effort", label: SESSION_READER_COPY.effort, value: SESSION_EFFORT_LABEL[extras.effort] });
   const where = environmentLine(extras);
@@ -50,6 +52,9 @@ export function sessionReaderSections({ tool, extras = {}, goal }: { tool: strin
     shown && extras.cost !== undefined ? FACTS_COPY.cost(extras.cost, extras.currency ?? "GBP") : null,
   ].filter((part): part is string => part !== null);
   if (cost.length > 0) out.push({ key: "cost", label: SESSION_READER_COPY.cost, value: cost.join(" · ") });
+  // TR-01: how long the session ran, in messages and compactions, after its time and cost.
+  const length = sessionLengthOf({ extras, run });
+  if (length) out.push({ key: "length", label: SESSION_READER_COPY.length, value: length });
   // SW-11a: the builder's own words about the session (Describe it's description), the window's last section.
   if (extras.note?.trim()) out.push({ key: "note", label: SESSION_READER_COPY.note, value: extras.note.trim() });
   return out;

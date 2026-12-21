@@ -1,6 +1,7 @@
 // LC-04: tiles say each thing once (LC README rules R1, R2 and R6; Decisions 4, 5 and 6). Each removal goes when the screen
 // provides its fact and stays when it doesn't (R2).
 
+import { promptLinesOf } from "@/lib/build/cardLayout";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -187,19 +188,19 @@ describe("Part 1: the List leaves out what is said above", () => {
 describe("Part 2: titles", () => {
   const untitled = () => buildSteps([node("p", "prompt", { text: "Write three reply drafts for each ticket in the queue today." }, 1)]);
 
-  it("an untitled prompt's tile has no title element where its text shows, and its menu is named by its first words", () => {
+  it("an untitled prompt's tile is titled by its first line (TR-01), and its menu is named by its first words", () => {
     const steps = untitled();
     list(steps);
     const tile = card("prompt");
-    expect(within(tile).queryByRole("heading")).toBeNull();
+    expect(within(tile).getByRole("heading").textContent).toBe(promptLinesOf(steps[0].text)[0]);
     expect(within(tile).getByRole("button", { name: `${untitledName(steps[0])} options` })).toBeTruthy();
   });
 
-  it("where its text does not show (the map), the title is its first words in quotes, at text-2", () => {
+  it("where its text does not show (the map), the title is its first line too (TR-01), marked as no title of its own", () => {
     const steps = untitled();
     mapTile(steps[0], steps);
     const heading = within(card("prompt")).getByRole("heading");
-    expect(heading.textContent).toBe(untitledWords(steps[0]));
+    expect(heading.textContent).toBe(promptLinesOf(steps[0].text)[0]);
     expect(heading.getAttribute("data-default-title")).toBe("true");
   });
 

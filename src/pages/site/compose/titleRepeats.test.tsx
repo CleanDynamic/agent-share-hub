@@ -45,12 +45,13 @@ describe("the List", () => {
     ]);
     const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("title-hidden")).toBeNull();
-    // LC-04 (Decision 4): its text shows, so an untitled prompt draws no title line of its own.
-    expect(within(first).queryByRole("heading", { level: 3 })).toBeNull();
+    // TR-01: an untitled prompt is titled by its first line, and a one-line one has no body saying it again.
+    expect(within(first).getByRole("heading", { level: 3 }).textContent).toBe("ccc");
+    expect(within(first).queryByTestId("key-text")).toBeNull();
     expect(within(first).queryByTestId("prompt-place")).toBeNull();
     const second = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(second).getByRole("heading", { level: 3 }).textContent).toBe("ccc");
-    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).queryByRole("heading", { level: 3 })).toBeNull();
+    expect(within(screen.getByRole("group", { name: /^Step 3:/ })).getByRole("heading", { level: 3 }).textContent).toBe("A different opening");
   });
 
 });

@@ -115,7 +115,25 @@ test.describe("the tile rule walk", () => {
   });
 
   /* One step for each later prompt, empty until it runs. Each takes its frames above, or here, and removes its `fixme`. */
-  test.fixme("TR-01: one card layout (02-step-with-pieces)", async () => {});
+  test("TR-01: one card layout (02-step-with-pieces)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      await expect(shown.page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
+      await bring(shown.page, STEP_4, phone ? 70 : 150);
+      const card = shown.page.locator('[data-testid="step-card"]', { has: shown.page.getByRole("heading", { name: "Write the schema from the audit" }) }).first();
+      // A one-line prompt says its text once: as its title, with no notepad box under it.
+      await expect(card.getByTestId("key-text")).toHaveCount(0);
+      await expect(card.getByText("Write the schema from the audit")).toHaveCount(1);
+      await expect(card.getByTestId("prompt-eyebrow")).toHaveText("Prompt");
+      // The session head counts steps and outputs apart, and says no "messages" line under it.
+      await expect(shown.page.getByText(/^3 steps · \d+ outputs?$/).first()).toBeVisible();
+      await expect(shown.page.getByTestId("session-detail-line").filter({ hasText: /messages/ })).toHaveCount(0);
+      await frame(shown.page, phone ? "tr-01-step-390" : "02-step-with-pieces");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
   test.fixme("TR-02: one home per piece, step and output counts (01, 02)", async () => {});
   test.fixme("TR-03: pieces inside a step are full pieces (02, 03)", async () => {});
   test.fixme("TR-04: links by id and version (09-panel-workflow, 11-composer-moved-piece)", async () => {});

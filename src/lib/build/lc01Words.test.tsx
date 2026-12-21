@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { MENU_COPY } from "./componentMenus";
 import { checkStatus, resultOpenWord, RESULT_TYPE_LABEL, type ResultFacts } from "./graph";
-import { sessionDetailLines } from "./sessionFacts";
+import { sessionDetailLines, sessionLengthOf } from "./sessionFacts";
 import { appliedHeading, READER_SECTION_COPY } from "@/components/build/readerSections";
 import { FULL_PROMPT_COPY } from "@/components/build/FullPromptWindow";
 import { STEP_WINDOW_COPY } from "@/components/build/stepWindowKit";
@@ -13,7 +13,9 @@ const facts = (over: Partial<ResultFacts>): ResultFacts => ({ link: null, mediaI
 
 describe("LC-01 words", () => {
   it("a session's length says the count without a label", () => {
-    expect(sessionDetailLines({ extras: { messages: 3 } }, "reader")).toEqual(["3 messages"]);
+    // TR-01: the length is the session window's "Length" section, no longer a line under the head.
+    expect(sessionDetailLines({ extras: { messages: 3 } }, "reader")).toEqual([]);
+    expect(sessionLengthOf({ extras: { messages: 3 } })).toBe("3 messages");
   });
   it("a check's status never says rounds", () => {
     expect(checkStatus({ passed: 38, total: 40, runAt: "2026-11-02" })?.line).toBe("Passed 38 of 40 · since 2 Nov");

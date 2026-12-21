@@ -285,7 +285,15 @@ export function sessionFactsLine({ extras = {}, words = 0, model = null, run = {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** SV-30: the labelled lines under an open session's head, one fact each: Access, Produced, Length and Human review. Each only when it has something to say. */
+/** TR-01: a session's length, "8 messages · 1 compaction", the maker's figure or the run's; null when neither was recorded. */
+export function sessionLengthOf({ extras = {}, run = {} }: Pick<FactsInput, "extras" | "run">): string | null {
+  const messages = figureOf(extras.messages, run.messages);
+  const compactions = figureOf(extras.compactions, run.compactions);
+  const length = [messages ? countWords.messages(messages.value) : null, compactions ? countWords.compactions(compactions.value) : null].filter((part): part is string => part !== null);
+  return length.length > 0 ? length.join(" · ") : null;
+}
+
+/** SV-30: the labelled lines under an open session's head, one fact each: Access, Produced and Human review (TR-01: Length moved to the session window). Each only when it has something to say. */
 export function sessionDetailLines({ extras = {}, run = {} }: Pick<FactsInput, "extras" | "run">, audience: "maker" | "reader"): string[] {
   const original = extras.from_original === true;
   const lines: string[] = [];
@@ -294,10 +302,7 @@ export function sessionDetailLines({ extras = {}, run = {} }: Pick<FactsInput, "
   // What it produced: readers get it only when the maker ticked Show readers.
   const produced = audience === "maker" || extras.showOutputs === true ? outputsCountLine(extras.outputs ?? []) : null;
   if (produced) lines.push(original ? `Produced, the original's: ${produced}` : `Produced: ${produced}`);
-  const messages = figureOf(extras.messages, run.messages);
-  const compactions = figureOf(extras.compactions, run.compactions);
-  const length = [messages ? countWords.messages(messages.value) : null, compactions ? countWords.compactions(compactions.value) : null].filter((part): part is string => part !== null);
-  if (length.length > 0) lines.push(length.join(" · "));
+  // TR-01: the session's length ("8 messages") is no longer a line under its head: the session window says it (`sessionLengthOf`).
   // How much a human reviewed is a fact the maker states about their own work, so readers see it.
   if (extras.review) lines.push(original ? `The original's ${reviewLine(extras.review).replace(/^Human review/, "human review")}` : reviewLine(extras.review));
   return lines;

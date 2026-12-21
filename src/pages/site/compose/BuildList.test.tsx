@@ -12,6 +12,7 @@ import { untitledName, type Step } from "@/lib/build/graph";
 import { sandboxListProps, sandboxManualFixture, sandboxTeamFixture } from "@/dev/fixtures/sandbox";
 
 import type { BuildListProps } from "./BuildList";
+import { promptLinesOf } from "@/lib/build/cardLayout";
 import { BuildList as BuildList } from "./BuildList";
 import { NO_APP } from "./sourcesModel";
 import { agentEyebrow, dividers, isClamped, madeIn, madeLine } from "./buildListModel";
@@ -87,9 +88,9 @@ describe("step cards", () => {
     const card = (name: RegExp) => screen.getByRole("group", { name });
     const named = within(card(/^Step 1:/)).getByRole("heading", { level: 3 });
     const second = props.steps.find((step) => step.id === "p2");
-    // LC-04 (Decision 4): an untitled prompt draws no title line in its own tile, where its text shows; its menu names it by its words.
+    // TR-01: an untitled prompt is titled by its first line in its own tile; its menu still names it by its words (LC-04).
     expect(second?.title).toBeNull();
-    expect(within(card(/^Step 2:/)).queryByRole("heading", { level: 3 })).toBeNull();
+    expect(within(card(/^Step 2:/)).getByRole("heading", { level: 3 }).textContent).toBe(promptLinesOf(second?.text ?? "")[0]);
     expect(within(card(/^Step 2:/)).getByRole("button", { name: `${P2_NAME()} options` })).toBeTruthy();
     expect(within(card(/^Step 2:/)).queryByTestId("prompt-place")).toBeNull();
     expect(named.textContent).toBe("Homepage copy");
@@ -138,7 +139,9 @@ describe("step cards", () => {
     const steps = base.steps.map((step) => (step.id === "p2" ? { ...step, text: "## Plan\n**Bold** and `code`", changes: [] } : step));
     list({ steps });
     const card = screen.getByRole("group", { name: /^Step 2:/ });
-    expect(within(card).getByText("Plan Bold and code")).toBeTruthy();
+    // TR-01: the first line is the title, the lines after it the body; both as plain words.
+    expect(within(card).getByRole("heading", { level: 3 }).textContent).toBe("Plan");
+    expect(within(card).getByTestId("prompt-body").textContent).toBe("Bold and code");
   });
 
   it("renames in place: Enter saves, Esc cancels", async () => {
