@@ -10,6 +10,7 @@
 // before anything is written, and the .mcp.json and .claude/settings.json files themselves are never uploaded:
 // only what is read out of them is kept. Pure, but for the writes at the end.
 
+import { labelOf } from "@/lib/build/customEntry";
 import type { Json } from "@/integrations/supabase/types";
 import { matchesProjectFile, TOOLS } from "@/lib/tools/registry";
 
@@ -275,7 +276,7 @@ export function setupItemsOf(tree: readonly NodeTree[], session?: string | null)
         : setup.kind === "skill"
         ? (str(skill?.name) ?? str(payload.title) ?? "Skill")
         : setup.kind === "server"
-          ? (str(payload.service) ?? "MCP server")
+          ? (str(labelOf(payload.service)) ?? "MCP server")
           : setup.kind === "rule"
             ? (str(payload.source) ?? "")
             : (str(payload.title) ?? "Untitled file");

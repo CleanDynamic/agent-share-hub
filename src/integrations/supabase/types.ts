@@ -1962,6 +1962,131 @@ export type Database = {
           },
         ]
       }
+      composed_drafts: {
+        Row: {
+          ai_written: NonNullable<Json>
+          build_id: string
+          classification: NonNullable<Json>
+          client_id: string | null
+          composed_at: string
+          composed_by: string | null
+          counts: NonNullable<Json>
+          description_ai: boolean
+          gaps: NonNullable<Json>
+          idempotency_key: string | null
+          rebuilt: NonNullable<Json>
+          revision: number
+          secrets: NonNullable<Json>
+          skipped: NonNullable<Json>
+          source_ids: string[]
+          tools: string[]
+          updated_at: string
+          user_id: string
+          values: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          ai_written?: NonNullable<Json>
+          build_id: string
+          classification?: NonNullable<Json>
+          client_id?: string | null
+          composed_at?: string
+          composed_by?: string | null
+          counts?: NonNullable<Json>
+          description_ai?: boolean
+          gaps?: NonNullable<Json>
+          idempotency_key?: string | null
+          rebuilt?: NonNullable<Json>
+          revision?: number
+          secrets?: NonNullable<Json>
+          skipped?: NonNullable<Json>
+          source_ids?: string[]
+          tools?: string[]
+          updated_at?: string
+          user_id: string
+          values?: NonNullable<Json>
+        }
+        Update: {
+          ai_written?: NonNullable<Json>
+          build_id?: string
+          classification?: NonNullable<Json>
+          client_id?: string | null
+          composed_at?: string
+          composed_by?: string | null
+          counts?: NonNullable<Json>
+          description_ai?: boolean
+          gaps?: NonNullable<Json>
+          idempotency_key?: string | null
+          rebuilt?: NonNullable<Json>
+          revision?: number
+          secrets?: NonNullable<Json>
+          skipped?: NonNullable<Json>
+          source_ids?: string[]
+          tools?: string[]
+          updated_at?: string
+          user_id?: string
+          values?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "composed_drafts_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: true
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      connector_permissions: {
+        Row: {
+          client_id: string
+          drafts_write: boolean
+          proposals_write: boolean
+          sources_read: boolean
+          sources_write: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          drafts_write?: boolean
+          proposals_write?: boolean
+          sources_read?: boolean
+          sources_write?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          drafts_write?: boolean
+          proposals_write?: boolean
+          sources_read?: boolean
+          sources_write?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      connector_write_buckets: {
+        Row: {
+          added_by: string
+          bucket_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by: string
+          bucket_id: string
+          created_at?: string
+        }
+        Update: {
+          added_by?: string
+          bucket_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       content_blocks: {
         Row: {
           block_type: string
@@ -3829,6 +3954,57 @@ export type Database = {
           },
         ]
       }
+      draft_files: {
+        Row: {
+          build_id: string
+          checked_at: string | null
+          created_at: string
+          id: string
+          media_type: string
+          name: string
+          path: string
+          sha256: string
+          size: number
+          state: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          build_id: string
+          checked_at?: string | null
+          created_at?: string
+          id?: string
+          media_type: string
+          name: string
+          path: string
+          sha256: string
+          size: number
+          state?: string
+          user_id: string
+        }
+        Update: {
+          build_id?: string
+          checked_at?: string | null
+          created_at?: string
+          id?: string
+          media_type?: string
+          name?: string
+          path?: string
+          sha256?: string
+          size?: number
+          state?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "draft_files_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       edge_rate_limits: {
         Row: {
           bucket: string
@@ -4076,6 +4252,7 @@ export type Database = {
           sealed_at: string | null
           secret_findings: Json | null
           source_hint: string | null
+          source_id: string | null
           source_revision: number | null
           source_session_id: string | null
           status: string
@@ -4111,6 +4288,7 @@ export type Database = {
           sealed_at?: string | null
           secret_findings?: Json | null
           source_hint?: string | null
+          source_id?: string | null
           source_revision?: number | null
           source_session_id?: string | null
           status?: string
@@ -4145,6 +4323,7 @@ export type Database = {
           sealed_at?: string | null
           secret_findings?: Json | null
           source_hint?: string | null
+          source_id?: string | null
           source_revision?: number | null
           source_session_id?: string | null
           status?: string
@@ -4177,6 +4356,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "import_sessions_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "import_sources"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "import_sessions_target_build_id_fkey"
             columns: ["target_build_id"]
             isOneToOne: false
@@ -4184,6 +4370,67 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      import_sources: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          deleted_at: string | null
+          entries: NonNullable<Json>
+          id: string
+          known_losses: NonNullable<Json>
+          project_hints: NonNullable<Json>
+          raw_expires_at: string | null
+          redacted_path: string | null
+          revision: number
+          secret_findings: NonNullable<Json>
+          source_kind: string | null
+          source_session_id: string | null
+          title: string | null
+          tool: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          entries?: NonNullable<Json>
+          id?: string
+          known_losses?: NonNullable<Json>
+          project_hints?: NonNullable<Json>
+          raw_expires_at?: string | null
+          redacted_path?: string | null
+          revision?: number
+          secret_findings?: NonNullable<Json>
+          source_kind?: string | null
+          source_session_id?: string | null
+          title?: string | null
+          tool?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          deleted_at?: string | null
+          entries?: NonNullable<Json>
+          id?: string
+          known_losses?: NonNullable<Json>
+          project_hints?: NonNullable<Json>
+          raw_expires_at?: string | null
+          redacted_path?: string | null
+          revision?: number
+          secret_findings?: NonNullable<Json>
+          source_kind?: string | null
+          source_session_id?: string | null
+          title?: string | null
+          tool?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       learning_path_progress: {
         Row: {
@@ -5205,6 +5452,33 @@ export type Database = {
           },
         ]
       }
+      post_disclosures: {
+        Row: {
+          created_at: string
+          label: string
+          post_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          label: string
+          post_id: string
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_disclosures_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: true
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_follows: {
         Row: {
           created_at: string
@@ -5444,6 +5718,117 @@ export type Database = {
             columns: ["to_space_id"]
             isOneToOne: false
             referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_proposals: {
+        Row: {
+          attachment_ids: string[]
+          body: string
+          client_id: string | null
+          content_origin: string
+          created_at: string
+          expires_at: string
+          fields: NonNullable<Json>
+          id: string
+          idempotency_key: string | null
+          kind: string
+          piece_refs: NonNullable<Json>
+          posted_at: string | null
+          posted_label: string | null
+          posted_post_id: string | null
+          posted_revision: number | null
+          prepared_by: string | null
+          reply_to_id: string | null
+          revision: number
+          space_id: string | null
+          status: string
+          thread_id: string | null
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_ids?: string[]
+          body: string
+          client_id?: string | null
+          content_origin: string
+          created_at?: string
+          expires_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          idempotency_key?: string | null
+          kind: string
+          piece_refs?: NonNullable<Json>
+          posted_at?: string | null
+          posted_label?: string | null
+          posted_post_id?: string | null
+          posted_revision?: number | null
+          prepared_by?: string | null
+          reply_to_id?: string | null
+          revision?: number
+          space_id?: string | null
+          status?: string
+          thread_id?: string | null
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attachment_ids?: string[]
+          body?: string
+          client_id?: string | null
+          content_origin?: string
+          created_at?: string
+          expires_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          idempotency_key?: string | null
+          kind?: string
+          piece_refs?: NonNullable<Json>
+          posted_at?: string | null
+          posted_label?: string | null
+          posted_post_id?: string | null
+          posted_revision?: number | null
+          prepared_by?: string | null
+          reply_to_id?: string | null
+          revision?: number
+          space_id?: string | null
+          status?: string
+          thread_id?: string | null
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_proposals_posted_post_id_fkey"
+            columns: ["posted_post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_proposals_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_proposals_space_id_fkey"
+            columns: ["space_id"]
+            isOneToOne: false
+            referencedRelation: "spaces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_proposals_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
             referencedColumns: ["id"]
           },
         ]
@@ -6741,6 +7126,125 @@ export type Database = {
           },
         ]
       }
+      source_group_members: {
+        Row: {
+          created_at: string
+          group_id: string
+          source_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          source_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          source_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "source_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_group_members_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "import_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      source_groups: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          dismissed_at: string | null
+          id: string
+          name: string
+          origin: string
+          reasons: NonNullable<Json>
+          signature: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          name: string
+          origin?: string
+          reasons?: NonNullable<Json>
+          signature?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          dismissed_at?: string | null
+          id?: string
+          name?: string
+          origin?: string
+          reasons?: NonNullable<Json>
+          signature?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      source_reads: {
+        Row: {
+          at: string
+          client_id: string
+          group_id: string | null
+          id: string
+          kind: string
+          source_ids: string[]
+          tool: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          client_id: string
+          group_id?: string | null
+          id?: string
+          kind: string
+          source_ids?: string[]
+          tool?: string | null
+          user_id: string
+        }
+        Update: {
+          at?: string
+          client_id?: string
+          group_id?: string | null
+          id?: string
+          kind?: string
+          source_ids?: string[]
+          tool?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_reads_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "source_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       space_handovers: {
         Row: {
           from_user: string | null
@@ -7757,7 +8261,10 @@ export type Database = {
         Args: { _client_id: string; _reason?: string }
         Returns: undefined
       }
+      build_is_served: { Args: { _build_id: string }; Returns: boolean }
+      build_licence_status: { Args: { _facets: string[] }; Returns: string }
       build_maker: { Args: { _build: string }; Returns: string }
+      build_media_is_served: { Args: { _name: string }; Returns: boolean }
       builds_count_spread: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -7773,6 +8280,14 @@ export type Database = {
       }
       can_read_item: { Args: { _item: string }; Returns: boolean }
       can_read_item_body: { Args: { _item: string }; Returns: boolean }
+      check_draft_file: {
+        Args: { _draft_id: string; _matched: boolean; _sha256: string }
+        Returns: string
+      }
+      claim_post_proposal: {
+        Args: { _id: string; _revision: number }
+        Returns: Json
+      }
       classification_facets: { Args: { thresholds?: Json }; Returns: Json }
       collection_saved_by_count: {
         Args: { _collection_ids: string[] }
@@ -7781,13 +8296,42 @@ export type Database = {
           saved_by: number
         }[]
       }
+      composed_line: { Args: { _build_id: string }; Returns: Json }
       connector_blocked: { Args: Record<PropertyKey, never>; Returns: boolean }
+      connector_may: { Args: { _scope: string }; Returns: boolean }
+      connector_may_write_bucket: {
+        Args: { _bucket: string }
+        Returns: boolean
+      }
+      connector_switch_on: { Args: { _scope: string }; Returns: boolean }
+      connector_switches: { Args: Record<PropertyKey, never>; Returns: Json }
+      connector_tool_name: { Args: { _client: string }; Returns: string }
       content_file_item: { Args: { _name: string }; Returns: string }
+      create_composed_draft: {
+        Args: {
+          _check: Json
+          _composed_by?: string
+          _idempotency_key?: string
+          _rows: Json
+          _source_ids?: string[]
+        }
+        Returns: Json
+      }
       create_post: { Args: { p: Json }; Returns: string }
       data_export_done: { Args: Record<PropertyKey, never>; Returns: undefined }
       data_export_wait_seconds: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      declare_draft_file: {
+        Args: {
+          _draft_id: string
+          _media_type: string
+          _name: string
+          _sha256: string
+          _size: number
+        }
+        Returns: Json
       }
       decline_space_proposal: {
         Args: { _proposal: string; _reason: string }
@@ -7795,6 +8339,7 @@ export type Database = {
       }
       delete_account_rows: { Args: { _uid: string }; Returns: undefined }
       delete_build_comment: { Args: { _comment_id: string }; Returns: string }
+      discard_post_proposal: { Args: { _id: string }; Returns: string }
       edge_rate_limit_hit: {
         Args: { _bucket: string; _limit: number; _window_seconds: number }
         Returns: boolean
@@ -7802,6 +8347,15 @@ export type Database = {
       expire_import_sessions: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      finish_post_proposal: {
+        Args: {
+          _id: string
+          _label: string
+          _post_id: string
+          _revision: number
+        }
+        Returns: undefined
       }
       gallery_facets: { Args: { thresholds?: Json }; Returns: Json }
       gallery_facets_base: { Args: { thresholds?: Json }; Returns: Json }
@@ -7891,6 +8445,10 @@ export type Database = {
       get_profile_side: { Args: { p_username: string }; Returns: Json }
       get_quest_state: { Args: { _user_id?: string }; Returns: Json }
       get_visible_surfaces: { Args: { _user_id?: string }; Returns: Json }
+      group_sources: {
+        Args: { _group_id?: string; _name?: string; _source_ids: string[] }
+        Returns: Json
+      }
       hand_over_space: {
         Args: { _space: string; _to: string }
         Returns: undefined
@@ -7942,8 +8500,22 @@ export type Database = {
         }
         Returns: Json
       }
+      import_complete_source: {
+        Args: {
+          _import_id: string
+          _lease: string
+          _outcome: string
+          _result?: Json
+          _source?: Json
+        }
+        Returns: Json
+      }
       import_pipe_on: { Args: Record<PropertyKey, never>; Returns: boolean }
       import_rate_hit: { Args: { _action: string }; Returns: boolean }
+      import_raw_overdue: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       import_seal: {
         Args: { _expected_chunks: number; _import_id: string }
         Returns: Json
@@ -8013,6 +8585,10 @@ export type Database = {
           username: string
         }[]
       }
+      log_source_read: {
+        Args: { _group_id?: string; _kind: string; _source_ids?: string[] }
+        Returns: Json
+      }
       maker_build_metrics: {
         Args: { uid: string }
         Returns: {
@@ -8050,6 +8626,10 @@ export type Database = {
         Args: { _proposal: string; _slug: string }
         Returns: string
       }
+      piece_is_served: {
+        Args: { _build_id: string; _piece_id: string }
+        Returns: boolean
+      }
       post_attachment_owner: {
         Args: { _build: string; _kind: string; _node: string; _session: string }
         Returns: string
@@ -8059,7 +8639,25 @@ export type Database = {
         Args: { _root: string; _user: string }
         Returns: string
       }
+      post_from_proposal: {
+        Args: { _id: string; _label: string; _revision: number; p: Json }
+        Returns: string
+      }
       posts_tags_ok: { Args: { tags: string[] }; Returns: boolean }
+      prepare_post_proposal: {
+        Args: {
+          _attachment_ids: string[]
+          _body: string
+          _content_origin: string
+          _fields: Json
+          _idempotency_key: string
+          _kind: string
+          _piece_refs: Json
+          _target: Json
+          _title: string
+        }
+        Returns: Json
+      }
       profile_crop_ok: { Args: { c: Json }; Returns: boolean }
       profile_level_of: { Args: { p_user: string }; Returns: number }
       profile_links_ok: { Args: { l: string[] }; Returns: boolean }
@@ -8079,6 +8677,30 @@ export type Database = {
       }
       profile_settings_ok: { Args: { s: Json }; Returns: boolean }
       proposal_examples_ok: { Args: { examples: string[] }; Returns: boolean }
+      proposal_piece_ref: { Args: { _ref: Json; _uid: string }; Returns: Json }
+      proposal_target_open: {
+        Args: { _reply_to: string; _thread: string }
+        Returns: boolean
+      }
+      published_build: {
+        Args: { _build_id: string; _limit?: number; _offset?: number }
+        Returns: Json
+      }
+      published_piece: { Args: { _piece_id: string }; Returns: Json }
+      published_search: {
+        Args: {
+          _filters?: Json
+          _kinds?: string[]
+          _limit?: number
+          _offset?: number
+          _query: string
+        }
+        Returns: Json
+      }
+      published_setup: {
+        Args: { _build_id: string; _session_key: string }
+        Returns: Json
+      }
       purpose_examples_ok: { Args: { examples: string[] }; Returns: boolean }
       rc_notify: {
         Args: {
@@ -8130,12 +8752,24 @@ export type Database = {
           works: number
         }[]
       }
+      release_draft_file: { Args: { _file_id: string }; Returns: string }
       request_ip: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_report: {
         Args: { action: string; report: string }
         Returns: undefined
       }
       respec_track: { Args: { _track: string }; Returns: string }
+      revise_post_proposal: {
+        Args: {
+          _attachment_ids?: string[]
+          _body: string
+          _id: string
+          _piece_refs?: Json
+          _revision: number
+          _title: string
+        }
+        Returns: Json
+      }
       revoke_user_session: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -8161,6 +8795,15 @@ export type Database = {
           id: string
           similarity: number
           title: string
+        }[]
+      }
+      served_node_ids: {
+        Args: { _build_id: string }
+        Returns: {
+          depth: number
+          id: string
+          parent_id: string
+          sort_path: number[]
         }[]
       }
       sessions_of_user: { Args: { _user_id: string }; Returns: Json[] }
@@ -8217,6 +8860,10 @@ export type Database = {
         Returns: undefined
       }
       set_user_track: { Args: { _track: string }; Returns: undefined }
+      settle_composed_rebuilt: {
+        Args: { _choice: string; _draft_id: string; _node_id: string }
+        Returns: undefined
+      }
       site_hidden_posts_of: {
         Args: { _root: string }
         Returns: {
@@ -8240,6 +8887,10 @@ export type Database = {
         }
         Returns: number
       }
+      suggest_source_groups: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       sv01_lineage_visible: {
         Args: { _creator: string; _status: string; _visibility: string }
         Returns: boolean
@@ -8257,6 +8908,10 @@ export type Database = {
       unhide_work: {
         Args: { _position: number; _post: string }
         Returns: undefined
+      }
+      update_composed_draft: {
+        Args: { _base_revision: number; _draft_id: string; _patches: Json }
+        Returns: Json
       }
       use_build_suggestion: { Args: { _comment_id: string }; Returns: string }
       use_post_suggestion: {

@@ -17,6 +17,7 @@ import type { AddRetrievalInput, RetrievalCurrent } from "./AddRetrievalDialog";
 import { retrievalOf } from "@/lib/build/retrieval";
 import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
 import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromptDialog";
+import { modelDraftOf } from "@/lib/build/customEntry";
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
 import type { CodeInsideInput, CodeInsideSeed } from "./CodeInsideDialog";
@@ -260,7 +261,7 @@ export function systemPromptCurrent(view: V<"system_prompt">): SystemPromptCurre
     text: facts.text,
     applies: scope.kind,
     picked: scope.kind === "prompts" ? scope.ids : [],
-    model: text(view.payload.model),
+    model: modelDraftOf(view.payload.model),
     version: facts.version ?? "",
     described: Object.fromEntries(variableNamesIn(facts.text).map((name) => [name, saved.find((entry) => entry.name === name)?.description ?? ""])),
   };
@@ -388,7 +389,7 @@ export function saveCheck(view: V<"check">, input: AddCheckInput, h: H): void {
     "Test method": { method: input.method ?? "" },
     Reviewer: { reviewer: input.reviewer ?? "" },
     "Scoring method": { how: input.scoring?.how ?? "", target: input.scoring?.target ?? "" },
-    "Model tested": { model: input.modelTested?.model ?? "", version: input.modelTested?.version ?? "" },
+    "Model tested": { model: modelDraftOf(input.modelTested?.model), version: input.modelTested?.version ?? "" },
     [CHECK_DIALOG_COPY.evidence]: { evidence: JSON.stringify(input.evidenceDraft ?? EMPTY_EVIDENCE) },
   });
   // SW-08 P3: what it tested, only when the answer changed; its `uses` stays as it was (the Uses block edits that).
@@ -511,7 +512,7 @@ export function saveSystemPrompt(view: V<"system_prompt">, input: AddSystemPromp
   if (!same(scope, scopeOf(view.payload.scope))) h.onExtras?.(id, { scope: scopeValue(scope) });
   const names = variableNamesIn(input.text);
   saveRows(h, id, systemPromptRows({ ...view.payload, text: input.text }), {
-    Model: { model: input.model ?? "" },
+    Model: { model: modelDraftOf(input.model) },
     Version: { version: input.version ?? "" },
     Variables: Object.fromEntries(names.map((name) => [name, input.variables?.find((entry) => entry.name === name)?.description ?? ""])),
   });

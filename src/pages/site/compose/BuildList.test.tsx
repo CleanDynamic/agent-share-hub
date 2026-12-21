@@ -12,6 +12,7 @@ import { untitledName, type Step } from "@/lib/build/graph";
 import { sandboxListProps, sandboxManualFixture, sandboxTeamFixture } from "@/dev/fixtures/sandbox";
 
 import type { BuildListProps } from "./BuildList";
+import { promptLinesOf } from "@/lib/build/cardLayout";
 import { BuildList as BuildList } from "./BuildList";
 import { NO_APP } from "./sourcesModel";
 import { agentEyebrow, dividers, isClamped, madeIn, madeLine } from "./buildListModel";
@@ -87,9 +88,9 @@ describe("step cards", () => {
     const card = (name: RegExp) => screen.getByRole("group", { name });
     const named = within(card(/^Step 1:/)).getByRole("heading", { level: 3 });
     const second = props.steps.find((step) => step.id === "p2");
-    // LC-04 (Decision 4): an untitled prompt draws no title line in its own tile, where its text shows; its menu names it by its words.
+    // TR-01: an untitled prompt is titled by its first line in its own tile; its menu still names it by its words (LC-04).
     expect(second?.title).toBeNull();
-    expect(within(card(/^Step 2:/)).queryByRole("heading", { level: 3 })).toBeNull();
+    expect(within(card(/^Step 2:/)).getByRole("heading", { level: 3 }).textContent).toBe(promptLinesOf(second?.text ?? "")[0]);
     expect(within(card(/^Step 2:/)).getByRole("button", { name: `${P2_NAME()} options` })).toBeTruthy();
     expect(within(card(/^Step 2:/)).queryByTestId("prompt-place")).toBeNull();
     expect(named.textContent).toBe("Homepage copy");
@@ -138,7 +139,9 @@ describe("step cards", () => {
     const steps = base.steps.map((step) => (step.id === "p2" ? { ...step, text: "## Plan\n**Bold** and `code`", changes: [] } : step));
     list({ steps });
     const card = screen.getByRole("group", { name: /^Step 2:/ });
-    expect(within(card).getByText("Plan Bold and code")).toBeTruthy();
+    // TR-01: the first line is the title, the lines after it the body; both as plain words.
+    expect(within(card).getByRole("heading", { level: 3 }).textContent).toBe("Plan");
+    expect(within(card).getByTestId("prompt-body").textContent).toBe("Bold and code");
   });
 
   it("renames in place: Enter saves, Esc cancels", async () => {
@@ -217,14 +220,18 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(screen.getByTestId("model-cleared").textContent).toBe("");
   });
 
-  it("draws no model menu for a tool that answers prompts by itself, and saves no prompt", () => {
+  it("RT-02: takes a tool that usually runs as an agent as the prompt's tool, and offers Add as an agent beside it", async () => {
     const props = list();
+    const field = screen.getByPlaceholderText("Add a prompt to this session") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Triage my inbox" } });
     pickTool("hermes", /^Hermes Agent/);
-    expect(screen.queryByRole("button", { name: /^model/ })).toBeNull();
-    // Hermes Agent answers prompts by itself: no model menu, the line and the button instead.
-    expect(screen.getByText("Hermes Agent answers prompts by itself. Add it as an agent.")).toBeTruthy();
-    expect((screen.getByTestId("composer-add") as HTMLButtonElement).disabled).toBe(true);
-    expect(props.onAddPrompt).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /^model/ })).toBeTruthy();
+    expect(screen.getByText("Hermes Agent usually works as an agent. You could add it as one instead.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add as an agent" })).toBeTruthy();
+    const add = screen.getByTestId("composer-add") as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    await waitFor(() => expect(props.onAddPrompt).toHaveBeenCalledWith(expect.objectContaining({ text: "Triage my inbox", tool: "hermes-agent" })));
   });
 
   it("hands Add as an agent the tool and the text, and clears the field once the agent is saved", async () => {
@@ -249,15 +256,15 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(field.value).toBe("Triage my inbox");
   });
 
-  it("offers a typed model through Other model… for a tool that takes one", () => {
+  it("offers a typed model through Another model for a tool that takes one (RT-03)", () => {
     const props = list();
     pickTool("claude code", "Claude Code");
     openMenu("model");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Other model…" }));
-    const other = screen.getByRole("textbox", { name: "Other model" }) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    const other = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
     expect(other.maxLength).toBe(40);
     fireEvent.change(other, { target: { value: "my-local-llm" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
     fireEvent.change(screen.getByPlaceholderText("Add a prompt to this session"), { target: { value: "Go" } });
     fireEvent.click(screen.getByTestId("composer-add"));
     expect(props.onAddPrompt).toHaveBeenCalledWith({ text: "Go", tool: "claude-code", model: "my-local-llm" });

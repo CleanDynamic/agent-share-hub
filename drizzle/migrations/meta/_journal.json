@@ -624,6 +624,69 @@
       "when": 1797619017200,
       "tag": "0088_mc02_imports_that_hold",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797861958700,
+      "tag": "0089_mc05_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1797861986655,
+      "tag": "0090_mc01_storage_buckets",
+      "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1797862014742,
+      "tag": "0091_mc06_composed_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797862035152,
+      "tag": "0092_mc07_hub",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797862052462,
+      "tag": "0093_mc08_reading_the_hub",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797862072020,
+      "tag": "0094_mc09_connect",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797862090473,
+      "tag": "0095_mc13_reading_published_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797862107443,
+      "tag": "0096_mc14_post_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797862122660,
+      "tag": "0097_mc15_composed_line",
+      "breakpoints": true
     }
   ]
 }

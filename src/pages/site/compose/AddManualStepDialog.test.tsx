@@ -23,8 +23,8 @@ function open(over: Partial<AddManualStepDialogProps> = {}) {
 const toolButton = () => screen.getByRole("button", { name: /(^|, )App$/ });
 const pickApp = (name: string) => {
   fireEvent.click(toolButton());
-  fireEvent.change(screen.getByRole("combobox", { name: "Find an app" }), { target: { value: name } });
-  fireEvent.keyDown(screen.getByRole("combobox", { name: "Find an app" }), { key: "Enter" });
+  fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: name } });
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Find a tool" }), { key: "Enter" });
 };
 const where = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const nextButton = () => screen.getByTestId("progression-next") as HTMLButtonElement;
@@ -82,14 +82,14 @@ describe("Add › Manual step, the Manual step progression (SW-08 P2)", () => {
     expect(nextButton().disabled).toBe(false);
   });
 
-  it("an app comes from the apps list, with no AI tool in it, and no default", () => {
+  it("RT-02: an app comes from every tool, the build's first, and no default", () => {
     open({ inBuild: ["GitHub"], start: "where" });
     expect(toolButton().textContent).toBe("Select an app");
     fireEvent.click(toolButton());
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
-    const names = screen.getAllByRole("option").map((o) => o.textContent);
-    expect(names).toContain("GitHub");
-    expect(names).not.toContain("Claude");
+    const names = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+    expect(names[0].startsWith("GitHub")).toBe(true);
+    expect(names.some((name) => name.startsWith("Claude"))).toBe(true);
   });
 
   it("saves today's payload for today's answers, with nothing new when the new questions are skipped", () => {

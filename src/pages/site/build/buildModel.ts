@@ -4,6 +4,7 @@
    NOTHING HERE FETCHES. `BuildPage` loads, these map, `BuildView` draws; the dev
    compare page builds the same shapes from the sample data. */
 
+import { labelOf } from "@/lib/build/customEntry";
 import type { SetupItemView } from "@/lib/build/setupWindow";
 import type { ReactNode } from "react";
 import type { ComposedLine, ReuseSource } from "@/lib/build/composedLine";
@@ -842,7 +843,10 @@ export function runBody(
     return { steps: base, prerequisites: prereqs, allText: runSequenceText(build, prerequisites, steps), words: runLayer ? layerSteps(runLayer, resolveNode) : null };
   }
   const names: Record<string, string> = {};
-  for (const node of tree) if (node.type === "integration" && typeof (node.payload as { service?: unknown } | null)?.service === "string") names[node.id] = (node.payload as { service: string }).service;
+  for (const node of tree) {
+    const service = node.type === "integration" ? labelOf((node.payload as { service?: unknown } | null)?.service) : null;
+    if (service) names[node.id] = service;
+  }
   const decorated = hasRuntimeFacts(graph)
     ? decorateRun(base, graph, groups, names)
     : base.map((item, index): RunItemOut => ({ ...item, number: String(index + 1) }));

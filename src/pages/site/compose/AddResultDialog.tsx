@@ -49,6 +49,7 @@ import { Alert, Block, BlockHead, Count, DropZone, FieldArea, FieldInput, FileBu
 import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 
 export const RESULT_DIALOG_COPY = {
   /** WD-15: the eyebrow of the adding window, the kind alone: it has no number yet. */
@@ -374,7 +375,7 @@ function Form({ onAdd: add, onCancel, phone, inBuild = [], current, edit }: Pick
 
       {kind === "external_change" ? (
         <Row id={`${uid}-app`} label={RESULT_DIALOG_COPY.application} group phone={phone}>
-          <ToolPicker label={RESULT_DIALOG_COPY.application} value={application} onChange={setApplication} inBuild={inBuild} phone={phone} step="tool" list="app" placeholder={RESULT_DIALOG_COPY.selectApplication} field />
+          <ToolPicker label={RESULT_DIALOG_COPY.application} value={application} onChange={setApplication} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.resultApplication} placeholder={RESULT_DIALOG_COPY.selectApplication} field />
         </Row>
       ) : null}
 

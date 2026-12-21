@@ -179,7 +179,9 @@ describe("every tile, with every optional field given (CA-15 P10)", () => {
   it("puts the one link of each tile in its footer: Show all lines, Show all steps, Show prompts, Show agents", () => {
     show(full());
     const link = (kind: string, name: string) => within(cards().find((el) => el.getAttribute("data-kind") === kind) as HTMLElement).getByRole("button", { name });
-    expect(link("manual", "Show all steps").closest('[data-testid="tile-footer"]')).toBeTruthy();
+    // TR-01: a manual step's footer has one job; every step is in its window, so no "Show all steps".
+    expect(within(cards().find((el) => el.getAttribute("data-kind") === "manual") as HTMLElement).queryByRole("button", { name: "Show all steps" })).toBeNull();
+    void link;
     const team = (document.querySelector('[data-testid="step-card"][data-kind="team"]') as HTMLElement);
     expect(within(team).getByRole("button", { name: "Show agents" }).closest('[data-testid="tile-footer"]')).toBeTruthy();
   });

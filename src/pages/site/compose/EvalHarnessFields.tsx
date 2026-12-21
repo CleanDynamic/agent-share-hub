@@ -87,6 +87,7 @@ import {
 import { FieldArea, FieldInput, Hint, Inline, LabelText, OptionGrid, PANEL_LIST, Panel, RecipeButton, SegmentedField, TextLink, NARROW } from "./modalRecipes";
 import { EvidenceControl } from "./EvidenceControl";
 import { evidenceDraftOf, evidenceDraftRefusal, evidenceFromDraft, type EvidenceDraft, type EvidencePayload } from "@/lib/build/evidenceKinds";
+import { isCustomEntry } from "@/lib/build/customEntry";
 import { ModelPicker } from "./ModelPicker";
 import { OptionalField, summaryOf } from "./OptionalSection";
 import { PickMenu } from "./PickMenu";
@@ -482,7 +483,7 @@ export function harnessFields({ extras, onChange, phone }: EvalFieldsProps): Rea
       {hasJudge ? (
         <>
           <span>Judge model</span>
-          <ModelPicker tool={null} anyWithoutTool value={typeof extras.judge_model === "string" ? extras.judge_model : null} onChange={(model) => set("judge_model", model)} phone={phone} field />
+          <ModelPicker tool={null} anyWithoutTool value={typeof extras.judge_model === "string" || isCustomEntry(extras.judge_model) ? extras.judge_model : null} onChange={(model) => set("judge_model", model)} onEntry={(entry) => set("judge_model", entry)} phone={phone} field />
         </>
       ) : null}
       <FieldInput phone={phone} aria-label="Framework" maxLength={FRAMEWORK_MAX} value={typeof extras.framework === "string" ? extras.framework : ""} placeholder="e.g. DeepEval" onChange={(event) => set("framework", event.target.value || null)} />

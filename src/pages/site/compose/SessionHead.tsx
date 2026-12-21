@@ -40,6 +40,7 @@ import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
 import { SESSION_META, SESSION_NAME, SESSION_ROW_FACTS, SESSION_ROW_LINES, SESSION_ROW_MARK, SESSION_ROW_TITLE, sessionRowStyle, textLinkBox } from "./tileRecipes";
 import { NO_APP, type SourceSession } from "./sourcesModel";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { RemoveRow, useReason } from "./removePieces";
 import { useBuildSelectionContext } from "./useBuildSelection";
 import { useCrossfade } from "./buildMotion";
@@ -71,7 +72,8 @@ export const SESSION_HEAD_COPY = {
   mergeUp: "Merge with the session above",
   moveToPart: "Move to part…",
   sameStage: "Same stage as the session above",
-  count: (n: number) => `${n} ${n === 1 ? "step" : "steps"}`,
+  /** TR-01: steps and outputs are counted apart, "3 steps · 7 outputs"; no outputs, no second count. */
+  count: (n: number, outputs = 0) => `${n} ${n === 1 ? "step" : "steps"}${outputs > 0 ? ` · ${outputs} ${outputs === 1 ? "output" : "outputs"}` : ""}`,
   typedPast: (n: number) => `${n}/${SESSION_TITLE_MAX}`,
 } as const;
 
@@ -109,6 +111,8 @@ export interface SessionHeadProps {
   phone: boolean;
   /** How many tiles the session holds. */
   tiles: number;
+  /** TR-01: how many outputs its steps made, counted apart from its steps. */
+  outputs?: number;
   collapsed: boolean;
   /** The id of the element that holds the tiles, for `aria-controls`. */
   controls: string;
@@ -247,7 +251,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, setupEntries, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, setupEntries, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
@@ -290,7 +294,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         ·
       </span>
       {session.tool === NO_APP && onPickApp && maker ? (
-        <ToolPicker small label={`Pick a harness for session ${session.number}`} placeholder={SESSION_HEAD_COPY.chooseHarness} value={null} onChange={(tool) => onPickApp(session.key, tool)} inBuild={inBuild} allowNone={false} phone={phone} step="session" />
+        <ToolPicker small label={`Pick a harness for session ${session.number}`} placeholder={SESSION_HEAD_COPY.chooseHarness} value={null} onChange={(tool) => onPickApp(session.key, tool)} inBuild={inBuild} allowNone={false} phone={phone} jobs={PICKER_JOBS.session} />
       ) : (
         <span style={{ whiteSpace: "nowrap", ...(session.tool === NO_APP ? { color: t.text2 } : null) }}><FindHit text={session.tool} /></span>
       )}
@@ -357,7 +361,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
         )}
         {collapsed ? (
           <span ref={countRef} data-testid="session-count" style={quiet(t.text2)}>
-            {SESSION_HEAD_COPY.count(tiles)}
+            {SESSION_HEAD_COPY.count(tiles, outputs)}
           </span>
         ) : null}
         {/* CS-07: the session's own conversation, "3 comments · 1 suggestion"; nothing at zero. */}
@@ -405,7 +409,7 @@ export function SessionHead({ session, phone, tiles, collapsed, controls, onTogg
     const facts: { id: string; words: string }[] = [
       { id: "session-model", words: model },
       { id: "session-date", words: session.date ?? "" },
-      { id: "session-count", words: SESSION_HEAD_COPY.count(tiles) },
+      { id: "session-count", words: SESSION_HEAD_COPY.count(tiles, outputs) },
       { id: "session-conversation", words: conversation ?? "" },
       { id: "session-keys-removed", words: keysRemoved ?? "" },
       { id: "session-imported", words: session.imported ? SESSION_HEAD_COPY.imported(session.imported.have, session.imported.of) : "" },

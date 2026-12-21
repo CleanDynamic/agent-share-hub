@@ -246,8 +246,8 @@ CREATE TRIGGER guard_import_sources
 -- ---------------------------------------------------------------------------
 -- 5. The bucket takes a whole redacted copy
 -- ---------------------------------------------------------------------------
-UPDATE storage.buckets SET file_size_limit = 1200000
- WHERE id = 'imports' AND (file_size_limit IS NULL OR file_size_limit < 1200000);
+-- Set with Lovable's bucket tool, not here: the migration and run_sql tools reject any change to a bucket's settings. The
+-- imports bucket's file size limit is raised to 1,200,000 bytes BEFORE this file is applied (supabase/BUCKETS.md).
 
 -- ---------------------------------------------------------------------------
 -- 3. import_complete_source

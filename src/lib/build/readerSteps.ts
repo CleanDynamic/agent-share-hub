@@ -8,6 +8,7 @@
 // READERS NEVER SEE A SUGGESTION: nothing here reads `dismissed` or calls
 // suggest.ts. Only the uses the maker accepted are published.
 
+import { labelOf } from "@/lib/build/customEntry";
 import { readerFacts, repoRetrievedLines, type ReaderFact } from "./readerFacts";
 import { readsOutsideContent } from "./outsideContent";
 import { modelLabel } from "@/lib/models/registry";
@@ -463,7 +464,7 @@ function readTools(tree: readonly NodeTree[]): Map<string, ReaderTool> {
         const signIn = Boolean(server && [server.env, server.headers].some((values) => isRecord(values) && Object.keys(values).length > 0));
         tools.set(node.id, {
           id: node.id,
-          name: text(node, "service") ?? "Tool",
+          name: labelOf(node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>).service : null)?.trim() || "Tool",
           ...(connection === "mcp" ? { mcp: { runsAt, signIn, session: setupOfNode(node)?.session ?? null } } : null),
         });
       }

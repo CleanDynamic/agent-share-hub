@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { StepKey } from "@/lib/tools/registry";
+import type { JobNumber } from "@/lib/tools/jobs";
 
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 
 afterEach(cleanup);
 
-function Harness({ initial = null, onChange = () => undefined, allowNone = false, step = "manual" }: { initial?: string | null; onChange?: (value: string | null) => void; allowNone?: boolean; step?: StepKey }) {
+function Harness({ initial = null, onChange = () => undefined, allowNone = false, jobs = PICKER_JOBS.session }: { initial?: string | null; onChange?: (value: string | null) => void; allowNone?: boolean; jobs?: readonly JobNumber[] }) {
   const [value, setValue] = useState<string | null>(initial);
   return (
     <ToolPicker
@@ -21,7 +22,7 @@ function Harness({ initial = null, onChange = () => undefined, allowNone = false
       allowNone={allowNone}
       label="Tool"
       phone={false}
-      step={step}
+      jobs={jobs}
     />
   );
 }
@@ -63,7 +64,7 @@ describe("ToolPicker", () => {
 
   it("offers No tool only with allowNone, and hands back null", () => {
     const onChange = vi.fn();
-    render(<Harness initial="lovable" allowNone onChange={onChange} />);
+    render(<Harness initial="resend" allowNone onChange={onChange} />);
     fireEvent.click(trigger());
     fireEvent.keyDown(find(), { key: "Enter" });
     expect(onChange).toHaveBeenCalledWith(null);
@@ -91,27 +92,54 @@ describe("ToolPicker", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger()));
   });
 
-  it("draws a tool that does not fit the step as unavailable, with where it goes (CA-02)", () => {
+  it("RT-02: offers any tool in any picker, with no refusal, and its jobs under its name", () => {
     const onChange = vi.fn();
-    render(<Harness onChange={onChange} step="tool" />);
+    render(<Harness onChange={onChange} jobs={PICKER_JOBS.addTool} />);
     fireEvent.click(trigger());
-    fireEvent.change(find(), { target: { value: "claude code" } });
-    const claude = screen.getByRole("option", { name: /Claude Code/ });
-    expect(claude.getAttribute("aria-disabled")).toBe("true");
-    expect(claude.textContent).toContain("Add it with Add › Prompt");
-    fireEvent.click(claude);
-    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(find(), { target: { value: "higgsfield" } });
+    const higgsfield = screen.getByRole("option", { name: /Higgsfield/ });
+    expect(higgsfield.getAttribute("aria-disabled")).toBeNull();
+    expect(higgsfield.querySelector('[data-testid="picker-row-jobs"]')?.textContent).toBe("Video and image · MCP, API, CLI");
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/is an AI tool|is an app/);
+    fireEvent.click(higgsfield);
+    expect(onChange).toHaveBeenCalledWith("higgsfield");
   });
 
-  it("still lets a tool that answers prompts by itself be picked on a prompt", () => {
+  it("RT-02: lets Claude Code be picked as a tool, and Hermes Agent on a prompt, with no line saying where they go", () => {
     const onChange = vi.fn();
-    render(<Harness onChange={onChange} step="prompt" />);
+    render(<Harness onChange={onChange} jobs={PICKER_JOBS.addTool} />);
+    fireEvent.click(trigger());
+    fireEvent.change(find(), { target: { value: "claude code" } });
+    fireEvent.click(screen.getByRole("option", { name: /Claude Code/ }));
+    expect(onChange).toHaveBeenCalledWith("claude-code");
+    cleanup();
+    render(<Harness onChange={onChange} jobs={PICKER_JOBS.prompt} />);
     fireEvent.click(trigger());
     fireEvent.change(find(), { target: { value: "hermes" } });
     const hermes = screen.getByRole("option", { name: /Hermes Agent/ });
-    expect(hermes.getAttribute("aria-disabled")).toBeNull();
-    expect(hermes.textContent).toContain("Hermes Agent answers prompts by itself. Add it as an agent.");
+    expect(hermes.textContent).not.toContain("Add it as an agent");
     fireEvent.click(hermes);
     expect(onChange).toHaveBeenCalledWith("hermes-agent");
+  });
+  it("RT-02: Higgsfield's line leads with the job the picker asks for", () => {
+    render(<Harness jobs={PICKER_JOBS.session} />);
+    fireEvent.click(trigger());
+    fireEvent.change(find(), { target: { value: "higgsfield" } });
+    expect(screen.getByRole("option", { name: "Higgsfield" }).querySelector('[data-testid="picker-row-jobs"]')?.textContent).toBe("Sessions · Video and image · MCP, API, CLI");
+  });
+
+  it("RT-02: typing Sora in Add a tool finds it, marked retired, and picks it", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} jobs={PICKER_JOBS.addTool} />);
+    fireEvent.click(trigger());
+    expect(screen.queryByRole("option", { name: "Sora" })).toBeNull();
+    fireEvent.change(find(), { target: { value: "Sora" } });
+    const sora = screen.getByRole("option", { name: "Sora" });
+    expect(sora.getAttribute("aria-disabled")).toBeNull();
+    expect(sora.querySelector('[data-testid="picker-row-jobs"]')?.textContent).toBe("Retired 2026");
+    fireEvent.click(sora);
+    expect(onChange).toHaveBeenCalledWith("sora");
+    expect(trigger().textContent).toBe("Sora");
   });
 });

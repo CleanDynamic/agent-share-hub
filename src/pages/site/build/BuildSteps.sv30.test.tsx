@@ -38,7 +38,6 @@ describe("SV-30: the SDLC session on the build page", () => {
     expect(screen.getAllByTestId("session-detail-line").map((node) => node.textContent)).toEqual([
       "Access: Code (write) · Tests (write) · Start the app (write) · Production logs (read) · Deploy (write) · Feature flags (write) · Issues (write)",
       "Produced: 3 commits · 1 pull request",
-      "3,714 messages · 2 compactions",
       "Human review: high-blast-radius files only (vm/boot.ts, db/migrations/0042_boot_cache.sql)",
     ]);
     expect(screen.getByTestId("goal-line").textContent).toContain("Worked until VM speed 2x · baseline 1x · reached 2.1x");

@@ -70,10 +70,12 @@ import { CODE_DIALOG_COPY } from "./AddCodeDialog";
 import { TOOL_DIALOG_COPY } from "./AddToolDialog";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { ModelPicker } from "./ModelPicker";
+import { labelOf, modelDraftOf, modelFromDraft } from "@/lib/build/customEntry";
 import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
 import { text, typedArea, typedField } from "./refinedStyles";
 import { t } from "@/lib/theme/tokens";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { FIELD_LABEL } from "./composeControls";
 
 /** The words the prompt window uses for the same two rows. */
@@ -93,6 +95,8 @@ export interface ExtraField {
   items?: readonly { value: string; label: string }[];
   /** A field shown only while this holds for the row's values (a metric's target). */
   when?: (values: Record<string, string>) => boolean;
+  /** RT-03: a model field that keeps a custom model whole, held in its value as JSON (`modelDraftOf`). */
+  entry?: true;
 }
 
 export interface ExtraRow {
@@ -132,14 +136,14 @@ function Editor({ field, value, phone, inBuild, set, commit }: { field: ExtraFie
   if (field.kind === "model") {
     return (
       <div>
-        <ModelPicker tool={null} anyWithoutTool value={value || null} onChange={(next) => set(next ?? "", true)} phone={phone} name={field.label} />
+        <ModelPicker tool={null} anyWithoutTool value={modelFromDraft(value) || null} onChange={(next) => set(next ?? "", true)} onEntry={field.entry ? (entry) => set(JSON.stringify(entry), true) : undefined} phone={phone} name={field.label} />
       </div>
     );
   }
   if (field.kind === "tool") {
     return (
       <div>
-        <ToolPicker label={field.label} value={value || null} onChange={(next) => set(next ?? "", true)} inBuild={inBuild} allowNone phone={phone} step="code" placeholder={field.placeholder} />
+        <ToolPicker label={field.label} value={value || null} onChange={(next) => set(next ?? "", true)} inBuild={inBuild} allowNone phone={phone} jobs={PICKER_JOBS.code} placeholder={field.placeholder} />
       </div>
     );
   }
@@ -223,12 +227,12 @@ export function promptRows(payload: Raw, promptText: string): ExtraRow[] {
       description: "",
       summary: summaryOf(settings.model, effortHeld ? `${EFFORT_LABEL[settings.effort]} effort` : null, settings.instructions),
       fields: [
-        { key: "model", label: FULL_PROMPT_COPY.model, kind: "model" },
+        { key: "model", label: FULL_PROMPT_COPY.model, kind: "model", entry: true },
         { key: "effort", label: FULL_PROMPT_COPY.effort, kind: "choice", items: items(EFFORTS, EFFORT_LABEL) },
         { key: "instructions", label: FULL_PROMPT_COPY.instructions, kind: "text", rows: 3, max: 2000 },
       ],
-      values: { model: settings.model, effort: settings.effort === "default" ? "" : settings.effort, instructions: settings.instructions },
-      toPatch: (v) => ({ settings: { model: v.model, effort: v.effort || "default", instructions: v.instructions } }),
+      values: { model: modelDraftOf(settings.modelEntry ?? settings.model), effort: settings.effort === "default" ? "" : settings.effort, instructions: settings.instructions },
+      toPatch: (v) => ({ settings: { model: modelFromDraft(v.model), effort: v.effort || "default", instructions: v.instructions } }),
     },
     /* SV-30 P3: how it was sent, and what it asks for. Both are the maker's to say; neither is read from the text. */
     {
@@ -345,11 +349,11 @@ export function checkRows(payload: Raw): ExtraRow[] {
       description: "",
       summary: summaryOf(extras.modelTested?.model, extras.modelTested?.version),
       fields: [
-        { key: "model", label: CHECK_DIALOG_COPY.modelTested, kind: "model" },
+        { key: "model", label: CHECK_DIALOG_COPY.modelTested, kind: "model", entry: true },
         { key: "version", label: CHECK_DIALOG_COPY.version, kind: "line", max: 40, placeholder: CHECK_DIALOG_COPY.versionPlaceholder },
       ],
-      values: { model: extras.modelTested?.model ?? "", version: extras.modelTested?.version ?? "" },
-      toPatch: (v) => ({ model_tested: { model: v.model ?? "", version: v.version ?? "" } }),
+      values: { model: modelDraftOf(extras.modelTested?.entry ?? extras.modelTested?.model), version: extras.modelTested?.version ?? "" },
+      toPatch: (v) => ({ model_tested: { model: modelFromDraft(v.model), version: v.version ?? "" } }),
     },
     {
       name: CHECK_DIALOG_COPY.evidence,
@@ -466,7 +470,7 @@ export function resultRows(payload: Raw): ExtraRow[] {
 /** A system prompt: the model it was written for, its version and its variables. */
 export function systemPromptRows(payload: Raw): ExtraRow[] {
   const facts = systemPromptOf(payload);
-  const model = str(payload.model).trim();
+  const model = labelOf(payload.model)?.trim() ?? "";
   const names = variableNamesIn(facts.text);
   const saved = variablesOf(payload.variables);
   return [
@@ -474,9 +478,9 @@ export function systemPromptRows(payload: Raw): ExtraRow[] {
       name: SYSTEM_PROMPT_DIALOG_COPY.model,
       description: "",
       summary: summaryOf(model),
-      fields: [{ key: "model", label: SYSTEM_PROMPT_DIALOG_COPY.model, kind: "model" }],
-      values: { model },
-      toPatch: (v) => ({ model: v.model ?? "" }),
+      fields: [{ key: "model", label: SYSTEM_PROMPT_DIALOG_COPY.model, kind: "model", entry: true }],
+      values: { model: modelDraftOf(payload.model) },
+      toPatch: (v) => ({ model: modelFromDraft(v.model) }),
     },
     {
       name: SYSTEM_PROMPT_DIALOG_COPY.version,

@@ -6,6 +6,7 @@ import type { Json } from "@/integrations/supabase/types";
 
 import type { MeasuredCost } from "./comparison";
 import { type FigureSource } from "./pipelineFields";
+import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import { clean, registerCleaners } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
@@ -432,6 +433,8 @@ export interface EvalHarness {
   failureTypesWritten: FailureType[];
   graders: Grader[];
   judgeModel?: string;
+  /** RT-03: the judge is a model the registry doesn't list, stored whole in `judge_model`. */
+  judgeEntry?: CustomEntry;
   framework?: string;
   runsPerCase?: number;
   gate?: Gate;
@@ -440,12 +443,13 @@ export interface EvalHarness {
 export function evalHarnessOf(payload: Raw): EvalHarness | null {
   const failureTypes = failureTypesOf(payload.failure_types);
   const graders = gradersOf(payload.graders);
-  const judgeModel = clean(payload.judge_model, JUDGE_MODEL_MAX);
+  const judgeModel = clean(labelOf(payload.judge_model), JUDGE_MODEL_MAX);
+  const judgeEntry = customEntryOf(payload.judge_model);
   const framework = clean(payload.framework, FRAMEWORK_MAX);
   const runsPerCase = whole(payload.runs_per_case, 1, RUNS_PER_CASE_MAX);
   const gate = gateOf(payload.gate);
   if (failureTypes.length === 0 && graders.length === 0 && !judgeModel && !framework && runsPerCase === null && !gate) return null;
-  return { failureTypes, failureTypesWritten: failureTypesOf(payload.failure_types, false), graders, ...(judgeModel ? { judgeModel } : null), ...(framework ? { framework } : null), ...(runsPerCase !== null ? { runsPerCase } : null), ...(gate ? { gate } : null) };
+  return { failureTypes, failureTypesWritten: failureTypesOf(payload.failure_types, false), graders, ...(judgeModel ? { judgeModel } : null), ...(judgeEntry ? { judgeEntry } : null), ...(framework ? { framework } : null), ...(runsPerCase !== null ? { runsPerCase } : null), ...(gate ? { gate } : null) };
 }
 
 /** For `setExtras`: what needs the Check's other keys. A case names a listed failure type; a grader covers listed ones; a judge model needs an LLM judge. */
@@ -458,7 +462,7 @@ export function evalHarnessPatchRefusal(payload: Raw, patch: Raw): string | null
   const names = types.map((type) => type.name);
   const why = gradersRefusal(graders, names);
   if (why) return why;
-  if (clean(merged.judge_model) && !graders.some((grader) => grader.kind === "llm_judge")) return "A judge model is for an LLM judge: add a grader of that kind.";
+  if (clean(labelOf(merged.judge_model)) && !graders.some((grader) => grader.kind === "llm_judge")) return "A judge model is for an LLM judge: add a grader of that kind.";
   if ("failure_types" in patch && Array.isArray(merged.cases)) {
     const used = merged.cases.flatMap((entry) => (isRecord(entry) && typeof entry.failure_type === "string" && entry.failure_type ? [entry.failure_type] : []));
     const lost = used.find((name) => !names.includes(name));
@@ -510,6 +514,9 @@ registerCleaners("eval_run", {
     })) as Json;
   },
   judge_model: (value) => {
+    // RT-03: a custom model is kept whole where its name would go.
+    const entry = customEntryOf(value);
+    if (entry) return entry as unknown as Json;
     const said = clean(value);
     if (said.length > JUDGE_MODEL_MAX) throw new Error(`Judge model: ${JUDGE_MODEL_MAX} characters max`);
     return said || null;

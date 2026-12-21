@@ -12,6 +12,7 @@
 // servers do not carry over and are listed in `notCarried`. A target harness (Part 8) renames the files after its entry and lists
 // each field it has no documented equivalent for.
 
+import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
@@ -122,7 +123,7 @@ function toolsOf(payload: Raw, all: readonly NodeTree[]): string[] {
       raw.flatMap((entry) => {
         if (typeof entry === "string" && entry.trim()) return [entry.trim()];
         const ref = isRecord(entry) ? str(entry.tool_ref) : "";
-        const service = ref ? str(payloadOf(all.find((node) => node.id === ref)).service) : "";
+        const service = ref ? str(labelOf(payloadOf(all.find((node) => node.id === ref)).service)) : "";
         return service ? [service] : [];
       }),
     ),
@@ -140,7 +141,7 @@ function toolsLine(payload: Raw, all: readonly NodeTree[]): string | null {
 /** A destination as said: a tool's name, or the place as typed. */
 const destinationName = (destination: string, all: readonly NodeTree[]): string => {
   const node = all.find((entry) => entry.id === destination);
-  const service = node ? str(payloadOf(node).service) : "";
+  const service = node ? str(labelOf(payloadOf(node).service)) : "";
   return service ? (toolName(service) ?? service) : (toolName(destination) ?? destination);
 };
 

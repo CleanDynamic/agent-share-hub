@@ -20,8 +20,13 @@ function open(over: Partial<AddToolDialogProps> = {}) {
   return props;
 }
 
-const toolButton = () => screen.getByRole("button", { name: /(^|, )App$/ });
-const find = () => screen.getByRole("combobox", { name: "Find an app" });
+/** An option's accessible name: the tool's name, without the jobs that describe it. */
+const nameOf = (option: HTMLElement): string => {
+  const by = option.getAttribute("aria-labelledby");
+  return (by ? document.getElementById(by)?.textContent : option.textContent) ?? "";
+};
+const toolButton = () => screen.getByRole("button", { name: /(^|, )Tool$/ });
+const find = () => screen.getByRole("combobox", { name: "Find a tool" });
 const save = () => fireEvent.click(screen.getByTestId("progression-save"));
 const skip = () => fireEvent.click(screen.getByTestId("progression-skip"));
 
@@ -34,7 +39,7 @@ function pickApp(name = "github") {
 describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
   it("asks five questions, one a screen, the app first and required", () => {
     open();
-    expect(questionTitle()).toBe("Which app?");
+    expect(questionTitle()).toBe("Which tool?");
     expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 1 of 5");
     expect(screen.queryByTestId("progression-skip")).toBeNull();
     expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
@@ -45,18 +50,20 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
       next();
       titles.push(questionTitle());
     }
-    expect(titles).toEqual(["Which app?", "How was it connected?", "What did it do?", "Whose account did it use?", "What does it need?"]);
+    expect(titles).toEqual(["Which tool?", "How was it connected?", "What did it do?", "Whose account did it use?", "What does it need?"]);
     next();
     expect(screen.getAllByTestId("review-row")).toHaveLength(5);
   });
 
-  it("lists apps and services, not AI tools", () => {
+  it("RT-02: lists every tool, apps and services first, AI tools too", () => {
     open();
     fireEvent.click(toolButton());
+    // Higgsfield and (from RT-03) Replicate have an official MCP server (job 4), the first job Add a tool asks for; then the apps (job 9).
+    expect(screen.getAllByRole("option").slice(0, 6).map(nameOf)).toEqual(["Higgsfield", "Replicate", "GitHub", "Supabase", "Stripe", "Slack"]);
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
-    const names = screen.getAllByRole("option").map((option) => option.textContent);
-    expect(names).toEqual(expect.arrayContaining(["GitHub", "Stripe", "Supabase", "Gmail", "Vercel", "n8n"]));
-    expect(names).not.toContain("Claude");
+    const names = screen.getAllByRole("option").map(nameOf);
+    expect(names).toEqual(expect.arrayContaining(["GitHub", "Stripe", "Supabase", "Gmail", "Vercel", "n8n", "Claude", "Higgsfield", "Lovable"]));
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("offers the six most used ways first and Show all 9 for the rest; the stored keys are unchanged", () => {

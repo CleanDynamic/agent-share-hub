@@ -128,10 +128,8 @@ CREATE POLICY "MC-01 revoked connector tokens are refused" ON public.draft_files
   AS RESTRICTIVE FOR ALL TO authenticated
   USING (NOT (SELECT public.connector_blocked())) WITH CHECK (NOT (SELECT public.connector_blocked()));
 
--- The bucket: private, 20 MiB a file.
-INSERT INTO storage.buckets (id, name, public, file_size_limit)
-VALUES ('draft-files', 'draft-files', false, 20971520)
-ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 20971520;
+-- The bucket, draft-files: private, 20 MiB a file (20,971,520 bytes). Made with Lovable's bucket tool BEFORE this file
+-- is applied, not here: the migration and run_sql tools reject any change to a bucket's settings (supabase/BUCKETS.md).
 
 DROP POLICY IF EXISTS "Draft files: owners read their own" ON storage.objects;
 DROP POLICY IF EXISTS "Draft files: owners write their own" ON storage.objects;

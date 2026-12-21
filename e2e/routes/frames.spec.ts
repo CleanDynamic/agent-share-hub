@@ -47,7 +47,7 @@ test("composer", async ({ browser }) => {
   await page.addScriptTag({ content: RTJS() });
   await page.getByTestId("title-add").click(); await page.waitForTimeout(700);
   await page.getByRole("menuitem", { name: /^Tool/ }).first().click().catch(async () => { await page.getByText("Tool", { exact: true }).first().click(); }); await page.waitForTimeout(900);
-  await page.getByText("Select an app").click(); await page.waitForTimeout(700);
+  await page.getByText("Select a tool").click(); await page.waitForTimeout(700);
   await page.keyboard.type("Higgsfield"); await page.waitForTimeout(800);
   await shot(page, "t1");
   await page.evaluate(() => (window as unknown as RtWindow).RT.picker()); await page.waitForTimeout(800); await shot(page, "p1");

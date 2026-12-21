@@ -1,45 +1,54 @@
 // The rows of the tool picker (TF-02), pure.
 //
-// What the list shows, in order. With an empty query: "In this build" (the tools the build already uses), then
-// "Suggested", six tool rows at most, then "Show all {n} tools", which opens every tool under its group. With a query:
-// the tools whose name or other spelling starts with it, then those that contain it, six at most, then "Show {n}
-// more". A query that names no tool exactly adds a last row, Use "{query}", so any name is allowed.
+// RT-02: PICKERS SUGGEST, NEVER REFUSE. Every picker offers every current tool. The jobs the picker is for (`PICKER_JOBS`)
+// only order it: with an empty query, "In this build" (the tools the build already uses), then "Suggested" (the tools that do
+// one of those jobs, the old suggested lists first), then "More" (everything else), each six at most, then "Show all {n}
+// tools", which opens all three in full. With a query: the tools whose name or other spelling starts with it, then those that
+// contain it, in that same order, six at most, then "Show {n} more". A query that names no tool exactly adds a last row,
+// Use "{query}", so any name is allowed. Nothing is drawn as unavailable, and no row says a tool belongs elsewhere. A
+// retired tool is never suggested, so it is in none of the three parts; its typed name still finds it, last, to be picked
+// like any other (its row reads "Retired 2026").
 //
-// CA-02: THE ROWS FIT THE STEP. A tool whose `steps` leave out the step being named is left out of In this build,
-// Suggested and Show all. A query that names one still shows it, last and drawn as unavailable, with a line saying
-// where it goes, so a maker who types "hermes" on a prompt learns it is an agent. Only that kind of row, a tool that
-// runs prompts by itself, can be picked on a prompt: the field then offers to add it as an agent. A retired tool is
-// never shown.
+// Kept, because they are about the build and not the tool: the runtime subcategory (CA-13 rule 5) is offered, first and
+// under its own heading, only where the picker asks for it (`runtime`), and left out everywhere else; the "No tool" and
+// "Built in code" rows.
 //
-// CA-12 P13: TWO LISTS. `list: "ai"` offers the AI tools (sessions, prompts, an agent's "Runs in"); `list: "app"` offers the
-// apps and services (a Tool tile, a manual step's "Where was it done?", an agent's tools). The app list is not fitted to a
-// step: an app is an app wherever it is named. Typing a name that is only in the other list says so, plainly, in a note row
-// ("GitHub Copilot is an AI tool. Add it to a session or a prompt."); any other typed name still has its Use "{query}" row.
+// RT-03: the maker's own custom entries (`own`, saved to their account) come under the build's own, headed "Yours", and match a
+// query by name. A picker that offers its own rows (`extras`: Add a tool's "Add another MCP server" and "Paste an MCP config")
+// ends with them, after a rule, with or without a query.
 
-import { AI_TOOLS, APPS, RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, excludeRuntime, APP_GROUP_LABEL, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOL_GROUPS, TOOLS, isPickable, isSuggested, listsOf, spellingsOf, stepsOf, toolFor, type StepKey, type Tool, type ToolList } from "@/lib/tools/registry";
+import { normalisedName, type CustomEntry } from "@/lib/build/customEntry";
+import type { JobNumber } from "@/lib/tools/jobs";
+import { RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOLS, excludeRuntime, isPickable, isSuggested, spellingsOf, toolFor, type Tool } from "@/lib/tools/registry";
 
-/** The Add item each step is named on (SandboxView's ADD_ITEMS), for the line under an unavailable row. */
-const ADD_NAME: Record<StepKey, string> = {
-  prompt: "Prompt",
-  session: "Session",
-  agent: "Agent",
-  file: "File",
-  tool: "Tool",
-  manual: "Manual step",
-  result: "Result",
-  code: "Code",
-};
+/**
+ * RT-02: the jobs each picker is for, in the order they rank (the Result's application asks for 8, then 9). The words of the
+ * README's table; the code, repo and manual-step pickers were not in it and take the nearest one.
+ */
+export const PICKER_JOBS = {
+  session: [1],
+  prompt: [1],
+  runsIn: [1],
+  agentTools: [3, 4, 5, 9],
+  addTool: [4, 5, 6, 9],
+  resultApplication: [8, 9],
+  decisionProvider: [2],
+  /** Code's "Written with", a repo's "Generated with": where the work was done, as a prompt. */
+  code: [1],
+  /** A manual step's "Where was it done?": a tool, as Add a tool. */
+  manual: [4, 5, 6, 9],
+} as const satisfies Record<string, readonly JobNumber[]>;
 
-export const TOOL_PICKER_COPY = {
-  /** CA-02 P4: a tool that only runs as an agent, named on a prompt. */
-  runsItself: (tool: string) => `${tool} answers prompts by itself. Add it as an agent.`,
-  /** CA-02 P4: an automation tool named on a prompt. */
-  workflow: "Add its workflow with Add › File",
-  /** A tool that does not fit this step: the Add item it does fit. */
-  goesTo: (item: string) => `Add it with Add › ${item}`,
+/** RT-02: the picker's headings. */
+export const PICKER_COPY = {
+  inBuild: "In this build",
+  suggested: "Suggested",
+  more: "More",
+  /** RT-03: the maker's own custom entries. */
+  yours: "Yours",
 } as const;
 
-/** Tool rows shown before "Show all" or "Show more". */
+/** Tool rows shown in each section before "Show all", and before "Show more". */
 export const PICKER_LIMIT = 6;
 
 /** The longest name a typed tool can have. */
@@ -50,13 +59,14 @@ export type PickerRow =
   /** SV-27: an agent's "Built in code (no harness)", a choice of its own beside "Not sure" (the none row). */
   | { kind: "code" }
   | { kind: "heading"; label: string }
-  /** `line` is a quiet line under the name; `unavailable` draws the row as one that does not fit, and `pickable` says whether it can still be picked. */
-  | { kind: "tool"; tool: Tool; line?: string; unavailable?: boolean; pickable?: boolean }
-  /** CA-12 P13: a plain sentence, not a choice: the name typed is in the other list. */
-  | { kind: "note"; text: string }
+  | { kind: "tool"; tool: Tool }
   | { kind: "showAll"; count: number }
   | { kind: "showMore"; count: number }
-  | { kind: "use"; name: string };
+  | { kind: "use"; name: string }
+  /** RT-03: one of the maker's own custom entries. */
+  | { kind: "own"; entry: CustomEntry }
+  /** RT-03: one of the picker's own rows after the rule, by its id. */
+  | { kind: "extra"; id: string; label: string };
 
 export interface PickerInput {
   query: string;
@@ -64,10 +74,8 @@ export interface PickerInput {
   inBuild: readonly string[];
   expanded: boolean;
   allowNone: boolean;
-  /** The Add item the tool is being named on. */
-  step: StepKey;
-  /** CA-12 P13: the list offered. AI tools when absent. */
-  list?: ToolList;
+  /** RT-02: the jobs the picker is for, which order it (`PICKER_JOBS`). */
+  jobs: readonly JobNumber[];
   /**
    * CA-13 rule 5: offer the Runtime models and services subcategory, first, under its own heading. Only the Decision dialog,
    * helpers, an agent's "Runs in" and answer shapes set it; every other picker leaves runtime models out (`excludeRuntime`).
@@ -75,24 +83,11 @@ export interface PickerInput {
   runtime?: boolean;
   /** SV-27: offer "Built in code (no harness)" after the none row (an agent's Harness). */
   codeRow?: boolean;
+  /** RT-03: the maker's own custom entries, under the build's own. */
+  own?: readonly CustomEntry[];
+  /** RT-03: the picker's own rows, last, after a rule. */
+  extras?: readonly { id: string; label: string }[];
 }
-
-/** Whether a tool runs prompts by itself and is never named on a prompt (Hermes Agent, Manus). */
-export const runsItself = (tool: Tool): boolean => tool.steps.includes("agent") && !tool.steps.includes("prompt");
-
-/** The Add items a line can send a maker to, in the order they are tried. */
-const GOES_TO: readonly StepKey[] = ["prompt", "agent", "file", "tool", "code", "manual"];
-
-/** The row of a tool that does not fit `step`, or null when there is nowhere to send the maker. */
-function unavailableRow(tool: Tool, step: StepKey): PickerRow | null {
-  if (runsItself(tool)) return { kind: "tool", tool, unavailable: true, pickable: step === "prompt", line: TOOL_PICKER_COPY.runsItself(tool.name) };
-  const fits = GOES_TO.find((key) => tool.steps.includes(key));
-  return fits ? { kind: "tool", tool, unavailable: true, pickable: false, line: TOOL_PICKER_COPY.goesTo(ADD_NAME[fits]) } : null;
-}
-
-/** A row for a tool that fits, with the workflow line for an automation tool on a prompt. */
-const fittingRow = (tool: Tool, step: StepKey): PickerRow =>
-  step === "prompt" && tool.kind === "automation" ? { kind: "tool", tool, line: TOOL_PICKER_COPY.workflow } : { kind: "tool", tool };
 
 /** Lower case with spaces, `-`, `_` and `.` removed: the registry's own way of comparing spellings. */
 const squash = (raw: string): string => raw.toLowerCase().replace(/[\s._-]+/g, "");
@@ -125,27 +120,42 @@ function matches(query: string, from: readonly Tool[]): Tool[] {
   return [...starts, ...contains];
 }
 
-const fits = (step: StepKey, list: ToolList = "ai") => (tool: Tool): boolean =>
-  isPickable(tool) && (list === "app" || tool.category === "runtime" || stepsOf(tool).includes(step));
+/** The rank of the first of `jobs` a tool does, or -1 when it does none of them. */
+const jobRank = (tool: Tool, jobs: readonly JobNumber[]): number => jobs.findIndex((job) => tool.jobs.some((each) => each.job === job));
 
-/** The tools that can be picked for this step, in list order: what "Show all {n} tools" counts. The runtime subcategory only when `runtime`. */
-export const toolsForStep = (step: StepKey, list: ToolList = "ai", runtime = false): Tool[] =>
-  (list === "app" ? APPS : runtime ? [...RUNTIME_TOOLS, ...excludeRuntime(AI_TOOLS)] : excludeRuntime(AI_TOOLS)).filter(fits(step, list));
+/** The old suggested lists, which still lead the tools that do the job. */
+const LEADS: readonly string[] = [...SUGGESTED_TOOLS, ...SUGGESTED_APPS];
+const leadRank = (tool: Tool): number => (LEADS.includes(tool.id) ? LEADS.indexOf(tool.id) : LEADS.length);
 
-/** CA-12 P13: the note a name typed in one list earns when it is only in the other. */
-export const OTHER_LIST_COPY = {
-  isAiTool: (name: string) => `${name} is an AI tool. Add it to a session or a prompt.`,
-  isApp: (name: string) => `${name} is an app. Add it with Add › Tool.`,
-} as const;
+export interface ToolsForOptions {
+  /** The build's tools, offered first. */
+  inBuild?: readonly string[];
+  /** The runtime subcategory, first; left out when absent. */
+  runtime?: boolean;
+}
 
-/** Notes for the tools typed that are in the other list only, at most two. */
-function otherListNotes(query: string, list: ToolList): PickerRow[] {
-  const other = list === "ai" ? "app" : "ai";
-  const here = (list === "ai" ? excludeRuntime(AI_TOOLS) : APPS).map((tool) => tool.id);
-  return matches(query, TOOLS.filter((tool) => listsOf(tool).includes(other) && !here.includes(tool.id)))
-    .filter(isPickable)
-    .slice(0, 2)
-    .map((tool): PickerRow => ({ kind: "note", text: list === "ai" ? OTHER_LIST_COPY.isApp(tool.name) : OTHER_LIST_COPY.isAiTool(tool.name) }));
+/** RT-02: the three parts of a picker's list, each in order. */
+function sections(jobs: readonly JobNumber[], { inBuild = [], runtime = false }: ToolsForOptions): { runtime: Tool[]; used: Tool[]; doing: Tool[]; rest: Tool[] } {
+  const offered = excludeRuntime(TOOLS).filter(isPickable);
+  const used = buildTools(inBuild).filter((tool) => isPickable(tool) && tool.category !== "runtime");
+  const taken = new Set(used.map((tool) => tool.id));
+  const left = offered.filter((tool) => !taken.has(tool.id));
+  const doing = left
+    .map((tool, at) => ({ tool, at, rank: jobRank(tool, jobs) }))
+    .filter((each) => each.rank >= 0 && isSuggested(each.tool))
+    .sort((a, b) => a.rank - b.rank || leadRank(a.tool) - leadRank(b.tool) || a.at - b.at)
+    .map((each) => each.tool);
+  const doingIds = new Set(doing.map((tool) => tool.id));
+  return { runtime: runtime ? RUNTIME_TOOLS.filter(isPickable) : [], used, doing, rest: left.filter((tool) => !doingIds.has(tool.id)) };
+}
+
+/**
+ * RT-02: every current tool a picker offers, in its order: the runtime subcategory when asked for, the tools already in this
+ * build, the tools that do one of `jobs` (in the order of `jobs`), then the rest. What "Show all {n} tools" counts.
+ */
+export function toolsFor(jobs: readonly JobNumber[], options: ToolsForOptions = {}): Tool[] {
+  const parts = sections(jobs, options);
+  return [...parts.runtime, ...parts.used, ...parts.doing, ...parts.rest];
 }
 
 /** CA-13: the subcategory first: its heading, then each of its four groups as a small subheading. */
@@ -159,55 +169,36 @@ export function runtimeRows(): PickerRow[] {
   ];
 }
 
-function allGrouped(step: StepKey, list: ToolList, runtime: boolean): PickerRow[] {
-  if (list === "app") {
-    const tools = toolsForStep(step, list);
-    return tools.length ? [{ kind: "heading", label: APP_GROUP_LABEL } as PickerRow, ...tools.map((tool) => fittingRow(tool, step))] : [];
-  }
-  const rest = TOOL_GROUPS.flatMap((group) => {
-    const tools = toolsForStep(step, list).filter((tool) => tool.group === group.key);
-    return tools.length ? [{ kind: "heading", label: group.label } as PickerRow, ...tools.map((tool) => fittingRow(tool, step))] : [];
-  });
-  return runtime ? [...runtimeRows(), ...rest] : rest;
+export function pickerRows(input: PickerInput): PickerRow[] {
+  const extras = (input.extras ?? []).map((extra): PickerRow => ({ kind: "extra", id: extra.id, label: extra.label }));
+  return [...toolPickerRows(input), ...extras];
 }
 
-export function pickerRows({ query, inBuild, expanded, allowNone, step, list = "ai", runtime = false, codeRow = false }: PickerInput): PickerRow[] {
-  const ok = fits(step, list);
-  const inList = (tool: Tool) => listsOf(tool).includes(list) && (runtime || tool.category !== "runtime");
-  const toolRows = (tools: readonly Tool[]): PickerRow[] => tools.map((tool) => fittingRow(tool, step));
+function toolPickerRows({ query, inBuild, expanded, allowNone, jobs, runtime = false, codeRow = false, own = [] }: PickerInput): PickerRow[] {
+  const parts = sections(jobs, { inBuild, runtime });
+  const toolRows = (tools: readonly Tool[]): PickerRow[] => tools.map((tool) => ({ kind: "tool", tool }));
   const rows: PickerRow[] = [...(allowNone ? [{ kind: "none" } as const] : []), ...(codeRow ? [{ kind: "code" } as const] : [])];
   const typed = query.trim();
 
   if (!typed) {
-    if (expanded) return [...rows, ...allGrouped(step, list, runtime)];
-    const used = buildTools(inBuild).filter((tool) => inList(tool) && ok(tool)).slice(0, PICKER_LIMIT);
-    const taken = new Set(used.map((tool) => tool.id));
-    const suggested: Tool[] = [];
-    for (const id of list === "app" ? SUGGESTED_APPS : SUGGESTED_TOOLS) {
-      const tool = toolFor(id);
-      if (!tool || !isSuggested(tool) || !inList(tool) || !ok(tool) || taken.has(tool.id) || used.length + suggested.length >= PICKER_LIMIT) continue;
-      taken.add(tool.id);
-      suggested.push(tool);
-    }
-    if (runtime && list === "ai") rows.push(...runtimeRows());
-    if (used.length) rows.push({ kind: "heading", label: "In this build" }, ...toolRows(used.filter((tool) => tool.category !== "runtime")));
-    if (suggested.length) rows.push({ kind: "heading", label: "Suggested" }, ...toolRows(suggested));
-    rows.push({ kind: "showAll", count: toolsForStep(step, list, runtime).length });
+    const cut = (tools: readonly Tool[]) => (expanded ? tools : tools.slice(0, PICKER_LIMIT));
+    const section = (label: string, tools: readonly Tool[]): PickerRow[] => (tools.length ? [{ kind: "heading", label }, ...toolRows(cut(tools))] : []);
+    if (parts.runtime.length) rows.push(...runtimeRows());
+    rows.push(...section(PICKER_COPY.inBuild, parts.used));
+    if (own.length) rows.push({ kind: "heading", label: PICKER_COPY.yours }, ...(expanded ? own : own.slice(0, PICKER_LIMIT)).map((entry): PickerRow => ({ kind: "own", entry })));
+    rows.push(...section(PICKER_COPY.suggested, parts.doing), ...section(PICKER_COPY.more, parts.rest));
+    const hidden = [parts.used, parts.doing, parts.rest].some((tools) => cut(tools).length < tools.length);
+    if (hidden) rows.push({ kind: "showAll", count: toolsFor(jobs, { inBuild, runtime }).length });
     return rows;
   }
 
-  const matched = matches(typed, list === "app" ? APPS : runtime ? [...RUNTIME_TOOLS, ...excludeRuntime(AI_TOOLS)] : excludeRuntime(AI_TOOLS)).filter(isPickable);
-  const found = matched.filter(ok);
+  const found = [...matches(typed, [...parts.runtime, ...parts.used, ...parts.doing, ...parts.rest]), ...matches(typed, excludeRuntime(TOOLS).filter((tool) => !isPickable(tool)))];
   const shown = expanded ? found : found.slice(0, PICKER_LIMIT);
   rows.push(...toolRows(shown));
   if (shown.length < found.length) rows.push({ kind: "showMore", count: found.length - shown.length });
-  if (list === "ai") {
-    for (const tool of matched.filter((candidate) => !ok(candidate))) {
-      const row = unavailableRow(tool, step);
-      if (row) rows.push(row);
-    }
-  }
-  rows.push(...otherListNotes(typed, list));
-  if (typed.length <= TYPED_TOOL_MAX && !toolFor(typed)) rows.push({ kind: "use", name: typed });
+  const wanted = normalisedName(typed);
+  const mine = own.filter((entry) => normalisedName(entry.name).includes(wanted));
+  rows.push(...mine.map((entry): PickerRow => ({ kind: "own", entry })));
+  if (typed.length <= TYPED_TOOL_MAX && !toolFor(typed) && !mine.some((entry) => normalisedName(entry.name) === wanted)) rows.push({ kind: "use", name: typed });
   return rows;
 }

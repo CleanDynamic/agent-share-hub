@@ -2,6 +2,7 @@
    chips, the twelve-tile grid, a titled box with Expand, the footer that takes a tap while a field is missing) and the Clear
    action sheet. DEV ONLY. */
 
+import type { CustomEntry } from "@/lib/build/customEntry";
 import { useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -19,6 +20,7 @@ import { RecentlyRemovedDialog } from "@/pages/site/compose/RecentlyRemovedDialo
 import { ReferenceGroupWindow } from "@/pages/site/compose/ReferenceGroupWindow";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { ToolPicker } from "@/pages/site/compose/ToolPicker";
+import { PICKER_JOBS } from "@/pages/site/compose/toolPickerModel";
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { sandboxMapProps } from "@/dev/fixtures/sandbox";
 import type { RemovedEntry } from "@/lib/build/removedLog";
@@ -43,7 +45,7 @@ export function KitPhoneSheets() {
   const [form, setForm] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [tool, setTool] = useState<string | null>(null);
-  const [model, setModel] = useState<string | null>(null);
+  const [model, setModel] = useState<string | CustomEntry | null>(null);
   const fixture = sandboxMapProps("bakery");
   const prompts = fixture.steps.filter((step) => step.kind === "prompt");
   const [promptId, setPromptId] = useState<string | null>(null);
@@ -103,10 +105,10 @@ export function KitPhoneSheets() {
             <FieldInput id="kit-app" phone={phone} value={app} onChange={(event) => setApp(event.target.value)} />
           </Row>
           <Row id="kit-harness" label="Harness" group phone={phone}>
-            <ToolPicker label="Harness" value={tool} onChange={setTool} inBuild={[]} phone={phone} step="session" field />
+            <ToolPicker label="Harness" value={tool} onChange={setTool} inBuild={[]} phone={phone} jobs={PICKER_JOBS.session} field />
           </Row>
           <Row id="kit-model" label="Model" group phone={phone}>
-            <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} field anyWithoutTool />
+            <ModelPicker tool={tool} value={model} onChange={setModel} onEntry={setModel} phone={phone} field anyWithoutTool />
           </Row>
           <Row id="kit-perm" label="Permissions" group phone={phone}>
             <SegmentedField label="Permissions" phone={phone} items={PERMISSIONS} value={permission} onChange={setPermission} />

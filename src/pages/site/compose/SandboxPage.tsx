@@ -23,6 +23,7 @@
 
    Mounted by `ComposeRoute` only while SANDBOX_COMPOSER_ENABLED is on. */
 
+import { labelOf } from "@/lib/build/customEntry";
 import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
 import { createReply } from "@/lib/openbuilds/posts";
 import { listHelpRequests } from "@/lib/openbuilds/connections";
@@ -660,7 +661,7 @@ function SandboxPageBody() {
       const payload = (node.payload ?? {}) as Record<string, unknown>;
       const str = (key: string) => (typeof payload[key] === "string" && (payload[key] as string).trim() ? (payload[key] as string) : null);
       if (node.type === FILE_TYPE) names[node.id] = str("title") ?? "Untitled file";
-      else if (node.type === TOOL_TYPE) names[node.id] = str("service") ?? "Tool";
+      else if (node.type === TOOL_TYPE) names[node.id] = labelOf(payload.service) ?? "Tool";
       else if (node.type === RESULT_TYPE) {
         const from = usesOf(node).find((use) => use.kind === "output");
         if (from) intoResult.add(from.node_id);
