@@ -22,75 +22,33 @@
 // the Map, the arrow keys are the Map's.
 //
 // OPEN AND CLOSE. The picture grows from its place on the page; Close or Escape fades the viewer, and focus goes back to the
-// picture pressed (MediaViewer's `onCloseAutoFocus`).
+// picture pressed (MediaViewer's `onCloseAutoFocus`). The stage, the rounds, the counter, the panel and the smooth change are
+// `DesktopFrame`'s, shared with the step viewer.
 
-import * as Dialog from "@radix-ui/react-dialog";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
-import { Glyph, type GlyphName } from "@/components/brand/Glyph";
-import { MobileIcon } from "@/components/brand/MobileIcon";
-import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { stillFor } from "@/components/gallery/cardMedia";
 import type { GalleryMedia } from "@/lib/build";
 import { PostBody, StepLine } from "@/components/post/PostBody";
 import { postType } from "@/components/post/postType";
 import type { PostBlock } from "@/lib/build/thread";
 import type { ViewerBuildItem, ViewerPictureItem } from "@/lib/post/viewerItems";
-import { prefersReducedMotion, STANDARD } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 
 import { AltSheet } from "./AltSheet";
 import { badgeStyle, tileKind, tileLabel } from "./GridTile";
+import { DesktopFrame } from "./DesktopFrame";
 import type { ViewerBuildValue } from "./MediaViewer";
-import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
-import { VIEWER_COPY, actionName, viewerCounter } from "./viewerCopy";
+import { BarButton, BarGroup } from "./viewerControls";
+import { VIEWER_COPY, viewerCounter } from "./viewerCopy";
 import { useViewerActions, type ViewerActions } from "./useViewerActions";
-import { VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_ROUND, VIEWER_ROUND_ICON, VIEWER_TIMING } from "./viewerRecipe";
+import { VIEWER_ALT_INSET, VIEWER_DESKTOP } from "./viewerRecipe";
 import type { BuildViewerRequest } from "./viewerRequest";
 
 export const DESKTOP_VIEWER_COPY = VIEWER_COPY;
 
 const D = VIEWER_DESKTOP;
-const noMotion = () => prefersReducedMotion();
-const ms = (n: number) => (noMotion() ? 0 : n);
-/** How far a picture travels as it slides out or in: a third of the stage, as the reference film moves it. */
-const SLIDE_SHARE = 0.35;
-
-/** Whether a key press belongs to something else: a field being typed in, or the Map with its own arrow keys. */
-export function keyIsElsewhere(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el?.closest) return false;
-  return Boolean(el.closest("textarea, input, select, [contenteditable='true'], [data-viewer-map]"));
-}
-
-/* ── The round buttons ───────────────────────────────────────────────────────────────────────────────────────────── */
-
-const roundStyle: CSSProperties = {
-  position: "absolute",
-  width: VIEWER_ROUND,
-  height: VIEWER_ROUND,
-  padding: 0,
-  boxSizing: "border-box",
-  borderRadius: 999,
-  border: 0,
-  background: PICTURE_SHADE,
-  color: PICTURE_INK,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  cursor: "pointer",
-  zIndex: 2,
-};
-
-function Round({ label, glyph, onPress, style }: { label: string; glyph: GlyphName; onPress: () => void; style: CSSProperties }) {
-  return (
-    <button type="button" aria-label={label} title={label} onClick={onPress} style={{ ...roundStyle, ...style }}>
-      <Glyph name={glyph} size={VIEWER_ROUND_ICON} color="currentColor" />
-    </button>
-  );
-}
 
 /* ── The stage ───────────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -152,10 +110,10 @@ function linesOf(item: ViewerBuildItem): { caption: PostBlock[]; step: string | 
 }
 
 /** One item's lines: the byline, the caption and the step line. */
-function Lines({ item, byline, lineRef, index }: { item: ViewerBuildItem; byline: ReactNode; lineRef: (el: HTMLDivElement | null) => void; index: number }) {
+function Lines({ item, byline }: { item: ViewerBuildItem; byline: ReactNode }) {
   const { caption, step } = linesOf(item);
   return (
-    <div ref={lineRef} data-viewer-lines={index} style={{ gridArea: "1 / 1", alignSelf: "start", display: "flex", flexDirection: "column", minWidth: 0 }}>
+    <>
       {byline}
       {caption.length > 0 ? (
         <div data-viewer-caption="" style={{ marginTop: byline ? D.captionBelow : 0, minWidth: 0 }}>
@@ -167,88 +125,19 @@ function Lines({ item, byline, lineRef, index }: { item: ViewerBuildItem; byline
           <StepLine step={step} phone={false} />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function BarButton({ label, icon, count, noun, pressed, onPress, testId }: { label: string; icon: MobileIconName; count?: number | null; noun?: readonly [string, string]; pressed?: boolean; onPress: () => void; testId: string }) {
-  const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = actionName(label, count, noun);
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-pressed={pressed}
-      data-testid={testId}
-      onClick={onPress}
-      style={{ appearance: "none", border: 0, margin: 0, padding: "0 8px", minWidth: D.barTarget, minHeight: D.barTarget, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, background: "transparent", color: pressed ? t.action : t.label, cursor: "pointer" }}
-    >
-      <MobileIcon name={icon} size={D.barIcon} />
-      {shown !== null ? <span style={{ fontFamily: DM_MONO, fontSize: D.barCount, lineHeight: "20px", fontVariantNumeric: "tabular-nums" }}>{shown}</span> : null}
-    </button>
+    </>
   );
 }
 
 /** The action bar: Rebuild, Like, Save and Share spread evenly across the panel between two rules. No Comment: the comments follow. */
 function ActionBar({ actions }: { actions: ViewerActions }) {
   return (
-    <div
-      role="group"
-      aria-label={DESKTOP_VIEWER_COPY.actions}
-      data-viewer-actions=""
-      style={{ display: "flex", alignItems: "center", justifyContent: "space-around", marginTop: D.barBelow, marginLeft: -D.panelPadding, marginRight: -D.panelPadding, padding: `${D.barInset}px ${D.panelPadding}px`, borderTop: `${D.rule}px solid ${t.hairline}`, borderBottom: `${D.rule}px solid ${t.hairline}` }}
-    >
+    <BarGroup>
       <BarButton label={DESKTOP_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={VIEWER_COPY.nouns.rebuild} onPress={actions.onRebuild} testId="viewer-rebuild" />
       <BarButton label={actions.liked ? DESKTOP_VIEWER_COPY.unlike : DESKTOP_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={VIEWER_COPY.nouns.like} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
       <BarButton label={actions.saved ? DESKTOP_VIEWER_COPY.unsave : DESKTOP_VIEWER_COPY.save} icon={actions.saved ? "savef" : "save"} pressed={actions.saved} onPress={actions.onSave} testId="viewer-save" />
       <BarButton label={DESKTOP_VIEWER_COPY.share} icon="share" onPress={actions.onShare} testId="viewer-share" />
-    </div>
-  );
-}
-
-/**
- * The item's lines, changing smoothly. While a move is under way both items' lines sit in one grid cell: the old fade out over the
- * first half, the new in over the second, and the block's height eases from the one to the other over the whole move.
- */
-function PanelLines({ items, index, byline }: { items: readonly ViewerBuildItem[]; index: number; byline: ReactNode }) {
-  const [was, setWas] = useState<number | null>(null);
-  const [shown, setShown] = useState(index);
-  const block = useRef<HTMLDivElement | null>(null);
-  const lines = useRef(new Map<number, HTMLDivElement>());
-  const timer = useRef<number | undefined>(undefined);
-
-  // A move: keep the old lines for the length of it (none under reduced motion).
-  if (shown !== index) {
-    setShown(index);
-    setWas(noMotion() ? null : shown);
-  }
-
-  useLayoutEffect(() => {
-    if (was === null) return;
-    const box = block.current;
-    const old = lines.current.get(was);
-    const now = lines.current.get(index);
-    if (!box || !old || !now) return;
-    const time = VIEWER_TIMING.panel;
-    const from = old.offsetHeight;
-    const to = now.offsetHeight;
-    box.animate?.([{ height: `${from}px` }, { height: `${to}px` }], { duration: time, easing: STANDARD });
-    old.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: time / 2, easing: STANDARD, fill: "forwards" });
-    now.animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: time, easing: STANDARD, fill: "both" });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setWas(null), time);
-  }, [was, index]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const keep = (at: number) => (el: HTMLDivElement | null) => {
-    if (el) lines.current.set(at, el);
-    else lines.current.delete(at);
-  };
-  return (
-    <div ref={block} data-viewer-panel-lines="" style={{ display: "grid", overflow: was === null ? "visible" : "hidden" }}>
-      {was !== null && items[was] ? <Lines key={was} item={items[was]} byline={byline} lineRef={keep(was)} index={was} /> : null}
-      <Lines key={index} item={items[index]} byline={byline} lineRef={keep(index)} index={index} />
-    </div>
+    </BarGroup>
   );
 }
 
@@ -258,157 +147,43 @@ export function DesktopViewer({ request, build, onClose, renderMap, registerClos
   const items = request.items;
   const count = items.length;
   const [index, setIndex] = useState(() => Math.max(0, Math.min(count - 1, request.index)));
-  const [leaving, setLeaving] = useState<{ at: number; dir: 1 | -1 } | null>(null);
   const [altFrom, setAltFrom] = useState<{ el: HTMLElement; alt: string } | null>(null);
-  const [closing, setClosing] = useState(false);
-  const root = useRef<HTMLDivElement | null>(null);
-  const stage = useRef<HTMLDivElement | null>(null);
-  const panel = useRef<HTMLElement | null>(null);
-  const slides = useRef(new Map<number, HTMLDivElement>());
-  const leaveTimer = useRef<number | undefined>(undefined);
   const actions = useViewerActions(request, build);
 
-  const go = useCallback(
-    (by: -1 | 1) => {
-      const next = Math.max(0, Math.min(count - 1, index + by));
-      if (next === index) return;
-      if (!noMotion()) {
-        setLeaving({ at: index, dir: by });
-        window.clearTimeout(leaveTimer.current);
-        leaveTimer.current = window.setTimeout(() => setLeaving(null), VIEWER_TIMING.slide);
-      }
-      setIndex(next);
-    },
-    [count, index],
-  );
-  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
-
-  /* The slide: the old picture out to the left, the next in from the right (the other way going back). */
-  useLayoutEffect(() => {
-    if (!leaving) return;
-    const width = stage.current?.clientWidth ?? 0;
-    const travel = width * SLIDE_SHARE * leaving.dir;
-    const timing = { duration: VIEWER_TIMING.slide, easing: STANDARD, fill: "forwards" as const };
-    slides.current.get(leaving.at)?.animate?.([{ transform: "none", opacity: 1 }, { transform: `translateX(${-travel}px)`, opacity: 0 }], timing);
-    slides.current.get(index)?.animate?.([{ transform: `translateX(${travel}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], timing);
-  }, [leaving, index]);
-
-  /* Opening: the scrim and the panel fade in, and the picture grows from its place on the page to its place here. */
-  const opened = useRef(false);
-  useLayoutEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    if (noMotion()) return;
-    const timing = { duration: VIEWER_TIMING.open, easing: STANDARD };
-    root.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], timing);
-    panel.current?.animate?.([{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], timing);
-    const media = slides.current.get(index)?.querySelector<HTMLElement>("[data-viewer-media]");
-    const from = request.returnTo?.getBoundingClientRect();
-    const to = media?.getBoundingClientRect();
-    if (!media || !from || !to || to.width === 0 || from.width === 0) return;
-    const scale = from.width / to.width;
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    media.animate?.([{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: "none" }], timing);
-    // Once, as the viewer opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  /* Closing: the viewer fades, then closes; focus goes back to the picture pressed. */
-  const fadeClose = useCallback(() => {
-    if (closing) return;
-    setClosing(true);
-    if (noMotion()) return onClose();
-    root.current?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: VIEWER_TIMING.open, easing: STANDARD, fill: "forwards" });
-    window.setTimeout(onClose, ms(VIEWER_TIMING.open));
-  }, [closing, onClose]);
-  useEffect(() => {
-    registerClose?.(fadeClose);
-    return () => registerClose?.(null);
-  }, [registerClose, fadeClose]);
-
-  const keep = (at: number) => (el: HTMLDivElement | null) => {
-    if (el) slides.current.set(at, el);
-    else slides.current.delete(at);
-  };
-  const drawn = leaving && leaving.at !== index ? [leaving.at, index] : [index];
-  const current = items[index];
-  const stageRight = D.panelWidth;
-
   return (
-    <div
-      ref={root}
-      data-viewer-layout-desktop=""
-      onKeyDown={(event) => {
-        if (keyIsElsewhere(event.target)) return;
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          go(-1);
-        } else if (event.key === "ArrowRight") {
-          event.preventDefault();
-          go(1);
-        }
-      }}
-      style={{ position: "absolute", inset: 0, background: VIEWER_SCRIM, pointerEvents: closing ? "none" : undefined }}
-    >
-      <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", margin: 0 }}>{DESKTOP_VIEWER_COPY.title}</Dialog.Title>
-      <div ref={stage} data-viewer-stage="" style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: stageRight, overflow: "hidden" }}>
-        <div data-viewer-current={index} data-viewer-item={current?.kind === "map" ? "map" : "picture"} style={{ position: "absolute", inset: 0 }}>
-          {drawn.map((at) => {
-            const item = items[at];
-            const live = at === index;
-            return (
-              <div
-                key={at}
-                ref={keep(at)}
-                data-viewer-slide={at}
-                aria-hidden={live ? undefined : true}
-                inert={!live}
-                style={{ position: "absolute", inset: 0, pointerEvents: live ? undefined : "none" }}
-              >
-                {item.kind === "map" ? (
-                  <section aria-label={DESKTOP_VIEWER_COPY.mapLabel} data-viewer-map="" style={MAP_CARD}>
-                    {renderMap?.()}
-                  </section>
-                ) : (
-                  <div style={PICTURE_ROOM}>
-                    <Picture item={item} request={request} index={at} count={count} onAlt={(el, alt) => setAltFrom({ el, alt })} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {count > 1 ? (
-          <span
-            data-viewer-count=""
-            style={{ position: "absolute", top: D.counterTop, left: "50%", transform: "translateX(-50%)", padding: "6px 12px", borderRadius: 999, background: PICTURE_SHADE, color: PICTURE_INK, fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", fontVariantNumeric: "tabular-nums", zIndex: 2 }}
-          >
-            {viewerCounter(index, count)}
-          </span>
-        ) : null}
-        {index > 0 ? <Round label={DESKTOP_VIEWER_COPY.previous} glyph="chevl" onPress={() => go(-1)} style={{ left: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
-        {index < count - 1 ? <Round label={DESKTOP_VIEWER_COPY.next} glyph="chev" onPress={() => go(1)} style={{ right: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
-      </div>
-      <button type="button" aria-label={DESKTOP_VIEWER_COPY.close} title={DESKTOP_VIEWER_COPY.close} onClick={fadeClose} style={{ ...roundStyle, top: VIEWER_CLOSE_INSET, left: VIEWER_CLOSE_INSET, zIndex: 3 }}>
-        <Glyph name="x" size={VIEWER_ROUND_ICON} color="currentColor" />
-      </button>
-      <aside
-        ref={panel}
-        aria-label={DESKTOP_VIEWER_COPY.panel}
-        data-viewer-panel=""
-        style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: D.panelWidth, boxSizing: "border-box", padding: D.panelPadding, background: t.surface, borderLeft: `${D.rule}px solid ${t.hairline}`, overflowY: "auto", overscrollBehavior: "contain" }}
-      >
-        <PanelLines items={items} index={index} byline={build?.byline ?? null} />
-        {actions ? <ActionBar actions={actions} /> : null}
-        {build?.renderComments ? (
-          <div data-viewer-comments="" style={{ marginTop: D.commentsBelow }}>
-            {build.renderComments()}
+    <DesktopFrame
+      count={count}
+      index={index}
+      onIndex={setIndex}
+      onClose={onClose}
+      registerClose={registerClose}
+      returnTo={request.returnTo}
+      title={DESKTOP_VIEWER_COPY.title}
+      labels={DESKTOP_VIEWER_COPY}
+      counter={count > 1 ? viewerCounter(index, count) : null}
+      current={{ "data-viewer-item": items[index]?.kind === "map" ? "map" : "picture" }}
+      renderSlide={(at) => {
+        const item = items[at];
+        return item.kind === "map" ? (
+          <section aria-label={DESKTOP_VIEWER_COPY.mapLabel} data-viewer-map="" style={MAP_CARD}>
+            {renderMap?.()}
+          </section>
+        ) : (
+          <div style={PICTURE_ROOM}>
+            <Picture item={item} request={request} index={at} count={count} onAlt={(el, alt) => setAltFrom({ el, alt })} />
           </div>
-        ) : null}
-      </aside>
-      <AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />
-    </div>
+        );
+      }}
+      renderLines={(at) => <Lines item={items[at]} byline={build?.byline ?? null} />}
+      over={<AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />}
+    >
+      {actions ? <ActionBar actions={actions} /> : null}
+      {build?.renderComments ? (
+        <div data-viewer-comments="" style={{ marginTop: D.commentsBelow }}>
+          {build.renderComments()}
+        </div>
+      ) : null}
+    </DesktopFrame>
   );
 }
 
