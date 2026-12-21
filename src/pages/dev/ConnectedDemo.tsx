@@ -28,6 +28,10 @@
      grouped build in those places. Three shots of its own, in `ConnectedGrouped.tsx`: `groups` (its List, composer and build page),
      `everywhere` (Step 1 in every place a step is drawn) and `windows&window=<key>` (each window, every optional detail filled).
 
+   - CN-03 `&reach=1` on `page`, `menus` and `prompt`: where Step 4 travelled (`src/dev/fixtures/connectedReach.ts`), its count row
+     "2 new comments · 1 suggestion · 2 posts · 3 rebuilds", the step menu with Discuss in a space and Watch (Suggestions only ticked),
+     and the window's "3 rebuilds". `&rebuilds=b4` starts Step 4's rebuilds open; `&reach=counts` gives Step 4's counts alone.
+
    - TR-00 `&build=cli` and `&build=newsletter`: the tile rule's two example builds (`src/dev/fixtures/tileRule.ts`, from the Map
      visualiser fixture under the rule), in every shot drawn from the build here. The CLI build opens on Session 3 with Step 4 selected,
      the newsletter on Session 7 with Step 7 selected: `page` is the build page, `list` the composer's List and `editor` its window.
@@ -46,6 +50,10 @@ import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
+import { StepReachProvider } from "@/components/build/StepReach";
+import { PieceCountsProvider } from "@/components/social/pieceCounts";
+import { connectedReach } from "@/dev/fixtures/connectedReach";
+import { pieceAddress } from "@/lib/build/addresses";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { PartWindow } from "@/components/build/PartWindow";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
@@ -137,6 +145,8 @@ function WindowKitDemo({ builder, children }: { builder: boolean; children: Reac
     const made = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
     const rows = demoRows();
     made.setQueryData([COMMENTS_KEY, DEMO_BUILD], { pages: [{ rows, comments: nestComments(rows), nextAfter: null }], pageParams: [undefined] });
+    /* CN-03: the reader watches Step 4 for suggestions only, so its menu's Watch has a level ticked. */
+    made.setQueryData(["watches", "bakery-homepage"], [{ address: pieceAddress("bakery-homepage", { kind: "node", id: "b4" }), level: "suggestions" }]);
     return made;
   }, []);
   const kit = useMemo<StepWindowKit>(() => ({ buildId: DEMO_BUILD, builder, onComment: none, onSuggest: none, onEdit: builder ? none : undefined, onRebuild: none }), [builder]);
@@ -225,6 +235,25 @@ function ConnectedShots(_: DesignPageProps) {
     };
   }, [build, making, focus, links]);
 
+  /* CN-03: `&reach=1`, where Step 4 travelled, with the counts and the menu's items the build page gives. */
+  const reaching = params.get("reach") === "1" && !grouped && !iht;
+  /* `&reach=counts`: Step 4's counts only, today's row, for the fit check to set the merged row against. */
+  const countsOnly = params.get("reach") === "counts" && !grouped && !iht;
+  const rebuildsOpen = params.get("rebuilds");
+  const reachValue = useMemo(() => (reaching ? connectedReach(build.tree, rebuildsOpen) : null), [reaching, build.tree, rebuildsOpen]);
+  const reach = (children: React.ReactNode) =>
+    reachValue ? (
+      <PieceCountsProvider counts={REACH_COUNTS}>
+        <StepReachProvider value={reachValue}>
+          <PieceActionsProvider value={REACH_ACTIONS}>{children}</PieceActionsProvider>
+        </StepReachProvider>
+      </PieceCountsProvider>
+    ) : countsOnly ? (
+      <PieceCountsProvider counts={REACH_COUNTS}>{children}</PieceCountsProvider>
+    ) : (
+      children
+    );
+
   const page = (children: React.ReactNode) => (
     <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? "16px 14px" : "32px 24px", boxSizing: "border-box" }}>
       <div id="shot" style={{ width: width ?? (phone ? "100%" : 876), maxWidth: "100%", margin: "0 auto", boxSizing: "border-box" }}>
@@ -234,7 +263,7 @@ function ConnectedShots(_: DesignPageProps) {
   );
 
   if (shot === "page") {
-    return <ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} byline={bylineShot(params.get("links"))} />;
+    return reach(<ConnectedPage view={pageView} phone={phone} tier={tier} thread={pageThread} fold={params.get("post") === "fold"} line={kit.line} byline={bylineShot(params.get("links"))} />);
   }
 
   if (shot === "delta") return page(<Sw05aDeltaShot />);
@@ -268,7 +297,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "menus") {
-    return page(<MenusShot view={pageView} phone={phone} open={params.get("open")} builder={params.get("as") === "builder"} />);
+    return page(reach(<MenusShot view={pageView} phone={phone} open={params.get("open")} builder={params.get("as") === "builder"} />));
   }
 
   if (shot === "post" && params.get("view") === "openbuilds") {
@@ -341,7 +370,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "prompt") {
-    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />;
+    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
   }
 
   return (
@@ -350,6 +379,22 @@ function ConnectedShots(_: DesignPageProps) {
     </PartRegistryProvider>
   );
 }
+
+/** CN-03: Step 4's conversation, as the build page counts it, for `&reach=1`. */
+const REACH_COUNTS = { node: { b4: { comments: 3, suggestions: 1 } }, session: {}, part: {} };
+/** CN-03: the menu's items as the build page gives them to a signed-in reader, Discuss in a space and Watch among them. */
+const REACH_ACTIONS: PieceActions = {
+  build: { id: DEMO_BUILD, slug: "bakery-homepage", title: "Bakery homepage" },
+  viewerIsBuilder: false,
+  copy: none,
+  comment: none,
+  suggest: none,
+  discuss: none,
+  rebuild: none,
+  watch: true,
+  save: { isSaved: () => false, toggle: none },
+  draft: () => ({ kind: "copy", snapshot: {} }) as never,
+};
 
 /** CS-05: the piece menu at each size, then in the places it appears: the List (tiles, session heads, part heads) and the map. `?open=step|session|part|build` draws that size's menu open. `&as=builder` sees Edit. */
 const MENU_SIZES: readonly { size: WorkSize; piece: { id?: string; key?: string; name: string; keys?: readonly string[] } }[] = [

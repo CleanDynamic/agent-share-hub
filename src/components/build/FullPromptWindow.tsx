@@ -56,6 +56,11 @@ import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/li
 import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
+import { BuildsLink } from "./BuildsLink";
+import { useStepReachValue } from "./StepReach";
+import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
+import { pieceAddress } from "@/lib/build/addresses";
+import { Link } from "react-router-dom";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
 import { PromptContextFields } from "./PromptContextFields";
 import { SessionSettingsLine } from "./SessionSettingsLine";
@@ -455,13 +460,43 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, used
   );
 }
 
+/**
+ * CN-03 H26: "<n> rebuilds", the rebuilds that changed this step, one line each: `@<builder> · <its change in a few words>`, opening
+ * that rebuild at that step. The Response section cloned: its block, its heading, its words. Nothing where no page gives them.
+ */
+function RebuildsRead({ stepId }: { stepId: string }) {
+  const rebuilds = useStepReachValue()?.rebuilds?.get(stepId) ?? [];
+  if (rebuilds.length === 0) return null;
+  return (
+    <Block testId="rebuilds-read">
+      <BlockHead label={STEP_REBUILDS_COPY.rebuilds(rebuilds.length)} heading />
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {rebuilds.map((rebuild) => {
+          const to = pieceAddress(rebuild.slug, { kind: "node", id: rebuild.nodeId });
+          const words = STEP_REBUILDS_COPY.line(rebuild.handle, rebuild.change);
+          return to ? (
+            <Link key={rebuild.buildId} to={to} data-testid="rebuild-line" title={rebuild.title} style={{ ...geist(textStep.body, 400, t.text), lineHeight: "22px", overflowWrap: "anywhere", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line, alignSelf: "flex-start", borderRadius: 4 }}>
+              {words}
+            </Link>
+          ) : (
+            <p key={rebuild.buildId} style={{ ...geist(textStep.body, 400, t.text), margin: 0, lineHeight: "22px" }}>{words}</p>
+          );
+        })}
+      </div>
+    </Block>
+  );
+}
+
 /** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. */
 function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
   /* LC-05 (R1): the place line under the title already says the harness and the day, so the rows that say them again go. */
   const said = useSaidAbove();
-  const rows: { key: string; label: string; value: string }[] = [
-    ...(model ? [{ key: "model", label: READER_SECTION_COPY.model, value: [modelLabel(model), modelFromSession ? FULL_PROMPT_COPY.fromSession(modelFromSession) : null].filter(Boolean).join(" · ") }] : []),
-    ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: tool }] : []),
+  /* CN-03 H16: the model's and the harness's names open Builds filtered by them; only the underline is added. */
+  const rows: { key: string; label: string; value: ReactNode }[] = [
+    ...(model
+      ? [{ key: "model", label: READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
+      : []),
+    ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: <BuildsLink kind="harness" name={tool} testId="fact-harness-link" /> }] : []),
     ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
   ];
   if (rows.length === 0) return null;
@@ -885,6 +920,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} usedIn={ownUse} />
             </Sec>
           ) : null}
+          {/* CN-03 H26: the rebuilds that changed this step, a section cloned from Response, after it. */}
+          {mode === "reader" && !isInstructions(step) && step.kind === "prompt" ? <RebuildsRead stepId={step.id} /> : null}
           {mode === "reader" ? sentWithBlock : null}
           {outputsBlock ? <HideSection id="outputs">{outputsBlock}</HideSection> : null}
           <Sec scoped={drawn.facts} id="facts">

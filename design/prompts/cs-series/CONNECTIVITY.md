@@ -239,11 +239,13 @@ One menu, the same items in the same order, on every piece of every size, on eve
 2. Copy link
 3. Comment on this <step|session|part>
 4. Suggest an edit
-5. Add to a draft
-6. Save
-7. Rebuild from here
+5. Discuss in a space (CN-03: a post of the kind Discuss with the piece attached; its question is required)
+6. Add to a draft
+7. Save
+8. Watch (CN-03: Everything, Suggestions only, Only when mentioned or Mute, the chosen one ticked)
+9. Rebuild from here
 
-The builder of the build sees Edit in place of Suggest an edit. Items that don't apply to a size are left out, never shown greyed. OpenBuilds posts already have a step menu (`PostStepMenu.tsx`: Reply on this step, Show replies on this step, Add to a draft) and the Add to a draft menu (`AddToDraft.tsx`); build pieces get the same menu, and the two converge on the list above. Today steps on the build page have only Copy.
+The builder of the build sees Edit in place of Suggest an edit. Items that don't apply to a size are left out, never shown greyed; today Discuss in a space and Watch are on a step only (and Watch on the build). OpenBuilds posts already have a step menu (`PostStepMenu.tsx`: Reply on this step, Show replies on this step, Add to a draft) and the Add to a draft menu (`AddToDraft.tsx`); build pieces get the same menu, and the two converge on the list above. Today steps on the build page have only Copy.
 
 ### Origin and credit
 

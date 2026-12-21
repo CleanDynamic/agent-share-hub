@@ -67,14 +67,14 @@ function open(size: WorkSize, { actions = everything(), builder = false, post }:
 }
 
 describe("Watch on the build's menu (H29)", () => {
-  it("is on a build only, after Save, and only where the page offers it", () => {
+  it("is on a build and (CN-03) a step, after Save, and only where the page offers it", () => {
     expect(pieceMenuItems("build", false)).toEqual(["copy", "copyLink", "comment", "addToDraft", "save", "watch", "edits", "rebuild"]);
-    expect(pieceMenuItems("step", false)).not.toContain("watch");
+    expect(pieceMenuItems("session", false)).not.toContain("watch");
     expect(open("build")).not.toContain("Watch");
     cleanup();
     expect(open("build", { actions: everything({ watch: true }) })).toEqual(["Copy", "Copy link", "Comment", "Add to a draft", "Save", "Watch", "Rebuild from here"]);
     cleanup();
-    expect(open("step", { actions: everything({ watch: true }) })).not.toContain("Watch");
+    expect(open("step", { actions: everything({ watch: true }) })).toEqual(["Copy", "Copy link", "Comment on this step", "Suggest an edit", "Add to a draft", "Save", "Watch", "Rebuild from here"]);
   });
 
   it("opens the four levels by keyboard, the reader's checked, and a choice writes the build's watch", async () => {

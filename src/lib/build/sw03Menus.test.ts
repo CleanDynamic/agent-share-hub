@@ -47,8 +47,8 @@ describe("the export uses the page's numbers", () => {
 });
 
 describe("the piece menu on a tile inside a step", () => {
-  it("keeps the seven items and adds Open Step 2 after them", () => {
-    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "addToDraft", "save", "rebuild"]);
+  it("keeps its items (CN-03: Discuss in a space and Watch among them) and adds Open Step 2 after them", () => {
+    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "discuss", "addToDraft", "save", "watch", "rebuild"]);
     expect(pieceMenuExtras("step", { inStep: true })).toEqual(["openStep"]);
     expect(pieceMenuExtras("step", { inPost: true, inStep: true })).toEqual(["showReplies", "openStep"]);
     expect(pieceMenuExtras("session", { inStep: true })).toEqual([]);

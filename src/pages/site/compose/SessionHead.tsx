@@ -53,6 +53,8 @@ import { EMPTY } from "@/lib/copy/copy";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { PLACEMENT_COPY, SETUP_ROW_NAMES, type SetupEntry } from "@/lib/build/placement";
 import { DotLine } from "./refinedPieces";
+import { BuildsLink } from "@/components/build/BuildsLink";
+import { harnessHref } from "@/lib/build/buildsLinks";
 export const SESSION_HEAD_COPY = {
   titlePlaceholder: "Add a title",
   noTiles: EMPTY.steps,
@@ -299,8 +301,38 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
     </span>
   );
 
+  /* CN-03 H16: on the build page the harness's name opens Builds filtered by it. A link cannot sit inside the button that opens the
+     session's window, so the button holds "Session n ·" (named in full for a screen reader) and the harness is its neighbour. */
+  const harnessLinked = Boolean(onOpenWindow) && session.tool !== NO_APP && Boolean(harnessHref(session.tool));
   /* CS-16: a reader opens the session's window from its name; the visible words stay its name. */
-  const named = onOpenWindow ? (
+  const named = onOpenWindow && harnessLinked ? (
+    <span style={{ display: "inline-flex", alignItems: "center", minHeight: 30 }}>
+      <span style={{ display: "inline-flex", alignItems: "baseline", gap: 6, ...NO_SHRINK, ...SESSION_META }}>
+        <button
+          type="button"
+          data-testid="session-open"
+          aria-haspopup="dialog"
+          aria-label={`Session ${session.number} · ${session.tool}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenWindow();
+          }}
+          style={{ background: "none", border: 0, padding: 0, margin: 0, font: "inherit", color: "inherit", textAlign: "inherit", cursor: "pointer", borderRadius: 4, whiteSpace: "nowrap", ...SESSION_NAME }}
+        >
+          Session{" "}
+          <span ref={numberRef} data-testid="session-number" style={numberSlot(numberDigits)}>
+            {session.number}
+          </span>{" "}
+          ·
+        </button>
+        <span style={{ whiteSpace: "nowrap" }}>
+          <BuildsLink kind="harness" name={session.tool} testId="session-harness">
+            <FindHit text={session.tool} />
+          </BuildsLink>
+        </span>
+      </span>
+    </span>
+  ) : onOpenWindow ? (
     <button
       type="button"
       data-testid="session-open"
@@ -421,7 +453,10 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
               {facts.map((fact, at) => (
                 <span key={fact.id}>
                   {at > 0 ? " · " : null}
-                  <span data-testid={fact.id} {...(fact.id === "session-count" ? { ref: countRef } : null)}>{fact.words}</span>
+                  <span data-testid={fact.id} {...(fact.id === "session-count" ? { ref: countRef } : null)}>
+                    {/* CN-03 H16: the model's name opens Builds filtered by it. */}
+                    {fact.id === "session-model" ? <BuildsLink kind="model" name={fact.words} testId="session-model-link">{fact.words}</BuildsLink> : fact.words}
+                  </span>
                 </span>
               ))}
             </span>

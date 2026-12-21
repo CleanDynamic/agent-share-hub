@@ -22,7 +22,7 @@ import { couldntLoad } from "@/lib/copy/copy";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { size as glyphSize } from "@/lib/theme/space";
-import { useBuildWatch } from "@/lib/watch/useBuildWatch";
+import { useWatch } from "@/lib/watch/useBuildWatch";
 import { WATCH_LEVELS, isWatchLevel } from "@/lib/watch/watches";
 
 import { pieceAddress, usePieceActions, type PieceActions, type PieceBuild, type PieceRef } from "./pieceActions";
@@ -90,10 +90,10 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
-/** CN-02 H29: Watch, a sub-menu of the four levels with the reader's checked. It reads the watch only once opened. */
-function WatchRows({ slug, phone }: { slug: string; phone: boolean }) {
+/** CN-02 H29: Watch, a sub-menu of the four levels with the reader's checked. It reads the watch only once opened. CN-03: at a step's address too. */
+function WatchRows({ slug, address, phone }: { slug: string; address: string; phone: boolean }) {
   const [open, setOpen] = useState(false);
-  const watch = useBuildWatch(slug, open);
+  const watch = useWatch(slug, address, open);
   return (
     <Menu.Sub open={open} onOpenChange={setOpen}>
       <Menu.SubTrigger style={menuItem(true, phone)}>{PIECE_MENU_COPY.watch}</Menu.SubTrigger>
@@ -138,6 +138,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
     comment: reply ? <MenuRow key="comment" phone={phone} onSelect={reply}>{post ? PIECE_MENU_COPY.reply(size) : PIECE_MENU_COPY.comment(size)}</MenuRow> : null,
     suggest: actions.suggest ? <MenuRow key="suggest" phone={phone} onSelect={() => actions.suggest?.(size, piece)}>{PIECE_MENU_COPY.suggest}</MenuRow> : null,
     edit: actions.edit ? <MenuRow key="edit" phone={phone} onSelect={() => actions.edit?.(size, piece)}>{PIECE_MENU_COPY.edit}</MenuRow> : null,
+    discuss: actions.discuss ? <MenuRow key="discuss" phone={phone} onSelect={() => actions.discuss?.(size, piece)}>{PIECE_MENU_COPY.discuss}</MenuRow> : null,
     askHelp: actions.askHelp ? <MenuRow key="askHelp" phone={phone} hint={PIECE_MENU_COPY.askHelpHint(size)} onSelect={() => actions.askHelp?.(size, piece)}>{PIECE_MENU_COPY.askHelp}</MenuRow> : null,
     addToDraft: actions.draft?.(size, piece) ? <DraftRows key="addToDraft" size={size} piece={piece} actions={actions} phone={phone} /> : null,
     save:
@@ -145,12 +146,12 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
       size !== "part" && save !== undefined && (save !== null || actions.signIn)
         ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
-    watch: actions.watch && size === "build" && from?.slug ? <WatchRows key="watch" slug={from.slug} phone={phone} /> : null,
+    watch: actions.watch && (size === "build" || size === "step") && from?.slug && link ? <WatchRows key="watch" slug={from.slug} address={link} phone={phone} /> : null,
     edits: actions.edits ? <MenuRow key="edits" phone={phone} onSelect={() => actions.edits?.(size, piece)}>{PIECE_MENU_COPY.edits}</MenuRow> : null,
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
-  const shown = pieceMenuItems(size, builder, setup).filter((item) => rows[item]);
-  const extras = pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep), hide: Boolean(actions.hide), report: Boolean(actions.report) });
+  const shown = pieceMenuItems(size, builder, setup).filter((item) => rows[item] && (!actions.only || actions.only.includes(item)));
+  const extras = actions.only ? [] : pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep), hide: Boolean(actions.hide), report: Boolean(actions.report) });
   if (shown.length === 0 && extras.length === 0) return null;
 
   return (

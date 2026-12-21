@@ -39,6 +39,9 @@ const isMissing = (error: unknown): boolean => {
 /** null: not known yet. */
 let readsLive: boolean | null = null;
 
+/** CN-03: whether the table is known to be there (true), known to be missing (false), or not known yet (null). */
+export const threadReadsLive = (): boolean | null => readsLive;
+
 /** For tests: forget what was learned. */
 export const forgetThreadReads = (): void => {
   readsLive = null;

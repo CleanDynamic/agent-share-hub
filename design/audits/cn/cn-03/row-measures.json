@@ -1,0 +1,642 @@
+{
+ "1440-dusk": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    },
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 220
+    },
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 148,
+    "footLeft": 172,
+    "panelRight": 936,
+    "cardRight": 951,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 133,
+    "y": 2119,
+    "w": 818,
+    "h": 598
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    346
+   ]
+  }
+ },
+ "1440-noon": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    },
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 220
+    },
+    {
+     "x": 133,
+     "y": 2119,
+     "w": 818,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 148,
+    "footLeft": 172,
+    "panelRight": 936,
+    "cardRight": 951,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 133,
+    "y": 2119,
+    "w": 818,
+    "h": 598
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    346
+   ]
+  }
+ },
+ "1180-dusk": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    },
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 220
+    },
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 68,
+    "footLeft": 92,
+    "panelRight": 796,
+    "cardRight": 811,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 53,
+    "y": 2085,
+    "w": 758,
+    "h": 620
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    368
+   ]
+  }
+ },
+ "1180-noon": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    },
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 220
+    },
+    {
+     "x": 53,
+     "y": 2085,
+     "w": 758,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 68,
+    "footLeft": 92,
+    "panelRight": 796,
+    "cardRight": 811,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 53,
+    "y": 2085,
+    "w": 758,
+    "h": 620
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    368
+   ]
+  }
+ },
+ "900-dusk": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    },
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 220
+    },
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 68,
+    "footLeft": 92,
+    "panelRight": 832,
+    "cardRight": 847,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 53,
+    "y": 2105,
+    "w": 794,
+    "h": 598
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    346
+   ]
+  }
+ },
+ "900-noon": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    },
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    0
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 220
+    },
+    {
+     "x": 53,
+     "y": 2105,
+     "w": 794,
+     "h": 252
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    32
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 68,
+    "footLeft": 92,
+    "panelRight": 832,
+    "cardRight": 847,
+    "cardPadRight": 14,
+    "within": true,
+    "sideways": false
+   },
+   "b4Tile": {
+    "x": 53,
+    "y": 2105,
+    "w": 794,
+    "h": 598
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    346
+   ]
+  }
+ },
+ "390-dusk": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 38,
+     "baseline": 33,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(140, 147, 142)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 342
+    },
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 356
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    14
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 314
+    },
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 342
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    28
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 50,
+    "footLeft": 50,
+    "panelRight": 342,
+    "cardRight": 355,
+    "cardPadRight": 12,
+    "within": true,
+    "sideways": true
+   },
+   "b4Tile": {
+    "x": 35,
+    "y": 2137,
+    "w": 320,
+    "h": 1157
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    801
+   ]
+  }
+ },
+ "390-noon": {
+  "countsVsReach": {
+   "b4": [
+    {
+     "h": 19,
+     "baseline": 14,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "3 comments · 1 suggestion"
+    },
+    {
+     "h": 38,
+     "baseline": 33,
+     "font": "13px/19px \"Geist Mono\"",
+     "color": "rgb(89, 100, 92)",
+     "text": "2 new comments · 1 suggestion · 2 posts · 3 rebuilds"
+    }
+   ],
+   "b4Tile": [
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 342
+    },
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 356
+    }
+   ],
+   "aboveMoved": [],
+   "otherSizeChanged": [],
+   "belowShift": [
+    14
+   ]
+  },
+  "plainVsCounts": {
+   "b4Tile": [
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 314
+    },
+    {
+     "x": 35,
+     "y": 2137,
+     "w": 320,
+     "h": 342
+    }
+   ],
+   "otherSizeChanged": [],
+   "belowShift": [
+    28
+   ]
+  },
+  "open": {
+   "inside": {
+    "panelLeft": 50,
+    "footLeft": 50,
+    "panelRight": 342,
+    "cardRight": 355,
+    "cardPadRight": 12,
+    "within": true,
+    "sideways": true
+   },
+   "b4Tile": {
+    "x": 35,
+    "y": 2137,
+    "w": 320,
+    "h": 1157
+   },
+   "otherSizeChanged": [],
+   "belowShift": [
+    801
+   ]
+  }
+ }
+}
