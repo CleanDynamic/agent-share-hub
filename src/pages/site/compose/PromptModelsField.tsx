@@ -9,10 +9,13 @@ import { useState } from "react";
 import type { AgentModel, Step } from "@/lib/build/graph";
 import { MAIN_ROLE, STEP_MODELS_MAX, STEP_ROLES, SUBAGENT_ROLE, stepRoleLabel, subagentsIn } from "@/lib/build/stepModels";
 import { modelLabel } from "@/lib/models/registry";
+import { t } from "@/lib/theme/tokens";
+import { textStep } from "@/lib/theme/type";
 
 import { ModelPicker } from "./ModelPicker";
 import { Block, BlockHead, IconSquare, PICKER_ROW, Tag, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
+import { text } from "./refinedStyles";
 import { MarkedName } from "./tileRecipes";
 
 export const PROMPT_MODELS_COPY = {
@@ -88,7 +91,7 @@ export function PromptModelsField({ step, tool, phone, main, onChange }: PromptM
         </div>
       ))}
       {theirs.map((model) => (
-        <div key={model} data-testid="prompt-model-row" data-from="subagent" style={PICKER_ROW}>
+        <div key={model} data-testid="prompt-model-row" data-from="subagent" style={{ ...PICKER_ROW, ...text(textStep.meta, 400, t.text) }}>
           <MarkedName name={modelLabel(model) || model}>{modelLabel(model) || model}</MarkedName>
           <Tag>{stepRoleLabel(SUBAGENT_ROLE)}</Tag>
         </div>

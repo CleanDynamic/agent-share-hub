@@ -16,10 +16,12 @@ import { ROUTE_MAX, ROUTE_ROLES, refKey, toolRefOf, type RouteLink, type RouteRe
 import type { Step } from "@/lib/build/graph";
 import type { JobNumber } from "@/lib/tools/jobs";
 import { toolFor } from "@/lib/tools/registry";
+import { t } from "@/lib/theme/tokens";
+import { textStep } from "@/lib/theme/type";
 
 import { LAYER } from "./layers";
 import { Block, BlockHead, Hint, IconSquare, PANEL_LIST, SegmentedField, TextLink } from "./modalRecipes";
-import { menuItem, menuSurface } from "./refinedStyles";
+import { menuItem, menuSurface, text } from "./refinedStyles";
 import { ConnectionMark, MarkedName } from "./tileRecipes";
 import { ToolPicker } from "./ToolPicker";
 import { PICKER_JOBS } from "./toolPickerModel";
@@ -89,7 +91,7 @@ export function RouteField({ step, build, phone, onChange }: RouteFieldProps) {
           {rows.map((stop, at) => {
             const mark = connectionMarkOf(stop.connection);
             return (
-              <li key={`${refKey(stop.ref)}-${at}`} data-testid="route-link" data-role={stop.role} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
+              <li key={`${refKey(stop.ref)}-${at}`} data-testid="route-link" data-role={stop.role} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, ...text(textStep.meta, 400, t.text) }}>
                 <MarkedName name={stop.name} after={<>{mark ? <ConnectionMark>{mark}</ConnectionMark> : null}<Hint>{ROUTE_COPY.roles[stop.role]}</Hint></>}>
                   {stop.name}
                 </MarkedName>
