@@ -1,22 +1,45 @@
 // MV-00: three more builds for the Map, each its own shape and colours, from design/prompts/mv-series/source/builds.ts.txt.
 // Hypothetical data only. `map_lines` is dropped (the MV README has no thicker lines). No Playwright import: the dev page reads
 // this file too.
+// TR-00 Part 1: the builds are under the tile rule (design/reference/tile-rule/README.md). Everything a step made says so
+// (`made_by`) with its place in that step (`order`), and a made file is no tile of its own (no `step: true`). The CLI build's
+// Session 3 and the newsletter's Session 7 carry the README's sample data: a plan and its revision, three commands, a Check's
+// `tried_with` and a workflow file. `legacyBuilds` keeps the shape these builds had before, so TR-02 can show old builds still read.
 import { ME } from "./build";
 
-type Kind = "prompt" | "document" | "code" | "dataset" | "eval_run" | "manual_step" | "integration" | "agent_config" | "system_prompt";
-/** One step: its kind, title, words, moment, what it made (outputs, no moment of their own) and which earlier outputs it uses. */
-interface StepSpec { kind: Kind; title: string; text?: string; moment: number; makes?: [Kind, string][]; uses?: string[]; extra?: Record<string, unknown> }
+type Kind = "prompt" | "document" | "code" | "dataset" | "eval_run" | "manual_step" | "integration" | "agent_config" | "system_prompt" | "command" | "text";
+/**
+ * One piece a step made: its kind, its name, and payload keys of its own. In `extra`, `as` names the piece for `uses`, `revision_of`
+ * and `tried_with` when its name is not unique (two runs of one command), and `revision_of` names an earlier plan. Neither is stored.
+ */
+type Made = [Kind, string, Record<string, unknown>?];
+/** One step: its kind, title, words, moment, what it made (outputs, no moment of their own) and which earlier outputs it uses. `tried_with` names commands, for a Check. */
+interface StepSpec { kind: Kind; title: string; text?: string; moment: number; makes?: Made[]; uses?: string[]; tried_with?: string[]; extra?: Record<string, unknown> }
 interface SessionSpec { tool: string; model: string; date: string; title: string; part: string; withAbove?: boolean; description?: string; picture?: string; layout?: "stack" | "centre" | "picture" | "picture-left"; align?: "left" | "centre" | "right" | "full"; fill?: string; steps: StepSpec[] }
 interface BuildSpec { n: number; slug: string; title: string; outcome: string; parts: [string, string][]; canvas: string; sessions: SessionSpec[] }
 
+/**
+ * `rule`: the shape the tile rule reads. `legacy`: the shape these builds had on main before TR-00 (made files are tiles, `step: true`,
+ * with no `order`; no commands, plans, workflow or `tried_with`), under build and node ids of their own so both can be seeded at once.
+ */
+export type FixtureShape = "rule" | "legacy";
+
+/** The kinds that exist only under the tile rule. A legacy build drops them. */
+const RULE_ONLY: ReadonlySet<Kind> = new Set<Kind>(["command", "text"]);
 const T = "2026-11-20T09:00:00Z";
 const pad = (n: number) => String(n).padStart(12, "0");
 
-export function makeBuild(spec: BuildSpec) {
-  const buildId = `10000000-0000-4000-8000-0000000000b${spec.n}`;
-  const key = (i: number) => `typed-2000000${spec.n}-0000-4000-8000-${pad(i + 1)}`;
+export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
+  const rule = shape === "rule";
+  // A legacy copy is the same build under other ids: build 7 for build 2, 8 for 3, 9 for 4.
+  const n = rule ? spec.n : spec.n + 5;
+  const buildId = `10000000-0000-4000-8000-0000000000b${n}`;
+  const key = (i: number) => `typed-2000000${n}-0000-4000-8000-${pad(i + 1)}`;
   let seq = 0;
-  const nid = () => `3000000${spec.n}-0000-4000-8000-${pad(++seq)}`;
+  const nid = () => `3000000${n}-0000-4000-8000-${pad(++seq)}`;
+  // The pieces the tile rule adds take ids from 501 up, so every id main had stays the id of the same node.
+  let added = 500;
+  const addedId = () => `3000000${n}-0000-4000-8000-${pad(++added)}`;
   const nodes: Record<string, unknown>[] = [];
   const named = new Map<string, string>(); // output title -> node id
   const moments: Record<string, number> = {};
@@ -31,6 +54,8 @@ export function makeBuild(spec: BuildSpec) {
       moments[id] = st.moment;
       const uses = (st.uses ?? []).map((name) => named.get(name)).filter(Boolean).map((node_id) => ({ kind: "output", node_id }));
       const payload: Record<string, unknown> = { session: k, ...(st.extra ?? {}) };
+      // TR-00 (reference README, Decision 9): a Check names the commands it was tried with, by node id.
+      if (rule && st.tried_with) payload.tried_with = st.tried_with.map((name) => named.get(name)).filter(Boolean);
       if (st.kind === "prompt" || st.kind === "system_prompt") Object.assign(payload, { model: s.model, text: st.text ?? st.title, uses });
       // MV-01 answer 1: a system prompt added from Add is a tile (`step: true`, CA-15 P9), so the List and the Map both draw it,
       // even in a session that holds nothing else (the newsletter's House style).
@@ -41,13 +66,21 @@ export function makeBuild(spec: BuildSpec) {
       if (st.kind === "integration") Object.assign(payload, { step: true, service: st.title, connection: "mcp", scopes: st.text ?? "" });
       if (st.kind === "agent_config") Object.assign(payload, { model: s.model, system_prompt: st.text ?? st.title, uses, trigger: { kind: "event", detail: "a new item arrives" } });
       nodes.push({ id, build_id: buildId, parent_id: null, position: nodes.length, type: st.kind, title: st.title, note: null, payload, source_ref: null, event_id: null, is_gap: false, created_at: T });
-      for (const [kind, name] of st.makes ?? []) {
-        const oid = nid();
-        named.set(name, oid);
-        const op: Record<string, unknown> = { session: k, made_by: id };
+      let order = 0;
+      for (const [kind, name, own = {}] of st.makes ?? []) {
+        if (!rule && (RULE_ONLY.has(kind) || own.workflow)) continue;
+        const { as, revision_of: revisionOf, ...keys } = own as { as?: string; revision_of?: string } & Record<string, unknown>;
+        const oid = RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
+        named.set((as as string | undefined) ?? name, oid);
+        const op: Record<string, unknown> = { session: k, made_by: id, ...(rule ? { order: ++order } : null) };
         if (kind === "code") Object.assign(op, { filename: name, language: "ts", source: `// ${name}\nexport {};\n`, tool: s.tool });
-        else Object.assign(op, { step: true, title: name, size: 24_000, summary: `Made by ${st.title}` });
-        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title: kind === "code" ? name : null, note: null, payload: op, source_ref: null, event_id: null, is_gap: false, created_at: T });
+        else if (kind === "command") Object.assign(op, { command: name, requested_by: "harness", harness: s.tool, ...keys });
+        else if (kind === "text") {
+          const plan = keys.plan as Record<string, unknown> | undefined;
+          Object.assign(op, { heading: name, ...keys, ...(plan && revisionOf ? { plan: { ...plan, revision_of: named.get(revisionOf) } } : null) });
+        } else Object.assign(op, { ...(rule ? null : { step: true }), title: name, size: 24_000, summary: `Made by ${st.title}`, ...keys });
+        const title = kind === "code" ? name : null;
+        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note: null, payload: op, source_ref: null, event_id: null, is_gap: false, created_at: T });
       }
     }
   });
@@ -63,7 +96,7 @@ export function makeBuild(spec: BuildSpec) {
     map_canvas: spec.canvas,
   };
   const build = {
-    id: buildId, creator_id: ME, slug: spec.slug, title: spec.title, outcome: spec.outcome, shape: "app", status: "published", completeness: 0,
+    id: buildId, creator_id: ME, slug: rule ? spec.slug : `${spec.slug}-legacy`, title: spec.title, outcome: spec.outcome, shape: "app", status: "published", completeness: 0,
     hero_node_id: null, cover_media_id: null, parent_build_id: null, rebuild_note: null, made_with: [...new Set(spec.sessions.map((s) => s.tool))],
     created_at: T, updated_at: T, published_at: "2026-12-01T10:00:00Z", making,
   };
@@ -71,8 +104,39 @@ export function makeBuild(spec: BuildSpec) {
   return { build, nodes, sessions };
 }
 
+/* TR-00: the plan Step 4 of the CLI build came back with, as the reference README's sample data has it. */
+const PLAN_TEXT = "Read every key through one zod schema. Load v1 files through a migration so nothing breaks on upgrade. Then move each command to the typed config, one per commit.";
+const PLAN_ITEMS = [
+  { text: "Write the schema from config-by-command.md", recorded_state: "completed" },
+  { text: "Add a migration for v1 files", recorded_state: "completed" },
+  { text: "Move build, serve, deploy and init to the schema", recorded_state: "pending" },
+  { text: "Turn schema errors into messages that name the file and line", recorded_state: "pending" },
+];
+const VITEST_FAILED = " × keeps comments in a v1 YAML file\n     Tests  1 failed | 5 passed (6)";
+const VITEST_PASSED = " ✓ test/migrate.test.ts (6 tests)\n     Tests  6 passed (6)";
+
+/* TR-00: the newsletter's n8n workflow, credential names only, the auth header removed on import. */
+const SEND_WORKFLOW = {
+  platform: "n8n",
+  nodes: [
+    { key: "n1", name: "Every Monday 07:00", type: "Schedule Trigger" },
+    { key: "n2", name: "Get the approved page", type: "Notion", credential: "Notion account" },
+    { key: "n3", name: "Approved?", type: "Filter" },
+    { key: "n4", name: "Create campaign", type: "Mailchimp", credential: "Mailchimp account" },
+    { key: "n5", name: "Send campaign", type: "Mailchimp" },
+  ],
+  edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n3", to: "n4", label: "true" }, { from: "n4", to: "n5" }],
+  to_use: [
+    { action: "connect", what: "Notion", note: "Read access to the newsletter database" },
+    { action: "connect", what: "Mailchimp" },
+    { action: "replace", what: "Database ID", where: "n2" },
+    { action: "replace", what: "Audience ID", where: "n4" },
+  ],
+  importable: true,
+};
+
 /* A newsletter made from a podcast every week: automation, a light canvas in amber. */
-export const newsletter = makeBuild({
+const newsletterSpec: BuildSpec = {
   n: 2, slug: "podcast-to-newsletter", title: "Podcast to weekly newsletter", canvas: "paper",
   outcome: "Every Friday's episode becomes Monday's newsletter: transcript, draft, cover art, an editor's read, then sent.",
   parts: [["c", "Capture"], ["w", "Write"], ["s", "Send"]],
@@ -98,10 +162,14 @@ export const newsletter = makeBuild({
       { kind: "manual_step", title: "Read, fix and approve in Notion", text: "Open the draft page\nFix anything that sounds wrong\nTick Approved", moment: 6 },
     ] },
     { tool: "n8n", model: "Workflow", date: "2026-11-24", title: "Send", part: "s", fill: "amber", align: "centre", description: "Sends at 7am on Monday to the list.", steps: [
-      { kind: "prompt", title: "Send the approved issue with its cover", moment: 7, uses: ["issue-142.md", "cover-142.png"] },
+      // TR-00: the tile rule's workflow, 7.1, a File that says what it needs (reference README, Decision 8).
+      { kind: "prompt", title: "Send the approved issue with its cover", moment: 7, uses: ["issue-142.md", "cover-142.png"], makes: [
+        ["document", "send-the-issue.json", { title: "Send the issue", filename: "send-the-issue.json", size: 14_000, mime: "application/json", workflow: SEND_WORKFLOW }],
+      ] },
     ] },
   ],
-});
+};
+export const newsletter = makeBuild(newsletterSpec);
 
 /* A long coding build: a CLI moved to typed config. Slate canvas, blue boxes. */
 const cliSessions: SessionSpec[] = [
@@ -113,9 +181,20 @@ const cliSessions: SessionSpec[] = [
     { kind: "prompt", title: "Summarise the 40 config issues", moment: 1, makes: [["document", "config-issues.md"]] },
   ] },
   { tool: "claude-code", model: "Opus 5.5", date: "2026-11-04", title: "The schema", part: "b", fill: "blue", align: "full", description: "One zod schema, every key typed and documented.", steps: [
-    { kind: "prompt", title: "Write the schema from the audit", moment: 3, uses: ["config-by-command.md", "config-issues.md"], makes: [["code", "src/config/schema.ts"]] },
-    { kind: "prompt", title: "Add the migration from v1 files", moment: 4, uses: ["src/config/schema.ts"], makes: [["code", "src/config/migrate.ts"]] },
-    { kind: "eval_run", title: "Every v1 fixture loads", moment: 5, uses: ["src/config/migrate.ts"] },
+    // TR-00: the tile rule's sample data. Step 4 holds 4.1 the plan and 4.2 the schema; Step 5 holds 5.1 the plan's revision,
+    // 5.2 the migration and 5.3 to 5.5 three commands; the Check, Step 6, was tried with 5.4 and 5.5.
+    { kind: "prompt", title: "Write the schema from the audit", moment: 3, uses: ["config-by-command.md", "config-issues.md"], makes: [
+      ["text", "One typed schema, then the commands", { variant: "plan", text: PLAN_TEXT, plan: { kind: "proposed_approach", items: PLAN_ITEMS, states_from: "Claude Code's to-do list", states_at: "end of Session 3" } }],
+      ["code", "src/config/schema.ts"],
+    ] },
+    { kind: "prompt", title: "Add the migration from v1 files", moment: 4, uses: ["src/config/schema.ts"], makes: [
+      ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
+      ["code", "src/config/migrate.ts"],
+      ["command", "npx tsc --noEmit", { as: "tsc", shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
+    ] },
+    { kind: "eval_run", title: "Every v1 fixture loads", moment: 5, uses: ["src/config/migrate.ts"], tried_with: ["vitest-first", "vitest-second"] },
   ] },
   { tool: "codex", model: "GPT-5.3-Codex", date: "2026-11-05", title: "Wire the commands", part: "b", fill: "blue", description: "Each command reads the typed config.", steps: [
     { kind: "prompt", title: "Replace reads in build and serve", moment: 6, uses: ["src/config/schema.ts"], makes: [["code", "src/commands/build.ts"]] },
@@ -141,15 +220,16 @@ const cliSessions: SessionSpec[] = [
     { kind: "manual_step", title: "Tag and publish to npm", text: "git tag v3.0.0\nnpm publish", moment: 14 },
   ] },
 ];
-export const cli = makeBuild({
+const cliSpec: BuildSpec = {
   n: 3, slug: "cli-typed-config", title: "Typed config for an open-source CLI", canvas: "slate",
   outcome: "A CLI's 60 loose config reads replaced by one typed schema, with a migration, readable errors and generated docs.",
   parts: [["a", "Understand"], ["b", "Schema and commands"], ["c", "Errors and docs"], ["d", "Release"]],
   sessions: cliSessions,
-});
+};
+export const cli = makeBuild(cliSpec);
 
 /* Launch visuals for a coffee roaster: images in parallel, a plum canvas in violet. */
-export const launch = makeBuild({
+const launchSpec: BuildSpec = {
   n: 4, slug: "roaster-spring-launch", title: "Spring launch visuals for a coffee roaster", canvas: "#1D1922",
   outcome: "A moodboard, three label designs, a poster and six social posts for a single-origin spring release.",
   parts: [["m", "Direction"], ["d", "Designs"], ["o", "Out"]],
@@ -176,6 +256,10 @@ export const launch = makeBuild({
       { kind: "prompt", title: "Six captions with alt text", moment: 6, uses: ["brief.md", "names.md"], makes: [["document", "captions.md"]] },
     ] },
   ],
-});
+};
+export const launch = makeBuild(launchSpec);
 
 export const extraBuilds = [newsletter, cli, launch];
+
+/** TR-00: the three builds as main stored them before the tile rule, for TR-02's proof that old builds still read. */
+export const legacyBuilds = { newsletter: makeBuild(newsletterSpec, "legacy"), cli: makeBuild(cliSpec, "legacy"), launch: makeBuild(launchSpec, "legacy") };
