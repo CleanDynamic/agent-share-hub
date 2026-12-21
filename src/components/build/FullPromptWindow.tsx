@@ -56,6 +56,10 @@ import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/li
 import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
+import { useStepReachValue } from "./StepReach";
+import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
+import { pieceAddress } from "@/lib/build/addresses";
+import { Link } from "react-router-dom";
 import { MessageMetaLine, ReaderAttachmentStrip } from "./AttachmentStrip";
 import { PromptContextFields } from "./PromptContextFields";
 import { SessionSettingsLine } from "./SessionSettingsLine";
@@ -450,6 +454,33 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, used
       ) : null}
       <BlockHead label={label} htmlFor={`reply-${step.id}`} count={FULL_PROMPT_COPY.replyCount(draft.length)} />
       <FieldArea phone={phone} titled={false} id={`reply-${step.id}`} value={draft} maxLength={REPLY_MAX} rows={5} placeholder="Nothing added yet" onChange={(event) => setDraft(event.target.value)} onBlur={save} />
+    </Block>
+  );
+}
+
+/**
+ * CN-03 H26: "<n> rebuilds", the rebuilds that changed this step, one line each: `@<builder> · <its change in a few words>`, opening
+ * that rebuild at that step. The Response section cloned: its block, its heading, its words. Nothing where no page gives them.
+ */
+function RebuildsRead({ stepId }: { stepId: string }) {
+  const rebuilds = useStepReachValue()?.rebuilds?.get(stepId) ?? [];
+  if (rebuilds.length === 0) return null;
+  return (
+    <Block testId="rebuilds-read">
+      <BlockHead label={STEP_REBUILDS_COPY.rebuilds(rebuilds.length)} heading />
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {rebuilds.map((rebuild) => {
+          const to = pieceAddress(rebuild.slug, { kind: "node", id: rebuild.nodeId });
+          const words = STEP_REBUILDS_COPY.line(rebuild.handle, rebuild.change);
+          return to ? (
+            <Link key={rebuild.buildId} to={to} data-testid="rebuild-line" title={rebuild.title} style={{ ...geist(textStep.body, 400, t.text), lineHeight: "22px", overflowWrap: "anywhere", textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line, alignSelf: "flex-start", borderRadius: 4 }}>
+              {words}
+            </Link>
+          ) : (
+            <p key={rebuild.buildId} style={{ ...geist(textStep.body, 400, t.text), margin: 0, lineHeight: "22px" }}>{words}</p>
+          );
+        })}
+      </div>
     </Block>
   );
 }
@@ -880,6 +911,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               <ReplyField key={`reply-${step.id}`} step={step} onReply={mode === "maker" ? onReply : undefined} onReplyKind={mode === "maker" ? onReplyKind : undefined} phone={phone} hasOutput={Boolean(edges && edges.outputs.length > 0)} usedIn={ownUse} />
             </Sec>
           ) : null}
+          {/* CN-03 H26: the rebuilds that changed this step, a section cloned from Response, after it. */}
+          {mode === "reader" && !isInstructions(step) && step.kind === "prompt" ? <RebuildsRead stepId={step.id} /> : null}
           {mode === "reader" ? sentWithBlock : null}
           {outputsBlock ? <HideSection id="outputs">{outputsBlock}</HideSection> : null}
           <Sec scoped={drawn.facts} id="facts">
