@@ -73,6 +73,7 @@ import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
+import { RouteField } from "@/pages/site/compose/RouteField";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
@@ -948,6 +949,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
             })()
           ) : null}
+          {/* RT-05: the route, under the model. */}
+          {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={{ steps: props.steps, groups: props.groups ?? [], names: props.names }} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}
           </Sec>
           {extras ? (
             <HideSection id="extras">
