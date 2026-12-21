@@ -34,23 +34,52 @@ export interface UseThisPanelProps {
   takes?: Takes;
   onTake?: (key: string, choice: "take" | "leave") => void;
   onUseTaken?: () => void;
+  /** CN-02 H22: other words for the same panel (a rebuild's source changed a step). Absent: a suggestion's. */
+  words?: UseThisWords;
+}
+
+/** Every word the two- and three-version panel says. */
+export interface UseThisWords {
+  line: string;
+  /** The three tiles' eyebrows: as it was, the incoming version, the step now. */
+  was: string;
+  incoming: string;
+  now: string;
+  labels: Record<Choice, string>;
+  keepMine: string;
+  /** The line under the buttons; null: none. */
+  after: string | null;
+  /** When there is nothing to take. */
+  gone: string;
 }
 
 const LABEL: Record<Choice, string> = { use: USE_THIS_COPY.use, both: USE_THIS_COPY.both, only: USE_THIS_COPY.suggestionOnly, mine: USE_THIS_COPY.keepMine };
 
+/** A suggestion's words. */
+const suggestionWords = (place: string, who: string, three: boolean): UseThisWords => ({
+  line: three ? USE_THIS_COPY.threeLine(place, who) : USE_THIS_COPY.twoLine(place, who),
+  was: USE_THIS_COPY.asSuggested(who),
+  incoming: USE_THIS_COPY.suggestionOf(who),
+  now: USE_THIS_COPY.now(place),
+  labels: LABEL,
+  keepMine: USE_THIS_COPY.keepMine,
+  after: USE_THIS_COPY.after(place, who),
+  gone: USE_THIS_COPY.gone,
+});
+
 const QUIET = { ...body, color: t.text2, margin: 0 } as const;
 
-export function UseThisPanel({ versions, place, badge, who, suggestedAt, note, busy = false, phone, onChoose, onClose, tiles = [], takes = {}, onTake, onUseTaken }: UseThisPanelProps) {
+export function UseThisPanel({ versions, place, badge, who, suggestedAt, note, busy = false, phone, onChoose, onClose, tiles = [], takes = {}, onTake, onUseTaken, words }: UseThisPanelProps) {
   if (place && tiles.length > 0) return <TilesPanel {...{ versions, place, badge, who, suggestedAt, note, busy, phone, onClose, tiles, takes, onTake, onUseTaken }} />;
   if (!versions || !place) {
     return (
       <section data-testid="use-this" aria-label={USE_THIS_COPY.button} style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
         <p data-testid="use-this-gone" role="status" style={QUIET}>
-          {USE_THIS_COPY.gone}
+          {words?.gone ?? USE_THIS_COPY.gone}
         </p>
         <div>
           <RecipeButton small phone={phone} onClick={onClose}>
-            {USE_THIS_COPY.keepMine}
+            {words?.keepMine ?? USE_THIS_COPY.keepMine}
           </RecipeButton>
         </div>
       </section>
@@ -58,6 +87,7 @@ export function UseThisPanel({ versions, place, badge, who, suggestedAt, note, b
   }
   const three = versions.kind === "three";
   const choices = choicesOf(versions);
+  const said = words ?? suggestionWords(place, who, three);
   const tile = (testId: string, snapshot: Versions["was"], eyebrow: string, marked: Versions["marked"] | null, foot?: string) => (
     <div key={testId} style={{ minWidth: 0, flex: "1 1 0", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <PieceView testId={testId} piece={{ kind: "step", id: testId }} build={{ slug: null }} saved={snapshot} prefer="saved" badge={badge} name={`${place}, ${eyebrow}`} mark={eyebrow} marked={marked} phone={phone} noLink note={foot ? <span style={{ ...QUIET, fontFamily: "monospace", fontSize: 12 }}>{foot}</span> : null} />
@@ -66,30 +96,30 @@ export function UseThisPanel({ versions, place, badge, who, suggestedAt, note, b
   return (
     <section data-testid="use-this" aria-label={USE_THIS_COPY.button} style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
       <p data-testid="use-this-line" role="status" style={{ ...body, color: t.text, margin: 0 }}>
-        {three ? USE_THIS_COPY.threeLine(place, who) : USE_THIS_COPY.twoLine(place, who)}
+        {said.line}
       </p>
       <div data-testid="use-this-versions" data-versions={three ? 3 : 2} style={{ display: "flex", flexDirection: phone ? "column" : "row", gap: SPACE.sm, minWidth: 0 }}>
         {three
           ? [
-              tile("version-was", versions.was, USE_THIS_COPY.asSuggested(who), null, creditDay(suggestedAt)),
-              tile("version-suggestion", versions.suggestion, USE_THIS_COPY.suggestionOf(who), versions.marked, note ?? undefined),
-              tile("version-now", versions.now, USE_THIS_COPY.now(place), versions.markedNow, USE_THIS_COPY.yourEdit("")),
+              tile("version-was", versions.was, said.was, null, creditDay(suggestedAt)),
+              tile("version-suggestion", versions.suggestion, said.incoming, versions.marked, note ?? undefined),
+              tile("version-now", versions.now, said.now, versions.markedNow, USE_THIS_COPY.yourEdit("")),
             ]
-          : [tile("version-now", versions.now, USE_THIS_COPY.now(place), null), tile("version-suggestion", versions.suggestion, USE_THIS_COPY.suggestionOf(who), versions.marked, note ?? undefined)]}
+          : [tile("version-now", versions.now, said.now, null), tile("version-suggestion", versions.suggestion, said.incoming, versions.marked, note ?? undefined)]}
       </div>
       <div data-testid="use-this-choices" style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
         {choices.map((choice, index) => (
           <RecipeButton key={choice} small phone={phone} variant={index === 0 ? "primary" : "secondary"} disabled={busy} data-testid={`use-${choice}`} onClick={() => onChoose(choice)}>
-            {LABEL[choice]}
+            {said.labels[choice]}
           </RecipeButton>
         ))}
         {!three ? (
           <RecipeButton small phone={phone} disabled={busy} data-testid="use-close" onClick={onClose}>
-            {USE_THIS_COPY.keepMine}
+            {said.keepMine}
           </RecipeButton>
         ) : null}
       </div>
-      <p style={{ ...QUIET, fontSize: 13 }}>{USE_THIS_COPY.after(place, who)}</p>
+      {said.after ? <p style={{ ...QUIET, fontSize: 13 }}>{said.after}</p> : null}
     </section>
   );
 }

@@ -1,0 +1,2766 @@
+{
+ "prompt": "cn-02",
+ "base": "design/audits/cn/baseline/fit.json",
+ "runs": [
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "use-this-1440-dusk-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 282,
+     "y": 64,
+     "w": 876,
+     "h": 185
+    },
+    {
+     "key": "testid:version-was",
+     "x": 282,
+     "y": 64,
+     "w": 284,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 282,
+     "y": 64,
+     "w": 284,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 297,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 329,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 321,
+     "y": 122,
+     "w": 230,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 578,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 578,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 593,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 625,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 617,
+     "y": 122,
+     "w": 230,
+     "h": 108
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 629,
+     "y": 132,
+     "w": 206,
+     "h": 88
+    },
+    {
+     "key": "testid:words-added",
+     "x": 629,
+     "y": 156,
+     "w": 205,
+     "h": 61
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 724,
+     "y": 200,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 874,
+     "y": 64,
+     "w": 284,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 874,
+     "y": 64,
+     "w": 284,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 889,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 921,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 913,
+     "y": 122,
+     "w": 230,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 925,
+     "y": 132,
+     "w": 206,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 925,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 282,
+     "y": 261,
+     "w": 876,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 282,
+     "y": 261,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 439,
+     "y": 261,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 511,
+     "y": 261,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 282,
+      "y": 32,
+      "w": 876,
+      "h": 261
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 1440,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "use-this-1440-exhibition-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 282,
+     "y": 64,
+     "w": 876,
+     "h": 185
+    },
+    {
+     "key": "testid:version-was",
+     "x": 282,
+     "y": 64,
+     "w": 284,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 282,
+     "y": 64,
+     "w": 284,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 297,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 329,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 321,
+     "y": 122,
+     "w": 230,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 578,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 578,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 593,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 625,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 617,
+     "y": 122,
+     "w": 230,
+     "h": 108
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 629,
+     "y": 132,
+     "w": 206,
+     "h": 88
+    },
+    {
+     "key": "testid:words-added",
+     "x": 629,
+     "y": 156,
+     "w": 205,
+     "h": 61
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 724,
+     "y": 200,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 874,
+     "y": 64,
+     "w": 284,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 874,
+     "y": 64,
+     "w": 284,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 889,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 921,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 913,
+     "y": 122,
+     "w": 230,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 925,
+     "y": 132,
+     "w": 206,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 925,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 282,
+     "y": 261,
+     "w": 876,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 282,
+     "y": 261,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 439,
+     "y": 261,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 511,
+     "y": 261,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 282,
+      "y": 32,
+      "w": 876,
+      "h": 261
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 1440,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "use-this-1180-dusk-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 152,
+     "y": 64,
+     "w": 876,
+     "h": 185
+    },
+    {
+     "key": "testid:version-was",
+     "x": 152,
+     "y": 64,
+     "w": 284,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 152,
+     "y": 64,
+     "w": 284,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 167,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 199,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 191,
+     "y": 122,
+     "w": 230,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 448,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 448,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 463,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 495,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 487,
+     "y": 122,
+     "w": 230,
+     "h": 108
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 499,
+     "y": 132,
+     "w": 206,
+     "h": 88
+    },
+    {
+     "key": "testid:words-added",
+     "x": 499,
+     "y": 156,
+     "w": 205,
+     "h": 61
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 594,
+     "y": 200,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 744,
+     "y": 64,
+     "w": 284,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 744,
+     "y": 64,
+     "w": 284,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 759,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 791,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 783,
+     "y": 122,
+     "w": 230,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 795,
+     "y": 132,
+     "w": 206,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 795,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 152,
+     "y": 261,
+     "w": 876,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 152,
+     "y": 261,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 309,
+     "y": 261,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 381,
+     "y": 261,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 152,
+      "y": 32,
+      "w": 876,
+      "h": 261
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 1180,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "use-this-1180-exhibition-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 261
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 152,
+     "y": 64,
+     "w": 876,
+     "h": 185
+    },
+    {
+     "key": "testid:version-was",
+     "x": 152,
+     "y": 64,
+     "w": 284,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 152,
+     "y": 64,
+     "w": 284,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 167,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 199,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 191,
+     "y": 122,
+     "w": 230,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 448,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 448,
+     "y": 64,
+     "w": 284,
+     "h": 179
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 463,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 495,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 487,
+     "y": 122,
+     "w": 230,
+     "h": 108
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 499,
+     "y": 132,
+     "w": 206,
+     "h": 88
+    },
+    {
+     "key": "testid:words-added",
+     "x": 499,
+     "y": 156,
+     "w": 205,
+     "h": 61
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 594,
+     "y": 200,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 744,
+     "y": 64,
+     "w": 284,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 744,
+     "y": 64,
+     "w": 284,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 759,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 791,
+     "y": 77,
+     "w": 222,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 783,
+     "y": 122,
+     "w": 230,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 795,
+     "y": 132,
+     "w": 206,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 795,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 152,
+     "y": 261,
+     "w": 876,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 152,
+     "y": 261,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 309,
+     "y": 261,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 381,
+     "y": 261,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 152,
+      "y": 32,
+      "w": 876,
+      "h": 261
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 1180,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "use-this-900-dusk-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 277
+    },
+    {
+     "key": "testid:use-this",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 277
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 24,
+     "y": 64,
+     "w": 852,
+     "h": 201
+    },
+    {
+     "key": "testid:version-was",
+     "x": 24,
+     "y": 64,
+     "w": 276,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 24,
+     "y": 64,
+     "w": 276,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 39,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 71,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 63,
+     "y": 122,
+     "w": 222,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 312,
+     "y": 64,
+     "w": 276,
+     "h": 201
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 312,
+     "y": 64,
+     "w": 276,
+     "h": 201
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 327,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 359,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 351,
+     "y": 122,
+     "w": 222,
+     "h": 130
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 363,
+     "y": 132,
+     "w": 198,
+     "h": 110
+    },
+    {
+     "key": "testid:words-added",
+     "x": 363,
+     "y": 156,
+     "w": 185,
+     "h": 83
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 424,
+     "y": 222,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 600,
+     "y": 64,
+     "w": 276,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 600,
+     "y": 64,
+     "w": 276,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 615,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 647,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 639,
+     "y": 122,
+     "w": 222,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 651,
+     "y": 132,
+     "w": 198,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 651,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 24,
+     "y": 277,
+     "w": 852,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 24,
+     "y": 277,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 181,
+     "y": 277,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 253,
+     "y": 277,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 24,
+      "y": 32,
+      "w": 852,
+      "h": 277
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 900,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 900,
+   "theme": "noon",
+   "picture": "use-this-900-exhibition-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 277
+    },
+    {
+     "key": "testid:use-this",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 277
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 24,
+     "y": 64,
+     "w": 852,
+     "h": 201
+    },
+    {
+     "key": "testid:version-was",
+     "x": 24,
+     "y": 64,
+     "w": 276,
+     "h": 163
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 24,
+     "y": 64,
+     "w": 276,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 39,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 71,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 63,
+     "y": 122,
+     "w": 222,
+     "h": 64
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 312,
+     "y": 64,
+     "w": 276,
+     "h": 201
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 312,
+     "y": 64,
+     "w": 276,
+     "h": 201
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 327,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 359,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 351,
+     "y": 122,
+     "w": 222,
+     "h": 130
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 363,
+     "y": 132,
+     "w": 198,
+     "h": 110
+    },
+    {
+     "key": "testid:words-added",
+     "x": 363,
+     "y": 156,
+     "w": 185,
+     "h": 83
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 424,
+     "y": 222,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 600,
+     "y": 64,
+     "w": 276,
+     "h": 185
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 600,
+     "y": 64,
+     "w": 276,
+     "h": 157
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 615,
+     "y": 77,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 647,
+     "y": 77,
+     "w": 214,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 639,
+     "y": 122,
+     "w": 222,
+     "h": 86
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 651,
+     "y": 132,
+     "w": 198,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 651,
+     "y": 156,
+     "w": 201,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 24,
+     "y": 277,
+     "w": 852,
+     "h": 32
+    },
+    {
+     "key": "testid:use-both",
+     "x": 24,
+     "y": 277,
+     "w": 151,
+     "h": 32
+    },
+    {
+     "key": "testid:use-only",
+     "x": 181,
+     "y": 277,
+     "w": 66,
+     "h": 32
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 253,
+     "y": 277,
+     "w": 90,
+     "h": 32
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 24,
+      "y": 32,
+      "w": 852,
+      "h": 277
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 900,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "use-this-390-dusk-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 587
+    },
+    {
+     "key": "testid:use-this",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 587
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 499
+    },
+    {
+     "key": "testid:version-was",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 153
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 125
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 29,
+     "y": 59,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 61,
+     "y": 59,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 53,
+     "y": 100,
+     "w": 310,
+     "h": 60
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 14,
+     "y": 213,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 14,
+     "y": 213,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 29,
+     "y": 224,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 61,
+     "y": 224,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 53,
+     "y": 265,
+     "w": 310,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 63,
+     "y": 273,
+     "w": 290,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added",
+     "x": 63,
+     "y": 297,
+     "w": 209,
+     "h": 39
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 272,
+     "y": 319,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 14,
+     "y": 372,
+     "w": 362,
+     "h": 175
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 14,
+     "y": 372,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 29,
+     "y": 383,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 61,
+     "y": 383,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 53,
+     "y": 424,
+     "w": 310,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 63,
+     "y": 432,
+     "w": 290,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 63,
+     "y": 456,
+     "w": 260,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 14,
+     "y": 559,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:use-both",
+     "x": 14,
+     "y": 559,
+     "w": 151,
+     "h": 44
+    },
+    {
+     "key": "testid:use-only",
+     "x": 171,
+     "y": 559,
+     "w": 66,
+     "h": 44
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 243,
+     "y": 559,
+     "w": 90,
+     "h": 44
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 14,
+      "y": 16,
+      "w": 362,
+      "h": 587
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 390,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "use-this",
+   "views": [],
+   "url": "connected?shot=use-this&from=source",
+   "width": 390,
+   "theme": "noon",
+   "picture": "use-this-390-exhibition-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 900
+    },
+    {
+     "key": "testid:use-this-shot",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 587
+    },
+    {
+     "key": "testid:use-this",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 587
+    },
+    {
+     "key": "testid:use-this-line",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 20
+    },
+    {
+     "key": "testid:use-this-versions",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 499
+    },
+    {
+     "key": "testid:version-was",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 153
+    },
+    {
+     "key": "testid:version-was-tile",
+     "x": 14,
+     "y": 48,
+     "w": 362,
+     "h": 125
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 29,
+     "y": 59,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 61,
+     "y": 59,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text",
+     "x": 53,
+     "y": 100,
+     "w": 310,
+     "h": 60
+    },
+    {
+     "key": "testid:version-suggestion",
+     "x": 14,
+     "y": 213,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:version-suggestion-tile",
+     "x": 14,
+     "y": 213,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 29,
+     "y": 224,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 61,
+     "y": 224,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 53,
+     "y": 265,
+     "w": 310,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 63,
+     "y": 273,
+     "w": 290,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added",
+     "x": 63,
+     "y": 297,
+     "w": 209,
+     "h": 39
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 272,
+     "y": 319,
+     "w": 60,
+     "h": 17
+    },
+    {
+     "key": "testid:version-now",
+     "x": 14,
+     "y": 372,
+     "w": 362,
+     "h": 175
+    },
+    {
+     "key": "testid:version-now-tile",
+     "x": 14,
+     "y": 372,
+     "w": 362,
+     "h": 147
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 29,
+     "y": 383,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~2",
+     "x": 61,
+     "y": 383,
+     "w": 302,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 53,
+     "y": 424,
+     "w": 310,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 63,
+     "y": 432,
+     "w": 290,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 63,
+     "y": 456,
+     "w": 260,
+     "h": 39
+    },
+    {
+     "key": "testid:use-this-choices",
+     "x": 14,
+     "y": 559,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:use-both",
+     "x": 14,
+     "y": 559,
+     "w": 151,
+     "h": 44
+    },
+    {
+     "key": "testid:use-only",
+     "x": 171,
+     "y": 559,
+     "w": 66,
+     "h": 44
+    },
+    {
+     "key": "testid:use-mine",
+     "x": 243,
+     "y": 559,
+     "w": 90,
+     "h": 44
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"use-this\"]",
+     "text": "Corner café changed Step 4 after you rebuilt it.4Prompt · when you rebuiltBuild ",
+     "box": {
+      "x": 14,
+      "y": 16,
+      "w": 362,
+      "h": 587
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 0,
+       "w": 390,
+       "h": 900
+      },
+      "direction": "column",
+      "gaps": [
+       -1,
+       -1
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "toast-polite",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "toast-assertive",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "page-said",
+       "box": {
+        "x": -1,
+        "y": -1,
+        "w": 1,
+        "h": 1
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": null,
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  }
+ ]
+}

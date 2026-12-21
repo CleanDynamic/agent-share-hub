@@ -64,13 +64,16 @@ describe("BuildView on a desktop", () => {
   });
 
   it("draws the title block with the credit and the delta, and no picture light, plaque or shape tag", () => {
-    mount(stepsProps());
+    const props = stepsProps();
+    mount({ ...props, hero: { ...props.hero, links: [{ key: "rebuilt-from", label: "Rebuilt from Inbox sorter", to: "/b2/inbox-sorter", title: "Rebuilt from Inbox sorter by @kofi" }] } });
     const hero = screen.getByTestId("build-hero");
     expect(within(hero).getByRole("img", { name: "Bakery homepage · Result" })).toBeTruthy();
     expect(hero.querySelector('[data-ui="picture-light"]')).toBeNull();
     expect(hero.querySelector('[data-ui="plaque"]')).toBeNull();
     expect(screen.queryByTestId("build-shape-tag")).toBeNull();
-    expect(hero.textContent).toContain("Rebuilt from Inbox sorter by @kofi · made by @maya");
+    // CN-02 H2: the credit is the byline's link, said once.
+    expect(within(hero).getByTestId("byline-rebuilt-from").textContent).toBe("Rebuilt from Inbox sorter");
+    expect(hero.textContent).not.toContain("made by");
     expect(hero.textContent).toContain("Δ swapped model, added retry step");
     // No italics under the refined look.
     expect(hero.querySelector("i")).toBeNull();

@@ -20,6 +20,11 @@ import { TileOptions } from "@/pages/site/compose/tileRecipes";
 import { useAddToDraft } from "@/pages/site/openbuilds/AddToDraft";
 import { couldntLoad } from "@/lib/copy/copy";
 
+import { Glyph } from "@/components/brand/Glyph";
+import { size as glyphSize } from "@/lib/theme/space";
+import { useBuildWatch } from "@/lib/watch/useBuildWatch";
+import { WATCH_LEVELS, isWatchLevel } from "@/lib/watch/watches";
+
 import { pieceAddress, usePieceActions, type PieceActions, type PieceBuild, type PieceRef } from "./pieceActions";
 import { PIECE_MENU_COPY, pieceMenuExtras, pieceMenuItems } from "./pieceMenuModel";
 
@@ -85,6 +90,31 @@ function DraftRows({ size, piece, actions, phone }: { size: WorkSize; piece: Pie
   );
 }
 
+/** CN-02 H29: Watch, a sub-menu of the four levels with the reader's checked. It reads the watch only once opened. */
+function WatchRows({ slug, phone }: { slug: string; phone: boolean }) {
+  const [open, setOpen] = useState(false);
+  const watch = useBuildWatch(slug, open);
+  return (
+    <Menu.Sub open={open} onOpenChange={setOpen}>
+      <Menu.SubTrigger style={menuItem(true, phone)}>{PIECE_MENU_COPY.watch}</Menu.SubTrigger>
+      <Menu.Portal>
+        <MenuSubContent aria-label={PIECE_MENU_COPY.watch} sideOffset={4} style={menuSurface()}>
+          <Menu.RadioGroup value={watch.level ?? ""} onValueChange={(value) => (isWatchLevel(value) ? watch.set(value) : undefined)}>
+            {WATCH_LEVELS.map((one) => (
+              <Menu.RadioItem key={one} value={one} data-testid={`watch-${one}`} style={{ ...menuItem(true, phone), display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                <span>{PIECE_MENU_COPY.watchLevels[one]}</span>
+                <Menu.ItemIndicator style={{ display: "inline-flex" }}>
+                  <Glyph name="check" size={glyphSize.icon} />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </MenuSubContent>
+      </Menu.Portal>
+    </Menu.Sub>
+  );
+}
+
 export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, trigger, post, answersCommentId, defaultOpen, inStep, setup = false }: PieceMenuProps) {
   const actions = usePieceActions();
   if (!actions) return null;
@@ -115,6 +145,8 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
       size !== "part" && save !== undefined && (save !== null || actions.signIn)
         ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
+    watch: actions.watch && size === "build" && from?.slug ? <WatchRows key="watch" slug={from.slug} phone={phone} /> : null,
+    edits: actions.edits ? <MenuRow key="edits" phone={phone} onSelect={() => actions.edits?.(size, piece)}>{PIECE_MENU_COPY.edits}</MenuRow> : null,
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
   const shown = pieceMenuItems(size, builder, setup).filter((item) => rows[item]);

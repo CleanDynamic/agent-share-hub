@@ -43,6 +43,7 @@ import { mapOf, partLabelsOf, sessionOrderOf, sessionsCollapsedOf, sessionsMetaO
 import type { PortableCost } from "@/lib/build/portable";
 import type { NeedGroup, ReaderBuilt, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
 import { setupEntriesOf, type SetupEntry } from "@/lib/build/placement";
+import type { BylineLink } from "./bylineLinks";
 
 /* ── the tabs ── */
 
@@ -139,6 +140,8 @@ export interface BuildHeroView {
   modelsUsed?: readonly string[];
   /** CA-03 P8: one line that says what kind of build it is; `BuildView` works it out from the steps when absent. */
   summary?: string;
+  /** CN-02 H2, H22: the byline's links after `@builder` (`bylineLinksOf`). Absent or empty: the byline as it was. */
+  links?: readonly BylineLink[];
 }
 
 export interface BuildHeroMaker {

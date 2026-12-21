@@ -182,10 +182,28 @@ export async function savePromptText(node: BuildNode, text: string): Promise<Bui
  * and `payload.credit`, which stays on the build whatever happens to the comment. The words a reader changes move with the text.
  */
 export async function takeSuggestion(node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>): Promise<BuildNode> {
+  const payload = withWords("takeSuggestion", node, words);
+  payload.credit = credit as unknown as Json;
+  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+}
+
+/**
+ * CN-02 H22: a rebuild answers a change its source made to a step. Take it puts the words in, as Use this does, and writes the answer
+ * (`answerPayload`: the source version seen, and "Updated from"); Keep mine (`words` null) writes the answer alone. The step's own
+ * credit is kept.
+ */
+export async function takeSourceChange(node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null } | null, answer: Record<string, unknown>): Promise<BuildNode> {
+  const payload = words ? withWords("takeSourceChange", node, words) : { ...payloadOf(node) };
+  Object.assign(payload, answer);
+  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+}
+
+/** A node's payload with taken words, model and tool in it (Use this, and a source's change). */
+function withWords(where: string, node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null }): Payload {
   const payload: Payload = { ...payloadOf(node) };
   {
     if (typeof words.text === "string") {
-      if (!words.text.trim()) throw buildLayerError("takeSuggestion", new Error("A suggestion needs its text."));
+      if (!words.text.trim()) throw buildLayerError(where, new Error("A suggestion needs its text."));
       const before = typeof payload.text === "string" ? payload.text : "";
       payload.text = words.text;
       const kept = shiftRanges(before, words.text, changesOf(payload, before));
@@ -203,8 +221,7 @@ export async function takeSuggestion(node: BuildNode, words: { text?: string; mo
     if (words.tool) payload.tool = words.tool;
     else if (words.tool === null) delete payload.tool;
   }
-  payload.credit = credit as unknown as Json;
-  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+  return payload;
 }
 
 /**

@@ -346,7 +346,10 @@ describe("BuildPage (site frame)", () => {
     const hero = screen.getByTestId("build-hero");
     // CS-09: the builder's note sits with the credit and the Δ line.
     expect(within(hero).getByTestId("build-rebuild-own-note").textContent).toBe("Added a triage step for invoices.");
-    expect(hero.textContent).toContain("Rebuilt from Inbox sorter by @kofi · made by @maya");
+    // CN-02 H2: the credit is the byline's link to the source, read before CN-00's view is applied from the source's own record.
+    const credit = await within(hero).findByTestId("byline-rebuilt-from");
+    expect(credit.textContent).toBe("Rebuilt from Inbox sorter");
+    expect(credit.getAttribute("title")).toBe("Rebuilt from Inbox sorter by @kofi");
     await waitFor(() => expect(hero.textContent).toMatch(/Δ .+/));
     expect(getBuild).toHaveBeenCalledWith("src");
   });

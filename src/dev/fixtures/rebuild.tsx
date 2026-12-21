@@ -28,7 +28,10 @@ const sample = () => fixtures.rebuild as unknown as RebuildSample;
 const noop = () => undefined;
 
 /** The family, nested from its parent indices, in the sample's own order. */
-export function familyFixture({ currentIndex = null }: { currentIndex?: number | null } = {}): FamilyNodeView {
+/** CN-02 H25: each rebuild's note, by maker, as the lineage-notes picture shows them. The source has none. */
+const FAMILY_NOTES: Record<string, string> = { "@maya": "Multi-currency", "you · draft": "Euro run log", "@ines": "NGO categories", "@lee": "Receipts only", "@ada": "Refunds only" };
+
+export function familyFixture({ currentIndex = null, notes = false }: { currentIndex?: number | null; notes?: boolean } = {}): FamilyNodeView {
   const rows = sample().family;
   const nodes: FamilyNodeView[] = rows.map(([title, maker, sky, , state], index) => ({
     id: `family-${index}`,
@@ -39,6 +42,7 @@ export function familyFixture({ currentIndex = null }: { currentIndex?: number |
     sky,
     draft: state === "draft",
     current: index === currentIndex,
+    ...(notes && FAMILY_NOTES[maker] ? { note: FAMILY_NOTES[maker] } : null),
     children: [],
   }));
   rows.forEach(([, , , , , parent], index) => {

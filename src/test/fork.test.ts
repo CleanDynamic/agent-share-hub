@@ -698,7 +698,8 @@ describe("forkBuild and the original's evidence (CA-13 P15)", () => {
     expect(agent.output_shape).toEqual({ how: "json-schema", where: "Claude API", schema: "{}" });
     expect(agent.harness).toBe("deep-agents");
     expect(copy("c-code").payload).not.toHaveProperty("build_cost");
-    expect(copy("c-prompt").payload).toEqual({ text: "Reply" });
+    /* CN-02 H22: the fork keeps the step as it was in the source (`source_was`), so a later change there can be shown against it. */
+    expect(copy("c-prompt").payload).toEqual({ text: "Reply", source_was: { title: "c-prompt", payload: { text: "Reply" } } });
     const decision = copy("c-dec").payload;
     expect(decision).not.toHaveProperty("run_cost");
     expect(decision.questions).toEqual(questions);

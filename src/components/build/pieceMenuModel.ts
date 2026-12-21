@@ -5,13 +5,13 @@
 
 import type { WorkSize } from "@/lib/openbuilds/types";
 
-export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "askHelp" | "addToDraft" | "save" | "rebuild";
+export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "askHelp" | "addToDraft" | "save" | "watch" | "edits" | "rebuild";
 
 /**
  * The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. CM-04: "Ask for help with this piece" follows
  * Edit, for the builder only, on a step, a session or a part.
  */
-const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "save", "rebuild"];
+const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "save", "watch", "edits", "rebuild"];
 /** Items only the piece's builder sees. */
 const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHelp"]);
 
@@ -21,10 +21,11 @@ const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHel
  * copies its sessions, Save is left out.
  */
 const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
-  step: new Set(ORDER),
-  session: new Set(ORDER),
+  step: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits")),
+  session: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits")),
   part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "rebuild"]),
-  build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "rebuild"]),
+  /* CN-02 H29: Watch, with its four levels, on the build's menu; H24: Edits, behind EDIT_LOG_ENABLED. Each only where the page gives its action. */
+  build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "watch", "edits", "rebuild"]),
 };
 
 export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean, setup = false): PieceItem[] {
@@ -65,6 +66,11 @@ export const PIECE_MENU_COPY = {
   addToDraft: "Add to a draft",
   save: "Save",
   unsave: "Unsave",
+  /** CN-02 H29: the build's watch and its levels (README, H29 levels), loudest first. */
+  watch: "Watch",
+  watchLevels: { everything: "Everything", suggestions: "Suggestions only", mentions: "Only when mentioned", muted: "Mute" },
+  /** CN-02 H24: the build's dated edits (off until Decision 6 is answered). */
+  edits: "Edits",
   rebuild: "Rebuild from here",
   /** CS-09: nobody should expect only the steps after this one. */
   rebuildHint: "Copies the whole build",

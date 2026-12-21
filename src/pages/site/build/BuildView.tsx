@@ -40,6 +40,7 @@ import { useSaveAndShare } from "@/components/social/useSaveAndShare";
 import { CRUMB_BAND, CRUMB_GAP, HEADER_COMPACT_HEIGHT, HEADER_HEIGHT, PANEL_PAD } from "@/components/shell/chromeSize";
 import { useHeaderCompact } from "@/components/shell/useHeaderCompact";
 import { TitleFold } from "./TitleFold";
+import { BylineLinks } from "./BylineLinks";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
@@ -49,7 +50,6 @@ import { FIGTREE, DM_MONO } from "@/lib/theme/type";
 
 import type {
   BuildActionsView,
-  BuildCreditView,
   BuildHeroView,
   BuildProofView,
   BuildStepsView,
@@ -687,26 +687,6 @@ function MadeFromLines({ composed, copiedFrom }: { composed?: ComposedLine | nul
   );
 }
 
-/** The credit under the title: "made by @maya", or the rebuild's source first. No italics under the refined look. */
-function Credit({ credit }: { credit: BuildCreditView }) {
-  const madeBy = credit.madeBy ? (
-    <>
-      made by <span style={{ color: t.text2 }}>{credit.madeBy}</span>
-    </>
-  ) : null;
-  if (credit.rebuiltFrom) {
-    const by = credit.rebuiltFrom.handle ? ` by @${credit.rebuiltFrom.handle}` : "";
-    return (
-      <>
-        Rebuilt from <span style={{ color: t.text2 }}>{credit.rebuiltFrom.title}</span>
-        {by}
-        {madeBy ? <> · {madeBy}</> : null}
-      </>
-    );
-  }
-  return madeBy;
-}
-
 function Hero({
   hero,
   actions,
@@ -749,7 +729,7 @@ function Hero({
  * The builder's byline, as the title block draws it: the avatar, the name, "@handle · posted 6 Oct", the contributors and Follow.
  * PV-04: one component, so the desktop picture viewer's panel draws the same line.
  */
-export function BuildByline({ maker, thread, phone, flush = false }: { maker?: BuildHeroView["maker"]; thread?: Pick<BuildThreadView, "follow" | "published">; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean }) {
+export function BuildByline({ maker, thread, phone, flush = false, links }: { maker?: BuildHeroView["maker"]; thread?: Pick<BuildThreadView, "follow" | "published">; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean; /** CN-02 H2, H22: the title block's byline only. */ links?: BuildHeroView["links"] }) {
   const follow = thread?.follow;
   const handle = (maker?.handle ?? "").trim();
   const name = (maker?.name ?? "").trim() || handle || "";
@@ -757,6 +737,7 @@ export function BuildByline({ maker, thread, phone, flush = false }: { maker?: B
   /* SV-16: "with @kit and @dax", the part of the credit line after the maker. */
   const withLine = (maker?.contributors?.length ?? 0) > 0 ? creditLine("", maker?.contributors ?? []).trim() : "";
   const published = thread?.published;
+  const linked = (links?.length ?? 0) > 0;
   const nameNode = profileHref ? (
     <Link to={profileHref} data-testid="build-author-name" style={{ color: t.text, textDecoration: "none", ...(phone ? { display: "inline-flex", alignItems: "center", minHeight: 44 } : null) }}>
       {name}
@@ -766,14 +747,17 @@ export function BuildByline({ maker, thread, phone, flush = false }: { maker?: B
   );
   return (
     <>
-      {name || handle || published ? (
+      {name || handle || published || (links?.length ?? 0) > 0 ? (
         <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: flush ? 0 : 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
           {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
-          {name ? <span style={{ ...text(15, 600, t.text), flex: "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
-          <span style={{ ...text(15, 400, t.label), display: "flex", flex: "0 1 auto", minWidth: 0 }}>
+          {/* CN-02: with links, the source's title gives way before the handle, and the handle before the name. */}
+          {name ? <span style={{ ...text(15, 600, t.text), flex: linked ? "none" : "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
+          <span style={{ ...text(15, 400, t.label), display: "flex", flex: linked ? "0 100 auto" : "0 1 auto", minWidth: 0 }}>
             {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
             {published ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · posted ${published}` : `posted ${published}`}</span> : null}
             {withLine ? <span data-testid="build-contributors" style={{ minWidth: 0, whiteSpace: "pre", ...ellipsis }}>{` · ${withLine}`}</span> : null}
+            {/* CN-02 H2, H22: the links after @builder, in this span's own type and colour. */}
+            <BylineLinks links={links} phone={false} lead={Boolean(handle || published || withLine)} style={{ flex: "0 1000 auto" }} />
           </span>
           {follow ? (
             <Button data-testid="build-follow" variant="secondary" size={phone ? 44 : 32} fontSize={13} disabled={follow.busy} onClick={follow.onToggle} style={{ marginLeft: "auto" }}>
@@ -792,7 +776,6 @@ export function BuildByline({ maker, thread, phone, flush = false }: { maker?: B
  * under the title below 1101 and run full width on a phone, Rebuild first.
  */
 function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHeroView; thread?: BuildThreadView; actions: BuildActionsView; phone: boolean; announce: (text: string) => void }) {
-  const rebuilt = Boolean(hero.credit.rebuiltFrom);
   return (
     <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: phone ? "column" : "row", flexWrap: phone ? "nowrap" : "wrap", alignItems: phone ? "stretch" : "flex-start", justifyContent: "space-between", gap: 16 }}>
@@ -800,10 +783,9 @@ function TitleBlock({ hero, thread, actions, phone, announce }: { hero: BuildHer
           <TitleFold title={hero.title} titleStyle={WORK_TITLE} phone={phone}>
           <SummaryLine summary={hero.summary} />
           {hero.outcome ? <p style={{ ...text(15, 400, t.text2), margin: 0, maxWidth: 680, lineHeight: "20px" }}>{hero.outcome}</p> : null}
-          {/* An original build's byline carries the credit; a rebuild keeps its source line. */}
-          {rebuilt ? <p style={{ ...text(13, 400, t.label), margin: 0 }}><Credit credit={hero.credit} /></p> : null}
+          {/* CN-02 H2: the credit is the byline's Rebuilt from link, so it is said once. */}
           <RebuildNote note={hero.note} line={hero.delta} testId="build-rebuild-own" />
-          <BuildByline maker={hero.maker} thread={thread} phone={phone} />
+          <BuildByline maker={hero.maker} thread={thread} phone={phone} links={hero.links} />
           <MadeFromLines composed={hero.composed} copiedFrom={hero.copiedFrom} />
           </TitleFold>
         </div>
