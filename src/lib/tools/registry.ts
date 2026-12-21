@@ -178,8 +178,8 @@ export type JobHosts = "web-app" | "agent" | "endpoint";
  */
 export interface ToolJob {
   job: JobNumber;
-  /** Job 3 or 4. */
-  server?: { kind: ServerKind; runs: ServerRuns };
+  /** Job 3 or 4. RT-04: `host` is a remote server's address, where the source gives it. */
+  server?: { kind: ServerKind; runs: ServerRuns; host?: string };
   /** Job 5. */
   connections?: readonly JobConnection[];
   /** Job 6: whose models it routes to, by lab or company name. */
@@ -681,7 +681,7 @@ const ENTRIES: readonly ToolEntry[] = [
     jobs: [
       { job: 1, source: "https://higgsfield.ai/", checked: "2026-12" },
       2,
-      { job: 4, server: { kind: "official", runs: "remote" }, source: "https://higgsfield.ai/mcp", checked: "2026-12" },
+      { job: 4, server: { kind: "official", runs: "remote", host: "mcp.higgsfield.ai" }, source: "https://higgsfield.ai/mcp", checked: "2026-12" },
       { job: 5, connections: ["api", "cli"], source: "https://higgsfield.ai/enterprise-help-center/platform/integrations", checked: "2026-12" },
     ],
     status: "current",

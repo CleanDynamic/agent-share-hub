@@ -99,6 +99,7 @@ import { isSummaryPayload, SUMMARY_COPY } from "./summaryTurn";
 import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
+import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
 
@@ -332,6 +333,9 @@ export interface ToolTileFacts {
   alternatives?: string[];
   /** RT-03: the tool is one the registry doesn't list, stored as a custom entry in `service`: its link, where it ran, who made it. */
   custom?: CustomEntry;
+  /** RT-04: which MCP server it went through, and the models it ran. Absent when not said. */
+  server?: ToolServer;
+  models?: (string | CustomEntry)[];
 }
 
 /** CA-12 P8: the kinds of file a tile draws a mark for. */
@@ -1221,7 +1225,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),
-    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null) } } : null),
+    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null), ...(serverOf(payload.server) ? { server: serverOf(payload.server) as ToolServer } : null), ...(toolModelsOf(payload.models).length > 0 ? { models: toolModelsOf(payload.models) } : null) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
     ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
@@ -3257,9 +3261,12 @@ export interface ToolTileInput {
   account?: string | null;
   /** RT-03: a tool the registry doesn't list, stored in `service` in place of its name. Its name wins over `service`. */
   custom?: CustomEntry | null;
+  /** RT-04: which MCP server it went through, and the models it ran (`toolServer.ts`). */
+  server?: ToolServer | null;
+  models?: readonly (string | CustomEntry)[];
 }
 
-export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom }: ToolTileInput): Promise<BuildNode> {
+export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom, server, models }: ToolTileInput): Promise<BuildNode> {
   const entry = customEntryOf(custom);
   const name = entry ? entry.name : service.trim();
   if (!name) throw refuse("addToolTile", "A tool needs its application.");
@@ -3273,7 +3280,7 @@ export async function addToolTile(buildId: string, tree: readonly NodeTree[], { 
   if (session) payload.session = session;
   let extras: Record<string, Json | null>;
   try {
-    extras = cleanExtras(TOOL_TYPE, { permissions: permissions ?? null, plan: plan ?? "", setup: setup ?? [], alternatives: alternatives ?? [], ...(account ? { account } : null) });
+    extras = cleanExtras(TOOL_TYPE, { permissions: permissions ?? null, plan: plan ?? "", setup: setup ?? [], alternatives: alternatives ?? [], ...(account ? { account } : null), ...(server && connection === "mcp" ? { server } : null), ...(models?.length ? { models } : null) });
   } catch (cause) {
     throw refuse("addToolTile", cause instanceof Error ? cause.message : "That value is not allowed.");
   }
@@ -3823,6 +3830,8 @@ export async function setToolConnection(node: BuildNode, connection: ToolConnect
   else delete payload.connection;
   if (connection === "mcp" && runsAt) payload.runs_at = runsAt;
   else delete payload.runs_at;
+  // RT-04: only an MCP connection goes through a server.
+  if (connection !== "mcp") delete payload.server;
   return upsertNode(withPayload(node, payload));
 }
 
