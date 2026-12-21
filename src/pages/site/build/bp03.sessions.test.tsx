@@ -108,7 +108,9 @@ describe("Part 2: one row", () => {
     const head = screen.getAllByTestId("session-head")[0];
     expect(head.hasAttribute("data-reader-row")).toBe(true);
     expect(within(head).getByTestId("session-mark").style.width).toBe("44px");
-    expect(within(head).getByTestId("session-open").textContent).toMatch(/Session\s*1\s*·\s*Claude/);
+    /* CN-03 H16: the harness is a link to Builds beside the button, which keeps the whole name for a screen reader. */
+    expect(within(head).getByTestId("session-open").getAttribute("aria-label")).toMatch(/Session\s*1\s*·\s*Claude/);
+    expect(within(head).getByTestId("session-harness").getAttribute("href")).toMatch(/^\/builds\?tool=/);
     expect(within(head).getByTestId("session-title-text").textContent).toBe("Planning");
     const facts = within(head).getByTestId("session-facts");
     expect(within(facts).getByTestId("session-date").textContent).toBe("12 Oct");

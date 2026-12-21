@@ -99,6 +99,83 @@ export const VIEWER_DESKTOP = {
   mapPadding: 16,
 } as const;
 
+/**
+ * The step viewer (ST-00): the same frame with a step's card in the picture's place. The numbers are
+ * design/reference/step-viewer/README.md's; what it takes from the picture viewer unchanged (the round Close, the pills, the
+ * comment box's place, the panel, the action bar, the timings) is read from the groups above and not written again.
+ */
+export const STEP = {
+  /** The step card on the phone: in the picture's place, as tall as its content up to its space, and centred in it. */
+  phoneCard: {
+    side: 16,
+    /** From the screen's top, and above the bottom block. */
+    top: 72,
+    aboveBlock: 16,
+    radius: 12,
+    padding: 16,
+    gap: 12,
+    /** The number badge, then the kind and the model. */
+    headSize: 13,
+    headGap: 8,
+    /** The prompt box, and the hairline box every other kind's words sit in. */
+    textSize: 15,
+    textLine: 22,
+    boxPaddingY: 12,
+    boxPaddingX: 14,
+    /** The Response, or the check's result, when an agent runs, a decision's answer. */
+    responseLabel: 13,
+    responseSize: 14,
+    responseLine: 20,
+    responseGap: 4,
+    codeSize: 11,
+    codeLine: 17,
+    /** The line numbers' column, and the room after it. */
+    codeNumbers: 30,
+    codeNumbersGap: 10,
+    filePadding: 16,
+  },
+  /** The step card in the desktop stage. */
+  desktopCard: {
+    maxWidth: 720,
+    /** The stage less this at each side, and less this at the top and the bottom. */
+    stageSide: 104,
+    stageEnd: 64,
+    radius: 12,
+    paddingY: 24,
+    paddingX: 28,
+    gap: 16,
+    headSize: 14,
+    headGap: 8,
+    textSize: 17,
+    textLine: 26,
+    boxPaddingY: 16,
+    boxPaddingX: 18,
+    responseLabel: 14,
+    responseSize: 15,
+    responseLine: 22,
+    responseGap: 4,
+    codeSize: 13,
+    codeLine: 20,
+    codeNumbers: 40,
+    codeNumbersGap: 14,
+    filePadding: 24,
+  },
+  /** The hairline frame round code, a file and every box that is not a prompt's. */
+  frame: { radius: 8, rule: 1, codePaddingY: 10, fileGap: 10, fileSize: 12 },
+  /** A card taller than its space scrolls inside, and its last 40 fade until the end is reached. */
+  cardFade: 40,
+  /** The phone's bottom block: the title, the place line, the links, the pills, the comment box. */
+  phoneBlock: { side: 20, gap: 12, titleSize: 16, titleLine: 22, titleWeight: 600, titleLines: 2, placeSize: 13 },
+  /** The lines above the desktop panel's action bar: the place line, the title, the links; then the conversation's heading. */
+  panel: { placeSize: 13, titleBelow: 8, titleSize: 17, titleLine: 24, titleWeight: 600, linksBelow: 16, headingBelow: 16, headingSize: 16, headingLine: 22, headingWeight: 600 },
+  /** Sent with it, Made, Made by and Used in: a label column and the pieces wrapping beside it. */
+  links: { labelPhone: 12, labelDesktop: 13, line: 24, columnGap: 12, rowGap: 8, pieceGap: 6 },
+  /** The phone's conversation sheet. */
+  sheet: { height: 0.72, radius: 16, handleWidth: 36, handleHeight: 4, side: 20, headingSize: 16, headingLine: 22, headingWeight: 600, topFade: 12 },
+  /** The Result's card, the last item. The desktop's sizes are the prototype's: the README gives the phone's only. */
+  result: { weight: 600, phoneSize: 20, phoneLine: 28, phonePadding: 20, desktopSize: 26, desktopLine: 34, desktopPadding: 40 },
+} as const;
+
 /** The timings: each change 200 to 300 ms in the composer's easing (`STANDARD`); under reduced motion, none. */
 export const VIEWER_TIMING = {
   /** The viewer opens. */

@@ -114,6 +114,12 @@ import { getMakerName } from "@/lib/profile/makerName";
 import type { PieceKey } from "@/lib/social";
 import { usePartCommentCounts } from "@/hooks/useBuildComments";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
+import { StepReachProvider, type StepReachValue } from "@/components/build/StepReach";
+import { stepPostsOf } from "@/lib/build/stepReach";
+import { readStepUnseen } from "@/lib/build/stepReachRead";
+import { stepRebuildsOf } from "@/lib/build/stepRebuilds";
+import { readRebuildsOfBuild } from "@/lib/build/stepRebuildsRead";
+import { markThreadRead } from "@/lib/watch/threadReads";
 import type { CommentRequest } from "@/components/social/pieces";
 import { buildPieceDirectory } from "./commentPieces";
 import { readerViewOf } from "./readerView";
@@ -135,7 +141,7 @@ import { readStepVersions } from "@/lib/build/sourceChangesRead";
 import { bylineLinksOf } from "./bylineLinks";
 import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
-import { EMPTY_DRAFT, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
+import { EMPTY_DRAFT, discussDraftFor, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { stillOpenMarksOf } from "@/lib/openbuilds/stillOpenMarks";
 import { HelpRequestsProvider } from "@/components/build/HelpRequestLine";
 import { failedRunDraft } from "@/pages/site/home/runTopic";
@@ -811,6 +817,55 @@ function BuildPageBody() {
   const addressedSrc = useMediaSrc(addressed?.picture ?? null, MEDIA_WIDTH.hero);
   const pieceCounts = usePartCommentCounts(build?.id, published);
 
+  /* CN-03 H8, H15, H26: what each step knows of where it travelled, for its count row and its window. New comments need a signed-in
+     reader and CN-00's read points; posts are the step's links (CN-00), else the posts the page read; rebuilds are the page's rebuilds
+     that changed the step, their steps read in one request. */
+  const unseenKey = ["build", "readStepUnseen", buildId] as const;
+  const stepUnseen = useQuery({
+    queryKey: unseenKey,
+    queryFn: () => readStepUnseen(buildId as string, build?.slug ?? ""),
+    enabled: published && isLoggedIn && Boolean(build?.slug),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const rebuildSteps = useQuery({
+    queryKey: ["build", "readRebuildsOfBuild", buildId, (rebuilds.data ?? []).map((rebuild) => rebuild.id).join(",")],
+    queryFn: () => readRebuildsOfBuild(rebuilds.data ?? []),
+    enabled: published && (rebuilds.data?.length ?? 0) > 0,
+    staleTime: 5 * STALE_TIME,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const stepRebuilds = useMemo(() => (record && rebuildSteps.data ? stepRebuildsOf(record, rebuildSteps.data) : undefined), [record, rebuildSteps.data]);
+  const stepPosts = useMemo(
+    () => (build && relations.relations.length > 0 ? stepPostsOf(relations.relations, build.slug) : new Map([...(discussed.data?.stepPosts ?? [])].map(([node, roots]) => [node, roots.map((root) => topicHref(root))]))),
+    [build, relations.relations, discussed.data],
+  );
+  const stepReach = useMemo<StepReachValue | null>(() => {
+    if (!build || !published) return null;
+    return {
+      slug: build.slug,
+      unseen: stepUnseen.data ?? undefined,
+      posts: stepPosts,
+      rebuilds: stepRebuilds,
+      onOpenThread: (nodeId) => {
+        void markThreadRead(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`)
+          .then(() => queryClient.invalidateQueries({ queryKey: ["build", "readStepUnseen", build.id] }))
+          .catch(() => undefined);
+      },
+      actionsFor: (rebuild) => ({
+        build: { id: rebuild.buildId, slug: rebuild.slug, title: rebuild.title },
+        viewerIsBuilder: false,
+        draft: (size, piece) => (size === "step" && piece.id ? { kind: "published", buildId: rebuild.buildId, nodeId: piece.id } : null),
+        rebuild: (size, piece) => {
+          const to = `/rebuild/${rebuild.slug}${size === "step" && piece.id ? pieceHash({ kind: "node", id: piece.id }) : ""}`;
+          navigate(isLoggedIn ? to : loginBack(to));
+        },
+      }),
+    };
+  }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, queryClient, navigate, isLoggedIn]);
+
   /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
      page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
   const pieceActions = useMemo<PieceActions | null>(() => {
@@ -836,6 +891,17 @@ function BuildPageBody() {
             if (!helpPiece) return;
             const mark = stillOpenMarksOf(build.making, tree).find((one) => one.size === size && one.key === (size === "step" ? piece.id : piece.key));
             setStartingTopic(helpDraftFor({ buildId: build.id, piece: helpPiece, problem: mark?.problem }));
+          }
+        : undefined,
+      /* CN-03 H11: Discuss in a space: Start a post of the kind Discuss with the step attached. Signed out, sign in first. */
+      discuss: published
+        ? (size, piece) => {
+            if (size !== "step" || !piece.id) return;
+            if (!isLoggedIn) {
+              navigate(loginBack(`${location.pathname}${location.search}`));
+              return;
+            }
+            setStartingTopic(discussDraftFor({ buildId: build.id, piece: { size: "step", nodeId: piece.id } }));
           }
         : undefined,
       rebuild: (size, piece, answers) => {
@@ -1237,6 +1303,7 @@ function BuildPageBody() {
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
       <PieceCountsProvider counts={pieceCounts.data}>
+      <StepReachProvider value={stepReach}>
       <HelpRequestsProvider requests={discussed.data?.helpRequests}>
       <PieceActionsProvider value={pieceActions ?? {}}>
       <BuildView
@@ -1394,6 +1461,7 @@ function BuildPageBody() {
       />
       </PieceActionsProvider>
       </HelpRequestsProvider>
+      </StepReachProvider>
       </PieceCountsProvider>
       </StepWindowKitProvider>
 

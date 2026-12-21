@@ -94,6 +94,8 @@ export interface TopicsAbout {
   allowsTopics: boolean;
   /** CM-04: the requests for help that attach each piece, by `helpKey`. */
   helpRequests: HelpRequests;
+  /** CN-03 H8: each step's posts, the topics (`rootId`) about it or attaching it, each once, newest first. */
+  stepPosts: Map<string, string[]>;
 }
 
 /* ── CM-04: requests for help, by the piece they attach ── */
@@ -115,6 +117,23 @@ export interface PieceRow {
   part_key: string | null;
   session_key: string | null;
   post: Post;
+}
+
+/**
+ * CN-03 H8: each step's posts, newest first: the topics a post or reply about the step is in (`about_node_id`), and the root posts that
+ * attach it. Each topic once, by its root's id. What the step's count row reads until CN-00's `piece_relations` is applied.
+ */
+export function stepPostsOf(about: readonly Post[], started: readonly PieceRow[]): Map<string, string[]> {
+  const rows = [
+    ...about.flatMap((post) => (post.aboutNodeId ? [{ node: post.aboutNodeId, root: post.rootId, at: post.createdAt }] : [])),
+    ...started.flatMap((row) => (row.kind === "step" && row.node_id && !row.post.hiddenBy ? [{ node: row.node_id, root: row.post.rootId, at: row.post.createdAt }] : [])),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const out = new Map<string, string[]>();
+  for (const row of rows) {
+    const roots = out.get(row.node) ?? [];
+    if (!roots.includes(row.root)) out.set(row.node, [...roots, row.root]);
+  }
+  return out;
 }
 
 /**
@@ -216,6 +235,7 @@ export async function listTopicsAbout(buildId: string): Promise<TopicsAbout> {
     stepReplies: stepRepliesOf(about.posts),
     allowsTopics: (allow.data as { allow_as_post_source?: boolean } | null)?.allow_as_post_source !== false,
     helpRequests: helpRequestsOf(startedRows),
+    stepPosts: stepPostsOf(about.posts, startedRows),
   };
 }
 

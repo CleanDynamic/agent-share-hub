@@ -468,7 +468,7 @@ export function ResultTileBody({ facts, indent = 0, titled = false }: { facts: R
  * One mono line (11.5, `--label`) of at most three facts, and at most one text link on its right. Nothing at all when it has
  * neither: a fact that does not exist is left out by its caller, and this draws no empty row.
  */
-export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number }) {
+export function TileFooter({ facts, link, extra, indent = 0, last }: { facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode }) {
   /* BP-04: a step shown in full has every fact, on as many lines as they take. */
   const full = useTileFull();
   const every = facts.filter((fact): fact is string => Boolean(fact));
@@ -480,8 +480,17 @@ export function TileFooter({ facts, link, extra, indent = 0 }: { facts: readonly
   return (
     <div data-testid="tile-footer" style={{ ...TILE_FOOT, paddingLeft: indent }}>
       {shown.length > 0 ? (
-        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full, FOOT_FACTS)}>
-          {shown.join(" · ")}
+        /* CN-03: a row with the count row's links is never cut, or a link would be cut with it: where it does not fit (a phone) it
+           takes a second line of the same height, as a step shown in full does. */
+        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full || Boolean(last), FOOT_FACTS)}>
+          {last ? (
+            <>
+              {shown.slice(0, -1).map((fact) => `${fact} · `)}
+              {last}
+            </>
+          ) : (
+            shown.join(" · ")
+          )}
         </span>
       ) : null}
       {/* LC-04 (R6): "Open code", "Open check" and "Open tool" keep to the right of the row whether or not a fact is on its left. */}
