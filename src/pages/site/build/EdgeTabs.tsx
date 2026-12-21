@@ -7,7 +7,7 @@ import { useState, type CSSProperties } from "react";
 
 import { linkRow, stepOfTab } from "@/components/build/edgeLink";
 
-import { MAX_ROWS, TAB_HEIGHT, TAB_OUTSIDE, TAB_STEP, tabRows, type EdgeTab } from "@/lib/build/edgeStack";
+import { EDGE_TABS_LAYER, MAX_ROWS, TAB_HEIGHT, TAB_OUTSIDE, TAB_STEP, tabRows, type EdgeTab } from "@/lib/build/edgeStack";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO } from "@/lib/theme/type";
 
@@ -34,7 +34,7 @@ export function EdgeTabs({ tabs, edge, inset = T.inset, onSelect, label }: EdgeT
       role="group"
       data-edge-tabs={edge}
       aria-label={label}
-      style={{ position: "absolute", ...(edge === "top" ? { bottom: on } : { top: on }), left: inset, right: inset, zIndex: 3, display: "flex", flexDirection: "column", alignItems: "center", pointerEvents: "none" }}
+      style={{ position: "absolute", ...(edge === "top" ? { bottom: on } : { top: on }), left: inset, right: inset, zIndex: EDGE_TABS_LAYER, display: "flex", flexDirection: "column", alignItems: "center", pointerEvents: "none" }}
     >
       {ordered.map((row, i) => {
         const fromEdge = edge === "top" ? ordered.length - 1 - i : i;

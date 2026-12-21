@@ -5,7 +5,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-import { countsLine, sumCounts, type PieceCounts } from "@/lib/social";
+import { countsLine, sumCounts, type PieceCount, type PieceCounts } from "@/lib/social";
 
 const Context = createContext<PieceCounts | null>(null);
 
@@ -22,4 +22,12 @@ export function usePieceCountsLine(kind: keyof PieceCounts, id: string | readonl
   if (!counts || !id) return null;
   if (typeof id === "string") return countsLine(counts[kind][id]);
   return id.length > 0 ? countsLine(sumCounts(counts[kind], id)) : null;
+}
+
+/** CN-03: the same count as numbers, for a row that words its parts itself (a step's count row). Null at zero or with no counts. */
+export function usePieceCount(kind: keyof PieceCounts, id: string | readonly string[] | null | undefined): PieceCount | null {
+  const counts = useContext(Context);
+  if (!counts || !id) return null;
+  if (typeof id === "string") return counts[kind][id] ?? null;
+  return id.length > 0 ? sumCounts(counts[kind], id) : null;
 }

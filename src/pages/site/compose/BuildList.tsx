@@ -91,9 +91,10 @@ import { Glyph } from "@/components/brand/Glyph";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
-import { usePieceCountsLine } from "@/components/social/pieceCounts";
+import { usePieceCount } from "@/components/social/pieceCounts";
+import { StepCountRow, StepRebuildsPanel, useCountRowParts, useStepReach, useStepReachValue } from "@/components/build/StepReach";
+import { countRowWords } from "@/lib/build/stepReach";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
-import { usedFooter } from "@/lib/build/useThis";
 import { checkHistoryLine, checkStatus, isUntitled, KIND_NAME, kindNameOf, plainPreview, resultHolds, resultOpenWord, resultTitleSaysIt, sentWithLabel, stepLabel, stepRunsLabel, stepTitle, TOOL_TYPE, untitledName, untitledWords, withSentWith } from "@/lib/build/graph";
 import { ChangedText } from "@/components/build/ChangedText";
 import { copyTogether } from "@/lib/build/copyTogether";
@@ -1625,9 +1626,6 @@ function numberIn(steps: readonly Step[], id: string): Step["number"] | undefine
 }
 
 /** The facts a foot has room for are three: the conversation count takes the last place, and the step's own facts the two before it. */
-/** CS-08: after a conversation count that already names suggestions. */
-const STEP_USED = "Used";
-
 const withCounts = (facts: readonly string[], counts: string | null): readonly string[] => (counts ? [...facts.slice(0, 2), counts] : facts);
 
 /** CM-04: the step's help line, on a row of its own under the foot; nothing when no request attaches it. */
@@ -1650,12 +1648,22 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const onMap = useOnMap();
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
-  const conversation = usePieceCountsLine("node", groupCountIds(step, props.outputs));
-  /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted. */
-  const talk = step.credit?.kind === "suggested" ? (conversation ? `${conversation} · ${STEP_USED}` : usedFooter(1)) : conversation;
+  const ids = groupCountIds(step, props.outputs);
+  const count = usePieceCount("node", ids);
+  /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted.
+     CN-03 H8, H15, H26: merged with where the step travelled, "2 new comments · 2 posts · 3 rebuilds", each a link; on the map only new comments and posts. */
+  const parts = useCountRowParts({ count, used: step.credit?.kind === "suggested", ids, onMap });
+  const talk = countRowWords(parts);
   /* SW-03 P1: on the map a group's tiles are counted, not drawn. */
   const group = useMapGroupCounts(step, props);
   const counts = [group, talk].filter(Boolean).join(" · ") || null;
+  const linked = parts.some((part) => part.key === "newComments" || part.key === "posts" || part.key === "rebuilds");
+  /* CN-03 H26 opened: the step in each rebuild, under the step; choosing rebuilds again closes it. */
+  const reachValue = useStepReachValue();
+  const [rebuildsOpen, setRebuildsOpen] = useState(() => reachValue?.openRebuilds === step.id);
+  const rebuilds = useStepReach(ids).rebuilds;
+  const panelId = `step-rebuilds-${step.id}`;
+  const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
   return (
@@ -1663,7 +1671,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} />
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
     </>

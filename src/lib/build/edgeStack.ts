@@ -32,3 +32,7 @@ export function tabsReach(count: number): number {
   const rows = Math.min(Math.ceil(count / PER_ROW), MAX_ROWS);
   return TAB_OUTSIDE + (rows - 1) * TAB_STEP;
 }
+
+/** The layer the tabs sit on, over their tile. CN-03: a link in the tile's count row sits one above it, so on a touch screen the
+    tab's grown hit area (UI-P38) does not take a touch meant for the link it reaches over; the tab's own box never meets the row. */
+export const EDGE_TABS_LAYER = 3;
