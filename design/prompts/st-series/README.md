@@ -90,6 +90,8 @@ ST-02 and ST-03 can run on separate branches once ST-01 has merged.
 3. **The items are the numbered steps.**
    - Every step the page numbers, in that order, is one item, then the Result.
    - A piece nested in a step (6.2) is not an item. It shows in its step's Sent with it, and pressing it opens its own window above the viewer.
+   - Code a step made is a piece of that step too (`6.3 src/engine/iht.ts`). It shows under Made as its number and chip, pressing it opens the code window, and closing that returns to the step at the same scroll position. VW-05 replaces that window with the code viewer. The films show it as an item: skip that screen, and compare `phone-5-code.jpg` with the 6.3 window.
+   - Numbers and "n of N" are the page's own, in the viewer and in the tests. Never write the total down: the films say 22, the page says 19 since WD-11, and TR-02 moves made files inside their steps, so it drops again.
 4. **The links are worked out, not stored.**
    - Sent with it, Made, Made by and Used in come from the node tree: `parent_id`, `payload.uses`, `payload.made_by`.
    - These are the same reads the step window and the Map's lines already use. ST-01 finds them and reuses them.

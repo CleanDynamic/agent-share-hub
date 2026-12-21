@@ -22,7 +22,7 @@ The films and pictures were drawn on the live build page (`/b2/<slug>`, using th
 | `source/step-viewer.js.txt` | The prototype overlay, phone and desktop: every measurement and behaviour in one place |
 | `source/steps.json` | What the viewer showed for each step of the example build: the expected output of `stepViewerItemsOf` on the fixture |
 | `source/make-steps.py.txt` | How `steps.json` was worked out from the fixture: numbering, Sent with it, Made, Made by and Used in |
-| `source/film.spec.ts.txt` | The Playwright walk that filmed both. It uses the BP fixture, `e2e/a11y/fakeDb` and `e2e/build-page/storage` |
+| `e2e/step-viewer/film.spec.ts` (moved from `source/film.spec.ts.txt` by ST-00) | The Playwright walk that filmed both, now driving the real viewer. It uses the BP fixture, `e2e/a11y/fakeDb` and `e2e/build-page/storage` |
 
 ## What a step shows
 
