@@ -677,7 +677,13 @@ const ENTRIES: readonly ToolEntry[] = [
     id: "higgsfield", name: "Higgsfield", group: "video", logo: "higgsfield", aliases: ["higgsfield ai"],
     kind: "video",
     models: { mode: "fixed", ids: ["higgsfield-soul-2-0", "seedance-2-5", "seedance-2-0", "veo-3-1", "kling-3-0", "wan-2-6", "hailuo-2-3", "gemini-omni-flash", "happy-horse", "grok-imagine-video-1-5", "nano-banana-2", "flux-2", "seedream-5", "gpt-image-2", "ideogram-4-5"], other: false },
-    jobs: [2],
+    // RT-02: its jobs 1, 4 and 5 from design/reference/routes/research/products.csv, for the picker's line. RT-09 adds the rest.
+    jobs: [
+      { job: 1, source: "https://higgsfield.ai/", checked: "2026-12" },
+      2,
+      { job: 4, server: { kind: "official", runs: "remote" }, source: "https://higgsfield.ai/mcp", checked: "2026-12" },
+      { job: 5, connections: ["api", "cli"], source: "https://higgsfield.ai/enterprise-help-center/platform/integrations", checked: "2026-12" },
+    ],
     status: "current",
     source: "https://higgsfield.ai/blog/best-ai-video-generators-2026",
     checked: "2026-10-19",

@@ -25,8 +25,8 @@ async function next(page: Page) {
 
 test("a tool, added by keyboard only", async ({ page }) => {
   await page.goto(`${PAGE}&window=tool`);
-  await expect(title(page)).toHaveText("Which app?");
-  await tabTo(page, page.getByRole("button", { name: /(^|, )App$/ }));
+  await expect(title(page)).toHaveText("Which tool?");
+  await tabTo(page, page.getByRole("button", { name: /(^|, )Tool$/ }));
   await page.keyboard.press("Enter");
   await page.keyboard.type("github");
   await page.keyboard.press("Enter");
@@ -55,7 +55,7 @@ test("a tool, added by keyboard only", async ({ page }) => {
   await next(page);
 
   await expect(title(page)).toHaveText("Review");
-  await expect(reviewRow(page, "Which app?")).toContainText("GitHub");
+  await expect(reviewRow(page, "Which tool?")).toContainText("GitHub");
   await expect(reviewRow(page, "How was it connected?")).toContainText("Local (stdio)");
   await expect(reviewRow(page, "What did it do?")).toContainText("Read and write");
   await expect(reviewRow(page, "Whose account did it use?")).toContainText("The builder's own account");

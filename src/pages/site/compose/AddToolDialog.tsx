@@ -2,7 +2,7 @@
 
    Since SW-07 it is the Tool progression (`ProgressionWindow`): one question per screen, then the review.
 
-   1. Which app? The app, from the apps and services list with the build's own first ("Select an app"). Required: Next waits.
+   1. Which tool? Any tool (RT-02), the build's own first, then the tools that do the job ("Select a tool"). Required: Next waits.
    2. How was it connected? The nine ways (`CONNECTION_LABEL`), the six most used first and "Show all 9" for the rest, in the
       choice grid. For an MCP server, a second control on the same screen: Local (stdio) or Remote (HTTP), stored where an MCP
       server's place always was (`payload.runs_at`: `local`, `web`).
@@ -32,12 +32,13 @@ import type { EditMode } from "./ModalFrame";
 import { Block, BlockHead, FieldArea, FieldInput, Hint, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 
 export const TOOL_DIALOG_COPY = {
   title: "Add a tool",
   subtitle: "External app the model used",
-  tool: "App",
-  selectTool: "Select an app",
+  tool: "Tool",
+  selectTool: "Select a tool",
   connected: "Connection method",
   did: "Actions performed",
   didPlaceholder: "Read issues, opened pull requests",
@@ -58,7 +59,7 @@ export const TOOL_DIALOG_COPY = {
   removeAlternative: (name: string) => `Remove ${name}`,
   /** SW-07 P1: the Tool progression's questions, in their order. */
   questions: {
-    app: "Which app?",
+    app: "Which tool?",
     connection: "How was it connected?",
     did: "What did it do?",
     account: "Whose account did it use?",
@@ -227,7 +228,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
       answer: service || null,
       render: () => (
         <Row id={`${uid}-tool`} label={TOOL_DIALOG_COPY.tool} group phone={phone} noRule>
-          <ToolPicker label={TOOL_DIALOG_COPY.tool} value={picked} onChange={setPicked} inBuild={inBuild} phone={phone} step="tool" list="app" placeholder={TOOL_DIALOG_COPY.selectTool} field />
+          <ToolPicker label={TOOL_DIALOG_COPY.tool} value={picked} onChange={setPicked} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.addTool} placeholder={TOOL_DIALOG_COPY.selectTool} field />
         </Row>
       ),
     },
@@ -326,8 +327,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
               }}
               inBuild={inBuild}
               phone={phone}
-              step="tool"
-              list="app"
+              jobs={PICKER_JOBS.addTool}
               placeholder={TOOL_DIALOG_COPY.selectAlternatives}
               small
             />

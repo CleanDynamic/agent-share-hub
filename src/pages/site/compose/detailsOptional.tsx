@@ -74,6 +74,7 @@ import { OptionalField, OptionalSection, summaryOf } from "./OptionalSection";
 import { text, typedArea, typedField } from "./refinedStyles";
 import { t } from "@/lib/theme/tokens";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { FIELD_LABEL } from "./composeControls";
 
 /** The words the prompt window uses for the same two rows. */
@@ -139,7 +140,7 @@ function Editor({ field, value, phone, inBuild, set, commit }: { field: ExtraFie
   if (field.kind === "tool") {
     return (
       <div>
-        <ToolPicker label={field.label} value={value || null} onChange={(next) => set(next ?? "", true)} inBuild={inBuild} allowNone phone={phone} step="code" placeholder={field.placeholder} />
+        <ToolPicker label={field.label} value={value || null} onChange={(next) => set(next ?? "", true)} inBuild={inBuild} allowNone phone={phone} jobs={PICKER_JOBS.code} placeholder={field.placeholder} />
       </div>
     );
   }

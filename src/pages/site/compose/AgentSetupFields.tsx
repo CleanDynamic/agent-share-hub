@@ -46,6 +46,7 @@ import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker"
 import { PickMenu } from "./PickMenu";
 import { chipStyle, text, typedArea } from "./refinedStyles";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { FieldInput, Hint, IconSquare, PICKER_ROW, RemovableTag, Row, Tag, TagList, TextLink, iconButtonSide } from "./modalRecipes";
 
 import { textStep } from "@/lib/theme/type";
@@ -219,7 +220,7 @@ export function useAgentSetupFields({ value, onChange, phone, inBuild, openMainM
             code={builtInCodeRow}
             unpicked={dialog && !runsChosen}
             phone={phone}
-            step="agent"
+            jobs={PICKER_JOBS.runsIn}
           />
         </span>
   );
@@ -242,7 +243,7 @@ export function useAgentSetupFields({ value, onChange, phone, inBuild, openMainM
       code={builtInCodeRow}
       unpicked={!runsChosen}
       phone={phone}
-      step="agent"
+      jobs={PICKER_JOBS.runsIn}
       placeholder={AGENT_SETUP_COPY.selectPlatform}
       field
     />
@@ -289,8 +290,7 @@ export function useAgentSetupFields({ value, onChange, phone, inBuild, openMainM
             }}
             inBuild={inBuild}
             phone={phone}
-            step="tool"
-            list="app"
+            jobs={PICKER_JOBS.agentTools}
           />
         </div>
       
@@ -315,7 +315,7 @@ export function useAgentSetupFields({ value, onChange, phone, inBuild, openMainM
           })}
         </TagList>
       ) : null}
-      <ToolPicker label={AGENT_SETUP_COPY.tools} value={null} onChange={addTool} inBuild={inBuild} phone={phone} step="tool" list="app" placeholder={AGENT_SETUP_COPY.selectTools} small />
+      <ToolPicker label={AGENT_SETUP_COPY.tools} value={null} onChange={addTool} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.agentTools} placeholder={AGENT_SETUP_COPY.selectTools} small />
     </div>
   );
   const tools = recipes ? toolsRecipe : bare ? (

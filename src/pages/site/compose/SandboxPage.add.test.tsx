@@ -127,7 +127,7 @@ describe.each([
     // SW-07 P2: the Agent progression's window is named by its first question.
     [/^Agent/, /what is it called/i],
     // SW-07 P1: the Tool progression's window is named by its first question.
-    [/^Tool/, /which app/i],
+    [/^Tool/, /which tool/i],
     // SW-08 P2: the Manual step progression's window is named by its first question.
     [/^Manual step/, /who did it/i],
     [/^Code/, /code/i],

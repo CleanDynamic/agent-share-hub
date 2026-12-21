@@ -116,7 +116,7 @@ describe("SW-09: the Describe it screen", () => {
     on();
     render(<AddToolDialog open onOpenChange={noop} onAdd={noop} />);
     fireEvent.click(screen.getByTestId("describe-instead"));
-    expect(questionTitle()).toBe("Which app?");
+    expect(questionTitle()).toBe("Which tool?");
     expect(screen.getByTestId("progression-back").textContent).toBe("Back");
     fireEvent.click(screen.getByTestId("progression-back"));
     expect(questionTitle()).toBe(DESCRIBE_IT_COPY.title);

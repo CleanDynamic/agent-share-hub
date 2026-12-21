@@ -70,7 +70,7 @@ const DATASET_WINDOW_AS: Record<string, string> = {
 /** SW-08 P1: the Team progression: a team's agents are its first question (an agent's Inside is its prompts, under More detail). */
 const TEAM_REVIEW_AS: Record<string, string> = { Inside: "Which agents are in it?" };
 const PROGRESSION_REVIEW_AS: Record<string, string> = {
-  App: "Which app?",
+  Tool: "Which tool?",
   "Connection method": "How was it connected?",
   "Actions performed": "What did it do?",
   Permissions: "What did it do?",

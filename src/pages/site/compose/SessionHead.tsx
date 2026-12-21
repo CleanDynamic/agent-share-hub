@@ -40,6 +40,7 @@ import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
 import { SESSION_META, SESSION_NAME, SESSION_ROW_FACTS, SESSION_ROW_LINES, SESSION_ROW_MARK, SESSION_ROW_TITLE, sessionRowStyle, textLinkBox } from "./tileRecipes";
 import { NO_APP, type SourceSession } from "./sourcesModel";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { RemoveRow, useReason } from "./removePieces";
 import { useBuildSelectionContext } from "./useBuildSelection";
 import { useCrossfade } from "./buildMotion";
@@ -291,7 +292,7 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
         ·
       </span>
       {session.tool === NO_APP && onPickApp && maker ? (
-        <ToolPicker small label={`Pick a harness for session ${session.number}`} placeholder={SESSION_HEAD_COPY.chooseHarness} value={null} onChange={(tool) => onPickApp(session.key, tool)} inBuild={inBuild} allowNone={false} phone={phone} step="session" />
+        <ToolPicker small label={`Pick a harness for session ${session.number}`} placeholder={SESSION_HEAD_COPY.chooseHarness} value={null} onChange={(tool) => onPickApp(session.key, tool)} inBuild={inBuild} allowNone={false} phone={phone} jobs={PICKER_JOBS.session} />
       ) : (
         <span style={{ whiteSpace: "nowrap", ...(session.tool === NO_APP ? { color: t.text2 } : null) }}><FindHit text={session.tool} /></span>
       )}

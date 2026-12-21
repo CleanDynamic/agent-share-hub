@@ -80,6 +80,7 @@ import {
 } from "./SessionExtrasFields";
 import { ModelPicker } from "./ModelPicker";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 import { PageState } from "@/components/pagestate/PageState";
 import { readOf } from "@/components/pagestate/pageStateModel";
@@ -401,7 +402,7 @@ function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<Se
               allowNone
               noneLabel={SESSION_DIALOG_COPY.noApp}
               phone={phone}
-              step="session"
+              jobs={PICKER_JOBS.session}
               field
               onChange={(next) => {
                 setTool(next);
@@ -415,7 +416,7 @@ function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<Se
               inBuild={inBuild ?? []}
               allowNone
               phone={phone}
-              step="session"
+              jobs={PICKER_JOBS.session}
               field
               onChange={(next) => {
                 setTool(next);

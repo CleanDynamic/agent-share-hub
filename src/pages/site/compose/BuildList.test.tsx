@@ -220,14 +220,18 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(screen.getByTestId("model-cleared").textContent).toBe("");
   });
 
-  it("draws no model menu for a tool that answers prompts by itself, and saves no prompt", () => {
+  it("RT-02: takes a tool that usually runs as an agent as the prompt's tool, and offers Add as an agent beside it", async () => {
     const props = list();
+    const field = screen.getByPlaceholderText("Add a prompt to this session") as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: "Triage my inbox" } });
     pickTool("hermes", /^Hermes Agent/);
-    expect(screen.queryByRole("button", { name: /^model/ })).toBeNull();
-    // Hermes Agent answers prompts by itself: no model menu, the line and the button instead.
-    expect(screen.getByText("Hermes Agent answers prompts by itself. Add it as an agent.")).toBeTruthy();
-    expect((screen.getByTestId("composer-add") as HTMLButtonElement).disabled).toBe(true);
-    expect(props.onAddPrompt).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /^model/ })).toBeTruthy();
+    expect(screen.getByText("Hermes Agent usually works as an agent. You could add it as one instead.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add as an agent" })).toBeTruthy();
+    const add = screen.getByTestId("composer-add") as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    fireEvent.click(add);
+    await waitFor(() => expect(props.onAddPrompt).toHaveBeenCalledWith(expect.objectContaining({ text: "Triage my inbox", tool: "hermes-agent" })));
   });
 
   it("hands Add as an agent the tool and the text, and clears the field once the agent is saved", async () => {

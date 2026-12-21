@@ -19,6 +19,7 @@ import { RecentlyRemovedDialog } from "@/pages/site/compose/RecentlyRemovedDialo
 import { ReferenceGroupWindow } from "@/pages/site/compose/ReferenceGroupWindow";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { ToolPicker } from "@/pages/site/compose/ToolPicker";
+import { PICKER_JOBS } from "@/pages/site/compose/toolPickerModel";
 import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { sandboxMapProps } from "@/dev/fixtures/sandbox";
 import type { RemovedEntry } from "@/lib/build/removedLog";
@@ -103,7 +104,7 @@ export function KitPhoneSheets() {
             <FieldInput id="kit-app" phone={phone} value={app} onChange={(event) => setApp(event.target.value)} />
           </Row>
           <Row id="kit-harness" label="Harness" group phone={phone}>
-            <ToolPicker label="Harness" value={tool} onChange={setTool} inBuild={[]} phone={phone} step="session" field />
+            <ToolPicker label="Harness" value={tool} onChange={setTool} inBuild={[]} phone={phone} jobs={PICKER_JOBS.session} field />
           </Row>
           <Row id="kit-model" label="Model" group phone={phone}>
             <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} field anyWithoutTool />

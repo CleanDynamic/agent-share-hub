@@ -260,7 +260,7 @@ import { ListMotionContext, MotionBoundary, NO_SLIDE, useListMotion, type SlideO
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { ArrivingBlock, useArrival, type Arriving } from "./arrival";
 import { SESSION_HEAD_COPY, SessionHead, SetupRow, headName, type SessionOps } from "./SessionHead";
-import { TOOL_PICKER_COPY, runsItself } from "./toolPickerModel";
+import { PICKER_JOBS } from "./toolPickerModel";
 import {
   bareButton,
   ellipsis,
@@ -2681,8 +2681,8 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
 export const ADD_PROMPT_COPY = {
   /** CA-02 P4: the tool changed and does not offer the model that was chosen. */
   cleared: MODEL_PICKER_COPY.cleared,
-  /** CA-02 P4: a tool that runs prompts by itself, named on a prompt. */
-  runsItself: TOOL_PICKER_COPY.runsItself,
+  /** RT-02: a tool that usually runs as an agent, named on a prompt: an offer beside the prompt, never in place of it. */
+  runsItself: (tool: string) => `${tool} usually works as an agent. You could add it as one instead.`,
   addAsAgent: "Add as an agent",
 } as const;
 
@@ -2757,8 +2757,8 @@ function AddPrompt({
 
   const toolLabel = tool ? (toolName(tool) ?? tool.trim()) : null;
   const known = toolFor(tool);
-  /* A tool that runs prompts by itself saves no prompt: the field offers to add it as an agent instead. */
-  const redirect = known !== null && runsItself(known);
+  /* RT-02: a tool that usually runs as an agent is still the prompt's tool; the field only offers to add it as an agent. */
+  const suggestAgent = known !== null && known.steps.includes("agent") && !known.steps.includes("prompt");
 
   const changeTool = (next: string | null) => {
     setTool(next);
@@ -2769,7 +2769,7 @@ function AddPrompt({
   };
 
   const submit = async () => {
-    if (!value.trim() || busy || redirect) return;
+    if (!value.trim() || busy) return;
     setBusy(true);
     const saved = await onAddPrompt({ text: value, tool, model });
     setBusy(false);
@@ -2830,16 +2830,16 @@ function AddPrompt({
         </div>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <ToolPicker label={`Prompt tool · ${toolLabel ?? "pick a tool"}`} value={tool} onChange={changeTool} inBuild={inBuild} allowNone phone={phone} step="prompt" />
+        <ToolPicker label={`Prompt tool · ${toolLabel ?? "pick a tool"}`} value={tool} onChange={changeTool} inBuild={inBuild} allowNone phone={phone} jobs={PICKER_JOBS.prompt} />
         {/* CA-03: this row has no field label, so the model menu says it is the model while empty (F41: "Model"); chosen, it shows the model's name. */}
-        {redirect ? null : <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} placeholder={MODEL_PICKER_COPY.label} />}
+        <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} placeholder={MODEL_PICKER_COPY.label} />
         <span style={{ flexGrow: 1 }} />
         {/* F15 (D3): the add is a button in words, not an arrow. */}
-        <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="primary" size={phone ? 44 : 32} fontSize={textStep.meta} data-testid="composer-add" disabled={!value.trim() || busy || redirect} onClick={() => void submit()}>
+        <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="primary" size={phone ? 44 : 32} fontSize={textStep.meta} data-testid="composer-add" disabled={!value.trim() || busy} onClick={() => void submit()}>
           {LIST_COPY.add}
         </Button>
       </div>
-      {redirect && known ? (
+      {suggestAgent && known ? (
         <div data-testid="add-as-agent" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
           <Quiet>{ADD_PROMPT_COPY.runsItself(known.name)}</Quiet>
           <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="secondary" size={phone ? 44 : 32} fontSize={textStep.meta} disabled={!onAddAsAgent} onClick={() => void asAgent()}>

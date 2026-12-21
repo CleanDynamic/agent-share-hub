@@ -60,6 +60,7 @@ import { DetailRows } from "./OptionalRows";
 import { OptionalField, summaryOf } from "./OptionalSection";
 import { PickMenu } from "./PickMenu";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { toolName } from "@/lib/tools/registry";
 import { size } from "@/lib/theme/space";
 
@@ -372,7 +373,7 @@ export function DecisionFields({ draft, onChange, phone, codeTiles, stepChoices,
 
       <DetailRows>
         <OptionalField name={DECISION_COPY.provider} summary={summaryOf(draft.provider ? (toolName(draft.provider) ?? draft.provider) : null)} phone={phone}>
-          <ToolPicker label={DECISION_COPY.provider} value={draft.provider || null} onChange={(next) => set({ provider: next ?? "" })} inBuild={inBuild} phone={phone} step="agent" runtime placeholder={DECISION_COPY.selectProvider} field />
+          <ToolPicker label={DECISION_COPY.provider} value={draft.provider || null} onChange={(next) => set({ provider: next ?? "" })} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.decisionProvider} runtime placeholder={DECISION_COPY.selectProvider} field />
         </OptionalField>
         <OptionalField name={DECISION_COPY.version} summary={summaryOf(draft.model)} phone={phone}>
           <FieldInput phone={phone} mono width={NARROW.version} aria-label={DECISION_COPY.version} value={draft.model} maxLength={80} placeholder={DECISION_COPY.versionPlaceholder} onChange={(e) => set({ model: e.target.value })} />

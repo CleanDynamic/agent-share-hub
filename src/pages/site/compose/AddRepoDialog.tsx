@@ -59,6 +59,7 @@ import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint
 import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { toolName } from "@/lib/tools/registry";
 
 export const REPO_DIALOG_COPY = {
@@ -336,7 +337,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], fetchRepo, current, edit }
         ) : null}
         {own ? (
           <OptionalField name={REPO_DIALOG_COPY.generatedWith} summary={summaryOf(generated ? (toolName(generated) ?? generated) : null)} phone={phone}>
-            <ToolPicker label={REPO_DIALOG_COPY.generatedWith} value={generated} onChange={setGenerated} inBuild={inBuild} allowNone unpicked={generated === null} phone={phone} step="code" placeholder={REPO_DIALOG_COPY.selectTool} field />
+            <ToolPicker label={REPO_DIALOG_COPY.generatedWith} value={generated} onChange={setGenerated} inBuild={inBuild} allowNone unpicked={generated === null} phone={phone} jobs={PICKER_JOBS.code} placeholder={REPO_DIALOG_COPY.selectTool} field />
           </OptionalField>
         ) : null}
         {own ? (

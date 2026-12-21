@@ -28,6 +28,7 @@ import { Alert, Block, BlockHead, FieldInput, FileButton, FileLine, GROW, Inline
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 import { KEY_TEXT_LAYER } from "./tileRecipes";
 import { ToolPicker } from "./ToolPicker";
+import { PICKER_JOBS } from "./toolPickerModel";
 import { ApprovalForm, type ApprovalChoices } from "./ApprovalForm";
 import type { Gate } from "@/lib/build/teamFields";
 
@@ -260,7 +261,7 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
           ) : (
             <OptionGrid<WhereKind> label={MANUAL_DIALOG_COPY.where} bare phone={phone} items={WHERE_CHOICES} chosen={[kind]} onPick={setKind} />
           )}
-          {kind === "app" ? <ToolPicker label="App" value={picked} onChange={setPicked} inBuild={inBuild} phone={phone} step="manual" list="app" placeholder="Select an app" field /> : null}
+          {kind === "app" ? <ToolPicker label="App" value={picked} onChange={setPicked} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.manual} placeholder="Select an app" field /> : null}
           {kind === "site" ? <FieldInput phone={phone} mono inputMode="url" aria-label={MANUAL_DIALOG_COPY.siteLink} placeholder="https://" value={site} onChange={(event) => setSite(event.target.value)} /> : null}
         </Block>
       ),
