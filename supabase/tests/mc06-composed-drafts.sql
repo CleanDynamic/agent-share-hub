@@ -85,6 +85,10 @@ CREATE TEMP TABLE got (k text PRIMARY KEY, v jsonb);
 GRANT SELECT ON ids, fx TO authenticated;
 GRANT ALL ON got TO authenticated;
 
+-- draft-files is made with Lovable's bucket tool on the live project, not by a migration (supabase/BUCKETS.md).
+INSERT INTO storage.buckets (id, name, public, file_size_limit) VALUES ('draft-files', 'draft-files', false, 20971520)
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 20971520;
+
 INSERT INTO auth.users (id, email, invited_at) SELECT a, 'mc06a@example.com', now() FROM ids ON CONFLICT DO NOTHING;
 INSERT INTO auth.users (id, email, invited_at) SELECT b, 'mc06b@example.com', now() FROM ids ON CONFLICT DO NOTHING;
 INSERT INTO public.profiles (id, username) SELECT a, 'mc06_a' FROM ids ON CONFLICT (id) DO NOTHING;

@@ -79,6 +79,10 @@ CREATE TEMP TABLE ids AS SELECT
   '14000000-0000-4000-8000-0000000000d3'::uuid AS file_b;   -- b's checked file
 GRANT SELECT ON ids TO anon, authenticated;
 
+-- draft-files is made with Lovable's bucket tool on the live project, not by a migration (supabase/BUCKETS.md).
+INSERT INTO storage.buckets (id, name, public, file_size_limit) VALUES ('draft-files', 'draft-files', false, 20971520)
+ON CONFLICT (id) DO UPDATE SET public = false, file_size_limit = 20971520;
+
 INSERT INTO auth.users (id, email, invited_at) SELECT a, 'mc14a@example.com', now() FROM ids ON CONFLICT DO NOTHING;
 INSERT INTO auth.users (id, email, invited_at) SELECT b, 'mc14b@example.com', now() FROM ids ON CONFLICT DO NOTHING;
 INSERT INTO public.profiles (id, username) SELECT a, 'mc14_a' FROM ids ON CONFLICT (id) DO NOTHING;
