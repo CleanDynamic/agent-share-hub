@@ -16,8 +16,7 @@
 // step: an app is an app wherever it is named. Typing a name that is only in the other list says so, plainly, in a note row
 // ("GitHub Copilot is an AI tool. Add it to a session or a prompt."); any other typed name still has its Use "{query}" row.
 
-import { fitsStep } from "@/lib/tools/modelRules";
-import { AI_TOOLS, APPS, RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, excludeRuntime, APP_GROUP_LABEL, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOL_GROUPS, TOOLS, isPickable, toolFor, type StepKey, type Tool, type ToolList } from "@/lib/tools/registry";
+import { AI_TOOLS, APPS, RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, excludeRuntime, APP_GROUP_LABEL, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOL_GROUPS, TOOLS, isPickable, isSuggested, listsOf, spellingsOf, stepsOf, toolFor, type StepKey, type Tool, type ToolList } from "@/lib/tools/registry";
 
 /** The Add item each step is named on (SandboxView's ADD_ITEMS), for the line under an unavailable row. */
 const ADD_NAME: Record<StepKey, string> = {
@@ -98,7 +97,7 @@ const fittingRow = (tool: Tool, step: StepKey): PickerRow =>
 /** Lower case with spaces, `-`, `_` and `.` removed: the registry's own way of comparing spellings. */
 const squash = (raw: string): string => raw.toLowerCase().replace(/[\s._-]+/g, "");
 
-const spellings = (tool: Tool): string[] => [tool.name, tool.id, ...tool.aliases].map(squash).filter(Boolean);
+const spellings = (tool: Tool): string[] => [tool.id, ...spellingsOf(tool)].map(squash).filter(Boolean);
 
 /** The build's tools, once each, in the order given. */
 function buildTools(inBuild: readonly string[]): Tool[] {
@@ -127,7 +126,7 @@ function matches(query: string, from: readonly Tool[]): Tool[] {
 }
 
 const fits = (step: StepKey, list: ToolList = "ai") => (tool: Tool): boolean =>
-  isPickable(tool) && (list === "app" || tool.category === "runtime" || fitsStep(tool.id, step));
+  isPickable(tool) && (list === "app" || tool.category === "runtime" || stepsOf(tool).includes(step));
 
 /** The tools that can be picked for this step, in list order: what "Show all {n} tools" counts. The runtime subcategory only when `runtime`. */
 export const toolsForStep = (step: StepKey, list: ToolList = "ai", runtime = false): Tool[] =>
@@ -143,7 +142,7 @@ export const OTHER_LIST_COPY = {
 function otherListNotes(query: string, list: ToolList): PickerRow[] {
   const other = list === "ai" ? "app" : "ai";
   const here = (list === "ai" ? excludeRuntime(AI_TOOLS) : APPS).map((tool) => tool.id);
-  return matches(query, TOOLS.filter((tool) => tool.lists.includes(other) && !here.includes(tool.id)))
+  return matches(query, TOOLS.filter((tool) => listsOf(tool).includes(other) && !here.includes(tool.id)))
     .filter(isPickable)
     .slice(0, 2)
     .map((tool): PickerRow => ({ kind: "note", text: list === "ai" ? OTHER_LIST_COPY.isApp(tool.name) : OTHER_LIST_COPY.isAiTool(tool.name) }));
@@ -174,7 +173,7 @@ function allGrouped(step: StepKey, list: ToolList, runtime: boolean): PickerRow[
 
 export function pickerRows({ query, inBuild, expanded, allowNone, step, list = "ai", runtime = false, codeRow = false }: PickerInput): PickerRow[] {
   const ok = fits(step, list);
-  const inList = (tool: Tool) => tool.lists.includes(list) && (runtime || tool.category !== "runtime");
+  const inList = (tool: Tool) => listsOf(tool).includes(list) && (runtime || tool.category !== "runtime");
   const toolRows = (tools: readonly Tool[]): PickerRow[] => tools.map((tool) => fittingRow(tool, step));
   const rows: PickerRow[] = [...(allowNone ? [{ kind: "none" } as const] : []), ...(codeRow ? [{ kind: "code" } as const] : [])];
   const typed = query.trim();
@@ -186,7 +185,7 @@ export function pickerRows({ query, inBuild, expanded, allowNone, step, list = "
     const suggested: Tool[] = [];
     for (const id of list === "app" ? SUGGESTED_APPS : SUGGESTED_TOOLS) {
       const tool = toolFor(id);
-      if (!tool || !inList(tool) || !ok(tool) || taken.has(tool.id) || used.length + suggested.length >= PICKER_LIMIT) continue;
+      if (!tool || !isSuggested(tool) || !inList(tool) || !ok(tool) || taken.has(tool.id) || used.length + suggested.length >= PICKER_LIMIT) continue;
       taken.add(tool.id);
       suggested.push(tool);
     }

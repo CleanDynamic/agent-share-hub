@@ -16,8 +16,14 @@
 // or the maker worked with (GitHub, Stripe, Supabase, Slack ...): a Tool tile, a manual step's "Where was it done?" and an
 // agent's "Tools it can use" name one. A few are both (n8n, Notion, Figma): an AI workflow, and a place work happens.
 // `TOOLS` is every entry, for looking a name up; `AI_TOOLS` and `APPS` are the two lists the pickers offer.
+//
+// RT-01: JOBS, NOT LISTS. Each entry says the jobs it really does (`jobs`, the nine of `tools/jobs.ts`), each with its source.
+// `lists` and `steps` are worked out from the jobs (`listsOf`, `stepsOf`), so every caller reads what it read before. A job
+// worked out from what the entry already said is marked `derived`, carrying the entry's own source, for RT-09 to replace from
+// the research. A renamed product keeps its old names in `formerNames`, matched by name and never shown.
 
 import { MODEL_VERSIONS } from "@/lib/models/registry";
+import type { JobNumber } from "./jobs";
 
 export const LOGO_KEYS = [
   "openai",
@@ -155,8 +161,51 @@ export interface ToolFacts {
   defaultWords?: string;
 }
 
+/** RT-01: an MCP server's kind (job 3 or 4). A docs-only server never counts as operating the product. */
+export type ServerKind = "official" | "docs-only" | "experimental";
+/** RT-01: where an MCP server runs (job 3 or 4). */
+export type ServerRuns = "remote" | "local" | "both";
+/** RT-01: an other connection (job 5). */
+export type JobConnection = "api" | "cli" | "plugin" | "extension" | "sdk";
+/** RT-01: what work it runs for others (job 7). */
+export type JobRuns = "sandbox" | "browser" | "container" | "gpu";
+/** RT-01: what finished result it hosts (job 8). */
+export type JobHosts = "web-app" | "agent" | "endpoint";
+
+/**
+ * RT-01: one job a tool does, with its detail where the job has one, and where that was read. A job no source confirmed is
+ * `unverified`; one worked out from the entry's other fields is `derived` and carries the entry's own source.
+ */
+export interface ToolJob {
+  job: JobNumber;
+  /** Job 3 or 4. */
+  server?: { kind: ServerKind; runs: ServerRuns };
+  /** Job 5. */
+  connections?: readonly JobConnection[];
+  /** Job 6: whose models it routes to, by lab or company name. */
+  routesTo?: readonly string[];
+  /** Job 7. */
+  runs?: readonly JobRuns[];
+  /** Job 8. */
+  hosts?: readonly JobHosts[];
+  /** The page it was read from. */
+  source: string | null;
+  /** The month it was read: "2026-10". */
+  checked: string | null;
+  unverified?: true;
+  derived?: true;
+}
+
+/** RT-01: a name the product used to have, until the date it changed. Matched by name; pages show the current name. */
+export interface FormerName {
+  name: string;
+  /** "2026-06-02", or the month alone where the source gives no day. */
+  until: string;
+  source: string;
+}
+
 export interface Tool {
-  /** CA-12 P13: the lists it is offered in. */
+  /** CA-12 P13: the lists it is offered in. RT-01: worked out from `jobs` (`listsOf`). */
   lists: readonly ToolList[];
   /** CA-13: "runtime" for the Runtime models and services subcategory; "workspace" for everything else. */
   category: ToolCategory;
@@ -164,6 +213,12 @@ export interface Tool {
   id: string;
   /** What a page shows: "Claude Code". */
   name: string;
+  /** RT-01: the product's shared name, where this entry is one surface of it ("Codex"). */
+  family?: string;
+  /** RT-01: this entry's own surface ("cloud"). */
+  surface?: string;
+  /** RT-01: names it used to have. */
+  formerNames?: readonly FormerName[];
   group: ToolGroupKey;
   /** A key ModelMark draws; null shows the name alone. */
   logo: LogoKey | null;
@@ -177,11 +232,15 @@ export interface Tool {
   importsFile?: true;
   kind: ToolKind;
   models: ToolModels;
-  /** The Add items this tool can be named on. */
+  /** RT-01: the jobs it does, each with its source. */
+  jobs: readonly ToolJob[];
+  /** The Add items this tool can be named on. RT-01: worked out from `jobs` (`stepsOf`). */
   steps: StepKey[];
   /** Model roles the tool really has, for agents: ["main"] or ["main", "plans", "acts"]. */
   roles?: string[];
   status: "current" | "retired";
+  /** RT-01: the date it was retired, beside `status: "retired"`. */
+  retired?: string;
   /** Where the model list came from, and the date it was read. */
   source: string | null;
   checked: string | null;
@@ -248,13 +307,19 @@ export const RUNTIME_GROUPS: readonly { key: ToolGroupKey; label: string }[] = [
 /** CA-13: the subcategory's heading wherever it is offered. */
 export const RUNTIME_HEADING = "Runtime models and services";
 
-const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
+/**
+ * RT-01: an entry as written: its jobs as numbers worked out from what it said before RT-01 (resolved to derived jobs with the
+ * entry's own source), or as full jobs with their own source. `lists`, `steps` and `category` are filled in by `TOOLS`.
+ */
+type ToolEntry = Omit<Tool, "lists" | "category" | "steps" | "jobs"> & { jobs: readonly (JobNumber | ToolJob)[] };
+
+const ENTRIES: readonly ToolEntry[] = [
   {
     id: "chatgpt", name: "ChatGPT", group: "chat", logo: "openai", aliases: ["chat gpt", "chatgpt.com"], client: "chatgpt",
     buildMethod: "chat-assistant",
     kind: "chat",
     models: { mode: "fixed", ids: ["gpt-5-6-sol", "gpt-5-6-luna", "gpt-5-6-sol-pro", "gpt-6-pro", "gpt-6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-5-6-terra", "gpt-image-2-5-sunburst"], other: false },
-    steps: ["prompt", "session", "agent", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://www.ai-toolbox.co/chatgpt-models/chatgpt-models-explained-complete-comparison-2026",
@@ -265,7 +330,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "chat-assistant",
     kind: "chat",
     models: { mode: "fixed", ids: ["gemini-3-8-flash", "gemini-3-7-flash", "gemini-3-5-flash-lite", "nano-banana-2", "nano-banana-pro", "veo-3-1"], other: false },
-    steps: ["prompt", "session", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://presenc.ai/research/google-gemini-model-lineage-2026",
@@ -276,7 +341,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "deepseek", name: "DeepSeek", group: "chat", logo: "deepseek-color", aliases: ["deep seek", "chat.deepseek.com"],
     kind: "chat",
     models: { mode: "fixed", ids: ["deepseek-v4-pro", "deepseek-v4-1-flash"], other: false },
-    steps: ["prompt", "session", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://api-docs.deepseek.com/updates/",
     checked: "2026-10-19",
@@ -285,7 +350,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "grok", name: "Grok", group: "chat", logo: "grok", aliases: ["grok.com"],
     kind: "chat",
     models: { mode: "fixed", ids: ["grok-4-6", "grok-4-5", "grok-imagine-image-2-0", "grok-imagine-video-1-5"], other: false },
-    steps: ["prompt", "session", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://www.ai-toolbox.co/grok-models/grok-models-explained-2026",
@@ -296,7 +361,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "chat-assistant",
     kind: "chat",
     models: { mode: "fixed", ids: ["fable-5-1", "opus-5-5", "sonnet-5-5", "haiku-5-5", "opus-5", "sonnet-5", "fable-5", "opus-4-7", "opus-4-6", "sonnet-4-6"], other: false },
-    steps: ["prompt", "session", "agent", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://support.claude.com/en/articles/8664678-change-the-model-effort-and-thinking-settings",
@@ -307,7 +372,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "perplexity", name: "Perplexity", group: "chat", logo: "perplexity-color", aliases: ["perplexity ai", "perplexity.ai"],
     kind: "chat",
     models: { mode: "fixed", ids: ["sonar-2", "gpt-5-6-terra", "gpt-5-6-sol", "gemini-3-7-flash", "sonnet-5", "opus-5", "kimi-k3", "glm-5-3", "grok-4-6", "nemotron-3-ultra"], other: false },
-    steps: ["prompt", "session", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://www.perplexity.ai/help-center/en/articles/10354919-what-advanced-ai-models-are-included-in-my-subscription",
@@ -318,7 +383,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "local-models",
     kind: "chat",
     models: { mode: "any", suggested: [] },
-    steps: ["prompt", "session", "agent", "result", "manual"],
+    jobs: [1, 2],
     local: true,
     status: "current",
     source: null,
@@ -329,7 +394,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "lm-studio", name: "LM Studio", group: "chat", logo: "lmstudio", aliases: ["lmstudio", "lm studio.ai", "lmstudio.ai"],
     kind: "chat",
     models: { mode: "any", suggested: [] },
-    steps: ["prompt", "session", "agent", "result", "manual"],
+    jobs: [1, 2],
     local: true,
     status: "current",
     source: null,
@@ -340,7 +405,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "character-ai", name: "Character.AI", group: "chat", logo: null, aliases: ["character ai", "c.ai"],
     kind: "chat",
     models: { mode: "hidden", note: "Character.AI picks its own model" },
-    steps: ["prompt", "session", "manual"],
+    jobs: [1, 2],
     status: "current",
     source: null,
     checked: null,
@@ -351,7 +416,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "ai-coding-agent",
     kind: "coding",
     models: { mode: "fixed", ids: ["fable-5-1", "fable-5", "opus-5-5", "sonnet-5-5", "haiku-5-5", "opus-5", "sonnet-5", "opus-4-8", "opus-4-7", "opus-4-6", "sonnet-4-6", "sonnet-4-5", "haiku-4-5"], other: true },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     roles: ["main", "plans", "acts"],
     status: "current",
     source: "https://code.claude.com/docs/en/model-config",
@@ -365,7 +430,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "github-copilot", name: "GitHub Copilot", group: "coding", logo: "githubcopilot", aliases: ["gh copilot"], projectFiles: [".github/copilot-instructions.md"],
     kind: "coding",
     models: { mode: "fixed", ids: ["gpt-6-1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5-6-sol", "gpt-5-6-terra", "gpt-5-6-luna", "gpt-5-5", "gpt-5-4", "gpt-5-4-mini", "gpt-5-3-codex", "fable-5-1", "fable-5", "opus-5-5", "opus-5", "opus-4-8", "sonnet-5-5", "sonnet-5", "sonnet-4-6", "haiku-5-5", "haiku-4-5", "gemini-4-argon", "gemini-3-8-flash", "gemini-3-7-flash", "grok-4-7", "grok-4-6", "grok-4-5", "kimi-k3", "mai-code-1-1-flash", "gpt-5-mini", "gpt-5-4-nano", "qwen2-5"], other: false },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://github.com/rajbos/github-copilot-model-notifier/releases/tag/models-2026-10-14-081303",
     checked: "2026-10-19",
@@ -374,7 +439,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "codex", name: "Codex", group: "coding", logo: "codex-color", aliases: ["openai codex", "codex cli"], projectFiles: ["AGENTS.md"],
     kind: "coding",
     models: { mode: "fixed", ids: ["gpt-6-1-sol", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-5-6-sol", "gpt-5-6-terra", "gpt-5-6-luna"], other: false },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://aidenapp.org/codex-models",
     checked: "2026-10-19",
@@ -384,17 +449,18 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "ai-coding-agent",
     kind: "coding",
     models: { mode: "fixed", ids: ["grok-4-7", "grok-4-6", "grok-4-5", "composer-2-5", "gpt-5-6-sol", "gpt-5-5", "opus-5", "fable-5"], other: true },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://cursor.com/help/models-and-usage/available-models",
     checked: "2026-10-19",
     partial: true,
   },
   {
-    id: "devin-desktop", name: "Devin Desktop", group: "coding", logo: "devin-color", aliases: ["windsurf", "windsurf ide"],
+    id: "devin-desktop", name: "Devin Desktop", group: "coding", logo: "devin-color", aliases: ["windsurf ide"],
+    formerNames: [{ name: "Windsurf", until: "2026-06-02", source: "https://docs.devin.ai/desktop/devin-desktop-faq" }],
     kind: "coding",
     models: { mode: "fixed", ids: ["swe-1-6", "swe-1-6-fast", "swe-1-5", "claude-4-sonnet", "claude-4-opus"], other: true },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://docs.windsurf.com/windsurf/models",
     checked: "2026-10-19",
@@ -403,7 +469,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "antigravity", name: "Antigravity", group: "coding", logo: "antigravity-color", aliases: ["google antigravity"],
     kind: "coding",
     models: { mode: "fixed", ids: ["gemini-3-8-flash", "gemini-3-7-flash", "gemini-3-6-flash", "gemini-3-1-pro", "sonnet-5-5", "opus-5-5", "sonnet-4-6", "opus-4-6", "gpt-oss-120b"], other: false },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://deepseekartifacts.com/blog/antigravity-models",
     checked: "2026-10-19",
@@ -412,7 +478,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "muse-code", name: "Muse Code", group: "coding", logo: "muse-color", aliases: ["meta muse code"],
     kind: "coding",
     models: { mode: "fixed", ids: ["muse-wonder", "muse-wonder-full", "muse-spark-1-3", "muse-spark-1-2"], other: false },
-    steps: ["prompt", "session", "agent", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://dev.meta.ai/docs/models",
     checked: "2026-10-19",
@@ -421,7 +487,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "google-ai-studio", name: "Google AI Studio", group: "builders", logo: "aistudio", aliases: ["ai studio", "aistudio.google.com"],
     kind: "builder",
     models: GOOGLE_AI_STUDIO_MODELS,
-    steps: ["prompt", "session", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://presenc.ai/research/google-gemini-model-lineage-2026",
     checked: "2026-10-19",
@@ -431,7 +497,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "app-builder",
     kind: "builder",
     models: { mode: "hidden", note: "Lovable picks the model that builds your app" },
-    steps: ["prompt", "session", "file", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://docs.lovable.dev/features/ai",
     checked: "2026-10-19",
@@ -440,7 +506,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "replit", name: "Replit", group: "builders", logo: "replit-color", aliases: ["replit agent"],
     kind: "builder",
     models: { mode: "fixed", ids: ["gpt-6-sol", "gpt-6-luna", "sonnet-5", "sonnet-4-6", "gpt-6-astra", "fable-5-1", "opus-5-5", "opus-4-8", "opus-5", "kimi-k3"], other: false },
-    steps: ["prompt", "session", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://docs.replit.com/features/agent/model-selector",
     checked: "2026-10-19",
@@ -450,7 +516,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "app-builder",
     kind: "builder",
     models: { mode: "tiers", tiers: ["v0 Mini", "v0 Pro", "v0 Max"] },
-    steps: ["prompt", "session", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://community.vercel.com/t/v0-model-selection-is-back-with-v0-mini-pro-and-max/29718",
     checked: "2026-10-19",
@@ -460,7 +526,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "app-builder",
     kind: "builder",
     models: { mode: "tiers", tiers: ["Standard", "Max"] },
-    steps: ["prompt", "session", "code", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://support.bolt.new/release-notes",
     checked: "2026-10-19",
@@ -469,7 +535,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "base44", name: "Base44", group: "builders", logo: null, aliases: ["base 44"],
     kind: "builder",
     models: { mode: "fixed", ids: ["base-1", "sonnet-5-5", "opus-5-5", "fable-5-1", "haiku-5-5", "gemini-3-8-flash", "gemini-4-argon", "gpt-5-6-terra", "gpt-6-1-sol", "gpt-6-astra"], other: false },
-    steps: ["prompt", "session", "manual", "result"],
+    jobs: [1, 2],
     status: "current",
     source: "https://docs.base44.com/Building-your-app/AI-chat-modes",
     checked: "2026-10-19",
@@ -478,7 +544,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "manus", name: "Manus", group: "agents", logo: "manus", aliases: ["manus ai", "manus.im"],
     kind: "agent",
     models: { mode: "hidden", note: "Manus picks its own model" },
-    steps: ["agent", "manual", "result"],
+    jobs: [2],
     readsOutside: true,
     status: "current",
     source: "https://en.wikipedia.org/wiki/Manus_(AI_agent)",
@@ -489,7 +555,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "openclaw", name: "OpenClaw", group: "agents", logo: "openclaw-color", aliases: ["open claw"],
     kind: "agent",
     models: { mode: "any", suggested: ["opus-5-5", "sonnet-5-5", "gpt-6-1-sol", "gemini-3-8-flash", "grok-4-7"] },
-    steps: ["agent", "session", "manual", "result"],
+    jobs: [1, 2],
     readsOutside: true,
     status: "current",
     source: "https://docs.openclaw.ai/providers/models",
@@ -502,7 +568,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "hermes-agent", name: "Hermes Agent", group: "agents", logo: "hermesagent", aliases: [],
     kind: "agent",
     models: { mode: "any", suggested: ["opus-5-5", "sonnet-5-5", "gpt-6-1-sol", "gemini-3-8-flash", "grok-4-7", "deepseek-v4-pro", "kimi-k3", "glm-5-3"] },
-    steps: ["agent", "session", "manual", "result"],
+    jobs: [1, 2],
     roles: ["main", "vision", "web summaries", "compression", "fallback"],
     readsOutside: true,
     status: "current",
@@ -517,7 +583,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "muse", name: "Muse", group: "agents", logo: "muse-color", aliases: ["meta muse", "muse by meta"],
     kind: "agent",
     models: { mode: "hidden", note: "Muse uses Muse Spark" },
-    steps: ["agent", "manual", "result"],
+    jobs: [2],
     readsOutside: true,
     status: "current",
     source: "https://techcrunch.com/2026/09/08/meta-debuts-its-muse-ai-agent-will-consumers-trust-it/",
@@ -528,7 +594,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "automation-platform",
     kind: "automation",
     models: { mode: "any", suggested: [] },
-    steps: ["prompt", "agent", "file", "tool", "manual", "result"],
+    jobs: [2, 9],
     readsOutside: true,
     status: "current",
     source: null,
@@ -540,7 +606,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "automation-platform",
     kind: "automation",
     models: { mode: "any", suggested: [] },
-    steps: ["agent", "tool", "manual", "result"],
+    jobs: [2, 9],
     readsOutside: true,
     status: "current",
     source: null,
@@ -552,7 +618,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     buildMethod: "automation-platform",
     kind: "automation",
     models: { mode: "any", suggested: [] },
-    steps: ["agent", "tool", "manual", "result"],
+    jobs: [2, 9],
     readsOutside: true,
     status: "current",
     source: null,
@@ -563,7 +629,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "comfyui", name: "ComfyUI", group: "automation", logo: "comfyui-color", aliases: ["comfy ui"], importsFile: true,
     kind: "automation",
     models: { mode: "any", suggested: [] },
-    steps: ["prompt", "file", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: null,
     checked: null,
@@ -573,7 +639,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "midjourney", name: "Midjourney", group: "image", logo: "midjourney", aliases: ["mid journey"],
     kind: "image",
     models: { mode: "fixed", ids: ["midjourney-v8-2", "midjourney-v8-1", "midjourney-v7", "niji-7"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://blakecrosley.com/guides/midjourney",
     checked: "2026-10-19",
@@ -582,7 +648,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "nano-banana", name: "Nano Banana", group: "image", logo: "nanobanana-color", aliases: ["nano banana pro"],
     kind: "image",
     models: { mode: "fixed", ids: ["nano-banana-2", "nano-banana-pro", "nano-banana-2-lite", "nano-banana"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://www.solidaitech.com/2026/07/nano-banana-ai-google-guide.html",
     checked: "2026-10-19",
@@ -591,7 +657,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "kling", name: "Kling", group: "video", logo: "kling-color", aliases: ["kling ai"],
     kind: "video",
     models: { mode: "fixed", ids: ["kling-3-0-turbo", "kling-o3", "kling-3-0"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://www.atlascloud.ai/blog/tips/kling-ai",
     checked: "2026-10-19",
@@ -600,8 +666,10 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "sora", name: "Sora", group: "video", logo: "sora-color", aliases: ["openai sora"],
     kind: "video",
     models: { mode: "fixed", ids: ["sora-2"], other: false },
-    steps: [],
+    jobs: [2],
     status: "retired",
+    // RT-01: the first-party app closed on 26 April 2026 (https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation).
+    retired: "2026-04-26",
     source: "https://en.wikipedia.org/wiki/Sora_(text-to-video_model)",
     checked: "2026-10-19",
   },
@@ -609,7 +677,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "higgsfield", name: "Higgsfield", group: "video", logo: "higgsfield", aliases: ["higgsfield ai"],
     kind: "video",
     models: { mode: "fixed", ids: ["higgsfield-soul-2-0", "seedance-2-5", "seedance-2-0", "veo-3-1", "kling-3-0", "wan-2-6", "hailuo-2-3", "gemini-omni-flash", "happy-horse", "grok-imagine-video-1-5", "nano-banana-2", "flux-2", "seedream-5", "gpt-image-2", "ideogram-4-5"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://higgsfield.ai/blog/best-ai-video-generators-2026",
     checked: "2026-10-19",
@@ -619,7 +687,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "veo", name: "Veo", group: "video", logo: "deepmind-color", aliases: ["google veo"],
     kind: "video",
     models: { mode: "fixed", ids: ["veo-3-1", "veo-3-1-fast", "veo-3-1-lite"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://presenc.ai/research/google-gemini-model-lineage-2026",
     checked: "2026-10-19",
@@ -628,7 +696,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "suno", name: "Suno", group: "audio", logo: "suno", aliases: ["suno ai"],
     kind: "audio",
     models: { mode: "fixed", ids: ["suno-v6", "suno-v6-wild", "suno-v6-mini", "suno-v5-5"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: "https://suno.com/release-notes",
     checked: "2026-10-19",
@@ -637,7 +705,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "elevenlabs", name: "ElevenLabs", group: "audio", logo: "elevenlabs", aliases: ["eleven labs", "11labs"],
     kind: "audio",
     models: { mode: "fixed", ids: ["eleven-v4", "eleven-v4-turbo", "eleven-v3", "eleven-flash-v2-5", "eleven-multilingual-v2", "scribe-v2", "eleven-music-v2-5"], other: false },
-    steps: ["prompt", "tool", "manual", "result"],
+    jobs: [2, 9],
     status: "current",
     source: "https://elevenlabs.io/docs/overview/models",
     checked: "2026-10-19",
@@ -646,7 +714,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "notion", name: "Notion", group: "notes", logo: "notion", aliases: ["notion ai"],
     kind: "notes",
     models: { mode: "fixed", ids: ["opus-5", "gpt-5-6-sol", "kimi-k3"], other: true },
-    steps: ["prompt", "agent", "tool", "manual", "result"],
+    jobs: [2, 9],
     readsOutside: true,
     status: "current",
     source: "https://www.notion.com/releases/2026-09-15",
@@ -654,10 +722,11 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     partial: true,
   },
   {
-    id: "gemini-notebook", name: "Gemini Notebook", group: "notes", logo: "notebooklm", aliases: ["notebooklm", "notebooklm.google"],
+    id: "gemini-notebook", name: "Gemini Notebook", group: "notes", logo: "notebooklm", aliases: ["notebooklm.google"],
+    formerNames: [{ name: "NotebookLM", until: "2026-07", source: "https://notebooklm.google/" }],
     kind: "notes",
     models: { mode: "hidden", note: "Gemini Notebook picks its own model" },
-    steps: ["prompt", "file", "manual", "result"],
+    jobs: [2],
     readsOutside: true,
     status: "current",
     source: "https://blog.google/innovation-and-ai/products/gemini-notebook/notebooklm-gemini-notebook/",
@@ -667,7 +736,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "gamma", name: "Gamma", group: "notes", logo: null, aliases: ["gamma.app"],
     kind: "notes",
     models: { mode: "hidden", note: "Gamma picks its own model" },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: null,
     checked: null,
@@ -677,7 +746,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "figma", name: "Figma", group: "design", logo: "figma-color", aliases: ["figma make"],
     kind: "design",
     models: { mode: "fixed", ids: ["gpt-5-6-terra", "gpt-6-1-sol", "sonnet-4-5", "opus-5-5", "gemini-3-8-flash", "gemini-4-argon"], other: false },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2, 9],
     status: "current",
     source: "https://help.figma.com/hc/en-us/articles/36400680326551-Select-an-AI-model-to-use-in-Figma-Make",
     checked: "2026-10-19",
@@ -686,7 +755,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "canva", name: "Canva", group: "design", logo: "canva-color", aliases: ["canva ai"],
     kind: "design",
     models: { mode: "hidden", note: "Canva picks its own model" },
-    steps: ["prompt", "manual", "result"],
+    jobs: [2],
     status: "current",
     source: null,
     checked: null,
@@ -696,7 +765,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "vercel", name: "Vercel", group: "other", logo: "vercel", aliases: [],
     kind: "app",
     models: { mode: "none" },
-    steps: ["tool", "manual"],
+    jobs: [9],
     status: "current",
     source: null,
     checked: null,
@@ -705,7 +774,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
     id: "gmail", name: "Gmail", group: "other", logo: "google-gmail", aliases: ["google mail"],
     kind: "app",
     models: { mode: "none" },
-    steps: ["tool", "manual"],
+    jobs: [9],
     readsOutside: true,
     status: "current",
     source: null,
@@ -714,7 +783,7 @@ const ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
 ];
 
 /** CA-12 P13: an app or service with no model, named on a Tool tile, a manual step or an agent's tools. */
-const app = (id: string, name: string, aliases: string[], logo: LogoKey | null = null, readsOutside = false): Omit<Tool, "lists" | "category"> => ({
+const app = (id: string, name: string, aliases: string[], logo: LogoKey | null = null, readsOutside = false): ToolEntry => ({
   id,
   name,
   group: "services",
@@ -722,7 +791,7 @@ const app = (id: string, name: string, aliases: string[], logo: LogoKey | null =
   aliases,
   kind: "app",
   models: { mode: "none" },
-  steps: ["tool", "manual"],
+  jobs: [9],
   ...(readsOutside ? { readsOutside: true as const } : null),
   status: "current",
   source: null,
@@ -730,7 +799,7 @@ const app = (id: string, name: string, aliases: string[], logo: LogoKey | null =
 });
 
 /** CA-12 P13: apps and services that are not AI tools. A mark where one is already in the project, else the neutral square. */
-const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
+const APP_ENTRIES: readonly ToolEntry[] = [
   app("github", "GitHub", ["github.com", "git hub"], "github", true),
   app("gitlab", "GitLab", ["gitlab.com"], "gitlab-icon", true),
   app("stripe", "Stripe", ["stripe.com"], "stripe"),
@@ -754,7 +823,7 @@ const APP_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
 ];
 
 /** CA-13: a model or service that is part of the finished product. Its logo where the site has one (BP-05); it runs no session, so it fits no Add item. */
-const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[], logo: LogoKey | null = null): Omit<Tool, "lists" | "category"> => ({
+const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[], logo: LogoKey | null = null): ToolEntry => ({
   id,
   name,
   group,
@@ -763,7 +832,7 @@ const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[
   kind: "runtime",
   // An agent framework runs whatever model it is given; every other runtime model is not a place a prompt is run.
   models: group === "runtime-frameworks" ? { mode: "any", suggested: [] } : { mode: "none" },
-  steps: group === "runtime-frameworks" ? ["agent"] : [],
+  jobs: group === "runtime-frameworks" ? [2] : [],
   status: "current",
   source: null,
   checked: null,
@@ -771,7 +840,7 @@ const runtime = (id: string, name: string, group: ToolGroupKey, aliases: string[
 });
 
 /** CA-13 rule 5: the Runtime models and services subcategory. */
-const RUNTIME_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
+const RUNTIME_ENTRIES: readonly ToolEntry[] = [
   runtime("typesafe-jev", "TypeSafe Jev", "runtime-decisions", ["jev", "typesafe", "type safe jev"], "typesafeai"),
   runtime("scaledown-summarize", "ScaleDown Summarize", "runtime-context", ["scaledown summarization"]),
   runtime("scaledown-compress", "ScaleDown Compress", "runtime-context", ["scaledown tool compression"]),
@@ -788,7 +857,7 @@ const RUNTIME_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
  * SV-27 P8: providers a deployment names that are not tools anyone works in: offered only on the kinds they fit (`deploys`), in
  * no tool picker (`lists: []`). Its logo where the site ships one (BP-05), else its name alone; no logo is fetched from outside.
  */
-const provider = (id: string, name: string, aliases: string[], deploys: readonly ProviderFit[], secret?: string, logo: LogoKey | null = null): Omit<Tool, "lists" | "category"> => ({
+const provider = (id: string, name: string, aliases: string[], deploys: readonly ProviderFit[], secret?: string, logo: LogoKey | null = null): ToolEntry => ({
   id,
   name,
   group: "services",
@@ -796,7 +865,7 @@ const provider = (id: string, name: string, aliases: string[], deploys: readonly
   aliases,
   kind: "runtime",
   models: { mode: "none" },
-  steps: [],
+  jobs: [],
   status: "current",
   source: null,
   checked: null,
@@ -805,7 +874,7 @@ const provider = (id: string, name: string, aliases: string[], deploys: readonly
   ...(secret ? { secret } : null),
 });
 
-const PROVIDER_ENTRIES: readonly Omit<Tool, "lists" | "category">[] = [
+const PROVIDER_ENTRIES: readonly ToolEntry[] = [
   provider("llama-cpp", "llama.cpp", ["llama-server", "llamacpp", "llama cpp", "llama server"], ["engine", "inference_server"], undefined, "llama-cpp-server"),
   provider("vllm", "vLLM", ["vllm server"], ["engine", "inference_server"], undefined, "vllm-color"),
   provider("mlx", "MLX", ["mlx-lm", "apple mlx"], ["engine"], undefined, "apple"),
@@ -836,21 +905,106 @@ const ALSO_DEPLOYS: Readonly<Record<string, { deploys: readonly ProviderFit[]; s
   gmail: { deploys: [] },
 };
 
-/** CA-12 P13: in both lists: an AI workflow or a place work happens. Everything else in the original list is an AI tool, bar the two apps. */
-const IN_BOTH = new Set(["n8n", "zapier", "make", "elevenlabs", "notion", "figma"]);
-const APP_ONLY = new Set(["vercel", "gmail"]);
+const hasJob = (tool: Pick<Tool, "jobs">, job: JobNumber): boolean => tool.jobs.some((each) => each.job === job);
 
-const listsOf = (id: string): readonly ToolList[] => (APP_ONLY.has(id) ? ["app"] : IN_BOTH.has(id) ? ["ai", "app"] : ["ai"]);
+/** The order `stepsOf` gives the Add items in. Callers only ask whether a step is there. */
+const STEP_ORDER: readonly StepKey[] = ["prompt", "session", "agent", "code", "file", "tool", "manual", "result"];
+
+/**
+ * RT-01: what the jobs and the kind cannot say. Each is where a tool is named today that the rule in `stepsOf` would get
+ * wrong; RT-02 moves the pickers to the jobs and these go with it.
+ */
+const STEP_OVERRIDES: Readonly<Record<string, { add?: readonly StepKey[]; remove?: readonly StepKey[] }>> = {
+  // A chat app or a local model server that also runs an agent.
+  chatgpt: { add: ["agent"] },
+  claude: { add: ["agent"] },
+  ollama: { add: ["agent"] },
+  "lm-studio": { add: ["agent"] },
+  notion: { add: ["agent"] },
+  // Character.AI makes no result anyone ships.
+  "character-ai": { remove: ["result"] },
+  // Lovable takes a file, not code; Base44 takes neither.
+  lovable: { add: ["file"], remove: ["code"] },
+  base44: { remove: ["code"] },
+  // Gemini Notebook reads the files it is given.
+  "gemini-notebook": { add: ["file"] },
+  // Figma is in the app list, but no Tool tile names it.
+  figma: { remove: ["tool"] },
+  // Zapier and Make run from a trigger, never from a prompt.
+  zapier: { remove: ["prompt"] },
+  make: { remove: ["prompt"] },
+};
+
+/**
+ * RT-01: the Add items a tool can be named on, worked out from its jobs. A retired tool fits none. In the runtime subcategory, a
+ * framework (it offers models) runs an agent and nothing else is named on a step. A tool that holds no session and offers no
+ * model is an app, named on a Tool tile or a manual step. Otherwise: a prompt (unless it is an agent, which answers prompts by
+ * itself), a session when it holds them (job 1), an agent for coding tools, agents and automations that are part of a product,
+ * code for coding tools and builders, a file when it imports a workflow file, a Tool tile when it is part of a product (job 9),
+ * and always a manual step and a result. Then `STEP_OVERRIDES`.
+ */
+export function stepsOf(tool: Pick<Tool, "id" | "jobs" | "kind" | "status" | "category" | "importsFile">): StepKey[] {
+  if (tool.status === "retired") return [];
+  if (tool.category === "runtime") return hasJob(tool, 2) ? ["agent"] : [];
+  if (!hasJob(tool, 1) && !hasJob(tool, 2)) return hasJob(tool, 9) ? ["tool", "manual"] : [];
+  const out = new Set<StepKey>(["manual", "result"]);
+  if (tool.kind !== "agent") out.add("prompt");
+  if (hasJob(tool, 1)) out.add("session");
+  if (tool.kind === "coding" || tool.kind === "agent" || (tool.kind === "automation" && hasJob(tool, 9))) out.add("agent");
+  if (tool.kind === "coding" || tool.kind === "builder") out.add("code");
+  if (tool.importsFile) out.add("file");
+  if (hasJob(tool, 9)) out.add("tool");
+  const override = STEP_OVERRIDES[tool.id];
+  for (const step of override?.add ?? []) out.add(step);
+  for (const step of override?.remove ?? []) out.delete(step);
+  return STEP_ORDER.filter((step) => out.has(step));
+}
+
+/**
+ * RT-01: the picker lists a tool is offered in, worked out from its jobs. The AI list holds what holds sessions or offers
+ * models (jobs 1 and 2), and the runtime subcategory's own groups; the app list holds what is part of a finished product
+ * (job 9). A provider that does neither is in no list.
+ */
+export function listsOf(tool: Pick<Tool, "jobs" | "category" | "group">): ToolList[] {
+  const out: ToolList[] = [];
+  if (hasJob(tool, 1) || hasJob(tool, 2) || (tool.category === "runtime" && RUNTIME_GROUPS.some((group) => group.key === tool.group))) out.push("ai");
+  if (hasJob(tool, 9)) out.push("app");
+  return out;
+}
+
+/** SV-27 P8: tools already in the list that a deployment also names, and where. RT-01: `host` and `router` are also jobs 8 and 6. */
+const withDeploys = (tool: ToolEntry): ToolEntry => (ALSO_DEPLOYS[tool.id] ? { ...tool, ...ALSO_DEPLOYS[tool.id] } : tool);
+
+/** "2026-10-19" to "2026-10". */
+const monthOf = (date: string | null): string | null => (date ? date.slice(0, 7) : null);
+
+/** RT-01: an entry's jobs, a bare number resolved to a derived job with the entry's own source; `host` and `router` add 8 and 6. */
+function jobsOf(entry: ToolEntry): ToolJob[] {
+  const numbers = [...entry.jobs];
+  if (entry.deploys?.includes("router")) numbers.push(6);
+  if (entry.deploys?.includes("host")) numbers.push(8);
+  const out: ToolJob[] = [];
+  for (const each of numbers) {
+    const job: ToolJob = typeof each === "number"
+      ? { job: each, source: entry.source, checked: monthOf(entry.checked), derived: true, ...(entry.source ? null : { unverified: true as const }) }
+      : each;
+    if (!out.some((had) => had.job === job.job)) out.push(job);
+  }
+  return out.sort((a, b) => a.job - b.job);
+}
 
 /** Every entry, AI tool or app, for looking a name up. */
-const withDeploys = (tool: Tool): Tool => (ALSO_DEPLOYS[tool.id] ? { ...tool, ...ALSO_DEPLOYS[tool.id] } : tool);
+const finish = (entry: ToolEntry, category: ToolCategory): Tool => {
+  const withJobs = { ...withDeploys(entry), category, jobs: jobsOf(withDeploys(entry)) };
+  return { ...withJobs, lists: listsOf(withJobs), steps: stepsOf(withJobs) };
+};
 
 export const TOOLS: readonly Tool[] = [
-  ...ENTRIES.map((entry): Tool => withDeploys({ ...entry, lists: listsOf(entry.id), category: "workspace" })),
-  ...APP_ENTRIES.map((entry): Tool => withDeploys({ ...entry, lists: ["app"], category: "workspace" })),
-  ...RUNTIME_ENTRIES.map((entry): Tool => withDeploys({ ...entry, lists: ["ai"], category: "runtime" })),
+  ...ENTRIES.map((entry) => finish(entry, "workspace")),
+  ...APP_ENTRIES.map((entry) => finish(entry, "workspace")),
+  ...RUNTIME_ENTRIES.map((entry) => finish(entry, "runtime")),
   /* SV-27 P8: in no picker list; offered only on the deployment kinds they fit. */
-  ...PROVIDER_ENTRIES.map((entry): Tool => ({ ...entry, lists: [], category: "runtime" })),
+  ...PROVIDER_ENTRIES.map((entry) => finish(entry, "runtime")),
 ];
 
 /** SV-27 P8: the providers offered on a deployment kind, the model run's engine or a model router. */
@@ -866,13 +1020,13 @@ export const excludeRuntime = <T extends Pick<Tool, "category">>(tools: readonly
 export const RUNTIME_TOOLS: readonly Tool[] = RUNTIME_GROUPS.flatMap((group) => TOOLS.filter((tool) => tool.group === group.key));
 
 /** CA-12 P13: where the AI work was done. Sessions, prompts, an agent's "Runs in" and code's "Written with" pick from this. */
-export const AI_TOOLS: readonly Tool[] = TOOLS.filter((tool) => tool.lists.includes("ai"));
+export const AI_TOOLS: readonly Tool[] = TOOLS.filter((tool) => listsOf(tool).includes("ai"));
 
 /** CA-13: AI tools where work is done: the list session and prompt pickers offer, with the runtime subcategory taken out. */
 export const WORKSPACE_AI_TOOLS: readonly Tool[] = excludeRuntime(AI_TOOLS);
 
 /** CA-12 P13: what the AI or the maker worked with. A Tool tile, a manual step's "Where was it done?" and an agent's tools pick from this. */
-export const APPS: readonly Tool[] = TOOLS.filter((tool) => tool.lists.includes("app"));
+export const APPS: readonly Tool[] = TOOLS.filter((tool) => listsOf(tool).includes("app"));
 
 export const APP_GROUP_LABEL = "Apps and services";
 
@@ -885,10 +1039,13 @@ export const SUGGESTED_TOOLS: readonly string[] = ["chatgpt", "claude", "claude-
 /** Lower case with spaces, `-`, `_` and `.` removed. */
 const squash = (raw: string): string => raw.toLowerCase().replace(/[\s._-]+/g, "");
 
+/** RT-01: every name a tool is matched by: its name, its other spellings and its former names. Pages show only `name`. */
+export const spellingsOf = (tool: Pick<Tool, "name" | "aliases" | "formerNames">): string[] => [tool.name, ...tool.aliases, ...(tool.formerNames ?? []).map((former) => former.name)];
+
 const BY_SPELLING: ReadonlyMap<string, Tool> = (() => {
   const map = new Map<string, Tool>();
   for (const tool of TOOLS) {
-    for (const spelling of [tool.id, tool.name, ...tool.aliases]) {
+    for (const spelling of [tool.id, ...spellingsOf(tool)]) {
       const key = squash(spelling);
       if (key && !map.has(key)) map.set(key, tool);
     }
@@ -905,6 +1062,11 @@ export function toolFor(raw: string | null | undefined): Tool | null {
 
 /** Whether a tool can be picked for something new: every tool but a retired one. */
 export function isPickable(tool: Tool): boolean {
+  return tool.status !== "retired";
+}
+
+/** RT-01: whether a tool may be suggested. A retired tool still matches by name, but is never suggested. */
+export function isSuggested(tool: Pick<Tool, "status">): boolean {
   return tool.status !== "retired";
 }
 

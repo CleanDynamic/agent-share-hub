@@ -18,7 +18,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { MODEL_VERSIONS, modelById, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
-import { TOOLS, toolFor } from "@/lib/tools/registry";
+import { TOOLS, spellingsOf, toolFor } from "@/lib/tools/registry";
 import { isPattern, type Pattern } from "./patterns";
 import { moreCountOf, type ThreadDoc } from "./thread";
 import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./galleryRanges";
@@ -889,7 +889,7 @@ export function facetGroups(keys: readonly string[]): Map<string, string[]> {
 /** TF-14 — what made_with may hold for a tool: its name and its other spellings. Empty for an id the registry does not name. */
 export function madeWithSpellings(toolId: string | undefined): string[] {
   const tool = toolId ? TOOLS.find((entry) => entry.id === toolId) : undefined;
-  return tool ? [tool.name, ...tool.aliases] : [];
+  return tool ? spellingsOf(tool) : [];
 }
 
 /** The sort's own database order, with id last so a page never repeats a row. BF-12: `ascending` turns the sort's own first
@@ -1073,7 +1073,7 @@ export function stackClause(keys: readonly string[]): string {
   for (const key of keys) {
     const id = key.slice(key.indexOf(":") + 1);
     const tool = toolFor(valueOf("stack", id)?.label ?? null);
-    if (tool) for (const spelling of [tool.name, ...tool.aliases]) spellings.add(spelling);
+    if (tool) for (const spelling of spellingsOf(tool)) spellings.add(spelling);
   }
   const clauses = [`facets.ov.{${keys.map(quoted).join(",")}}`];
   if (spellings.size > 0) clauses.push(`made_with.ov.{${[...spellings].map(quoted).join(",")}}`);

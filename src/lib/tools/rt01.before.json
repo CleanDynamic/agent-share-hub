@@ -1,0 +1,790 @@
+{
+"chatgpt": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"manual",
+"result"
+]
+},
+"gemini": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual",
+"result"
+]
+},
+"deepseek": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual",
+"result"
+]
+},
+"grok": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual",
+"result"
+]
+},
+"claude": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"manual",
+"result"
+]
+},
+"perplexity": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual",
+"result"
+]
+},
+"ollama": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"result",
+"manual"
+]
+},
+"lm-studio": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"result",
+"manual"
+]
+},
+"character-ai": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual"
+]
+},
+"claude-code": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"github-copilot": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"codex": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"cursor": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"devin-desktop": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"antigravity": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"muse-code": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"agent",
+"code",
+"manual",
+"result"
+]
+},
+"google-ai-studio": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"code",
+"manual",
+"result"
+]
+},
+"lovable": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"file",
+"manual",
+"result"
+]
+},
+"replit": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"code",
+"manual",
+"result"
+]
+},
+"v0": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"code",
+"manual",
+"result"
+]
+},
+"bolt": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"code",
+"manual",
+"result"
+]
+},
+"base44": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"session",
+"manual",
+"result"
+]
+},
+"manus": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent",
+"manual",
+"result"
+]
+},
+"openclaw": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent",
+"session",
+"manual",
+"result"
+]
+},
+"hermes-agent": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent",
+"session",
+"manual",
+"result"
+]
+},
+"muse": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent",
+"manual",
+"result"
+]
+},
+"n8n": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"prompt",
+"agent",
+"file",
+"tool",
+"manual",
+"result"
+]
+},
+"zapier": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"agent",
+"tool",
+"manual",
+"result"
+]
+},
+"make": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"agent",
+"tool",
+"manual",
+"result"
+]
+},
+"comfyui": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"file",
+"manual",
+"result"
+]
+},
+"midjourney": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"nano-banana": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"kling": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"sora": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"higgsfield": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"veo": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"suno": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"elevenlabs": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"prompt",
+"tool",
+"manual",
+"result"
+]
+},
+"notion": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"prompt",
+"agent",
+"tool",
+"manual",
+"result"
+]
+},
+"gemini-notebook": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"file",
+"manual",
+"result"
+]
+},
+"gamma": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"figma": {
+"lists": [
+"ai",
+"app"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"canva": {
+"lists": [
+"ai"
+],
+"steps": [
+"prompt",
+"manual",
+"result"
+]
+},
+"vercel": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"gmail": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"github": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"gitlab": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"stripe": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"supabase": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"postgres": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"netlify": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"cloudflare": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"slack": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"google-drive": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"google-sheets": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"linear": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"jira": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"airtable": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"shopify": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"twilio": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"resend": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"google-calendar": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"microsoft-365": {
+"lists": [
+"app"
+],
+"steps": [
+"tool",
+"manual"
+]
+},
+"typesafe-jev": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"scaledown-summarize": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"scaledown-compress": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"scaledown-extract": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"scaledown-classify": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"deep-agents": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent"
+]
+},
+"langgraph": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent"
+]
+},
+"langsmith": {
+"lists": [
+"ai"
+],
+"steps": []
+},
+"crewai": {
+"lists": [
+"ai"
+],
+"steps": [
+"agent"
+]
+},
+"llama-cpp": {
+"lists": [],
+"steps": []
+},
+"vllm": {
+"lists": [],
+"steps": []
+},
+"mlx": {
+"lists": [],
+"steps": []
+},
+"letta": {
+"lists": [],
+"steps": []
+},
+"mem0": {
+"lists": [],
+"steps": []
+},
+"telegram": {
+"lists": [],
+"steps": []
+},
+"whatsapp": {
+"lists": [],
+"steps": []
+},
+"hume": {
+"lists": [],
+"steps": []
+},
+"claude-design": {
+"lists": [],
+"steps": []
+},
+"grafana": {
+"lists": [],
+"steps": []
+},
+"prometheus": {
+"lists": [],
+"steps": []
+},
+"langfuse": {
+"lists": [],
+"steps": []
+},
+"obsidian": {
+"lists": [],
+"steps": []
+},
+"tailscale": {
+"lists": [],
+"steps": []
+},
+"openrouter": {
+"lists": [],
+"steps": []
+}
+}

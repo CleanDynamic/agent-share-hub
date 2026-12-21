@@ -18,7 +18,7 @@
 
    Product names never appear in the Field list; they live in Tools and stack. */
 
-import { TOOLS, type LogoKey, type Tool } from "@/lib/tools/registry";
+import { TOOLS, spellingsOf as toolSpellingsOf, type LogoKey, type Tool } from "@/lib/tools/registry";
 
 import { MIGRATION_ROWS, REGISTER_ROWS, type MigrationRow, type RegisterRow, type RegisterShown } from "./data/register.generated";
 
@@ -426,7 +426,7 @@ const STACK_LOGOS: Readonly<Record<string, LogoKey | null>> = {
   "Google Classroom": "googleclassroom", Arduino: "arduino", "Raspberry Pi": null, "ROS 2": "ros", CUDA: "nvidia-color",
 };
 
-const spellingsOf = (tool: Tool): string[] => [tool.name, tool.id, ...tool.aliases].map(squash);
+const spellingsOf = (tool: Tool): string[] => [tool.id, ...toolSpellingsOf(tool)].map(squash);
 
 function stackValues(): TaxonomyValue[] {
   const toolOf = (label: string) => TOOLS.find((tool) => spellingsOf(tool).includes(squash(label)));
@@ -440,7 +440,7 @@ function stackValues(): TaxonomyValue[] {
     const { heading, idGroup } = HEADING_OF_TOOL_GROUP[tool.group] ?? OTHER_TOOLS;
     const id = `${idGroup}.${tool.id}`;
     if (base.some((value) => value.id === id) || extra.some((value) => value.id === id)) continue;
-    const searchTerms = tool.aliases.filter((alias) => alias.toLowerCase() !== tool.name.toLowerCase());
+    const searchTerms = toolSpellingsOf(tool).slice(1).filter((alias) => alias.toLowerCase() !== tool.name.toLowerCase());
     extra.push({ id, label: tool.name, facet: "stack", parent: heading, searchTerms, synonyms: searchTerms, depth: 1, selectable: true, pointsTo: [], logo: tool.logo, shown: "first", assigned: "both" });
   }
   return [...base, ...extra];

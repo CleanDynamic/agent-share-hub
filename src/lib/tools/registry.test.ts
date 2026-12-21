@@ -161,7 +161,8 @@ describe("models run on your own computer (CA-05 P8)", () => {
     for (const id of ["ollama", "lm-studio"]) {
       const tool = toolFor(id);
       expect(tool, id).toMatchObject({ kind: "chat", group: "chat", local: true, status: "current", models: { mode: "any", suggested: [] } });
-      expect(tool?.steps, id).toEqual(["prompt", "session", "agent", "result", "manual"]);
+      // RT-01: steps are worked out from the jobs, in one order; only which steps are there means anything.
+      expect([...(tool?.steps ?? [])].sort(), id).toEqual(["agent", "manual", "prompt", "result", "session"]);
     }
     expect(toolFor("LM Studio")?.id).toBe("lm-studio");
     expect(toolFor("ollama.com")?.id).toBe("ollama");
