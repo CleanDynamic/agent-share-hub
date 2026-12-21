@@ -84,6 +84,8 @@ export interface ModelVersion {
   aliases: string[];
   /** CA-05 P8: the weights are published, so anyone can run it on their own computer, at a smaller size if they choose. */
   openWeights?: true;
+  /** RT-01: the date it was retired, beside `status: "retired"`. */
+  retired?: string;
 }
 
 export const MODEL_VERSIONS: readonly ModelVersion[] = [
@@ -197,7 +199,8 @@ export const MODEL_VERSIONS: readonly ModelVersion[] = [
   { id: "gpt-image-2-5-sunburst", name: "GPT Image 2.5 Sunburst", lab: "OpenAI", modality: "image", status: "current", isNew: false, aliases: ["gpt-image-2.5-sunburst"] },
   { id: "gpt-image-2-5-flare", name: "GPT Image 2.5 Flare", lab: "OpenAI", modality: "image", status: "current", isNew: false, aliases: ["gpt-image-2.5-flare"] },
   { id: "gpt-image-2", name: "GPT Image 2", lab: "OpenAI", modality: "image", status: "legacy", isNew: false, aliases: [] },
-  { id: "sora-2", name: "Sora 2", lab: "OpenAI", modality: "video", status: "retired", isNew: false, aliases: [] },
+  // RT-01: the API closed on 24 September 2026 (https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation).
+  { id: "sora-2", name: "Sora 2", lab: "OpenAI", modality: "video", status: "retired", retired: "2026-09-24", isNew: false, aliases: [] },
   {
     id: "gemini-4-argon",
     name: "Gemini 4 Argon",
@@ -329,6 +332,11 @@ export const MODEL_VERSIONS: readonly ModelVersion[] = [
   { id: "flux-2", name: "Flux 2", lab: "Black Forest Labs", modality: "image", status: "current", isNew: false, aliases: [] },
   { id: "ideogram-4-5", name: "Ideogram 4.5", lab: "Ideogram", modality: "image", status: "current", isNew: false, aliases: [] },
 ];
+
+/** RT-01: whether a model may be suggested. A retired model still labels old builds and matches by name, but is never suggested. */
+export function isSuggestedModel(version: Pick<ModelVersion, "status">): boolean {
+  return version.status !== "retired";
+}
 
 /** A text model that is current or in preview: one a filter or a menu offers. */
 export function isOfferedText(version: ModelVersion): boolean {
