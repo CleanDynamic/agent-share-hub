@@ -12,8 +12,10 @@ vi.mock("./nodes", () => ({
 vi.mock("./nodeTypes", () => ({ getNodeType: vi.fn(async () => ({ key: "x", is_active: true })) }));
 
 import { addToolTile, buildSteps, defaultTitleFor, toolNodeFor } from "./graph";
-import { CUSTOM_NAME_MAX, customEntryOf, hasDetail, labelOf, normalisedName, type CustomEntry } from "./customEntry";
-import { cleanExtras, settingsOf } from "./tileExtras";
+import { CUSTOM_NAME_MAX, customEntryOf, hasDetail, labelOf, modelDraftOf, modelFromDraft, normalisedName, type CustomEntry } from "./customEntry";
+import { checkExtrasOf, cleanExtras, settingsOf } from "./tileExtras";
+import { evalHarnessOf } from "./evalHarness";
+import "./sourceTiles";
 import type { NodeTree } from "./types";
 
 const BUILD = "33333333-0000-4000-8000-000000000003";
@@ -99,5 +101,36 @@ describe("a custom entry round-trips through the payload", () => {
     // Handed in beside its name (the prompt window's line), it is kept while the name is its own, and dropped once another is picked.
     expect(cleanExtras("prompt", { settings: { model: "Desk chart style", modelEntry: model, effort: "high", instructions: "" } }).settings).toEqual({ model, effort: "high", instructions: "" });
     expect(cleanExtras("prompt", { settings: { model: "Fable 5.1", modelEntry: model, effort: "high", instructions: "" } }).settings).toEqual({ model: "Fable 5.1", effort: "high", instructions: "" });
+  });
+});
+
+describe("RT-03: a custom model in the other model fields", () => {
+  const LORA: CustomEntry = { custom: true, kind: "model", name: "Desk chart style", model_kind: "lora", ran_in: "comfyui" };
+
+  it("a form's draft holds a custom model as JSON and gives it back whole; a name stays a name", () => {
+    expect(modelFromDraft(modelDraftOf(LORA))).toEqual(LORA);
+    expect(modelDraftOf("opus-5-5")).toBe("opus-5-5");
+    expect(modelFromDraft("opus-5-5")).toBe("opus-5-5");
+    expect(modelFromDraft("{not json")).toBe("{not json");
+    expect(modelFromDraft("")).toBe("");
+  });
+
+  it("a system prompt keeps a custom model whole, and a name as it was", () => {
+    expect(cleanExtras("system_prompt", { model: LORA }).model).toEqual(LORA);
+    expect(cleanExtras("system_prompt", { model: " opus-5-5 " }).model).toBe("opus-5-5");
+  });
+
+  it("a check's model tested keeps a custom model, read by its name with the entry beside it", () => {
+    const stored = cleanExtras("eval_run", { model_tested: { model: LORA, version: "v3" } }).model_tested;
+    expect(stored).toEqual({ model: LORA, version: "v3" });
+    expect(checkExtrasOf({ model_tested: stored }).modelTested).toEqual({ model: "Desk chart style", version: "v3", entry: LORA });
+    expect(checkExtrasOf({ model_tested: { model: "sonnet-5-5", version: "" } }).modelTested).toEqual({ model: "sonnet-5-5", version: "" });
+  });
+
+  it("a judge model keeps a custom model, read by its name", () => {
+    expect(cleanExtras("eval_run", { judge_model: LORA }).judge_model).toEqual(LORA);
+    const harness = evalHarnessOf({ graders: [{ name: "Tone", kind: "llm_judge", sees: "output", covers: [] }], judge_model: LORA });
+    expect(harness?.judgeModel).toBe("Desk chart style");
+    expect(harness?.judgeEntry).toEqual(LORA);
   });
 });

@@ -2694,7 +2694,8 @@ export interface CheckInput {
   method?: CheckMethod | null;
   reviewer?: CheckReviewer | null;
   scoring?: { how: CheckScoring["how"]; target?: string } | null;
-  modelTested?: { model: string; version: string } | null;
+  /** RT-03: `model` may be a custom entry, kept whole. */
+  modelTested?: { model: string | CustomEntry; version: string } | null;
   /** A URL, or the id and name of one file already stored. */
   evidence?: EvidencePayload | null;
   /** SV-29 P3, P4: the Check's other payload keys (test set, metric, rows, design, failure types, graders, runs per case, gate), each a stored shape; null leaves it out. Cleaned by the extras writer. */
@@ -3303,7 +3304,8 @@ export interface SystemPromptInput {
   name: string;
   text: string;
   scope: SystemPromptScope;
-  model?: string;
+  /** RT-03: a custom model is kept whole. */
+  model?: string | CustomEntry;
   version?: string;
   variables?: readonly PromptVariable[];
   session?: string | null;

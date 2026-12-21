@@ -281,8 +281,11 @@ export interface CheckScoring {
   target: string;
 }
 export interface CheckModelTested {
+  /** The model's name; a custom model (RT-03) is read by its name. */
   model: string;
   version: string;
+  /** RT-03: the model is one the registry doesn't list, stored whole in `model_tested.model`. */
+  entry?: CustomEntry;
 }
 /** Evidence: a URL, or one uploaded file. */
 export interface CheckEvidence {
@@ -299,7 +302,10 @@ export interface CheckEvidence {
 /** What a check says beyond what it tested and how it ran; each key only when given. */
 export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: CheckReviewer; scoring?: CheckScoring; modelTested?: CheckModelTested; evidence?: CheckEvidence } {
   const scoring = isRecord(payload.scoring) && SCORING_HOWS.includes(payload.scoring.how as ScoringHow) ? { how: payload.scoring.how as ScoringHow, target: payload.scoring.how === "metric" ? clean(payload.scoring.target, SCORING_TARGET_MAX) : "" } : null;
-  const tested = isRecord(payload.model_tested) ? { model: clean(payload.model_tested.model, MODEL_TESTED_MAX), version: clean(payload.model_tested.version, MODEL_VERSION_MAX) } : null;
+  const testedEntry = isRecord(payload.model_tested) ? customEntryOf(payload.model_tested.model) : null;
+  const tested: CheckModelTested | null = isRecord(payload.model_tested)
+    ? { model: clean(labelOf(payload.model_tested.model), MODEL_TESTED_MAX), version: clean(payload.model_tested.version, MODEL_VERSION_MAX), ...(testedEntry ? { entry: testedEntry } : null) }
+    : null;
   const evidence: CheckEvidence | null = isRecord(payload.evidence)
     ? {
         url: cleanUrl(payload.evidence.url),
@@ -408,11 +414,13 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     },
     model_tested: (value) => {
       if (!isRecord(value)) return null;
-      const model = clean(value.model);
+      // RT-03: a custom model is kept whole where its name would go.
+      const entry = customEntryOf(value.model);
+      const model = entry ? entry.name : clean(value.model);
       const version = clean(value.version);
       if (model.length > MODEL_TESTED_MAX) throw new ShownError(`Model tested: ${MODEL_TESTED_MAX} characters max`);
       if (version.length > MODEL_VERSION_MAX) throw new ShownError(`Version: ${MODEL_VERSION_MAX} characters max`);
-      return model || version ? { ...(model ? { model } : null), ...(version ? { version } : null) } : null;
+      return model || version ? { ...(model ? { model: entry ? (entry as unknown as Json) : model } : null), ...(version ? { version } : null) } : null;
     },
     evidence: (value) => {
       if (!isRecord(value)) return null;

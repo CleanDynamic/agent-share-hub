@@ -23,7 +23,7 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-import type { CustomEntry } from "@/lib/build/customEntry";
+import { isCustomEntry, labelOf, type CustomEntry } from "@/lib/build/customEntry";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { MenuButton } from "@/components/brand/MenuButton";
@@ -68,8 +68,8 @@ export const MODEL_PICKER_COPY = {
 export interface ModelPickerProps {
   /** The tool the model is picked for: an id, a typed name, or null. */
   tool: string | null;
-  /** The model as saved: a name, a tier, or as typed. */
-  value: string | null;
+  /** The model as saved: a name, a tier, as typed, or (RT-03) a custom entry, shown by its name. */
+  value: string | CustomEntry | null;
   onChange: (value: string | null) => void;
   phone: boolean;
   /** Offer "No model" first. On by default; an agent's model is required. */
@@ -97,8 +97,11 @@ const labelStyle: CSSProperties = { ...text(textStep.meta, 500, t.label), paddin
 
 const quiet: CSSProperties = text(textStep.meta, 400, t.text2);
 
-export function ModelPicker({ tool, value, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false, onEntry }: ModelPickerProps) {
+export function ModelPicker({ tool, value: stored, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false, onEntry }: ModelPickerProps) {
   const menu = modelMenu(anyWithoutTool ? harnessTool(tool) : tool);
+  /* RT-03: a custom entry shows by its name, and "Another model" opens on it. */
+  const value = labelOf(stored);
+  const entryNow = isCustomEntry(stored) ? stored : null;
   const [open, setOpen] = useState(false);
   const [another, setAnother] = useState(false);
   const seen = useRef(openSignal);
@@ -134,7 +137,7 @@ export function ModelPicker({ tool, value, onChange, phone, allowNone = true, na
 
   const openChange = (next: boolean) => setOpen(next);
 
-  const anotherWindow = another ? <AnotherModelDialog max={MODEL_TYPED_MAX} onName={(typed) => onChange(typed)} onEntry={onEntry} onClose={() => setAnother(false)} /> : null;
+  const anotherWindow = another ? <AnotherModelDialog max={MODEL_TYPED_MAX} start={entryNow?.name} startEntry={onEntry ? (entryNow ?? undefined) : undefined} onName={(typed) => onChange(typed)} onEntry={onEntry} onClose={() => setAnother(false)} /> : null;
   const offersAnother = menu.state === "options" && menu.other;
 
   /* Prompt 24: on a phone a 44 tall field with a chevron pushes the models as a searchable list inside the sheet. */

@@ -45,6 +45,7 @@ import type { EditMode } from "./ModalFrame";
 import { EMPTY_EVIDENCE, EVIDENCE_KIND_LABEL, evidenceDraftRefusal, evidenceFromDraft, measurementLine, type EvidenceDraft, type EvidencePayload } from "@/lib/build/evidenceKinds";
 import { EvidenceControl } from "./EvidenceControl";
 import { ModelPicker } from "./ModelPicker";
+import { labelOf, modelFromDraft } from "@/lib/build/customEntry";
 import { Alert, Block, BlockHead, FieldArea, FieldInput, FileButton, FileLine, Hint, Inline, LabelText, NARROW, Row, SegmentedField } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
@@ -263,7 +264,8 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
       ...(method ? { method } : null),
       ...(reviewer ? { reviewer } : null),
       ...(scoring ? { scoring: { how: scoring, ...(scoring === "metric" && target.trim() ? { target: target.trim() } : null) } } : null),
-      ...(model?.trim() || version.trim() ? { modelTested: { model: (model ?? "").trim(), version: version.trim() } } : null),
+      // RT-03: `model` is a draft: a name, or a custom model as its JSON, kept whole.
+      ...(model?.trim() || version.trim() ? { modelTested: { model: modelFromDraft(model), version: version.trim() } } : null),
       ...(edit || evidenceFromDraft(evidence) || evidenceFile ? { evidenceDraft: evidence } : null),
       ...(evidenceFile ? { evidenceFile } : null),
       ...(!evidenceFile && evidenceFromDraft(evidence) ? { evidence: evidenceFromDraft(evidence) } : null),
@@ -435,12 +437,12 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
     {
       id: "model",
       title: CHECK_DIALOG_COPY.questions.model,
-      answer: [model ? modelLabel(model) || model : null, version.trim() || null].filter(Boolean).join(" · ") || null,
+      answer: [labelOf(modelFromDraft(model)) ? modelLabel(labelOf(modelFromDraft(model)) as string) || labelOf(modelFromDraft(model)) : null, version.trim() || null].filter(Boolean).join(" · ") || null,
       render: () => (
         <>
           <Block label={CHECK_DIALOG_COPY.modelTested} noRule>
             <BlockHead label={CHECK_DIALOG_COPY.modelTested} />
-            <ModelPicker tool={null} anyWithoutTool value={model} onChange={setModel} phone={phone} field />
+            <ModelPicker tool={null} anyWithoutTool value={modelFromDraft(model) || null} onChange={setModel} onEntry={(entry) => setModel(JSON.stringify(entry))} phone={phone} field />
           </Block>
           <Row id={`${uid}-version`} label={CHECK_DIALOG_COPY.version} phone={phone}>
             <FieldInput id={`${uid}-version`} phone={phone} maxLength={MODEL_VERSION_MAX} value={version} placeholder={CHECK_DIALOG_COPY.versionPlaceholder} onChange={(event) => setVersion(event.target.value)} />

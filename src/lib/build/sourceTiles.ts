@@ -9,6 +9,7 @@
 
 import type { Json } from "@/integrations/supabase/types";
 
+import { customEntryOf } from "./customEntry";
 import { clean, cleanList, cleanUrl, cleanVariablesValue, finite, linesOf, registerCleaners } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
@@ -523,7 +524,8 @@ registerCleaners("system_prompt", {
     if (said.length > SYSTEM_PROMPT_TEXT_MAX) throw new Error(`System prompt: ${SYSTEM_PROMPT_TEXT_MAX.toLocaleString("en-GB")} characters max`);
     return said;
   },
-  model: lineValue("The model", SYSTEM_PROMPT_MODEL_MAX),
+  // RT-03: a custom model is kept whole where its name would go.
+  model: (value) => (customEntryOf(value) as unknown as Json | null) ?? lineValue("The model", SYSTEM_PROMPT_MODEL_MAX)(value),
   version: lineValue("The version", SYSTEM_PROMPT_VERSION_MAX),
   scope: (value) => {
     const scope = typeof value === "string" ? scopeOf(value) : isRecord(value) ? (value as unknown as SystemPromptScope) : { kind: "all" as const };

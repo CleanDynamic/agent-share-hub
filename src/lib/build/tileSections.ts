@@ -11,7 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
-import { customEntryOf } from "./customEntry";
+import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
@@ -467,7 +467,7 @@ const SYSTEM_PROMPT: readonly SectionDef[] = [
     const scope = scopeOf(tile.payload.scope);
     return one("Applies to", scope.kind === "all" ? "All prompts" : scope.kind === "session" ? "This session" : `Selected prompts · ${scope.ids.length}`);
   }, true),
-  S("model", "Model", "", (tile) => one("Model", str(payloadOf(tile).model) ? modelLabel(str(payloadOf(tile).model)) : null)),
+  S("model", "Model", "", (tile) => one("Model", labelOf(payloadOf(tile).model) ? modelLabel(labelOf(payloadOf(tile).model) as string) : null)),
   S("version", "Version", "Version or date", (tile) => (tile.kind === "system_prompt" ? one("Version", systemPromptOf(tile.payload).version) : null)),
   S("variables", "Variables", "The {names} written in the text, each with a line about it", (tile) => {
     if (tile.kind !== "system_prompt") return null;

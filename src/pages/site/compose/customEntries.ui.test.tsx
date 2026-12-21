@@ -141,6 +141,34 @@ describe("ModelPicker: another model (Part 4)", () => {
   });
 });
 
+describe("ModelPicker: a custom model it already holds", () => {
+  const LORA = { custom: true as const, kind: "model" as const, name: "Desk chart style", model_kind: "lora" as const, link: "huggingface.co/me/desk-chart" };
+
+  it("shows it by its name, and Another model opens on it", () => {
+    const onEntry = vi.fn();
+    render(<ModelPicker tool={null} anyWithoutTool value={LORA} onChange={vi.fn()} onEntry={onEntry} phone={false} />);
+    const button = screen.getByRole("button", { name: "model Desk chart style" });
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Desk chart style");
+    expect(screen.getByRole("radio", { name: "LoRA" }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByLabelText("Link") as HTMLInputElement).value).toBe("huggingface.co/me/desk-chart");
+    fireEvent.click(screen.getByTestId("progression-primary"));
+    expect(onEntry).toHaveBeenCalledWith(LORA);
+  });
+
+  it("Built on, inside the window, asks for a name only, so the window never opens a copy of itself", () => {
+    render(<ModelPicker tool={null} anyWithoutTool value={null} onChange={vi.fn()} onEntry={vi.fn()} phone={false} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Built on" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    const windows = screen.getAllByTestId("another-model");
+    expect(windows).toHaveLength(2);
+    expect(within(windows[1]).getAllByTestId("field-row").map((row) => row.firstChild?.textContent)).toEqual(["Name"]);
+  });
+});
+
 describe("a custom tool in the details panel (Part 5)", () => {
   it("shows its link and who made it", () => {
     const payload = { service: { custom: true, kind: "server", name: "Blender MCP", link: "github.com/ahujasid/blender-mcp", made_by: "other" }, connection: "mcp", runs_at: "local" };

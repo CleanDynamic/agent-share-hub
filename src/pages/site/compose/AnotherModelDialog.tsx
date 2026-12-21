@@ -12,7 +12,7 @@ import { useId, useRef, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { saveCustomEntry } from "@/lib/build/customEntries";
-import { CUSTOM_LINK_MAX, CUSTOM_MODEL_KINDS, CUSTOM_NAME_MAX, hasDetail, type CustomEntry, type CustomModelKind } from "@/lib/build/customEntry";
+import { CUSTOM_LINK_MAX, CUSTOM_MODEL_KINDS, CUSTOM_NAME_MAX, hasDetail, labelOf, type CustomEntry, type CustomModelKind } from "@/lib/build/customEntry";
 
 import { LAYER } from "./layers";
 import { FieldInput, Row, SegmentedField } from "./modalRecipes";
@@ -42,6 +42,8 @@ const KIND_ITEMS = CUSTOM_MODEL_KINDS.map((value) => ({ value, label: ANOTHER_MO
 export interface AnotherModelDialogProps {
   /** The name the maker typed in the picker's search, if any. */
   start?: string;
+  /** The entry already saved, when the field holds one: the window opens on it. */
+  startEntry?: CustomEntry;
   /** The longest name the caller keeps. */
   max: number;
   /** A name alone: saved as typed. */
@@ -59,15 +61,15 @@ interface Held {
   link: string;
 }
 
-export function AnotherModelDialog({ start = "", max, onName, onEntry, onClose }: AnotherModelDialogProps) {
+export function AnotherModelDialog({ start = "", startEntry, max, onName, onEntry, onClose }: AnotherModelDialogProps) {
   const phone = useIsPhone();
   const uid = useId();
   const full = Boolean(onEntry);
   const [name, setName] = useState(start.slice(0, full ? CUSTOM_NAME_MAX : max));
-  const [kind, setKind] = useState<CustomModelKind | null>(null);
-  const [builtOn, setBuiltOn] = useState<string | null>(null);
-  const [ranIn, setRanIn] = useState<string | null>(null);
-  const [link, setLink] = useState("");
+  const [kind, setKind] = useState<CustomModelKind | null>(startEntry?.model_kind ?? null);
+  const [builtOn, setBuiltOn] = useState<string | null>(labelOf(startEntry?.built_on));
+  const [ranIn, setRanIn] = useState<string | null>(labelOf(startEntry?.ran_in));
+  const [link, setLink] = useState(startEntry?.link ?? "");
   const opened = useRef(JSON.stringify({ name, kind, builtOn, ranIn, link }));
 
   const entry = (): CustomEntry => ({

@@ -103,3 +103,27 @@ export function hasDetail(entry: CustomEntry): boolean {
 export function normalisedName(name: string): string {
   return name.toLowerCase().replace(/[\s._-]+/g, "");
 }
+
+/**
+ * RT-03: a model field as a form holds it, one string: a custom entry as its JSON, a name as itself. The details panel's rows
+ * keep every value as a string, so an entry rides in one the way evidence does.
+ */
+export function modelDraftOf(stored: unknown): string {
+  const entry = customEntryOf(stored);
+  if (entry) return JSON.stringify(entry);
+  return typeof stored === "string" ? stored.trim() : "";
+}
+
+/** The other way: a draft back to what is stored, an entry when it is one, else the name as typed. */
+export function modelFromDraft(draft: string | null | undefined): string | CustomEntry {
+  const said = (draft ?? "").trim();
+  if (said.startsWith("{")) {
+    try {
+      const entry = customEntryOf(JSON.parse(said));
+      if (entry) return entry;
+    } catch {
+      /* Not JSON: a name that starts with a brace. */
+    }
+  }
+  return said;
+}

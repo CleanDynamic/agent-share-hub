@@ -2,6 +2,7 @@
    chips, the twelve-tile grid, a titled box with Expand, the footer that takes a tap while a field is missing) and the Clear
    action sheet. DEV ONLY. */
 
+import type { CustomEntry } from "@/lib/build/customEntry";
 import { useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -44,7 +45,7 @@ export function KitPhoneSheets() {
   const [form, setForm] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [tool, setTool] = useState<string | null>(null);
-  const [model, setModel] = useState<string | null>(null);
+  const [model, setModel] = useState<string | CustomEntry | null>(null);
   const fixture = sandboxMapProps("bakery");
   const prompts = fixture.steps.filter((step) => step.kind === "prompt");
   const [promptId, setPromptId] = useState<string | null>(null);
@@ -107,7 +108,7 @@ export function KitPhoneSheets() {
             <ToolPicker label="Harness" value={tool} onChange={setTool} inBuild={[]} phone={phone} jobs={PICKER_JOBS.session} field />
           </Row>
           <Row id="kit-model" label="Model" group phone={phone}>
-            <ModelPicker tool={tool} value={model} onChange={setModel} phone={phone} field anyWithoutTool />
+            <ModelPicker tool={tool} value={model} onChange={setModel} onEntry={setModel} phone={phone} field anyWithoutTool />
           </Row>
           <Row id="kit-perm" label="Permissions" group phone={phone}>
             <SegmentedField label="Permissions" phone={phone} items={PERMISSIONS} value={permission} onChange={setPermission} />

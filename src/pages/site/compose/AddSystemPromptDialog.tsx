@@ -22,6 +22,7 @@ import { VARIABLE_DESCRIPTION_MAX, variablesFor } from "@/lib/build/tileExtras";
 
 import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from "./ModalFrame";
 import { ModelPicker } from "./ModelPicker";
+import { labelOf, modelFromDraft } from "@/lib/build/customEntry";
 import { Block, BlockHead, FieldArea, FieldInput, Hint, MainInput, MODAL_WIDTH, NARROW, OptionGrid, Row, SegmentedField } from "./modalRecipes";
 import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
@@ -103,7 +104,8 @@ function Form({ onAdd, onCancel, phone, prompts, session, current, edit }: Pick<
       name: name.trim(),
       text: body.trim(),
       scope,
-      ...(model?.trim() ? { model: model.trim() } : null),
+      // RT-03: `model` is a draft: a name, or a custom model as its JSON, kept whole.
+      ...(model?.trim() ? { model: modelFromDraft(model) } : null),
       ...(version.trim() ? { version: version.trim() } : null),
       ...(variables.some((variable) => variable.description) ? { variables } : null),
     });
@@ -149,8 +151,8 @@ function Form({ onAdd, onCancel, phone, prompts, session, current, edit }: Pick<
             />
           ) : null}
         </OptionalField>
-        <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.model} summary={summaryOf(model)} phone={phone}>
-          <ModelPicker tool={null} anyWithoutTool value={model} onChange={setModel} phone={phone} field />
+        <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.model} summary={summaryOf(labelOf(modelFromDraft(model)))} phone={phone}>
+          <ModelPicker tool={null} anyWithoutTool value={modelFromDraft(model) || null} onChange={setModel} onEntry={(entry) => setModel(JSON.stringify(entry))} phone={phone} field />
         </OptionalField>
         <OptionalField name={SYSTEM_PROMPT_DIALOG_COPY.version} description={SYSTEM_PROMPT_DIALOG_COPY.versionLine} summary={summaryOf(version)} phone={phone}>
           <FieldInput phone={phone} mono width={NARROW.version} aria-label={SYSTEM_PROMPT_DIALOG_COPY.version} maxLength={SYSTEM_PROMPT_VERSION_MAX} value={version} placeholder={SYSTEM_PROMPT_DIALOG_COPY.versionPlaceholder} onChange={(event) => setVersion(event.target.value)} />
