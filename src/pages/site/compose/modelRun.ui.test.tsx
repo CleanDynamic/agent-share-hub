@@ -113,7 +113,8 @@ describe("the model line elsewhere", () => {
         <BuildList phone={false} steps={buildSteps(tree())} dividers={new Map()} names={{}} suggestions={[]} intoResult={new Set()} results={[]} selectedId={null} onSelect={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onRemove={vi.fn()} onAccept={vi.fn()} onDismiss={vi.fn()} onAddPrompt={vi.fn(async () => true)} onAddAgentPrompt={vi.fn(async () => true)} onAddAgentTo={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("container-eyebrow").textContent).toContain("Muse Spark Open · 4-bit · on my own computer");
+    // TR-01: the eyebrow holds the kind and two facts; where it runs is in the agent's window.
+    expect(screen.getByTestId("container-eyebrow").textContent).toBe("Agent · Muse Spark Open · 4-bit");
   });
 
   it("is in What you need", () => {

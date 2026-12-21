@@ -571,7 +571,7 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
 }
 
 /** SW-06 P4: the sections that come after the session's setup line, as the progression asks them after setup. */
-const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost"]);
+const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost", "length"]);
 
 function SessionSection({ section }: { section: SessionReaderSection }) {
   return (
@@ -595,7 +595,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
   const setup = props.setupCounts?.[key];
   /* LC-06 (R1): the title and place line say the harness and the date, and the footer counts the comments, so the facts say the model alone. */
   const facts = [group.model].filter((fact): fact is string => Boolean(fact));
-  const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal });
+  const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal, run: group.run });
   return (
     <>
       <Facts facts={facts} />

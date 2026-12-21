@@ -62,7 +62,7 @@ import { CostStrip, TileCostLines } from "@/components/build/CostLines";
 import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
 import { DATASET_USE_LABEL } from "@/lib/build/sourceTiles";
-import { MANUAL_LEAN_LINES, DatasetTileBody, FileTileBody, ManualTileBody, OpenOnGitHub, ReplyBlock, RepoTileBody, ResultTileBody, SystemPromptTileBody, TILE_COPY, TileFooter, DecisionTileBody, RetrievalTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
+import { DatasetTileBody, FileTileBody, ManualTileBody, OpenOnGitHub, ReplyBlock, RepoTileBody, ResultTileBody, SystemPromptTileBody, TILE_COPY, TileFooter, DecisionTileBody, RetrievalTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { SUMMARY_COPY } from "@/lib/build/summaryTurn";
 import { childBadge } from "@/lib/build/mapStart";
@@ -90,7 +90,8 @@ import { refTo } from "@/lib/build/thread";
 import { Glyph } from "@/components/brand/Glyph";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
-import { footerFactsOf, resultTypeLine, typeLineOf } from "@/lib/build/tileLines";
+import { footerFactsOf, resultTypeLine } from "@/lib/build/tileLines";
+import { CARD_LAYOUT_COPY, cardLayoutOf, fullBodyOf, promptCardOf } from "@/lib/build/cardLayout";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
 import { usedFooter } from "@/lib/build/useThis";
@@ -126,7 +127,6 @@ import {
 import { TextButton } from "./composeControls";
 import { CODE_COPY, lineCount, looksLikeCode } from "./codeModel";
 import { getMediaById, signedMediaUrl } from "@/lib/build/media";
-import { ManualThumb } from "./ManualThumb";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
 import { DotLine, Quiet, ToolMark } from "./refinedPieces";
@@ -1740,6 +1740,12 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const titleStyle = useTitleStyle();
   /* BP-04 (BP README Decision 4): on the build page a step can be shown in full in place: every line, with its line breaks. */
   const full = useTileFull();
+  /* TR-01: a prompt's title and body from the one card layout. A Summary, and a prompt with marked changes (its marks sit on its
+     words as written), keep the text as it was drawn. */
+  const plain = !step.summary && !step.changes?.length;
+  const layout = plain ? promptCardOf(step, { all: full }) : null;
+  const layoutTitle = layout && !(step.trigger && step.title === null) ? layout.title : null;
+  const layoutBody = layout ? (full ? fullBodyOf(step.text, layout.titleIsFirstLine) : layout.body) : null;
 
   return (
     <div
@@ -1789,21 +1795,26 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
         typeLine={
           alsoIn ? (
             <>
-              {typeLineOf(step)}
+              {cardLayoutOf(step).eyebrow}
               {/* SV-07 P7: a tile of the same chat imported again, under its kind line. */}
               <span data-testid="also-in" style={{ display: "block" }}>
                 {REPEAT_COPY.alsoIn(alsoIn)}
               </span>
             </>
           ) : (
-            typeLineOf(step)
+            cardLayoutOf(step).eyebrow
           )
         }
         typeTestId="prompt-eyebrow"
         title={
           renaming ? (
             <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
-          ) : (showText && (untitled || (isDefault && props.reader && !step.trigger))) || sessionSaid ? null : (
+          ) : sessionSaid ? null : layoutTitle ? (
+            /* TR-01: the card layout's title: the maker's own, else the prompt's first line. The body never says it again. */
+            <h3 data-default-title={isDefault ? "true" : undefined} title={layoutTitle} style={wholeIf(full, titleStyle)}>
+              <FindHit text={layoutTitle} />
+            </h3>
+          ) : (showText && (untitled || (isDefault && props.reader && !step.trigger))) ? null : (
             /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
@@ -1883,7 +1894,27 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           {[step.origin ? originLine(step.origin) : null, step.asksFor ? ASKS_FOR_LABEL[step.asksFor] : null].filter(Boolean).join(" · ")}
         </p>
       ) : null}
-      {showText ? (
+      {showText && layoutBody !== null ? (
+        layoutBody.length > 0 ? (
+          /* TR-01: the body is the lines after the title, two at most (every one when shown in full); a one-line prompt has no box. */
+          <KeyText phone={phone} flush={props.reader} testId="key-text">
+            <p
+              ref={textRef}
+              data-full={full ? "true" : undefined}
+              data-testid="prompt-body"
+              style={
+                full
+                  ? { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, ...WHOLE }
+                  : phone
+                  ? { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
+                  : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 }
+              }
+            >
+              <OutputProse text={phone && !full ? layoutBody[0] : layoutBody.join("\n")} outputs={mentionedIn(step, props)} />
+            </p>
+          </KeyText>
+        ) : null
+      ) : showText ? (
       /* CONNECTIVITY 4b: the key text sits on the notepad layer. */
       <KeyText phone={phone} flush={props.reader} testId="key-text">
       <p
@@ -2142,7 +2173,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={typeLineOf(step)}
+        typeLine={cardLayoutOf(step).eyebrow}
         typeTestId="container-eyebrow"
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}
@@ -2299,13 +2330,13 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={typeLine ?? typeLineOf(step)}
+        typeLine={typeLine ?? cardLayoutOf(step).eyebrow}
         typeTestId={`${step.kind}-eyebrow`}
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}
       />
       {/* LC-04: the body does not say a kind word the kind line above already says ("MCP server" under "Tool · MCP server"). */}
-      {showText ? <SaidAboveProvider said={{ kindLine: typeof typeLine === "string" ? typeLine : typeLineOf(step) }}>{body(INDENT)}</SaidAboveProvider> : null}
+      {showText ? <SaidAboveProvider said={{ kindLine: typeof typeLine === "string" ? typeLine : cardLayoutOf(step).eyebrow }}>{body(INDENT)}</SaidAboveProvider> : null}
       {after}
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />
       <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
@@ -2320,18 +2351,16 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
 function openLink(step: Step, noun: string, props: BuildListProps): ReactNode {
   /* Prompt 23: no Open link on a phone; the whole tile is the button that opens its sheet. */
   if (!props.onEditTile || props.phone) return null;
+  /* TR-01: the link is named for the kind by the one card layout. */
   return (
     <FooterLink phone={props.phone} onClick={() => props.onEditTile?.(step.id)}>
-      {LIST_COPY.open(noun)}
+      {cardLayoutOf(step).open ?? CARD_LAYOUT_COPY.open(noun)}
     </FooterLink>
   );
 }
 
 function ManualCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  const [all, setAll] = useState(false);
-  const full = useTileFull();
-  /* BP-04: a step shown in full already has every one of its steps. */
-  const steps = full ? 0 : (step.lines?.length ?? 0);
+  /* TR-01: the footer has one job: its facts ("4 steps · 1 screenshot"), then "Open manual step". Every step and the screenshot are in the window. */
   return (
     <PlainCard
       step={step}
@@ -2339,19 +2368,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean all={all} /></KeyText>}
-      link={
-        steps > MANUAL_LEAN_LINES || step.mediaId ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            {steps > MANUAL_LEAN_LINES ? (
-              <FooterLink phone={props.phone} expanded={all} onClick={() => setAll((open) => !open)}>
-                {all ? "Show fewer steps" : "Show all steps"}
-              </FooterLink>
-            ) : null}
-            {step.mediaId ? <ManualThumb mediaId={step.mediaId} /> : null}
-          </span>
-        ) : null
-      }
+      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean /></KeyText>}
     />
   );
 }
@@ -2407,7 +2424,7 @@ function FileCard({ step, index, last, props }: { step: Step; index: number; las
   const own = facts && facts.kind !== "picture" && facts.mediaId ? facts.mediaId : null;
   const link = own ? (
     <FooterLink phone={props.phone} onClick={() => openFileInTab(own)}>
-      {LIST_COPY.open("File")}
+      {cardLayoutOf(step).open}
     </FooterLink>
   ) : undefined;
   return <PlainCard step={step} index={index} last={last} props={props} noun="File" link={link} body={(indent) => <FileTileBody step={step} lean indent={indent} onPreview={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} />} />;
@@ -2451,7 +2468,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={typeLineOf(step)}
+        typeLine={cardLayoutOf(step).eyebrow}
         typeTestId="code-eyebrow"
         title={<TileTitle step={step} rename={rename} noun="Code" phone={phone} />}
         menu={<TileMenu step={step} noun="Code" index={index} last={last} props={props} rename={rename} />}
@@ -2517,7 +2534,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={typeLineOf(step)}
+        typeLine={cardLayoutOf(step).eyebrow}
         typeTestId="check-eyebrow"
         title={<TileTitle step={step} rename={rename} noun="Check" phone={phone} />}
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
@@ -3250,6 +3267,7 @@ export function BuildList(raw: BuildListProps) {
                 numberDigits={numberDigits}
                 phone={props.phone}
                 tiles={run.steps.length}
+                outputs={run.steps.reduce((sum, step) => sum + (props.outputs?.[step.id]?.length ?? 0), 0)}
                 collapsed={closed}
                 controls={tilesId}
                 onToggle={() => props.onToggleCollapsed?.(run.head.key, !closed)}
