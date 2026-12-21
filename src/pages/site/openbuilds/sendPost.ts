@@ -91,6 +91,14 @@ export function helpDraftFor({ buildId, piece, problem, spaceId = readLastSpace(
   };
 }
 
+/**
+ * CN-03 H11: Discuss in a space. A post of the kind Discuss with the piece attached, in the space last posted in, or none. Its question
+ * ("What would you like to discuss?") is not optional, so the window does not post without it.
+ */
+export function discussDraftFor({ buildId, piece, spaceId = readLastSpace() }: { buildId: string; piece: HelpPiece; spaceId?: string | null }): NewPostDraft {
+  return { ...helpDraftFor({ buildId, piece, spaceId }), kind: "discuss", answers: {} };
+}
+
 /** The post's title and the words under it, from the kind's answers; a draft with no kind (one that never went through `startDraft`) is its one box. */
 export function wordsOf(draft: NewPostDraft): { title: string; body: string } {
   if (!draft.kind) return { title: draft.title?.trim() ?? "", body: draft.body.trim() };

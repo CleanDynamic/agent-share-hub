@@ -8,6 +8,7 @@
 import { buildPath, pieceAddress as addressOf } from "@/lib/build/addresses";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
+import type { PieceItem } from "@/components/build/pieceMenuModel";
 import type { PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
 import type { WorkSize } from "@/lib/openbuilds/types";
 
@@ -50,6 +51,8 @@ export interface PieceActions {
   edit?: Act;
   /** CM-04: the builder's "Ask for help with this piece": Start a post with the piece attached. */
   askHelp?: Act;
+  /** CN-03 H11: "Discuss in a space": Start a post of the kind Discuss with the piece attached. */
+  discuss?: Act;
   /** `answers`: the comment whose quote or suggestion this is, so the rebuild can reply to it (CS-09b). */
   rebuild?: (size: WorkSize, piece: PieceRef, answers?: string) => void;
   /** Null: the page can save, but this reader cannot (signed out): Save asks to sign in. Absent: no Save. */
@@ -58,13 +61,15 @@ export interface PieceActions {
   draft?: (size: WorkSize, piece: PieceRef) => PieceToCopy | null;
   /** Signed out: Save goes to sign in. */
   signIn?: () => void;
-  /** CN-02 H29: the page offers Watch, with its levels, to this (signed-in) reader. The menu reads and writes the watch itself. */
+  /** CN-02 H29: the page offers Watch, with its levels, to this (signed-in) reader. The menu reads and writes the watch itself. CN-03: on a step too. */
   watch?: boolean;
   /** CN-02 H24: the build's dated edits. Absent (EDIT_LOG_ENABLED off): no Edits. */
   edits?: Act;
   /** CM-10: "Report this work", on a piece attached to a post; and a moderator's "Hide this work". Absent: not offered. */
   report?: Act;
   hide?: Act;
+  /** CN-03 H26: only these items, whatever else is given (a rebuild's step under the step it changed: Add to a draft, Rebuild from here). */
+  only?: readonly PieceItem[];
 }
 
 const Context = createContext<PieceActions | null>(null);

@@ -73,7 +73,8 @@ describe("the piece menu's items", () => {
 
   it("lists the spec's items in the spec's order on a step and on a session", () => {
     const all = ["Copy", "Copy link", "Comment on this step", "Suggest an edit", "Add to a draft", "Save", "Rebuild from here"];
-    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "addToDraft", "save", "rebuild"]);
+    /* CN-03: Discuss in a space and Watch on a step, each only where the page gives its action. */
+    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "discuss", "addToDraft", "save", "watch", "rebuild"]);
     expect(open("step")).toEqual(all);
     cleanup();
     expect(open("session")).toEqual(all.map((label) => label.replace("step", "session")));
@@ -88,7 +89,7 @@ describe("the piece menu's items", () => {
   });
 
   it("shows the builder Edit in place of Suggest an edit, in the same place", () => {
-    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "comment", "edit", "askHelp", "addToDraft", "save", "rebuild"]);
+    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "comment", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "rebuild"]);
     expect(open("step", { builder: true })).toEqual(["Copy", "Copy link", "Comment on this step", "Edit", "Add to a draft", "Save", "Rebuild from here"]);
     cleanup();
     expect(open("build", { builder: true })).toEqual(["Copy", "Copy link", "Comment", "Edit", "Add to a draft", "Save", "Rebuild from here"]);

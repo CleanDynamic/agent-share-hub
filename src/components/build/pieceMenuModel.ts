@@ -5,13 +5,14 @@
 
 import type { WorkSize } from "@/lib/openbuilds/types";
 
-export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "askHelp" | "addToDraft" | "save" | "watch" | "edits" | "rebuild";
+export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "discuss" | "askHelp" | "addToDraft" | "save" | "watch" | "edits" | "rebuild";
 
 /**
- * The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. CM-04: "Ask for help with this piece" follows
- * Edit, for the builder only, on a step, a session or a part.
+ * The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. CN-03 H11: "Discuss in a space" follows it. CM-04:
+ * "Ask for help with this piece" follows, for the builder only, on a step, a session or a part. CN-03 H29: Watch comes before Rebuild
+ * from here (and before the build's Edits).
  */
-const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "save", "watch", "edits", "rebuild"];
+const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "edits", "rebuild"];
 /** Items only the piece's builder sees. */
 const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHelp"]);
 
@@ -19,10 +20,12 @@ const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHel
  * What applies to each size. A build has no stored place for a suggestion (a suggestion edits one piece), so it has Edit for its
  * builder and no Suggest an edit. A part (a group of sessions) has no saved form and no draft form of its own: Add to a draft
  * copies its sessions, Save is left out.
+ *
+ * CN-03 H11, H29: Discuss in a space and Watch on a step. A session and a part have neither yet: the prompt asks for them on the step menu.
  */
 const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
-  step: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits")),
-  session: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits")),
+  step: new Set(ORDER.filter((item) => item !== "edits")),
+  session: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits" && item !== "discuss")),
   part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "rebuild"]),
   /* CN-02 H29: Watch, with its four levels, on the build's menu; H24: Edits, behind EDIT_LOG_ENABLED. Each only where the page gives its action. */
   build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "watch", "edits", "rebuild"]),
@@ -36,7 +39,7 @@ export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean, setup =
  * SW-05 Part 5: a session's setup item is a fact about the session, not a step: Copy, Copy link, Comment on this, Suggest an edit (Edit
  * for its builder) and Save. Add to a draft and Rebuild from here are left out, never greyed (CS-05).
  */
-export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild", "askHelp"]);
+export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild", "askHelp", "discuss", "watch"]);
 
 /**
  * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this
@@ -60,13 +63,15 @@ export const PIECE_MENU_COPY = {
   reply: (size: WorkSize) => `Reply on this ${size}`,
   suggest: "Suggest an edit",
   edit: "Edit",
+  /** CN-03 H11: a post of the kind Discuss, with the piece attached. */
+  discuss: "Discuss in a space",
   /** CM-04: the builder's request for help, and the line under it. */
   askHelp: "Ask for help with this piece",
   askHelpHint: (size: WorkSize) => `Opens a post with this ${size} attached.`,
   addToDraft: "Add to a draft",
   save: "Save",
   unsave: "Unsave",
-  /** CN-02 H29: the build's watch and its levels (README, H29 levels), loudest first. */
+  /** CN-02 H29: the build's watch and its levels (README, H29 levels), loudest first. CN-03: a step's too. */
   watch: "Watch",
   watchLevels: { everything: "Everything", suggestions: "Suggestions only", mentions: "Only when mentioned", muted: "Mute" },
   /** CN-02 H24: the build's dated edits (off until Decision 6 is answered). */
