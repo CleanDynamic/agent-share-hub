@@ -73,6 +73,10 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Tool | Something a model called: a search, a file write, an MCP server |
 | Output | What a step produced: text, an image, a file, a link |
 | Result | What the whole build made. A build can make more than one; the builder marks one as main |
+| Route | The chain a step went through: harness, then tools with how each was connected, then the model |
+| Through | A tool on the route, in the details panel ("Through: GitHub · MCP · Remote") |
+| Subagent | An agent a step started, with its own model and conversation, drawn as a part of the step |
+| Another model, another MCP server | The entries a maker adds when the registry doesn't list it |
 
 ### Step windows (WD series)
 
