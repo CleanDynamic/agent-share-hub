@@ -14,6 +14,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { saveCustomEntry } from "@/lib/build/customEntries";
 import { CUSTOM_LINK_MAX, CUSTOM_MODEL_KINDS, CUSTOM_NAME_MAX, hasDetail, type CustomEntry, type CustomModelKind } from "@/lib/build/customEntry";
 
+import { LAYER } from "./layers";
 import { FieldInput, Row, SegmentedField } from "./modalRecipes";
 import { ModelPicker } from "./ModelPicker";
 import { ProgressionWindow } from "./ProgressionWindow";
@@ -142,6 +143,7 @@ export function AnotherModelDialog({ start = "", max, onName, onEntry, onClose }
       onSave={save}
       onClose={onClose}
       testId="another-model-dialog"
+      layer={LAYER.confirm}
     />
   );
 }

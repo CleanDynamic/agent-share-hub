@@ -82,8 +82,10 @@ export interface PromptSettings {
 /** The settings as saved; null when none of the three was given (an effort of "default" is "not given"). */
 export function settingsOf(raw: unknown): PromptSettings | null {
   if (!isRecord(raw)) return null;
-  const entry = customEntryOf(raw.model);
   const model = clean(labelOf(raw.model), SETTINGS_MODEL_MAX);
+  // RT-03: the entry stored where the name goes; or handed in beside its name (`modelEntry`), kept only while the name is its own.
+  const beside = customEntryOf(raw.modelEntry);
+  const entry = customEntryOf(raw.model) ?? (beside && beside.name === model ? beside : null);
   const instructions = clean(raw.instructions, SETTINGS_INSTRUCTIONS_MAX);
   const effort = EFFORTS.includes(raw.effort as Effort) ? (raw.effort as Effort) : "default";
   return model || instructions || effort !== "default" ? { model, effort, instructions, ...(entry ? { modelEntry: entry } : null) } : null;

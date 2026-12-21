@@ -96,5 +96,8 @@ describe("a custom entry round-trips through the payload", () => {
     expect(cleaned.settings).toEqual({ model, effort: "default", instructions: "" });
     expect(settingsOf(cleaned.settings)).toEqual({ model: "Desk chart style", effort: "default", instructions: "", modelEntry: model });
     expect(settingsOf({ model: "Fable 5.1" })).toEqual({ model: "Fable 5.1", effort: "default", instructions: "" });
+    // Handed in beside its name (the prompt window's line), it is kept while the name is its own, and dropped once another is picked.
+    expect(cleanExtras("prompt", { settings: { model: "Desk chart style", modelEntry: model, effort: "high", instructions: "" } }).settings).toEqual({ model, effort: "high", instructions: "" });
+    expect(cleanExtras("prompt", { settings: { model: "Fable 5.1", modelEntry: model, effort: "high", instructions: "" } }).settings).toEqual({ model: "Fable 5.1", effort: "high", instructions: "" });
   });
 });

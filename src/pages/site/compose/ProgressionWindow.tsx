@@ -150,12 +150,14 @@ export interface ProgressionWindowProps<A, S> {
   describe?: DescribeIt;
   /** WD-10: what the questions hidden in the review are kept under for the visit: the tile's id. Absent: for this window only. */
   scopeKey?: string | null;
+  /** RT-03: the window's layer: a window opened from inside another (Another model) sits over any window (`LAYER.confirm`). */
+  layer?: number;
 }
 
 /** A control that takes Enter itself, or a text box of several lines: Enter there is not Next. */
 const OWN_ENTER = 'textarea, button, a[href], select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"]';
 
-export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe, scopeKey }: ProgressionWindowProps<A, S>) {
+export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe, scopeKey, layer = LAYER.window }: ProgressionWindowProps<A, S>) {
   const phone = useIsPhone();
   const keyboard = useKeyboardInset();
   /** SW-09: Describe it is offered once, on a step being added, with the flag on. */
@@ -561,7 +563,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   return (
     <Dialog.Root open onOpenChange={(open) => !open && requestClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay data-motion="scrim" style={scrimAt(LAYER.window)} />
+        <Dialog.Overlay data-motion="scrim" style={scrimAt(layer)} />
         <Dialog.Content
           data-testid={testId}
           aria-describedby={undefined}
@@ -580,7 +582,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
             requestClose();
           }}
           data-motion={phone ? "sheet" : undefined}
-          style={phone ? stepSheetStyle(keyboard, LAYER.window) : windowPlacement(MODAL_WIDTH.standard, LAYER.window)}
+          style={phone ? stepSheetStyle(keyboard, layer) : windowPlacement(MODAL_WIDTH.standard, layer)}
         >
           {content}
         </Dialog.Content>
