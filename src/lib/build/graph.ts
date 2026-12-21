@@ -100,6 +100,8 @@ import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
+import { modelsAcross } from "./modelChanges";
+import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -208,8 +210,14 @@ export interface Step {
   harness?: string | null;
   /** SV-27: the agent is built in the maker's own code (no harness), as the maker said (`payload.built_in_code`). */
   builtInCode?: boolean;
-  /** CA-02 P5, an agent only: its models with their roles, when it has more than one. */
+  /**
+   * CA-02 P5: an agent's models with their roles, when it has more than one. RT-06: a prompt's too, and each subagent's model with
+   * the role `subagent`. The first is `main`, except on a step that names no model of its own: that one is its session's
+   * (`modelsOnStep` puts it first).
+   */
   models?: AgentModel[];
+  /** RT-06: this step is a subagent, an agent node inside the step that started it: what it returned and its own messages. */
+  subagent?: SubagentFacts;
   /** CA-02 P5, an agent only: the integration nodes it was allowed to call. */
   toolRefs?: string[];
   /** CA-03 P6, an agent only: what it remembers between runs (`payload.memory`), when it says. */
@@ -448,6 +456,10 @@ export interface SessionGroup {
   number: number;
   tool: string | null;
   model: string | null;
+  /** RT-06: every model the session ran on, as labels, in order, when it changed part way (`model_changes`). `model` is the first. */
+  models?: string[];
+  /** RT-06: the models its subagents ran on, as labels, and how many subagents ran on each. Absent when it started none. */
+  subagents?: { model: string | null; count: number }[];
   /** SW-06a P1: an imported session whose model the builder picked (`sessions_meta[key].model`), which wins over the import's. */
   ownModel?: boolean;
   /** SW-06a P1: with `ownModel`, the model the import gave, as a label: its prompts still carry it, and it is no override of theirs. */
@@ -1217,6 +1229,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...((kind === "prompt" || kind === "agent" || kind === "code") && modelRunOf(payload.modelRun) ? { modelRun: modelRunOf(payload.modelRun) as ModelRun } : null),
     ...(kind === "prompt" && changesOf(payload, text).length > 0 ? { changes: changesOf(payload, text) } : null),
     ...(kind === "agent" ? agentFacts(payload) : null),
+    ...(kind === "prompt" && promptModelsOf(payload).length > 0 ? { models: promptModelsOf(payload) } : null),
     ...(kind === "prompt" || kind === "agent" || kind === "code" ? routeFactsOf(payload) : null),
     ...(kind === "team" && patternOf(payload.pattern) ? { pattern: patternOf(payload.pattern) as AgentPattern } : null),
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
@@ -1354,11 +1367,21 @@ function instructionsOf(agent: NodeTree, number: string): Step {
   };
 }
 
+/** RT-06: what a subagent is called until it is named. */
+export const SUBAGENT_COPY = { title: "Subagent" } as const;
+
 /** CA-04 P2: how deep tiles go inside tiles. The design sets no limit; this is the technical one. */
 export const NEST_DEPTH_MAX = 50;
 
 /** CA-04 P2: what can be sent with a step: any step, and a file. */
 const isSentWithNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): boolean => node.type === FILE_TYPE || isStepNode(node);
+
+/** RT-06: a step that started subagents lists their models with its own. */
+function withSubagents(step: Step): Step {
+  const inside = subagentsIn(step);
+  const models = inside.length > 0 ? withSubagentModels(step.models ?? [], step.settings?.model || step.model, inside) : [];
+  return models.length > 0 ? { ...step, models } : step;
+}
 
 const sub = (number: string, at: number): string => (number ? `${number}.${at}` : "");
 
@@ -1377,7 +1400,9 @@ export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "fi
  * SW-02: a step is a group, so a tile sent with Step 3 is Step 3.2, 3.3 and on (3.1 is the instruction itself).
  */
 function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, team?: Payload): Step {
-  if (kind === "agent") {
+  // RT-06: a subagent is read like any step that holds others, not as an agent with prompts of its own.
+  const subagent = !team && isSubagentNode(node);
+  if (kind === "agent" && !subagent) {
     const prompts = byPosition((node.children ?? []).filter((child) => child.type === PROMPT_TYPE));
     if (team && prompts.length === 0) return stepFor(node, number, kind, [], team);
     // SW-02: a prompt inside an agent is read like any prompt, so what is sent with it is numbered one level further.
@@ -1387,13 +1412,15 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
     const agents = byPosition((node.children ?? []).filter((child) => child.type === AGENT_TYPE));
     return stepFor(node, number, kind, agents.map((child, i) => readStep(child, sub(number, i + 1), "agent", depth, payloadOf(node))));
   }
-  const step = stepFor(node, number, kind);
+  const base = stepFor(node, number, kind);
+  const step: Step = subagent ? { ...base, defaultTitle: SUBAGENT_COPY.title, subagent: subagentFactsOf(payloadOf(node)) } : base;
   if (depth >= NEST_DEPTH_MAX) return step;
   const label = sentWithLabel(step);
   // SW-02 (README Decisions 2, 15): the step is n, its instruction n.1, and each tile sent with it n.2, n.3 in its stored order.
   // WD-11 (Decision 19): a manual step has no instruction of its own to number, so the code it holds starts at n.1 ("6.1 · Code").
-  const first = kind === "manual" ? 1 : 2;
-  const sent = byPosition((node.children ?? []).filter(isSentWithNode)).map((child, i) => ({
+  // RT-06: nor has a subagent, so one it started is 6.3.1. A step's subagents are numbered after its other parts.
+  const first = kind === "manual" || subagent ? 1 : 2;
+  const sent = nestOrder(byPosition((node.children ?? []).filter(isSentWithNode))).map((child, i) => ({
     ...readStep(child, sub(number, i + first), kindOfNode(child) as StepKind, depth + 1),
     inside: { id: step.id, label },
   }));
@@ -1401,7 +1428,7 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
   // CA-05 P7: a check's cases are the rows of the test files sent with it, counted only when every one of them was.
   const files = sent.filter((tile) => tile.kind === "file" && /\.(csv|json|jsonl)$/i.test(tile.filename ?? ""));
   const cases = files.length > 0 && files.every((tile) => tile.rows) ? files.reduce((sum, tile) => sum + (tile.rows ?? 0), 0) : 0;
-  return { ...step, sentWith: sent, ...(step.kind === "check" && step.check && cases > 0 ? { check: { ...step.check, cases } } : null) };
+  return { ...withSubagents({ ...step, sentWith: sent }), ...(step.kind === "check" && step.check && cases > 0 ? { check: { ...step.check, cases } } : null) };
 }
 
 /**
@@ -1847,6 +1874,16 @@ export function sessionGroups(
     // CA-05: what its entry carries beyond that, and how long its own text is.
     const extras = extrasOf(meta[key]);
     if (Object.keys(extras).length > 0) group.extras = extras;
+    // RT-06: each model it ran on when it changed part way, and what its subagents ran on.
+    const mine = group.stepNumbers.flatMap((number) => stepsByNumber.get(number) ?? []);
+    const across = modelsAcross(group.model, mine, extras.model_changes);
+    if (across.length > 0) group.models = across;
+    const started = mine.flatMap(subagentsIn);
+    if (started.length > 0) {
+      const counts = new Map<string | null, number>();
+      for (const { model } of started) counts.set(model ? modelLabel(model) : null, (counts.get(model ? modelLabel(model) : null) ?? 0) + 1);
+      group.subagents = [...counts].map(([model, count]) => ({ model, count }));
+    }
     if (meta[key]?.colour) group.colour = meta[key].colour;
     if (meta[key]?.title) group.title = meta[key].title;
     if (meta[key]?.open) group.open = meta[key].open;
@@ -2202,6 +2239,29 @@ export async function addAgent(
   const start = runsPayload("addAgent", runs);
   const node = { type: AGENT_TYPE, title, payload: { system_prompt: instructions ?? "", ...keys, ...(start ? { runs: start } : null), ...(session && !parentId ? { session } : null) } as Json };
   return parentId ? placeChildNode(buildId, tree, parentId, node) : placeTopNode(buildId, tree, node);
+}
+
+/** RT-06: what a subagent is made with. Only the step it goes in is required. */
+export interface SubagentInput extends SubagentFacts {
+  title?: string | null;
+  /** Its own model; absent, it ran on the model of the step that started it. */
+  model?: string | null;
+}
+
+/** RT-06 Part 2: a subagent, inside the step (or the subagent) that started it. */
+export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, returned, messages }: SubagentInput): Promise<BuildNode> {
+  const why = nestHomeRefusal(tree, parentId, AGENT_TYPE);
+  if (why) throw refuse("addSubagent", why);
+  const name = titleOrNull(title);
+  if (name && name.length > TITLE_MAX) throw refuse("addSubagent", `Title: ${TITLE_MAX} characters max`);
+  if ((returned ?? "").trim().length > RETURNED_MAX) throw refuse("addSubagent", `What it returned: ${RETURNED_MAX} characters max`);
+  if (messages !== undefined && !(Number.isInteger(messages) && messages >= 0 && messages <= SUBAGENT_MESSAGES_MAX)) throw refuse("addSubagent", "Messages is a whole number.");
+  const ran = model?.trim();
+  return placeChildNode(buildId, tree, parentId, {
+    type: AGENT_TYPE,
+    title: name,
+    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentFactsOf({ returned, messages }) } as unknown as Json,
+  });
 }
 
 /** A team is never empty: it is made holding one agent, which `model` and the setup describe: the agent that leads it. */
@@ -3116,7 +3176,8 @@ export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: str
   }
   if (type === FILE_TYPE) return NEST_COPY.file;
   if (!isStepNode(target.node)) return NEST_COPY.noParent;
-  if (type === AGENT_TYPE && found.node.type !== PROMPT_TYPE) return NEST_COPY.agent;
+  // RT-06: a subagent holds what a step holds, other subagents among them.
+  if (type === AGENT_TYPE && !isSubagentNode(target.node) && found.node.type !== PROMPT_TYPE) return NEST_COPY.agent;
   if (type === TEAM_TYPE && found.node.type !== AGENT_TYPE) return NEST_COPY.team;
   // SW-02 (README Decision 3): a manual step and a check are never grouped. A check keeps the test files it is run on (CA-05 P7).
   // WD-11 (Decision 19): a manual step holds code the builder wrote or ran by hand, and nothing else.
@@ -3132,7 +3193,7 @@ function nestHomeRefusal(tree: readonly NodeTree[], parentId: string, type: stri
   // CA-05 P10: the file a trained model was trained on goes inside its result.
   if (target && isTrainedModel(target.node)) return null;
   if (!target || !isStepNode(target.node)) return NEST_COPY.noParent;
-  if (target.node.type === AGENT_TYPE) return NEST_COPY.agent;
+  if (target.node.type === AGENT_TYPE && !isSubagentNode(target.node)) return NEST_COPY.agent;
   if (target.node.type === TEAM_TYPE) return NEST_COPY.team;
   if (target.node.type === MANUAL_STEP_TYPE && type !== CODE_TYPE) return NEST_COPY.manual;
   if (target.node.type === CHECK_TYPE && type !== FILE_TYPE) return NEST_COPY.check;
@@ -3153,7 +3214,8 @@ export function nestMoves(tree: readonly NodeTree[], id: string, parentId: strin
   if (parentId !== null) {
     const target = locate(tree, parentId);
     if (!target) return [];
-    const siblings = byPosition((target.node.children ?? []).filter((child) => child.id !== id));
+    // RT-06: in the order they are numbered, so `index` counts what the reader counts.
+    const siblings = nestOrder(byPosition((target.node.children ?? []).filter((child) => child.id !== id)));
     siblings.splice(clampAt(siblings.length), 0, found.node);
     return siblings.flatMap((node, i) => (node.parent_id === parentId && node.position === i + 1 ? [] : [{ id: node.id, parent_id: parentId, position: i + 1 }]));
   }
@@ -4040,7 +4102,8 @@ export async function setExtras(node: BuildNode, patch: Record<string, unknown>,
     if (value === null) delete payload[key];
     else payload[key] = value;
   }
-  return upsertNode(withPayload(node, payload));
+  // RT-06: a prompt's models and its own model never say two things.
+  return upsertNode(withPayload(node, node.type === PROMPT_TYPE ? withMainModel(payload, "models" in cleaned ? mainOf(cleaned.models) : null) : payload));
 }
 
 /**
