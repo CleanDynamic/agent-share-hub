@@ -81,6 +81,7 @@ import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
+import { EmbedShot } from "./ConnectedEmbed";
 import { CommentsShot } from "./ConnectedComments";
 import { PiecesShot } from "./ConnectedPieces";
 import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
@@ -93,8 +94,8 @@ import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
 import { isTileRuleName, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "embed", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -256,8 +257,11 @@ function ConnectedShots(_: DesignPageProps) {
   if (shot === "comments" && grouped) return page(<GroupedCommentsShot view={pageView} phone={phone} />);
 
   if (shot === "comments") {
-    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
+    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} refs={params.get("refs") === "1"} />);
   }
+
+  /* CN-04: the embed on its own, as another site's frame draws it. */
+  if (shot === "embed") return <EmbedShot />;
 
   if (shot === "home") return page(<HomeSitesShot as={params.get("as")} />);
   if (shot === "library") return page(<LibrarySitesShot />);
@@ -272,7 +276,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "post" && params.get("view") === "openbuilds") {
-    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} />);
+    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} />);
   }
 
   if (shot === "post") {
