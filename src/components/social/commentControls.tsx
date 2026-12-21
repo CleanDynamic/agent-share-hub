@@ -3,6 +3,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
+import { useReferenceField } from "@/components/references/useReferenceField";
 import { buttonStyle, fieldStyle } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
@@ -16,16 +17,7 @@ import { COMMENT_MAX } from "@/lib/social";
 export const target = (phone: boolean) => (phone ? 44 : 36);
 export const secondary = (phone: boolean): CSSProperties => ({ background: "transparent", borderRadius: r.control, minHeight: target(phone) });
 
-/** The one text field treatment: --recess, --line, --r-control, 16px text. */
-export function TextBox({
-  boxRef,
-  label,
-  value,
-  onChange,
-  placeholder,
-  rows = 2,
-  maxLength = COMMENT_MAX,
-}: {
+interface TextBoxProps {
   boxRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
   label: string;
   value: string;
@@ -33,7 +25,21 @@ export function TextBox({
   placeholder?: string;
   rows?: number;
   maxLength?: number;
-}) {
+}
+
+const boxStyle = (state: Parameters<typeof fieldStyle>[0], phone: boolean): CSSProperties => ({
+  ...fieldStyle(state),
+  ...body,
+  flex: 1,
+  minWidth: 0,
+  width: "100%",
+  minHeight: target(phone),
+  padding: "7px 9px",
+  resize: "vertical",
+});
+
+/** The one text field treatment: --recess, --line, --r-control, 16px text. */
+export function TextBox({ boxRef, label, value, onChange, placeholder, rows = 2, maxLength = COMMENT_MAX }: TextBoxProps) {
   const { state, handlers } = useInteractive<HTMLTextAreaElement>();
   const phone = useIsPhone();
   return (
@@ -46,17 +52,21 @@ export function TextBox({
       rows={rows}
       onChange={(event) => onChange(event.target.value)}
       {...handlers}
-      style={{
-        ...fieldStyle(state),
-        ...body,
-        flex: 1,
-        minWidth: 0,
-        width: "100%",
-        minHeight: target(phone),
-        padding: "7px 9px",
-        resize: "vertical",
-      }}
+      style={boxStyle(state, phone)}
     />
+  );
+}
+
+/** CN-04: the same box, completing references: a comment's own words. This build's steps come first. */
+export function ReferenceBox({ boxRef, label, value, onChange, placeholder, rows = 2, maxLength = COMMENT_MAX, buildSlug }: TextBoxProps & { buildSlug: string | null }) {
+  const { field, close, list } = useReferenceField({ value, onChange, buildSlug, maxLength });
+  const { state, handlers } = useInteractive<HTMLTextAreaElement>({ onBlur: close });
+  const phone = useIsPhone();
+  return (
+    <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+      <textarea ref={boxRef} aria-label={label} placeholder={placeholder} rows={rows} {...field} {...handlers} style={{ ...boxStyle(state, phone), display: "block" }} />
+      {list}
+    </div>
   );
 }
 

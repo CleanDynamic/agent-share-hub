@@ -1,5 +1,6 @@
 // CM-05: the replies the Mark answered window lists, and the links the answer note shows. Pure.
 
+import { plainWords } from "@/lib/references/references";
 import { firstName } from "@/components/post/postCardModel";
 import type { PostThread } from "@/lib/openbuilds";
 import { shortAge } from "@/lib/social/time";
@@ -23,7 +24,7 @@ const NAMES: Record<string, string> = { build: "A build", part: "A part", sessio
 
 /** A reply's first line in quotes, as 06-proposed-mark-answered.jpg shows it, or what it attaches when it has no words ("Suggested edit: Add the redirect URL", "A step"). */
 export function replyLine(reply: Pick<PostThread, "body" | "attachments">): string {
-  const words = reply.body.split("\n").map((line) => line.trim()).find(Boolean);
+  const words = plainWords(reply.body).split("\n").map((line) => line.trim()).find(Boolean);
   if (words) return `“${words}”`;
   const first = reply.attachments[0];
   if (!first) return "";
