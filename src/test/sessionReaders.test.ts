@@ -98,7 +98,7 @@ function lossesOf(result: ReaderResult): Record<string, number> {
 }
 
 const STEP_KINDS = new Set(["prompt"]);
-const PIECE_TYPES = new Set(["command", "text", "code"]);
+const PIECE_TYPES = new Set(["agent_config", "command", "text", "code"]);
 
 /** Every piece sits inside a step (its source_ref.index is a step's), or on the session (index 0). Never a step itself. */
 function assertTileRule(result: ReaderResult) {
@@ -252,9 +252,9 @@ describe("MC-11 Part 2: the Claude Code reader", () => {
     assertTileRule(result);
   });
 
-  it("puts the plan, both subagents' commands and the first file inside step 1, in the log's order", () => {
+  it("puts the plan, both subagents with their commands and the first file inside step 1, in the log's order", () => {
     const pieces = piecesOfStep(result, 1);
-    expect(pieces.map((n) => [n.type, payload(n).order])).toEqual([["text", 1], ["command", 2], ["command", 3], ["code", 4]]);
+    expect(pieces.map((n) => [n.type, payload(n).order])).toEqual([["text", 1], ["agent_config", 2], ["command", 3], ["agent_config", 4], ["command", 5], ["code", 6]]);
     const plan = payload(pieces[0]);
     expect(plan.variant).toBe("plan");
     expect(plan.plan).toMatchObject({ kind: "task_list", states_from: "Claude Code's to-do list" });
@@ -263,10 +263,15 @@ describe("MC-11 Part 2: the Claude Code reader", () => {
       { text: "Write the schema", recorded_state: "pending" },
       { text: "Migrate v1 files", recorded_state: "pending" },
     ]);
-    expect([payload(pieces[1]).command, payload(pieces[1]).subagent]).toEqual(["ls test/fixtures", "a1f0"]);
-    expect([payload(pieces[2]).command, payload(pieces[2]).subagent]).toEqual(["grep -rn version test/fixtures", "b2e9"]);
-    expect(payload(pieces[3])).toMatchObject({ filename: "src/config/schema.ts", language: "ts" });
-    expect(payload(pieces[3]).completeness).toEqual({ secrets_removed: [{ kind: "openai_key", count: 1 }] });
+    expect([payload(pieces[2]).command, payload(pieces[2]).subagent]).toEqual(["ls test/fixtures", "a1f0"]);
+    expect([payload(pieces[4]).command, payload(pieces[4]).subagent]).toEqual(["grep -rn version test/fixtures", "b2e9"]);
+    // RT-06: each subagent transcript is a subagent node, with its own model and messages.
+    expect(pieces[1].title).toBe("Survey fixtures");
+    expect(payload(pieces[1])).toMatchObject({ subagent: true, agent_id: "a1f0", model: "claude-haiku-4-5", system_prompt: "List the v1 fixtures", messages: 3 });
+    expect(payload(pieces[1])).not.toHaveProperty("started_by");
+    expect(payload(pieces[3])).toMatchObject({ subagent: true, agent_id: "b2e9" });
+    expect(payload(pieces[5])).toMatchObject({ filename: "src/config/schema.ts", language: "ts" });
+    expect(payload(pieces[5]).completeness).toEqual({ secrets_removed: [{ kind: "openai_key", count: 1 }] });
   });
 
   it("step 2 runs three commands and edits two files; the second edit of a path is a version of the first", () => {

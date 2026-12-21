@@ -269,6 +269,23 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
   if (id) ctx.pending.set(id, { localId, name, input, step: draft.openStep });
 }
 
+/** RT-06: a subagent's own model, and the messages in its transcript: each one sent to it, and each one it wrote, once. */
+function conversationOf(lines: Line[]): { model: string | null; messages: number } {
+  let model: string | null = null;
+  const seen = new Set<string>();
+  for (const { rec, index } of lines) {
+    const message = isRec(rec.message) ? rec.message : {};
+    if (rec.type === "assistant") {
+      const ran = str(message.model);
+      if (ran && ran !== "<synthetic>") model ??= ran;
+      seen.add(`a:${str(message.id) ?? str(rec.uuid) ?? index}`);
+    } else if (rec.type === "user" && !arr(message.content).some((block) => isRec(block) && block.type === "tool_result")) {
+      seen.add(`u:${str(rec.uuid) ?? index}`);
+    }
+  }
+  return { model, messages: seen.size };
+}
+
 function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: string | null): void {
   ctx.counts.toolResults += 1;
   const id = str(block.tool_use_id);
@@ -322,7 +339,20 @@ function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: st
       return;
     }
     ctx.readSubagents.add(entry.name);
-    draft.within(pending.step, () => walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, jsonLines(entryText(entry)).lines));
+    const { lines } = jsonLines(entryText(entry));
+    draft.within(pending.step, () => {
+      draft.subagent({
+        agent_id: agentId,
+        title: str(pending.input.description),
+        task: str(pending.input.prompt),
+        ...conversationOf(lines),
+        returned: text.split("\n").map((said) => said.trim()).find((said) => said !== "") ?? null,
+        at,
+        ref: ref(ctx, line, id),
+        started_by: ctx.subagent,
+      });
+      walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, lines);
+    });
   }
 }
 
