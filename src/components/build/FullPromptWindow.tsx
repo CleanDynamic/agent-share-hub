@@ -56,6 +56,7 @@ import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/li
 import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
+import { BuildsLink } from "./BuildsLink";
 import { useStepReachValue } from "./StepReach";
 import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -489,9 +490,12 @@ function RebuildsRead({ stepId }: { stepId: string }) {
 function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
   /* LC-05 (R1): the place line under the title already says the harness and the day, so the rows that say them again go. */
   const said = useSaidAbove();
-  const rows: { key: string; label: string; value: string }[] = [
-    ...(model ? [{ key: "model", label: READER_SECTION_COPY.model, value: [modelLabel(model), modelFromSession ? FULL_PROMPT_COPY.fromSession(modelFromSession) : null].filter(Boolean).join(" · ") }] : []),
-    ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: tool }] : []),
+  /* CN-03 H16: the model's and the harness's names open Builds filtered by them; only the underline is added. */
+  const rows: { key: string; label: string; value: ReactNode }[] = [
+    ...(model
+      ? [{ key: "model", label: READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
+      : []),
+    ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: <BuildsLink kind="harness" name={tool} testId="fact-harness-link" /> }] : []),
     ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
   ];
   if (rows.length === 0) return null;
