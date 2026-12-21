@@ -8,7 +8,8 @@
    Pure but for its own open state: the build's tools come in as `inBuild`.
 
    RT-02: `jobs` are the jobs the picker is for (`PICKER_JOBS`). They order the rows and never hide one: every current
-   tool can be picked. Each tool row says its jobs under its name (`jobLine`), in 13 muted text. */
+   tool can be picked, and a retired one when its name is typed. Each tool row says its jobs under its name, the picker's
+   own job first (`JOB_COPY.line`), in 13 muted text. */
 
 import { LAYER } from "./layers";
 import * as Popover from "@radix-ui/react-popover";
@@ -21,7 +22,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { CONTROL, CONTROL_HOVER, SELECTED, hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
 import type { JobNumber } from "@/lib/tools/jobs";
-import { jobLine } from "@/lib/tools/jobCopy";
+import { JOB_COPY } from "@/lib/tools/jobCopy";
 import { toolFor } from "@/lib/tools/registry";
 
 import { menuSurface, text, wellField } from "./refinedStyles";
@@ -228,7 +229,7 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
         groups.push({ head: row.label, items: [] });
         return;
       }
-      groups[groups.length - 1].items.push({ value: valueOf(row, at), label: rowName(row, noneLabel, code?.label), line: row.kind === "tool" ? jobLine(row.tool) || undefined : undefined });
+      groups[groups.length - 1].items.push({ value: valueOf(row, at), label: rowName(row, noneLabel, code?.label), line: row.kind === "tool" ? JOB_COPY.line(row.tool, jobs) || undefined : undefined });
     });
     const chosenRow = rows.find((row) => isPickable(row) && isChosen(row));
     return (
@@ -313,18 +314,18 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
                   role="option"
                   aria-selected={isChosen(row)}
                   /* RT-02: the tool's name names the row; its jobs describe it. */
-                  aria-labelledby={row.kind === "tool" && jobLine(row.tool) ? `${rowId(row)}-name` : undefined}
-                  aria-describedby={row.kind === "tool" && jobLine(row.tool) ? `${rowId(row)}-jobs` : undefined}
+                  aria-labelledby={row.kind === "tool" && JOB_COPY.line(row.tool, jobs) ? `${rowId(row)}-name` : undefined}
+                  aria-describedby={row.kind === "tool" && JOB_COPY.line(row.tool, jobs) ? `${rowId(row)}-jobs` : undefined}
                   onMouseMove={() => setActive(pickable.indexOf(row))}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => pick(row)}
                   style={rowStyle(row)}
                 >
                   {row.kind === "tool" ? <ModelMark tool={row.tool.id} size={size.icon} /> : null}
-                  {row.kind === "tool" && jobLine(row.tool) ? (
+                  {row.kind === "tool" && JOB_COPY.line(row.tool, jobs) ? (
                     <span style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0, padding: "4px 0" }}>
                       <span id={`${rowId(row)}-name`}>{rowName(row, noneLabel, code?.label)}</span>
-                      <span id={`${rowId(row)}-jobs`} data-testid="picker-row-jobs" style={text(textStep.meta, 400, t.label)}>{jobLine(row.tool)}</span>
+                      <span id={`${rowId(row)}-jobs`} data-testid="picker-row-jobs" style={text(textStep.meta, 400, t.label)}>{JOB_COPY.line(row.tool, jobs)}</span>
                     </span>
                   ) : (
                     <span style={{ minWidth: 0 }}>{rowName(row, noneLabel, code?.label)}</span>

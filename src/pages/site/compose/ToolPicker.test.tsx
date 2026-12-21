@@ -122,4 +122,24 @@ describe("ToolPicker", () => {
     fireEvent.click(hermes);
     expect(onChange).toHaveBeenCalledWith("hermes-agent");
   });
+  it("RT-02: Higgsfield's line leads with the job the picker asks for", () => {
+    render(<Harness jobs={PICKER_JOBS.session} />);
+    fireEvent.click(trigger());
+    fireEvent.change(find(), { target: { value: "higgsfield" } });
+    expect(screen.getByRole("option", { name: "Higgsfield" }).querySelector('[data-testid="picker-row-jobs"]')?.textContent).toBe("Sessions · Video and image · MCP, API, CLI");
+  });
+
+  it("RT-02: typing Sora in Add a tool finds it, marked retired, and picks it", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} jobs={PICKER_JOBS.addTool} />);
+    fireEvent.click(trigger());
+    expect(screen.queryByRole("option", { name: "Sora" })).toBeNull();
+    fireEvent.change(find(), { target: { value: "Sora" } });
+    const sora = screen.getByRole("option", { name: "Sora" });
+    expect(sora.getAttribute("aria-disabled")).toBeNull();
+    expect(sora.querySelector('[data-testid="picker-row-jobs"]')?.textContent).toBe("Retired 2026");
+    fireEvent.click(sora);
+    expect(onChange).toHaveBeenCalledWith("sora");
+    expect(trigger().textContent).toBe("Sora");
+  });
 });

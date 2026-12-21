@@ -7,7 +7,11 @@ import { markFor } from "@/lib/models/marks";
 import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, isSuggested, listsOf, stepsOf, toolFor } from "./registry";
 import before from "./rt01.before.json";
 
-const BEFORE = before as Record<string, { lists: string[]; steps: string[] }>;
+/** Steps a later prompt gave a tool on purpose: RT-02 gave Higgsfield its job 1 (it holds sessions), from the research. */
+const SINCE: Record<string, readonly string[]> = { higgsfield: ["session"] };
+const BEFORE = Object.fromEntries(
+  Object.entries(before as Record<string, { lists: string[]; steps: string[] }>).map(([id, entry]) => [id, { ...entry, steps: [...entry.steps, ...(SINCE[id] ?? [])] }]),
+);
 
 describe("RT-01 jobs", () => {
   it("every job has a source, or is marked unverified or derived", () => {

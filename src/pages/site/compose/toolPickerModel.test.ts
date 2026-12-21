@@ -130,10 +130,15 @@ describe("RT-02 · suggest, never refuse", () => {
     expect(toolFor("GitHub")?.id).toBe("github");
   });
 
-  it("never shows a retired tool, even by name", () => {
-    // "cursor ai" contains "sora", so Cursor still matches; Sora itself never shows.
-    expect(ids(pickerRows({ ...base, query: "sora" }))).not.toContain("sora");
-    expect(pickerRows({ ...base, query: "Sora" }).some((r) => r.kind === "use")).toBe(false);
+  it("never suggests a retired tool, but finds it by its typed name, last", () => {
+    for (const jobs of Object.values(PICKER_JOBS)) {
+      expect(ids(pickerRows({ ...base, jobs, expanded: true, inBuild: ["sora"] })), "suggested").not.toContain("sora");
+      expect(toolsFor(jobs, { inBuild: ["sora"] }).map((tool) => tool.id)).not.toContain("sora");
+    }
+    // "cursor ai" contains "sora", so Cursor matches too, before Sora.
+    const rows = pickerRows({ ...base, jobs: PICKER_JOBS.addTool, query: "Sora" });
+    expect(ids(rows)).toEqual(["cursor", "sora"]);
+    expect(rows.some((r) => r.kind === "use")).toBe(false);
   });
 
   it("keeps Use \"{query}\" for a tool nobody knows, in any picker", () => {

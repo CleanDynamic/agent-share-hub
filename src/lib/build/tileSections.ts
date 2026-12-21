@@ -372,7 +372,7 @@ const FILE: readonly SectionDef[] = [
 ];
 
 const TOOL: readonly SectionDef[] = [
-  S("tool", "App", "External app the model used", (tile) => (tile.kind === "tool" ? one("App", tile.service) : null), true),
+  S("tool", "Tool", "External app the model used", (tile) => (tile.kind === "tool" ? one("Tool", tile.service) : null), true),
   S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
     return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);

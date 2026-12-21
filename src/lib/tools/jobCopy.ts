@@ -1,6 +1,8 @@
-// RT-02: the words a picker row says under a tool's name: its jobs, short, joined by " · ". Higgsfield reads
-// "Video and image · MCP, API, CLI": what its models make (job 2), then how another harness reaches it (jobs 3 to 5). Then,
-// while there is room for two, the rest in the order a maker is likely to look for them. Every word is in `JOB_COPY`.
+// RT-02: the words a picker row says under a tool's name: its jobs, short, joined by " · ". First the job the picker asks for,
+// so it never drops off; then the product's main job, when that is different; then how another harness reaches it (jobs 3
+// to 5). Higgsfield reads "Sessions · Video and image · MCP, API, CLI" as a session's harness, and "Video and image · MCP,
+// API, CLI" in Add a tool, which asks for a connection, so the connections stay last. A retired tool reads "Retired 2026".
+// Every word is in `JOB_COPY`.
 
 import { normaliseModel, type Modality } from "@/lib/models/registry";
 
@@ -32,12 +34,21 @@ export const JOB_COPY = {
   hosts: "Hosts results",
   /** Job 9. */
   partOfProduct: "Part of a product",
+  /** A retired tool, found by its typed name: the year it was retired. */
+  retired: (date: string): string => `Retired ${date.slice(0, 4)}`,
+  /** RT-02: a tool's line in a picker that asks for `asked` (the call site's jobs, `PICKER_JOBS`). */
+  line: (tool: LineTool, asked: readonly JobNumber[]): string => lineOf(tool, asked),
   /** "Video", "Video and image", "Text, image and video". */
   list: (words: readonly string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`),
 } as const;
 
-/** The most parts a line has: it stays short. */
-const PARTS = 2;
+type LineTool = Pick<Tool, "jobs" | "kind" | "models" | "status" | "retired">;
+
+/** The order a product's main job is found in: what its models make, then sessions, then the rest. */
+const MAIN_ORDER: readonly JobNumber[] = [2, 1, 8, 7, 6, 9];
+
+/** The connection jobs, which always come last. */
+const CONNECTION_JOBS: readonly JobNumber[] = [3, 4, 5];
 
 type Made = keyof typeof JOB_COPY.makes;
 
@@ -72,17 +83,25 @@ function connectionPart(tool: Pick<Tool, "jobs">): string | null {
   return words.length ? words.join(", ") : null;
 }
 
-/** RT-02: a tool's jobs as the short line a picker row shows under its name, or "" when it lists none. */
-export function jobLine(tool: Pick<Tool, "jobs" | "kind" | "models">): string {
+/** One job's words, or null for a connection job (those are `connectionPart`'s). */
+function jobPart(tool: LineTool, job: JobNumber): string | null {
+  switch (job) {
+    case 1: return JOB_COPY.sessions;
+    case 2: return modelsPart(tool);
+    case 6: return JOB_COPY.routes;
+    case 7: return JOB_COPY.runsWork;
+    case 8: return JOB_COPY.hosts;
+    case 9: return JOB_COPY.partOfProduct;
+    default: return null;
+  }
+}
+
+/** RT-02: the job asked for first (unless it is a connection), the main job when different, then the connections. */
+function lineOf(tool: LineTool, asked: readonly JobNumber[]): string {
+  if (tool.status === "retired") return tool.retired ? JOB_COPY.retired(tool.retired) : "";
   const has = (job: JobNumber) => tool.jobs.some((each) => each.job === job);
-  const parts = [
-    has(2) ? modelsPart(tool) : null,
-    connectionPart(tool),
-    has(1) ? JOB_COPY.sessions : null,
-    has(8) ? JOB_COPY.hosts : null,
-    has(7) ? JOB_COPY.runsWork : null,
-    has(6) ? JOB_COPY.routes : null,
-    has(9) ? JOB_COPY.partOfProduct : null,
-  ].filter((part): part is string => Boolean(part));
-  return parts.slice(0, PARTS).join(JOB_COPY.join);
+  const first = asked.find((job) => has(job) && !CONNECTION_JOBS.includes(job));
+  const main = MAIN_ORDER.find(has);
+  const parts = [first, main].filter((job, at, all): job is JobNumber => job !== undefined && all.indexOf(job) === at).map((job) => jobPart(tool, job));
+  return [...parts, connectionPart(tool)].filter((part): part is string => Boolean(part)).join(JOB_COPY.join);
 }

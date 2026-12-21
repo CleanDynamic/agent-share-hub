@@ -5,11 +5,13 @@
 // one of those jobs, the old suggested lists first), then "More" (everything else), each six at most, then "Show all {n}
 // tools", which opens all three in full. With a query: the tools whose name or other spelling starts with it, then those that
 // contain it, in that same order, six at most, then "Show {n} more". A query that names no tool exactly adds a last row,
-// Use "{query}", so any name is allowed. Nothing is drawn as unavailable, and no row says a tool belongs elsewhere.
+// Use "{query}", so any name is allowed. Nothing is drawn as unavailable, and no row says a tool belongs elsewhere. A
+// retired tool is never suggested, so it is in none of the three parts; its typed name still finds it, last, to be picked
+// like any other (its row reads "Retired 2026").
 //
 // Kept, because they are about the build and not the tool: the runtime subcategory (CA-13 rule 5) is offered, first and
 // under its own heading, only where the picker asks for it (`runtime`), and left out everywhere else; the "No tool" and
-// "Built in code" rows; a retired tool is never offered.
+// "Built in code" rows.
 
 import type { JobNumber } from "@/lib/tools/jobs";
 import { RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOLS, excludeRuntime, isPickable, isSuggested, spellingsOf, toolFor, type Tool } from "@/lib/tools/registry";
@@ -168,7 +170,7 @@ export function pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime 
     return rows;
   }
 
-  const found = matches(typed, [...parts.runtime, ...parts.used, ...parts.doing, ...parts.rest]);
+  const found = [...matches(typed, [...parts.runtime, ...parts.used, ...parts.doing, ...parts.rest]), ...matches(typed, excludeRuntime(TOOLS).filter((tool) => !isPickable(tool)))];
   const shown = expanded ? found : found.slice(0, PICKER_LIMIT);
   rows.push(...toolRows(shown));
   if (shown.length < found.length) rows.push({ kind: "showMore", count: found.length - shown.length });
