@@ -7,6 +7,9 @@ import { useMemo } from "react";
 import { getBuildBySlug } from "@/lib/build/builds";
 import { getMediaForBuild } from "@/lib/build/media";
 import type { ReaderMedia } from "@/lib/build/readerSteps";
+import type { Making } from "@/lib/build/making";
+import type { NodeTree } from "@/lib/build/types";
+import { asMaking } from "@/pages/site/build/buildModel";
 import { readerViewOf, type ReaderBuildView } from "@/pages/site/build/readerView";
 
 const STALE = 60_000;
@@ -17,6 +20,9 @@ export interface BuildReading {
   view: ReaderBuildView | null;
   published: boolean;
   build: { id: string; slug: string | null; title: string | null; builderId: string | null } | null;
+  /** ST-04: the build's own nodes and sessions, which the step viewer numbers and links. */
+  tree?: readonly NodeTree[];
+  making?: Making | null;
 }
 
 export function useBuildReader(slug: string | null | undefined, enabled = true): BuildReading {
@@ -37,6 +43,8 @@ export function useBuildReader(slug: string | null | undefined, enabled = true):
       view: readerViewOf(data.build, data.tree, map),
       published: data.build.status !== "draft",
       build: { id: data.build.id, slug: data.build.slug ?? null, title: data.build.title ?? null, builderId: data.build.creator_id ?? null },
+      tree: data.tree,
+      making: asMaking(data.build.making),
     };
   }, [on, data, files, record.isPending, record.isError, media.isError, media.isPending]);
 }
