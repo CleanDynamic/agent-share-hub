@@ -67,6 +67,9 @@ test("a server by hand, and a pasted config", async ({ browser }) => {
   await page.getByRole("textbox", { name: "MCP config" }).fill(CONFIG);
   await expect(page.getByTestId("found-server")).toHaveCount(3);
   await expect(page.getByTestId("not-saved")).toHaveText("Not saved: the value of REPLICATE_API_TOKEN.");
+  // Replicate is in the registry from RT-03 on, so its row has its logo and "listed", as the picture shows.
+  await expect(page.getByTestId("found-server").nth(2)).toContainText("Replicate");
+  await expect(page.getByTestId("found-server").nth(2)).toContainText("listed");
   await expect(page.getByText("9fKqXv2", { exact: false })).toHaveCount(0);
   await expect(page.getByTestId("progression-primary")).toHaveText("Add 3");
   await page.mouse.move(5, 5);
