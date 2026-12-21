@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
@@ -372,7 +373,13 @@ const FILE: readonly SectionDef[] = [
 ];
 
 const TOOL: readonly SectionDef[] = [
-  S("tool", "Tool", "External app the model used", (tile) => (tile.kind === "tool" ? one("Tool", tile.service) : null), true),
+  S("tool", "Tool", "External app the model used", (tile) => {
+    if (tile.kind !== "tool") return null;
+    // RT-03: a tool the registry doesn't list says its link, and who made it when it is a server.
+    const custom = customEntryOf(payloadOf(tile).service);
+    if (!custom?.link && !custom?.made_by) return one("Tool", tile.service);
+    return rows([["Tool", tile.service], ["Link", custom.link ?? null], ["Made by", custom.made_by === "maker" ? "The app's maker" : custom.made_by === "other" ? "Someone else" : null]]);
+  }, true),
   S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
     return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
@@ -460,7 +467,7 @@ const SYSTEM_PROMPT: readonly SectionDef[] = [
     const scope = scopeOf(tile.payload.scope);
     return one("Applies to", scope.kind === "all" ? "All prompts" : scope.kind === "session" ? "This session" : `Selected prompts · ${scope.ids.length}`);
   }, true),
-  S("model", "Model", "", (tile) => one("Model", str(payloadOf(tile).model) ? modelLabel(str(payloadOf(tile).model)) : null)),
+  S("model", "Model", "", (tile) => one("Model", labelOf(payloadOf(tile).model) ? modelLabel(labelOf(payloadOf(tile).model) as string) : null)),
   S("version", "Version", "Version or date", (tile) => (tile.kind === "system_prompt" ? one("Version", systemPromptOf(tile.payload).version) : null)),
   S("variables", "Variables", "The {names} written in the text, each with a line about it", (tile) => {
     if (tile.kind !== "system_prompt") return null;

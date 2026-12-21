@@ -16,6 +16,7 @@
    what the result is from one tile (an agent, a Decision, a link), what it needs when used, Fully autonomous, No review,
    Writing code from a repository, No coding, a paid plan a reader needs, or a month from a day or hour rate. */
 
+import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { autonomyFromApprovals, engineAndFramework, namesApproval, oversightFromApprovals } from "@/lib/build/agentFields";
 import { deploymentStack } from "@/lib/build/deployment";
@@ -180,7 +181,7 @@ const requiredPlanOf = (tile: Tile): string => str(tile.payload.required_plan ??
 const isPaidPlan = (plan: string): boolean => plan !== "" && !/^(free|none|no)\b/i.test(plan);
 
 const isRepositoryTool = (tile: Tile): boolean => {
-  const id = toolFor(str(tile.payload.service) || tile.step?.tool)?.id;
+  const id = toolFor(str(labelOf(tile.payload.service)) || tile.step?.tool)?.id;
   return id === "github" || id === "gitlab";
 };
 
@@ -510,7 +511,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   /* ── Skill needed ── */
   const longCode = codes.filter((tile) => lines(str(tile.payload.source) || tile.step?.text || "") > SHORT_CODE_LINES);
   const shortCode = codes.filter((tile) => !longCode.includes(tile));
-  const commandLine = toolTiles.filter((tile) => /^(cli|command-line|command line)/i.test(str(tile.payload.connection)) || /command.line|\bcli\b/i.test(str(tile.payload.service)));
+  const commandLine = toolTiles.filter((tile) => /^(cli|command-line|command line)/i.test(str(tile.payload.connection)) || /command.line|\bcli\b/i.test(str(labelOf(tile.payload.service))));
   // CL-02: a repository, its link or owning it, never means Writing code; and no code seen never means No coding.
   const writing = [...longCode, ...ownCode.filter((tile) => tile.kind === "tool"), ...commandLine];
   const hasRepoUrl = Boolean(build.repo_url?.trim());
@@ -542,7 +543,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
     stackFrom.set(value, entry);
   };
   for (const [name, from] of sessionApps) noteStack(name, "app", from);
-  for (const tile of toolTiles) noteStack(str(tile.payload.service) || tile.step?.tool, "app", [tile.id]);
+  for (const tile of toolTiles) noteStack(str(labelOf(tile.payload.service)) || tile.step?.tool, "app", [tile.id]);
   for (const tile of agents) {
     for (const model of tile.step?.models ?? []) noteStack(model.model, "model", [tile.id]);
     if (tile.step?.model) noteStack(tile.step.model, "model", [tile.id]);

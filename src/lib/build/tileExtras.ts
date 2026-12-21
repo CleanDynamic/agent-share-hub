@@ -7,6 +7,7 @@
 // PURE: no I/O. `setExtras` in `graph.ts` writes what `cleanExtras` returns.
 
 import type { Json } from "@/integrations/supabase/types";
+import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 
 import { EVIDENCE_KINDS, EVIDENCE_TEXT_MAX, measurementOf, measurementRefusal, type EvidenceKind, type EvidenceMeasurement } from "./evidenceKinds";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -70,7 +71,10 @@ export const SETTINGS_MODEL_MAX = 80;
 
 /** What a prompt ran with. `payload.settings`; the older `payload.model` is left alone and read as the fallback. */
 export interface PromptSettings {
+  /** The model's name; a custom model (RT-03) is read by its name. */
   model: string;
+  /** RT-03: the model is one the registry doesn't list, stored as a custom entry in `settings.model`. */
+  modelEntry?: CustomEntry;
   effort: Effort;
   instructions: string;
 }
@@ -78,10 +82,13 @@ export interface PromptSettings {
 /** The settings as saved; null when none of the three was given (an effort of "default" is "not given"). */
 export function settingsOf(raw: unknown): PromptSettings | null {
   if (!isRecord(raw)) return null;
-  const model = clean(raw.model, SETTINGS_MODEL_MAX);
+  const model = clean(labelOf(raw.model), SETTINGS_MODEL_MAX);
+  // RT-03: the entry stored where the name goes; or handed in beside its name (`modelEntry`), kept only while the name is its own.
+  const beside = customEntryOf(raw.modelEntry);
+  const entry = customEntryOf(raw.model) ?? (beside && beside.name === model ? beside : null);
   const instructions = clean(raw.instructions, SETTINGS_INSTRUCTIONS_MAX);
   const effort = EFFORTS.includes(raw.effort as Effort) ? (raw.effort as Effort) : "default";
-  return model || instructions || effort !== "default" ? { model, effort, instructions } : null;
+  return model || instructions || effort !== "default" ? { model, effort, instructions, ...(entry ? { modelEntry: entry } : null) } : null;
 }
 
 export const VARIABLE_DESCRIPTION_MAX = 140;
@@ -274,8 +281,11 @@ export interface CheckScoring {
   target: string;
 }
 export interface CheckModelTested {
+  /** The model's name; a custom model (RT-03) is read by its name. */
   model: string;
   version: string;
+  /** RT-03: the model is one the registry doesn't list, stored whole in `model_tested.model`. */
+  entry?: CustomEntry;
 }
 /** Evidence: a URL, or one uploaded file. */
 export interface CheckEvidence {
@@ -292,7 +302,10 @@ export interface CheckEvidence {
 /** What a check says beyond what it tested and how it ran; each key only when given. */
 export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: CheckReviewer; scoring?: CheckScoring; modelTested?: CheckModelTested; evidence?: CheckEvidence } {
   const scoring = isRecord(payload.scoring) && SCORING_HOWS.includes(payload.scoring.how as ScoringHow) ? { how: payload.scoring.how as ScoringHow, target: payload.scoring.how === "metric" ? clean(payload.scoring.target, SCORING_TARGET_MAX) : "" } : null;
-  const tested = isRecord(payload.model_tested) ? { model: clean(payload.model_tested.model, MODEL_TESTED_MAX), version: clean(payload.model_tested.version, MODEL_VERSION_MAX) } : null;
+  const testedEntry = isRecord(payload.model_tested) ? customEntryOf(payload.model_tested.model) : null;
+  const tested: CheckModelTested | null = isRecord(payload.model_tested)
+    ? { model: clean(labelOf(payload.model_tested.model), MODEL_TESTED_MAX), version: clean(payload.model_tested.version, MODEL_VERSION_MAX), ...(testedEntry ? { entry: testedEntry } : null) }
+    : null;
   const evidence: CheckEvidence | null = isRecord(payload.evidence)
     ? {
         url: cleanUrl(payload.evidence.url),
@@ -401,11 +414,13 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     },
     model_tested: (value) => {
       if (!isRecord(value)) return null;
-      const model = clean(value.model);
+      // RT-03: a custom model is kept whole where its name would go.
+      const entry = customEntryOf(value.model);
+      const model = entry ? entry.name : clean(value.model);
       const version = clean(value.version);
       if (model.length > MODEL_TESTED_MAX) throw new ShownError(`Model tested: ${MODEL_TESTED_MAX} characters max`);
       if (version.length > MODEL_VERSION_MAX) throw new ShownError(`Version: ${MODEL_VERSION_MAX} characters max`);
-      return model || version ? { ...(model ? { model } : null), ...(version ? { version } : null) } : null;
+      return model || version ? { ...(model ? { model: entry ? (entry as unknown as Json) : model } : null), ...(version ? { version } : null) } : null;
     },
     evidence: (value) => {
       if (!isRecord(value)) return null;
@@ -467,7 +482,8 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
       const raw = isRecord(value) ? value : {};
       if (clean(raw.instructions).length > SETTINGS_INSTRUCTIONS_MAX) throw new ShownError(`Custom instructions: ${SETTINGS_INSTRUCTIONS_MAX} characters max`);
       const settings = settingsOf(raw);
-      return settings ? { model: settings.model, effort: settings.effort, instructions: settings.instructions } : null;
+      // RT-03: a custom model is kept whole where its name would go.
+      return settings ? { model: settings.modelEntry ? (settings.modelEntry as unknown as Json) : settings.model, effort: settings.effort, instructions: settings.instructions } : null;
     },
     variables: (value) => cleanVariablesValue(value),
     /* SV-30 P3: how it was sent (the maker's own is not stored) and what it asks for. */

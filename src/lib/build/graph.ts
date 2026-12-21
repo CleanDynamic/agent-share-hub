@@ -96,6 +96,7 @@ import { withCodeViews, type CodeView } from "./codeReader";
 import { agentExtrasOf, attachmentsAtOf, checkExtrasOf, cleanExtras, contextOf, patternOf, settingsOf, toolExtrasOf, variablesOf, type PromptContext, type CheckEvidence, type CheckMethod, type CheckModelTested, type CheckReviewer, type CheckScoring, type AgentPattern, type PromptSettings, type PromptVariable, type ToolPermission } from "./tileExtras";
 import { canRunWhen, DECISION_TYPE, decisionOf, questionsRefusal, runsWhenOf, runsWhenRefusal, STATE_SAMPLE_MAX, takesOptions, type DecisionAnswer, type DecisionExample, type DecisionFacts, type DecisionQuestion, type DecisionRef, type LowConfidence, type RunsWhen } from "./decision";
 import { isSummaryPayload, SUMMARY_COPY } from "./summaryTurn";
+import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
@@ -329,6 +330,8 @@ export interface ToolTileFacts {
   plan?: string;
   setup?: string[];
   alternatives?: string[];
+  /** RT-03: the tool is one the registry doesn't list, stored as a custom entry in `service`: its link, where it ran, who made it. */
+  custom?: CustomEntry;
 }
 
 /** CA-12 P8: the kinds of file a tile draws a mark for. */
@@ -967,7 +970,8 @@ export function defaultTitleFor(kind: StepKind, payload: Payload): string {
     case "agent":
       return named(firstLineOf(str("system_prompt")));
     case "tool":
-      return named(str("service"));
+      // RT-03: a custom entry is read by its name.
+      return named(labelOf(payload.service)?.trim() ?? "");
     case "file":
       return named(str("title"));
     case "check":
@@ -1169,7 +1173,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   const trigger = kind === "prompt" ? triggerEventOf(payload) : null;
   const defaultTitle = summary ? SUMMARY_COPY.title : trigger ? trigger : kind === "prompt" ? promptTitleOf(text, number) : defaultTitleFor(kind, payload);
   const import_ = isRecord(node.source_ref) ? node.source_ref.import_session_id : undefined;
-  const tool = kind === "tool" ? stringOf(payload.service) : stringOf(payload.tool);
+  const tool = kind === "tool" ? labelOf(payload.service) : stringOf(payload.tool);
   const where = kind === "manual" ? manualWhereOf(payload) : null;
   const cases = kind === "check" ? checkCasesOf(payload.cases) : [];
   return {
@@ -1217,7 +1221,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),
-    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null) } } : null),
+    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
     ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
@@ -2479,7 +2483,7 @@ export function toolNodeFor(tree: readonly Pick<BuildNode, "id" | "type" | "pare
   const known = toolFor(wanted);
   for (const node of tree) {
     if (node.type !== TOOL_TYPE || node.parent_id !== null) continue;
-    const service = stringOf(payloadOf(node).service)?.trim();
+    const service = labelOf(payloadOf(node).service)?.trim();
     if (!service) continue;
     if (known ? toolFor(service)?.id === known.id : service.toLowerCase() === wanted.toLowerCase()) return node.id;
   }
@@ -2690,7 +2694,8 @@ export interface CheckInput {
   method?: CheckMethod | null;
   reviewer?: CheckReviewer | null;
   scoring?: { how: CheckScoring["how"]; target?: string } | null;
-  modelTested?: { model: string; version: string } | null;
+  /** RT-03: `model` may be a custom entry, kept whole. */
+  modelTested?: { model: string | CustomEntry; version: string } | null;
   /** A URL, or the id and name of one file already stored. */
   evidence?: EvidencePayload | null;
   /** SV-29 P3, P4: the Check's other payload keys (test set, metric, rows, design, failure types, graders, runs per case, gate), each a stored shape; null leaves it out. Cleaned by the extras writer. */
@@ -3250,15 +3255,18 @@ export interface ToolTileInput {
   /** SW-07: where an MCP server ran (`runs_at`), and whose account the tool used (`account`). */
   runsAt?: ToolRunsAt | null;
   account?: string | null;
+  /** RT-03: a tool the registry doesn't list, stored in `service` in place of its name. Its name wins over `service`. */
+  custom?: CustomEntry | null;
 }
 
-export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account }: ToolTileInput): Promise<BuildNode> {
-  const name = service.trim();
+export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom }: ToolTileInput): Promise<BuildNode> {
+  const entry = customEntryOf(custom);
+  const name = entry ? entry.name : service.trim();
   if (!name) throw refuse("addToolTile", "A tool needs its application.");
   if (connection && !TOOL_CONNECTIONS.includes(connection)) throw refuse("addToolTile", "That is not a way to connect a tool.");
   const did = (scopes ?? "").trim();
   if (did.length > TOOL_SCOPES_MAX) throw refuse("addToolTile", `Actions performed: ${TOOL_SCOPES_MAX} characters max`);
-  const payload: Payload = { service: name, step: true };
+  const payload: Payload = { service: entry ? (entry as unknown as Json) : name, step: true };
   if (connection) payload.connection = connection;
   if (connection === "mcp" && runsAt && TOOL_RUNS_AT.includes(runsAt)) payload.runs_at = runsAt;
   if (did) payload.scopes = did;
@@ -3296,7 +3304,8 @@ export interface SystemPromptInput {
   name: string;
   text: string;
   scope: SystemPromptScope;
-  model?: string;
+  /** RT-03: a custom model is kept whole. */
+  model?: string | CustomEntry;
   version?: string;
   variables?: readonly PromptVariable[];
   session?: string | null;

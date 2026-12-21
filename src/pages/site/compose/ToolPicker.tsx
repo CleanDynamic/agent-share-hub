@@ -9,13 +9,20 @@
 
    RT-02: `jobs` are the jobs the picker is for (`PICKER_JOBS`). They order the rows and never hide one: every current
    tool can be picked, and a retired one when its name is typed. Each tool row says its jobs under its name, the picker's
-   own job first (`JOB_COPY.line`), in 13 muted text. */
+   own job first (`JOB_COPY.line`), in 13 muted text.
+
+   RT-03: the maker's own custom entries, under the build's own ("Yours", `useOwnEntries`, read when the picker opens; none while
+   the table isn't there). Picked, one is handed to `onEntry` whole, else by its name. A picker's own rows (`extras`) come last,
+   after a rule: Add a tool's "Add another MCP server" and "Paste an MCP config". */
 
 import { LAYER } from "./layers";
 import * as Popover from "@radix-ui/react-popover";
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
+import { Glyph } from "@/components/brand/Glyph";
 import { ModelMark } from "@/components/brand/ModelMark";
+import type { CustomEntry, CustomKind } from "@/lib/build/customEntry";
+import { useOwnEntries } from "@/lib/build/customEntries";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -26,13 +33,24 @@ import { JOB_COPY } from "@/lib/tools/jobCopy";
 import { toolFor } from "@/lib/tools/registry";
 
 import { menuSurface, text, wellField } from "./refinedStyles";
+import { AppMark } from "./tileRecipes";
 import { PickerChevron, pickerFieldStyle, smallButtonStyle } from "./modalRecipes";
 import { pickerRows, TYPED_TOOL_MAX, type PickerRow } from "./toolPickerModel";
 import { PhonePickList } from "@/components/phone/PhonePickList";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 
-import { textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
+
+/** RT-03: one of a picker's own rows, after the rule. */
+export interface PickerExtra {
+  id: string;
+  label: string;
+  /** What sits in the logo's place: a glyph's name, or a short mark in the data face ("{ }"). */
+  mark: "plus" | { text: string };
+  onChoose: () => void;
+}
+
 export interface ToolPickerProps {
   /** A tool id, a typed name, or null. */
   value: string | null;
@@ -63,7 +81,15 @@ export interface ToolPickerProps {
   field?: boolean;
   /** CA-15b: drawn as the modals' small button (Alternatives' "Select applications"), the placeholder its words. */
   small?: boolean;
+  /** RT-03: the picker's own rows, last, after a rule. */
+  extras?: readonly PickerExtra[];
+  /** RT-03: the kinds of the maker's own custom entries to offer under "Yours". Absent: harnesses, tools and servers. */
+  ownKinds?: readonly CustomKind[];
+  /** RT-03: one of the maker's own entries, picked: handed back whole. Absent: by its name, through `onChange`. */
+  onEntry?: (entry: CustomEntry) => void;
 }
+
+const TOOL_KINDS: readonly CustomKind[] = ["harness", "tool", "server"];
 
 const isPickable = (row: PickerRow): boolean => row.kind !== "heading";
 
@@ -88,10 +114,14 @@ function rowName(row: PickerRow, noneLabel = "No tool", codeLabel = ""): string 
       return `Add "${row.name}"`;
     case "heading":
       return row.label;
+    case "own":
+      return row.entry.name;
+    case "extra":
+      return row.label;
   }
 }
 
-export function ToolPicker({ value, onChange, inBuild, allowNone = false, label, phone, jobs, noneLabel, placeholder = "Select a tool", unpicked = false, runtime = false, quiet = false, field: asField = false, small = false, code, noneShown }: ToolPickerProps) {
+export function ToolPicker({ value, onChange, inBuild, allowNone = false, label, phone, jobs, noneLabel, placeholder = "Select a tool", unpicked = false, runtime = false, quiet = false, field: asField = false, small = false, code, noneShown, extras, ownKinds = TOOL_KINDS, onEntry }: ToolPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -104,8 +134,11 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
   const typedValue = value && !chosen ? value.trim() : null;
   const shown = chosen ? chosen.name : typedValue || (code?.chosen ? code.label : allowNone && noneLabel && !unpicked ? (noneShown ?? noneLabel) : placeholder);
   const codeRow = Boolean(code);
+  const own = useOwnEntries(ownKinds, open);
+  const extraRows = extras?.map(({ id, label: words }) => ({ id, label: words }));
 
-  const rows = pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime, codeRow });
+  const rows = pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime, codeRow, own, extras: extraRows });
+  const firstExtra = rows.findIndex((row) => row.kind === "extra");
   const pickable = rows.filter(isPickable);
   const current = Math.min(active, Math.max(pickable.length - 1, 0));
   const rowId = (row: PickerRow) => `${uid}-row-${pickable.indexOf(row)}`;
@@ -115,6 +148,7 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
     if (row.kind === "code") return !value && code?.chosen === true;
     if (row.kind === "tool") return chosen?.id === row.tool.id;
     if (row.kind === "use") return typedValue !== null && typedValue.toLowerCase() === row.name.toLowerCase();
+    if (row.kind === "own") return typedValue !== null && typedValue.toLowerCase() === row.entry.name.toLowerCase();
     return false;
   };
 
@@ -123,7 +157,7 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
     if (!next) return;
     setQuery("");
     setExpanded(false);
-    const first = pickerRows({ query: "", inBuild, expanded: false, allowNone, jobs, runtime, codeRow }).filter(isPickable);
+    const first = pickerRows({ query: "", inBuild, expanded: false, allowNone, jobs, runtime, codeRow, own, extras: extraRows }).filter(isPickable);
     setActive(Math.max(0, first.findIndex(isChosen)));
   };
 
@@ -137,6 +171,10 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
     else if (row.kind === "code") code?.onChoose();
     else if (row.kind === "tool") onChange(row.tool.id);
     else if (row.kind === "use") onChange(row.name.trim().slice(0, TYPED_TOOL_MAX));
+    else if (row.kind === "own") {
+      if (onEntry) onEntry(row.entry);
+      else onChange(row.entry.name);
+    } else if (row.kind === "extra") extras?.find((extra) => extra.id === row.id)?.onChoose();
     else return;
     setOpen(false);
   };
@@ -222,13 +260,11 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
 
   /* Prompt 24: on a phone the field pushes a full-screen searchable list inside the sheet; names as plain text, no marks. */
   if (phone) {
-    const valueOf = (row: PickerRow, at: number): string => (row.kind === "tool" ? `tool:${row.tool.id}` : row.kind === "use" ? `use:${row.name}` : row.kind);
+    const valueOf = (row: PickerRow, at: number): string => (row.kind === "tool" ? `tool:${row.tool.id}` : row.kind === "use" ? `use:${row.name}` : row.kind === "own" ? `own:${row.entry.name}` : row.kind === "extra" ? `extra:${row.id}` : `${row.kind}:${at}`);
     const groups: { head?: string; items: { value: string; label: string; line?: string; disabled?: boolean }[] }[] = [{ items: [] }];
     rows.forEach((row, at) => {
-      if (row.kind === "heading") {
-        groups.push({ head: row.label, items: [] });
-        return;
-      }
+      if (row.kind === "heading" || at === firstExtra) groups.push({ head: row.kind === "heading" ? row.label : undefined, items: [] });
+      if (row.kind === "heading") return;
       groups[groups.length - 1].items.push({ value: valueOf(row, at), label: rowName(row, noneLabel, code?.label), line: row.kind === "tool" ? JOB_COPY.line(row.tool, jobs) || undefined : undefined });
     });
     const chosenRow = rows.find((row) => isPickable(row) && isChosen(row));
@@ -308,8 +344,9 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
                   {row.label}
                 </div>
               ) : (
+                <Fragment key={`${row.kind}-${row.kind === "tool" ? row.tool.id : row.kind === "use" ? row.name : row.kind === "own" ? row.entry.name : row.kind === "extra" ? row.id : index}`}>
+                {index === firstExtra && index > 0 ? <div role="separator" data-testid="picker-rule" style={{ borderTop: `1px solid ${t.hairline}`, margin: "4px 0" }} /> : null}
                 <div
-                  key={`${row.kind}-${row.kind === "tool" ? row.tool.id : row.kind === "use" ? row.name : index}`}
                   id={rowId(row)}
                   role="option"
                   aria-selected={isChosen(row)}
@@ -322,6 +359,8 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
                   style={rowStyle(row)}
                 >
                   {row.kind === "tool" ? <ModelMark tool={row.tool.id} size={size.icon} /> : null}
+                  {row.kind === "own" ? <AppMark name={row.entry.name} small /> : null}
+                  {row.kind === "extra" ? <ExtraMark mark={extras?.find((extra) => extra.id === row.id)?.mark ?? "plus"} /> : null}
                   {row.kind === "tool" && JOB_COPY.line(row.tool, jobs) ? (
                     <span style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0, padding: "4px 0" }}>
                       <span id={`${rowId(row)}-name`}>{rowName(row, noneLabel, code?.label)}</span>
@@ -331,6 +370,7 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
                     <span style={{ minWidth: 0 }}>{rowName(row, noneLabel, code?.label)}</span>
                   )}
                 </div>
+                </Fragment>
               ),
             )}
             {pickable.length === 0 ? <span style={VISUALLY_HIDDEN}>No tools match.</span> : null}
@@ -338,6 +378,15 @@ export function ToolPicker({ value, onChange, inBuild, allowNone = false, label,
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** RT-03: what sits in a picker's own row in the logo's place: the plus glyph, or a short mark in the data face. */
+function ExtraMark({ mark }: { mark: PickerExtra["mark"] }) {
+  return (
+    <span aria-hidden="true" style={{ width: size.icon, display: "inline-flex", justifyContent: "center", flexShrink: 0, color: t.text2, fontFamily: DM_MONO, fontSize: textStep.meta }}>
+      {mark === "plus" ? <Glyph name="plus" size={size.icon} /> : mark.text}
+    </span>
   );
 }
 

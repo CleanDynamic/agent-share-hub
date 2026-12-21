@@ -136,7 +136,7 @@ import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
+import { CONNECTION_MARK_COPY, ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -1579,9 +1579,21 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
   ) : (
     <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
-      {(step.kind === "tool" || step.kind === "repo") && !phone ? <MarkedName name={step.kind === "tool" ? (step.tool ?? stepTitle(step)) : "github"}><FindHit text={stepTitle(step)} /></MarkedName> : <FindHit text={stepTitle(step)} />}
+      {(step.kind === "tool" || step.kind === "repo") && !phone ? (
+        <MarkedName name={step.kind === "tool" ? (step.tool ?? stepTitle(step)) : "github"} after={customMark(step)}>
+          <FindHit text={stepTitle(step)} />
+        </MarkedName>
+      ) : (
+        <FindHit text={stepTitle(step)} />
+      )}
     </h3>
   );
+}
+
+/** RT-03: a custom tool's connection mark, after its name, where it has one. */
+function customMark(step: Step): ReactNode {
+  const words = step.kind === "tool" && step.app?.custom && step.app.connection ? CONNECTION_MARK_COPY[step.app.connection] : undefined;
+  return words ? <ConnectionMark>{words}</ConnectionMark> : null;
 }
 
 /** The one text link at the right of a tile's footer: "Open prompt", "Show agents". It does not reach the tile's own click; "Open prompt" selects the prompt through its handler (F11). */

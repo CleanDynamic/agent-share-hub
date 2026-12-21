@@ -256,15 +256,15 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(field.value).toBe("Triage my inbox");
   });
 
-  it("offers a typed model through Other model… for a tool that takes one", () => {
+  it("offers a typed model through Another model for a tool that takes one (RT-03)", () => {
     const props = list();
     pickTool("claude code", "Claude Code");
     openMenu("model");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Other model…" }));
-    const other = screen.getByRole("textbox", { name: "Other model" }) as HTMLInputElement;
+    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    const other = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
     expect(other.maxLength).toBe(40);
     fireEvent.change(other, { target: { value: "my-local-llm" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
     fireEvent.change(screen.getByPlaceholderText("Add a prompt to this session"), { target: { value: "Go" } });
     fireEvent.click(screen.getByTestId("composer-add"));
     expect(props.onAddPrompt).toHaveBeenCalledWith({ text: "Go", tool: "claude-code", model: "my-local-llm" });

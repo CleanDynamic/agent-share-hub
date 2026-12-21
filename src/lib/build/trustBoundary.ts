@@ -18,6 +18,7 @@
 //
 // It describes the build; it blocks nothing. PURE.
 
+import { labelOf } from "@/lib/build/customEntry";
 import { toolName } from "@/lib/tools/registry";
 
 import { accessOfPermission, actsAsBuilder } from "./toolAccess";
@@ -49,7 +50,7 @@ function toolsOf(payload: Raw, all: readonly TeamNode[]): string[] {
   return raw.flatMap((entry) => {
     if (typeof entry === "string" && entry.trim()) return [entry.trim()];
     const ref = isRecord(entry) && typeof entry.tool_ref === "string" ? entry.tool_ref : null;
-    const service = ref ? payloadOf(all.find((node) => node.id === ref && node.type === TOOL_NODE)).service : null;
+    const service = ref ? labelOf(payloadOf(all.find((node) => node.id === ref && node.type === TOOL_NODE)).service) : null;
     return typeof service === "string" && service.trim() ? [service.trim()] : [];
   });
 }
@@ -68,7 +69,7 @@ const approvalOf = (agent: TeamNode, all: readonly TeamNode[], meta: Meta): stri
 
 /** SW-07 P4: the account a tool used, from its Tool node in the build (by service), when one says. */
 function accountOf(tool: string, all: readonly TeamNode[]): unknown {
-  const node = all.find((candidate) => candidate.type === TOOL_NODE && payloadOf(candidate).service === tool && payloadOf(candidate).account !== undefined);
+  const node = all.find((candidate) => candidate.type === TOOL_NODE && labelOf(payloadOf(candidate).service) === tool && payloadOf(candidate).account !== undefined);
   return node ? payloadOf(node).account : undefined;
 }
 

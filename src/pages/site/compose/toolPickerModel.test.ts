@@ -40,8 +40,9 @@ describe("pickerRows", () => {
     const session = toolsFor(PICKER_JOBS.session).map((tool) => tool.id);
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("github"));
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("midjourney"));
-    // The Result's application: 8, then 9. Nothing has job 8 yet (RT-09), so the apps lead.
-    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("github");
+    // The Result's application: 8, then 9. RT-03's Replicate is the one entry with job 8 so far (RT-09 adds the rest), then the apps.
+    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("replicate");
+    expect(toolsFor(PICKER_JOBS.resultApplication)[1].id).toBe("github");
     expect(toolsFor(PICKER_JOBS.session, { inBuild: ["Gmail"] })[0].id).toBe("gmail");
   });
 
@@ -164,5 +165,24 @@ describe("CA-13 rule 5 · Runtime models and services in the pickers", () => {
 
   it("finds a runtime model by typing when it is asked for", () => {
     expect(ids(pickerRows({ ...ai, query: "jev", runtime: true }))).toContain("typesafe-jev");
+  });
+});
+
+describe("RT-03: the maker's own entries and the picker's own rows", () => {
+  const own = [{ custom: true as const, kind: "server" as const, name: "Blender MCP" }];
+  const extras = [{ id: "server", label: "Add another MCP server" }];
+
+  it("puts the maker's own entries under the build's own, and the picker's rows last", () => {
+    const rows = pickerRows({ query: "", inBuild: ["github"], expanded: false, allowNone: false, jobs: PICKER_JOBS.addTool, own, extras });
+    const headings = rows.flatMap((row) => (row.kind === "heading" ? [row.label] : []));
+    expect(headings.slice(0, 2)).toEqual(["In this build", "Yours"]);
+    expect(rows[rows.length - 1]).toEqual({ kind: "extra", id: "server", label: "Add another MCP server" });
+  });
+
+  it("finds an own entry by name, and then offers no Use row for it", () => {
+    const rows = pickerRows({ query: "blender mcp", inBuild: [], expanded: false, allowNone: false, jobs: PICKER_JOBS.addTool, own, extras });
+    expect(rows.filter((row) => row.kind === "own")).toHaveLength(1);
+    expect(rows.some((row) => row.kind === "use")).toBe(false);
+    expect(rows[rows.length - 1].kind).toBe("extra");
   });
 });

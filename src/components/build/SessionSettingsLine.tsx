@@ -100,7 +100,7 @@ export function SessionSettingsLine({ settings, stored, storedModel, continuesAf
       ) : null}
       {open ? (
         <div data-testid="session-settings-change" style={{ display: "flex", flexDirection: "column", gap: space[3], minWidth: 0 }}>
-          <ModelPicker tool={settings.tool} value={settings.model} onChange={(model) => onSettings({ ...own, model: model ?? "" })} phone={phone} field anyWithoutTool />
+          <ModelPicker tool={settings.tool} value={settings.model} onChange={(model) => onSettings({ ...own, model: model ?? "" })} onEntry={(entry) => onSettings({ ...own, model: entry.name, modelEntry: entry })} phone={phone} field anyWithoutTool />
           <SegmentedField<Effort>
             label={SESSION_LINE_COPY.effort}
             phone={phone}

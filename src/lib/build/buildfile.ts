@@ -51,6 +51,8 @@ import type {
 import { PORTABLE_FORMAT_VERSION } from "./portable";
 import type { FieldDef, NodeType } from "./types";
 import { SITE_NAME } from "@/lib/site";
+import { CUSTOM_NAME_MAX, customEntryOf } from "./customEntry";
+import { redactEntry } from "./mcpConfig";
 
 // =============================================================================
 // Limits
@@ -134,7 +136,8 @@ export type BuildFileWarningCode =
   | "FIELD_COERCION"
   | "UNKNOWN_ENUM_VALUE"
   | "UNKNOWN_EVENT_KIND"
-  | "UNKNOWN_VISIBILITY";
+  | "UNKNOWN_VISIBILITY"
+  | "SECRET_REMOVED";
 
 /**
  * Thrown by the extraction stage so `extractEnvelope` can keep the plain
@@ -768,6 +771,59 @@ function countNodes(raw: unknown, limit = MAX_BUILDFILE_NODES): number {
   return total;
 }
 
+/** The tool node type: a copy of graph's TOOL_TYPE, which this module can't import without a cycle through the registry. */
+const TOOL_NODE_TYPE = "integration";
+
+/**
+ * A tool's `service` when the file wrote an object there (RT-03, Decision 7). The format asks for a name, and a name is
+ * left to the ordinary field rules (null here). An object marked `custom: true` with a name the site can keep becomes a
+ * custom entry, its secrets taken out first and named in a warning. Any other object gives its name to the tool and the
+ * rest of it to the note, with the usual warning: the tool's name is never a block of JSON.
+ */
+function readService(
+  rawPayload: unknown,
+  context: FieldWarnings,
+  where: string
+): { value: unknown; extras: string[] } | null {
+  if (!isRecord(rawPayload) || !isRecord(rawPayload.service)) return null;
+  const raw = rawPayload.service;
+  const name = typeof raw.name === "string" ? raw.name.replace(/\s+/g, " ").trim() : "";
+  const entry = raw.custom === true && name && name.length <= CUSTOM_NAME_MAX ? customEntryOf(raw) : null;
+
+  if (entry) {
+    const { entry: kept, dropped } = redactEntry(entry);
+    if (dropped.length > 0) {
+      warn(
+        context,
+        "SECRET_REMOVED",
+        `${where}: the tool's ${dropped.join(", ")} looked like a key and ${dropped.length === 1 ? "was" : "were"} not kept.`
+      );
+    }
+    const left = Object.keys(raw).filter((key) => !(key in entry) && raw[key] !== undefined);
+    if (left.length > 0) {
+      warn(
+        context,
+        "UNKNOWN_FIELD",
+        `${where}: ${left.length} key${left.length === 1 ? "" : "s"} a custom tool does not have (${left.join(", ")}) ${left.length === 1 ? "was" : "were"} moved into the note.`
+      );
+    }
+    return { value: kept, extras: left.map((key) => `service.${key}: ${asNoteValue(raw[key])}`) };
+  }
+
+  const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== "name" || !name));
+  warn(
+    context,
+    "UNKNOWN_FIELD",
+    name
+      ? `${where}: "service" is not a name or a custom entry the site can keep. "${name.slice(0, CUSTOM_NAME_MAX)}" was kept as the tool and the rest moved into the note.`
+      : `${where}: "service" has no name. It was moved into the note.`
+  );
+  return {
+    value: name ? name.slice(0, CUSTOM_NAME_MAX) : null,
+    extras: Object.keys(rest).length > 0 ? [`service: ${asNoteValue(rest)}`] : [],
+  };
+}
+
 function proposeNode(
   entry: Record<string, unknown>,
   path: string,
@@ -795,7 +851,13 @@ function proposeNode(
   }
 
   const fields = context.types.get(type)?.schema.fields ?? [];
-  const { payload, extras } = splitPayload(entry.payload, fields, context, where);
+  const service = type === TOOL_NODE_TYPE ? readService(entry.payload, context, where) : null;
+  const raw = service && isRecord(entry.payload) ? Object.fromEntries(Object.entries(entry.payload).filter(([key]) => key !== "service")) : entry.payload;
+  const { payload, extras } = splitPayload(raw, fields, context, where);
+  if (service) {
+    if (service.value !== null) payload.service = service.value;
+    extras.unshift(...service.extras);
+  }
 
   const existing = readString(entry.note);
   const note = [existing, extras.length > 0 ? extras.join("\n") : null]

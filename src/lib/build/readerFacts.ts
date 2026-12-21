@@ -6,6 +6,7 @@
 import { modelLabel } from "@/lib/models/registry";
 import { toolName } from "@/lib/tools/registry";
 
+import { labelOf } from "./customEntry";
 import type { Step } from "./graph";
 import { DATASET_USE_LABEL, datasetAccessLine, datasetOf, datasetSampleShown, datasetStructureLine, licenceLine, repoOf, repoDay, REPO_PIN_LABEL, systemPromptOf } from "./sourceTiles";
 import { evidenceText } from "./evidenceKinds";
@@ -85,7 +86,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "File path", text: str(raw.filename), mono: true });
   } else if (step.kind === "system_prompt") {
     const facts = systemPromptOf(raw);
-    add({ label: "Model", text: str(raw.model) });
+    add({ label: "Model", text: labelOf(raw.model) ?? "" });
     add({ label: "Version", text: facts.version ?? "" });
     const saved = variablesOf(raw.variables);
     add({ label: "Variables", lines: variableNamesIn(facts.text).flatMap((name) => {

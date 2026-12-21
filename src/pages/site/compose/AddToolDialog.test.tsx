@@ -58,8 +58,8 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
   it("RT-02: lists every tool, apps and services first, AI tools too", () => {
     open();
     fireEvent.click(toolButton());
-    // Higgsfield has an official MCP server (job 4), the first job Add a tool asks for; then the apps (job 9).
-    expect(screen.getAllByRole("option").slice(0, 6).map(nameOf)).toEqual(["Higgsfield", "GitHub", "Supabase", "Stripe", "Slack", "Gmail"]);
+    // Higgsfield and (from RT-03) Replicate have an official MCP server (job 4), the first job Add a tool asks for; then the apps (job 9).
+    expect(screen.getAllByRole("option").slice(0, 6).map(nameOf)).toEqual(["Higgsfield", "Replicate", "GitHub", "Supabase", "Stripe", "Slack"]);
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
     const names = screen.getAllByRole("option").map(nameOf);
     expect(names).toEqual(expect.arrayContaining(["GitHub", "Stripe", "Supabase", "Gmail", "Vercel", "n8n", "Claude", "Higgsfield", "Lovable"]));
