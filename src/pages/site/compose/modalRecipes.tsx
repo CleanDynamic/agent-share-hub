@@ -73,7 +73,7 @@ import { t, tokenAlpha } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
-import { TEXT_LINK_BOX } from "./tileRecipes";
+import { ROUTE, TEXT_LINK_BOX } from "./tileRecipes";
 import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
 export { GrowArea, useGrowingArea } from "./growingArea";
 export { useOptionalSections } from "./useOptionalSections";
@@ -453,6 +453,19 @@ export function WindowFooter({ status, statusTestId = "modal-status", children, 
   );
 }
 
+/* ── RT-03: a server a pasted config names ── */
+
+/** One server found in a pasted config: its mark, its name, and what it is in 13 `--text2` ("Local (stdio) · uvx blender-mcp · listed"). */
+export function FoundRow({ mark, name, line, testId = "found-server" }: { mark: ReactNode; name: string; line: string; testId?: string }) {
+  return (
+    <div data-testid={testId} style={{ display: "grid", gridTemplateColumns: `${size.icon}px ${ROUTE.foundName}px minmax(0, 1fr)`, alignItems: "center", columnGap: space[3], minHeight: 36, borderTop: `1px solid ${t.hairline}`, minWidth: 0 }}>
+      {mark}
+      <span style={{ ...type(textStep.body, 400, t.text, 20), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+      <span style={{ ...type(textStep.meta, 400, t.text2, 16), overflowWrap: "anywhere" }}>{line}</span>
+    </div>
+  );
+}
+
 /* ── rows and blocks ── */
 
 export interface RowProps {
@@ -468,11 +481,13 @@ export interface RowProps {
   noRule?: boolean;
   phone: boolean;
   testId?: string;
+  /** RT-03: the label column's width, when the screen's rows use another (a custom entry's rows: `ROUTE.labelColumn`). */
+  column?: number;
   children: ReactNode;
 }
 
 /** A short field: its label in a 148 column, its control beside it; stacked on a phone. */
-export function Row({ label, id, group = false, hint, top = false, noRule = false, phone, testId = "field-row", children }: RowProps) {
+export function Row({ label, id, group = false, hint, top = false, noRule = false, phone, testId = "field-row", column = 148, children }: RowProps) {
   const inset = useModalInset();
   const labelBlock = (
     <span style={{ display: "flex", flexDirection: "column", gap: 2, paddingTop: top && !phone ? 7 : 0, minWidth: 0 }}>
@@ -495,7 +510,7 @@ export function Row({ label, id, group = false, hint, top = false, noRule = fals
       data-testid={testId}
       style={{
         display: "grid",
-        gridTemplateColumns: phone ? "minmax(0, 1fr)" : "148px minmax(0, 1fr)",
+        gridTemplateColumns: phone ? "minmax(0, 1fr)" : `${column}px minmax(0, 1fr)`,
         columnGap: space[4],
         rowGap: space[2],
         alignItems: top || phone ? "start" : "center",

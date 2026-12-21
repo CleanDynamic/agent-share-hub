@@ -92,6 +92,12 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   source?: string | null;
   /** For a required question: whether it holds an answer. Absent: it does when `answer` is not null. */
   answered?: boolean;
+  /** RT-03: a screen opened from inside the question (Add a tool's "Which MCP server?"): Back runs this, even on the first screen. */
+  back?: () => void;
+  /** RT-03: the eyebrow says only where the window is, without "Question n of m" (a pasted config, which ends the window). */
+  uncounted?: boolean;
+  /** RT-03: the screen's own primary in place of Skip and Next ("Add 3"). */
+  primary?: { label: string; onClick: () => void; disabled?: boolean };
 }
 
 /** SW-09: what a progression gives Describe it. */
@@ -192,7 +198,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
   const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
   const base = lead ?? where;
-  const eyebrow = question ? PROGRESSION_COPY.counter(base, at, total) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
+  const eyebrow = question ? (question.uncounted ? base : PROGRESSION_COPY.counter(base, at, total)) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
   /** What an answer came from: the caller's own word, else the description's while the answer is the one it gave. */
   const sourceOf = (candidate: ProgressionScreen<A>): string | null =>
     candidate.source ?? (filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : null);
@@ -243,6 +249,10 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   };
   const back = () => {
     leaveField();
+    if (question?.back) {
+      question.back();
+      return;
+    }
     const before = previousScreen(live, answers, screen);
     if (fromReview) go(REVIEW);
     else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : FOUND);
@@ -251,7 +261,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     else requestClose();
   };
   /** WD-01: the first screen has no Back: nothing comes before it. */
-  const firstScreen = screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(live, answers, screen) === null;
+  const firstScreen = !question?.back && screen !== REVIEW && !fromReview && !describing && !(queue && queued >= 0) && previousScreen(live, answers, screen) === null;
   const skip = () => {
     leaveField();
     if (opened.current !== null) latest.current.restore(opened.current);
@@ -322,7 +332,9 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     const target = event.target as HTMLElement;
     if (target.closest(OWN_ENTER)) return;
     event.preventDefault();
-    next();
+    if (question.primary) {
+      if (!question.primary.disabled) question.primary.onClick();
+    } else next();
   };
 
   const rows = reviewRows(
@@ -506,12 +518,17 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
             </RecipeButton>
           )}
           <div style={FOOT_SIDE}>
-            {question && !question.required ? (
+            {question?.primary ? (
+              <RecipeButton small phone={phone} data-testid="progression-primary" disabled={question.primary.disabled} onClick={question.primary.onClick}>
+                {question.primary.label}
+              </RecipeButton>
+            ) : null}
+            {question && !question.primary && !question.required ? (
               <RecipeButton small phone={phone} data-testid="progression-skip" onClick={skip}>
                 {PROGRESSION_COPY.skip}
               </RecipeButton>
             ) : null}
-            {question ? (
+            {question?.primary ? null : question ? (
               <RecipeButton small phone={phone} data-testid="progression-next" disabled={!canGoOn(question, answered)} onClick={next}>
                 {last || fromReview ? PROGRESSION_COPY.review : PROGRESSION_COPY.next}
               </RecipeButton>

@@ -14,24 +14,36 @@
 
    SW-09: added (never edited), with Describe it on, the window first offers a description that fills these answers.
 
+   RT-03, Decision 7: under the picker's list, after a rule, two rows of its own.
+   - "Add another MCP server": question 1 becomes "Which MCP server?" in the same window (Name, Link, Where it ran, Made by),
+     with Back to the picker. Next goes on to the connection, MCP server already chosen. The server is saved as a custom entry
+     in `service` and to the maker's account for reuse (`saveCustomEntry`).
+   - "Paste an MCP config": a text area read by `readMcpConfig`, every key in it cut to its prefix as it is pasted (`maskSecrets`). Under it the servers found (mark, where each ran, whether the
+     registry lists it) and one line for each value dropped, by name. "Add n" adds one Tool tile per server, and closes.
+
    Opened on a tool that is there (`edit`), it opens on the review, and what only that window has (tools used, used by, how it
    runs) is under More detail. No secret value is ever asked for, shown or stored. */
 
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { CONNECTION_LABEL, TOOL_CONNECTIONS, TOOL_RUNS_AT, TOOL_SCOPES_MAX, type ToolConnection, type ToolRunsAt } from "@/lib/build/graph";
 import { TOOL_ALTERNATIVES_MAX, TOOL_PLAN_MAX, TOOL_SETUP_LINE_MAX, TOOL_SETUP_MAX, linesOf, type ToolPermission } from "@/lib/build/tileExtras";
 import { TOOL_ACCESSES, TOOL_ACCESS_LABEL, TOOL_ACCOUNTS, TOOL_ACCOUNT_LABEL, accessOfPermission, type ToolAccess, type ToolAccount } from "@/lib/build/toolAccess";
+import { saveCustomEntry } from "@/lib/build/customEntries";
+import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, type CustomEntry, type CustomMadeBy } from "@/lib/build/customEntry";
+import { commandLine, maskSecrets, readMcpConfig, type FoundServer } from "@/lib/build/mcpConfig";
 import { toolFor, toolName } from "@/lib/tools/registry";
+import { ModelMark } from "@/components/brand/ModelMark";
 
 import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
 import type { EditMode } from "./ModalFrame";
-import { Block, BlockHead, FieldArea, FieldInput, Hint, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
+import { Alert, Block, BlockHead, FieldArea, FieldInput, FoundRow, Hint, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
+import { AppMark, ROUTE } from "./tileRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
-import { ToolPicker } from "./ToolPicker";
+import { ToolPicker, type PickerExtra } from "./ToolPicker";
 import { PICKER_JOBS } from "./toolPickerModel";
 
 export const TOOL_DIALOG_COPY = {
@@ -73,7 +85,45 @@ export const TOOL_DIALOG_COPY = {
   setupCount: (n: number) => `${n} setup ${n === 1 ? "step" : "steps"}`,
   alternativesAnswer: (names: readonly string[]) => `Alternatives: ${names.join(", ")}`,
   moreDetail: "More detail",
+  /** RT-03: a server the registry doesn't list, and a pasted config. */
+  anotherServer: "Add another MCP server",
+  pasteConfig: "Paste an MCP config",
+  server: {
+    title: "Which MCP server?",
+    name: "Name",
+    link: "Link",
+    linkPlaceholder: "A repo, npm package or URL",
+    ranAt: "Where it ran",
+    madeBy: "Made by",
+    /** The app's maker, by the app's name when the server's name gives it ("Blender MCP" is Blender's). */
+    maker: (app: string) => app || "The app's maker",
+    someoneElse: "Someone else",
+  },
+  paste: {
+    title: "Paste an MCP config",
+    box: "MCP config",
+    count: (n: number) => `${n} ${n === 1 ? "server" : "servers"}`,
+    listed: "listed",
+    /** RT-03: a value dropped from the config, by its name only. */
+    notSaved: (name: string) => `Not saved: the value of ${name}.`,
+    unreadable: "This isn't a config this can read. Paste the JSON that holds mcpServers.",
+    none: "No servers found. Paste the JSON that holds mcpServers.",
+    add: (n: number) => `Add ${n}`,
+  },
 } as const;
+
+/** "Blender MCP" is Blender's: the server's name without "MCP" or "server". */
+const appOfServer = (name: string): string => name.replace(/[\s_-]*\b(mcp|server)\b[\s_-]*/gi, " ").trim();
+
+/** Where the server ran, in the window's words. */
+const ranAtLabel = (at: ToolRunsAt | null): string | null => (at === "local" ? TOOL_DIALOG_COPY.transportLocal : at === "web" ? TOOL_DIALOG_COPY.transportRemote : null);
+
+/** A server found in a pasted config, as the tile it becomes: a listed tool by its name, else a custom server. */
+export function inputOfServer(server: FoundServer): AddToolInput {
+  const base: AddToolInput = { service: server.tool ? server.tool.name : server.key, connection: "mcp", scopes: "", permissions: null, plan: "", setup: [], alternatives: [], runsAt: server.runsAt, account: null };
+  if (server.tool) return base;
+  return { ...base, custom: { custom: true, kind: "server", name: server.key, ...(server.link ? { link: server.link } : null), ...(server.runsAt ? { runs_at: server.runsAt } : null) } };
+}
 
 /** The nine ways a tool was connected, in the words the tile uses. */
 export const CONNECTION_CHOICES: readonly { value: ToolConnection; label: string }[] = TOOL_CONNECTIONS.map((value) => ({ value, label: CONNECTION_LABEL[value] }));
@@ -107,12 +157,15 @@ export interface AddToolInput {
   account?: ToolAccount | null;
   /** SW-09: the builder's description, saved as the step's note once it is added. */
   note?: string;
+  /** RT-03: a tool the registry doesn't list, stored in `service` in place of its name. */
+  custom?: CustomEntry | null;
 }
 
 export interface AddToolDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd?: (input: AddToolInput) => void;
+  /** Each tile added; a pasted config adds one per server, each waited for in turn. */
+  onAdd?: (input: AddToolInput) => void | Promise<unknown>;
   /** The tools the build already uses, first in the application picker. */
   inBuild?: readonly string[];
   /** CA-18: what the form starts with, when it is opened on a tool that is there. */
@@ -135,6 +188,7 @@ interface Held {
   setup: string;
   alternatives: string[];
   all: boolean;
+  custom: CustomEntry | null;
 }
 
 function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<AddToolDialogProps, "onAdd" | "inBuild" | "seed" | "edit" | "start"> & { onClose: () => void; phone: boolean }) {
@@ -152,6 +206,11 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const [all, setAll] = useState(shownAt >= CONNECTIONS_SHOWN);
   const [description, setDescription] = useState("");
   const uid = useId();
+  /** RT-03: what question 1 shows: the picker, a server by hand, or a pasted config. */
+  const [mode, setMode] = useState<"pick" | "server" | "paste">("pick");
+  const [custom, setCustom] = useState<CustomEntry | null>(seed?.custom ?? null);
+  const [pasted, setPasted] = useState("");
+  const found = useMemo(() => readMcpConfig(pasted), [pasted]);
 
   /** SW-09: found answers into the controls; the questions they answered. */
   const applyFound = (found: Found): string[] => {
@@ -187,7 +246,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     return ids;
   };
 
-  const service = picked ? (toolName(picked) ?? picked.trim()) : "";
+  const service = custom ? custom.name : picked ? (toolName(picked) ?? picked.trim()) : "";
   const steps = linesOf(setup);
   const input = (): AddToolInput => ({
     service,
@@ -199,10 +258,11 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     alternatives,
     runsAt: connection === "mcp" ? runsAt : null,
     account,
+    ...(custom ? { custom: { ...custom, ...(connection === "mcp" && runsAt ? { runs_at: runsAt } : null) } } : null),
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all });
+  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all, custom });
   const restore = (held: Held) => {
     setPicked(held.picked);
     setConnection(held.connection);
@@ -214,24 +274,138 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     setSetup(held.setup);
     setAlternatives(held.alternatives);
     setAll(held.all);
+    setCustom(held.custom);
   };
+
+  /** RT-03: a server by hand: question 1 becomes its rows, MCP server chosen. */
+  const openServer = () => {
+    setCustom((now) => now ?? { custom: true, kind: "server", name: "" });
+    setPicked(null);
+    setConnection("mcp");
+    setMode("server");
+  };
+  const setServer = (patch: Partial<CustomEntry>) => setCustom((now) => ({ ...(now ?? { custom: true, kind: "server", name: "" }), ...patch }));
+  const backToPicker = () => {
+    setCustom(null);
+    setMode("pick");
+  };
+  const extras: PickerExtra[] | undefined = edit
+    ? undefined
+    : [
+        { id: "server", label: TOOL_DIALOG_COPY.anotherServer, mark: "plus", onChoose: openServer },
+        { id: "paste", label: TOOL_DIALOG_COPY.pasteConfig, mark: { text: "{ }" }, onChoose: () => setMode("paste") },
+      ];
+  /** RT-03: each server found, added in turn as its own Tool tile. */
+  const addPasted = async () => {
+    for (const server of found.servers) {
+      const one = inputOfServer(server);
+      if (one.custom) void saveCustomEntry(one.custom);
+      await onAdd?.(one);
+    }
+    onClose();
+  };
+  const madeByItems: readonly { value: CustomMadeBy; label: string }[] = [
+    { value: "maker", label: TOOL_DIALOG_COPY.server.maker(appOfServer(custom?.name ?? "")) },
+    { value: "other", label: TOOL_DIALOG_COPY.server.someoneElse },
+  ];
 
   const transport = connection === "mcp" && runsAt ? TRANSPORTS.find((entry) => entry.value === runsAt)?.label : null;
   const needs = [plan.trim() || null, steps.length > 0 ? TOOL_DIALOG_COPY.setupCount(steps.length) : null, alternatives.length > 0 ? TOOL_DIALOG_COPY.alternativesAnswer(alternatives) : null].filter(Boolean).join(" · ");
   const choices = all ? CONNECTION_CHOICES : CONNECTION_CHOICES.slice(0, CONNECTIONS_SHOWN);
 
   const questions: ProgressionScreen<null>[] = [
-    {
-      id: "app",
-      title: TOOL_DIALOG_COPY.questions.app,
-      required: true,
-      answer: service || null,
-      render: () => (
-        <Row id={`${uid}-tool`} label={TOOL_DIALOG_COPY.tool} group phone={phone} noRule>
-          <ToolPicker label={TOOL_DIALOG_COPY.tool} value={picked} onChange={setPicked} inBuild={inBuild} phone={phone} jobs={PICKER_JOBS.addTool} placeholder={TOOL_DIALOG_COPY.selectTool} field />
-        </Row>
-      ),
-    },
+    mode === "server"
+      ? {
+          id: "app",
+          title: TOOL_DIALOG_COPY.server.title,
+          required: true,
+          answer: service.trim() || null,
+          back: backToPicker,
+          render: () => (
+            <div data-testid="server-by-hand">
+              <Row id={`${uid}-server-name`} label={TOOL_DIALOG_COPY.server.name} phone={phone} noRule column={ROUTE.labelColumn}>
+                <FieldInput id={`${uid}-server-name`} phone={phone} value={custom?.name ?? ""} maxLength={CUSTOM_NAME_MAX} onChange={(event) => setServer({ name: event.target.value })} />
+              </Row>
+              <Row id={`${uid}-server-link`} label={TOOL_DIALOG_COPY.server.link} phone={phone} noRule column={ROUTE.labelColumn}>
+                <FieldInput id={`${uid}-server-link`} phone={phone} value={custom?.link ?? ""} maxLength={CUSTOM_LINK_MAX} placeholder={TOOL_DIALOG_COPY.server.linkPlaceholder} onChange={(event) => setServer({ link: event.target.value })} />
+              </Row>
+              <Row id={`${uid}-server-at`} label={TOOL_DIALOG_COPY.server.ranAt} group phone={phone} noRule column={ROUTE.labelColumn}>
+                <SegmentedField<ToolRunsAt> label={TOOL_DIALOG_COPY.server.ranAt} phone={phone} items={TRANSPORTS} value={runsAt} onChange={(next) => setRunsAt((current) => (current === next ? null : next))} />
+              </Row>
+              <Row id={`${uid}-server-by`} label={TOOL_DIALOG_COPY.server.madeBy} group phone={phone} noRule column={ROUTE.labelColumn}>
+                <SegmentedField<CustomMadeBy> label={TOOL_DIALOG_COPY.server.madeBy} phone={phone} items={madeByItems} value={custom?.made_by ?? null} onChange={(next) => setServer({ made_by: custom?.made_by === next ? undefined : next })} />
+              </Row>
+            </div>
+          ),
+        }
+      : mode === "paste"
+        ? {
+            id: "app",
+            title: TOOL_DIALOG_COPY.paste.title,
+            required: true,
+            answer: null,
+            uncounted: true,
+            back: backToPicker,
+            primary: { label: TOOL_DIALOG_COPY.paste.add(found.servers.length), onClick: () => void addPasted(), disabled: found.servers.length === 0 },
+            render: () => (
+              <div data-testid="pasted-config">
+                <Block label={TOOL_DIALOG_COPY.paste.box} noRule>
+                  <FieldArea id={`${uid}-config`} aria-label={TOOL_DIALOG_COPY.paste.box} phone={phone} rows={8} mono titled={false} value={pasted} onChange={(event) => setPasted(maskSecrets(event.target.value))} />
+                  {found.problem ? <Alert>{found.problem === "unreadable" ? TOOL_DIALOG_COPY.paste.unreadable : TOOL_DIALOG_COPY.paste.none}</Alert> : null}
+                </Block>
+                {found.servers.length > 0 ? (
+                  <Block label={TOOL_DIALOG_COPY.paste.count(found.servers.length)} testId="found-servers">
+                    <BlockHead label={TOOL_DIALOG_COPY.paste.count(found.servers.length)} />
+                    {found.servers.map((server) => (
+                      <FoundRow
+                        key={server.key}
+                        mark={server.tool ? <ModelMark tool={server.tool.id} size={16} /> : <AppMark name={server.key} small />}
+                        name={server.tool?.name ?? server.key}
+                        line={[ranAtLabel(server.runsAt), commandLine(server), server.tool ? TOOL_DIALOG_COPY.paste.listed : null].filter(Boolean).join(" · ")}
+                      />
+                    ))}
+                    {found.dropped.map((value) => (
+                      <Hint key={`${value.server}-${value.name}`} testId="not-saved">
+                        {TOOL_DIALOG_COPY.paste.notSaved(value.name)}
+                      </Hint>
+                    ))}
+                  </Block>
+                ) : null}
+              </div>
+            ),
+          }
+        : {
+            id: "app",
+            title: TOOL_DIALOG_COPY.questions.app,
+            required: true,
+            answer: service || null,
+            render: () => (
+              <Row id={`${uid}-tool`} label={TOOL_DIALOG_COPY.tool} group phone={phone} noRule>
+                <ToolPicker
+                  label={TOOL_DIALOG_COPY.tool}
+                  value={custom ? custom.name : picked}
+                  onChange={(next) => {
+                    setCustom(null);
+                    setPicked(next);
+                  }}
+                  onEntry={(entry) => {
+                    setPicked(null);
+                    setCustom(entry);
+                    if (entry.kind === "server") {
+                      setConnection("mcp");
+                      if (entry.runs_at) setRunsAt(entry.runs_at);
+                    }
+                  }}
+                  inBuild={inBuild}
+                  phone={phone}
+                  jobs={PICKER_JOBS.addTool}
+                  placeholder={TOOL_DIALOG_COPY.selectTool}
+                  field
+                  extras={extras}
+                />
+              </Row>
+            ),
+          },
     {
       id: "connection",
       title: TOOL_DIALOG_COPY.questions.connection,
@@ -356,8 +530,10 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
       restore={restore}
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
-        if (!service) return;
+        if (!service.trim()) return;
         const note = preparedDescription(description).text;
+        const entry = input().custom;
+        if (entry && !edit) void saveCustomEntry(entry);
         if (edit) edit.onSave(input());
         else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();

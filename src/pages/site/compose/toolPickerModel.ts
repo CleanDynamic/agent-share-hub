@@ -12,7 +12,12 @@
 // Kept, because they are about the build and not the tool: the runtime subcategory (CA-13 rule 5) is offered, first and
 // under its own heading, only where the picker asks for it (`runtime`), and left out everywhere else; the "No tool" and
 // "Built in code" rows.
+//
+// RT-03: the maker's own custom entries (`own`, saved to their account) come under the build's own, headed "Yours", and match a
+// query by name. A picker that offers its own rows (`extras`: Add a tool's "Add another MCP server" and "Paste an MCP config")
+// ends with them, after a rule, with or without a query.
 
+import { normalisedName, type CustomEntry } from "@/lib/build/customEntry";
 import type { JobNumber } from "@/lib/tools/jobs";
 import { RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, SUGGESTED_APPS, SUGGESTED_TOOLS, TOOLS, excludeRuntime, isPickable, isSuggested, spellingsOf, toolFor, type Tool } from "@/lib/tools/registry";
 
@@ -39,6 +44,8 @@ export const PICKER_COPY = {
   inBuild: "In this build",
   suggested: "Suggested",
   more: "More",
+  /** RT-03: the maker's own custom entries. */
+  yours: "Yours",
 } as const;
 
 /** Tool rows shown in each section before "Show all", and before "Show more". */
@@ -55,7 +62,11 @@ export type PickerRow =
   | { kind: "tool"; tool: Tool }
   | { kind: "showAll"; count: number }
   | { kind: "showMore"; count: number }
-  | { kind: "use"; name: string };
+  | { kind: "use"; name: string }
+  /** RT-03: one of the maker's own custom entries. */
+  | { kind: "own"; entry: CustomEntry }
+  /** RT-03: one of the picker's own rows after the rule, by its id. */
+  | { kind: "extra"; id: string; label: string };
 
 export interface PickerInput {
   query: string;
@@ -72,6 +83,10 @@ export interface PickerInput {
   runtime?: boolean;
   /** SV-27: offer "Built in code (no harness)" after the none row (an agent's Harness). */
   codeRow?: boolean;
+  /** RT-03: the maker's own custom entries, under the build's own. */
+  own?: readonly CustomEntry[];
+  /** RT-03: the picker's own rows, last, after a rule. */
+  extras?: readonly { id: string; label: string }[];
 }
 
 /** Lower case with spaces, `-`, `_` and `.` removed: the registry's own way of comparing spellings. */
@@ -154,7 +169,12 @@ export function runtimeRows(): PickerRow[] {
   ];
 }
 
-export function pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime = false, codeRow = false }: PickerInput): PickerRow[] {
+export function pickerRows(input: PickerInput): PickerRow[] {
+  const extras = (input.extras ?? []).map((extra): PickerRow => ({ kind: "extra", id: extra.id, label: extra.label }));
+  return [...toolPickerRows(input), ...extras];
+}
+
+function toolPickerRows({ query, inBuild, expanded, allowNone, jobs, runtime = false, codeRow = false, own = [] }: PickerInput): PickerRow[] {
   const parts = sections(jobs, { inBuild, runtime });
   const toolRows = (tools: readonly Tool[]): PickerRow[] => tools.map((tool) => ({ kind: "tool", tool }));
   const rows: PickerRow[] = [...(allowNone ? [{ kind: "none" } as const] : []), ...(codeRow ? [{ kind: "code" } as const] : [])];
@@ -164,7 +184,9 @@ export function pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime 
     const cut = (tools: readonly Tool[]) => (expanded ? tools : tools.slice(0, PICKER_LIMIT));
     const section = (label: string, tools: readonly Tool[]): PickerRow[] => (tools.length ? [{ kind: "heading", label }, ...toolRows(cut(tools))] : []);
     if (parts.runtime.length) rows.push(...runtimeRows());
-    rows.push(...section(PICKER_COPY.inBuild, parts.used), ...section(PICKER_COPY.suggested, parts.doing), ...section(PICKER_COPY.more, parts.rest));
+    rows.push(...section(PICKER_COPY.inBuild, parts.used));
+    if (own.length) rows.push({ kind: "heading", label: PICKER_COPY.yours }, ...(expanded ? own : own.slice(0, PICKER_LIMIT)).map((entry): PickerRow => ({ kind: "own", entry })));
+    rows.push(...section(PICKER_COPY.suggested, parts.doing), ...section(PICKER_COPY.more, parts.rest));
     const hidden = [parts.used, parts.doing, parts.rest].some((tools) => cut(tools).length < tools.length);
     if (hidden) rows.push({ kind: "showAll", count: toolsFor(jobs, { inBuild, runtime }).length });
     return rows;
@@ -174,6 +196,9 @@ export function pickerRows({ query, inBuild, expanded, allowNone, jobs, runtime 
   const shown = expanded ? found : found.slice(0, PICKER_LIMIT);
   rows.push(...toolRows(shown));
   if (shown.length < found.length) rows.push({ kind: "showMore", count: found.length - shown.length });
-  if (typed.length <= TYPED_TOOL_MAX && !toolFor(typed)) rows.push({ kind: "use", name: typed });
+  const wanted = normalisedName(typed);
+  const mine = own.filter((entry) => normalisedName(entry.name).includes(wanted));
+  rows.push(...mine.map((entry): PickerRow => ({ kind: "own", entry })));
+  if (typed.length <= TYPED_TOOL_MAX && !toolFor(typed) && !mine.some((entry) => normalisedName(entry.name) === wanted)) rows.push({ kind: "use", name: typed });
   return rows;
 }
