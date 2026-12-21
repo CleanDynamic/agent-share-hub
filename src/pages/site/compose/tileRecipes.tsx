@@ -243,6 +243,29 @@ export const RESPONSE_LINE: CSSProperties = { ...type(textStep.body, 400, t.text
 /** "Response" and a space before the words: the space and 2.5 more make the board's 6. */
 export const RESPONSE_WORD: CSSProperties = { color: t.label };
 
+/**
+ * RT-03: the route's measures (`design/reference/routes/README.md`), in one group. The connection mark: "MCP" in the data face
+ * 11/15, a 1px border in the line colour, padding 0 4, at the control's corner (6: the scale has no 4). A custom entry's rows: a 120 label column. A pasted
+ * config's found servers: their names in a 132 column.
+ */
+export const ROUTE = {
+  labelColumn: 120,
+  foundName: 132,
+  mark: { size: 11, line: 15, padX: 4 },
+} as const;
+
+/** RT-03: the connection mark's words, for the four ways the reference names; the other ways draw no mark. */
+export const CONNECTION_MARK_COPY: Partial<Record<string, string>> = { mcp: "MCP", api_key: "API", cli: "CLI", plugin: "Plugin" };
+
+/** RT-03: how a tool was connected, after its name, never in place of its logo: "MCP", "API", "CLI", "Plugin". */
+export function ConnectionMark({ children }: { children: ReactNode }) {
+  return (
+    <span data-testid="connection-mark" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, boxSizing: "border-box", padding: `0 ${ROUTE.mark.padX}px`, border: `1px solid ${t.line}`, borderRadius: r.control, fontFamily: DM_MONO, fontSize: ROUTE.mark.size, lineHeight: `${ROUTE.mark.line}px`, color: t.text2, whiteSpace: "nowrap" }}>
+      {children}
+    </span>
+  );
+}
+
 /** The app's mark: 20 square (16 small), radius 5, the control recipe, the app's logo or its initials. */
 export function AppMark({ name, small = false }: { name: string; small?: boolean }) {
   const side = small ? 16 : 20;
@@ -257,12 +280,13 @@ export function AppMark({ name, small = false }: { name: string; small?: boolean
   );
 }
 
-/** A name with its app's mark before it, 8 apart: a tool's or a repository's title. */
-export function MarkedName({ name, children }: { name: string; children: ReactNode }) {
+/** A name with its app's mark before it, 8 apart: a tool's or a repository's title. RT-03: `after` follows the name (a custom tool's connection mark). */
+export function MarkedName({ name, children, after }: { name: string; children: ReactNode; after?: ReactNode }) {
   return (
     <span style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
       <AppMark name={name} />
       <span style={ellipsis}>{children}</span>
+      {after}
     </span>
   );
 }

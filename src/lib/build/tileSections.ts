@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { customEntryOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
 import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
@@ -372,7 +373,13 @@ const FILE: readonly SectionDef[] = [
 ];
 
 const TOOL: readonly SectionDef[] = [
-  S("tool", "Tool", "External app the model used", (tile) => (tile.kind === "tool" ? one("Tool", tile.service) : null), true),
+  S("tool", "Tool", "External app the model used", (tile) => {
+    if (tile.kind !== "tool") return null;
+    // RT-03: a tool the registry doesn't list says its link, and who made it when it is a server.
+    const custom = customEntryOf(payloadOf(tile).service);
+    if (!custom?.link && !custom?.made_by) return one("Tool", tile.service);
+    return rows([["Tool", tile.service], ["Link", custom.link ?? null], ["Made by", custom.made_by === "maker" ? "The app's maker" : custom.made_by === "other" ? "Someone else" : null]]);
+  }, true),
   S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
     return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
