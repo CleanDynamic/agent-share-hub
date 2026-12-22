@@ -18,7 +18,8 @@ import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { StepStripTiles, tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
+import { ReferenceText } from "@/components/references/ReferenceText";
+import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
@@ -28,8 +29,10 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { AttachedStep } from "./AttachedStep";
+import { BuildAttachment } from "./BuildAttachment";
 import { usePieceState } from "./pieceStateContext";
 import { PostControl } from "./postControls";
+import { UnfoldedPiece } from "./UnfoldedPiece";
 import { STATE_COPY, firstName, repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
 import type { Post } from "@/lib/build/thread";
 
@@ -113,19 +116,6 @@ function SpaceLink({ to, children }: { to: string; children: string }) {
   );
 }
 
-/** Synth 11: attached work as a Card: "Build" in Text 3, the name 15/600, the facts in 13 Text 3 joined by " · " (its sessions and steps), then the steps. */
-function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: Extract<CardAttachment, { kind: "build" }>; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
-  const facts = [attachment.sessions > 0 ? sessionsWords(attachment.sessions) : null, attachment.steps > 0 ? `${attachment.steps} ${attachment.steps === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · ");
-  return (
-    <div data-testid="post-card-build" style={{ background: t.module, borderRadius: 12, padding: "12px 14px" }}>
-      <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>Build</div>
-      <div style={{ ...plain, marginTop: 2, fontSize: 15, fontWeight: 600, lineHeight: "20px", overflowWrap: "anywhere" }}>{attachment.title}</div>
-      {facts ? <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>{facts}</div> : null}
-      <StepStripTiles tiles={attachment.tiles} openLabel={STATE_COPY.requested} margin="8px 0 0" onPick={onPickTile} renderTile={renderTile} />
-    </div>
-  );
-}
-
 /** A topic's pictures and videos, exactly as a build's posts draw them: the post media grid, opening full size in the viewer. Nothing here is drawn another way. */
 export function PicturesBlock({ pictures, build }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[]; /** The one build the post attaches: its Map comes last. */ build?: { slug: string; title: string } | null }) {
   const nodes = pictures.map((picture) => ({ type: "postMedia", attrs: { mediaId: picture.path, w: null, h: null, alt: "", crop: null, aspect: null, zoom: null, warn: [], width: 100, caption: "" } }));
@@ -155,6 +145,7 @@ export function attachedBuildOf(attachments: readonly CardAttachment[]): { slug:
 export function AttachmentView({ attachment, onPickTile, renderTile }: { attachment: CardAttachment; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
   if (attachment.kind === "build") return <BuildAttachment attachment={attachment} onPickTile={onPickTile} renderTile={renderTile} />;
   if (attachment.kind === "step" || attachment.kind === "piece") return <AttachedStep attachment={attachment} />;
+  if (attachment.kind === "link") return <UnfoldedPiece to={attachment.to} />;
   if (attachment.kind === "picture") return <PicturesBlock pictures={[attachment]} />;
   if (attachment.kind === "line") {
     return (
@@ -393,7 +384,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               ...(clamp && !page ? { display: "-webkit-box", WebkitLineClamp: phone ? 6 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" } : null),
             }}
           >
-            {card.text}
+            <ReferenceText text={card.text} />
           </p>
         ) : null}
 

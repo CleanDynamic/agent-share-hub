@@ -1,0 +1,422 @@
+[
+ {
+  "w": 1440,
+  "th": "noon",
+  "cards": [
+   {
+    "x": 350,
+    "w": 444,
+    "h": 223,
+    "host": [
+     350,
+     444
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 334,
+    "w": 460,
+    "h": 223,
+    "host": [
+     334,
+     460
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    358,
+    768,
+    420,
+    53
+   ],
+   "field": [
+    358,
+    686,
+    420,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 1440,
+  "errs": []
+ },
+ {
+  "w": 1440,
+  "th": "dusk",
+  "cards": [
+   {
+    "x": 350,
+    "w": 444,
+    "h": 223,
+    "host": [
+     350,
+     444
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 334,
+    "w": 460,
+    "h": 223,
+    "host": [
+     334,
+     460
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    358,
+    768,
+    420,
+    53
+   ],
+   "field": [
+    358,
+    686,
+    420,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 1440,
+  "errs": []
+ },
+ {
+  "w": 1180,
+  "th": "noon",
+  "cards": [
+   {
+    "x": 220,
+    "w": 444,
+    "h": 223,
+    "host": [
+     220,
+     444
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 204,
+    "w": 460,
+    "h": 223,
+    "host": [
+     204,
+     460
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    228,
+    768,
+    420,
+    53
+   ],
+   "field": [
+    228,
+    686,
+    420,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 1180,
+  "errs": []
+ },
+ {
+  "w": 1180,
+  "th": "dusk",
+  "cards": [
+   {
+    "x": 220,
+    "w": 444,
+    "h": 223,
+    "host": [
+     220,
+     444
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 204,
+    "w": 460,
+    "h": 223,
+    "host": [
+     204,
+     460
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    228,
+    768,
+    420,
+    53
+   ],
+   "field": [
+    228,
+    686,
+    420,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 1180,
+  "errs": []
+ },
+ {
+  "w": 900,
+  "th": "noon",
+  "cards": [
+   {
+    "x": 92,
+    "w": 460,
+    "h": 223,
+    "host": [
+     92,
+     460
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 76,
+    "w": 476,
+    "h": 223,
+    "host": [
+     76,
+     476
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    100,
+    768,
+    436,
+    53
+   ],
+   "field": [
+    100,
+    686,
+    436,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 900,
+  "errs": []
+ },
+ {
+  "w": 900,
+  "th": "dusk",
+  "cards": [
+   {
+    "x": 92,
+    "w": 460,
+    "h": 223,
+    "host": [
+     92,
+     460
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 76,
+    "w": 476,
+    "h": 223,
+    "host": [
+     76,
+     476
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    100,
+    768,
+    436,
+    53
+   ],
+   "field": [
+    100,
+    686,
+    436,
+    78
+   ],
+   "row": 51
+  },
+  "h0": 158,
+  "h1": 158,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 900,
+  "errs": []
+ },
+ {
+  "w": 390,
+  "th": "noon",
+  "cards": [
+   {
+    "x": 74,
+    "w": 294,
+    "h": 223,
+    "host": [
+     74,
+     294
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 60,
+    "w": 308,
+    "h": 248,
+    "host": [
+     60,
+     308
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    16,
+    737,
+    284.53125,
+    53
+   ],
+   "field": [
+    16,
+    794,
+    284.53125,
+    40
+   ],
+   "row": 51
+  },
+  "h0": 80,
+  "h1": 64,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 390,
+  "errs": []
+ },
+ {
+  "w": 390,
+  "th": "dusk",
+  "cards": [
+   {
+    "x": 74,
+    "w": 294,
+    "h": 223,
+    "host": [
+     74,
+     294
+    ],
+    "gapAfterText": 12
+   },
+   {
+    "x": 60,
+    "w": 308,
+    "h": 248,
+    "host": [
+     60,
+     308
+    ],
+    "gapAfterText": 8
+   }
+  ],
+  "link": true,
+  "list": {
+   "list": [
+    16,
+    737,
+    284.53125,
+    53
+   ],
+   "field": [
+    16,
+    794,
+    284.53125,
+    40
+   ],
+   "row": 51
+  },
+  "h0": 80,
+  "h1": 64,
+  "val": "Look at Step 4 · Build the homepage ",
+  "sw": 390,
+  "errs": []
+ },
+ {
+  "embed": "dusk",
+  "main": [
+   0,
+   0,
+   400,
+   360
+  ],
+  "piece": [
+   12,
+   12,
+   376,
+   156
+  ],
+  "line": [
+   12,
+   176,
+   376,
+   20
+  ],
+  "sw": 400
+ },
+ {
+  "embed": "noon",
+  "main": [
+   0,
+   0,
+   400,
+   360
+  ],
+  "piece": [
+   12,
+   12,
+   376,
+   156
+  ],
+  "line": [
+   12,
+   176,
+   376,
+   20
+  ],
+  "sw": 400
+ }
+]

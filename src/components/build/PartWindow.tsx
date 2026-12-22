@@ -12,6 +12,7 @@
 
    PURE. The page says which part is open (`open`, a link's `to`) and what going to another part does. */
 
+import { sessionModelsOf } from "@/lib/build/sessionFacts";
 import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
@@ -595,7 +596,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
   const tiles = props.steps.filter((step) => group.stepNumbers.includes(step.number));
   const setup = props.setupCounts?.[key];
   /* LC-06 (R1): the title and place line say the harness and the date, and the footer counts the comments, so the facts say the model alone. */
-  const facts = [group.model].filter((fact): fact is string => Boolean(fact));
+  const facts = [sessionModelsOf(group)].filter((fact): fact is string => Boolean(fact));
   const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal, run: group.run });
   return (
     <>

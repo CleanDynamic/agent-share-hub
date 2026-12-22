@@ -48,6 +48,8 @@ import { ATTACHMENTS_MAX, namedFilesOf, sentAgainOf, type SentAgain } from "@/li
 import type { GroupPlan } from "@/lib/build/useThis";
 import {
   addAgent,
+  addSubagent,
+  type SubagentInput,
   addAgentPrompt,
   addDecision,
   setDecision,
@@ -59,6 +61,7 @@ import {
   addCode,
   CHECK_TYPE,
   CODE_TYPE,
+  TOOL_TYPE,
   addManualStep,
   addResult,
   addTeam,
@@ -78,6 +81,8 @@ import {
   type DatasetInput,
   type RepoInput,
   addUse,
+  addRouteTool,
+  dropRouteRefs,
   dismissSuggestion,
   madeFileNamesOf,
   madeFilesOf,
@@ -125,6 +130,7 @@ import {
 import { keptCases } from "@/pages/site/compose/CheckCasesField";
 import type { SessionPrompt, SessionSummary } from "@/lib/build/sessions";
 import { codeWriteFor } from "@/lib/build/codePlaces";
+import { dropFromRoutes } from "@/lib/build/removeNodes";
 import type { CodeSuggestion } from "@/lib/build/sentWithSuggest";
 
 import { addedToast, importNumbers, parsePromptDragData, promptSourceLine } from "./composeModel";
@@ -328,6 +334,8 @@ export interface ComposePrompts {
   addPiece: (kind: "tool" | "result", name?: string) => Promise<string | null>;
   /** CA-12 P7: a tool as a tile in a session: the app, how it was connected, what it did. Resolves the new node's id. */
   addToolTile: (input: ToolTileInput) => Promise<string | null>;
+  /** RT-06: a subagent inside a step; resolves with its id. */
+  addSubagentTo: (parentId: string, input: SubagentInput) => Promise<string | null>;
   /** SV-27 P7: a deployment tile (Host, Memory, Channel ...); resolves its id, or null if it failed. */
   addDeploymentTile: (input: DeploymentTileInput) => Promise<string | null>;
   /** SV-27 P7: change a deployment tile's fields. */
@@ -569,9 +577,10 @@ export function useComposePrompts({
     nodes.record(fileId, null);
   };
 
-  /** Before a step goes: each file it makes goes too. */
+  /** Before a step goes: each file it makes goes too, and (RT-05) every route lets go of the Tool tiles going with it. */
   const dropMadeFiles = async (stepId: string) => {
     const within = new Set(idsWithin(findNode(nodes.current(), stepId)));
+    await dropFromRoutes(nodes, [...within]);
     for (const [fileId, maker] of madeFilesOf(nodes.current())) {
       if (within.has(maker)) await dropFile(fileId);
     }
@@ -1128,9 +1137,17 @@ export function useComposePrompts({
       async () => {
         const build = latest.current.buildId;
         if (!build) return false;
+        const moved = findNode(nodes.current(), id);
         for (const move of await nestStep(build, nodes.current(), id, parentId, index)) {
           const node = findNode(nodes.current(), move.id);
           if (node) nodes.record(node.id, { ...rowOf(node), parent_id: move.parent_id, position: move.position });
+        }
+        // RT-05: a Tool tile moved in or out of a step joins or leaves that step's own route.
+        if (moved?.type === TOOL_TYPE && moved.parent_id !== parentId) {
+          const from = moved.parent_id ? findNode(nodes.current(), moved.parent_id) : null;
+          if (from && !usesOf(from).some((use) => use.node_id === id)) nodes.record(from.id, await dropRouteRefs(rowOf(from), new Set([id])));
+          const to = parentId ? findNode(nodes.current(), parentId) : null;
+          if (to) nodes.record(to.id, await addRouteTool(rowOf(to), id));
         }
         return true;
       },
@@ -1145,6 +1162,15 @@ export function useComposePrompts({
       nodes.record(created.id, created);
     }, undefined);
   const ignoreSentWith = (stepId: string, key: string) => void writeStep(stepId, "Suggestion not ignored", (node) => dismissSentWith(node, key));
+
+  /** RT-06: a subagent inside the step that started it. */
+  const addSubagentTo = (parentId: string, input: SubagentInput) =>
+    attempt("Couldn't add the subagent. Try again.", async () => {
+      const build = await latest.current.ensureBuild();
+      const created = await addSubagent(build, nodes.current(), parentId, input);
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
 
   const setConnection = (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) =>
     void writeStep(id, "Couldn't save the connection. Try again.", (node) => setToolConnection(node, connection, runsAt));
@@ -1179,5 +1205,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

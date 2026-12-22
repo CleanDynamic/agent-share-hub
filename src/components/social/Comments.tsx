@@ -81,6 +81,9 @@ import {
 } from "@/lib/social";
 import { uploadEntryMedia } from "@/lib/openbuilds/media";
 import { buttonStyle, chipStyle, ring, skeletonStyle } from "@/lib/theme/controls";
+import { UnfoldedPiece } from "@/components/post/UnfoldedPiece";
+import { ReferenceText } from "@/components/references/ReferenceText";
+import { unfold } from "@/lib/references/references";
 import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
@@ -93,7 +96,7 @@ import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
 import { USE_THIS_COPY } from "@/lib/build/useThis";
 import { LAYER } from "@/pages/site/compose/layers";
-import { IconAction, TextAction, TextBox, secondary, target } from "./commentControls";
+import { IconAction, ReferenceBox, TextAction, secondary, target } from "./commentControls";
 import {
   OutputActions,
   OutputView,
@@ -609,8 +612,9 @@ function Composer({
         }}
       />
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.xs }}>
-        <TextBox
+        <ReferenceBox
           boxRef={boxRef}
+          buildSlug={build.slug}
           label={label}
           value={text}
           onChange={setText}
@@ -753,6 +757,7 @@ function Thread({ thread, ...props }: { thread: CommentThread } & ListProps) {
           {replying ? (
             <li>
               <InlineBox
+                slug={props.slug}
                 label={`Reply to ${nameOf(thread)}`}
                 submitLabel="Post reply"
                 onCancel={() => setReplying(false)}
@@ -806,6 +811,7 @@ function CommentItem({
   /* CS-07: the piece it is about: "on Step 4", "on Session 2", "on Part 1 · Design". */
   const piece = pieceKeyOf(comment);
   const view = piece && directory ? directory.get(piece) : null;
+  const words = useMemo(() => unfold(comment.body ?? ""), [comment.body]);
   const pieceTo = piece ? pieceAddress(slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key }) : null;
 
   // CS-07: the author deleted it and it has replies: its words and work are gone, and the replies stand under this line.
@@ -870,6 +876,7 @@ function CommentItem({
 
         {editing ? (
           <InlineBox
+            slug={slug}
             label="Edit your comment"
             submitLabel="Save"
             initial={comment.body}
@@ -885,14 +892,22 @@ function CommentItem({
             {/* CS-07: a quote or a suggestion shows the piece as the tile; an output shows under the words. */}
             {comment.workKind === "quote" || comment.workKind === "suggestion" ? <WorkTile comment={comment} directory={directory} slug={slug} phone={phone} /> : null}
             {comment.workKind === "rebuild" ? <RebuildReplyCard comment={comment} phone={phone} /> : null}
-            {comment.body && comment.workKind !== "rebuild" ? (
+            {words.text && comment.workKind !== "rebuild" ? (
               // Plain text, line breaks kept. Never HTML.
               <p
                 data-testid="comment-body"
                 style={{ ...body, ...measure, color: t.text, margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
               >
-                {comment.body}
+                <ReferenceText text={words.text} />
               </p>
+            ) : null}
+            {/* CN-04: a pasted link to a build or a piece of one, as its card. */}
+            {words.cards.length > 0 && comment.workKind !== "rebuild" ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
+                {words.cards.map((to) => (
+                  <UnfoldedPiece key={to} to={to} />
+                ))}
+              </div>
             ) : null}
             {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} /> : null}
           </>
@@ -923,6 +938,7 @@ function CommentItem({
 
 /** A reply or an edit, in place: a box, a secondary submit, a tertiary Cancel. */
 function InlineBox({
+  slug,
   label,
   submitLabel,
   initial = "",
@@ -930,6 +946,7 @@ function InlineBox({
   onSubmit,
   onRefused,
 }: {
+  slug: string;
   label: string;
   submitLabel: string;
   initial?: string;
@@ -963,7 +980,7 @@ function InlineBox({
 
   return (
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
-      <TextBox boxRef={boxRef} label={label} value={text} onChange={setText} />
+      <ReferenceBox boxRef={boxRef} label={label} value={text} onChange={setText} buildSlug={slug} />
       <SecretLines secrets={secrets} />
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs }}>
         <Button type="submit" variant="outline" disabled={empty || sending} style={secondary(phone)}>

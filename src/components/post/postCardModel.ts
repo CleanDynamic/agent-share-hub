@@ -1,5 +1,6 @@
 // UX-05 Part 1: a post as the card draws it. Pure: words and shapes from a Post and the work it names, no reads.
 
+import { outsideReference, plainWords, unfold } from "@/lib/references/references";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { groupCountsOfRows, nestedNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
@@ -17,16 +18,23 @@ export const HEADING_MAX = 140;
 /** The most tiles a build's strip draws. */
 export const STRIP_MAX = 5;
 
+/** CN-04: a text's pasted links as cards after its attachments, and the text without the ones that end a line. */
+export function withLinks(id: string, text: string, attachments: readonly CardAttachment[]): { text: string; attachments: CardAttachment[] } {
+  const unfolded = unfold(text);
+  return { text: unfolded.text, attachments: [...attachments, ...unfolded.cards.map((to) => ({ kind: "link" as const, key: `${id}:${to}`, to }))] };
+}
+
 /** The body's first line (up to 140 characters) and the rest. A long first line is cut at a space and goes on in the text. */
 export function splitBody(body: string): { heading: string; text: string } {
   const trimmed = body.replace(/^\s+/, "");
   const lineEnd = trimmed.indexOf("\n");
   const first = lineEnd === -1 ? trimmed : trimmed.slice(0, lineEnd);
   const rest = lineEnd === -1 ? "" : trimmed.slice(lineEnd + 1);
-  if (first.length <= HEADING_MAX) return { heading: first.trim(), text: rest.trim() };
+  // CN-04: a heading is words only (it is itself a link), and a cut never falls inside a reference.
+  if (plainWords(first).length <= HEADING_MAX) return { heading: plainWords(first).trim(), text: rest.trim() };
   const cut = first.lastIndexOf(" ", HEADING_MAX);
-  const at = cut > 40 ? cut : HEADING_MAX;
-  return { heading: first.slice(0, at).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
+  const at = outsideReference(first, cut > 40 ? cut : HEADING_MAX);
+  return { heading: plainWords(first.slice(0, at)).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
 }
 
 /**
@@ -63,6 +71,8 @@ export type CardAttachment =
   | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
   /** CS-13b: a session or a part attached to a post, drawn in full (`PieceView`). */
   | { kind: "piece"; key: string; piece: AttachedPiece }
+  /** CN-04: a pasted link to a build or a piece of one, drawn as its card (`UnfoldedPiece`). */
+  | { kind: "link"; key: string; to: string }
   | { kind: "line"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
@@ -305,11 +315,12 @@ export const STATE_COPY = {
 
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
-  const { heading, text } = splitPost(post);
-  const attachments = post.attachments.flatMap((attachment) => {
+  const { heading, text: words } = splitPost(post);
+  const attached = post.attachments.flatMap((attachment) => {
     const drawn = cardAttachment(post, attachment, context.work, context.signed);
     return drawn ? [drawn] : [];
   });
+  const { text, attachments } = withLinks(post.id, words, attached);
   const digest = context.digests.get(post.id);
   const name = post.author?.name?.trim() || post.author?.handle || "Someone";
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);

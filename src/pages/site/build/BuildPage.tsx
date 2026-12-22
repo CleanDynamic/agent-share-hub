@@ -98,6 +98,8 @@ import { hasRuntimeFacts } from "@/lib/build/runSequence";
 import { type Step } from "@/lib/build/graph";
 import { sessionContributorIds, tallyContributors } from "@/lib/build/contributors";
 import { parseAddress, pieceHash, type AddressKind } from "@/lib/build/addresses";
+import { untitledName } from "@/lib/build/graph";
+import { pieceShare } from "@/lib/build/pieceShare";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { sharedApprovalOf } from "@/lib/build/effectiveSettings";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -801,6 +803,18 @@ function BuildPageBody() {
     () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
+  /* CN-04: a piece's own address shares as that piece: its name, its words and its picture, else the build's cover. */
+  const addressed = useMemo(() => {
+    if (!address || address.kind === "comments" || address.kind === "comment" || !build) return null;
+    const piece = pieceDirectory?.get(address.kind === "node" ? { kind: "step", id: address.id } : { kind: address.kind, key: address.id });
+    if (!piece) return null;
+    const step = reader?.steps.find((entry) => entry.step.id === (piece.key.kind === "step" ? piece.key.id : null))?.step;
+    return {
+      ...pieceShare({ name: step ? untitledName(step) : piece.name, title: step ? null : (piece.title ?? piece.snapshot.title), text: piece.snapshot.payload.text, inside: (piece.snapshot.steps ?? []).map((one) => one.title) }, build.title),
+      picture: (media.data ?? []).find((row) => row.kind === "image" && row.id === step?.mediaId) ?? null,
+    };
+  }, [address, build, pieceDirectory, reader, media.data]);
+  const addressedSrc = useMediaSrc(addressed?.picture ?? null, MEDIA_WIDTH.hero);
   const pieceCounts = usePartCommentCounts(build?.id, published);
 
   /* CN-03 H8, H15, H26: what each step knows of where it travelled, for its count row and its window. New comments need a signed-in
@@ -1263,14 +1277,14 @@ function BuildPageBody() {
     <BuildConnectionsProvider value={connections}>
     <GroupLabelsProvider making={build.making}>
       <SeoHead
-        title={shareTitle(build.title)}
-        description={shareDescription({
+        title={addressed ? shareTitle(addressed.title) : shareTitle(build.title)}
+        description={addressed?.description ?? shareDescription({
           outcome: build.outcome,
           makerName: makerName.data ?? null,
         })}
         path={`/b2/${build.slug}`}
         ogType="article"
-        image={coverSrc ?? undefined}
+        image={addressedSrc ?? coverSrc ?? undefined}
         noIndex={build.status === "draft"}
       />
       {gone ? <AddressGone kind={gone} /> : null}

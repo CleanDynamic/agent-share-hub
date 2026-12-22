@@ -88,7 +88,8 @@ import type { PostTab as PostTabImpl } from "./PostTab";
 import { useComposeThread } from "./useComposeThread";
 import { useClassificationCard } from "./useClassificationCard";
 import { useStoredBuildCounts, useStoredModelsUsed } from "./useStoredBuildCounts";
-import { modelsRunOn } from "@/lib/build/effectiveSettings";
+import { windowOrder } from "@/lib/build/windowPlace";
+import { effectiveSettings, modelsRunOn } from "@/lib/build/effectiveSettings";
 import { storedCountsOf } from "@/lib/build/buildCounts";
 import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
 import { AddMenu, SandboxView, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
@@ -101,6 +102,7 @@ import { deploymentTilesOf, type DeploymentKind } from "@/lib/build/deployment";
 import { buildSummary } from "@/lib/build/buildSummary";
 import type { AddCheckDialog as AddCheckDialogImpl, AddCheckInput } from "./AddCheckDialog";
 import type { AddCodeDialog as AddCodeDialogImpl, AddCodeInput } from "./AddCodeDialog";
+import type { AddSubagentDialog as AddSubagentDialogImpl } from "./AddSubagentDialog";
 import type { AddCodeWhereDialog as AddCodeWhereDialogImpl } from "./AddCodeWhereDialog";
 import { CODE_PLACES_COPY, codeChoices, type CodePlace } from "@/lib/build/codePlaces";
 import type { AddDatasetDialog as AddDatasetDialogImpl } from "./AddDatasetDialog";
@@ -275,6 +277,7 @@ const AddCodeDialog = lazyWindow<ComponentProps<typeof AddCodeDialogImpl>>(() =>
 const AddRetrievalDialog = lazyWindow<ComponentProps<typeof AddRetrievalDialogImpl>>(() => import("./AddRetrievalDialog").then((m) => ({ default: m.AddRetrievalDialog })), (p) => p.open);
 const AddDatasetDialog = lazyWindow<ComponentProps<typeof AddDatasetDialogImpl>>(() => import("./AddDatasetDialog").then((m) => ({ default: m.AddDatasetDialog })), (p) => p.open);
 const AddDecisionDialog = lazyWindow<ComponentProps<typeof AddDecisionDialogImpl>>(() => import("./AddDecisionDialog").then((m) => ({ default: m.AddDecisionDialog })), (p) => p.open);
+const AddSubagentDialog = lazyWindow<ComponentProps<typeof AddSubagentDialogImpl>>(() => import("./AddSubagentDialog").then((m) => ({ default: m.AddSubagentDialog })), (p) => p.into !== null);
 const AddRepoDialog = lazyWindow<ComponentProps<typeof AddRepoDialogImpl>>(() => import("./AddRepoDialog").then((m) => ({ default: m.AddRepoDialog })), (p) => p.open);
 const AddSystemPromptDialog = lazyWindow<ComponentProps<typeof AddSystemPromptDialogImpl>>(() => import("./AddSystemPromptDialog").then((m) => ({ default: m.AddSystemPromptDialog })), (p) => p.open);
 const TileEditDialog = lazyWindow<ComponentProps<typeof TileEditDialogImpl>>(() => import("./TileEditDialog").then((m) => ({ default: m.TileEditDialog })), (p) => opensEditDialog(p.view));
@@ -597,6 +600,8 @@ function SandboxPageBody() {
   const [addCodeOpen, setAddCodeOpen] = useState(false);
   /** WD-12 Part 1: Add › Code asks where it goes first; the answer decides the window that follows. */
   const [addCodeWhereOpen, setAddCodeWhereOpen] = useState(false);
+  /** RT-06: the step a subagent is being added to, and where "Add a subagent" was pressed. */
+  const [subagentIn, setSubagentIn] = useState<{ id: string; from: "list" | "window" } | null>(null);
   const [codePlace, setCodePlace] = useState<CodePlace | null>(null);
   const [codeSeed, setCodeSeed] = useState<string | null>(null);
   const codeDone = useRef<((saved: boolean) => void) | null>(null);
@@ -2916,6 +2921,8 @@ function SandboxPageBody() {
     }
     return track(sentence, async () => prompts.move(id, by)).then(() => setSessionSaid(said));
   };
+  const subagentHome = subagentIn ? windowOrder(steps).find((step) => step.id === subagentIn.id) : undefined;
+  const subagentStep = subagentHome ? { id: subagentHome.id, number: subagentHome.number, tool: effectiveSettings({ steps, groups }, subagentHome.id)?.tool ?? null } : null;
   const stepOf = {
     // F16: a prompt added from the composer says "Prompt added" with Undo (the history's notice, six seconds).
     prompt: (input: Parameters<typeof onAddPrompt>[0]) => track(ADDED.prompt, () => onAddPrompt(input), { notice: COMPOSER_ADDED_COPY.prompt }),
@@ -2931,6 +2938,7 @@ function SandboxPageBody() {
     sourceTile: (what: string) => asStep(what, onAddSourceTile),
     agentPrompt: asStep(ADDED.promptToAgent, onAddAgentPrompt),
     agentTo: asStep(ADDED.agentToTeam, onAddAgentTo),
+    subagent: asStep(ADDED.subagent, prompts.addSubagentTo),
     nest: asStep((id: string) => `Moved ${whatIs(id)}`, onNest),
     /* SW-04a: a file the reader could not place, sent with a step (one move and the flag cleared, one Undo) or left as its own. */
     sendUnplaced: (fileId: string, promptId: string, number: string) =>
@@ -3291,6 +3299,7 @@ function SandboxPageBody() {
             unsent={unsentByKey}
             onOpenSetupItem={(_key, entry) => (entry.repo ? openTile(entry.id) : setSetupOpen(entry.id))}
             onSendSeparately={sendSeparately}
+            onAddSubagent={(id) => setSubagentIn({ id, from: "list" })}
             onDropOnStep={(id, files) => void stepOf.dropOnStep(id, files)}
             onDropFiles={(files, paths, place) => void stepOf.dropped(files, paths, { place })}
             onAddFromSources={onAddFromSources}
@@ -3526,6 +3535,10 @@ function SandboxPageBody() {
         onRemoveAttachment={(id, fileId) => prompts.removeAttachment(fileId, id)}
         onAttachmentExtras={prompts.setExtras}
         onEditPicture={(attachment) => setEditingPicture(attachment)}
+        onAddSubagent={(id) => {
+          setOpenPromptId(null);
+          setSubagentIn({ id, from: "window" });
+        }}
         onNavigate={openPrompt}
         onGo={links.goFromWindow}
         onClose={() => {
@@ -3538,6 +3551,14 @@ function SandboxPageBody() {
         onCloseAutoFocus={links.onCloseAutoFocus}
       />
       </BoxTitleSinkContext.Provider>
+      <AddSubagentDialog
+        into={subagentStep}
+        onClose={() => {
+          if (subagentIn?.from === "window") openPrompt(subagentIn.id);
+          setSubagentIn(null);
+        }}
+        onAdd={(id, input) => void stepOf.subagent(id, input)}
+      />
       <PictureEditor
         attachment={editingPicture}
         phone={phone}

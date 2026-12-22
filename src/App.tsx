@@ -1,7 +1,7 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
-import { BrowserRouter, Navigate, Route, useParams, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, useLocation, useParams, Routes } from "react-router-dom";
 import { AddToCollectionHost } from "@/components/library/AddToCollectionHost";
 import { connectErrorReporting } from "@/lib/errors/wire";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -157,6 +157,8 @@ const ImportPage = lazy(() => import("./pages/ImportPage"));
 // path points every third-party application here, but a reader who never
 // authorizes one should not carry the page, and nothing in the application links
 // to it — it is arrived at from somebody else's product.
+/* CN-04: /embed/b2/:slug, a piece as a small read-only card for another site's frame. */
+const EmbedPiece = lazy(() => import("./pages/site/embed/EmbedPiece"));
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 // UI-P45 — /connect in the site frame: the connector guide, inline. Its own chunk.
 const ConnectSitePage = lazy(() => import("./pages/site/connect/ConnectPage"));
@@ -224,6 +226,9 @@ const queryClient = new QueryClient({
 /* SV-03 P7: the first screens are kept across a reload (src/lib/query/persist.ts says what, and for whom). */
 const keptCache = typeof window === "undefined" ? null : createKeptCache();
 const NO_PERSISTER = { persistClient: async () => undefined, restoreClient: async () => undefined, removeClient: async () => undefined };
+
+/** CN-04: any site can frame /embed, so nothing there may ask for a password or an agreement. */
+const NotEmbedded = ({ children }: { children: ReactNode }) => (useLocation().pathname.startsWith("/embed/") ? null : <>{children}</>);
 
 const App = () => (
   <ErrorBoundary>
@@ -586,6 +591,8 @@ const App = () => (
                   authoring routes above: this page has no frame already on
                   screen to fill around, so the fallback is the whole room. ── */}
               <Route path="/oauth/consent" element={<OAuthConsent />} />
+              {/* CN-04: outside the frame: it is drawn in somebody else's page. */}
+              <Route path="/embed/b2/:slug" element={<EmbedPiece />} />
               {Kit && (
                 <Route
                   path="/dev/kit"
@@ -622,10 +629,10 @@ const App = () => (
               )}
             </Routes>
             {/* D1: the sign-in dialog, over whatever page is on screen, when the address carries `?signin=<view>`. */}
-            <SignInDialogHost />
+            <NotEmbedded><SignInDialogHost /></NotEmbedded>
             {/* G13: a session the server has ended is noticed here, once, and the dialog above opens over the page. */}
-            <SessionListener />
-            {AcceptTermsDialog ? <AcceptTermsDialog /> : null}
+            <NotEmbedded><SessionListener /></NotEmbedded>
+            {AcceptTermsDialog ? <NotEmbedded><AcceptTermsDialog /></NotEmbedded> : null}
             </Suspense>
             </PageChangeProvider>
             </UploadPickerProvider>

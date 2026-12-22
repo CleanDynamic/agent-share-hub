@@ -10,6 +10,7 @@
 //
 // A BODY IS TEXT A READER WROTE ⟦neoscale-error-monitoring › Privacy⟧: shown to admins and its own author only, and never in an error.
 
+import { plainWords } from "@/lib/references/references";
 import { currentUserId, db, signedOutError, socialError } from "@/lib/social/types";
 
 /** Where the Terms say how reporting and moderation work. */
@@ -67,7 +68,7 @@ export async function listSiteHiddenPosts(limit = SITE_HIDDEN_PAGE): Promise<Sit
     id: row.id,
     rootId: row.root_id,
     kind: row.parent_id === null ? "topic" : "reply",
-    text: excerpt(row.body) || (row.parent_id === null ? "A post" : "A reply"),
+    text: excerpt(plainWords(row.body)) || (row.parent_id === null ? "A post" : "A reply"),
     hiddenAt: row.site_hidden_at,
     href: row.parent_id === null ? `/openbuilds/topics/${row.root_id}` : `/openbuilds/topics/${row.root_id}#reply-${row.id}`,
   }));

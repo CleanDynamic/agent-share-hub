@@ -10,10 +10,10 @@ const CSP_HEADER = "Content-Security-Policy-Report-Only";
 
 const TOML = readFileSync("netlify.toml", "utf8");
 
-/** The values of the [[headers]] block for "/*". */
-function headersForAll(): Record<string, string> {
+/** The values of the [[headers]] block for a path. */
+function headersFor(path: string): Record<string, string> {
   const blocks = TOML.split("[[headers]]").slice(1);
-  const block = blocks.find((text) => /for\s*=\s*"\/\*"/.test(text));
+  const block = blocks.find((text) => text.includes(`for = "${path}"`));
   if (!block) return {};
   const values: Record<string, string> = {};
   for (const match of block.matchAll(/^\s*([A-Za-z-]+)\s*=\s*"((?:[^"\\]|\\.)*)"\s*$/gm)) {
@@ -34,7 +34,7 @@ function directives(policy: string): Map<string, string[]> {
 const inlineScripts = () => [...readFileSync("index.html", "utf8").matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
 const hashOf = (code: string) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`;
 
-const headers = headersForAll();
+const headers = headersFor("/*");
 const csp = directives(headers[CSP_HEADER] ?? "");
 
 describe("G20: the headers on every response", () => {
@@ -71,6 +71,14 @@ describe("G20: the headers on every response", () => {
     expect(headers["X-Content-Type-Options"]).toBe("nosniff");
     expect(headers["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
     for (const feature of ["camera=()", "microphone=()", "geolocation=()"]) expect(headers["Permissions-Policy"]).toContain(feature);
+  });
+});
+
+describe("CN-04: only /embed may be framed", () => {
+  it("refuses framing everywhere and allows it for /embed by an enforced policy, which replaces X-Frame-Options", () => {
+    expect(headers["X-Frame-Options"]).toBe("DENY");
+    expect(headersFor("/embed/*")).toEqual({ "Content-Security-Policy": "frame-ancestors *" });
+    expect(TOML.match(/frame-ancestors \*/g)).toHaveLength(1);
   });
 });
 

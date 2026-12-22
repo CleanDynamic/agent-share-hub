@@ -5,6 +5,7 @@
 // Nothing new is stored: the reply is an ordinary reply attaching the build (create_post), so "once" is a read of the post's replies
 // by the builder that already attach it, and "Shared in reply to" is the same read from the build's side.
 
+import { plainWords } from "@/lib/references/references";
 import { createReply } from "./posts";
 import { db, postLayerError } from "./types";
 import { currentUserId } from "@/lib/social/types";
@@ -32,7 +33,7 @@ export function replyTargetOf(search: string): string | null {
 const headingOfRow = (row: { title?: string | null; body?: string | null } | null | undefined): string => {
   const title = row?.title?.trim();
   if (title) return title;
-  const first = (row?.body ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";
+  const first = plainWords(row?.body ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";
   return first.length > 80 ? `${first.slice(0, 79)}…` : first || BUILD_REPLY_COPY.untitled;
 };
 

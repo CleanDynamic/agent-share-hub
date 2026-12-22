@@ -49,5 +49,6 @@ export const ADDED = {
   part: "Added a part",
   promptToAgent: "Added a prompt to an agent",
   agentToTeam: "Added an agent to a team",
+  subagent: "Added a subagent",
   nested: "Moved a step",
 } as const;

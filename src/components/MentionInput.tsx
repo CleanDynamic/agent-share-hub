@@ -1,13 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { ReferenceList } from "@/components/references/ReferenceList";
 import { Textarea } from "@/components/ui/textarea";
-
-interface MentionResult {
-  id: string;
-  username: string;
-  display_name: string | null;
-  avatar_url: string | null;
-}
+import { findPeople, type PersonRow } from "@/lib/references/search";
 
 interface Props {
   value: string;
@@ -19,7 +13,7 @@ interface Props {
 }
 
 export function MentionInput({ value, onChange, placeholder, maxLength, rows = 3, className = "" }: Props) {
-  const [results, setResults] = useState<MentionResult[]>([]);
+  const [results, setResults] = useState<PersonRow[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStart, setMentionStart] = useState<number>(-1);
@@ -28,12 +22,7 @@ export function MentionInput({ value, onChange, placeholder, maxLength, rows = 3
 
   const searchProfiles = useCallback(async (query: string) => {
     if (query.length < 2) { setResults([]); setShowDropdown(false); return; }
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, username, display_name, avatar_url")
-      .or(`username.ilike.%${query}%,display_name.ilike.%${query}%`)
-      .limit(5);
-    const filtered = (data ?? []).filter((p) => p.username) as MentionResult[];
+    const filtered = await findPeople(query);
     setResults(filtered);
     setShowDropdown(filtered.length > 0);
   }, []);
@@ -61,7 +50,7 @@ export function MentionInput({ value, onChange, placeholder, maxLength, rows = 3
     }
   }
 
-  function selectUser(user: MentionResult) {
+  function selectUser(user: PersonRow) {
     if (mentionStart < 0) return;
     const before = value.slice(0, mentionStart);
     const cursor = textareaRef.current?.selectionStart ?? value.length;
@@ -106,30 +95,11 @@ export function MentionInput({ value, onChange, placeholder, maxLength, rows = 3
         className={`bg-background border-border rounded-xl text-sm resize-none ${className}`}
       />
       {showDropdown && (
-        <div
-          ref={dropdownRef}
-          className="absolute left-0 right-0 z-50 mt-1 border border-border rounded-lg bg-card shadow-lg max-h-48 overflow-y-auto"
-        >
-          {results.map((user) => (
-            <button
-              key={user.id}
-              type="button"
-              onClick={() => selectUser(user)}
-              className="flex items-center gap-2.5 w-full px-3 py-2 text-left hover:bg-accent transition-colors"
-            >
-              <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-[9px] font-medium text-muted-foreground overflow-hidden shrink-0">
-                {user.avatar_url ? (
-                  <img src={user.avatar_url} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  (user.display_name || user.username || "?")[0].toUpperCase()
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm text-foreground truncate">{user.display_name || user.username}</p>
-                <p className="text-[10px] text-muted-foreground">@{user.username}</p>
-              </div>
-            </button>
-          ))}
+        <div ref={dropdownRef}>
+          <ReferenceList
+            rows={results.map((user) => ({ id: user.id, name: user.display_name || user.username, detail: `@${user.username}`, mark: (user.display_name || user.username || "?")[0].toUpperCase(), picture: user.avatar_url }))}
+            onPick={(index) => selectUser(results[index])}
+          />
         </div>
       )}
     </div>

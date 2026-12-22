@@ -5,6 +5,7 @@
    piece is the copy taken when it was shared, dated. A hidden post lists nothing; a hidden reply's pieces leave the list. Hiding never
    deletes the source build. Nothing here is a component. */
 
+import { plainWords } from "@/lib/references/references";
 import { cardAttachment, type CardAttachment } from "@/components/post/postCardModel";
 import { pieceAddress } from "@/lib/build/addresses";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
@@ -195,7 +196,7 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
     who: handle,
     authorId: entry.authorId,
     age: shortAge(entry.createdAt, now),
-    quote: firstLine(entry.parentId === null ? (entry.title ?? entry.body) : entry.body),
+    quote: firstLine(plainWords(entry.parentId === null ? (entry.title ?? entry.body) : entry.body)),
     relation,
     sideLine: [SHARED_WORK_COPY.sideBy(short, handle), fromDraft ? SHARED_WORK_COPY.sideFromDraft : null].filter(Boolean).join(" · "),
     tag: tagOf(drawn, title),

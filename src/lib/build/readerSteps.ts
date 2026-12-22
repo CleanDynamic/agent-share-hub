@@ -51,7 +51,7 @@ import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItem
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
-import { FACTS_COPY, sessionDetailLines, sessionFactsLine, togetherLine } from "./sessionFacts";
+import { FACTS_COPY, sessionDetailLines, sessionFactsLine, sessionModelsOf, togetherLine } from "./sessionFacts";
 import { effectiveSettings } from "./effectiveSettings";
 import { approvalLabel } from "./harnessMap";
 import { EFFORT_LABEL } from "./tileExtras";
@@ -583,7 +583,7 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
   const date = shortDate(startedAt);
   const detail = typed
     ? `${group.model ?? "model not recorded"} · typed in by the builder`
-    : [group.model ?? "model not recorded", `session ${group.number}`, date].filter(Boolean).join(" · ");
+    : [sessionModelsOf(group) ?? "model not recorded", `session ${group.number}`, date].filter(Boolean).join(" · ");
   return {
     kind: "new",
     tool: group.tool,
@@ -644,7 +644,7 @@ function ranWithOf(step: Step, context: Context): string | null {
 
 /** CA-05 P2: the line under a session's head, as a reader gets it. */
 function factsOfGroup(group: SessionGroup): { facts?: string } {
-  const facts = sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, run: group.run }, "reader");
+  const facts = sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, models: group.models, subagents: group.subagents, run: group.run }, "reader");
   return facts ? { facts } : {};
 }
 

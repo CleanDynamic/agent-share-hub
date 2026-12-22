@@ -296,6 +296,8 @@ import { r } from "@/lib/theme/radius";
 export const ADD_FLASH_MS = 1200;
 
 export const LIST_COPY = {
+  /** RT-06: in a prompt's and a subagent's menu. */
+  addSubagent: "Add a subagent",
   /** UX-02 P5: the phone's one line; a computer has none (double-click is not a command, every tile shows its controls). */
   hintPhone: "Tap a step to see its details",
   /** CS-02: on the build page a tap opens the step. */
@@ -408,6 +410,8 @@ export interface BuildListProps {
   madeNames?: Readonly<Record<string, readonly string[]>>;
   /** SW-02 P3: "Send separately" in a step's menu: every tile sent with it becomes a step of its own again. Absent: no row. */
   onSendSeparately?: (id: string) => void;
+  /** RT-06: "Add a subagent" in a prompt's and a subagent's menu. Absent: no row. */
+  onAddSubagent?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
   /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
@@ -880,6 +884,16 @@ function SendSeparatelyRow({ step, props }: { step: Step; props: BuildListProps 
   return (
     <MenuRow phone={props.phone} onSelect={() => props.onSendSeparately?.(step.id)}>
       {NEST_LIST_COPY.ownStep}
+    </MenuRow>
+  );
+}
+
+/** RT-06: "Add a subagent", on a step that can start one. */
+function SubagentRow({ step, props }: { step: Step; props: BuildListProps }) {
+  if (!props.onAddSubagent || !(step.kind === "prompt" || step.subagent)) return null;
+  return (
+    <MenuRow phone={props.phone} onSelect={() => props.onAddSubagent?.(step.id)}>
+      {LIST_COPY.addSubagent}
     </MenuRow>
   );
 }
@@ -1449,7 +1463,8 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <ConvertRows step={step} phone={phone} />
           <CopyTogetherRow step={step} phone={phone} />
           <SendSeparatelyRow step={step} props={props} />
-          {props.onSetupPrompt && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
+          <SubagentRow step={step} props={props} />
+          {props.onSetupPrompt && !step.subagent && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
           <MenuRow phone={phone} disabled={!can(-1)} shortcut="moveUp" reason={moveReason("tile", -1, !can(-1))} onSelect={() => props.onMove(step.id, -1)}>Move up</MenuRow>
           <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
           <DuplicateRow step={step} phone={phone} />
@@ -1893,6 +1908,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <MenuRow phone={phone} disabled={!open} reason={REASONS.readAll} onSelect={open}>Read all</MenuRow>
                 <CopyTogetherRow step={step} phone={phone} />
                 <SendSeparatelyRow step={step} props={props} />
+                <SubagentRow step={step} props={props} />
                 {step.attachments?.length ? (
                   <MenuRow
                     phone={phone}
