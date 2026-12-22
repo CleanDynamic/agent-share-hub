@@ -34,12 +34,14 @@
 // Token counts are never added up. Reasoning is not carried.
 // =============================================================================
 
-import type { ParseOptions, ParseResult, ParseWarning, ProposedEvent, SourceRef } from "../envelope.ts";
+import type { ParseOptions, ParseResult, ProposedEvent, SourceRef } from "../envelope.ts";
 import { mark } from "../inferred.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { jsonLines } from "./claude-code.ts";
 import { SessionDraft } from "./pieces.ts";
+import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
 
 export const READER_VERSION = "1.0.0";
@@ -226,7 +228,10 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
     }
   };
 
-  const onCall = (name: string, args: Rec | null, rawInput: string | null, callId: string | null, at: string | null, index: number) => {
+  const onCall = (name: string, args: Rec | null, rawInput: string | null, callId: string | null, at: string | null, index: number, namespace: string | null = null) => {
+    // RT-10: every call by its name; an MCP tool with its server, from its name or the call's namespace.
+    const mcp = mcpName(name) ?? (namespace?.startsWith("mcp__") ? { server: namespace.slice(5).replace(/__$/, ""), name } : null);
+    draft.tool(mcp?.name ?? name, { server: mcp?.server });
     let localId: string | null = null;
     if (SHELL_TOOLS.has(name) && args) {
       const cmd = commandOf(args.command ?? args.cmd);
@@ -301,7 +306,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
         reasoning += 1;
         return;
       case "function_call":
-        onCall(str(item.name) ?? "", parseArgs(item.arguments), null, str(item.call_id), at, index);
+        onCall(str(item.name) ?? "", parseArgs(item.arguments), null, str(item.call_id), at, index, str(item.namespace));
         return;
       case "custom_tool_call":
         onCall(str(item.name) ?? "", parseArgs(item.input), str(item.input), str(item.call_id), at, index);
@@ -321,6 +326,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
         return;
       case "web_search_call":
         otherTools += 1;
+        draft.tool("web_search");
         return;
       default:
         noteLoss(reading, "unknown_record_type");
@@ -429,7 +435,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   }
   if (missing > 0) reading.missing_references.push(`${missing} message ${missing === 1 ? "block is" : "blocks are"} kept by the rollout as missing.`);
 
-  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(reading);
   return {
     envelope: {
       events: draft.events,
@@ -450,6 +456,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
         proposed_outcome: null,
       },
       warnings,
+      capture: { harness: "codex", kind: "session_log", format, version: version },
       session_events: draft.sessionEvents,
     },
     reading,

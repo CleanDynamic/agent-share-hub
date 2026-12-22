@@ -19,6 +19,10 @@
 //                       codes: secrets removed, fewer characters or turns than
 //                       were declared.
 //
+//   client              RT-10: the tool the sender named, when the column's CHECK
+//                       does not take it yet and the row says "unknown". Stored
+//                       in the proposal and never returned by a tool.
+//
 // None of these is a score. Each is a fact with a known author.
 //
 // WHERE THEY LIVE, WITHOUT A MIGRATION. MC-03 has none, and import_sessions has
@@ -32,6 +36,7 @@
 // NOTHING HERE READS CONTENT. Kinds, codes, counts and booleans only.
 // =============================================================================
 
+import { KNOWN_CLIENTS } from "../_shared/clients.ts";
 import { SHORTFALL_WARNING_RATIO, SOURCE_HINT_MAX_CHARS } from "./constants.ts";
 
 /** How the sender had what it sent. */
@@ -58,7 +63,7 @@ export interface Provenance {
 }
 
 /** The packed head. Lowercase words only, so no hint a sender writes is mistaken for one by accident. */
-const PACKED = /^\[openbuilds kind=([a-z_]+) coverage=([a-z_]+)\](?: ([\s\S]*))?$/;
+const PACKED = /^\[openbuilds kind=([a-z_]+) coverage=([a-z_]+)(?: client=([a-z0-9-]+))?\](?: ([\s\S]*))?$/;
 
 function isKind(value: unknown): value is SourceKind {
   return (SOURCE_KINDS as readonly unknown[]).includes(value);
@@ -73,9 +78,9 @@ function isCoverage(value: unknown): value is Coverage {
  * was declared, or the packed head and then the hint, cut to the column's
  * 200 characters (the hint gives way; the head never does).
  */
-export function packHint(hint: string | null, kind: SourceKind | null, coverage: Coverage | null): string | null {
-  if (kind === null && coverage === null) return hint;
-  const head = `[openbuilds kind=${kind ?? "none"} coverage=${coverage ?? "none"}]`;
+export function packHint(hint: string | null, kind: SourceKind | null, coverage: Coverage | null, client: string | null = null): string | null {
+  if (kind === null && coverage === null && client === null) return hint;
+  const head = `[openbuilds kind=${kind ?? "none"} coverage=${coverage ?? "none"}${client === null ? "" : ` client=${client}`}]`;
   return hint ? `${head} ${hint}`.slice(0, SOURCE_HINT_MAX_CHARS) : head;
 }
 
@@ -84,13 +89,15 @@ export function unpackHint(stored: string | null): {
   hint: string | null;
   source_kind: SourceKind | null;
   declared_coverage: Coverage | null;
+  client: string | null;
 } {
   const match = stored === null ? null : PACKED.exec(stored);
-  if (!match) return { hint: stored, source_kind: null, declared_coverage: null };
+  if (!match) return { hint: stored, source_kind: null, declared_coverage: null, client: null };
   return {
-    hint: match[3] ? match[3] : null,
+    hint: match[4] ? match[4] : null,
     source_kind: isKind(match[1]) ? match[1] : null,
     declared_coverage: isCoverage(match[2]) ? match[2] : null,
+    client: match[3] && KNOWN_CLIENTS.includes(match[3]) ? match[3] : null,
   };
 }
 

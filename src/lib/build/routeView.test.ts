@@ -38,6 +38,11 @@ describe("the tile's route line", () => {
     expect(line({}, [], { model_changes: [{ step: "p1", model: "Sonnet 5.5" }] })).toBeNull();
   });
 
+  it("is drawn for the step's own model when its session names none", () => {
+    expect(line({ settings: { model: "Opus 5.5" } }, [], { model: null })?.model).toBe("Opus 5.5");
+    expect(line({}, [], { model: null })).toBeNull();
+  });
+
   it("is drawn for a tool, another harness, a model of its own and a subagent", () => {
     expect(line({ route: ROUTE })?.stops.map((stop) => stop.name)).toEqual(["Claude Code", "GitHub"]);
     expect(line({ route: [{ role: "harness", ref: "cursor" }, { role: "harness", ref: "claude-code" }] })).not.toBeNull();

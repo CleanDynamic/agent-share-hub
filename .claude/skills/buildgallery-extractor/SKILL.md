@@ -840,7 +840,10 @@ and whose body holds ids, counts, states and times, never text. A test in
 `mcp/index.test.ts` fails if a third appears.
 
 What the caller declares about the text is held the same way: `client` is
-normalised to one of six values before it is stored; `source_hint` is stored
+normalised to a harness id from `_shared/clients.ts` (written from the site's
+registry), `web` or `unknown` before it is stored (RT-10; until its migration
+is applied, a new id is stored as `unknown` with the real one in
+`proposal.provenance.client`); `source_hint` is stored
 and handed to the reader as a hint; `fingerprint` is stored and used only as a
 bound filter value. None of the three is ever returned.
 

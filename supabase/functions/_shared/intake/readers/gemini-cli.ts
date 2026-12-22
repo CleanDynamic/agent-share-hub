@@ -37,8 +37,9 @@
 // is a plan. Token counts are recorded per message and never added up.
 // =============================================================================
 
-import type { ParseOptions, ParseResult, ParseWarning, ProposedBranch, SourceOperation, SourceRef } from "../envelope.ts";
+import type { ParseOptions, ParseResult, ProposedBranch, SourceOperation, SourceRef } from "../envelope.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { jsonLines } from "./claude-code.ts";
 import { SessionDraft } from "./pieces.ts";
@@ -308,6 +309,8 @@ export function parseGeminiCli(file: IntakeFile, options: ParseOptions): { envel
         const callId = str(tc.id);
         const status = str(tc.status);
         const agent = str(tc.agentId);
+        // RT-10: every call by its name; an MCP tool is `mcp_server_tool`, which doesn't say where the server's name ends.
+        draft.tool(name, { outside: name.startsWith("mcp_"), subagent: agent });
         if (SHELL.has(name) && typeof args.command === "string") {
           const local = draft.command({
             command: args.command,
@@ -372,7 +375,7 @@ export function parseGeminiCli(file: IntakeFile, options: ParseOptions): { envel
     if (meta.kind === "subagent") reading.grouping_doubts.push("This file is a subagent's session, not the main one.");
   }
 
-  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(reading);
   return {
     envelope: {
       events: draft.events,
@@ -393,6 +396,7 @@ export function parseGeminiCli(file: IntakeFile, options: ParseOptions): { envel
         proposed_outcome: null,
       },
       warnings,
+      capture: { harness: "gemini-cli", kind: "session_log", format, version: null },
       session_events: draft.sessionEvents,
       ...(branches.length > 0 ? { branches } : {}),
       source_history: reduced.history,

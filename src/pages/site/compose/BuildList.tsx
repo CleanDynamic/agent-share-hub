@@ -106,7 +106,7 @@ import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
 import { codeInPrompt, SENT_WITH_COPY, type CodeSuggestion } from "@/lib/build/sentWithSuggest";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
-import { toolFor, toolName } from "@/lib/tools/registry";
+import { runsAsAgent, toolFor, toolName } from "@/lib/tools/registry";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { CONTROL, hoverFill } from "@/lib/theme/refinedControl";
@@ -2802,7 +2802,7 @@ function AddPrompt({
   const toolLabel = tool ? (toolName(tool) ?? tool.trim()) : null;
   const known = toolFor(tool);
   /* RT-02: a tool that usually runs as an agent is still the prompt's tool; the field only offers to add it as an agent. */
-  const suggestAgent = known !== null && known.steps.includes("agent") && !known.steps.includes("prompt");
+  const suggestAgent = known !== null && runsAsAgent(known);
 
   const changeTool = (next: string | null) => {
     setTool(next);

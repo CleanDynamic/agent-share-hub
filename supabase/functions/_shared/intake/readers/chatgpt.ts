@@ -38,11 +38,12 @@
 // them. Hidden project instructions are not inferred.
 // =============================================================================
 
-import type { ParseOptions, ParseResult, ParseWarning, ProposedBranch, ProposedItem } from "../envelope.ts";
+import type { ParseOptions, ParseResult, ProposedBranch, ProposedItem } from "../envelope.ts";
 import type { BundleEntry } from "../bundle.ts";
 import { entryText } from "../bundle.ts";
 import { mark } from "../inferred.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { SessionDraft } from "./pieces.ts";
 
@@ -124,6 +125,12 @@ function partsOf(message: Rec): { text: string; images: number; other: number } 
   }
   return { text: texts.join("\n\n"), images, other };
 }
+
+/** The namespaces of ChatGPT's own tools: a call to any other `name.tool` went to an app. */
+const OWN_TOOLS = new Set([
+  "python", "python_user_visible", "web", "browser", "dalle", "t2uay3k", "image_gen", "bio", "canmore", "file_search", "myfiles_browser", "container", "automations", "guardian_tool",
+  "api_tool", "research_kickoff_tool", "gizmo_editor", "user_info", "summary_reader", "personal_context", "computer", "msearch", "a8km123", "clarify", "agents",
+]);
 
 const hidden = (message: Rec): boolean => {
   const meta = isRec(message.metadata) ? message.metadata : {};
@@ -290,13 +297,21 @@ export function parseChatGpt(file: IntakeFile, options: ParseOptions): { envelop
         const parts = partsOf(message);
         images += parts.images;
         otherParts += parts.other;
+        // RT-10: the model that answered, when the export names it.
+        const model = isRec(message.metadata) ? str(message.metadata.model_slug) : null;
+        if (model) draft.session("model", model, timeOf(message.create_time));
         draft.reply(parts.text);
         const step = draft.openStep;
         if (step && asked) {
           const made = itemsOf(message, "made", bundle.entries, reading);
           if (made.length > 0) step.payload.items = [...(step.payload.items ?? []), ...made];
         }
-      } else if (kind === "tool") tool += 1;
+      } else if (kind === "tool") {
+        tool += 1;
+        // RT-10: the tool a message was sent to, by name. Its answer is the same call.
+        const to = message && roleOf(message) === "assistant" ? str(message.recipient) : null;
+        if (to && to !== "all") draft.tool(to, { outside: to.includes(".") && !OWN_TOOLS.has(to.split(".")[0]) });
+      }
       else if (kind === "hidden") hiddenCount += 1;
       turnAt.set(id, draft.turn);
     }
@@ -352,7 +367,7 @@ export function parseChatGpt(file: IntakeFile, options: ParseOptions): { envelop
     reading.grouping_doubts.push(`${conversations.length} conversations in one send: every turn is proposed, in the order the export holds them: ${spans.join("; ")}.`);
   }
 
-  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(reading);
   const single = conversations.length === 1 ? conversations[0].conv : null;
   return {
     envelope: {
@@ -379,6 +394,7 @@ export function parseChatGpt(file: IntakeFile, options: ParseOptions): { envelop
           : null,
         proposed_outcome: null,
       },
+      capture: { harness: "chatgpt", kind: "export_file", format: "chatgpt_export", version: null },
       warnings,
       ...(branches.length > 0 ? { branches } : {}),
     },

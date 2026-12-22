@@ -4,7 +4,7 @@
 // name alone. Pure: `components/brand/ModelMark.tsx` owns the logo files, and `models/marks.ts` reads this list.
 //
 // CA-02: each tool also says what it is (`kind`), which models it offers (`models`, ids from the model registry), the
-// Add items it can be named on (`steps`), and where that was read (`source`, `checked`). `kind` is for rules
+// jobs it does (`jobs`), and where that was read (`source`, `checked`). `kind` is for rules
 // (`tools/modelRules.ts`), not layout: the picker still groups by `group`. A retired tool still labels old builds but
 // is never offered for a new pick.
 //
@@ -15,10 +15,10 @@
 // Lovable ...): sessions, prompts, an agent's "Runs in" and code's "Written with" name one. An APP OR SERVICE is what the AI
 // or the maker worked with (GitHub, Stripe, Supabase, Slack ...): a Tool tile, a manual step's "Where was it done?" and an
 // agent's "Tools it can use" name one. A few are both (n8n, Notion, Figma): an AI workflow, and a place work happens.
-// `TOOLS` is every entry, for looking a name up; `AI_TOOLS` and `APPS` are the two lists the pickers offer.
+// `TOOLS` is every entry, for looking a name up; `AI_TOOLS` and `APPS` are the two lists, worked out from the jobs (`listsOf`).
 //
 // RT-01: JOBS, NOT LISTS. Each entry says the jobs it really does (`jobs`, the nine of `tools/jobs.ts`), each with its source.
-// `lists` and `steps` are worked out from the jobs (`listsOf`, `stepsOf`), so every caller reads what it read before. A job
+// RT-11: an entry no longer carries the `lists` and `steps` it was named on before; ask for a job (`hasJob`). A job
 // worked out from what the entry already said is marked `derived`, carrying the entry's own source. RT-09: the researched jobs,
 // and the products the research added, are in `research.ts`; a job is still `derived` only where the research could not confirm it. A renamed product keeps its old names in `formerNames`, matched by name and never shown.
 
@@ -148,8 +148,6 @@ export type ToolModels =
   | { mode: "hidden"; note: string }                    // the tool picks its own model and does not show it
   | { mode: "none" };                                   // the tool runs no model (Gmail, Vercel)
 
-export type StepKey = "prompt" | "session" | "agent" | "file" | "tool" | "manual" | "result" | "code";
-
 /** SV-27 P8: where a provider fits: a deployment kind, the model run's engine, or a model router. */
 export type ProviderFit = "host" | "inference_server" | "memory" | "knowledge_base" | "relay" | "channel" | "voice" | "front_end" | "monitoring" | "billing" | "engine" | "router" | "network";
 
@@ -210,8 +208,6 @@ export interface FormerName {
 }
 
 export interface Tool {
-  /** CA-12 P13: the lists it is offered in. RT-01: worked out from `jobs` (`listsOf`). */
-  lists: readonly ToolList[];
   /** CA-13: "runtime" for the Runtime models and services subcategory; "workspace" for everything else. */
   category: ToolCategory;
   /** What a payload stores: "claude-code". */
@@ -239,8 +235,6 @@ export interface Tool {
   models: ToolModels;
   /** RT-01: the jobs it does, each with its source. */
   jobs: readonly ToolJob[];
-  /** The Add items this tool can be named on. RT-01: worked out from `jobs` (`stepsOf`). */
-  steps: StepKey[];
   /** Model roles the tool really has, for agents: ["main"] or ["main", "plans", "acts"]. */
   roles?: string[];
   status: "current" | "retired";
@@ -268,7 +262,7 @@ export interface Tool {
   facts?: ToolFacts;
   /**
    * SV-27 P8: the deployment kinds the tool is offered on (a Channel's provider, a Memory's, an inference server ...), the model
-   * run's engine, or a model router. Named `deploys`, not `steps`: `steps` are the Add items a tool is named on.
+   * run's engine, or a model router.
    */
   deploys?: readonly ProviderFit[];
   /** SV-27 P8: the secret a copier needs for it, named and never stored ("TELEGRAM_BOT_TOKEN"). */
@@ -314,9 +308,9 @@ export const RUNTIME_HEADING = "Runtime models and services";
 
 /**
  * RT-01: an entry as written: its jobs as numbers worked out from what it said before RT-01 (resolved to derived jobs with the
- * entry's own source), or as full jobs with their own source. `lists`, `steps` and `category` are filled in by `TOOLS`.
+ * entry's own source), or as full jobs with their own source. `category` is filled in by `TOOLS`.
  */
-export type ToolEntry = Omit<Tool, "lists" | "category" | "steps" | "jobs"> & { jobs: readonly (JobNumber | ToolJob)[] };
+export type ToolEntry = Omit<Tool, "category" | "jobs"> & { jobs: readonly (JobNumber | ToolJob)[] };
 
 const ENTRIES: readonly ToolEntry[] = [
   {
@@ -871,7 +865,7 @@ const RUNTIME_ENTRIES: readonly ToolEntry[] = [
 
 /**
  * SV-27 P8: providers a deployment names that are not tools anyone works in: offered only on the kinds they fit (`deploys`), in
- * no tool picker (`lists: []`). Its logo where the site ships one (BP-05), else its name alone; no logo is fetched from outside.
+ * no tool list. Its logo where the site ships one (BP-05), else its name alone; no logo is fetched from outside.
  */
 const provider = (id: string, name: string, aliases: string[], deploys: readonly ProviderFit[], secret?: string, logo: LogoKey | null = null): ToolEntry => ({
   id,
@@ -933,63 +927,21 @@ const ALSO_DEPLOYS: Readonly<Record<string, { deploys: readonly ProviderFit[]; s
   gmail: { deploys: [] },
 };
 
-const hasJob = (tool: Pick<Tool, "jobs">, job: JobNumber): boolean => tool.jobs.some((each) => each.job === job);
+/** Whether a tool does one of the nine jobs. */
+export const hasJob = (tool: Pick<Tool, "jobs">, job: JobNumber): boolean => tool.jobs.some((each) => each.job === job);
+
+/**
+ * RT-02: a tool that usually runs as an agent rather than being sent a prompt: an agent, a runtime framework, or an automation that
+ * is part of a product and holds no session of its own (Zapier, Make). Never a retired one. RT-11: this was `steps`.
+ */
+export const runsAsAgent = (tool: Tool): boolean => {
+  if (tool.status === "retired") return false;
+  if (tool.category === "runtime") return tool.group === "runtime-frameworks";
+  return tool.kind === "agent" ? hasJob(tool, 1) || hasJob(tool, 2) : tool.kind === "automation" && hasJob(tool, 9) && hasJob(tool, 2) && !hasJob(tool, 1);
+};
 
 /** RT-09: what a tool that holds no session and offers no model can be named for: it connects, routes, does work for others or is part of a product. */
 const worksWithOthers = (tool: Pick<Tool, "jobs">): boolean => ([4, 5, 6, 7, 9] as const).some((job) => hasJob(tool, job));
-
-/** The order `stepsOf` gives the Add items in. Callers only ask whether a step is there. */
-const STEP_ORDER: readonly StepKey[] = ["prompt", "session", "agent", "code", "file", "tool", "manual", "result"];
-
-/**
- * RT-01: what the jobs and the kind cannot say. Each is where a tool is named today that the rule in `stepsOf` would get
- * wrong; RT-02 moves the pickers to the jobs and these go with it.
- */
-const STEP_OVERRIDES: Readonly<Record<string, { add?: readonly StepKey[]; remove?: readonly StepKey[] }>> = {
-  // A chat app or a local model server that also runs an agent.
-  chatgpt: { add: ["agent"] },
-  claude: { add: ["agent"] },
-  ollama: { add: ["agent"] },
-  "lm-studio": { add: ["agent"] },
-  notion: { add: ["agent"] },
-  // Character.AI makes no result anyone ships.
-  "character-ai": { remove: ["result"] },
-  // Lovable takes a file, not code; Base44 takes neither.
-  lovable: { add: ["file"], remove: ["code"] },
-  base44: { remove: ["code"] },
-  // Gemini Notebook reads the files it is given.
-  "gemini-notebook": { add: ["file"] },
-  // Figma is in the app list, but no Tool tile names it.
-  figma: { remove: ["tool"] },
-  // Zapier and Make run from a trigger, never from a prompt.
-  zapier: { remove: ["prompt"] },
-  make: { remove: ["prompt"] },
-};
-
-/**
- * RT-01: the Add items a tool can be named on, worked out from its jobs. A retired tool fits none. In the runtime subcategory, a
- * framework runs an agent and nothing else is named on a step. A tool that holds no session and offers no model is an app, named
- * on a Tool tile or a manual step. Otherwise: a prompt (unless it is an agent, which answers prompts by
- * itself), a session when it holds them (job 1), an agent for coding tools, agents and automations that are part of a product,
- * code for coding tools and builders, a file when it imports a workflow file, a Tool tile when it is part of a product (job 9),
- * and always a manual step and a result. Then `STEP_OVERRIDES`.
- */
-export function stepsOf(tool: Pick<Tool, "id" | "jobs" | "kind" | "status" | "category" | "group" | "importsFile">): StepKey[] {
-  if (tool.status === "retired") return [];
-  if (tool.category === "runtime") return tool.group === "runtime-frameworks" ? ["agent"] : [];
-  if (!hasJob(tool, 1) && !hasJob(tool, 2)) return worksWithOthers(tool) ? ["tool", "manual"] : [];
-  const out = new Set<StepKey>(["manual", "result"]);
-  if (tool.kind !== "agent") out.add("prompt");
-  if (hasJob(tool, 1)) out.add("session");
-  if (tool.kind === "coding" || tool.kind === "agent" || (tool.kind === "automation" && hasJob(tool, 9))) out.add("agent");
-  if (tool.kind === "coding" || tool.kind === "builder") out.add("code");
-  if (tool.importsFile) out.add("file");
-  if (hasJob(tool, 9)) out.add("tool");
-  const override = STEP_OVERRIDES[tool.id];
-  for (const step of override?.add ?? []) out.add(step);
-  for (const step of override?.remove ?? []) out.delete(step);
-  return STEP_ORDER.filter((step) => out.has(step));
-}
 
 /**
  * RT-01: the picker lists a tool is offered in, worked out from its jobs. The AI list holds what holds sessions or offers
@@ -1028,7 +980,7 @@ function jobsOf(entry: ToolEntry): ToolJob[] {
 /** Every entry, AI tool or app, for looking a name up. */
 const finish = (entry: ToolEntry, category: ToolCategory): Tool => {
   const withJobs = { ...withDeploys(entry), category, jobs: jobsOf(withDeploys(entry)) };
-  return { ...withJobs, lists: listsOf(withJobs), steps: stepsOf(withJobs) };
+  return withJobs;
 };
 
 export const TOOLS: readonly Tool[] = [

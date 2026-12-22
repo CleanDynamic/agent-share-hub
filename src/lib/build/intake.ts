@@ -59,13 +59,25 @@ export interface ProposedItem {
   hash?: string | null;
 }
 
+/** RT-10: a tool one prompt called, by the name the source gives it (`ProposedToolCall` in the envelope). Read by `importRun.ts`. */
+export interface ProposedToolCall {
+  name: string;
+  calls: number;
+  /** The MCP server it went through, when the source says. */
+  server?: string;
+  /** Not one of the harness's own tools. */
+  outside?: true;
+  /** The subagent that called it. */
+  subagent?: string;
+}
+
 export interface ProposedEvent {
   /** 1..N over user turns. Not the ordinal the row ends up with — see below. */
   ordinal: number;
   kind: string;
   visibility: string;
   occurred_at: string | null;
-  payload: { text: string; response_summary: string | null; items?: ProposedItem[] };
+  payload: { text: string; response_summary: string | null; items?: ProposedItem[]; tools?: ProposedToolCall[] };
   source_ref: TranscriptSourceRef;
   inferred: boolean;
   inferred_reason: string | null;
@@ -119,6 +131,10 @@ export interface TranscriptProposal {
   nodes: ProposedNode[];
   summary: ProposalSummary;
   warnings: ParseWarning[];
+  /** RT-10: how the source was got, when its reader knows. Absent for a plain transcript and for a proposal stored before RT-10. */
+  capture?: { harness: string | null; kind: "export_file" | "session_log" | "paste" | "share_page"; format: string; version: string | null };
+  /** MC-11: what changed in the session, by turn. RT-10 reads the models. */
+  session_events?: { turn: number; kind: string; value: string | null; at: string | null }[];
 }
 
 /** Rejected over this by the function, with a 413 that says to split the paste. */
@@ -205,6 +221,8 @@ export async function requestProposal(
     nodes: proposal.nodes ?? [],
     summary: proposal.summary,
     warnings: proposal.warnings ?? [],
+    ...(proposal.capture ? { capture: proposal.capture } : null),
+    ...(proposal.session_events ? { session_events: proposal.session_events } : null),
   };
 }
 

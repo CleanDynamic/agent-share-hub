@@ -79,6 +79,9 @@ const SUMMARY_LIMIT = 96;
 const PARSER_TYPES: Record<string, { label: string; category: string }> = {
   code: { label: "Code", category: "artefact" },
   model_params: { label: "Model settings", category: "configuration" },
+  agent_config: { label: "Subagent", category: "configuration" },
+  integration: { label: "Tool", category: "integration" },
+  document: { label: "File", category: "reference" },
   result: { label: "Result", category: "evidence" },
 };
 
@@ -87,6 +90,15 @@ const TYPE_NOUNS: Record<string, [string, string]> = {
   code: ["code block", "code blocks"],
   model_params: ["model setting", "model settings"],
   result: ["result", "results"],
+  agent_config: ["subagent", "subagents"],
+  integration: ["tool", "tools"],
+  document: ["file", "files"],
+};
+
+/** RT-10: what the review says when the file lands as a session of the build. */
+export const INTAKE_SESSION_COPY = {
+  lands: "Everything you keep becomes a session in the build.",
+  steps: " · they become the session's steps",
 };
 
 function truncate(text: string, limit = SUMMARY_LIMIT): string {
@@ -94,8 +106,9 @@ function truncate(text: string, limit = SUMMARY_LIMIT): string {
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
 }
 
-/** The first non-empty string in a payload. Shapes differ per type. */
+/** The first non-empty string in a payload. Shapes differ per type. RT-10: a subagent is known by what it returned, never by its id. */
 function payloadSummary(payload: Record<string, unknown>): string | null {
+  if (payload?.subagent === true) return typeof payload.returned === "string" && payload.returned.trim() ? truncate(payload.returned) : null;
   for (const value of Object.values(payload ?? {})) {
     if (typeof value === "string" && value.trim()) return truncate(value);
   }
@@ -302,7 +315,9 @@ function EventSection({
   events,
   selection,
   onChange,
+  session,
 }: {
+  session: boolean;
   events: ProposedEvent[];
   selection: IntakeSelectionState;
   onChange: (next: IntakeSelectionState) => void;
@@ -341,7 +356,7 @@ function EventSection({
             {keptCount === events.length
               ? "All kept"
               : `${keptCount} of ${events.length} kept`}
-            {" · they become the build's event sequence"}
+            {session ? INTAKE_SESSION_COPY.steps : " · they become the build's event sequence"}
           </span>
         </div>
 
@@ -635,6 +650,8 @@ interface IntakeProposalProps {
    * creator to go and arrange them would be wrong.
    */
   arrivalNote?: string;
+  /** RT-10: it lands as a session of the build, not in the tray. */
+  session?: boolean;
   /** Keys and passwords found in the file. Advisory; never blocks the import. */
   secrets?: SecretWarning[];
   /** For the import flow's own tests. Omitted on the transcript path. */
@@ -754,6 +771,7 @@ export function IntakeProposal({
   sourceLine,
   sendLine,
   arrivalNote,
+  session = false,
   secrets,
   testId,
   confirmTestId,
@@ -823,8 +841,7 @@ export function IntakeProposal({
         <p style={{ ...bodyText, ...measure, margin: 0, color: t.text2 }}>
           Anything marked <span style={{ color: t.action }}>Guess</span> was inferred
           rather than read — hover it for the reason.{" "}
-          {arrivalNote ??
-            "Everything you keep lands in the tray, unplaced, for you to arrange."}
+          {arrivalNote ?? (session ? INTAKE_SESSION_COPY.lands : "Everything you keep lands in the tray, unplaced, for you to arrange.")}
         </p>
       </div>
 
@@ -896,7 +913,7 @@ export function IntakeProposal({
       ) : null}
 
       <StepsSection proposal={proposal} choices={looseChoices ?? NO_CHOICES} onChoice={onLooseChoice} phone={phone} />
-      <EventSection events={events} selection={selection} onChange={onChange} />
+      <EventSection session={session} events={events} selection={selection} onChange={onChange} />
       <NodeSection nodes={nodes} selection={selection} onChange={onChange} />
 
       {error ? (

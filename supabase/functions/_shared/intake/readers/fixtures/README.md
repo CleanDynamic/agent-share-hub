@@ -43,3 +43,22 @@ That test reads these fixtures (Deno is not needed).
 | `n8n-1.x-send-issue.json` | n8n 1.x workflow export (the file records no n8n version) | the newsletter's five-node Send workflow: two credentials by name and id, an If node with an empty false branch, an HTTP node with an Authorization header and a token inside its JSON body, pinned data | `pinned_data_not_carried` 1, `secrets_removed` 2, `producing_step_not_recorded` 1 |
 | `n8n-1.x-branching.json` | n8n 1.x workflow export | a Switch with three outputs, an If with both, an AI model connected by `ai_languageModel`, nodes listed in an order that is not the graph's | `producing_step_not_recorded` 1 |
 | `comfyui-0.3.40-basket.png` | ComfyUI 0.3.40 output PNG | a 1×1 image with `prompt` (API form) and `workflow` (UI form) `tEXt` chunks: a checkpoint loader naming a model file, two text-encode prompts, a sampler, a decoder, a node from a package that is not ComfyUI's own, and a save node | `producing_step_not_recorded` 1 |
+
+## RT-10: what each harness exports
+
+In `rt-10/`. Synthetic, like the rest, and all the same small job (a stock list page for a bakery, then an issue on
+GitHub), so the readers can be compared. `src/test/exportReaders.test.ts` reads them and holds each one's expected steps,
+tools, models, subagents and losses. Where each shape was read from is in the reader's own `provenance`.
+
+| Fixture | What it is |
+| --- | --- |
+| `gemini-cli-share-0.74.1.json`, `.md` | Gemini CLI's `/chat share`, in both forms |
+| `opencode-1.19.6.json` | OpenCode's session export, with a subagent and a change of model |
+| `amp-thread.json`, `.md` | An Amp thread; the shape is not published |
+| `goose-session.json` | Goose's session export; the shape is not published |
+| `kiro-1.0/` | The files of Kiro IDE's ZIP; the names are documented and the keys are not |
+| `devin-cli-atif-1.8.json` | Devin CLI's `--export`, in the ATIF format, with an embedded subagent |
+| `copilot-cli-1.0.34.jsonl` | Copilot CLI's events, with a subagent, a change of model and a message autopilot sent itself |
+| `aider-0.86.1.md` | Aider's chat history |
+| `claude-code-export-2.1.txt` | Claude Code's `/export` text |
+| `n8n-execution.json` | One n8n run with its data |

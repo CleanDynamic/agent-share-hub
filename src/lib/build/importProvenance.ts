@@ -20,6 +20,8 @@ export interface ImportProvenance {
   source_coverage: ImportCoverage;
   transport_complete: boolean;
   known_losses: string[];
+  /** RT-10: the tool the sender named, when the import's row could only say "unknown". */
+  client?: string;
 }
 
 const KINDS: readonly string[] = ["export_file", "session_log", "paste", "model_supplied"];
@@ -36,6 +38,7 @@ export function asImportProvenance(value: unknown): ImportProvenance | null {
     source_coverage: v.source_coverage as ImportCoverage,
     transport_complete: v.transport_complete,
     known_losses: Array.isArray(v.known_losses) ? v.known_losses.filter((code): code is string => typeof code === "string") : [],
+    ...(typeof v.client === "string" && v.client ? { client: v.client } : null),
   };
 }
 

@@ -13,8 +13,7 @@ import { newSessionKey, todayDay } from "@/lib/build/making";
 import { getNodeTree } from "@/lib/build/nodes";
 import { reportError } from "@/lib/errors/report";
 import { offeredTextModels } from "@/lib/models/registry";
-import { fitsStep } from "@/lib/tools/modelRules";
-import { WORKSPACE_AI_TOOLS, isPickable } from "@/lib/tools/registry";
+import { WORKSPACE_AI_TOOLS, hasJob, isPickable } from "@/lib/tools/registry";
 
 import type { AttachmentInput } from "./attach";
 import { db } from "./types";
@@ -29,8 +28,8 @@ export interface ReplyStepTile {
   model: string | null;
 }
 
-/** The harnesses a session can name: the composer's session list (the AI tools that fit a session, none retired). */
-export const REPLY_HARNESSES = WORKSPACE_AI_TOOLS.filter((tool) => isPickable(tool) && fitsStep(tool.id, "session"));
+/** The harnesses a session can name: the composer's session list (the AI tools that hold sessions, job 1, none retired). */
+export const REPLY_HARNESSES = WORKSPACE_AI_TOOLS.filter((tool) => isPickable(tool) && hasJob(tool, 1));
 /** The models the composer offers. */
 export const REPLY_MODELS = offeredTextModels();
 

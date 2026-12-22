@@ -36,6 +36,9 @@ import type { ReaderReading } from "../reader.ts";
 export const RESPONSE_SUMMARY_CHARS = 240;
 /** RT-06: as the app cuts what a subagent returned (`RETURNED_MAX`). */
 const RETURNED_CHARS = 300;
+/** RT-10: the most different tools one step names, and the longest name. */
+const TOOLS_PER_STEP = 40;
+const TOOL_NAME_CHARS = 120;
 
 /** The tile rule's three kinds of missing text, as stored per piece. */
 export interface Completeness {
@@ -255,6 +258,19 @@ export class SessionDraft<Source extends string> {
       this.assistantTurns += 1;
     }
     if (this.#step && text.trim()) this.#step.payload.response_summary = text.slice(0, RESPONSE_SUMMARY_CHARS);
+  }
+
+  /** RT-10: a tool the harness called in the open step, by name; the same tool again is counted. Nothing before the first prompt. */
+  tool(name: string, from: { server?: string | null; outside?: boolean; subagent?: string | null } = {}): void {
+    const said = name.trim().slice(0, TOOL_NAME_CHARS);
+    if (this.#step === null || said === "") return;
+    const server = from.server?.trim().slice(0, TOOL_NAME_CHARS) || undefined;
+    const tools = (this.#step.payload.tools ??= []);
+    const held = tools.find((t) => t.name === said && t.server === server && t.subagent === (from.subagent ?? undefined));
+    if (held) held.calls += 1;
+    else if (tools.length < TOOLS_PER_STEP) {
+      tools.push({ name: said, calls: 1, ...(server ? { server } : {}), ...(!server && from.outside ? { outside: true as const } : {}), ...(from.subagent ? { subagent: from.subagent } : {}) });
+    }
   }
 
   /** The step open now, to place a later piece in it (a subagent's work, read when its call returns). */

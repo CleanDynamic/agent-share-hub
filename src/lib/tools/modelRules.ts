@@ -9,7 +9,7 @@
 
 import { MODEL_VERSIONS, isSuggestedModel, normaliseModel, offeredTextModels, type Lab, type ModelVersion } from "@/lib/models/registry";
 
-import { TOOLS, toolFor, type StepKey, type Tool } from "./registry";
+import { TOOLS, toolFor, type Tool } from "./registry";
 
 /** The heading of the first group of an "any" menu. */
 export const SUGGESTED = "Suggested";
@@ -109,13 +109,6 @@ export function pairCheck(toolRaw: string | null | undefined, modelRaw: string |
       if (!version) return "unknown";
       return models.ids.includes(version.id) || models.other ? "ok" : "not-offered";
   }
-}
-
-/** Whether a tool can be named on this Add item. A typed tool we do not know fits every step; a retired one fits none. */
-export function fitsStep(toolRaw: string | null | undefined, step: StepKey): boolean {
-  if (!typed(toolRaw)) return true;
-  const tool = toolOf(toolRaw);
-  return tool ? tool.steps.includes(step) : true;
 }
 
 /**

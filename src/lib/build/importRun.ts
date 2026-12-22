@@ -1,0 +1,319 @@
+/* RT-10 Part 2: what an imported session ran on, written the way the editor writes it.
+
+   A reader says, for each prompt, which tools it called by name, when the model changed and which subagents it started
+   (`_shared/intake/envelope.ts`). It knows names only; the registry is here, so this is where a name becomes a listed tool or
+   model, or a custom entry.
+
+   ROUTE. A step gets a route only when its own harness called something outside itself: an MCP server, or a tool the harness
+   doesn't ship. The harness's own calls (Read, Bash) say nothing about how the work was reached, and a subagent's calls are the
+   subagent's.
+
+   MODELS. The session runs on the first model the source names. A step that starts on another one is a change of model from that
+   step. A model used only part way through a step is one of that step's other models.
+
+   SUBAGENTS. Each is a subagent card inside the step that started it, or inside the subagent that did.
+
+   Pure: no I/O. `addSession.ts` writes it. */
+
+import type { Json } from "@/integrations/supabase/types";
+import { modelLabel } from "@/lib/models/registry";
+import { toolFor } from "@/lib/tools/registry";
+
+import { customEntryOf, CUSTOM_NAME_MAX } from "./customEntry";
+import { AGENT_TYPE, FILE_TYPE, TOOL_TYPE } from "./graph";
+import type { GroupRows } from "./importGroups";
+import type { ProposedNode, ProposedToolCall, TranscriptProposal } from "./intake";
+import { SESSION_TITLE_MAX, isTypedSession, todayDay, type SessionMeta } from "./making";
+import { MODEL_CHANGES_MAX, type ModelChange } from "./modelChanges";
+import { ROUTE_MAX, refKey, toolRefOf, type RouteLink, type RouteRef } from "./routeShape";
+import type { Captured } from "./sessionFacts";
+import { subagentFactsOf, STEP_MODELS_MAX } from "./stepModels";
+import type { BuildNodeInsert } from "./types";
+
+const TITLE_MAX = 120;
+
+type Raw = Record<string, unknown>;
+const said = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : []);
+
+/** A model as the site names it. A provider's prefix (`anthropic/claude-…`) comes off when what is left is a model it knows. */
+export function modelNameOf(raw: string): string {
+  const label = modelLabel(raw);
+  if (label !== raw || !raw.includes("/")) return label;
+  const bare = raw.slice(raw.lastIndexOf("/") + 1);
+  const known = modelLabel(bare);
+  return known !== bare ? known : raw;
+}
+
+/** An MCP server's name as the registry writes it: `claude_ai_Gmail` is Gmail, `google_drive` is Google Drive. */
+function listedServer(name: string): string | null {
+  const bare = name.replace(/^claude_ai_/i, "");
+  const trimmed = bare.replace(/^mcp[-_]/i, "").replace(/[-_](mcp|server|mcp-server)$/i, "");
+  for (const candidate of [bare, trimmed, bare.replace(/_/g, " "), trimmed.replace(/_/g, " ")]) {
+    const tool = candidate ? toolFor(candidate) : null;
+    if (tool) return tool.id;
+  }
+  return null;
+}
+
+const customServer = (name: string): RouteRef | null => customEntryOf({ custom: true, name: name.replace(/^claude_ai_/i, "").slice(0, CUSTOM_NAME_MAX), kind: "server" });
+
+/**
+ * One call's link, or null when the harness made it itself. A name that is known to be outside and does not say through what
+ * (`github_create_issue`) is read by its longest beginning that is a listed tool; else the whole name is a custom entry.
+ */
+function linkOf(call: ProposedToolCall): RouteLink | null {
+  if (call.subagent) return null;
+  if (call.server) {
+    const ref = listedServer(call.server) ?? customServer(call.server);
+    return ref ? { role: "tool", ref, connection: "mcp" } : null;
+  }
+  if (!call.outside) return null;
+  const name = call.name.replace(/^mcp_/i, "");
+  const cuts = [...name.matchAll(/[._]/g)].map((found) => found.index ?? 0).reverse();
+  for (const cut of cuts) {
+    const id = listedServer(name.slice(0, cut));
+    if (id) return { role: "tool", ref: id };
+  }
+  const ref = toolRefOf(name.slice(0, CUSTOM_NAME_MAX), "tool");
+  return ref ? { role: "tool", ref } : null;
+}
+
+/** A step's route: the harness, then each thing it called outside itself, once. Empty when it called nothing. */
+export function routeOfCalls(harness: string | null, calls: readonly ProposedToolCall[] | undefined): RouteLink[] {
+  const links: RouteLink[] = [];
+  const seen = new Set<string>();
+  for (const call of calls ?? []) {
+    const link = linkOf(call);
+    if (!link || seen.has(refKey(link.ref))) continue;
+    seen.add(refKey(link.ref));
+    links.push(link);
+  }
+  if (links.length === 0) return [];
+  const own = toolRefOf(harness, "harness");
+  return [...(own ? [{ role: "harness", ref: own } as RouteLink] : []), ...links].slice(0, ROUTE_MAX);
+}
+
+/** A subagent, before it has an id. `inside` is the subagent that started it, by its place in the list; null for the step itself. */
+interface RunSubagent {
+  localId: string;
+  inside: string | null;
+  title: string | null;
+  payload: Record<string, Json>;
+}
+
+/** What one prompt of the session gets beyond its words and files. */
+export interface StepRun {
+  payload: Record<string, Json>;
+  subagents: RunSubagent[];
+  /** The model it started on, when that differs from the step before. */
+  changedTo: string | null;
+}
+
+export interface ImportRun {
+  /** The harness, by the site's id; null when the source does not say. */
+  tool: string | null;
+  /** The model the session started on, as the site names it. */
+  model: string | null;
+  title: string | null;
+  /** The day of its first prompt; null when no prompt has a time. */
+  day: string | null;
+  captured: Captured | null;
+  /** By the prompt's `source_ref.index`. */
+  steps: ReadonlyMap<number, StepRun>;
+  /** What is not a prompt and stands as a step of its own: the nodes of an n8n run, a workflow's file. */
+  tiles: readonly { type: string; title: string | null; payload: Record<string, Json>; sourceRef: ProposedNode["source_ref"] }[];
+}
+
+function subagentOf(node: ProposedNode, known: ReadonlySet<string>): RunSubagent {
+  const raw = node.payload as Raw;
+  const model = said(raw.model);
+  const by = said(raw.started_by);
+  const facts = subagentFactsOf({ returned: said(raw.returned), messages: raw.messages });
+  return {
+    localId: said(raw.agent_id) || node.local_id,
+    inside: by && known.has(by) ? by : null,
+    title: said(node.title).slice(0, TITLE_MAX) || null,
+    payload: { subagent: true, system_prompt: "", ...(model ? { model: modelNameOf(model) } : null), ...facts } as Record<string, Json>,
+  };
+}
+
+/** A Tool tile's name: the listed tool's, else a custom entry. */
+const serviceRef = (name: string): Json => (toolFor(name)?.name ?? customEntryOf({ custom: true, name, kind: "tool" })) as Json;
+
+function tilesOf(node: ProposedNode, tool: string | null): ImportRun["tiles"][number][] {
+  const raw = node.payload as Raw;
+  if (node.type === TOOL_TYPE) {
+    const service = said(raw.service) || said(node.title);
+    if (!service) return [];
+    const models = list(raw.models).map(modelNameOf);
+    const scopes = said(raw.scopes);
+    const made = {
+      type: TOOL_TYPE,
+      title: said(node.title).slice(0, TITLE_MAX) || null,
+      payload: {
+        service: serviceRef(service),
+        step: true,
+        ...(scopes ? { scopes } : null),
+        ...(models.length > 0 ? { models } : null),
+      },
+      sourceRef: node.source_ref,
+    };
+    // An agent node's tools ran too: each is a Tool tile after it.
+    return [made, ...list(raw.tools).map((name) => ({ type: TOOL_TYPE, title: null, payload: { service: serviceRef(name), step: true }, sourceRef: node.source_ref }))];
+  }
+  if (node.type === FILE_TYPE && raw.workflow) {
+    const name = said(raw.title) || said(node.title) || toolFor(tool ?? "")?.name || "";
+    if (!name) return [];
+    const { title: _title, ...rest } = raw;
+    return [{ type: FILE_TYPE, title: null, payload: { ...(rest as Record<string, Json>), title: name, step: true }, sourceRef: node.source_ref }];
+  }
+  return [];
+}
+
+/**
+ * What a proposal says the session ran on. `harness`: the tool its sender named, for an import whose reader could not tell. Null
+ * for a proposal whose reader recorded none of it (a plain transcript, or one stored before RT-10), which lands as it always has.
+ */
+export function runOfProposal(proposal: TranscriptProposal, harness: string | null = null): ImportRun | null {
+  const { capture } = proposal;
+  if (!capture) return null;
+  const tool = capture.harness ?? harness;
+
+  const prompts = proposal.events.filter((event) => event.kind === "prompt").sort((a, b) => a.ordinal - b.ordinal);
+  const models = (proposal.session_events ?? []).filter((event) => event.kind === "model" && said(event.value)).map((event) => ({ turn: event.turn, model: modelNameOf(said(event.value)) }));
+
+  const agents = proposal.nodes.filter((node) => node.type === AGENT_TYPE && isSubagent(node));
+  const steps = new Map<number, StepRun>();
+  const first = models[0]?.model ?? null;
+  let now = first;
+  prompts.forEach((event, at) => {
+    const turn = event.source_ref.index;
+    const next = prompts[at + 1]?.source_ref.index ?? Number.POSITIVE_INFINITY;
+    // A model recorded on the turn before the next prompt was chosen for that prompt.
+    const started = models.filter((found) => found.turn <= turn || (at > 0 && found.turn === turn - 1)).pop()?.model ?? first;
+    const during = models.filter((found) => found.turn > turn && found.turn < next - 1).map((found) => found.model);
+    const others = [...new Set(during)].filter((model) => model !== started).slice(0, STEP_MODELS_MAX - 1);
+
+    const route = routeOfCalls(tool, event.payload.tools);
+    // A subagent stands on the turn that started it: its step's, or the reply after it.
+    const mine = agents.filter((node) => node.source_ref.index >= turn && node.source_ref.index < next);
+    const known = new Set(mine.map((node) => said((node.payload as Raw).agent_id) || node.local_id));
+    steps.set(turn, {
+      payload: {
+        ...(route.length > 0 ? { route: route as unknown as Json } : null),
+        ...(others.length > 0 ? { models: others.map((model) => ({ model, role: "other" })) as unknown as Json } : null),
+      },
+      subagents: mine.map((node) => subagentOf(node, known)),
+      changedTo: started && started !== now ? started : null,
+    });
+    now = started ?? now;
+  });
+
+  const title = proposal.summary.proposed_title;
+  const day = prompts.map((event) => event.occurred_at).find((when) => when && !Number.isNaN(Date.parse(when)));
+  return {
+    tool,
+    model: first,
+    title: title && !title.inferred ? title.value.trim().slice(0, SESSION_TITLE_MAX) || null : null,
+    day: day ? new Date(day).toISOString().slice(0, 10) : null,
+    captured: { how: capture.kind, format: capture.format, ...(capture.version ? { version: capture.version } : null) },
+    steps,
+    tiles: proposal.nodes.flatMap((node) => tilesOf(node, tool)),
+  };
+}
+
+/** A conversation the session started; an agent read from an agent file is not one. */
+const isSubagent = (node: ProposedNode): boolean => (node.payload as Raw).subagent === true;
+
+/** Whether a proposal lands as a session of the composer: a harness's own session, or a workflow. */
+export const landsAsSession = (proposal: TranscriptProposal): boolean => {
+  const run = runOfProposal(proposal);
+  return Boolean(run && (run.steps.size > 0 || run.tiles.length > 0));
+};
+
+export const RUN_COPY = {
+  notAdded: (what: string, one: boolean) => `${what} ${one ? "is" : "are"} not added. ${one ? "It stays" : "They stay"} in your file.`,
+  nouns: { code: ["code file", "code files"], command: ["command", "commands"], text: ["plan", "plans"], image: ["image", "images"] } as Readonly<Record<string, readonly [string, string]>>,
+  other: ["other piece", "other pieces"] as const,
+};
+
+/**
+ * A proposal as the review shows it when it lands as a session: only what the session holds, and one line saying what it doesn't.
+ * The composer has no tray, so a piece that isn't a step, a subagent or a workflow has nowhere to go. The same proposal otherwise.
+ */
+export function sessionProposal(proposal: TranscriptProposal): TranscriptProposal {
+  if (!landsAsSession(proposal)) return proposal;
+  const lands = (node: ProposedNode) => (node.type === AGENT_TYPE && isSubagent(node)) || tilesOf(node, null).length > 0;
+  const left = proposal.nodes.filter((node) => !lands(node));
+  if (left.length === 0) return proposal;
+  const counts = new Map<readonly [string, string], number>();
+  for (const node of left) {
+    const noun = RUN_COPY.nouns[node.type] ?? RUN_COPY.other;
+    counts.set(noun, (counts.get(noun) ?? 0) + 1);
+  }
+  const said = [...counts].map(([[one, many], n]) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`);
+  const words = said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : said[0];
+  return { ...proposal, nodes: proposal.nodes.filter(lands), warnings: [...proposal.warnings, { code: "pieces_not_added", message: RUN_COPY.notAdded(words, left.length === 1) }] };
+}
+
+/** The session's groups with what each step ran on, and after them the run's own tiles. The same groups when there is no run. */
+export function withRun(groups: readonly GroupRows[], run: ImportRun | null, newId: () => string = () => crypto.randomUUID()): GroupRows[] {
+  if (!run) return [...groups];
+  return groups.map((group) => {
+    const step = run.steps.get((group.prompt.source_ref as { index?: number } | null)?.index ?? -1);
+    if (!step) return group;
+    const { model: _stamped, ...payload } = group.prompt.payload as Record<string, Json>;
+    // The model is the session's, read from its entry and its changes, so a later change of it there reaches every step.
+    const prompt: BuildNodeInsert = { ...group.prompt, payload: { ...(run.model ? payload : (group.prompt.payload as Record<string, Json>)), ...step.payload } as Json };
+    const ids = new Map(step.subagents.map((agent) => [agent.localId, newId()]));
+    const counts = new Map<string, number>();
+    const inside = step.subagents.map((agent): BuildNodeInsert => {
+      const parent = (agent.inside ? ids.get(agent.inside) : undefined) ?? (group.prompt.id as string);
+      const position = (counts.get(parent) ?? 0) + 1;
+      counts.set(parent, position);
+      const { id: _id, parent_id: _parent, position: _position, type: _type, title: _title, payload: _payload, ...shared } = group.prompt;
+      return { ...shared, id: ids.get(agent.localId), parent_id: parent, position, type: AGENT_TYPE, title: agent.title, payload: agent.payload as Json };
+    });
+    return inside.length > 0 ? { ...group, prompt, inside: parentsFirst(inside) } : { ...group, prompt };
+  });
+}
+
+/** A subagent before the ones it started. */
+function parentsFirst(rows: BuildNodeInsert[]): BuildNodeInsert[] {
+  const out: BuildNodeInsert[] = [];
+  const own = new Set(rows.map((row) => row.id));
+  let left = rows;
+  while (left.length > 0) {
+    const ready = left.filter((row) => !own.has(row.parent_id as string) || out.some((done) => done.id === row.parent_id));
+    if (ready.length === 0) return [...out, ...left];
+    out.push(...ready);
+    left = left.filter((row) => !ready.includes(row));
+  }
+  return out;
+}
+
+/** The run's own tiles as rows, placed from `from`, in this session. */
+export function runTiles(run: ImportRun | null, buildId: string, sessionKey: string, from: number, newId: () => string = () => crypto.randomUUID()): GroupRows[] {
+  return (run?.tiles ?? []).map((tile, at) => ({
+    prompt: { id: newId(), build_id: buildId, parent_id: null, position: from + at, type: tile.type, title: tile.title, payload: { ...tile.payload, session: sessionKey } as Json, source_ref: tile.sourceRef as unknown as Json },
+    files: [],
+  }));
+}
+
+/** What the session's entry takes from the run. `groups` are the rows it was written with, which name the steps a model changed at. */
+export function runMeta(run: ImportRun | null, sessionKey: string, groups: readonly GroupRows[]): Partial<SessionMeta> {
+  if (!run) return {};
+  const changes: ModelChange[] = groups.flatMap((group) => {
+    const step = run.steps.get((group.prompt.source_ref as { index?: number } | null)?.index ?? -1);
+    return step?.changedTo && group.prompt.id ? [{ from_node_id: group.prompt.id, model: step.changedTo }] : [];
+  });
+  return {
+    ...(run.tool ? { tool: run.tool } : null),
+    ...(run.model ? { model: run.model } : null),
+    ...(isTypedSession(sessionKey) ? { date: run.day ?? todayDay() } : null),
+    ...(run.title ? { title: run.title } : null),
+    ...(changes.length > 0 ? { model_changes: changes.slice(0, MODEL_CHANGES_MAX) } : null),
+    ...(run.captured ? { captured: run.captured } : null),
+  };
+}

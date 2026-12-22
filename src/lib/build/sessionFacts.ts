@@ -71,6 +71,27 @@ export interface SessionExtras {
   note?: string;
   /** RT-06: the steps from which the session ran on another model. */
   model_changes?: ModelChange[];
+  /** RT-10: how an imported session was got. For the importer; never shown to readers. */
+  captured?: Captured;
+}
+
+/** RT-10, Decision 10: where an import came from, and which version of the export it read. */
+export interface Captured {
+  how: "export_file" | "session_log" | "paste" | "share_page";
+  format: string;
+  version?: string;
+}
+
+const CAPTURED_HOW = ["export_file", "session_log", "paste", "share_page"] as const;
+const CAPTURED_MAX = 60;
+
+function capturedOf(value: unknown): Captured | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const how = CAPTURED_HOW.find((known) => known === raw.how);
+  const format = typeof raw.format === "string" ? raw.format.trim().slice(0, CAPTURED_MAX) : "";
+  const version = typeof raw.version === "string" ? raw.version.trim().slice(0, CAPTURED_MAX) : "";
+  return how && format ? { how, format, ...(version ? { version } : null) } : undefined;
 }
 
 export const RUN_KEYS = ["messages", "compactions"] as const;
@@ -108,7 +129,7 @@ export const MODEL_ID_MAX = 80;
 /** A session over this many words is "long". */
 export const LONG_SESSION_WORDS = 100_000;
 
-const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note", "model_changes"] as const;
+const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note", "model_changes", "captured"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -168,6 +189,8 @@ export function extrasOf(entry: unknown): SessionExtras {
   if (entry.from_original === true) out.from_original = true;
   const changes = modelChangesOf(entry.model_changes);
   if (changes.length > 0) out.model_changes = changes;
+  const captured = capturedOf(entry.captured);
+  if (captured) out.captured = captured;
   return out;
 }
 

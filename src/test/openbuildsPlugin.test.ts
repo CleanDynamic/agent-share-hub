@@ -235,7 +235,7 @@ describe("bundle", () => {
   it("Codex: the rollout, with function-call arguments redacted inside their JSON", () => {
     const dir = join(out(), "b");
     const { manifest } = plugin.bundleSession({ harness: "codex", id: IDS.codex, out: dir });
-    expect(manifest).toMatchObject({ project: "/work/invoices", first_prompt: PROMPTS.codex, begin_import: { client: "unknown", fingerprint: `codex:${IDS.codex}` } });
+    expect(manifest).toMatchObject({ project: "/work/invoices", first_prompt: PROMPTS.codex, begin_import: { client: "codex", fingerprint: `codex:${IDS.codex}` } });
     expect(manifest.entries.map((e: { path: string }) => e.path)).toEqual(["entries/session.jsonl"]);
     expect(tallyOf(manifest.findings)).toEqual(times(expectedTally(), 2));
     for (const line of readFileSync(join(dir, "entries/session.jsonl"), "utf8").split("\n").filter(Boolean)) {
