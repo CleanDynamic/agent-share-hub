@@ -1700,12 +1700,13 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
+  const routed = useContext(RouteBuildContext) !== null;
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -2188,6 +2189,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
   const { phone } = props;
+  /* AG-07: the line under the title says what it ran in and on; the map draws no such line, so its kind line keeps it. */
+  const routed = useContext(RouteBuildContext) !== null;
   /* BP-04: a team or an agent shown in full has every tool, and every agent and prompt in it shown in full. */
   const full = useTileFull();
   const instructions = isTeam ? "" : instructionsLine(step);
@@ -2217,7 +2220,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={cardLayoutOf(step).eyebrow}
+        typeLine={cardLayoutOf(step, { routed }).eyebrow}
         typeTestId="container-eyebrow"
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}

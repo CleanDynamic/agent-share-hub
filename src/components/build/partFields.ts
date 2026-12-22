@@ -7,7 +7,7 @@ import { PART_OF_LABEL } from "@/lib/build/codePart";
 import type { Step } from "@/lib/build/graph";
 import { MERGE_LABEL, WORKSPACE_COPY } from "@/lib/build/teamFields";
 import { modelRunLine } from "@/lib/build/modelRun";
-import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, SCORING_LABEL, checkReviewerText } from "@/lib/build/tileExtras";
+import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, SCORING_LABEL, TOGETHER_LABEL, checkReviewerText } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { atOnceLabel, finishLabel, startLabel } from "@/lib/build/agentBehaviour";
 import { TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, accessOfPermission } from "@/lib/build/toolAccess";
@@ -43,7 +43,7 @@ export const PART_FIELD_COPY = {
   finishes: "When it finishes",
   atOnce: "How many at once",
   handoffs: "Hands off to",
-  pattern: "How the agents work together",
+  pattern: TOGETHER_LABEL,
   teamInstructions: "Team instructions",
   workspace: "Shared workspace",
   exampleRun: "Example transcript",

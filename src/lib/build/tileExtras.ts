@@ -335,6 +335,8 @@ export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: 
 
 export const AGENT_PATTERNS = ["sequential", "lead", "parallel", "review", "handoff", "group"] as const;
 export type AgentPattern = (typeof AGENT_PATTERNS)[number];
+/** AG-07: what a team's pattern is asked as and read as. */
+export const TOGETHER_LABEL = "How they worked together";
 export const AGENT_PATTERN_LABEL: Record<AgentPattern, string> = {
   sequential: "Sequential",
   lead: "Lead with delegates",

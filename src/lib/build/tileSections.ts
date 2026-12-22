@@ -24,7 +24,7 @@ import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
 import { asksHowRun, modelRunLine } from "@/lib/build/modelRun";
 import { goalLine } from "@/lib/build/making";
-import { HELPER_JOB_LABEL } from "@/lib/build/helpers";
+import { HELPERS_LABEL, HELPER_JOB_LABEL } from "@/lib/build/helpers";
 import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
 import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
@@ -40,6 +40,7 @@ import {
   checkReviewerText,
   EFFORT_LABEL,
   SCORING_LABEL,
+  TOGETHER_LABEL,
   TOOL_PERMISSION_LABEL,
   agentExtrasOf,
   checkExtrasOf,
@@ -218,7 +219,7 @@ const S = (key: string, label: string, hint: string, read: SectionDef["read"], r
 
 const RUNTIME = {
   runsWhen: S("runsWhen", "Only when", "Only when a decision above it went a certain way", runtimeReaders.runsWhen),
-  helpers: S("helpers", "Helpers", "Models that summarise history or extract fields", runtimeReaders.helpers),
+  helpers: S("helpers", HELPERS_LABEL, "Models that summarise history or extract fields", runtimeReaders.helpers),
   definedIn: S("definedIn", "Defined in", "", runtimeReaders.definedIn),
   trace: S("trace", "Trace link", "https only", runtimeReaders.trace),
   install: S("install", "How to install", "As typed", runtimeReaders.install),
@@ -462,7 +463,7 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
   S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
-  S("pattern", "Orchestration pattern", "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
+  S("pattern", TOGETHER_LABEL, "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
     const pattern = patternOf(payloadOf(tile).pattern);
     return team && pattern ? one("Pattern", AGENT_PATTERN_LABEL[pattern]) : null;
   }),
@@ -731,7 +732,7 @@ export function headOf(tile: DetailsView): TileHead {
       return { title: tile.service, untitled: false, line: join(tile.number ? `Tool ${tile.number}` : "Tool", tile.connection ? CONNECTION_LABEL[tile.connection] : null), tool: tile.service, model: null };
     case "agent":
     case "team":
-      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.version ? VERSION_COPY.short(tile.version) : null, tile.parent ?? tile.model), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
+      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.version ? VERSION_COPY.short(tile.version) : null, tile.parent ?? (tile.sessionReach ? ANSWER_COPY.session(tile.sessionReach.number) : null)), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
     case "result":
       return { title: tile.summary || tile.url || "Result", untitled: !(tile.summary || tile.url), line: join(tile.number ? `Result ${tile.number}` : "Result"), tool: null, model: null };
     case "system_prompt":

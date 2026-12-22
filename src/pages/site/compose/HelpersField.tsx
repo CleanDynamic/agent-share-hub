@@ -10,7 +10,7 @@ import { Button } from "@/components/brand/Button";
 import { Checkbox } from "@/components/brand/Checkbox";
 import { Segmented } from "@/components/brand/Segmented";
 import { HelperChips } from "@/components/build/RuntimeChips";
-import { HELPER_JOB_LABEL, HELPER_JOBS, HELPERS_MAX, helpersRefusal, type Helper, type HelperDid, type HelperJob } from "@/lib/build/helpers";
+import { HELPERS_LABEL, HELPER_JOB_LABEL, HELPER_JOBS, HELPERS_MAX, helpersRefusal, type Helper, type HelperDid, type HelperJob } from "@/lib/build/helpers";
 import { t } from "@/lib/theme/tokens";
 
 import { Field, TextButton } from "./composeControls";
@@ -134,7 +134,7 @@ export interface HelpersFieldProps {
 }
 
 export const HELPERS_COPY = {
-  title: "Helpers",
+  title: HELPERS_LABEL,
   add: "Add a helper",
   addThis: "Add helper",
   remove: (n: number) => `Remove helper ${n}`,

@@ -76,7 +76,7 @@ export function agentRunCopy(step: Step, names: Readonly<Record<string, string>>
   const lines: string[] = [];
   if (spec.instructions?.trim()) lines.push(spec.instructions.trim());
   if (spec.tools.length) lines.push(`Tools: ${spec.tools.join(", ")}`);
-  if (spec.helpers.length) lines.push(["Helpers it used:", ...spec.helpers.map((helper) => `- ${helperChip(helper, decisionName)}`)].join("\n"));
+  if (spec.helpers.length) lines.push(["Supporting model calls it used:", ...spec.helpers.map((helper) => `- ${helperChip(helper, decisionName)}`)].join("\n"));
   lines.push(agentStartingPoint(spec, decisionName));
   return lines.join("\n\n");
 }

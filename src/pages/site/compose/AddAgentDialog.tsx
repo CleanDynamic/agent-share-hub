@@ -67,9 +67,9 @@ import {
 import { APPROVAL_LABEL, APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode, type OwnMode } from "@/lib/build/agentFields";
 import { AT_MOST_MAX, AT_MOST_MIN, RUNS_COUNT_MAX, RUNS_COUNT_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
 import { HARNESS_MAP, approvalLabel, modesOf } from "@/lib/build/harnessMap";
-import type { Helper } from "@/lib/build/helpers";
+import { HELPERS_LABEL, type Helper } from "@/lib/build/helpers";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
-import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
+import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, TOGETHER_LABEL, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
 import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
@@ -147,12 +147,12 @@ export const AGENT_DIALOG_COPY = {
   transcript: "Sample transcript",
   transcriptPlaceholder: "User: Summarise today's orders\nAgent: Three orders came in…",
   keyNames: "Key names only, not values",
-  pattern: "Orchestration pattern",
+  pattern: TOGETHER_LABEL,
   patternLine: "Sequential, lead and delegates, parallel then merge, writer and reviewer",
   /** SW-07: "Stored between runs" took CS-15's out word. */
   memoryLine: "Kept between sessions, and where",
   tools: "Available tools",
-  helpers: "Helpers",
+  helpers: HELPERS_LABEL,
   memory: "Memory",
   /** SW-07 P2: the Agent progression's questions, in their order. */
   questions: {
@@ -183,7 +183,7 @@ export const AGENT_DIALOG_COPY = {
     atOnce: "At once",
     tools: "Tools",
     memory: "Memory",
-    helpers: "Helpers",
+    helpers: HELPERS_LABEL,
     limits: "Limits",
     approvals: "Without asking",
     made: "Made",

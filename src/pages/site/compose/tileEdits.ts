@@ -43,7 +43,7 @@ import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
 import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
-import { patternOf } from "@/lib/build/tileExtras";
+import { TOGETHER_LABEL, patternOf } from "@/lib/build/tileExtras";
 import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
 
 type Raw = Record<string, unknown>;
@@ -513,7 +513,7 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     id,
     rows,
     view.kind === "team"
-      ? { "Orchestration pattern": { pattern: input.pattern ?? "" } }
+      ? { [TOGETHER_LABEL]: { pattern: input.pattern ?? "" } }
       : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
