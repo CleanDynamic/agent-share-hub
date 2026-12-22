@@ -118,6 +118,8 @@ export interface BuildFeedItem {
   at: string;
   build: GalleryBuild;
   maker: FeedMaker;
+  /** CN-08: the followed topic that brought it to Following, by name; absent when a person did. */
+  topic?: string;
 }
 
 /**
@@ -132,6 +134,8 @@ export interface RebuildFeedItem {
   maker: FeedMaker;
   /** The first line of the rebuild note, or null. See rebuildDisplay.ts. */
   note: string | null;
+  /** CN-08: as on a build. */
+  topic?: string;
 }
 
 export type FeedItem = BuildFeedItem | RebuildFeedItem;
