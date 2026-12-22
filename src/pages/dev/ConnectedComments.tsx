@@ -9,7 +9,7 @@
    (`WorkBox`) beside it. DEV ONLY: reached through ConnectedDemo. */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { seedBakery } from "@/dev/fixtures/connectedRecord";
@@ -17,7 +17,7 @@ import { Comments } from "@/components/social/Comments";
 import { WorkBox, emptyOutput, type WorkDraft } from "@/components/social/CommentWork";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import type { PieceView } from "@/components/social/pieces";
-import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
+import { COMMENTS_KEY, PART_COUNTS_KEY, appendComment } from "@/hooks/useBuildComments";
 import { countsOf, nestComments, type BuildComment, type PieceCounts, type PieceSnapshot } from "@/lib/social";
 import { t } from "@/lib/theme/tokens";
 import { buildPieceDirectory } from "@/pages/site/build/commentPieces";
@@ -67,7 +67,7 @@ export function row(id: string, over: Partial<BuildComment>): BuildComment {
 
 export const person = (handle: string, name: string): Pick<BuildComment, "authorId" | "author"> => ({ authorId: handle, author: { id: handle, username: handle, displayName: name, avatarUrl: null } });
 
-export function CommentsShot({ view, phone, box, builder, refs = false }: { view: BuildStepsView; phone: boolean; box: string | null; builder: boolean; refs?: boolean }) {
+export function CommentsShot({ view, phone, box, builder, refs = false, arrive = false }: { view: BuildStepsView; phone: boolean; box: string | null; builder: boolean; refs?: boolean; /** CN-09 H30: one more comment arrives as the page is open. */ arrive?: boolean }) {
   const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? view.map.groups ?? [], making: view.making, build: { id: BUILD, title: "Bakery homepage", slug: SLUG } }), [view]);
   const step = (id: string): PieceView => directory.get({ kind: "step", id }) as PieceView;
   const homepage = step("b4");
@@ -110,6 +110,12 @@ export function CommentsShot({ view, phone, box, builder, refs = false }: { view
     for (const entry of rows) if (entry.mediaPath) made.setQueryData(["comment-output", entry.mediaPath], entry.mediaKind === "image" ? picture() : null);
     return made;
   }, [rows, counts]);
+
+  useEffect(() => {
+    if (!arrive) return;
+    const timer = setTimeout(() => appendComment(client, BUILD, row("live", { ...person("lee", "Lee"), nodeId: "b4", body: "Works with Tailwind 4.1 too.", createdAt: new Date().toISOString() })), 300);
+    return () => clearTimeout(timer);
+  }, [arrive, client]);
 
   const actions = useMemo<PieceActions>(
     () => ({ build: { id: BUILD, slug: SLUG, title: "Bakery homepage" }, viewerIsBuilder: builder, comment: none, suggest: none, edit: builder ? none : undefined, rebuild: none, save: { isSaved: () => false, toggle: none }, draft: () => ({ kind: "copy", snapshot: {} }) }),

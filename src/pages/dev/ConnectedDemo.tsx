@@ -286,7 +286,7 @@ function ConnectedShots(_: DesignPageProps) {
   if (shot === "comments" && grouped) return page(<GroupedCommentsShot view={pageView} phone={phone} />);
 
   if (shot === "comments") {
-    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} refs={params.get("refs") === "1"} />);
+    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} refs={params.get("refs") === "1"} arrive={params.get("arrive") === "1"} />);
   }
 
   /* CN-04: the embed on its own, as another site's frame draws it. */
@@ -305,7 +305,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "post" && params.get("view") === "openbuilds") {
-    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} bare={params.get("bare") === "1"} />);
+    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} bare={params.get("bare") === "1"} changed={params.get("changed") === "1"} />);
   }
 
   if (shot === "post") {
