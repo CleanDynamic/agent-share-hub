@@ -1089,7 +1089,7 @@ describe("CA-12 P7, P8: tool and file tiles", () => {
 
   it("addToolTile writes step: true with the connection and what it did, and refuses a bad one", async () => {
     await addToolTile(BUILD, [], { service: " GitHub ", connection: "mcp", scopes: " read issues ", session: "s1" });
-    expect(payloadWritten()).toEqual({ service: "GitHub", step: true, connection: "mcp", scopes: "read issues", session: "s1" });
+    expect(payloadWritten()).toEqual({ service: "GitHub", step: true, connection: "mcp", called_as: "mcp", scopes: "read issues", session: "s1" });
     await expect(addToolTile(BUILD, [], { service: " " })).rejects.toThrow(/needs its app/);
     await expect(addToolTile(BUILD, [], { service: "x", connection: "nope" as never })).rejects.toThrow(/way to connect/);
   });

@@ -72,7 +72,7 @@ describe("a custom entry round-trips through the payload", () => {
   it("a tool tile stores the entry in service and reads back its name, its entry and its connection", async () => {
     await addToolTile(BUILD, [], { service: "ignored", custom: BLENDER, connection: "mcp", runsAt: "local" });
     const payload = (upsertNode.mock.calls[0][0] as { payload: Record<string, unknown> }).payload;
-    expect(payload).toEqual({ service: BLENDER, step: true, connection: "mcp", runs_at: "local" });
+    expect(payload).toEqual({ service: BLENDER, step: true, connection: "mcp", runs_at: "local", called_as: "mcp", ran_at: "local_process" });
 
     const stored = JSON.parse(JSON.stringify(payload));
     const [step] = buildSteps([node({ payload: { ...stored } })]);

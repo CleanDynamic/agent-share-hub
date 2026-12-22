@@ -107,6 +107,9 @@ describe("a tool tile (CA-15 P4)", () => {
       service: "GitHub",
       step: true,
       connection: "api_key",
+      // AG-06: the parts the choice fills.
+      called_as: "api",
+      signed_in_with: "api_key",
       scopes: "read issues",
       session: "s1",
       permissions: "delegated",
