@@ -172,6 +172,7 @@ describe("step cards", () => {
 
 describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   const openMenu = (name: string | RegExp) => fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+  const openModels = () => fireEvent.click(screen.getByRole("button", { name: "model" }));
   const pickTool = (query: string, row: string | RegExp) => {
     fireEvent.click(screen.getByRole("button", { name: /(^|, )Prompt tool · / }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: query } });
@@ -186,13 +187,13 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(button.textContent).toContain("Model");
   });
 
-  it("offers the tool's own models under their lab, and saves the one picked", async () => {
+  it("offers the tool's own models under its name (RT-07), and saves the one picked", async () => {
     const props = list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    expect(screen.getByText("Anthropic")).toBeTruthy();
-    expect(screen.queryByRole("menuitemradio", { name: "Grok 4.7" })).toBeNull();
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    openModels();
+    expect(screen.getByText("Claude runs")).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Grok 4.7" })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     fireEvent.change(screen.getByPlaceholderText("Add a prompt to this session"), { target: { value: "Plan it" } });
     fireEvent.click(screen.getByTestId("composer-add"));
     expect(props.onAddPrompt).toHaveBeenCalledWith({ text: "Plan it", tool: "claude", model: "Opus 5.5" });
@@ -201,8 +202,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("clears a model the new tool does not offer, and says so once, in the visible line (the announcer says it aloud, CA-26)", () => {
     list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     pickTool("chatgpt", "ChatGPT");
     expect(screen.getByRole("button", { name: "model" })).toBeTruthy();
     const region = screen.getByTestId("model-cleared");
@@ -213,8 +214,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("keeps a model the new tool offers", () => {
     list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5" }));
     pickTool("cursor", "Cursor");
     expect(screen.getByRole("button", { name: "model Opus 5" })).toBeTruthy();
     expect(screen.getByTestId("model-cleared").textContent).toBe("");
@@ -259,8 +260,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("offers a typed model through Another model for a tool that takes one (RT-03)", () => {
     const props = list();
     pickTool("claude code", "Claude Code");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
     const other = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
     expect(other.maxLength).toBe(40);
     fireEvent.change(other, { target: { value: "my-local-llm" } });
@@ -273,8 +274,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("offers a builder's tiers, and shows a hidden model's note in place of a menu", () => {
     list();
     pickTool("v0", "v0");
-    openMenu("model");
-    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["No model", "v0 Mini", "v0 Pro", "v0 Max"]);
+    openModels();
+    expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual(["No model", "v0 Mini", "v0 Pro", "v0 Max", "Another model"]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     pickTool("lovable", "Lovable");
     expect(screen.getByText("Lovable picks the model that builds your app")).toBeTruthy();
@@ -867,8 +868,8 @@ describe("F15 and F41 · the composer", () => {
     fireEvent.click(screen.getByRole("button", { name: /(^|, )Prompt tool · / }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: "claude" } });
     fireEvent.click(screen.getByRole("option", { name: "Claude" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    fireEvent.click(screen.getByRole("button", { name: "model" }));
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     const chosen = screen.getByRole("button", { name: "model Opus 5.5" });
     expect(chosen.textContent).toContain("Opus 5.5");
     expect(chosen.textContent).not.toContain("Model");

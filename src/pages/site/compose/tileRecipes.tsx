@@ -252,6 +252,8 @@ export const ROUTE = {
   labelColumn: 120,
   foundName: 132,
   mark: { size: 11, line: 15, padX: 4 },
+  /** RT-07: the model picker's list. */
+  modelList: 320,
 } as const;
 
 /** RT-03: the connection mark's words, for the four ways the reference names; the other ways draw no mark. */

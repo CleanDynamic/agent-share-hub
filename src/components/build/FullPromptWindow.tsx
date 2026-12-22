@@ -52,6 +52,7 @@ import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
+import { routeOf, type RouteBuild } from "@/lib/build/route";
 import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
 import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
@@ -74,6 +75,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { PromptModelsField, listsModels } from "@/pages/site/compose/PromptModelsField";
+import { RanAsFields } from "@/pages/site/compose/RanAsFields";
 import { RouteField } from "@/pages/site/compose/RouteField";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
@@ -721,6 +723,10 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const textRef = useRef<HTMLDivElement>(null);
   const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
 
+  /** RT-07: the step's route, for the models its pickers offer. */
+  const routeBuild: RouteBuild = { steps: props.steps, groups: props.groups ?? [], names: props.names };
+  const route = mode === "maker" ? routeOf(step, routeBuild) : [];
+
   // Opening puts focus on the text box.
   useEffect(() => {
     textRef.current?.focus();
@@ -944,6 +950,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               stored={step.settings ?? null}
               storedModel={step.model}
               continuesAfter={continuesAfter}
+              route={route}
+              roles={step.models}
               phone={phone}
               facts={FULL_PROMPT_COPY.facts}
               onSettings={(next) => props.onExtras?.(step.id, { settings: next })}
@@ -957,7 +965,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               const view = props.details?.(step.id);
               // F37: the session the prompt sits in, so Model can read the session's model; a legacy group of typed prompts is no session.
               const session = group && groupKind(group) !== "legacy" ? { tool: group.tool ?? null, model: group.model ?? null } : null;
-              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine || Boolean(props.onExtras && listsModels(step))} /> : null;
+              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine || Boolean(props.onExtras && listsModels(step))} route={route} roles={step.models} /> : null;
             })()
           ) : null}
           {/* RT-06: the prompt's other models, under its own. */}
@@ -968,11 +976,14 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               tool={tool}
               phone={phone}
               main={sessionLine ? undefined : { model, onChange: (next) => props.handlers?.onModel(step.id, next) }}
+              route={route}
               onChange={(models) => props.onExtras?.(step.id, { models })}
             />
           ) : null}
+          {/* RT-07: the model that answered and who served it, beside the model. */}
+          {hideOn && drawn.facts && props.onExtras ? <RanAsFields key={`ran-as-${step.id}`} step={step} build={routeBuild} model={model} tool={tool} route={route} date={group?.startedAt ?? null} phone={phone} onChange={(patch) => props.onExtras?.(step.id, patch)} /> : null}
           {/* RT-05: the route, under the model. */}
-          {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={{ steps: props.steps, groups: props.groups ?? [], names: props.names }} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}
+          {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={routeBuild} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}
           </Sec>
           {extras ? (
             <HideSection id="extras">

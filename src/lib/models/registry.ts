@@ -86,6 +86,8 @@ export interface ModelVersion {
   openWeights?: true;
   /** RT-01: the date it was retired, beside `status: "retired"`. */
   retired?: string;
+  /** RT-07: requests for it go to another model, from this day (or, where the source gives no day, the day it was read). */
+  redirectsTo?: { id: string; since: string; source: string };
 }
 
 export const MODEL_VERSIONS: readonly ModelVersion[] = [
@@ -206,10 +208,13 @@ export const MODEL_VERSIONS: readonly ModelVersion[] = [
     name: "Gemini 4 Argon",
     lab: "Google",
     modality: "text",
-    status: "preview",
+    // RT-07: deprecated; left AI Studio on 15 December 2026, and the API sends its name to Carbon.
+    status: "legacy",
+    redirectsTo: { id: "gemini-4-carbon", since: "2026-12-15", source: "https://ai.google.dev/gemini-api/docs/deprecations" },
     isNew: false,
     aliases: ["gemini-4-argon", "Gemini 4 Argon", "gemini 4 argon", "argon"],
   },
+  { id: "gemini-4-carbon", name: "Gemini 4 Carbon", lab: "Google", modality: "text", status: "current", isNew: true, aliases: ["gemini-4-carbon"] },
   {
     id: "gemini-3-8-flash",
     name: "Gemini 3.8 Flash",

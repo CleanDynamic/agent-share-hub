@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { AgentModel, Step } from "@/lib/build/graph";
 import { MAIN_ROLE, STEP_MODELS_MAX, STEP_ROLES, SUBAGENT_ROLE, stepRoleLabel, subagentsIn } from "@/lib/build/stepModels";
 import { modelLabel } from "@/lib/models/registry";
+import type { ModelLink } from "@/lib/tools/routeModels";
 import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
 
@@ -46,6 +47,8 @@ export interface PromptModelsFieldProps {
   step: Step;
   /** The harness the pickers offer models for. */
   tool: string | null;
+  /** RT-07: the step's route, which the pickers follow. */
+  route?: readonly ModelLink[];
   phone: boolean;
   /** The prompt's own model, drawn as the first row; undefined where the session's line above says it. */
   main?: { model: string | null; onChange: (model: string | null) => void };
@@ -53,7 +56,7 @@ export interface PromptModelsFieldProps {
   onChange: (models: AgentModel[] | null) => void;
 }
 
-export function PromptModelsField({ step, tool, phone, main, onChange }: PromptModelsFieldProps) {
+export function PromptModelsField({ step, tool, route, phone, main, onChange }: PromptModelsFieldProps) {
   const [rows, setRows] = useState<Row[]>(() => storedOthers(step));
   const theirs = [...new Map(subagentsIn(step).flatMap((inner) => (inner.model ? [[inner.model.toLowerCase(), inner.model] as const] : []))).values()];
 
@@ -79,13 +82,13 @@ export function PromptModelsField({ step, tool, phone, main, onChange }: PromptM
       <BlockHead label={label} />
       {main ? (
         <div data-testid="prompt-model-row" style={PICKER_ROW}>
-          <ModelPicker field tool={tool} value={main.model} onChange={main.onChange} phone={phone} anyWithoutTool />
+          <ModelPicker field tool={tool} route={route} roles={step.models} value={main.model} onChange={main.onChange} phone={phone} anyWithoutTool />
           <Tag>{stepRoleLabel(MAIN_ROLE)}</Tag>
         </div>
       ) : null}
       {rows.map((row, at) => (
         <div key={at} data-testid="prompt-model-row" style={PICKER_ROW}>
-          <ModelPicker field tool={null} value={row.model} onChange={(model) => setRow(at, { model })} phone={phone} allowNone={false} anyWithoutTool name={PROMPT_MODELS_COPY.model(at + 2)} />
+          <ModelPicker field tool={tool} route={route} roles={step.models} value={row.model} onChange={(model) => setRow(at, { model })} phone={phone} allowNone={false} anyWithoutTool name={PROMPT_MODELS_COPY.model(at + 2)} />
           <PickMenu label={PROMPT_MODELS_COPY.role(at + 2)} options={options.some((option) => option.value === row.role) ? options : [...options, { value: row.role, label: stepRoleLabel(row.role) }]} value={row.role} onChange={(role) => setRow(at, { role })} phone={phone} />
           <IconSquare glyph="x" label={PROMPT_MODELS_COPY.remove(at + 2)} phone={phone} onClick={() => write(rows.filter((_, other) => other !== at))} />
         </div>

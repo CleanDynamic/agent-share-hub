@@ -7,7 +7,7 @@
 // NOTHING SAVED IS EVER REWRITTEN. `pairCheck` only says whether a saved pair keeps the rules; an unknown tool or
 // model is "unknown" and never an error.
 
-import { MODEL_VERSIONS, normaliseModel, offeredTextModels, type Lab, type ModelVersion } from "@/lib/models/registry";
+import { MODEL_VERSIONS, isSuggestedModel, normaliseModel, offeredTextModels, type Lab, type ModelVersion } from "@/lib/models/registry";
 
 import { TOOLS, toolFor, type StepKey, type Tool } from "./registry";
 
@@ -166,5 +166,6 @@ export function startingModel(harness: string | null | undefined, preferred: str
   if (menu.state === "hidden") return hiddenModelName(tool);
   if (menu.state !== "options") return null;
   if (pairCheck(tool, preferred) === "ok" || pairCheck(tool, preferred) === "unknown") return preferred;
-  return menu.groups[0]?.models[0]?.name ?? null;
+  // RT-07: a retired model is never the one a new agent starts on.
+  return menu.groups.flatMap((group) => group.models).find(isSuggestedModel)?.name ?? null;
 }
