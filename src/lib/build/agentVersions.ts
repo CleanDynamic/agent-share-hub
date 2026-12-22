@@ -76,6 +76,7 @@ export const SETUP_KEYS = [
   "output_shape",
   "rules_followed",
   "starts",
+  "schedule_ends",
   "finishes",
   "at_once",
   "at_once_limit",

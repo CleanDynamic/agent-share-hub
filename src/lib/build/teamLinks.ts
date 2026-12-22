@@ -15,6 +15,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import { redactSecrets } from "@/lib/secrets/scan";
 
+import { LIMIT_WORDS, runLimitOf, type RunLimit } from "./runLimit";
 import { onFinishLabel, onFinishOf } from "./stepAnswers";
 import { AGENT_PATTERN_LABEL, patternOf, registerCleaners, type AgentPattern } from "./tileExtras";
 
@@ -30,9 +31,7 @@ export type LinkKind = (typeof LINK_KINDS)[number];
 export type LinkPart = { agent: string } | { by: "person" | "code" } | { custom: string };
 
 /** Decision 8: a limit says what it counts; "run" is "Chosen during the run". Absent: not recorded. */
-export const LIMIT_UNITS = ["times", "cycles", "tool_calls", "minutes", "usd"] as const;
-export type LimitUnit = (typeof LIMIT_UNITS)[number];
-export type LinkLimit = { n: number; of: LimitUnit } | "run";
+export type LinkLimit = RunLimit | "run";
 /** A plain count: how many at once. */
 export type LinkCount = number | "run";
 
@@ -109,13 +108,6 @@ export const TEAM_WORK_COPY = {
   handsOff: "The agents hand off to each other",
 } as const;
 
-export const LIMIT_WORDS: Record<LimitUnit, (n: number) => string> = {
-  times: (n) => (n === 1 ? "1 time" : `${n.toLocaleString("en-GB")} times`),
-  cycles: (n) => (n === 1 ? "1 review cycle" : `${n.toLocaleString("en-GB")} review cycles`),
-  tool_calls: (n) => (n === 1 ? "1 tool call" : `${n.toLocaleString("en-GB")} tool calls`),
-  minutes: (n) => (n === 1 ? "1 minute" : `${n.toLocaleString("en-GB")} minutes`),
-  usd: (n) => `$${n.toLocaleString("en-GB")}`,
-};
 export const limitWords = (limit: LinkLimit): string => (limit === "run" ? TEAM_WORK_COPY.chosenInRun.toLowerCase() : LIMIT_WORDS[limit.of](limit.n));
 export const countWords = (count: LinkCount): string => (count === "run" ? TEAM_WORK_COPY.chosenInRun.toLowerCase() : count.toLocaleString("en-GB"));
 
@@ -145,9 +137,7 @@ function partOf(raw: unknown): LinkPart | null {
 const countOf = (raw: unknown): LinkCount | null => (raw === "run" ? "run" : whole(raw));
 function limitOf(raw: unknown): LinkLimit | null {
   if (raw === "run") return "run";
-  if (!isRecord(raw) || !LIMIT_UNITS.includes(raw.of as LimitUnit)) return null;
-  const n = whole(raw.n);
-  return n === null ? null : { n, of: raw.of as LimitUnit };
+  return runLimitOf(raw);
 }
 
 /** The parts each kind takes; anything else on a stored link is dropped. */
@@ -282,6 +272,9 @@ const KINDS_OF: Record<AgentPattern, readonly LinkKind[]> = {
 };
 /** The layout the sentences started from, while they still say what it is; null once one it needs is gone. */
 export const layoutStill = (layout: AgentPattern | null, links: readonly TeamLink[]): AgentPattern | null => (layout && KINDS_OF[layout].every((kind) => links.some((link) => link.kind === kind)) ? layout : null);
+
+/** AG-09: whether a reviewer sends work back in these sentences: only then is there a review cycle to count. */
+export const sendsWorkBack = (links: readonly TeamLink[]): boolean => links.some((link) => link.kind === "returns" && (/reject/i.test(link.what ?? "") || links.some((other) => other.kind === "repeats")));
 
 /** The keys of a team's payload that say how it worked together; null when none is there. */
 export function teamWorkKeysOf(payload: unknown): Raw | null {

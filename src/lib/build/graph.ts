@@ -666,10 +666,6 @@ export function parseRuns(value: unknown): Runs | null {
   return runs;
 }
 
-/** CA-03 P3: "Again until a condition was met" can say how many times at most, written into its detail. */
-export const AT_MOST_MIN = 1;
-export const AT_MOST_MAX = 20;
-
 const AT_MOST = /\s*·\s*at most (\d+) times?$/;
 
 /** An "until" detail split into its condition and its "at most" count. A detail saved without one reads as it was. */
@@ -2165,7 +2161,7 @@ export async function dismissSentWith(node: BuildNode, key: string): Promise<Bui
 
 /**
  * How an agent or a team runs (CONCEPT §3). "When I asked" (once) is no `runs` at all.
- * Several at the same time needs a count of 2 to 20; the others take one short line.
+ * Several at the same time needs a count, any whole number; the others take one short line.
  */
 export async function setRuns(node: BuildNode, runs: Runs | null): Promise<BuildNode> {
   if (node.type !== AGENT_TYPE && node.type !== TEAM_TYPE) throw refuse("setRuns", "Only an agent or a team has a way it starts.");

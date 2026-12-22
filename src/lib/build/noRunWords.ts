@@ -45,7 +45,11 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "Which models did it run?",
   // AgentPathFields.tsx: AG-02's answer, its question and the line under pasting a file, in the words the AG prompts give.
   "A run that started on its own",
-  "What ends each run?",
+  "What ends each run",
+  // AG-09: the row that question fills.
+  "Ends each run",
+  // AddAgentDialog.tsx: AG-02's row for "Just this run".
+  "This run",
   "Read, never run.",
   "Did the agent change, or just this run?",
   "Just this run",

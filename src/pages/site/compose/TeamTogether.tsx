@@ -8,9 +8,9 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { PhonePickList } from "@/components/phone/PhonePickList";
 import { DESCRIBE_IT_COPY, DESCRIBE_TEXT_MAX, describeItOn, foundLines, foundOption, preparedDescription, type DescribeCall } from "@/lib/build/describeIt";
 import { describeStepCall } from "@/lib/build/describeCall";
+import { LIMIT_UNITS, LIMIT_UNIT_LABEL, limitUnitsFor, type LimitUnit } from "@/lib/build/runLimit";
 import {
   DECIDERS,
-  LIMIT_UNITS,
   LINKS_MAX,
   LINK_KINDS,
   LINK_START,
@@ -31,12 +31,12 @@ import {
   linksFromLines,
   newLink,
   outputSentence,
+  sendsWorkBack,
   sentenceOf,
   withPart,
   type Bit,
   type ChipSlot,
   type Decides,
-  type LimitUnit,
   type LinkCount,
   type LinkKind,
   type LinkPart,
@@ -85,7 +85,6 @@ export const TOGETHER_COPY = {
   ran: "Ran at once",
   number: (label: string) => `${label}: number`,
   unit: "What it counts",
-  units: { times: "times", cycles: "review cycles", tool_calls: "tool calls", minutes: "minutes", usd: "dollars" } satisfies Record<LimitUnit, string>,
   leads: "Someone leads the team",
   decides: "Someone chooses what happens next",
 } as const;
@@ -158,7 +157,7 @@ function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { 
 const SLOT_NAME = (slot: ChipSlot): string => (slot === "limit" ? TOGETHER_COPY.limit : slot === "most" ? TOGETHER_COPY.most : slot === "ran" ? TOGETHER_COPY.ran : TEAM_WORK_COPY.chooseWho);
 
 /** A number, "Chosen during the run" or "Not recorded". Any whole number from 1. */
-export function CountField({ label, value, onChange, phone, unit, onUnit }: { label: string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; onUnit?: (unit: LimitUnit) => void }) {
+export function CountField({ label, value, onChange, phone, unit, units, onUnit }: { label: string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
   const uid = useId();
   const [typed, setTyped] = useState(typeof value === "number" ? String(value) : "");
   return (
@@ -178,7 +177,7 @@ export function CountField({ label, value, onChange, phone, unit, onUnit }: { la
             onChange(digits ? Number(digits) : null);
           }}
         />
-        {unit && onUnit ? <PickMenu<LimitUnit> label={TOGETHER_COPY.unit} options={LIMIT_UNITS.map((of) => ({ value: of, label: TOGETHER_COPY.units[of] }))} value={unit} phone={phone} onChange={onUnit} /> : null}
+        {unit && onUnit ? <PickMenu<LimitUnit> label={TOGETHER_COPY.unit} options={(units ?? LIMIT_UNITS).map((of) => ({ value: of, label: LIMIT_UNIT_LABEL[of] }))} value={unit} phone={phone} onChange={onUnit} /> : null}
         <OptionGrid<"run" | "none">
           label={label}
           phone={phone}
@@ -198,10 +197,10 @@ export function CountField({ label, value, onChange, phone, unit, onUnit }: { la
   );
 }
 
-function LinkEditor({ link, onChange, onRemove, onDone, phone }: { link: TeamLink; onChange: (link: TeamLink) => void; onRemove: () => void; onDone: () => void; phone: boolean }) {
+function LinkEditor({ link, reviews, onChange, onRemove, onDone, phone }: { link: TeamLink; reviews: boolean; onChange: (link: TeamLink) => void; onRemove: () => void; onDone: () => void; phone: boolean }) {
   const uid = useId();
   const limit = link.limit ?? null;
-  const [unit, setUnit] = useState<LimitUnit>(limit && limit !== "run" ? limit.of : link.kind === "repeats" ? "cycles" : "times");
+  const [unit, setUnit] = useState<LimitUnit>(limit && limit !== "run" ? limit.of : link.kind === "repeats" && reviews ? "cycles" : "times");
   const [source, setSource] = useState(link.source ?? "");
   const put = (patch: Partial<TeamLink>) => onChange(Object.fromEntries(Object.entries({ ...link, ...patch }).filter(([, value]) => value !== undefined)) as unknown as TeamLink);
   const limited = (n: LinkCount | null, of: LimitUnit) => put({ limit: n === null ? undefined : n === "run" ? "run" : { n, of } });
@@ -240,6 +239,7 @@ function LinkEditor({ link, onChange, onRemove, onDone, phone }: { link: TeamLin
           value={limit === null ? null : limit === "run" ? "run" : limit.n}
           phone={phone}
           unit={unit}
+          units={limitUnitsFor(reviews, unit)}
           onUnit={(of) => {
             setUnit(of);
             if (limit && limit !== "run") limited(limit.n, of);
@@ -454,6 +454,7 @@ export function TeamTogether({ work, layout, onChange, agents, phone, call }: Te
                 ) : null}
                 {open ? (
                   <LinkEditor
+                    reviews={sendsWorkBack(work.links)}
                     link={link}
                     phone={phone}
                     onChange={(next) => setLink(at, next)}

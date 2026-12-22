@@ -6,8 +6,8 @@
    2. How did they work together? (AG-08, `TeamTogether`): a layout writes sentences (`links`), which the builder edits; the lead
       and who chooses what happens next are sentences too, both optional.
    3. Where do they work? The shared workspace (`workspace.kind`).
-   4. When does it start, and when does it finish? The Agent progression's two questions on one screen, with the team's keys
-      (`starts`, `finishes`); a stored `at_once` is kept as it was.
+   4. When does it start, and what ends it? The Agent progression's questions on one screen, with the team's keys (`starts`,
+      `schedule_ends`, `finishes`); a stored `at_once` is kept as it was.
    5. How is the output put together? `output`, with one optional line; merging branches (`workspace.merge`) sits under Combined
       by code. An earlier `on_finish` shows as the nearest answer and is replaced once this one changes.
 
@@ -21,7 +21,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ANSWER_COPY, fromLabel, hidesValue, statedAnswer, type AnswerFrom, type AnswerFroms, type AnswerStates, type TeamAnswer, type TeamStated } from "@/lib/agents/answerSource";
-import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX, startLabel, finishLabel, type AgentBehaviour, type AgentFinish, type StartEntry } from "@/lib/build/agentBehaviour";
+import { AGENT_STARTS, PURPOSE_MAX, RUN_ENDS, asksScheduleEnd, finishLabel, finishesOf, scheduleEndLabel, scheduleEndOf, startLabel, type AgentBehaviour, type AgentFinish, type ScheduleEnd, type StartEntry } from "@/lib/build/agentBehaviour";
 import { foundLines, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { TITLE_MAX } from "@/lib/build/graph";
 import { MAKER, MERGES, MERGE_LABEL, TEAM_INSTRUCTIONS_COPY, WORKSPACE_COPY, WORKSPACE_KINDS, WORKSPACE_LABEL, WORKSPACE_SHORT, takesMerge, type Merge, type Workspace, type WorkspaceKind } from "@/lib/build/teamFields";
@@ -36,6 +36,7 @@ import {
   linksIn,
   outputLine,
   outputOf,
+  sendsWorkBack,
   teamSentences,
   withoutGone,
   type NamedAgent,
@@ -46,7 +47,7 @@ import {
 } from "@/lib/build/teamLinks";
 import { AGENT_PATTERN_LABEL, TOGETHER_LABEL, type AgentPattern } from "@/lib/build/tileExtras";
 
-import { AddAgentDialog, AGENT_DIALOG_COPY, FinishesField, StartsField, finishToSave, type AddAgentDialogProps, type AddAgentInput } from "./AddAgentDialog";
+import { AddAgentDialog, AGENT_DIALOG_COPY, StartsField, type AddAgentDialogProps, type AddAgentInput } from "./AddAgentDialog";
 import { PASTE_FILE_COPY, wordsIn } from "./AgentFileField";
 import { AnswerStateField } from "./AnswerStateField";
 import { ChoiceRows } from "./ChoiceRows";
@@ -54,6 +55,7 @@ import type { EditMode } from "./ModalFrame";
 import { Block, BlockHead, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
 import type { ReviewEntry } from "./progressionModel";
+import { FinishesField, ScheduleEndField } from "./RunEndFields";
 import { TeamTogether } from "./TeamTogether";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
@@ -64,7 +66,7 @@ export const TEAM_DIALOG_COPY = {
     agents: "Which agents are in it?",
     together: TEAM_WORK_COPY.question,
     where: "Where do they work?",
-    when: "When does it start, and when does it finish?",
+    when: "When does it start, and what ends it?",
     finish: TEAM_WORK_COPY.output,
   },
   agents: "Its agents",
@@ -76,7 +78,8 @@ export const TEAM_DIALOG_COPY = {
   merge: WORKSPACE_COPY.merge,
   mergedBy: WORKSPACE_COPY.mergedBy,
   starts: AGENT_DIALOG_COPY.starts,
-  finishes: AGENT_DIALOG_COPY.finishes,
+  scheduleEnds: AGENT_DIALOG_COPY.questions.scheduleEnds,
+  finishes: AGENT_DIALOG_COPY.questions.finishes,
   onFinishLine: "Anything to add",
   onFinishPlaceholder: "One letter for each estate",
   whose: "Whose output",
@@ -85,7 +88,7 @@ export const TEAM_DIALOG_COPY = {
   purposePlaceholder: "Writes and checks the weekly newsletter",
   moreDetail: "More detail",
   /** AG-04: the review's short labels. */
-  rows: { name: "Name", agents: "Agents", instructions: "Instructions", pattern: TOGETHER_LABEL, workspace: "Workspace", starts: "Starts", finishes: "Finishes", onFinish: "How it was put together" },
+  rows: { name: "Name", agents: "Agents", instructions: "Instructions", pattern: TOGETHER_LABEL, workspace: "Workspace", starts: "Starts", scheduleEnds: AGENT_DIALOG_COPY.rows.scheduleEnds, finishes: AGENT_DIALOG_COPY.rows.finishes, onFinish: "How it was put together" },
   sentences: (n: number) => (n === 1 ? "1 sentence" : `${n} sentences`),
   agentsAnswer: (labels: readonly string[]) => labels.join(", "),
 } as const;
@@ -165,8 +168,8 @@ interface Held {
   work: TeamWork;
   workspace: Workspace | null;
   starts: StartEntry[];
+  scheduleEnds: ScheduleEnd | null;
   finishes: AgentFinish | null;
-  atMost: string;
   states: AnswerStates;
 }
 
@@ -188,7 +191,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const [workspace, setWorkspace] = useState<Workspace | null>(current?.workspace ?? null);
   const [starts, setStarts] = useState<StartEntry[]>(first?.starts ?? []);
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
-  const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
+  const [scheduleEnds, setScheduleEnds] = useState<ScheduleEnd | null>(first?.scheduleEnds ?? null);
   const [states, setStates] = useState<AnswerStates>(current?.states ?? {});
   const [given, setGiven] = useState<Record<TeamAnswer, string | null> | null>(null);
   const off = (key: TeamStated): boolean => hidesValue(states[key]);
@@ -228,10 +231,11 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
 
   const behaviour = (): AgentBehaviour | null => {
     const said = (off("starts") ? [] : starts).map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
-    const finish = off("finishes") ? null : finishToSave(finishes, atMost);
+    const finish = off("finishes") ? null : finishesOf(finishes);
     const atOnce = first?.atOnce ?? null;
     if (said.length === 0 && !finish && atOnce === null) return null;
-    return { starts: said, finishes: finish, atOnce };
+    const ends = asksScheduleEnd(said) && !off("schedule_ends") ? scheduleEndOf(scheduleEnds) : null;
+    return { starts: said, finishes: finish, atOnce, ...(ends ? { scheduleEnds: ends } : null) };
   };
   const nameOf = (id: string): string | null => members.find((member) => member.id === id)?.name ?? null;
   /** Sentences left with no words are not kept. */
@@ -245,7 +249,8 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     pattern: work.links.length > 0 || work.decides || work.lead ? JSON.stringify([work.links, work.decides, work.lead]) : null,
     workspace: workspace ? JSON.stringify(workspace) : null,
     starts: starts.length > 0 ? JSON.stringify(starts) : null,
-    finishes: finishes ? JSON.stringify([finishes, atMost]) : null,
+    schedule_ends: scheduleEnds && asksScheduleEnd(starts) ? JSON.stringify(scheduleEnds) : null,
+    finishes: finishes ? JSON.stringify(finishes) : null,
     on_finish: work.output ? JSON.stringify(work.output) : null,
   });
   /** AG-04: a team has no file and no session of its own: an answer is the builder's, or was there before this was recorded. */
@@ -266,6 +271,11 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** An answer to a question that no longer applies goes with it. */
+  const statesSaid = (): AnswerStates => {
+    const { schedule_ends: ending, ...others } = states;
+    return ending && asksScheduleEnd(starts) ? { ...others, schedule_ends: ending } : others;
+  };
   const input = (): AddTeamInput => ({
     name: off("name") ? null : name.trim() || null,
     ...(purpose.trim() ? { purpose: purpose.trim() } : null),
@@ -276,7 +286,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     work: workSaid(),
     workspace: off("workspace") ? null : workspace,
     behaviour: behaviour(),
-    ...(Object.keys(states).length > 0 ? { states } : null),
+    ...(Object.keys(statesSaid()).length > 0 ? { states: statesSaid() } : null),
   });
   const saved = (): AddTeamInput => ({ ...input(), from: froms() });
   const opened = useRef(JSON.stringify(input()));
@@ -304,15 +314,15 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       ids.push("where");
     }
     const on = foundOptions(found, "starts", AGENT_STARTS);
-    const ends = foundOption(found, "finishes", AGENT_FINISHES);
+    const ends = foundOption(found, "finishes", RUN_ENDS);
     if (on.length > 0) setStarts(on.map((entry) => ({ on: entry })));
-    if (ends) setFinishes({ how: ends });
+    if (ends) setFinishes({ ends: [ends] });
     if (on.length > 0 || ends) ids.push("when");
     if (put) ids.push("finish");
     return ids;
   };
 
-  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, work, workspace, starts, finishes, atMost, states });
+  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, work, workspace, starts, scheduleEnds, finishes, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -324,7 +334,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     setWorkspace(held.workspace);
     setStarts(held.starts);
     setFinishes(held.finishes);
-    setAtMost(held.atMost);
+    setScheduleEnds(held.scheduleEnds);
     setStates(held.states);
   };
 
@@ -343,7 +353,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
         nextNumber={rows.length + 1}
         kindFixed
         inBuild={inBuild}
-        inherited={{ team: { label: teamLabel, behaviour: said ?? { starts: [], finishes: null, atOnce: null } } }}
+        inherited={{ team: { label: teamLabel, behaviour: said ?? { starts: [], finishes: null, atOnce: null }, reviews: sendsWorkBack(work.links) } }}
         onAdd={(agent) => {
           const key = `new-${(keys.current += 1)}`;
           setAdded((now) => [...now, { ...agent, kind: "agent", key }]);
@@ -353,7 +363,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     );
   }
 
-  const whenAnswer = [starts.length > 0 ? starts.map(startLabel).join(", ") : null, said?.finishes ? finishLabel(said.finishes) : null].filter(Boolean).join(" · ");
+  const whenAnswer = [starts.length > 0 ? starts.map(startLabel).join(", ") : null, said?.scheduleEnds ? scheduleEndLabel(said.scheduleEnds) : null, said?.finishes ? finishLabel(said.finishes) : null].filter(Boolean).join(" · ");
   const workspaceAnswer = workspace ? WORKSPACE_SHORT[workspace.kind] : null;
   const happened = teamSentences({ ...workSaid(), output: null }, members.map((member) => member.id), nameOf);
   const togetherAnswer = [pattern ? AGENT_PATTERN_LABEL[pattern] : null, happened.length > 0 ? TEAM_DIALOG_COPY.sentences(happened.length) : null].filter(Boolean).join(" · ") || null;
@@ -469,16 +479,20 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       id: "when",
       title: TEAM_DIALOG_COPY.questions.when,
       answer: whenAnswer || null,
-      rows: [line("starts", "work", starts.length > 0 ? starts.map(startLabel).join(", ") : null, "starts"), line("finishes", "work", said?.finishes ? finishLabel(said.finishes) : null, "finishes")],
+      rows: [line("starts", "work", starts.length > 0 ? starts.map(startLabel).join(", ") : null, "starts"), ...(asksScheduleEnd(starts) ? [line("scheduleEnds", "work", said?.scheduleEnds ? scheduleEndLabel(said.scheduleEnds) : null, "schedule_ends")] : []), line("finishes", "work", said?.finishes ? finishLabel(said.finishes) : null, "finishes")],
       render: () => (
         <>
           {withState("starts", ROWS.starts, <Block label={TEAM_DIALOG_COPY.starts} noRule testId="team-starts">
             <BlockHead label={TEAM_DIALOG_COPY.starts} />
             <StartsField starts={starts} onChange={setStarts} phone={phone} />
           </Block>)}
+          {asksScheduleEnd(starts) ? withState("schedule_ends", ROWS.scheduleEnds, <Block label={TEAM_DIALOG_COPY.scheduleEnds} testId="team-schedule-ends">
+            <BlockHead label={TEAM_DIALOG_COPY.scheduleEnds} />
+            <ScheduleEndField name={`${uid}-schedule-ends`} value={scheduleEnds} onChange={setScheduleEnds} phone={phone} />
+          </Block>) : null}
           {withState("finishes", ROWS.finishes, <Block label={TEAM_DIALOG_COPY.finishes} testId="team-finishes">
             <BlockHead label={TEAM_DIALOG_COPY.finishes} />
-            <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
+            <FinishesField finishes={finishes} onChange={setFinishes} reviews={sendsWorkBack(work.links)} phone={phone} />
           </Block>)}
         </>
       ),

@@ -7,6 +7,7 @@
 // existing extras writer (`setExtras`) uses.
 
 import type { Json } from "@/integrations/supabase/types";
+import { redactSecrets } from "@/lib/secrets/scan";
 
 import { TOOL_PERMISSIONS, registerCleaners, type ToolPermission } from "./tileExtras";
 
@@ -68,7 +69,7 @@ export interface OwnMode {
   harness: string;
   name: string;
 }
-const OWN_MODE_MAX = 60;
+export const OWN_MODE_MAX = 60;
 
 /* ── Network (AG-05) ── */
 
@@ -185,7 +186,11 @@ const AGENT_CLEANERS = {
     return routingOf(value) as unknown as Json;
   },
   approval_mode: (value: unknown): Json | null => (APPROVAL_MODES.includes(value as ApprovalMode) ? (value as ApprovalMode) : null),
-  own_mode: (value: unknown): Json | null => ownModeOf(value) as unknown as Json | null,
+  // AG-09: a mode can be typed, so it goes through the redaction as every typed word does.
+  own_mode: (value: unknown): Json | null => {
+    const own = ownModeOf(value);
+    return own ? { harness: own.harness, name: redactSecrets(own.name) } : null;
+  },
   reviewer_model: (value: unknown): Json | null => text(value, 60) || null,
   sandbox: (value: unknown): Json | null => (SANDBOXES.includes(value as Sandbox) ? (value as Sandbox) : null),
   network: (value: unknown): Json | null => (NETWORKS.includes(value as Network) ? (value as Network) : null),

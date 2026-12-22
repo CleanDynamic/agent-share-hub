@@ -81,7 +81,7 @@ describe("the four blocks", () => {
   });
 
   it("say Not shared to both, in place of the value, and a reader is told the builder said it", () => {
-    const payload = { ...(FULL.payload as object), answer_state: { instructions: "not_shared", output: "not_shared", tools: "not_shared", where: "not_shared" } };
+    const payload = { ...(FULL.payload as object), answer_state: { instructions: "not_shared", limits: "not_shared", output: "not_shared", tools: "not_shared", where: "not_shared" } };
     const reader = agentPanelOf({ ...FULL, payload }, { reader: true });
     expect(said(reader.setup)).toEqual([["Harness", "Not shared", null], ["Model", "Not shared", null], ["Tools", "Not shared", null]]);
     expect(reader.work.instructions).toBe("");

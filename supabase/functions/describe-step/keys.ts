@@ -40,7 +40,7 @@ export const TOOL_RUNS_AT = ["web", "local"] as const;
 export const TOOL_ACCESSES = ["read", "write"] as const;
 export const TOOL_ACCOUNTS = ["own", "shared", "service", "none"] as const;
 export const AGENT_STARTS = ["asked", "schedule", "event", "script", "background"] as const;
-export const AGENT_FINISHES = ["once", "condition", "goal", "ongoing"] as const;
+export const RUN_ENDS = ["returns", "condition", "stopped", "limit", "paused", "ongoing"] as const;
 export const TEAM_LAYOUTS = ["sequential", "parallel", "lead", "delegate", "review", "group"] as const;
 export const WORKSPACE_KINDS = ["git_worktrees", "shared_folder", "separate"] as const;
 export const OUTPUT_WAYS = ["agent", "code", "person", "voted", "separate", "workflow"] as const;
@@ -97,7 +97,7 @@ export const KIND_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = {
     name: { type: "text", max: NAME_MAX, question: "name", means: "The agent's name" },
     purpose: { type: "text", max: PURPOSE_MAX, question: "name", means: "What it is for, in one line" },
     starts: { type: "enums", options: AGENT_STARTS, question: "starts", means: "When it starts, one or more: asked = when the builder asked; schedule = on a schedule; event = on an event; script = from a script; background = in the background" },
-    finishes: { type: "enum", options: AGENT_FINISHES, question: "finishes", means: "When it finishes: once = after one go; condition = when a condition is met; goal = when a goal is reached; ongoing = it keeps going" },
+    finishes: { type: "enum", options: RUN_ENDS, question: "finishes", means: "What ends each run: returns = it returns its output; condition = a condition is met or a goal is reached; stopped = a person or whatever called it stops it; limit = a limit is reached; paused = it pauses for input; ongoing = it keeps running" },
     harness: { type: "text", max: NAMED_MAX, question: "uses", means: "The harness it ran in, by its product name" },
     model: { type: "text", max: NAMED_MAX, question: "uses", means: "The model's name as said" },
     approval: { type: "enum", options: APPROVAL_MODES, question: "approvals", means: approvals },
@@ -109,7 +109,7 @@ export const KIND_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = {
     happens: { type: "lines", max: HAPPENS_MAX, each: LINK_TEXT_MAX, question: "together", means: "What happens between the agents, one short sentence per thing, only what the text says, using the agents' own names, in these forms where they fit: A sends the draft to B; B sends rejected work back to A; B takes over from A; A and B work at the same time; A waits for B; A reads the shared notes; A writes to the shared notes; Code combines their work; It repeats until the work is accepted, at most 3 review cycles" },
     workspace: { type: "enum", options: WORKSPACE_KINDS, question: "where", means: "Where they work: git_worktrees = each agent in its own git worktree; shared_folder = one shared folder; separate = separate places, nothing shared" },
     starts: { type: "enums", options: AGENT_STARTS, question: "when", means: "When the team starts, one or more: asked; schedule; event; script; background" },
-    finishes: { type: "enum", options: AGENT_FINISHES, question: "when", means: "When the team finishes: once; condition; goal; ongoing" },
+    finishes: { type: "enum", options: RUN_ENDS, question: "when", means: "What ends each run of the team: returns = it returns its output; condition = a condition is met or a goal is reached; stopped = a person or whatever called it stops it; limit = a limit is reached; paused = it pauses for input; ongoing = it keeps running" },
     output: { type: "enum", options: OUTPUT_WAYS, question: "finish", means: "How the output is put together: agent = one agent's output; code = combined by code; person = a person chose; voted = voted or scored; separate = kept separate; workflow = passed to another workflow" },
   },
   manual: {

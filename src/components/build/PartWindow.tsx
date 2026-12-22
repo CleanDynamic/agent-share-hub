@@ -381,7 +381,7 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
 /* ── an agent or a team (AG-07) ── */
 
 /** What `partFieldsOf` adds that the four blocks already say. */
-const SAID_IN_BLOCKS = new Set(["starts", "finishes", "atOnce", "limits", "output", "pattern", "instructions", "workspace"]);
+const SAID_IN_BLOCKS = new Set(["starts", "scheduleEnds", "finishes", "atOnce", "limits", "output", "pattern", "instructions", "workspace"]);
 
 /**
  * AG-07 Part 4: the panel's four blocks, as a reader reads them: no Answer link, and nothing that is "Not recorded". Everything else

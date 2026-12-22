@@ -38,7 +38,7 @@ import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
 import { agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
-import { agentBehaviourOf, atOnceLimitOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
+import { agentBehaviourOf, atOnceLimitOf, atOnceOf, behaviourChanges, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, scheduleEndOf, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
 import { teamWorkOf, workNames, type TeamWork } from "@/lib/build/teamLinks";
@@ -246,7 +246,7 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     helpers: view.runtime?.agent?.helpers ?? [],
     // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
     purpose: purposeOf(payloadOf(view)) ?? "",
-    behaviour: behaviour && { starts: hidesValue(states.starts) ? [] : behaviour.starts, finishes: hidesValue(states.finishes) ? null : behaviour.finishes, atOnce: hidesValue(states.at_once) ? null : behaviour.atOnce },
+    behaviour: behaviour && { starts: hidesValue(states.starts) ? [] : behaviour.starts, finishes: hidesValue(states.finishes) ? null : behaviour.finishes, atOnce: hidesValue(states.at_once) ? null : behaviour.atOnce, ...(behaviour.scheduleEnds && !hidesValue(states.schedule_ends) && !hidesValue(states.starts) ? { scheduleEnds: behaviour.scheduleEnds } : null) },
     counts: { limit: atOnceLimitOf(payloadOf(view).at_once_limit), one: payloadOf(view).at_once === 1 },
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
@@ -450,6 +450,8 @@ export function teamAgentChanges(payload: Record<string, unknown>, next: AgentBe
   };
   const out: Record<string, unknown> = {};
   if (owned.starts !== wasOwned.starts || (owned.starts && !same.starts)) out.starts = patch.starts;
+  // AG-09: a schedule's end goes with its start.
+  if (JSON.stringify(scheduleEndOf(payload.schedule_ends)) !== JSON.stringify(patch.schedule_ends)) out.schedule_ends = patch.schedule_ends;
   if (owned.finishes !== wasOwned.finishes || (owned.finishes && !same.finishes)) out.finishes = patch.finishes;
   const marker = (payload.at_once ?? null) === patch.at_once;
   if (owned.atOnce !== wasOwned.atOnce || (owned.atOnce && !same.atOnce) || (!owned.atOnce && !marker)) out.at_once = patch.at_once;
@@ -490,8 +492,8 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
   if (input.owned) {
     const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
     if (changed) h.onExtras?.(id, changed);
-  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, { ...behaviourPatch(next ?? none), ...(input.counts?.one ? { at_once: 1 } : null) });
-  else if (Boolean(input.counts?.one) !== Boolean(was.counts?.one)) h.onExtras?.(id, { ...behaviourPatch(next ?? none), at_once: input.counts?.one ? 1 : (next?.atOnce ?? null) });
+  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, { ...behaviourChanges(payloadOf(view), next ?? none), ...(input.counts?.one ? { at_once: 1 } : null) });
+  else if (Boolean(input.counts?.one) !== Boolean(was.counts?.one)) h.onExtras?.(id, { ...behaviourChanges(payloadOf(view), next ?? none), at_once: input.counts?.one ? 1 : (next?.atOnce ?? null) });
   if ((input.counts?.limit ?? null) !== (was.counts?.limit ?? null)) h.onExtras?.(id, { at_once_limit: input.counts?.limit ?? null });
   // AG-05: with the mode's own name; an old agent's one of the four is left alone until it is answered again.
   if ((input.approval ?? null) !== (was.approval ?? null) || !same(input.ownMode ?? null, was.ownMode ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel, input.ownMode ?? null));
@@ -528,13 +530,13 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
  * a version when it matters. None when nothing changed. Run in order, as one step of the history. `filled` are the answers a
  * recorded run gave an agent that had none: they are read as always there, so filling them in is no change to the agent.
  */
-export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H, filled: readonly RunAnswer[] = []): (() => void)[] {
+export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H, filled: readonly (RunAnswer | "memory")[] = []): (() => void)[] {
   const buffer = new WriteBuffer();
   const h = bufferedHandlers(handlers, buffer);
   saveAgent(view, input, h);
   if (buffer.size > 0) {
     const said = behaviourPatch(input.behaviour ?? { starts: [], finishes: null, atOnce: null });
-    h.onAgentVersion?.(view.id, { ...setupBefore(view, input), ...Object.fromEntries(filled.map((key) => [key, said[key]])) }, changedIn);
+    h.onAgentVersion?.(view.id, { ...setupBefore(view, input), ...Object.fromEntries(filled.map((key) => (key === "memory" ? ["memory", input.memory ?? ""] : key === "scheduleEnds" ? ["schedule_ends", said.schedule_ends] : [key, said[key]]))) }, changedIn);
   }
   return buffer.drain();
 }
@@ -573,7 +575,7 @@ export function saveTeam(view: V<"agent" | "team">, input: AddTeamInput, h: H): 
   if (!same(work.output, was.work.output)) Object.assign(patch, { output: work.output, ...(raw.on_finish ? { on_finish: null } : null) });
   if (!same(input.workspace ?? null, was.workspace)) patch.workspace = input.workspace ?? null;
   const none = { starts: [], finishes: null, atOnce: null };
-  if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourPatch(input.behaviour ?? none));
+  if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourChanges(raw, input.behaviour ?? none));
   // AG-08: an earlier team's pattern becomes its sentences on the first edit, and its lead with them.
   const edited = Object.keys(patch).length > 0 || input.agents.length > 0 || (input.removed ?? []).length > 0;
   if (edited && !Array.isArray(raw.links) && work.links.length > 0) Object.assign(patch, { links: work.links, ...(work.lead ? { lead: work.lead } : null) });

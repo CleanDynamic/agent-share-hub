@@ -60,7 +60,7 @@ const THERE: AgentCurrent = {
   pattern: null,
   helpers: [],
   purpose: "",
-  behaviour: { starts: [{ on: "asked" }], finishes: { how: "once" }, atOnce: null },
+  behaviour: { starts: [{ on: "asked" }], finishes: { ends: ["returns"] }, atOnce: null },
   approval: "every",
   from: { name: { from: "file" }, instructions: { from: "file" }, model: { from: "you" } },
 };
@@ -98,7 +98,7 @@ describe("the review in four groups (AG-04 Part 3)", () => {
     paste();
     toReview();
     expect(reviewLines(Q.finishes)).toEqual([]);
-    expect(reviewLines(Q.finishes, "aside-row")).toEqual(["FinishesNot recordedAnswer"]);
+    expect(reviewLines(Q.finishes, "aside-row")).toEqual(["Ends each runNot recordedAnswer"]);
     openQuestion(Q.finishes);
     expect(questionTitle()).toBe(Q.finishes);
   });

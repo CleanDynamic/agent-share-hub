@@ -288,7 +288,7 @@ export interface AgentView extends InputsView {
   /** AG-05: what its session says it could reach, for the Access lines. */
   sessionReach?: SessionReach | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
-  teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
+  teamBehaviour?: { label: string; behaviour: AgentBehaviour; reviews?: boolean } | null;
 }
 
 export interface ResultView {

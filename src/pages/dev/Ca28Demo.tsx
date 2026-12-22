@@ -86,7 +86,7 @@ function teamAgentView(): AgentView & { payload: Record<string, unknown> } {
     name: "Ticket triage",
     runs: null,
     parent: "Team 3",
-    teamBehaviour: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Weekdays 07:30" }], finishes: { how: "goal", at_most: 5 }, atOnce: 3 } },
+    teamBehaviour: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Weekdays 07:30" }], finishes: { ends: ["condition", "limit"], condition: "every order is packed", limits: [{ n: 5, of: "times" }] }, atOnce: 3 } },
     payload: { ...agent.payload, starts: [{ on: "event", detail: "A new ticket" }] },
   };
 }

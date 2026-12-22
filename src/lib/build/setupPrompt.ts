@@ -14,7 +14,8 @@
 
 import { leadOf, teamHarnessOf, teamSentences } from "./teamLinks";
 import { labelOf } from "@/lib/build/customEntry";
-import { runsOfPayload } from "@/lib/build/agentBehaviour";
+import { BEHAVIOUR_COPY, agentBehaviourOf, hasBehaviourKeys, runsOfPayload, scheduleEndLabel } from "@/lib/build/agentBehaviour";
+import { limitLabel } from "@/lib/build/runLimit";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
 
@@ -388,7 +389,13 @@ function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, 
   return out;
 }
 
-const limitLines = (payload: Raw): string[] => (Array.isArray(payload.limits) ? (payload.limits as unknown[]).map(str).filter(Boolean).map(sentence) : []);
+/** AG-09: when its schedule ends and each limit it holds, then its other limits as written. How many times "until" goes round is said in `runsLine`. */
+function limitLines(payload: Raw): string[] {
+  const { finishes, scheduleEnds } = hasBehaviourKeys(payload) ? agentBehaviourOf(payload) : { finishes: null, scheduleEnds: undefined };
+  const typed = (finishes?.limits ?? []).filter((limit) => limit.of !== "times" || !finishes?.ends.includes("condition")).map(limitLabel);
+  const written = Array.isArray(payload.limits) ? (payload.limits as unknown[]).map(str).filter(Boolean) : [];
+  return [...(scheduleEnds ? [`${BEHAVIOUR_COPY.scheduleEnds}: ${lowerFirst(scheduleEndLabel(scheduleEnds))}`] : []), ...typed, ...written].map(sentence);
+}
 const harnessOfMember = (member: NodeTree) => ({ id: member.id, harness: str(payloadOf(member).harness) });
 
 /** The lines an agent takes in a team's block. */

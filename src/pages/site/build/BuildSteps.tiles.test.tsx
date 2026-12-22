@@ -112,7 +112,7 @@ describe.skip("the build page, every kind with its optional details given: read 
   it("tells a reader the prompt's settings and variables, and an agent's limits, output and sample", () => {
     page(full());
     expect(facts(byKind("prompt"))).toEqual([["Model settings", "Opus 5.5 · High effort · Be terse"], ["Variables", "{name}: First name"]]);
-    expect(facts(byKind("agent")).map((row) => row[0])).toEqual(["Limits", "Output and destination", "Sample run"]);
+    expect(facts(byKind("agent")).map((row) => row[0])).toEqual(["Other limits", "Output and destination", "Sample run"]);
   });
 
   it("tells a reader a team's pattern, a check's method, reviewer, scoring, model and evidence", () => {

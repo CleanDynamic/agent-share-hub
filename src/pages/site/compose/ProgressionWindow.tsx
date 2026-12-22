@@ -208,7 +208,11 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   const onDescribe = screen === DESCRIBE || screen === FOUND;
   const queued = queue && question ? queue.indexOf(question.id) : -1;
   // AG-02: a screen that picks the questions is never the last: some always follow.
-  const last = screen !== REVIEW && !onDescribe && !question?.lead && (queued >= 0 ? queued === (queue as readonly string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
+  /** AG-09: a queued question that waits for an answer is passed over until it is asked. */
+  const askedNow = new Set(shownQuestions(live, answers).map((candidate) => candidate.id));
+  const queuedNext = queue?.slice(queued + 1).find((id) => askedNow.has(id));
+  const queuedBefore = queued > 0 ? queue?.slice(0, queued).reverse().find((id) => askedNow.has(id)) : undefined;
+  const last = screen !== REVIEW && !onDescribe && !question?.lead && (queued >= 0 ? !queuedNext : nextScreen(live, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
   // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
   const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
@@ -254,7 +258,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   };
   /** After `screen`: the next queued question when going through what the description left, else the model's next screen. */
   const after = (): string => {
-    if (queue && !fromReview && queued >= 0) return queue[queued + 1] ?? REVIEW;
+    if (queue && !fromReview && queued >= 0) return queuedNext ?? REVIEW;
     return nextScreen(live, answers, screen, fromReview);
   };
   const next = () => {
@@ -270,7 +274,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     }
     const before = previousScreen(live, answers, screen);
     if (fromReview) go(REVIEW);
-    else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : queueFrom);
+    else if (queue && queued >= 0) go(queuedBefore ?? queueFrom);
     else if (before) go(before);
     else if (describing) go(DESCRIBE);
     else requestClose();
@@ -334,12 +338,13 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     return Boolean(full?.required) && !(full?.answered ?? full?.answer !== null);
   });
   const goThrough = (ids: readonly string[], from: string) => {
+    const opens = ids.find((id) => askedNow.has(id));
     leaveField();
     setConfirming(false);
     setFromReview(false);
     setQueue(ids.length > 0 ? ids : null);
     setQueueFrom(from);
-    setScreen(ids[0] ?? REVIEW);
+    setScreen(opens ?? REVIEW);
   };
   const fromFound = () => goThrough(stillToAnswer.map((candidate) => candidate.id), FOUND);
   /** A screen's own primary: what it does, or the questions it leads to. */

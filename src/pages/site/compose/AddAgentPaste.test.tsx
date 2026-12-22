@@ -58,6 +58,9 @@ describe("Paste its file (AG-03 Part 2)", () => {
     fireEvent.click(primary());
     fireEvent.click(screen.getByRole("checkbox", { name: "When something happened" }));
     next();
+    // AG-09: it starts on its own, so what it remembers is asked too, though it was not when Next was pressed.
+    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.memory);
+    next();
     expect(questionTitle()).toBe("What did it produce?");
     next();
     fireEvent.click(screen.getByTestId("progression-save"));
@@ -73,6 +76,35 @@ describe("Paste its file (AG-03 Part 2)", () => {
         file: { format: "claude-code", text: FILE },
       }),
     );
+  });
+
+  it("a file that names memory has it asked, with the file's word filled in; another file takes it back (AG-09)", () => {
+    const props = open();
+    paste(FILE.replace("tools: Read", "memory: project\ntools: Read"));
+    expect(left()).toEqual(["What starts it?", AGENT_DIALOG_COPY.questions.memory, "What did it produce?"]);
+    paste(FILE);
+    expect(left()).toEqual(["What starts it?", "What did it produce?"]);
+    paste(FILE.replace("tools: Read", "memory: project\ntools: Read"));
+    fireEvent.click(primary());
+    next();
+    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.memory);
+    next();
+    next();
+    fireEvent.click(screen.getByTestId("progression-save"));
+    expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ memory: "memory: project", from: expect.objectContaining({ memory: { from: "file" } }) }));
+  });
+
+  it("a schedule has its end asked straight after it, though it was not on the list when Next was pressed (AG-09)", () => {
+    open();
+    paste(FILE);
+    fireEvent.click(primary());
+    fireEvent.click(screen.getByRole("checkbox", { name: "On a schedule" }));
+    const titles = [];
+    while (!screen.queryByTestId("progression-review")) {
+      next();
+      if (!screen.queryByTestId("progression-review")) titles.push(questionTitle());
+    }
+    expect(titles).toEqual([AGENT_DIALOG_COPY.questions.scheduleEnds, AGENT_DIALOG_COPY.questions.memory, "What did it produce?"]);
   });
 
   it("what a file does not say is asked: no session, no model, no instructions", () => {

@@ -33,7 +33,7 @@ import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
 import { TEAM_WORK_COPY, countWords, outputLine, teamSentences } from "./teamLinks";
 import { TOGETHER_LABEL } from "./tileExtras";
-import { BEHAVIOUR_COPY, atOnceLabel, atOnceLimitOf, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
+import { BEHAVIOUR_COPY, atOnceLabel, atOnceLimitOf, atOnceOf, finishLabel, finishesOf, purposeOf, scheduleEndLabel, scheduleEndOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
 import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
 import { PARTS_COPY, connectionLine, storedPartsOf } from "./connectionParts";
@@ -625,6 +625,10 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
   if (key === "finishes") {
     const finish = finishesOf(value);
     return finish ? [`- ${BEHAVIOUR_COPY.finishes}: ${inline(finishLabel(finish))}`] : [];
+  }
+  if (key === "schedule_ends") {
+    const end = scheduleEndOf(value);
+    return end ? [`- ${BEHAVIOUR_COPY.scheduleEnds}: ${inline(scheduleEndLabel(end))}`] : [];
   }
   if (key === "at_once_limit") {
     const limit = atOnceLimitOf(value);
