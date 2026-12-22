@@ -126,6 +126,7 @@ export function namesIn(steps: readonly ReaderStep[]): Record<string, string> {
     for (const entry of list) {
       for (const file of entry.attach) names[file.id] = file.name;
       for (const tool of entry.tools) names[tool.id] = tool.name;
+      for (const branch of entry.branches ?? []) names[branch.id] = branch.name;
       visit(entry.children);
     }
   };

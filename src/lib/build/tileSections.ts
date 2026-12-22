@@ -164,8 +164,8 @@ function outputsOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   const rows = "goesInto" in tile ? tile.goesInto : "usedBy" in tile ? tile.usedBy : [];
   if (makes.length === 0 && rows.length === 0) return null;
   const goes = rows.map((row) => (row.id === "result" ? { badge: null, name: "Result" } : refItem(build, row.id, row.label)));
-  // A file it makes has no tile behind it: its row is plain, as the Result's is.
-  const made = makes.map((row, at) => ({ badge: String(at + 1), name: row.name, kind: "File" }));
+  // TR-02: a file it makes is a piece inside it, with its own number (9.1) and window. One the build does not hold stays a plain row.
+  const made = makes.map((row, at) => (build.ref(row.id)?.number ? refItem(build, row.id, row.name) : { badge: String(at + 1), name: row.name, kind: "File" }));
   return { type: "links", items: [...made, ...goes], count: noun(made.length + goes.length, "output") };
 }
 

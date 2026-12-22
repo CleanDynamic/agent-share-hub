@@ -214,7 +214,7 @@ export function sandboxDetailsProps(kind: SandboxDetails = "prompt", which: Sand
             { use: { kind: "output", node_id: "p2" }, label: "Step 2", sub: '"Turn that copy into a single HTML page…" · Session 1' },
             { use: { kind: "file", node_id: "f1" }, label: "menu.pdf", sub: "File · opened in session 1" },
           ],
-          options: [{ key: "output:p1", use: { kind: "output", node_id: "p1" }, label: "Step 1", sub: "Homepage copy · Session 1" }],
+          options: [{ key: "output:p1", use: { kind: "output", node_id: "p1" }, name: "Homepage copy", number: "1", kindName: "Prompt", session: 1, label: "Step 1", sub: "Homepage copy · Session 1" }],
           goesInto: [{ id: "p4", label: '4 · "Add the opening hours as a small table…"' }],
           makes: [],
         },

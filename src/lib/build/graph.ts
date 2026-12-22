@@ -132,7 +132,8 @@ export const CHECK_TYPE = "eval_run";
 /** CA-04 P2: "file" is a file sent with a step; a file at the top level is the build's, not a step. */
 export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval" | "command" | "text";
 
-export type UseKind = "output" | "file" | "tool";
+/** TR-04: "branch" is a session's own copy of the code (its `ownCopy` fact), taken in by the step where work came together; `node_id` is then the session's key. */
+export type UseKind = "output" | "file" | "tool" | "branch";
 
 /** What a step takes in: another step's output, a file, or a tool. */
 export interface Use {
@@ -552,7 +553,7 @@ const NODE_TYPE_MISSING = "That needs the Deploy queue item from UI-P61.";
 /** CA-13 P1: said when Add › Decision is refused because the `decision` node type is not live yet. */
 export const DECISION_TYPE_MISSING = "Decisions need the CA-13 database change. Ask Lovable to apply it.";
 
-const USE_KINDS: readonly UseKind[] = ["output", "file", "tool"];
+const USE_KINDS: readonly UseKind[] = ["output", "file", "tool", "branch"];
 const RUNS_HOWS: readonly RunsHow[] = ["once", "parallel", "until", "schedule", "event", "goal", "script", "background", "ongoing"];
 
 /** SV-27 P5: the longest a background service's detail and an ongoing goal are. */
@@ -2162,7 +2163,10 @@ export function inputRefusal(
   if (current.some((entry) => useKey(entry) === useKey(use))) return "That input is already listed.";
 
   if (use.kind === "output") {
-    const all = flattenSteps(steps);
+    // TR-04: what a step made is an input by its own id, so it is looked for among the pieces too.
+    const all = steps.flatMap(function pieces(step: Step): Step[] {
+      return [step, ...step.children.flatMap(pieces), ...(step.made ?? [])];
+    });
     const from = all.findIndex((step) => step.id === nodeId);
     const to = all.findIndex((step) => step.id === use.node_id);
     if (from < 0) return "That is not a step.";

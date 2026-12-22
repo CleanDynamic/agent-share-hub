@@ -5,10 +5,16 @@
    the inputs a step uses, the ones it may add (DATA §3), where its work goes,
    and the five ways an agent runs (CONCEPT §3). */
 
+import { sameFileOf } from "@/lib/build/codeReader";
+import { EDGES_COPY, everyStep } from "@/lib/build/stepEdges";
 import {
   goesInto,
+  groupKey,
   groupOfStep,
   inputRefusal,
+  KIND_NAME,
+  kindNameOf,
+  nameWordsOf,
   madeFileNamesOf,
   madeFilesOf,
   RUNS_COUNT_MAX,
@@ -127,6 +133,14 @@ export interface UseRow {
 /** One input a step may add. */
 export interface InputOption extends UseRow {
   key: string;
+  /** TR-04: how the picker lists it: the piece's name, its number and kind, and the session it is in (null: the build's own files and tools). */
+  name: string;
+  number: string | null;
+  kindName: string;
+  session: number | null;
+  /** The versions of one file, by the file: a version is offered on a row of its own, the newest before this step first. */
+  versionNo?: number;
+  file?: string;
 }
 
 export interface GoesRow {
@@ -152,10 +166,17 @@ export function sessionNumberOf(step: Step, groups: readonly SessionGroup[]): nu
 }
 
 /** An input a step has, as a row: "Step 1" over "Homepage copy · Session 2". */
-export function inputRow(use: Use, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>): UseRow | null {
+export function inputRow(use: Use, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>, branches?: ReadonlyMap<string, string>): UseRow | null {
+  if (use.kind === "branch") {
+    const branch = branches?.get(use.node_id);
+    const at = groups.find((group) => groupKey(group) === use.node_id)?.number;
+    return branch ? { use, label: branch, sub: [EDGES_COPY.branch, at ? `Session ${at}` : null].filter(Boolean).join(" · ") } : null;
+  }
   if (use.kind === "output") {
-    const from = flatten(steps).find((step) => step.id === use.node_id);
+    const from = everyStep(steps).find((step) => step.id === use.node_id);
     if (!from) return null;
+    // TR-04: what a step made is named by its own name and number.
+    if (from.isOutput) return { use, label: stepTitle(from), sub: [from.number, kindNameOf(from)].join(" · ") };
     const session = sessionNumberOf(from, groups);
     return { use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") };
   }
@@ -164,9 +185,9 @@ export function inputRow(use: Use, steps: readonly Step[], groups: readonly Sess
 }
 
 /** The inputs a step lists, in order; one whose target is gone is left out. */
-export function inputRows(step: Step, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>): UseRow[] {
+export function inputRows(step: Step, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>, branches?: ReadonlyMap<string, string>): UseRow[] {
   return step.uses.flatMap((use) => {
-    const row = inputRow(use, steps, groups, pieces);
+    const row = inputRow(use, steps, groups, pieces, branches);
     const version = step.usedVersions?.[use.node_id];
     return row ? [version ? { ...row, version } : row] : [];
   });
@@ -178,6 +199,8 @@ export function inputRows(step: Step, steps: readonly Step[], groups: readonly S
  * already lists. A later step's output is offered only when that step sits in
  * the same agent or team and its runs is "until" (a checker sending work back).
  * A file a step makes is offered only to the steps it may go into.
+ * TR-04: so is every other piece a step made (code, a command, a text), each version of a file on its own, and the branch of every
+ * other session. Every session of the build is reached.
  */
 export function inputOptions(
   step: Step,
@@ -186,6 +209,7 @@ export function inputOptions(
   files: readonly NamedPiece[],
   tools: readonly NamedPiece[],
   made: ReadonlyMap<string, string> = new Map(),
+  branches: ReadonlyMap<string, string> = new Map(),
 ): InputOption[] {
   const all = flatten(steps).filter((candidate) => !isInstructions(candidate));
   const at = all.findIndex((candidate) => candidate.id === step.id);
@@ -204,7 +228,18 @@ export function inputOptions(
     const use: Use = { kind: "output", node_id: from.id };
     if (taken.has(keyOf(use))) return;
     const session = sessionNumberOf(from, groups);
-    out.push({ key: keyOf(use), use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") });
+    out.push({ key: keyOf(use), use, name: nameWordsOf(from), number: from.number, kindName: kindNameOf(from), session, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") });
+  });
+  // TR-04: what earlier steps made. A made file is among `files` already.
+  const sameFile = sameFileOf(steps);
+  all.forEach((from, index) => {
+    if (index >= at) return;
+    for (const piece of from.made ?? []) {
+      const use: Use = { kind: "output", node_id: piece.id };
+      if (piece.kind === "file" || taken.has(keyOf(use))) continue;
+      const chain = piece.codeView?.chain ?? [];
+      out.push({ key: keyOf(use), use, name: stepTitle(piece), number: piece.number, kindName: kindNameOf(piece), session: sessionNumberOf(from, groups), label: stepTitle(piece), sub: [piece.number, kindNameOf(piece)].join(" · "), ...(piece.kind === "code" ? { file: sameFile(piece.id), versionNo: Math.max(1, chain.indexOf(piece.id) + 1) } : null) });
+    }
   });
   for (const file of files) {
     const use: Use = { kind: "file", node_id: file.id };
@@ -212,15 +247,26 @@ export function inputOptions(
     const maker = made.get(file.id);
     if (maker) {
       if (inputRefusal(step.id, [], use, steps, made) !== null) continue;
-      const number = all.find((candidate) => candidate.id === maker)?.number;
-      out.push({ key: keyOf(use), use, label: file.name, sub: number ? `made in step ${number}` : file.note });
+      const from = all.find((candidate) => candidate.id === maker);
+      const number = from?.number;
+      const piece = from?.made?.find((one) => one.id === file.id);
+      if (taken.has(`output:${file.id}`)) continue;
+      out.push({ key: keyOf(use), use, name: file.name, number: piece?.number ?? null, kindName: KIND_NAME.file, session: from ? sessionNumberOf(from, groups) : null, label: file.name, sub: number ? `made in step ${number}` : file.note });
       continue;
     }
-    out.push({ key: keyOf(use), use, label: file.name, sub: file.note });
+    out.push({ key: keyOf(use), use, name: file.name, number: null, kindName: KIND_NAME.file, session: null, label: file.name, sub: file.note });
   }
   for (const tool of tools) {
     const use: Use = { kind: "tool", node_id: tool.id };
-    if (!taken.has(keyOf(use))) out.push({ key: keyOf(use), use, label: tool.name, sub: tool.note });
+    if (!taken.has(keyOf(use))) out.push({ key: keyOf(use), use, name: tool.name, number: null, kindName: KIND_NAME.tool, session: null, label: tool.name, sub: tool.note });
+  }
+  const own = groupOfStep(groups, step);
+  for (const group of groups) {
+    const key = groupKey(group);
+    const branch = branches.get(key);
+    const use: Use = { kind: "branch", node_id: key };
+    if (!branch || (own && groupKey(own) === key) || taken.has(keyOf(use))) continue;
+    out.push({ key: keyOf(use), use, name: branch, number: null, kindName: EDGES_COPY.branch, session: group.number, label: branch, sub: `${EDGES_COPY.branch} · Session ${group.number}` });
   }
   return out;
 }
@@ -284,4 +330,69 @@ export interface MakesRow {
 export function makesRows(stepId: string, tree: readonly NodeTree[]): MakesRow[] {
   const names = madeFileNamesOf(tree);
   return [...madeFilesOf(tree)].filter(([, maker]) => maker === stepId).map(([id]) => ({ id, name: names.get(id) ?? "Untitled file" }));
+}
+
+/* ── TR-04 Part 1b: the picker's list ── */
+
+export const INPUT_PICKER_COPY = {
+  find: "Find a piece or branch",
+  none: "No piece or branch has that name.",
+  session: (n: number) => `Session ${n}`,
+  rest: "Files and tools",
+  version: (n: number) => `Version ${n}`,
+  newest: "newest before this step",
+} as const;
+
+export interface InputGroup {
+  key: string;
+  head: string;
+  items: { value: string; name: string; line: string; number: string | null }[];
+}
+
+/**
+ * The options by session, newest last, each session's pieces by their number and its branch after them; the build's own files and
+ * tools last. A file with more than one version before this step has a row for each, the newest first and marked. `query` matches a
+ * name, a number, a kind or a branch.
+ */
+export function inputGroups(options: readonly InputOption[], query = ""): InputGroup[] {
+  const newest = new Map<string, number>();
+  const several = new Map<string, number>();
+  for (const option of options) {
+    if (!option.file || !option.versionNo) continue;
+    newest.set(option.file, Math.max(newest.get(option.file) ?? 0, option.versionNo));
+    several.set(option.file, (several.get(option.file) ?? 0) + 1);
+  }
+  const words = query.trim().toLowerCase();
+  const by = new Map<number | null, InputOption[]>();
+  for (const option of options) {
+    if (words && ![option.name, option.number ?? "", option.kindName, option.sub].some((part) => part.toLowerCase().includes(words))) continue;
+    by.set(option.session, [...(by.get(option.session) ?? []), option]);
+  }
+  const place = (number: string | null) => (number ? number.split(".").map(Number) : [Number.MAX_SAFE_INTEGER]);
+  const compare = (a: InputOption, b: InputOption) => {
+    const [x, y] = [place(a.number), place(b.number)];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+    return 0;
+  };
+  /** By number; a file's versions stay together where its first one is, the newest first. */
+  const ordered = (items: readonly InputOption[]) => {
+    const inOrder = [...items].sort(compare);
+    return inOrder.flatMap((item) => {
+      if (!item.file) return [item];
+      const versions = inOrder.filter((other) => other.file === item.file);
+      return versions[0] === item ? versions.sort((a, b) => (b.versionNo ?? 0) - (a.versionNo ?? 0)) : [];
+    });
+  };
+  return [...by.keys()]
+    .sort((a, b) => (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER))
+    .map((session) => ({
+      key: session === null ? "rest" : `s${session}`,
+      head: session === null ? INPUT_PICKER_COPY.rest : INPUT_PICKER_COPY.session(session),
+      items: ordered(by.get(session) as InputOption[]).map((option) => ({
+        value: option.key,
+        name: option.name,
+        number: option.number,
+        line: [option.kindName, option.file && (several.get(option.file) ?? 0) > 1 && option.versionNo ? INPUT_PICKER_COPY.version(option.versionNo) : null, option.file && (several.get(option.file) ?? 0) > 1 && option.versionNo === newest.get(option.file) ? INPUT_PICKER_COPY.newest : null].filter(Boolean).join(" · "),
+      })),
+    }));
 }

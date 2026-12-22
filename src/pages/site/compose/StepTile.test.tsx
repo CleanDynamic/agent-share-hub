@@ -38,6 +38,9 @@ function wordsOf(card: HTMLElement): string {
   copy.querySelectorAll("div").forEach((row) => {
     if (row.firstElementChild?.textContent === "Uses") row.remove();
   });
+  // TR-04: the List names a step's inputs under its title and says where its own result is used in its foot; the map has its tabs and lines.
+  copy.querySelectorAll('[data-testid="step-inputs"]').forEach((row) => row.remove());
+  copy.querySelectorAll('[data-testid="tile-footer-facts"]').forEach((facts) => (facts.textContent = (facts.textContent ?? "").replace(/^Used in [\d–, and]+( · )?/, "")));
   return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
@@ -52,7 +55,7 @@ describe("StepTile: the List's tile on the map", () => {
 
     render(<StepTile tile={{ step }} steps={fixture.steps} />);
     const mapped = screen.getByTestId("step-card");
-    // LC-07: the map says where an output is used at the right of its kind line; the List says it on its edge tags, outside the card.
+    // LC-07: the map says where an output is used at the right of its kind line; the List says it in its foot (TR-04).
     const used = within(mapped).queryByTestId("map-used-in");
     used?.remove();
     expect(wordsOf(mapped)).toBe(listWords);

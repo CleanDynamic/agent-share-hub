@@ -470,11 +470,11 @@ export function ResultTileBody({ facts, indent = 0, titled = false }: { facts: R
  * One mono line (11.5, `--label`) of at most three facts, and at most one text link on its right. Nothing at all when it has
  * neither: a fact that does not exist is left out by its caller, and this draws no empty row.
  */
-export function TileFooter({ facts, link, extra, indent = 0, last }: { facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode }) {
+export function TileFooter({ facts, link, extra, indent = 0, last, always }: { /** TR-04: where the step's own result is used. Said before the facts and not one of the three, so it never takes a fact's place. */ always?: string | null; facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode }) {
   /* BP-04: a step shown in full has every fact, on as many lines as they take. */
   const full = useTileFull();
   const every = facts.filter((fact): fact is string => Boolean(fact));
-  const shown = full ? every : every.slice(0, 3);
+  const shown = [...(always ? [always] : []), ...(full ? every : every.slice(0, 3))];
   /* LC-00: the dev check outlines a "Last used" fact under a "since" line the tile already draws. Nothing is left out yet. */
   const said = useSaidAbove();
   const lastUsed = shown.some((fact) => fact.startsWith("Last used")) ? saidProps(said, { kind: "lastUsed" }) : {};

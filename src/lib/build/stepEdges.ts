@@ -5,7 +5,7 @@
 
 import type { EdgeTab } from "./edgeStack";
 import { sameFileOf } from "./codeReader";
-import { KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
+import { KIND_NAME, kindNameOf, nameWordsOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
 import { stepsNote } from "./stepsNote";
 
@@ -23,6 +23,13 @@ export const EDGES_COPY = {
   usedInLabel: "Used in",
   /** LC-03 (README Decision 7): a reader's Inputs, the paste instruction. */
   pasteBefore: "Paste before you send it",
+  /** TR-04: "2 inputs", before a step's references. */
+  count: (n: number) => `${n} ${n === 1 ? "input" : "inputs"}`,
+  /** TR-04: how a reference is read aloud: "config-audit.md, 1.1". */
+  reference: (name: string, number: string | null) => (number ? `${name}, ${number}` : name),
+  /** TR-04: the input is the version the step used; the same file changed later. */
+  later: (number: string) => `A later version is ${number}`,
+  branch: "Branch",
   /** The row's place line: "1.2 · Dataset", or the kind alone for a file or tool that has no number. */
   place: (number: string | null, kind: string) => (number ? `${number} · ${kind}` : kind),
 } as const;
@@ -37,6 +44,11 @@ export interface EdgeRow {
   place: string;
   /** AG-01: the earlier version of an agent this step used: "v1", or "v1, not kept". */
   version?: string;
+  /** TR-04: the piece's own name and number, for the row under a step's title: "config-by-command.md" "2.1". A file of nobody's, a tool and a branch have no number. */
+  piece?: string;
+  number?: string | null;
+  /** TR-04: a later version of the same file, made after the one this step used. */
+  later?: { id: string; number: string };
   /** The step it came from, as the tab says it when it is pointed at ("Step 3"); null for a file or a tool. */
   note: string | null;
   /** Its place in the order the build first takes things in: the colour, as the Map's for one build. */
@@ -68,7 +80,7 @@ export interface EdgeContext {
 
 /** LC-03 (R3, Decision 2): a step's own output, named by its step: "Step 2 · Homepage copy". A file it makes is named by its file. */
 /* LC-04 (Decision 4): an untitled prompt's result is named by its first words in quotes, `Step 2 · "Build the router…"`. */
-export const outputNameOf = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string => untitledName(step);
+export const outputNameOf = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger" | "isOutput">>): string => (step.isOutput ? stepTitle(step as Step) : untitledName(step));
 
 export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children, ...(one.made ?? [])]);
 
@@ -110,6 +122,22 @@ export function takenOrderOf(ctx: EdgeContext): Map<string, number> {
   return order;
 }
 
+/** TR-04: the newest version of the same file made after this one, or null when nothing changed it later. */
+export function laterVersionOf(id: string, steps: readonly Step[]): { id: string; number: string } | null {
+  let found: { id: string; number: string; at: number } | null = null;
+  for (const piece of everyStep(steps)) {
+    const chain = piece.codeView?.chain ?? [];
+    const at = chain.indexOf(id);
+    if (at < 0 || piece.id === id || chain.indexOf(piece.id) <= at) continue;
+    const newer = chain.length - at;
+    if (!found || newer >= found.at) found = { id: piece.id, number: piece.number, at: newer };
+  }
+  return found ? { id: found.id, number: found.number } : null;
+}
+
+/** TR-04: "Used in 5 and 7": the numbers of the steps that take a piece in, as short as they can be said. */
+export const usedInWords = (numbers: readonly string[]): string => `${EDGES_COPY.usedInLabel} ${stepsWords(numbers).replace(/^Steps? /, "")}`;
+
 /** "Steps 4–6 and 9" where the numbers are whole; a nested step's number ("3.1") as it is. */
 export const stepsWords = (numbers: readonly string[]): string =>
   numbers.every((n) => /^\d+$/.test(n)) ? stepsNote(numbers.map(Number)) : `Step${numbers.length > 1 ? "s" : ""} ${numbers.join(", ")}`;
@@ -131,14 +159,19 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   for (const use of step.uses) {
     const tab = tabOfUse(use, step, ctx);
     if (!tab) continue;
+    const later = tab.maker ? laterVersionOf(use.node_id, ctx.steps) : null;
     inputs.push({
+      piece: tab.maker ? nameWordsOf(tab.maker) : tab.name,
+      number: tab.maker?.number ?? null,
+      ...(later ? { later } : null),
       key: `u-${use.node_id}`,
       id: use.node_id,
       name: tab.name,
-      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : KIND_NAME.file),
-      note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null,
+      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : use.kind === "branch" ? EDGES_COPY.branch : KIND_NAME.file),
+      note: tab.maker && use.kind === "output" ? (tab.maker.isOutput ? tab.maker.number : stepLabel(tab.maker.number)) : null,
       order: order.get(use.node_id) ?? 0,
-      open: use.node_id,
+      // A branch is a session's, so it opens at that session's first step.
+      open: use.kind === "branch" ? (ctx.steps.find((one) => one.session === use.node_id)?.id ?? step.id) : use.node_id,
       sent: false,
       use,
       ...(step.usedVersions?.[use.node_id] ? { version: step.usedVersions[use.node_id] } : null),
@@ -153,7 +186,11 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   }
 
   const outputs: EdgeRow[] = [];
-  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: outputNameOf(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
+  const placeOfMade = (id: string) => {
+    const piece = all.find((one) => one.id === id);
+    return EDGES_COPY.place(piece?.number ?? null, piece ? kindNameOf(piece) : KIND_NAME.file);
+  };
+  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: outputNameOf(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: placeOfMade(file.id), maker: false }))];
   for (const piece of offered) {
     const users = new Map<string, string>();
     for (const user of all) {
@@ -186,16 +223,11 @@ export function topTabsOf(rows: readonly EdgeRow[], ink: (order: number) => stri
   return rows.map((row) => ({ key: row.key, name: row.name, note: row.note, colour: ink(row.order), open: row.open }));
 }
 
-/** The tabs on a tile's bottom edge: the outputs something takes in. An output nobody takes in is no tab: its row says "Made here". */
-export function bottomTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
-  return rows.filter((row) => row.usedIn.length > 0).map((row) => ({ key: row.key, name: row.name, note: EDGES_COPY.usedIn(stepsWords(row.usedIn)), colour: ink(row.order), open: row.open }));
-}
-
 /** LC-03: where an output of this step is used, for the step that makes it: its colour's place and the steps that take it in. Null when nothing takes it in (no colour, no line). */
 export function outputUseOf(step: Step, ctx: EdgeContext, made: readonly MadeFile[], id: string): { order: number; usedIn: string[]; line: string; name: string } | null {
   const row = stepEdgesOf(step, ctx, made).outputs.find((one) => one.id === id);
   if (!row || row.usedIn.length === 0) return null;
-  return { order: row.order, usedIn: row.usedIn, line: EDGES_COPY.usedIn(stepsWords(row.usedIn)), name: row.name };
+  return { order: row.order, usedIn: row.usedIn, line: usedInWords(row.usedIn), name: row.name };
 }
 
 /** LC-03: every output a later step takes in, by the name a prompt may mention (a file's name), with its colour's place. Only files are matched in prose. */

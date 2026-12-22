@@ -43,14 +43,14 @@ A build has four sizes of piece, from largest to smallest. The repo already uses
 | Build | Everything someone made and shared: title, description, parts, sessions, steps, files, result | `builds`, with its node tree |
 | Part | A named group of sessions inside a build, for one stream of work ("Design", "Backend") | `part_key`, stored workstreams |
 | Session | One conversation in one harness, with its steps in order | `session_key` |
-| Step | One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a tile inside it is Step 1.2 | A group of nodes, headed by the instruction's `node_id` |
+| Step | One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a piece inside it is 1.1, 1.2 and on | A group of nodes, headed by the instruction's `node_id` |
 | Piece | Any of the four, when a rule applies to all of them. A word for designers and prompts, not for the screen | |
 
-SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its instruction is Step 1.1 and heads it, shown as "Step 1"; each tile sent with it and each output is Step 1.2, 1.3 and on, and is still its own tile with its own window. A manual step and a check are steps of their own. A comment on a tile inside a step says "on Step 1.2".
+SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its instruction heads it as "Step 1". TR-02: each tile sent with it, then each thing it made, is a piece inside it, numbered 1.1, 1.2 and on; it is still its own tile with its own window. A manual step and a check are steps of their own. TR-03: a comment, a post, a Library item and a notification name a piece inside a step as "1.2 · Code · Step 1". TR-04: a step's inputs name each piece by its name and its own number, and a piece says "Used in 5 and 7".
 
 | Word | Means | Not |
 | --- | --- | --- |
-| Step 1.2 | A tile inside a step | a sub-step |
+| 1.2 · Code · Step 1 | A piece inside a step | Step 1.2, a sub-step |
 | Sent with it | The tiles sent with the instruction | attachments (on screen) |
 | Output | What came back from the step | result (one per build) |
 | Setup | What was in place for a whole session | context |

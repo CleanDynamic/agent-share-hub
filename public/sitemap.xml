@@ -30,4 +30,8 @@
   <url><loc>https://openbuilds.ai/profile/suntzu</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://openbuilds.ai/profile/thegrizzler</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
   <url><loc>https://openbuilds.ai/profile/tomas_lindqvist</loc><changefreq>weekly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://openbuilds.ai/openbuilds/spaces/agents-and-automation</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://openbuilds.ai/openbuilds/spaces/apps-and-coding</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://openbuilds.ai/openbuilds/spaces/creative-and-everyday-work</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
+  <url><loc>https://openbuilds.ai/openbuilds/spaces/models-and-machine-learning</loc><changefreq>daily</changefreq><priority>0.5</priority></url>
 </urlset>

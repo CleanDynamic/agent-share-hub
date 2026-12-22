@@ -14,6 +14,9 @@
    each step that takes it in (`EdgeTabs`, README decision 4). An output nobody takes in stays a "Made" chip under its tile. A
    tab sits on the tile's border in the tile's theme, the page's (CS-16), so its ink is the page theme's.
 
+   TR-04: a step picked draws a line from each piece it takes in to it, and from each piece it made to the steps that use it, in the
+   piece's colour (`pieceLines.ts`). A piece itself is drawn on its own step's tile, inside that step's box, never as a tile of its own.
+
    MV-04: steps on one row in neighbouring boxes are joined across the gap by the same-time line (`sameTime.ts`, decision 3),
    measured after layout and drawn in one SVG over the Map. Above the Map, the bar: Start plays the build row by row, Expand all
    opens every tile, and the key. Clicking a tile picks it: its row and the steps it shares a file with stay, the rest dim;
@@ -64,6 +67,7 @@ import { StepTile } from "@/pages/site/compose/StepTile";
 
 import type { BuildStepsView } from "./buildModel";
 import { EdgeTabs } from "./EdgeTabs";
+import { linesOf, pieceJoins, piecePath, type PieceLine } from "./pieceLines";
 import { BoxBar, MOMENT_EDITOR_COPY, MomentToolbar, StepBar } from "./MomentMapEditor";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
 import { useSharedSelection } from "./readerSelection";
@@ -412,6 +416,8 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   const wrap = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
   const [lines, setLines] = useState<SameTimeLine[]>([]);
+  /* TR-04 Part 4: the lines that join a piece to the steps that use it, for the step picked. */
+  const [pieceLines, setPieceLines] = useState<PieceLine[]>([]);
   const measure = useCallback(() => {
     const root = inner.current;
     if (!root) return;
@@ -427,6 +433,20 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     }
     const next = sameTimeLines(tiles, M.sameTime);
     setLines((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    /* A piece's line runs from its tab on its step's bottom edge to the tab of the step that uses it. */
+    const tabAt = (step: string, key: string): { x: number; top: number; bottom: number } | null => {
+      const wrapOf = cards.get(step)?.closest<HTMLElement>("[data-tile-wrap]");
+      const tab = [...(wrapOf?.querySelectorAll<HTMLElement>("[data-edge-tab]") ?? [])].find((el) => el.dataset.edgeTab === key);
+      if (!tab) return null;
+      const r = tab.getBoundingClientRect();
+      return { x: (r.left + r.width / 2 - origin.left) / zoom, top: (r.top - origin.top) / zoom, bottom: (r.bottom - origin.top) / zoom };
+    };
+    const joined = pieceJoins(handoff.takes, placed.madeBy).flatMap((join): PieceLine[] => {
+      const from = tabAt(join.maker, `m-${join.piece}`);
+      const to = tabAt(join.user, `u-${join.piece}`);
+      return from && to ? [{ ...join, x1: Math.round(from.x), y1: Math.round(from.bottom), x2: Math.round(to.x), y2: Math.round(to.top) }] : [];
+    });
+    setPieceLines((before) => (JSON.stringify(before) === JSON.stringify(joined) ? before : joined));
     /* MV-07: the floating bar, `FLOATING_BAR.clear` above the selection's top-right corner, inside it when there's no room above. */
     const wrapEl = wrap.current;
     const target = !editing ? null : editTile ? (cards.get(editTile)?.closest<HTMLElement>("[data-tile-wrap]") ?? null) : editBox ? (grounds.get(editBox) ?? null) : null;
@@ -437,7 +457,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
       const at = { top: above >= 0 ? above : Math.round(r.top - w.top + FLOATING_BAR.clear), right: Math.max(0, Math.round(w.right - r.right)) };
       setBar((before) => (before && before.top === at.top && before.right === at.right ? before : at));
     } else setBar((before) => (before ? null : before));
-  }, [placed, zoom, editing, editTile, editBox]);
+  }, [placed, handoff, zoom, editing, editTile, editBox]);
   /* Again when the Map resizes (the window, a picture loading) and when a tile opens or closes. */
   useLayoutEffect(() => {
     measure();
@@ -577,6 +597,13 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
               .filter((line) => shown(line.from) && shown(line.to))
               .map((line) => (
                 <SameTime key={`${line.from}-${line.to}`} line={line} ink={lineInk} ground={ground} dim={lit !== null && !(lit.has(line.from) && lit.has(line.to))} />
+              ))}
+          </svg>
+          <svg data-piece-lines="" aria-hidden="true" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 1 }}>
+            {linesOf(pieceLines, editing ? editTile : picked)
+              .filter((line) => shown(line.maker) && shown(line.user))
+              .map((line) => (
+                <path key={`${line.piece}-${line.user}`} data-piece-line={line.piece} data-from={line.maker} data-to={line.user} d={piecePath(line)} fill="none" stroke={fileInk(handoff.colour.get(line.piece) ?? 0, pageTheme)} strokeWidth={M.sameTime.line} strokeLinecap="round" style={{ opacity: M.sameTime.on }} />
               ))}
           </svg>
         </div>
@@ -917,7 +944,7 @@ function MapTile({ placed, steps, names, handoff, theme, align, open, selected, 
       data-dim={dim ? "true" : "false"}
       data-hidden={hidden ? "true" : undefined}
       inert={hidden || undefined}
-      style={{ padding: `${M.tileGap / 2}px 0`, display: "flex", flexDirection: "column", alignItems: justifyOf(align), minWidth: 0, opacity: hidden ? 0 : dim ? M.dim : 1, pointerEvents: hidden ? "none" : undefined, transition: fade() }}
+      style={{ /* TR-04: above the piece lines, so a line passes behind a tile and never across its words. */ position: "relative", zIndex: 2, padding: `${M.tileGap / 2}px 0`, display: "flex", flexDirection: "column", alignItems: justifyOf(align), minWidth: 0, opacity: hidden ? 0 : dim ? M.dim : 1, pointerEvents: hidden ? "none" : undefined, transition: fade() }}
     >
       <div style={{ width: align === "full" ? "100%" : M.narrow, display: "flex", flexDirection: "column", minWidth: 0 }}>
         <div

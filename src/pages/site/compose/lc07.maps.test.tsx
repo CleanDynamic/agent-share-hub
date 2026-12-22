@@ -144,7 +144,7 @@ describe("LC-07 Part 2: lay out again", () => {
       </MemoryRouter>,
     );
     const used = screen.getAllByTestId("map-used-in");
-    expect(used.map((one) => one.textContent)).toEqual(["Used in Step 2", "Used in Step 4", "Used in Step 4", "Used in Step 9"]);
+    expect(used.map((one) => one.textContent)).toEqual(["Used in 2", "Used in 4", "Used in 4", "Used in 9"]);
     for (const one of used) expect(Number.parseFloat((one.parentElement as HTMLElement).style.paddingRight)).toBeGreaterThan(0);
   });
 

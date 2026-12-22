@@ -1,20 +1,20 @@
-// TR-02 Part 4 (from TR-01): pictures of the tile rule's two example builds on the CS dev page, both themes, into design/audits/tr/tr-02/, at the four widths.
+// TR-02 to TR-04: pictures of the tile rule's two example builds on the CS dev page, both themes, into design/audits/tr/tr-04/, at the four widths. The three prompts landed together, so one set shows all three.
 //
-// Run the dev server first (`npx vite --host 127.0.0.1 --port 8080`), then `node design/audits/tr/tr-02-shots.cjs`.
+// Run the dev server first (`npx vite --host 127.0.0.1 --port 8080`), then `node design/audits/tr/tr-04-shots.cjs`.
 // Prints one line per picture, and any page error; exits 1 if a page threw or a state did not draw.
 //
 //   page&fluid=1   the build page            four widths every session open (Expand all), full page, then Session 3 (CLI) or Session 7 (newsletter) scrolled into view
 //   list           the composer's List       four widths full page
 //   editor         the composer's window     four widths the window, on Step 4 (CLI) or Step 7 (newsletter)
 //
-// These are today's pages drawing the fixture under the rule: what TR-01 to TR-12 change starts from here.
+// The pages after TR-04: one home per piece, full pieces inside a step, and links by number.
 
 const path = require("path");
 const fs = require("fs");
 const { chromium } = require("playwright");
 
 const BASE = process.env.BASE ?? "http://127.0.0.1:8080/dev/kit/pages/connected";
-const OUT = path.join(__dirname, "tr-02");
+const OUT = path.join(__dirname, "tr-04");
 const WIDTHS = [1440, 1180, 900, 390];
 /** Each build, and the words its state is found by on the page. */
 const BUILDS = { cli: { session: "The schema", step: "Write the schema from the audit" }, newsletter: { session: "Send", step: "Send the approved issue with its cover" } };

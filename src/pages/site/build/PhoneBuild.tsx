@@ -425,7 +425,7 @@ export function PhoneBuild(props: BuildViewProps) {
       {steps ? (
         <>
           <PhoneNeed steps={steps} details={proof.details} announce={announce} />
-          <PhoneBeforeYouSend steps={steps} />
+          <BeforeYouSendPanel phone steps={steps.steps} />
         </>
       ) : (
         <div style={{ ...side, paddingTop: 20 }}>
@@ -437,18 +437,6 @@ export function PhoneBuild(props: BuildViewProps) {
       {region}
     </div>
     </ReaderSelectionProvider>
-  );
-}
-
-function PhoneBeforeYouSend({ steps }: { steps: BuildStepsView }) {
-  const toolOf = toolLookup(steps.steps);
-  return (
-    <BeforeYouSendPanel
-      phone
-      steps={steps.steps}
-      toolOf={toolOf}
-      onSelect={(id) => document.getElementById(stepDomId(id))?.scrollIntoView?.({ behavior: scrollBehavior(), block: "start" })}
-    />
   );
 }
 

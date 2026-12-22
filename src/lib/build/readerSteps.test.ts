@@ -111,7 +111,7 @@ describe("readerSteps · B1 the bakery", () => {
     expect(steps[3].chat).toMatchObject({ kind: "new", headline: "Session 4 · Claude Code", detail: "Sonnet 5.5 · session 4 · 6 Oct" });
   });
   it("pastes in what an earlier step gave, naming that step as the List does (LC-08, R3)", () => {
-    expect(steps[1].pasteIns).toEqual([{ stepId: "p1", number: "1", title: "Brand brief", text: "Step 1 · Brand brief" }]);
+    expect(steps[1].pasteIns).toEqual([{ stepId: "p1", number: "1", title: "Brand brief", name: "Brand brief", kind: "prompt", filename: null, text: "Step 1 · Brand brief" }]);
     // The rule, for every step: a paste-in is named "Step n · <title>", and never by what it "gave you".
     for (const entry of steps) for (const paste of entry.pasteIns) expect(paste.text).toBe(`Step ${paste.number} · ${paste.title}`);
   });

@@ -47,12 +47,11 @@ import {
 
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { tabsReach, type EdgeTab } from "@/lib/build/edgeStack";
 import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
 import type { ThemeKey } from "@/lib/theme/resolve";
-import { stepEdgesOf, topTabsOf, bottomTabsOf, mentionableOutputs, outputUseOf } from "@/lib/build/stepEdges";
+import { linkRow } from "@/components/build/edgeLink";
+import { EDGES_COPY, mentionableOutputs, outputUseOf, stepEdgesOf, type EdgeRow } from "@/lib/build/stepEdges";
 import { OutputProse } from "@/components/build/OutputProse";
-import { EdgeTabs } from "@/pages/site/build/EdgeTabs";
 import { MOMENT_MAP } from "@/pages/site/build/momentMapRecipes";
 import { fileInk } from "./canvasRecipes";
 import { drawBranches } from "@/components/build/BranchRows";
@@ -1111,7 +1110,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
     );
   }
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
-  // LC-02: the attached items are headed by their count ("3 attached") and the outputs by "Output", so no item repeats its heading.
+  // LC-02: the attached items are headed by their count ("3 attached"). TR-04: what the step made has no heading: each piece says its number and kind, and the session head counts them.
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1122,7 +1121,6 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
       {shownAttachments.map((attachment) => (
         <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
       ))}
-      {outputs.length > 0 ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
       {outputs.map((output) => (
         <OutputTile key={output.id} output={output} of={step} props={props} />
       ))}
@@ -1257,10 +1255,8 @@ function OutputTile({ output, of, props }: { output: GroupOutput; /** The step i
   const full = useTileFull();
   const said = useSaidAbove();
   const layout = cardLayoutOf(piece, { numberOf: (id) => numberIn(props.steps, id), all: full });
-  /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
-  const theme = useResolvedTheme();
+  /* TR-04: a piece says where it is used in its footer ("Used in 5 and 7"), and a step names what it takes in by number, so neither needs a colour to be matched by eye. */
   const used = of && outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
-  const ink = used ? fileInk(used.order, theme) : null;
   return (
     <div
       ref={cardRef}
@@ -1268,7 +1264,6 @@ function OutputTile({ output, of, props }: { output: GroupOutput; /** The step i
       aria-label={`${placeNameOf(output.number, kindNameOf(piece))}: ${output.name}`}
       data-testid="output-tile"
       data-kind={piece.kind}
-      data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
       data-skel-id={output.id}
       data-selected={selected ? "true" : undefined}
@@ -1288,14 +1283,14 @@ function OutputTile({ output, of, props }: { output: GroupOutput; /** The step i
           else props.onSelect(output.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(piece.colour, selected), ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(piece.colour, selected), ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
       <div style={{ ...ITEM_HEAD, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column" }}>
           <span data-testid="output-eyebrow" style={wholeIf(full, TILE_EYEBROW)}>{layout.eyebrow}</span>
-          <span data-output-title="" style={{ ...ITEM_NAME, ...(piece.kind === "command" ? { fontFamily: DM_MONO, fontWeight: 400 } : null), ...(ink ? { color: ink } : null) }}><FindHit text={output.name} /></span>
+          <span data-output-title="" style={{ ...ITEM_NAME, ...(piece.kind === "command" ? { fontFamily: DM_MONO, fontWeight: 400 } : null) }}><FindHit text={output.name} /></span>
         </div>
         <RebuildMark id={output.id} />
         <CardColour step={piece} phone={phone} inMenu />
@@ -1582,6 +1577,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
   /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
   const full = useTileFull();
   const output = onMap ? variant.output : undefined;
+  const inputs = onMap ? null : <StepInputs step={step} />;
   if (phone) {
     /* Prompt 23: on a phone, a header row (the grip, the number box, the kind's icon at 16 and the kind 13 Text 2, the first
        titled box's title at the right), then the title 15/600 under it. The boxes themselves open from the step's sheet. */
@@ -1611,10 +1607,12 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
         <RebuildMark id={step.id} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
+        {inputs}
       </div>
     );
   }
   return (
+    <>
     <div style={TILE_HEAD}>
       {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
@@ -1641,6 +1639,8 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
       {onMap ? null : <CardColour step={step} phone={phone} inMenu />}
       {menu}
     </div>
+    {inputs}
+    </>
   );
 }
 
@@ -1777,12 +1777,14 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
+  /* TR-04: a step whose own result a later step takes in says so in its foot; a prompt with a reply says it on its Response line. */
+  const own = onMap || step.isOutput || step.reply ? null : outputUseOf(step, { steps: props.steps, names: props.names ?? {} }, [], step.id);
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} always={own?.line} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -3074,38 +3076,71 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
   /* BP-04: on the build page each step carries its own Show all state to everything inside it. */
   return (
     <TileFullScope id={step.id}>
-      <UsesTabs step={step} props={props}>
+      <InputsOf step={step} props={props}>
         <Card step={step} index={index} last={last} props={props} />
-      </UsesTabs>
+      </InputsOf>
     </TileFullScope>
   );
 }
 
 /* ── MV-03: what a step takes in, on its edges. WD-04: read by `stepEdgesOf`, the one function the windows read too. ── */
 
+/** TR-04: the step whose inputs its header draws, and what choosing one does. Set per card by `ListTile`. */
+const StepInputsContext = createContext<{ step: string; rows: readonly EdgeRow[]; onOpen: (id: string) => void } | null>(null);
+
 /**
- * A step's inputs as tabs centred on its top edge, each naming the file or the step it came from. A step whose output a later
- * step takes in carries the same tab, in the same colour, on its bottom edge, so the eye can follow it down the List. The
- * map variant draws none: the Map draws its own.
+ * TR-04 Part 1: "2 inputs", then one reference per piece: an arrow, its name and its own number ("← config-by-command.md 2.1"), under
+ * the step's title. A reference is never a tile and never has a number of its own; choosing one goes to the piece. What was sent with
+ * the step is drawn inside it, so it is not said here. The Map draws none: its tabs and lines say it.
  */
-function UsesTabs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
-  const onMap = useOnMap();
-  const theme = useResolvedTheme();
-  let top: EdgeTab[] = [];
-  let bottom: EdgeTab[] = [];
-  if (!onMap) {
-    const ink = (order: number) => fileInk(order, theme);
-    const edges = stepEdgesOf(step, props);
-    top = topTabsOf(edges.inputs, ink);
-    bottom = bottomTabsOf(edges.outputs, ink);
-  }
-  if (top.length === 0 && bottom.length === 0) return <>{children}</>;
+function StepInputs({ step }: { step: Step }) {
+  const given = useContext(StepInputsContext);
+  const phone = useContext(PhoneContext);
+  if (!given || given.step !== step.id || given.rows.length === 0) return null;
   return (
-    <div data-uses-tabs-wrap="" data-edge-step={step.id} style={{ position: "relative", marginTop: tabsReach(top.length) + (top.length > 0 ? 2 : 0), marginBottom: tabsReach(bottom.length) + (bottom.length > 0 ? 4 : 0) }}>
-      {top.length > 0 ? <EdgeTabs edge="top" label={MOMENT_MAP_COPY.uses} inset={MOMENT_MAP.tab.listInset} tabs={top} onSelect={props.onSelect} /> : null}
-      {children}
-      {bottom.length > 0 ? <EdgeTabs edge="bottom" label={MOMENT_MAP_COPY.usedIn} inset={MOMENT_MAP.tab.listInset} tabs={bottom} onSelect={props.onSelect} /> : null}
+    <div data-testid="step-inputs" data-edge-step={step.id} role="group" aria-label={EDGES_COPY.count(given.rows.length)} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: space[4], /* A phone's references are 44 high to a finger, one row clear of the next. */ rowGap: phone ? space[4] : space[1], minWidth: 0 }}>
+      <span style={text(textStep.meta, 400, t.text2)}>{EDGES_COPY.count(given.rows.length)}</span>
+      {given.rows.map((row) => (
+        <span
+          key={row.key}
+          data-edge-tab={row.key}
+          onMouseEnter={() => linkRow(step.id, row.key, true)}
+          onMouseLeave={() => linkRow(step.id, row.key, false)}
+          onFocus={() => linkRow(step.id, row.key, true)}
+          onBlur={() => linkRow(step.id, row.key, false)}
+          style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%", borderRadius: r.control }}
+        >
+        <TextButton
+          target={phone}
+          data-testid="step-input"
+          aria-label={EDGES_COPY.reference(row.piece ?? row.name, row.number ?? null)}
+          style={{ ...text(textStep.meta, 400, t.text), display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, textAlign: "left", ...(phone ? { margin: "-8px -4px", maxWidth: "calc(100% + 8px)" } : { maxWidth: "100%" }) }}
+          onClick={(event) => {
+            event.stopPropagation();
+            given.onOpen(row.open);
+          }}
+        >
+          <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, flexShrink: 0 }}><Glyph name="larr" size={12} /></span>
+          <span style={{ overflowWrap: "anywhere", minWidth: 0 }}>{row.piece ?? row.name}</span>
+          {row.version ? <span style={{ color: t.label }}>{row.version}</span> : null}
+          {row.number ? <span style={{ fontFamily: DM_MONO, color: t.label, ...tnum, flexShrink: 0 }}>{row.number}</span> : null}
+        </TextButton>
+        </span>
+      ))}
     </div>
+  );
+}
+
+/** Whether a card is drawn at a phone's width, for what its header draws. */
+const PhoneContext = createContext(false);
+
+function InputsOf({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
+  const onMap = useOnMap();
+  const rows = onMap ? [] : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }).inputs.filter((row) => !row.sent);
+  return (
+    <PhoneContext.Provider value={props.phone}>
+      <StepInputsContext.Provider value={rows.length > 0 ? { step: step.id, rows, onOpen: props.onSelect } : null}>{children}</StepInputsContext.Provider>
+    </PhoneContext.Provider>
   );
 }
 

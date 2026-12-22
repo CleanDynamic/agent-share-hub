@@ -53,7 +53,7 @@ import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
 import { builtBySession, changedBySession, madeCodePieces, setupEntriesOf, type BuiltPiece } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
-import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
+import { branchesOf, goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
 import { FACTS_COPY, sessionDetailLines, sessionFactsLine, sessionModelsOf, togetherLine } from "./sessionFacts";
@@ -182,6 +182,11 @@ export interface ReaderPasteIn {
   stepId: string;
   number: string;
   title: string;
+  /** TR-04: its title, or an untitled prompt's first words, with no number: the row says the number once. */
+  name: string;
+  /** TR-04: what it is, so a reader is told to paste words and attach a file. */
+  kind: Step["kind"];
+  filename?: string | null;
   /** LC-08 (R3): the step by its name, "Step 1 · Brand brief". */
   text: string;
 }
@@ -230,6 +235,8 @@ export interface ReaderStep {
   /** The files this step makes: its output is kept as each of them. */
   makes: ReaderFile[];
   tools: ReaderTool[];
+  /** TR-04: the sessions' branches this step takes in, by session key. Absent when it takes in none. */
+  branches?: { id: string; name: string }[];
   /** Inside an agent or a team, and for an agent or a team itself: the same inputs read as "Uses", in the order listed. Never "Paste in". */
   uses: string[];
   /** "By hand in {tool}", its line and its picture. Nothing to copy. CA-12 P10: with where it was done and its numbered lines. */
@@ -402,6 +409,8 @@ interface Context {
   index: Map<string, number>;
   files: Map<string, ReaderFile>;
   tools: Map<string, ReaderTool>;
+  /** TR-04: each session's branch or folder (`ownCopy`), by its key. */
+  branches: Map<string, string>;
   groups: SessionGroup[];
   sessions: Map<string, { startedAt: string | null }>;
   topSteps: Step[];
@@ -533,6 +542,7 @@ function contextFor(tree: readonly NodeTree[], making: Making | null | undefined
     index: new Map(all.map((step, i) => [step.id, i])),
     files: readFiles(tree, media, byId),
     tools,
+    branches: branchesOf(making),
     groups,
     sessions: new Map(sessions.filter((s) => s.id).map((s) => [s.id as string, { startedAt: s.started_at ?? null }])),
     topSteps,
@@ -729,6 +739,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
   const pasteIns: ReaderPasteIn[] = [];
   const attach: ReaderFile[] = [];
   const tools: ReaderTool[] = [];
+  const branches: { id: string; name: string }[] = [];
   const uses: string[] = [];
   const madeIn: string[] = [];
 
@@ -737,7 +748,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
       const from = context.byId.get(use.node_id);
       if (!from) continue;
       const name = READER_USES_COPY.name(from.number, nameWordsOf(from));
-      pasteIns.push({ stepId: from.id, number: from.number, title: stepTitle(from), text: name });
+      pasteIns.push({ stepId: from.id, number: from.number, title: stepTitle(from), name: nameWordsOf(from), kind: from.kind, filename: from.filename ?? null, text: from.isOutput ? stepTitle(from) : name });
       if (isTop(from)) madeIn.push(from.number);
       const later = (context.index.get(from.id) ?? -1) > here;
       const times = from.runs?.how === "parallel" && typeof from.runs.count === "number" ? from.runs.count : null;
@@ -749,6 +760,11 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
       if (step.attachments?.some((attachment) => attachment.id === use.node_id)) continue;
       attach.push(file);
       uses.push(file.name);
+    } else if (use.kind === "branch") {
+      const name = context.branches.get(use.node_id);
+      if (!name) continue;
+      branches.push({ id: use.node_id, name });
+      uses.push(name);
     } else {
       const tool = context.tools.get(use.node_id);
       if (!tool) continue;
@@ -793,6 +809,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     attach: attached,
     makes: [...context.files.values()].filter((file) => file.madeIn?.stepId === step.id),
     tools,
+    ...(branches.length > 0 ? { branches } : null),
     uses: container ? uses : [],
     manual:
       step.kind === "manual"

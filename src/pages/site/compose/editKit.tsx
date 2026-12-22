@@ -5,7 +5,7 @@
    block calls the handlers Details used for the same thing (`onAddUse`, `onRemoveUse`, `onAddMade`, `onRemoveMade`, `onFields`,
    `onRuntime`...); the window gives it the handlers queued in a `WriteBuffer`, so nothing is written until Save. */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { InputsSection, OutputsSection } from "@/components/build/EdgeSections";
 import { MADE_FILE_NAME_MAX, TITLE_MAX, type AgentModel, type RuntimePatch } from "@/lib/build/graph";
@@ -19,6 +19,7 @@ import { harnessTool, modelMenu } from "@/lib/tools/modelRules";
 import type { ModelLink } from "@/lib/tools/routeModels";
 
 import { rowFromView, useStepEdges } from "./editEdges";
+import { InputPicker } from "./InputPicker";
 import { ModelPicker } from "./ModelPicker";
 import { ModelRunFields } from "./ModelRunFields";
 import { PairNote } from "./PairNote";
@@ -42,26 +43,23 @@ export const EDIT_COPY = {
   count: (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`,
 } as const;
 
-const ATTACH = "__attach__";
-
 /** Uses: the inputs it takes in, each with Remove, and a menu of what it may take (a file from the computer too). */
 export function UsesBlock({ id, rows: initial, options: initialOptions, phone, handlers }: { id: string; rows: readonly UseRow[]; options: readonly InputOption[]; phone: boolean; handlers: Pick<DetailsHandlers, "onAddUse" | "onRemoveUse" | "onAttach"> }) {
   const [rows, setRows] = useState<UseRow[]>([...initial]);
   const [options, setOptions] = useState<InputOption[]>([...initialOptions]);
+  /** An option taken, so removing it puts the same row back in the same place. */
+  const removed = useRef(new Map<string, InputOption>());
   const keyOf = (row: UseRow) => `${row.use.kind}:${row.use.node_id}`;
 
   const remove = (row: UseRow) => {
     setRows((now) => now.filter((entry) => entry !== row));
-    setOptions((now) => [...now, { key: keyOf(row), use: row.use, label: row.label, sub: row.sub }]);
+    setOptions((now) => [...now, removed.current.get(keyOf(row)) ?? { key: keyOf(row), use: row.use, label: row.label, sub: row.sub, name: row.label, number: null, kindName: row.sub, session: null }]);
     handlers.onRemoveUse(id, row.use);
   };
   const add = (key: string) => {
-    if (key === ATTACH) {
-      handlers.onAttach?.(id);
-      return;
-    }
     const option = options.find((entry) => entry.key === key);
     if (!option) return;
+    removed.current.set(key, option);
     setOptions((now) => now.filter((entry) => entry.key !== key));
     setRows((now) => [...now, { use: option.use, label: option.label, sub: option.sub }]);
     handlers.onAddUse(id, option.use);
@@ -78,14 +76,7 @@ export function UsesBlock({ id, rows: initial, options: initialOptions, phone, h
     options.length === 0 && !handlers.onAttach ? (
       <Hint>{EDIT_COPY.noInputs}</Hint>
     ) : (
-      <PickMenu<string>
-        label={EDIT_COPY.addInput}
-        placeholder={EDIT_COPY.addInput}
-        value={null}
-        phone={phone}
-        onChange={add}
-        options={[...(handlers.onAttach ? [{ value: ATTACH, label: EDIT_COPY.attach }] : []), ...options.map((option) => ({ value: option.key, label: option.sub ? `${option.label} · ${option.sub}` : option.label }))]}
-      />
+      <InputPicker label={EDIT_COPY.addInput} options={options} phone={phone} onPick={add} attach={handlers.onAttach ? { label: EDIT_COPY.attach, onPick: () => handlers.onAttach?.(id) } : undefined} />
     );
 
   return (

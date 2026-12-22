@@ -6,18 +6,23 @@
    rule; each row is 48 high on that rule: a 16px glyph in `--label`, the line 12.5/500 over its detail 11.5 `--label`,
    and the link at the right 12.5/500. */
 
-import type { CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
+import { Link, useLocation } from "react-router-dom";
 
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { Glyph } from "@/components/brand/Glyph";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
-import { nameWordsOf } from "@/lib/build/graph";
+import { r } from "@/lib/theme/radius";
+import { space } from "@/lib/theme/space";
+import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
+import { BRING_COPY, bringRowsOf, type BringRow } from "@/lib/build/bringRows";
 import { READER_USES_COPY, type ReaderStep } from "@/lib/build/readerSteps";
 
 export const BEFORE_YOU_SEND = "Before you send it";
+/** At most this many rows, then "Show {n} more": What you need's own rule (`NEED_ROWS`). */
+const BRING_ROWS = 6;
 
 export interface BeforeYouSendProps {
   entry: ReaderStep;
@@ -147,55 +152,63 @@ export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow 
 
 export default BeforeYouSend;
 
-/** Every step with something to do before it is sent, flattened in reading order, with its number. */
-function entriesWithRows(steps: readonly ReaderStep[]): ReaderStep[] {
-  const out: ReaderStep[] = [];
-  const visit = (list: readonly ReaderStep[]) =>
-    list.forEach((entry) => {
-      if (hasBeforeYouSend(entry)) out.push(entry);
-      visit(entry.children);
-    });
-  visit(steps);
-  return out;
+/** TR-04: one row: "Paste config-audit.md" over "Before Step 2", the piece's number at the right. The whole row is the link to the piece. */
+function BringLine({ row, phone, last }: { row: BringRow; phone: boolean; last: boolean }) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  const { search } = useLocation();
+  const title = BRING_COPY.title(row.verb, row.name);
+  const before = BRING_COPY.before(row.before);
+  return (
+    <Link
+      to={{ search, hash: `node-${row.open}` }}
+      data-testid="bring-row"
+      data-verb={row.verb}
+      aria-label={BRING_COPY.aloud(title, row.number, before)}
+      {...handlers}
+      style={{ display: "flex", alignItems: "flex-start", gap: space[3], minHeight: phone ? 48 : 44, boxSizing: "border-box", padding: `${space[2]}px 0`, borderBottom: last ? "none" : `1px solid ${t.hairlineModule}`, textDecoration: "none", ...ring(state.focusVisible) }}
+    >
+      <span style={{ display: "flex", flexDirection: "column", gap: 2, flexGrow: 1, minWidth: 0 }}>
+        <span style={{ ...text(14, 500, t.text), lineHeight: "20px", overflowWrap: "anywhere", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3 }}>{title}</span>
+        <span style={{ ...text(13, 400, t.label), lineHeight: "18px" }}>{before}</span>
+      </span>
+      {row.number ? (
+        <span data-testid="bring-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", padding: "0 6px", borderRadius: r.control, background: t.control, color: t.text2, flexShrink: 0 }}>{row.number}</span>
+      ) : null}
+    </Link>
+  );
 }
 
 /**
- * Synth 08: the side panel's "Before you send it", one section for the whole build: its heading 20/600 and, for each step that
- * takes something in, that step's rows (what to paste, what to attach). Nothing is drawn when no step takes anything in. A row's
- * link goes to the step on the page.
+ * TR-04 Part 3: the side panel's "Before you send it", one section for the whole build: one row per piece a reader must bring, the
+ * first six and then "Show 4 more", as What you need does. Nothing is drawn when no step takes anything in.
  */
-export function BeforeYouSendPanel({ steps, toolOf, onSelect, phone = false }: { steps: readonly ReaderStep[]; toolOf: (stepId: string) => string | null; onSelect: (stepId: string) => void; /** Prompt 22: the fact as the phone's section head, then a Panel module with "Uses" over the rows. */ phone?: boolean }) {
-  const entries = entriesWithRows(steps);
-  if (entries.length === 0) return null;
-  if (phone) {
-    return (
-      <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <h2 id="build-before-you-send-heading" style={{ ...text(20, 600, t.text), lineHeight: "24px", letterSpacing: "-0.01em", margin: 0, padding: `20px ${PHONE_MARGIN}px 8px` }}>
-          {BEFORE_YOU_SEND}
-        </h2>
-        <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: 16, borderRadius: PANEL_RADIUS, background: t.surface, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-          <span style={{ ...text(13, 400, t.label), lineHeight: "16px" }}>{READER_USES_COPY.uses}</span>
-          {entries.map((entry) => (
-            <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ ...text(13, 500, t.text2), paddingTop: 8 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
-              <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
-  return (
-    <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <h2 id="build-before-you-send-heading" style={{ ...text(15, 600, t.text), fontSize: 20, lineHeight: "24px", margin: 0 }}>
-        {BEFORE_YOU_SEND}
-      </h2>
-      {entries.map((entry) => (
-        <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ ...text(13, 500, t.label), paddingTop: 4 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
-          <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
-        </div>
+export function BeforeYouSendPanel({ steps, phone = false }: { steps: readonly ReaderStep[]; /** Prompt 22: the phone's section head over a Panel module. */ phone?: boolean }) {
+  const [all, setAll] = useState(false);
+  const rows = useMemo(() => bringRowsOf(steps), [steps]);
+  if (rows.length === 0) return null;
+  const shown = all ? rows : rows.slice(0, BRING_ROWS);
+  const more = rows.length - shown.length;
+  const list = (
+    <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+      {shown.map((row, index) => (
+        <BringLine key={row.key} row={row} phone={phone} last={index === shown.length - 1} />
       ))}
+      {more > 0 ? (
+        <button type="button" onClick={() => setAll(true)} style={{ ...text(13, 500, t.text), background: "none", border: 0, cursor: "pointer", alignSelf: "flex-start", minHeight: phone ? 44 : 32, padding: 0, textDecoration: "underline", textUnderlineOffset: 3, textDecorationColor: t.line }}>
+          {BRING_COPY.more(more)}
+        </button>
+      ) : null}
+    </div>
+  );
+  const head = (style: CSSProperties) => (
+    <h2 id="build-before-you-send-heading" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...style }}>
+      {BEFORE_YOU_SEND}
+    </h2>
+  );
+  return (
+    <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", gap: phone ? 0 : 8, minWidth: 0 }}>
+      {head(phone ? { letterSpacing: "-0.01em", padding: `20px ${PHONE_MARGIN}px 8px` } : { paddingBottom: space[2], borderBottom: `1px solid ${t.hairlineModule}` })}
+      {phone ? <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: "8px 16px", borderRadius: PANEL_RADIUS, background: t.surface, minWidth: 0 }}>{list}</div> : list}
     </section>
   );
 }

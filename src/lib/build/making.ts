@@ -867,3 +867,6 @@ function errorCode(error: unknown): string {
   }
   return "unknown";
 }
+
+/** TR-04: the branch or folder each session worked in (`ownCopy`), by its key. A session that said none is left out. */
+export const branchesOf = (making: unknown): Map<string, string> => new Map(Object.entries(sessionsMetaOf(making as Making | null)).flatMap(([key, meta]) => (meta.ownCopy ? [[key, meta.ownCopy] as const] : [])));

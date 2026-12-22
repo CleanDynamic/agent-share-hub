@@ -56,8 +56,6 @@ describe("LC-02 words", () => {
     expect(insideLabelOf({ kind: "check" }, 3)).toBe("Test cases");
     expect(insideLabelOf({ kind: "prompt" }, 3, 2)).toBe("1 attached · 2 subagents");
     expect(insideLabelOf({ kind: "prompt" }, 1, 1)).toBe("1 subagent");
-    expect(STEP_GROUP_COPY.outputsHeading(1)).toBe("Output");
-    expect(STEP_GROUP_COPY.outputsHeading(2)).toBe("2 outputs");
   });
 
   it("a strip or map tile counts the attached items; the outputs only where they are not drawn beside it", () => {
@@ -71,10 +69,10 @@ describe("LC-02 words", () => {
 describe("LC-02 the List (R1, R2, R5)", () => {
   const outputs = { p1: [outputOf("o1", "1.4", "routing-plan.md")] };
 
-  it("heads the attached items by their count and the output by 'Output'", () => {
+  it("heads the attached items by their count; what the step made has no heading (TR-04)", () => {
     list(buildSteps(tree()), { outputs });
     expect(screen.getByTestId("group-label-sent").textContent).toBe("2 attached");
-    expect(screen.getByTestId("group-label-output").textContent).toBe("Output");
+    expect(screen.queryByTestId("group-label-output")).toBeNull();
   });
 
   it("says no 'Part of Step' on an item inside its own step, and no 'Output' on the output item", () => {

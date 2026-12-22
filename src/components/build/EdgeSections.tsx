@@ -179,8 +179,10 @@ export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, labe
       {/* LC-05: what an earlier step made is a chip. A tile sent with the prompt is attached, not passed on (LC-02), so its row stays
           and says what it is ("1.2 · Dataset · sent with the prompt"). */}
       {chips && rows.some((row) => !row.sent) ? <InputChips stepId={stepId} rows={rows.filter((row) => !row.sent)} onOpen={onOpen} /> : null}
+      {/* TR-04: a chip is the version this step used; where the file changed later, the window says so. */}
+      {chips ? rows.filter((row) => !row.sent && row.later).map((row) => <span key={`later-${row.key}`} data-testid="edge-later" style={text(textStep.meta, 400, t.label)}>{`${EDGES_COPY.reference(row.piece ?? row.name, row.number ?? null)} · ${EDGES_COPY.later((row.later as { number: string }).number)}`}</span>) : null}
       {(chips ? rows.filter((row) => row.sent) : rows).map((row) => (
-        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : row.version].filter(Boolean).join(" · ")} />
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : row.version, row.later ? EDGES_COPY.later(row.later.number) : null].filter(Boolean).join(" · ")} />
       ))}
     </section>
   );

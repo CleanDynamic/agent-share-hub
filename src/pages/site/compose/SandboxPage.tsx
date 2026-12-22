@@ -61,7 +61,7 @@ import { goalRefusal, patchMaking, type Making, type SessionGoal } from "@/lib/b
 import { countCases, isTestFileName, TEST_FILE_MAX_BYTES } from "@/lib/build/testCases";
 import { extrasOf, extrasRefusal, readResultFile, togetherChanges, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
 import { claudePromptOf, runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
-import { excludedModelsOf, isLegacySession, isTypedSession, sessionMetaChanged, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
+import { branchesOf, excludedModelsOf, isLegacySession, isTypedSession, sessionMetaChanged, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
 import { defaultWorkstream, labelsOf, orderByWorkstream, orderWithNewSession, workstreamKeyOf, workstreamLabel, workstreamMark, workstreamsOf } from "@/lib/build/workstreams";
 import { deleteMedia, fileKindFor, getMediaById, MEDIA_MAX_BYTES, mediaKindFor, signedMediaUrl, uploadMedia } from "@/lib/build/media";
 import { addSessionCopy, addSessionToBuild, fillMissingTiles, hasSession, type SessionCopy } from "@/lib/build/addSession";
@@ -675,8 +675,10 @@ function SandboxPageBody() {
     setAddPromptFlash((count) => count + 1);
     return true;
   }, [lens, onLens]);
+  const branches = useMemo(() => branchesOf(made), [made]);
   const listFacts = useMemo(() => {
-    const names: Record<string, string> = {};
+    // TR-04: a session's branch is an input too, named by the session's key.
+    const names: Record<string, string> = Object.fromEntries(branches);
     const intoResult = new Set<string>();
     const results: ListResult[] = [];
     const numberOf = new Map(steps.map((step) => [step.id, step.number]));
@@ -698,7 +700,7 @@ function SandboxPageBody() {
       }
     }
     return { names, intoResult, results };
-  }, [tree, steps]);
+  }, [tree, steps, branches]);
   const mapPieces = useMemo(() => pieces(tree, []), [tree]);
   const madeFiles = useMemo(() => madeFilesOf(tree), [tree]);
   const madeNames = useMemo(() => madeFileNamesOf(tree), [tree]);
@@ -1406,8 +1408,9 @@ function SandboxPageBody() {
         promptsState: sessions.promptsState,
         intoResult: listFacts.intoResult,
         media: mediaFacts,
+        branches,
       }),
-    [selectedId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+    [selectedId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts, branches],
   );
 
   /* CA-18: the tile whose own window is open (to change it), seen as Details sees it. */
@@ -1469,8 +1472,9 @@ function SandboxPageBody() {
         promptsState: sessions.promptsState,
         intoResult: listFacts.intoResult,
         media: mediaFacts,
+        branches,
       }),
-    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts, branches],
   );
   const editView = useMemo(() => (editId ? viewOf(editId) : null), [editId, viewOf]);
   /* Synth 09: the tile's own window starts from its box titles and writes them back when it is saved. */
@@ -1484,10 +1488,10 @@ function SandboxPageBody() {
   /** CA-18: a prompt as Details reads it, for the prompt window's Model, Uses and Makes. */
   const promptDetails = useCallback(
     (id: string) => {
-      const found = resolveView({ selectedId: id, steps, groups, tree, sources: sourceSessionRows, sourceFiles: sourceFileRows, promptsState: sessions.promptsState, intoResult: listFacts.intoResult, media: mediaFacts });
+      const found = resolveView({ selectedId: id, steps, groups, tree, sources: sourceSessionRows, sourceFiles: sourceFileRows, promptsState: sessions.promptsState, intoResult: listFacts.intoResult, media: mediaFacts, branches });
       return found?.kind === "prompt" ? found : null;
     },
-    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts, branches],
   );
   /** Select a tile and open its window: a prompt's own window, any other tile's, a session's. A tile with none (a file) is only selected. */
   const openTile = useCallback(

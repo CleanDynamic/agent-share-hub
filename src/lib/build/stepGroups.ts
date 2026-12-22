@@ -113,8 +113,6 @@ export const STEP_GROUP_COPY = {
   /** A check's files are the cases it was run on, not tiles sent with an instruction: they keep their numbers (Decision 15). */
   testCases: "Test cases",
   output: "Output",
-  /** LC-02: the heading over a step's outputs: "Output" for one, "2 outputs" for more. */
-  outputsHeading: (n: number) => (n === 1 ? "Output" : `${n} outputs`),
   /** A file sent with a prompt (an attachment), as its tile names it. */
   file: "File",
   sentWithStep: (number: string) => `Send with ${stepLabel(number)}`,

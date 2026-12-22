@@ -23,8 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const tabsOf = (root: ParentNode, id: string, edge: "top" | "bottom") =>
-  [...root.querySelectorAll(`[data-edge-step="${id}"] [data-edge-tabs="${edge}"] [data-edge-tab]`)].map((tab) => ({ key: tab.getAttribute("data-edge-tab"), name: tab.querySelector("span")?.textContent, colour: (tab as HTMLElement).style.color }));
+const inputKeysOf = (root: ParentNode, id: string) => [...root.querySelectorAll(`[data-edge-step="${id}"] [data-edge-tab]`)].map((one) => one.getAttribute("data-edge-tab"));
 
 const rowsOf = (section: string) =>
   [...screen.getByTestId(section).querySelectorAll('[data-testid="edge-row"]')].map((row) => {
@@ -47,24 +46,22 @@ function openWindow(step: Step, steps: readonly Step[], names: Record<string, st
 }
 
 describe("a window carries its tile's tabs", () => {
-  it("bakery: for every step the window's Inputs are the tile's top tabs and its Outputs are the bottom tabs, in order and colour", () => {
+  it("bakery: for every step the window's Inputs are the inputs under the tile's title, in order (TR-04: by name and number, with no colour)", () => {
     const props = sandboxListProps("bakery");
     render(
       <MemoryRouter>
         <BuildList {...props} onSelect={vi.fn()} />
       </MemoryRouter>,
     );
-    const tiles = new Map(everyStep(props.steps).map((step) => [step.id, { top: tabsOf(document, step.id, "top"), bottom: tabsOf(document, step.id, "bottom") }]));
+    const tiles = new Map(everyStep(props.steps).map((step) => [step.id, inputKeysOf(document, step.id)]));
     cleanup();
     let checked = 0;
     for (const step of everyStep(props.steps)) {
-      const tile = tiles.get(step.id) as { top: ReturnType<typeof tabsOf>; bottom: ReturnType<typeof tabsOf> };
+      const tile = tiles.get(step.id) as (string | null)[];
       openWindow(step, props.steps, props.names);
       const inputs = screen.queryByTestId("edge-inputs") ? rowsOf("edge-inputs") : [];
-      expect(inputs.map(({ key, name, colour }) => ({ key, name, colour })), `${step.number} Inputs`).toEqual(tile.top);
-      const outputs = (screen.queryByTestId("edge-outputs") ? rowsOf("edge-outputs") : []).filter((row) => !row.text.includes("Made here"));
-      expect(outputs.map(({ key, name, colour }) => ({ key, name, colour })), `${step.number} Outputs`).toEqual(tile.bottom);
-      if (tile.top.length > 0 || tile.bottom.length > 0) checked += 1;
+      expect(inputs.map(({ key }) => key), `${step.number} Inputs`).toEqual(tile);
+      if (tile.length > 0) checked += 1;
       cleanup();
     }
     expect(checked).toBeGreaterThan(0);

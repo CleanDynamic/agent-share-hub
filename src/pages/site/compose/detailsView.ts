@@ -82,6 +82,8 @@ export interface ViewContext {
   intoResult: ReadonlySet<string>;
   /** What is known of a stored file, by media id. */
   media: (mediaId: string) => MediaFacts | undefined;
+  /** TR-04: each session's branch or folder, by its key: an input a step may take in. */
+  branches?: ReadonlyMap<string, string>;
 }
 
 /** Every step, and (CA-04 P2) every tile sent with one, parents first. */
@@ -163,8 +165,8 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     ...(step.changes ? { changes: step.changes } : null),
     // CA-05 P8: asked of a prompt whose model runs on the maker's computer or has open weights.
     ...(!instructions && asksHowRun(tool, step.model) ? { modelRun: { run: step.modelRun ?? null, ...(hosts.length > 0 ? { hosts } : null) } } : null),
-    uses: instructions ? [] : inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: instructions ? [] : inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: instructions ? [] : inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: instructions ? [] : inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: instructions ? [] : goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: instructions ? [] : makesRows(step.id, ctx.tree),
   };
@@ -190,8 +192,8 @@ function manualView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     text: step.text,
     picture: step.mediaId ? { id: step.mediaId, name: facts?.name ?? "Picture" } : null,
     ...(step.gate ? { gate: step.gate, steps: ctx.steps } : null),
-    uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
     ...(step.kind === "manual" && manualCodeOf(ctx.tree, step.id).length > 0 ? { code: manualCodeOf(ctx.tree, step.id) } : null),
@@ -212,8 +214,8 @@ function codeView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>):
     lines: lineCount(step.text),
     tool: step.tool,
     model: step.model ? modelLabel(step.model) : null,
-    uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
     ...(codeInsideOf(ctx.tree, step.id) ? { inside: codeInsideOf(ctx.tree, step.id) as NonNullable<ReturnType<typeof codeInsideOf>>, earlierChoices: earlierChoicesOf(ctx.tree, step.id) } : null),
@@ -261,8 +263,8 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     evalChoices: evalChoicesOf(ctx.steps, step.uses.find((use) => use.kind === "output")?.node_id),
     // SW-08 P3: what it can say it tested, with the build's numbers; never itself.
     testsChoices: testsChoicesOf(ctx.tree, ctx.groups, ctx.steps).filter((choice) => choice.value !== step.id),
-    uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
   };
 }
@@ -303,8 +305,8 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(step.kind === "agent" && step.memoryTidy ? { memoryTidy: step.memoryTidy } : null),
     ...(step.kind === "agent" && step.changesEachRound ? { changesEachRound: step.changesEachRound } : null),
     runs: step.runs,
-    uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     inside: insideCounts(step),
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
@@ -511,8 +513,8 @@ function sourceView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     title: step.title,
     defaultTitle: step.defaultTitle,
     payload: payloadOf(node),
-    uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    uses: inputRows(step, ctx.steps, ctx.groups, all.byId, ctx.branches),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree), ctx.branches),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
   };
   if (step.kind === "system_prompt") {
