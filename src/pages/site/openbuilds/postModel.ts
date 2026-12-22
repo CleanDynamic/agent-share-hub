@@ -10,7 +10,7 @@ import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
 import { cardAttachment, headingOf, splitPost, withLinks, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { piecePlacesOfRows } from "@/lib/build/stepGroups";
+import { piecePlacesOfRows, placeNameOf } from "@/lib/build/stepGroups";
 import { placedNode } from "@/lib/openbuilds/nodeRows";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { isChecking } from "@/lib/openbuilds/pending";
@@ -103,7 +103,7 @@ export function tileLabelsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" |
   const out = new Map<string, string>();
   for (const node of nodes) {
     const inner = places.get(node.id);
-    if (inner?.parent) out.set(node.id, `Step ${inner.number} · ${kindWord(nodeLike(node))}`);
+    if (inner?.parent) out.set(node.id, placeNameOf(inner.number, kindWord(nodeLike(node))));
   }
   return out;
 }

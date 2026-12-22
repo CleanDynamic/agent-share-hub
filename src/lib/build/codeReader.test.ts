@@ -18,7 +18,7 @@ import { refKindOf } from "./postRefs";
 import { buildWords } from "./buildWords";
 
 const find = (steps: readonly Step[], id: string): Step | undefined => all(steps).find((step) => step.id === id);
-const all = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...all(step.children), ...all(step.sentWith ?? [])]);
+const all = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...all(step.children), ...all(step.sentWith ?? []), ...all(step.made ?? [])]);
 
 describe("the mono line (Part 2)", () => {
   const tree = wdCodeTree();

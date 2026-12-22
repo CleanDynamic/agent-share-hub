@@ -42,7 +42,7 @@ const comment = (snapshot = suggestion()): BuildComment =>
 describe("SW-03a P2: the versions, tile by tile", () => {
   it("lines up each change as it was, as suggested and as it is now", () => {
     const tiles = tileVersionsOf(comment(), LIVE);
-    expect(LIVE.children?.map((tile) => [tile.id, tile.number])).toEqual([["d1", "2.2"], ["s1", "2.3"]]);
+    expect(LIVE.children?.map((tile) => [tile.id, tile.number])).toEqual([["d1", "2.1"], ["s1", "2.2"]]);
     expect(tiles.map((tile) => [tile.key, tile.change.kind, tile.was?.title ?? null, tile.suggested?.title ?? null, tile.now?.title ?? null])).toEqual([
       ["instruction", "edited", null, null, null],
       ["s1", "removed", "screenshot.png", null, "screenshot.png"],

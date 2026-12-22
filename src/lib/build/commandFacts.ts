@@ -4,8 +4,6 @@
 
 import { toolName } from "@/lib/tools/registry";
 
-import type { Step } from "./graph";
-
 export interface CommandFacts {
   /** The harness it was sent from, by its name ("Claude Code"), when the record says. */
   harness: string | null;
@@ -19,6 +17,8 @@ export interface CommandFacts {
   outputLines: number | null;
   /** "project root"; null when it was not recorded. */
   where: string | null;
+  /** The fields above as they are stored, so a comment's or a post's copy of the command says the same. */
+  kept: Record<string, unknown>;
 }
 
 export const COMMAND_COPY = {
@@ -53,11 +53,10 @@ export function commandFactsOf(payload: unknown): CommandFacts {
     output: text,
     outputLines: count(output.lines) ?? (text ? text.replace(/(\r?\n)+$/, "").split(/\r?\n/).length : null),
     where: said(p.where),
+    kept: Object.fromEntries(["harness", "end", "duration_ms", "output", "where"].flatMap((key) => (p[key] === undefined ? [] : [[key, p[key]]]))),
   };
 }
 
 /** "Exit code 1", "1.8 s", "31 lines". */
 export const commandFooterOf = (facts: CommandFacts): string[] => [facts.end, facts.time, facts.outputLines === null ? null : COMMAND_COPY.lines(facts.outputLines)].filter((part): part is string => Boolean(part));
 
-/** The words Find searches in a piece besides its title: a command's output, a text's words, code's source, a prompt's text. */
-export const searchedWordsOf = (step: Pick<Step, "text" | "command">): string => [step.text, step.command?.output].filter(Boolean).join("\n");

@@ -24,6 +24,8 @@ export function detailValues(step: Step): string[] {
 function tileTarget(step: Step, session: string | null, part: string | null): FindTarget {
   const fields: { field: FindField; text: string }[] = [{ field: "title", text: stepTitle(step) }];
   if (step.text) fields.push({ field: "prompt", text: step.text });
+  // TR-03: what a command printed is searched too, folded or not.
+  if (step.command?.output) fields.push({ field: "output", text: step.command.output });
   if (step.filename) fields.push({ field: "file", text: step.filename });
   for (const text of detailValues(step)) fields.push({ field: "details", text });
   return { id: step.id, kind: "tile", session, part, fields };

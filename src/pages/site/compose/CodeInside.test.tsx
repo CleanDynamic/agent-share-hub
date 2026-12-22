@@ -51,7 +51,7 @@ describe("the headers (Decision 18)", () => {
   });
   it("code written by hand: 6.1 · Code", () => {
     open(C.deploy);
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Step 6.1 · Code");
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("6.1 · Code · Step 6");
   });
   it("never asks for the harness, model or prompt (Decision 21)", () => {
     for (const id of [C.router, C.searchV2, C.deploy]) {

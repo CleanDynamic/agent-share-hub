@@ -74,7 +74,7 @@ describe("WD-01: the header", () => {
   it("says the number and kind on line 1 and the session on line 3", () => {
     wrap(<WdWindow state="dataset-builder" />);
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByTestId("modal-eyebrow").textContent).toBe("Step 1.2 · Dataset · Part of Step 1");
+    expect(within(dialog).getByTestId("modal-eyebrow").textContent).toBe("1.1 · Dataset · Step 1");
     expect(within(dialog).getByTestId("modal-place").textContent).toMatch(/^Session 1 · Claude Code · .* · 1 of \d+$/);
   });
 });

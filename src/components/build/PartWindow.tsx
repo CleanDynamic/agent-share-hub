@@ -637,6 +637,8 @@ const parentNumber = (number: string): string => number.slice(0, number.lastInde
 /** SW-02 P4: in a tile's window, the row "Part of Step 2", which opens the instruction's window. */
 export function PartOfSection({ step, steps, onGo }: { step: Step; steps: readonly Step[]; onGo?: (to: string) => void }) {
   if (!step.inside || !step.number.includes(".")) return null;
+  // TR-03: code a step made says its step under Made by.
+  if (step.isOutput && step.kind === "code") return null;
   const parent = allParts(steps).find((candidate) => candidate.id === step.inside?.id);
   if (!parent) return null;
   return (

@@ -16,6 +16,7 @@ import { teammateSessions } from "@/lib/build/teammates";
 import { asksHowRun } from "@/lib/build/modelRun";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { placeNameOf } from "@/lib/build/stepGroups";
 import { routeOf } from "@/lib/build/route";
 import { windowNeighboursOf, windowOrder, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
@@ -324,7 +325,7 @@ function CodeInsideEdit({ view, handlers, onClose }: TileEditDialogProps & { vie
       onOpen={onNavigate}
       edit={{
         ...head,
-        eyebrow: [inside.number ? stepLabel(inside.number) : null, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
+        eyebrow: inside.number ? placeNameOf(inside.number, CODE_INSIDE_COPY.kind) : CODE_INSIDE_COPY.kind,
         // Made code sits beside its step, not in the List's order: no neighbours.
         nav: inside.role === "made" ? null : head.nav,
         onSave: (input) => {

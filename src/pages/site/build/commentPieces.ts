@@ -3,9 +3,9 @@
    Built from what the page already holds: the reader's steps, the session groups and `builds.making` (the parts). Pure. */
 
 import type { PieceDirectory, PieceView } from "@/components/social/pieces";
-import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
+import { groupKey, KIND_NAME, shownGroups, type SessionGroup } from "@/lib/build/graph";
 import { groupSnapshotOf, type GroupOutputRef } from "@/lib/build/groupSnapshot";
-import { attachmentNumberOf, outputsOfSteps, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { attachmentNumberOf, outputsOfSteps, placeNameOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { ReaderBuilt, ReaderStep } from "@/lib/build/readerSteps";
 import { PLACEMENT_COPY, type SetupEntry } from "@/lib/build/placement";
 import { NODES_MAX_BYTES, snapshotBytes } from "@/lib/library/savedItems";
@@ -33,6 +33,32 @@ const copyNodeOf = (entry: ReaderStep): Record<string, unknown> => ({
   payload: { text: entry.step.text, ...(entry.step.model ? { model: entry.step.model } : null), ...(entry.step.tool ? { tool: entry.step.tool } : null) },
   children: entry.children.map(copyNodeOf),
 });
+
+/** TR-03: a step in a session's or a part's copy, then what it made, each saying which step made it, so the copy draws them inside it. */
+const copyNodesOf = (entry: ReaderStep): Record<string, unknown>[] => {
+  const own = copyNodeOf(entry);
+  return [own, ...entry.made.map((piece) => ({ ...copyNodeOf(piece), payload: { ...pieceFacts(piece), made_by: entry.step.id } }))];
+};
+
+/** The most a command's output may weigh in a copy; past it the copy keeps its length and not its words. */
+const OUTPUT_COPY_MAX = 60_000;
+
+/** What a piece is drawn from in a copy: its words, the model and tool, code's source, and how a command ended. */
+function pieceFacts(entry: ReaderStep): Record<string, unknown> {
+  const { step } = entry;
+  const kept = step.command?.kept ?? {};
+  const output = kept.output as { text?: unknown } | undefined;
+  const long = typeof output?.text === "string" && output.text.length > OUTPUT_COPY_MAX;
+  return {
+    text: step.text,
+    ...(step.model ? { model: step.model } : null),
+    ...(step.tool ? { tool: step.tool } : null),
+    ...(step.kind === "code" && step.isOutput ? { source: step.text, ...(step.language ? { language: step.language } : null), ...(step.filename ? { filename: step.filename } : null) } : null),
+    ...(step.kind === "file" && step.isOutput ? { title: step.filename ?? entry.title } : null),
+    ...kept,
+    ...(long ? { output: { ...output, text: null } } : null),
+  };
+}
 
 /** The nodes of a piece, or nothing when they would not fit a comment's copy (`SNAPSHOT_MAX_BYTES`): the copy then lists its steps, as before. */
 const fitted = <T,>(value: T): T | null => (snapshotBytes(value) <= NODES_MAX_BYTES ? value : null);
@@ -77,7 +103,7 @@ export function buildPieceDirectory({ steps, groups, making, build, built = [], 
   };
   for (const entry of walk(steps)) {
     const { step } = entry;
-    const head = { type: step.kind, title: entry.title, note: null, payload: { text: step.text, model: step.model, tool: step.tool }, source };
+    const head = { type: step.kind, title: entry.title, note: null, payload: { ...(step.isOutput ? pieceFacts(entry) : null), text: step.text, model: step.model, tool: step.tool }, source, ...(step.isOutput ? { made: true, number: step.number } : null) };
     /* SW-03 P2: a top-level step's snapshot is its group: the tiles sent with it, its attachments, and its outputs named. */
     const attachments = step.attachments ?? [];
     const made: GroupOutputRef[] = outputs[step.id] ?? [];
@@ -95,14 +121,14 @@ export function buildPieceDirectory({ steps, groups, making, build, built = [], 
         )
       : head;
     const reach = grouped ? reachOf(entry) : null;
-    add({ key: { kind: "step", id: step.id }, size: "step", name: `Step ${step.number}`, badge: step.number, title: entry.title, snapshot, ref: { id: step.id, name: `Step ${step.number}` }, ...(reach ? { reach } : null) });
+    add({ key: { kind: "step", id: step.id }, size: "step", name: `Step ${step.number}`, place: top.has(step.id) ? undefined : placeNameOf(step.number, KIND_NAME[step.kind]), badge: step.number, title: entry.title, snapshot, ref: { id: step.id, name: `Step ${step.number}` }, ...(reach ? { reach } : null) });
     titles.set(step.number, entry.title);
     /* An attachment is a tile of the group too: named "Step 1.4", so an output in a comment can come from one. What the step made is walked above as a piece of its own (TR-02). */
     if (!top.has(step.id)) continue;
     const tiles = [...attachments.map((attachment, i) => ({ id: attachment.id, number: attachmentNumberOf(step, i), name: attachment.name }))];
     for (const tile of tiles) {
       const name = `Step ${tile.number}`;
-      add({ key: { kind: "step", id: tile.id }, size: "step", name, badge: tile.number, title: tile.name, snapshot: { type: "document", title: tile.name, note: STEP_GROUP_COPY.partOf(step.number), payload: {}, source }, ref: { id: tile.id, name } });
+      add({ key: { kind: "step", id: tile.id }, size: "step", name, place: placeNameOf(tile.number, KIND_NAME.file), badge: tile.number, title: tile.name, snapshot: { type: "document", title: tile.name, note: STEP_GROUP_COPY.partOf(step.number), payload: {}, source }, ref: { id: tile.id, name } });
     }
   }
 
@@ -127,7 +153,7 @@ export function buildPieceDirectory({ steps, groups, making, build, built = [], 
     const name = `Session ${group.number}`;
     const first = [...walk(steps)].find((entry) => group.stepNumbers.includes(entry.step.number))?.step.id ?? null;
     const own = steps.filter((entry) => group.stepNumbers.includes(entry.step.number));
-    const nodes = fitted(own.map(copyNodeOf));
+    const nodes = fitted(own.flatMap(copyNodesOf));
     views.set(keyOf({ kind: "session", key }), {
       key: { kind: "session", key },
       size: "session",
@@ -155,7 +181,7 @@ export function buildPieceDirectory({ steps, groups, making, build, built = [], 
       part.sessions.flatMap((session) => {
         const group = shownGroups(groups).find((candidate) => groupKey(candidate) === session);
         if (!group) return [];
-        return [{ key: session, title: group.title || null, model: group.model, source: { tool: group.tool, date: group.startedAt }, nodes: steps.filter((entry) => group.stepNumbers.includes(entry.step.number)).map(copyNodeOf) }];
+        return [{ key: session, title: group.title || null, model: group.model, source: { tool: group.tool, date: group.startedAt }, nodes: steps.filter((entry) => group.stepNumbers.includes(entry.step.number)).flatMap(copyNodesOf) }];
       }),
     );
     views.set(keyOf({ kind: "part", key }), {

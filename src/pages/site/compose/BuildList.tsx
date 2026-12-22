@@ -83,7 +83,7 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
-import { attachmentNumberOf, countsOfSteps, groupCountIds, insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { attachmentNumberOf, countsOfSteps, groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -913,6 +913,7 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
+  if (step.inside && step.number.includes(".")) return placeNameOf(step.number, refKindOf(step));
   if (step.inside) return [step.number ? stepLabel(step.number) : null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
@@ -966,7 +967,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${[step.number ? stepLabel(step.number) : null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
+      aria-label={`${step.number.includes(".") ? placeNameOf(step.number, kind) : [step.number ? stepLabel(step.number) : null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
       data-testid="sent-with-tile"
       data-kind={step.kind}
       data-skel-kind="nested"
@@ -1143,7 +1144,7 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   return (
     <div
       role="group"
-      aria-label={`${[number ? stepLabel(number) : null, STEP_GROUP_COPY.file, part].filter(Boolean).join(" · ")}: ${attachment.name}`}
+      aria-label={`${number ? placeNameOf(number, STEP_GROUP_COPY.file) : STEP_GROUP_COPY.file}: ${attachment.name}`}
       data-testid="attachment-tile"
       data-skel-kind="nested"
       data-skel-id={attachment.id}
@@ -1197,10 +1198,10 @@ function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, head
 const NO_NEST = () => undefined;
 
 /** TR-02: a made piece's menu in the composer: its window, its step, and Remove. A reader has the piece menu (CS-05), as every piece does. */
-function OutputMenu({ piece, of, props }: { piece: Step; of: Step; props: BuildListProps }) {
+function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
   const { phone } = props;
-  const openStep = () => props.onSelect(of.id);
-  if (props.reader) return <ReaderMenu step={piece} noun={kindNameOf(piece)} phone={phone} inStep={{ number: of.number, onOpen: openStep }} />;
+  const openStep = () => of && props.onSelect(of.id);
+  if (props.reader) return <ReaderMenu step={piece} noun={kindNameOf(piece)} phone={phone} inStep={of ? { number: of.number, onOpen: openStep } : undefined} />;
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
@@ -1209,7 +1210,7 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step; props: BuildL
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
           {props.onEditTile ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
-          <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow>
+          {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
           <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removeStep(piece.number)} phone={phone} onSelect={() => props.onRemove(piece.id)} />
         </MenuContent>
       </Menu.Portal>
@@ -1246,7 +1247,7 @@ function OutputBody({ piece, body, props }: { piece: Step; body: readonly string
  * TR-02 (tile rule, "The card, for every kind"): what a step made, as a full tile inside it: its number, its kind and two facts, its
  * name, a short sample, its facts, one Open link and its menu. Drawn here and nowhere else, so a piece is never also a card of its own.
  */
-function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
+function OutputTile({ output, of, props }: { output: GroupOutput; /** The step it is drawn in; null where it is drawn on its own (a quote, a post, Library). */ of: Step | null; props: BuildListProps }) {
   const { piece } = output;
   const { phone } = props;
   const picked = usePicked(output.id);
@@ -1258,13 +1259,13 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   const layout = cardLayoutOf(piece, { numberOf: (id) => numberIn(props.steps, id), all: full });
   /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
-  const used = outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
+  const used = of && outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
   const ink = used ? fileInk(used.order, theme) : null;
   return (
     <div
       ref={cardRef}
       role="group"
-      aria-label={`${output.number} · ${kindNameOf(piece)} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      aria-label={`${placeNameOf(output.number, kindNameOf(piece))}: ${output.name}`}
       data-testid="output-tile"
       data-kind={piece.kind}
       data-output-ink={ink ?? undefined}
@@ -1758,7 +1759,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
   const ids = groupCountIds(step, props.outputs);
-  const count = usePieceCount("node", ids);
+  /* TR-03: on the List each piece the step made says its own count where it sits, so the step does not say it again; the Map draws no pieces and counts them all. */
+  const count = usePieceCount("node", onMap ? ids : groupCountIds(step));
   /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted.
      CN-03 H8, H15, H26: merged with where the step travelled, "2 new comments · 2 posts · 3 rebuilds", each a link; on the map only new comments and posts. */
   const parts = useCountRowParts({ count, used: step.credit?.kind === "suggested", ids, onMap });
@@ -3043,6 +3045,8 @@ function withFindOpen(props: BuildListProps): BuildListProps {
  * for the menu's Move up and Move down.
  */
 export function ListTile({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  // TR-03: what a step made, drawn on its own (a quote, a post, Library), is the same tile it is inside its step.
+  if (step.isOutput) return <TileFullScope id={step.id}><OutputTile output={{ id: step.id, number: step.number, name: stepTitle(step), piece: step }} of={null} props={props} /></TileFullScope>;
   const Card =
     step.kind === "prompt"
       ? StepCard

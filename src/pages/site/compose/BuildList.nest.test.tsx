@@ -72,9 +72,9 @@ describe("the List (CA-04 P2)", () => {
     expect(tiles.map((tile) => tile.getAttribute("data-kind"))).toEqual(["code", "file"]);
     // LC-02 R1: inside its own step a tile says no "Part of Step 2"; its number says where it sits.
     expect(within(tiles[0]).queryByText("Part of Step 2")).toBeNull();
-    expect(within(tiles[0]).getAllByText("2.2")).toHaveLength(1);
-    expect(within(tiles[1]).queryByText("Part of Step 2.2")).toBeNull();
-    expect(within(tiles[1]).getByText("2.2.2")).toBeTruthy();
+    expect(within(tiles[0]).getAllByText("2.1")).toHaveLength(1);
+    expect(within(tiles[1]).queryByText("Part of Step 2.1")).toBeNull();
+    expect(within(tiles[1]).getByText("2.1.1")).toBeTruthy();
   });
 
   it("CA-12 P6: 'Send with the step tile above' is a button with a join glyph; on a computer it shows while its tile is hovered or focused, on a phone always", () => {
@@ -117,18 +117,18 @@ describe("the List (CA-04 P2)", () => {
   });
 
   it("SW-02 P2, LC-02: draws what a step made after what was attached to it, each headed once", () => {
-    list(buildSteps(tree()), { outputs: { p2: [outputOf("o1", "2.3", "form.png")], p1: [outputOf("o2", "1.2", "plan.md")] } });
+    list(buildSteps(tree()), { outputs: { p2: [outputOf("o1", "2.2", "form.png")], p1: [outputOf("o2", "1.1", "plan.md")] } });
     const second = screen.getByRole("group", { name: /^Step 2:/ });
     // The code tile sent with it holds a file of its own, headed by its own count; the step's comes first.
     expect(within(second).getAllByTestId("group-label-sent").map((label) => label.textContent)).toEqual(["1 attached", "1 attached"]);
     expect(within(second).getByTestId("group-label-output").textContent).toBe("Output");
     const output = within(second).getByTestId("output-tile");
-    expect(output.getAttribute("aria-label")).toBe("Step 2.3 · Output · Part of Step 2: form.png");
+    expect(output.getAttribute("aria-label")).toBe("2.2 · File · Step 2: form.png");
     // Step 1 had nothing attached: no count, but its output is headed, as the item says no "Output" itself.
     const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("group-label-sent")).toBeNull();
     expect(within(first).getByTestId("group-label-output").textContent).toBe("Output");
-    expect(within(first).getByTestId("output-tile").textContent).toContain("1.2");
+    expect(within(first).getByTestId("output-tile").textContent).toContain("1.1");
   });
 
   it("SW-02 P3: a step with tiles sent with it offers Send separately in its menu", async () => {
@@ -155,7 +155,7 @@ describe("the List (CA-04 P2)", () => {
     list(buildSteps([node("p1", "prompt", { text: "go" }, 1), node("k1", "eval_run", { tested: "Routes right", passing: "38 of 40" }, 2, null, [node("f1", "document", { step: true, title: "cases.csv" }, 1, "k1")])]));
     const check = screen.getByRole("group", { name: /^Step 2:/ });
     expect(within(check).getByTestId("group-label-sent").textContent).toBe("Test cases");
-    expect(within(check).getByTestId("sent-with-tile").textContent).toContain("2.2");
+    expect(within(check).getByTestId("sent-with-tile").textContent).toContain("2.1");
   });
 
   it("SW-02 (Decision 1): draws a prompt's attachments as tiles of its step, after its nested tiles, and no strip", async () => {
@@ -164,8 +164,8 @@ describe("the List (CA-04 P2)", () => {
     const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("attachment-strip")).toBeNull();
     const tile = within(first).getByTestId("attachment-tile");
-    expect(tile.getAttribute("aria-label")).toBe("Step 1.4 · File · Part of Step 1: categories.png");
-    expect(tile.textContent).toContain("1.4");
+    expect(tile.getAttribute("aria-label")).toBe("1.3 · File · Step 1: categories.png");
+    expect(tile.textContent).toContain("1.3");
   });
 
   it("offers nothing to move in a one-step build", () => {
@@ -219,7 +219,7 @@ describe("the build page (CA-04 P2)", () => {
     const blocks = within(card).getAllByTestId("sent-with");
     expect(blocks).toHaveLength(2);
     expect(within(blocks[0]).queryByText("Part of Step 2")).toBeNull();
-    expect(within(blocks[0]).getAllByText("2.2").length).toBeGreaterThan(0);
+    expect(within(blocks[0]).getAllByText("2.1").length).toBeGreaterThan(0);
     // CS-02: a file sent with a step is the composer's File tile, named in its title.
     expect(within(blocks[1]).getAllByText(/menu\.pdf/).length).toBeGreaterThan(0);
   });
@@ -244,8 +244,8 @@ describe("Details (CA-04 P2)", () => {
     const t = tree();
     const steps = buildSteps(t);
     const ctx = { steps, groups: [], tree: t, sources: [], sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set<string>(), media: () => undefined };
-    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Part of Step 2", filename: "order-form.tsx" });
-    expect(resolveView({ ...ctx, selectedId: "f1" })).toMatchObject({ kind: "file", id: "f1", name: "menu.pdf", sentWithLine: "Part of Step 2.2" });
+    expect(resolveView({ ...ctx, selectedId: "c1" })).toMatchObject({ kind: "code", id: "c1", sentWithLine: "Step 2", filename: "order-form.tsx" });
+    expect(resolveView({ ...ctx, selectedId: "f1" })).toMatchObject({ kind: "file", id: "f1", name: "menu.pdf", sentWithLine: "Step 2.1" });
   });
 });
 

@@ -338,7 +338,7 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
       if (prev) floor = { at: prev.moment + 1, why: "session", step: prev.step.id };
       for (const id of p.inputs) {
         const maker = placedById.get(madeBy.get(id) ?? "");
-        if (maker && maker.moment + 1 > floor.at) floor = { at: maker.moment + 1, why: "input", step: maker.step.id, name: nameOf(byStep.get(id)) };
+        if (maker && maker.moment + 1 > floor.at) floor = { at: maker.moment + 1, why: "input", step: maker.step.id, name: nameOf(byStep.get(id)) || named.get(id) || "" };
       }
       const st = stageOf.get(p.session) ?? 0;
       let above: PlacedStep<S> | undefined;

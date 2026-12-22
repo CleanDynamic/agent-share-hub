@@ -1,6 +1,6 @@
 // SW-03a P4: the attach picker lists each step, then its tiles indented; a step attaches its group, a tile attaches itself.
 //
-// The claims: `labelAttachable` names a tile inside a step "Step 2.2 · Dataset · tickets.csv" beside its build (LC-08: never "Part of Step 2" beside it), and brings a step's
+// The claims: `labelAttachable` names a tile inside a step "Step 2.1 · Dataset · tickets.csv" beside its build (LC-08: never "Part of Step 2" beside it), and brings a step's
 // tiles with it; the picker's order is each step then its tiles, indented by the output picker's own function; a draft's step is
 // copied with its group within the size limit, a tile alone with "Part of Step 1"; and the post draws a tile as "Step 1.2".
 
@@ -59,8 +59,8 @@ describe("SW-03a P4: the picker's rows", () => {
     expect(ordered.map(attachRowLabel)).toEqual([
       "Step 1 · Prompt · Read the inbox",
       "Step 2 · Prompt · Sort the tickets",
-      "    Step 2.2 · Dataset · tickets.csv",
-      "    Step 2.3 · Code · rules.py",
+      "    Step 2.1 · Dataset · tickets.csv",
+      "    Step 2.2 · Code · rules.py",
     ]);
     expect(attachRowLabel(ordered[2])).toBe(outputChoiceLabel({ name: "Step 2.1 · Dataset · tickets.csv", badge: "2.1", title: null }));
   });
@@ -112,7 +112,7 @@ describe("SW-03a P4: how the post draws them", () => {
     const drawn = attach("d1");
     if (drawn?.kind !== "step") throw new Error("not a step");
     expect(drawn.piece.badge).toBe("2.1");
-    expect(drawn.head).toMatch(/^Step 2\.1 · /);
+    expect(drawn.head).toMatch(/^2\.1 · Dataset · Step 2$/);
     expect(drawn.piece.snapshot.note).toBe("Step 2");
   });
 

@@ -109,7 +109,7 @@ describe("Clear the build", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Clear the build…" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Clear the build?")).toBeTruthy();
-    expect(within(dialog).getByText("Removes 3 sessions, 8 steps and 1 file, with their colours, groups and links. The title, the post's words and the Classification stay.")).toBeTruthy();
+    expect(within(dialog).getByText("Removes 3 sessions, 5 steps and 1 file, with their colours, groups and links. The title, the post's words and the Classification stay.")).toBeTruthy();
     expect(within(dialog).getAllByRole("button").map((button) => button.textContent)).toEqual(["Cancel", "Clear the build"]);
     expect(within(dialog).getByRole("button", { name: "Clear the build" }).getAttribute("data-tone")).toBe("danger");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));

@@ -439,7 +439,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (limited.length > 0) out.add("technique", "guardrails", ids(limited));
 
   /* ── Modality ── */
-  const sentFiles = flattenSteps(steps).filter((step) => step.kind === "file" && step.inside);
+  const sentFiles = flattenSteps(steps).filter((step) => step.kind === "file" && step.inside && !step.isOutput);
   const imageFiles = sentFiles.filter((step) => step.fileFacts?.kind === "picture");
   const audioFiles = sentFiles.filter((step) => AUDIO_EXT.test(step.fileFacts?.name ?? ""));
   const documentFiles = files.filter((tile) => ["pdf", "text"].includes(tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.title), str(tile.payload.mime))));

@@ -128,7 +128,7 @@ describe("Recently removed", () => {
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remove all" }));
     await waitFor(() => expect(sessionKeys()).toEqual([KEY_A, KEY_C]), { timeout: 15_000 });
     const window_ = await openList();
-    expect(within(window_).getAllByTestId("removed-row").map((row) => row.textContent)).toEqual(["S2Session 2 · 2 stepsJust nowRestore", "4Prompt 4Just nowRestore"]);
+    expect(within(window_).getAllByTestId("removed-row").map((row) => row.textContent)).toEqual(["S2Session 2 · 2 stepsJust nowRestore", "4Prompt 4 · 1 pieceJust nowRestore"]);
     // Only the tile: its session comes with it, the session's other tiles stay removed.
     fireEvent.click(within(window_).getByRole("button", { name: "Restore Prompt 4" }));
     await waitFor(() => expect(ids()).toContain(IDS.p3), { timeout: 15_000 });
@@ -146,7 +146,7 @@ describe("Recently removed", () => {
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Clear the build" }));
     await waitFor(() => expect(ids()).toEqual([]), { timeout: 20_000 });
     const window_ = await openList();
-    expect(within(window_).getAllByTestId("removed-row").map((row) => row.textContent)).toEqual(["The whole build · 3 sessions, 8 steps, 1 fileJust nowRestore"]);
+    expect(within(window_).getAllByTestId("removed-row").map((row) => row.textContent)).toEqual(["The whole build · 3 sessions, 5 steps, 1 fileJust nowRestore"]);
     fireEvent.click(within(window_).getByRole("button", { name: "Restore The whole build" }));
     await waitFor(() => expect(ids()).toHaveLength(9), { timeout: 20_000 });
     expect(JSON.stringify(positions().map((row) => [row.id, row.parent_id, row.position, row.payload]).sort())).toBe(before);

@@ -34,7 +34,7 @@ describe("the notice's sentences", () => {
   it("says what was removed in the words the prompt gives", () => {
     expect(REMOVE_COPY.tile("Prompt 3")).toBe("Removed Prompt 3");
     expect(REMOVE_COPY.tile("Team 11", { count: 3, what: "agents" })).toBe("Removed Team 11 and its 3 agents");
-    expect(REMOVE_COPY.tile("Prompt 3", { count: 1, what: "tiles" })).toBe("Removed Prompt 3 and its 1 step");
+    expect(REMOVE_COPY.tile("Prompt 3", { count: 1, what: "tiles" })).toBe("Removed Prompt 3 and its 1 piece");
     expect(REMOVE_COPY.session(2, 3)).toBe("Removed Session 2 and its 3 steps");
     expect(REMOVE_COPY.session(2, 0)).toBe("Removed Session 2");
     expect(REMOVE_COPY.sessionKept(2, 1)).toBe("Removed Session 2. Its steps moved to Session 1");

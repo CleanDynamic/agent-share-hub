@@ -58,7 +58,7 @@ describe("the session head (TR-01 Part 2)", () => {
     const base = sandboxListProps("bakery");
     const first = [...base.dividers.values()][0].key;
     const firstStep = base.steps[0];
-    list(() => ({ onToggleCollapsed: vi.fn(), sessionOps: { onTitle: vi.fn(), onMove: vi.fn(), onRemove: vi.fn() }, collapsed: new Set([first]), outputs: { [firstStep.id]: [outputOf("o1", "1.1", "a.md"), outputOf("o2", "1.2", "b.md")] } }));
+    list(() => ({ onToggleCollapsed: vi.fn(), sessionOps: { onTitle: vi.fn(), onMove: vi.fn(), onRemove: vi.fn() }, collapsed: new Set([first]), steps: base.steps.map((step) => (step.id === firstStep.id ? { ...step, made: [outputOf("o1", "1.1", "a.md").piece, outputOf("o2", "1.2", "b.md").piece] } : step)) }));
     expect(within(screen.getAllByTestId("session-head")[0]).getByTestId("session-count").textContent).toBe("2 steps · 2 outputs");
   });
 

@@ -286,8 +286,8 @@ export function sessionNumbersOf(tree: readonly NodeTree[], making: Making | nul
   return (key) => numbers.get(key) ?? null;
 }
 
-/** The words for what a notification names (`stepNameOf`): "Step 4" for a number, else the piece's name as it is. */
-export const stepPhrase = (name: string): string => (/^\d/.test(name) ? `Step ${name}` : name);
+/** The words for what a notification names (`stepNameOf`): "Step 4" for a step's number, else the piece's name as it is ("4.2 · Code · Step 4" already says its step). */
+export const stepPhrase = (name: string): string => (/^\d+(\.\d+)*$|^\d+(?!\.?\d)/.test(name) ? `Step ${name}` : name);
 
 /* ── SW-08: what a check tested ── */
 

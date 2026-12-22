@@ -72,7 +72,7 @@ describe("the CLI build (TR-02 Part 4)", () => {
     const places = piecePlacesOfRows(rows);
     for (const step of steps) for (const piece of withSentWith(step)) expect(places.get(piece.id)?.number, piece.id).toBe(piece.number);
     const cards = rows.map((row) => ({ ...row, ...(row.payload as object) })) as unknown as CardNode[];
-    expect(tileLabelsOf(cards).get(named("Write the schema from the audit").made?.[1].id as string)).toBe("Step 4.2 · Code");
+    expect(tileLabelsOf(cards).get(named("Write the schema from the audit").made?.[1].id as string)).toBe("4.2 · Code · Step 4");
   });
 });
 

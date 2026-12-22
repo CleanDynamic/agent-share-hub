@@ -97,6 +97,12 @@ export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): s
 /** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
 export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
 
+/** TR-03: where a step or a piece is, everywhere one is quoted, attached, saved or listed: "Step 4 · Prompt", "4.2 · Code · Step 4". */
+export const placeNameOf = (number: string, kind: string): string => {
+  const parent = parentNumberOf(number);
+  return parent ? [number, kind, stepLabel(parent)].join(" · ") : [stepLabel(number), kind].join(" · ");
+};
+
 /** SW-02's words. TR-02: "Step 3", the step a piece sits in, after its number and kind ("3.2 · Code · Step 3"). */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => stepLabel(number),

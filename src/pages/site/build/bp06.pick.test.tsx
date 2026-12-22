@@ -65,8 +65,8 @@ describe("Part 1: what each row uses", () => {
   const v = view();
   it("gives a harness every step of its sessions, each with its tiles, and its sessions' keys", () => {
     const claudeCode = row(v, "Claude Code");
-    // WD-11: the example build's src/engine/iht.ts is code Step 6 made (`made_by`), so it is Step 6's output (6.3), not a step of its own.
-    expect(claudeCode.ids).toEqual([N[9], N[8], N[11], N[12], N[22], INSTRUCTIONS, N[23], N[24], N[25]]);
+    // WD-11: the example build's src/engine/iht.ts is code Step 6 made (`made_by`), so it is a piece of Step 6 (6.2), and lights with it.
+    expect(claudeCode.ids).toEqual([N[9], N[8], N[10], N[11], N[12], N[22], INSTRUCTIONS, N[23], N[24], N[25]]);
     expect(claudeCode.sessions).toEqual([S.engine, S.rollout]);
     // Nothing of Session 2 (Claude): its prompt and the two datasets sent with it.
     for (const id of [N[6], N[4], N[5], N[7]]) expect(claudeCode.ids).not.toContain(id);
@@ -77,7 +77,7 @@ describe("Part 1: what each row uses", () => {
     expect(row(v, "Haiku 5.5").sessions).toBeUndefined();
     expect(row(v, "Microsoft 365").ids).toEqual([N[19]]);
     // estates-clean.csv: made in Step 4 (with its datasets), its own tile Step 5, used in Steps 6 (with its repository) and 12.
-    expect(row(v, "estates-clean.csv").ids).toEqual([N[6], N[4], N[5], N[7], N[9], N[8], N[15]]);
+    expect(row(v, "estates-clean.csv").ids).toEqual([N[6], N[4], N[5], N[7], N[9], N[8], N[10], N[15], N[16]]);
   });
   it("gives the other groups nothing to pick", () => {
     for (const one of v.need.filter((group) => group.key !== "tools" && group.key !== "files").flatMap((group) => group.rows)) expect(one.ids).toBeUndefined();
@@ -114,7 +114,7 @@ describe("Parts 2 and 3: one selection, both ways, and the light", () => {
     expect(light()).toContain(`[data-session-key="${S.engine}"]`);
     expect(light()).toContain(`[data-session-key="${S.gifts}"]`);
     expect(light()).not.toContain(`[data-session-key="${S.edges}"]`);
-    expect(announce).toHaveBeenCalledWith("estates-clean.csv: 4 steps in 3 sessions");
+    expect(announce).toHaveBeenCalledWith("estates-clean.csv: 3 steps in 3 sessions");
   });
   it("lights every row a selected step uses, and picking one lets go of the other", () => {
     page(view());

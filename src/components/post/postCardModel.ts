@@ -3,7 +3,7 @@
 import { outsideReference, plainWords, unfold } from "@/lib/references/references";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { groupCountsOfRows, piecePlacesOfRows, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { groupCountsOfRows, piecePlacesOfRows, placeNameOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
@@ -208,14 +208,15 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const kind = type ? kindWord({ type, payload: node ? { tested: node.tested, setup: node.setup, step: node.step } : snapshot.payload }) : "Step";
     const tops = numberedSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
     const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
-    /* SW-03a P4: a tile inside a step is "Step 2.3", "Part of Step 2"; a draft's copy keeps the number it was copied with. */
+    /* SW-03a P4: a tile inside a step is "2.3 · Dataset · Step 2"; a draft's copy keeps the number it was copied with. */
     const inner = node && place < 0 ? (piecePlacesOfRows(nodes.map(nodeLike)).get(node.id) ?? null) : null;
     const copiedNumber = !node && typeof snapshot.number === "string" && snapshot.number ? snapshot.number : null;
     const number = inner ? inner.number : place >= 0 ? String(place + 1) : copiedNumber;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? (textOf(node.payload?.source) || node.title) ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
-    const head = `Step ${number ? `${number} · ` : "· "}${kind}`.replace("· · ", "· ");
+    // TR-03: "Step 4 · Prompt", "4.2 · Code · Step 4".
+    const head = number ? placeNameOf(number, kind) : `Step · ${kind}`;
     const suggestion = isSuggestionSnapshot(attachment.snapshot);
     // The tile's words: a reply's suggestion is the edit; a published step is read as it is now; a draft's copy is as it was copied.
     const read = suggestion

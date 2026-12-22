@@ -22,7 +22,8 @@ import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
 import { useBuildReader, type BuildReading } from "@/components/build/useBuildReader";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { pieceAddress } from "@/lib/build/addresses";
-import { groupKey } from "@/lib/build/graph";
+import { groupKey, KIND_NAME } from "@/lib/build/graph";
+import { outputsOfSteps, placeNameOf } from "@/lib/build/stepGroups";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { copyText } from "@/lib/connect/copyText";
 import { readGroupFields } from "@/lib/build/groupSnapshot";
@@ -107,7 +108,7 @@ function listPropsOf(slice: PieceSlice, phone: boolean, shut: ReadonlySet<string
   }));
   const withTiles = new Set(groups.filter((group) => group.stepNumbers.length > 0).map((group) => groupKey(group)));
   const flat = new Map<string, ReaderStep>();
-  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children)));
+  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children), visit(entry.sentWith), visit(entry.made)));
   visit(slice.steps);
   const part = slice.part ? { parts: [{ ...slice.part, view: { ...slice.part.view, collapsed: !open } }], withAbove: new Set<string>(), onToggle: onPart } : undefined;
   return {
@@ -123,6 +124,8 @@ function listPropsOf(slice: PieceSlice, phone: boolean, shut: ReadonlySet<string
     dividers: heads,
     emptySessions: sourceSessions(groups, raw, [], {}, setup, when, "reader").filter((row) => !withTiles.has(row.key)),
     names: namesIn(slice.steps),
+    // TR-02: what each step made is drawn inside it.
+    outputs: outputsOfSteps(raw),
     suggestions: [],
     intoResult: NO_IDS,
     results: [],
@@ -184,7 +187,8 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
       const number = top ? (badge ?? entry.step.number) : head ? entry.step.number.replace(/^1(?=\.|$)/, head) : entry.step.number;
       const inside = entry.step.inside && head ? { ...entry.step.inside, label: entry.step.inside.label.replace(/\b1\b/, head) } : entry.step.inside;
       const sentWith = entry.sentWith.map((one) => renumber(one, false));
-      return { ...entry, sentWith, step: { ...entry.step, number, ...(inside ? { inside } : null), ...(entry.step.sentWith ? { sentWith: sentWith.map((one) => one.step) } : null) } };
+      const made = entry.made.map((one) => renumber(one, false));
+      return { ...entry, sentWith, made, step: { ...entry.step, number, ...(inside ? { inside } : null), ...(entry.step.sentWith ? { sentWith: sentWith.map((one) => one.step) } : null), ...(entry.step.made ? { made: made.map((one) => one.step) } : null) } };
     };
     const numbered = slice && copy.kind === "step" && badge ? { ...slice, steps: slice.steps.map((entry) => renumber(entry)) } : slice;
     return view && numbered ? { slice: numbered, view, source: "saved", copy } : null;
@@ -201,7 +205,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const keys = slice.groups.map((group) => groupKey(group));
   const shut = open ? folded : new Set(keys);
   const flat = new Map<string, ReaderStep>();
-  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children)));
+  const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (flat.set(entry.step.id, entry), visit(entry.children), visit(entry.sentWith), visit(entry.made)));
   visit(slice.steps);
   const copyStep = (id: string) => {
     const entry = flat.get(id);
@@ -233,6 +237,8 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const gone = source === "saved" && prefer !== "saved" && (reading.state === "missing" || (reading.state === "found" && reading.published));
   const label = copy?.old ? PIECE_VIEW_COPY.old : null;
   const entry = slice.steps[0];
+  const placed = piece.kind === "step" && entry && (entry.step.isOutput || entry.step.inside) ? (/\d\.\d/.test(badge ?? "") ? (badge as string) : entry.step.number) : null;
+  const place = placed && placed.includes(".") ? placeNameOf(placed, KIND_NAME[entry.step.kind]) : null;
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
   const own = saved ? readSnapshot(saved) : null;
   const body = editing ? (
@@ -248,7 +254,9 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   );
 
   return (
-    <section data-testid={testId} role="group" data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
+    <section data-testid={testId} role="group" data-piece-place={place ?? undefined} data-piece-kind={piece.kind} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
+      {/* TR-03: a piece from inside a step says where it is: "4.2 · Code · Step 4". */}
+      {place ? <p data-testid="piece-view-place" style={{ ...words(textStep.meta, 400, t.text2, 17), margin: 0 }}>{place}</p> : null}
       {body}
       {extra}
       {label ? (
