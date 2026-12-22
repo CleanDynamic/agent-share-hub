@@ -26,6 +26,7 @@ import { t } from "@/lib/theme/tokens";
 import { PREVIEW } from "@/lib/theme/truncate";
 
 import { TextButton } from "./composeControls";
+import { useKeptOpen } from "./detailsMeasured";
 import { SECTION_BREAK } from "./detailsRecipes";
 import { text } from "./refinedStyles";
 import { textLinkBox } from "./tileRecipes";
@@ -50,7 +51,7 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
 
 /** AG-03: the file an agent was read from; its text under "More detail", with its instructions and its whole setup to copy as they were written. */
 function SourceFile({ payload }: { payload: unknown }) {
-  const [open, setOpen] = useState(false);
+  const [open, toggle] = useKeptOpen("file");
   const [copied, setCopied] = useState<"instructions" | "setup" | "failed" | null>(null);
   const phone = useIsPhone();
   const file = agentFileOf(payload);
@@ -63,7 +64,7 @@ function SourceFile({ payload }: { payload: unknown }) {
       <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{AGENT_FILE_COPY.file}</h3>
       <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>{agentFileLabel(file)}</p>
       {file.text ? (
-        <TextButton target={phone} aria-expanded={open} onClick={() => setOpen((now) => !now)} style={link}>
+        <TextButton target={phone} aria-expanded={open} onClick={toggle} style={link}>
           {open ? AGENT_FILE_COPY.less : AGENT_FILE_COPY.more}
         </TextButton>
       ) : null}
@@ -131,7 +132,7 @@ export interface MorePart {
 /** AG-07: everything an agent or a team says beyond its four blocks, behind one link that names it. `rest` is what its window's
     sections still hold; `last` closes it (colour and linked text). What this file works out sits between the two. */
 export function AgentTeamDetails({ id, kind, tree, onSelect, rest = [], last = [] }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; onSelect?: (id: string) => void; rest?: readonly MorePart[]; last?: readonly MorePart[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, toggle] = useKeptOpen("more");
   const all = flat(tree as readonly TeamNode[]);
   const self = all.find((node) => node.id === id);
   const team = !self ? null : kind === "team" ? self : teamOfAgent(tree, id);
@@ -154,7 +155,7 @@ export function AgentTeamDetails({ id, kind, tree, onSelect, rest = [], last = [
   if (parts.length === 0) return null;
   return (
     <div data-testid="details-more" style={SECTION_BREAK}>
-      <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>
+      <PanelLink expanded={open} onClick={toggle}>
         {open ? AGENT_PANEL_COPY.less : AGENT_PANEL_COPY.more(parts.map((part) => part.name))}
       </PanelLink>
       {open ? parts.map((part) => <Fragment key={part.name}>{part.node}</Fragment>) : null}

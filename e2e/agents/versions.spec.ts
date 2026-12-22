@@ -60,6 +60,8 @@ test("a save nothing used replaces the setup, and one with Changed in keeps it",
   const panel = page.getByTestId("details-panel");
 
   await edit(page, "Draft a letter to Mrs Example.");
+  // AG-07: the instructions stand behind their own link.
+  await panel.getByRole("button", { name: "Show the instructions" }).click();
   await expect(panel).toContainText("Mrs Example");
   await page.waitForTimeout(1000);
   await expect(panel).toContainText("Agent 16 · v1");

@@ -492,16 +492,17 @@ describe("runs", () => {
 
   it("enforces the limits and writes nothing for once", async () => {
     const agent = node({ type: "agent_config", payload: { system_prompt: "x", model: "m", runs: { how: "schedule", detail: "old" } } }) as BuildNode;
-    await expect(setRuns(agent, { how: "parallel", count: 1 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel", count: 21 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/2 to 20/);
+    await expect(setRuns(agent, { how: "parallel", count: 0 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel", count: 2.5 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/whole number/);
     await expect(setRuns(agent, { how: "until", detail: "x".repeat(81) })).rejects.toThrow(/80/);
     await expect(setRuns(agent, { how: "schedule", detail: "x".repeat(61) })).rejects.toThrow(/60/);
     await expect(setRuns(node({}) as BuildNode, { how: "once" })).rejects.toThrow(/agent or a team/);
     expect(upsertNode).not.toHaveBeenCalled();
 
-    await setRuns(agent, { how: "parallel", count: 20, detail: "ignored" });
-    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 20 });
+    await setRuns(agent, { how: "parallel", count: 45, detail: "ignored" });
+    // AG-08: any whole number from 1.
+    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 45 });
     upsertNode.mockClear();
     await setRuns(agent, { how: "until", detail: "  every claim has a source " });
     expect(payloadWritten().runs).toEqual({ how: "until", detail: "every claim has a source" });

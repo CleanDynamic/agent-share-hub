@@ -28,6 +28,7 @@ import { AgentPanelBlock } from "@/components/build/AgentPanelBlock";
 import { ACCESS_COPY, offersReviewer } from "@/lib/build/accessLines";
 import { agentFieldsOf } from "@/lib/build/agentFields";
 import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, restOf, type PanelBlock } from "@/lib/build/agentPanel";
+import { useDrawnTile } from "./detailsMeasured";
 import { TextButton } from "./composeControls";
 import { Button } from "@/components/brand/Button";
 import { ChangedText } from "@/components/build/ChangedText";
@@ -842,6 +843,7 @@ function AgentBlock({ block, first, children }: { block: PanelBlock; first: bool
 function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAnswer, onAddReviewer }: { view: DetailsView; onAnswer?: () => void; onAddReviewer?: DetailsPanelProps["onAddReviewer"]; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
   const { sections, notSet } = detailsOf(view, build);
   const phone = useIsPhone();
+  useDrawnTile(`${view.kind}:${"id" in view ? view.id : view.key}`);
   const agent = view.kind === "agent" || view.kind === "team" ? view : null;
   /* F71: Add details stands in the head, beside Edit; nothing closes the panel under the sections. AG-07: an agent's blocks say what is not recorded. */
   const addDetails = notSet.length > 0 && onEdit && !agent ? onEdit : undefined;

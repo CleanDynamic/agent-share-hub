@@ -1,7 +1,7 @@
 /* AG-07: one block of an agent's or a team's panel (Setup, Access, Work, Output), drawn the same in the composer's panel and in the
    build page's window. The host draws the heading, in its own step. What each block says is `agentPanelOf`'s; nothing is decided here. */
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { TeamSentences } from "./TeamSentences";
@@ -9,6 +9,7 @@ import { AGENT_PANEL_COPY, type AgentPanel, type PanelBlock, type PanelRow } fro
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
 import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
+import { useKeptOpen } from "@/pages/site/compose/detailsMeasured";
 import { TextButton } from "@/pages/site/compose/composeControls";
 import { BADGE, BLOCK_PART, LINK_ROW, LIST_NAME, LIST_ROW, PLAIN_LINE, PLAIN_LINES, PROSE, ROW_LABEL, ROW_VALUE, SMALL_HEAD, SOURCED_ROW, SOURCED_VALUE, SOURCE_LINE } from "@/pages/site/compose/detailsRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
@@ -76,7 +77,7 @@ function Inside({ inside, onSelect }: { inside: NonNullable<AgentPanel["work"]["
 }
 
 function Work({ work, onSelect }: { work: AgentPanel["work"]; onSelect?: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
+  const [open, toggle] = useKeptOpen("instructions");
   return (
     <>
       <Rows rows={work.rows} />
@@ -88,7 +89,7 @@ function Work({ work, onSelect }: { work: AgentPanel["work"]; onSelect?: (id: st
       ) : null}
       {work.instructions ? (
         <div style={BLOCK_PART}>
-          <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>
+          <PanelLink expanded={open} onClick={toggle}>
             {open ? AGENT_PANEL_COPY.hideInstructions : AGENT_PANEL_COPY.showInstructions}
           </PanelLink>
           {open ? (

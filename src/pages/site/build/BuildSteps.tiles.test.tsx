@@ -92,7 +92,7 @@ describe("the build page, every kind with its optional details empty (CA-15 P12)
     expect(eyebrowOf(byKind("system_prompt"))).toBe("System prompt · Applies to 1 prompt");
     expect(eyebrowOf(byKind("dataset"))).toBe("Dataset");
     expect(eyebrowOf(byKind("repo"))).toBe("GitHub repository");
-    expect(eyebrowOf(byKind("agent"))).toBe("Agent · Opus 5.5");
+    expect(eyebrowOf(byKind("agent"))).toBe("Agent") /* AG-07: its model is on the line under its title. */;
   });
 
   it("draws the new tiles from their own bodies", () => {

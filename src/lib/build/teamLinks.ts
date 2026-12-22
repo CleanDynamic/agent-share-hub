@@ -357,8 +357,14 @@ export function withoutGone(payload: Raw, members: readonly string[]): Raw {
       next.links = links;
     }
   }
-  if (!here(decidesOf(payload.decides))) (changed = true), delete next.decides;
-  if (typeof payload.lead === "string" && payload.lead && !members.includes(payload.lead)) (changed = true), delete next.lead;
+  if (!here(decidesOf(payload.decides))) {
+    changed = true;
+    delete next.decides;
+  }
+  if (typeof payload.lead === "string" && payload.lead && !members.includes(payload.lead)) {
+    changed = true;
+    delete next.lead;
+  }
   const output = outputOf(payload.output);
   if (output?.agent && !members.includes(output.agent)) {
     changed = true;

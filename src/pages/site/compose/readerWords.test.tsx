@@ -29,9 +29,9 @@ describe("the part window's words", () => {
     expect(PART_WINDOW_COPY).toMatchObject({ instructions: "System instructions", tools: "Available tools", tested: "Test description", passing: "Pass criteria", onFail: "Failure notes", starts: "Trigger", calledFrom: "Calling code", reads: "Input" });
   });
 
-  it("names the helpers Supporting models", () => {
+  it("names the helpers Supporting model calls (AG-07)", () => {
     render(<HelperChips helpers={[{ provider: "scaledown", job: "compress" }]} />);
-    expect(screen.getByRole("list", { name: "Helpers" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Supporting model calls" })).toBeTruthy();
   });
 });
 
