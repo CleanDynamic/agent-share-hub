@@ -1,11 +1,11 @@
 // WD-11 Part 1 (Decision 18): where a piece of code sits, worked out from the tree and nothing stored.
 //
 //   prompt  a code node at the top of a session: the code is the instruction, a step of its own ("Code prompt")
-//   sent    nested in a prompt's step: sent with it ("3.2 · Code · Sent with Step 3")
-//   made    carries `made_by`: made by that step, drawn as its output ("3.4 · Code · Made by Step 3")
+//   sent    nested in a prompt's step: sent with it ("3.1 · Code · Step 3")
+//   made    made by a step (`makersOf`), drawn as its output ("3.3 · Code · Step 3")
 //   manual  nested in a manual step: written by hand ("6.1 · Code")
 
-import { CODE_TYPE, MANUAL_STEP_TYPE, madeByOf } from "./graph";
+import { CODE_TYPE, makersOf, MANUAL_STEP_TYPE } from "./graph";
 import type { NodeTree } from "./types";
 
 export type CodeRole = "prompt" | "sent" | "made" | "manual";
@@ -18,7 +18,7 @@ export function codeRoleOf(tree: readonly NodeTree[], node: string | Pick<NodeTr
   const all = flat(tree);
   const found = all.find((candidate) => candidate.id === id);
   if (!found || found.type !== CODE_TYPE) return null;
-  if (madeByOf(found) !== null) return "made";
+  if (makersOf(tree).has(found.id)) return "made";
   if (!found.parent_id) return "prompt";
   const parent = all.find((candidate) => candidate.id === found.parent_id);
   return parent?.type === MANUAL_STEP_TYPE ? "manual" : "sent";

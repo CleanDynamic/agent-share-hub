@@ -12,7 +12,7 @@
    edits touch different words (`mergeWords`). Nothing is overwritten silently: every choice is named on a button. */
 
 import type { BuildNode, NodeTree } from "@/lib/build";
-import { usesOf } from "./graph";
+import { COMMAND_TYPE, TEXT_TYPE, usesOf } from "./graph";
 import { groupSnapshotOf, suggestionChanges, type GroupChange, type GroupSnapshot, type GroupTileSnap } from "./groupSnapshot";
 import { matchNodes } from "./rebuild";
 import { changedSince, markChanges, readSnapshot, type PieceSnapshot } from "@/lib/social/work";
@@ -271,12 +271,13 @@ const flatTree = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) 
  */
 export function liveGroupOf(node: NodeTree, tree: readonly NodeTree[], number: string): GroupSnapshot {
   const head = snapshotOfNode(node);
-  const nested = [...(node.children ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  // TR-02: a command or a text in the step came back from it: it is not one of the tiles sent with it.
+  const nested = (node.children ?? []).filter((child) => child.type !== COMMAND_TYPE && child.type !== TEXT_TYPE).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const files = flatTree(tree);
   const attached = usesOf(node).flatMap((use) => (use.kind === "file" ? files.filter((file) => file.id === use.node_id) : []));
   const tiles = [...nested, ...attached].map((tile, i) => {
     const own = snapshotOfNode(tile);
-    return { id: tile.id, type: tile.type, title: own.title, note: null, payload: own.payload, number: `${number}.${i + 2}` };
+    return { id: tile.id, type: tile.type, title: own.title, note: null, payload: own.payload, number: `${number}.${i + 1}` };
   });
   return groupSnapshotOf(head, number, tiles);
 }

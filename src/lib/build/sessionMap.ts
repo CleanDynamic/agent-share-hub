@@ -80,6 +80,8 @@ export interface MapPieceLike {
   id: string;
   name: string;
   madeBy?: string | null;
+  /** TR-02: its number inside the step that made it ("4.2"), as the List gives it. */
+  number?: string | null;
 }
 
 const flat = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...flat(step.children), ...flat(step.sentWith ?? [])]);
