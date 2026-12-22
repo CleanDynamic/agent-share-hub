@@ -108,7 +108,7 @@ describe("What you need", () => {
   it("gives an MCP server's row one more line, signing in when its setup kept a placeholder, and says Before you connect", () => {
     const server = node("s", "integration", { service: "GitHub", connection: "mcp", runs_at: "web", setup: { session: "typed-a", kind: "server" }, server: { url: "https://x", headers: { Authorization: "${Authorization}" } } }, 2);
     const [tools] = need([prompt, server]);
-    expect(tools.rows.find((entry) => entry.title === "GitHub")?.extra).toBe("MCP server · at a web address · sign in with your GitHub account");
+    expect(tools.rows.find((entry) => entry.title === "GitHub")?.extra).toBe("MCP server · Remote · sign in with your GitHub account");
     expect(tools.note).toEqual({ title: "Before you connect", line: "This build uses an MCP server. Read its tool descriptions before you connect it. It was used on 14 Oct." });
     const view = { need: [tools], steps: readerSteps([prompt, server], making) } as unknown as BuildStepsView;
     render(
@@ -116,13 +116,13 @@ describe("What you need", () => {
         <NeedPanel view={view} onOpenOther={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId("need-extra").textContent).toBe("MCP server · at a web address · sign in with your GitHub account");
+    expect(screen.getByTestId("need-extra").textContent).toBe("MCP server · Remote · sign in with your GitHub account");
     expect(screen.getByTestId("need-note").textContent).toContain("Before you connect");
   });
 
   it("says nothing of MCP for a tool that is not one", () => {
     const [tools] = need([prompt, node("s", "integration", { service: "Gmail", connection: "app" }, 2)]);
-    expect(tools.rows.find((entry) => entry.title === "Gmail")?.extra).toBeUndefined();
+    expect(tools.rows.find((entry) => entry.title === "Gmail")?.extra).toBe("Native integration");
     expect(tools.note).toBeUndefined();
   });
 });

@@ -23,6 +23,7 @@ import { goalLine } from "@/lib/build/making";
 import { HELPER_JOB_LABEL } from "@/lib/build/helpers";
 import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
 import { modelLabel } from "@/lib/models/registry";
 import { toolName } from "@/lib/tools/registry";
 import { CONNECTION_LABEL, wordCount } from "@/lib/build/graph";
@@ -84,6 +85,8 @@ export type SectionValue =
   | { type: "prose"; text: string; count: string | null; muted?: boolean; copy?: boolean; code?: boolean; /** The words a reader changes, as ranges of `text`. */ changes?: readonly { start: number; end: number }[] }
   | { type: "rows"; rows: { label: string; value: string }[]; count: string | null }
   | { type: "list"; items: ListItem[]; count: string | null }
+  /** RT-08: the step's route, a logo with each name and how a tool was connected. */
+  | { type: "route"; rows: RouteRow[]; count: string | null }
   | { type: "chips"; chips: string[]; count: string | null }
   | { type: "links"; items: ListItem[]; count: string | null };
 
@@ -120,6 +123,7 @@ const rows = (pairs: readonly (readonly [string, string | null | undefined])[], 
   const kept = pairs.flatMap(([label, value]) => (nothing(value) ? [] : [{ label, value: (value as string).trim() }]));
   return kept.length === 0 ? null : { type: "rows", rows: kept, count };
 };
+const routeRows = (route: readonly RouteRow[]): SectionValue | null => (route.length === 0 ? null : { type: "route", rows: [...route], count: null });
 const one = (label: string, value: string | null | undefined): SectionValue | null => rows([[label, value]]);
 const chips = (items: readonly string[], count: string | null = null): SectionValue | null => {
   const kept = items.map((item) => item.trim()).filter(Boolean);
@@ -236,7 +240,7 @@ const PROMPT: readonly SectionDef[] = [
     labelOf: (tile) => replyLabelOf(replyKindOf(payloadOf(tile).reply_kind)),
   },
   OUTPUTS,
-  S("model", "Model", "The model that answered", (tile) => (tile.kind === "prompt" && tile.typed ? one("Model", tile.model) : null)),
+  S("model", ROUTE_VIEW_COPY.label, "The harness, the tools and the models it went through", (tile) => (tile.kind !== "prompt" ? null : tile.route ? routeRows(tile.route) : tile.typed ? one("Model", tile.model) : null)),
   MODEL_RUN,
   S("settings", "Model settings", "", (tile) => {
     const settings = settingsOf(payloadOf(tile).settings);
@@ -400,13 +404,17 @@ const TOOL: readonly SectionDef[] = [
 ];
 
 const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
-  S("model", team ? "Team" : "Models", team ? "" : "The main model, and up to three more with their roles", (tile) => {
+  {
+    ...S("model", team ? "Team" : "Models", team ? "" : "The main model, and up to three more with their roles", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
+    if (tile.route) return routeRows(tile.route);
     if (tile.kind === "agent" && tile.setup) {
       return rows([[HARNESS_COPY.label, tile.setup.harness ? (toolName(tile.setup.harness) ?? tile.setup.harness) : tile.setup.builtInCode ? HARNESS_COPY.builtInCode : HARNESS_COPY.notSaid], ...tile.setup.models.map((row, at) => [at === 0 ? "Model" : `Model ${at + 1}`, `${row.model ? modelLabel(row.model) : ""} · ${row.role}`] as const)]);
     }
     return rows([["In", tile.parent], ["Model", tile.model]]);
-  }, !team),
+    }, !team),
+    labelOf: (tile) => ((tile.kind === "agent" && tile.route) ? ROUTE_VIEW_COPY.label : team ? "Team" : "Models"),
+  },
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
   S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
   // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
@@ -637,6 +645,9 @@ export function readSections(tile: DetailsView, build: BuildFacts): { sections: 
     if (value) sections.push({ key: def.key, label: def.labelOf?.(tile) ?? def.label, value });
     else if (!READ_ONLY.has(def.key)) notSet.push(def.label);
   }
+  /* RT-08: the route leads. The build format's fields stand in `sectionsOf`'s order, so only the reading moves it. */
+  const route = sections.findIndex((section) => section.value.type === "route");
+  if (route > 0) sections.unshift(...sections.splice(route, 1));
   return { sections, notSet };
 }
 

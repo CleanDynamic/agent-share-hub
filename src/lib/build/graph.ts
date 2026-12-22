@@ -100,8 +100,8 @@ import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
-import { modelsAcross } from "./modelChanges";
-import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
+import { modelsAcross, switchesOf } from "./modelChanges";
+import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -460,6 +460,10 @@ export interface SessionGroup {
   models?: string[];
   /** RT-06: the models its subagents ran on, as labels, and how many subagents ran on each. Absent when it started none. */
   subagents?: { model: string | null; count: number }[];
+  /** RT-08: each change of model part way, with the step it began at. Absent when it never changed. */
+  switches?: { model: string; from: string }[];
+  /** RT-08: the models its prompts named for themselves, as labels, that are none of the session's. Absent when there are none. */
+  stepModels?: string[];
   /** SW-06a P1: an imported session whose model the builder picked (`sessions_meta[key].model`), which wins over the import's. */
   ownModel?: boolean;
   /** SW-06a P1: with `ownModel`, the model the import gave, as a label: its prompts still carry it, and it is no override of theirs. */
@@ -1878,6 +1882,12 @@ export function sessionGroups(
     const mine = group.stepNumbers.flatMap((number) => stepsByNumber.get(number) ?? []);
     const across = modelsAcross(group.model, mine, extras.model_changes);
     if (across.length > 0) group.models = across;
+    const switches = switchesOf(group.model, mine, extras.model_changes);
+    if (switches.length > 0) group.switches = switches;
+    const sessionsOwn = new Set([group.model, group.importModel, ...across].map((model) => (model ?? "").toLowerCase()));
+    const own = mine.filter((step) => step.kind === "prompt").flatMap((step) => [step.settings?.model || step.model, ...(step.models ?? []).filter((row) => row.role !== SUBAGENT_ROLE).map((row) => row.model)]);
+    const stepModels = [...new Set(own.flatMap((model) => (model ? [modelLabel(model) || model] : [])))].filter((model) => !sessionsOwn.has(model.toLowerCase()));
+    if (group.model && stepModels.length > 0) group.stepModels = stepModels;
     const started = mine.flatMap(subagentsIn);
     if (started.length > 0) {
       const counts = new Map<string | null, number>();

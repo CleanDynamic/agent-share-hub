@@ -8,7 +8,9 @@
 // READERS NEVER SEE A SUGGESTION: nothing here reads `dismissed` or calls
 // suggest.ts. Only the uses the maker accepted are published.
 
-import { labelOf } from "@/lib/build/customEntry";
+import { customEntryOf, labelOf } from "@/lib/build/customEntry";
+import { routeOf, type RouteStop } from "./route";
+import { ROUTE_VIEW_COPY } from "./routeView";
 import { readerFacts, repoRetrievedLines, type ReaderFact } from "./readerFacts";
 import { readsOutsideContent } from "./outsideContent";
 import { modelLabel } from "@/lib/models/registry";
@@ -17,6 +19,7 @@ import { EVIDENCE_NODE_TYPES } from "./cover";
 import {
   AGENT_TYPE,
   CODE_TYPE,
+  CONNECTION_LABEL,
   FILE_TYPE,
   MANUAL_STEP_TYPE,
   RESULT_TYPE,
@@ -43,7 +46,9 @@ import {
   type ResultFacts,
   type SessionGroup,
   type Step,
+  type ToolConnection,
 } from "./graph";
+import { serverOf, type ToolServer } from "./toolServer";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
 import { builtBySession, madeCodePieces, setupEntriesOf } from "./placement";
@@ -203,6 +208,9 @@ export interface ReaderTool {
   name: string;
   /** CA-04 P5: an MCP server, and where it ran; null when the maker did not say it was one. */
   mcp?: { runsAt: "web" | "local" | null; signIn: boolean; session: string | null } | null;
+  /** RT-08: how it was connected, and the link of a tool or a server the registry does not list. */
+  connection?: ToolConnection;
+  link?: string;
 }
 
 export interface ReaderStep {
@@ -248,10 +256,12 @@ export interface ReaderStep {
 export interface NeedRow {
   title: string;
   detail: string;
-  /** CA-04 P5: one more line, for a tool connected by MCP: "MCP server · at a web address · sign in with your GitHub account". */
+  /** CA-04 P5, RT-08: how a tool was connected: "MCP server · Remote · sign in with your GitHub account", then a custom server's link. */
   extra?: string;
-  /** BP-05: a tool connected by MCP, so a tool with no logo of its own shows the MCP mark. */
+  /** BP-05: a tool connected by MCP. */
   mcp?: true;
+  /** RT-08: how a tool was connected, for the mark after its name. */
+  connection?: ToolConnection;
   /** A file's download. */
   download?: string | null;
   /** An "Other parts" row's node, so the page can open it. */
@@ -453,6 +463,20 @@ function readFiles(
   return files;
 }
 
+const serverLink = (server: ToolServer | null | undefined): string | undefined => (server && !("official" in server) ? server.link : undefined);
+
+/** RT-08: the link of a tool the registry does not list, else of the server the maker named. */
+function linkOf(node: NodeTree): string | null {
+  const payload = isRecord(node.payload) ? node.payload : {};
+  return customEntryOf(payload.service)?.link ?? serverLink(serverOf(payload.server)) ?? null;
+}
+
+/** RT-08: "MCP server · Remote", with a custom server's link. Undefined when nobody said how it was connected. */
+function connectedLine(name: string, connection: ToolConnection | undefined, runsAt: string | null | undefined, { link, signIn }: { link?: string; signIn?: boolean } = {}): string | undefined {
+  const where = connection === "mcp" && runsAt ? (runsAt === "web" ? ROUTE_VIEW_COPY.remote : ROUTE_VIEW_COPY.local) : null;
+  return [connection ? CONNECTION_LABEL[connection] : null, where, signIn ? `sign in with your ${name} account` : null, link ?? null].filter(Boolean).join(" · ") || undefined;
+}
+
 function readTools(tree: readonly NodeTree[]): Map<string, ReaderTool> {
   const tools = new Map<string, ReaderTool>();
   const visit = (nodes: readonly NodeTree[]) => {
@@ -465,6 +489,8 @@ function readTools(tree: readonly NodeTree[]): Map<string, ReaderTool> {
         tools.set(node.id, {
           id: node.id,
           name: labelOf(node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>).service : null)?.trim() || "Tool",
+          ...(connection ? { connection } : null),
+          ...(linkOf(node) ? { link: linkOf(node) as string } : null),
           ...(connection === "mcp" ? { mcp: { runsAt, signIn, session: setupOfNode(node)?.session ?? null } } : null),
         });
       }
@@ -644,7 +670,7 @@ function ranWithOf(step: Step, context: Context): string | null {
 
 /** CA-05 P2: the line under a session's head, as a reader gets it. */
 function factsOfGroup(group: SessionGroup): { facts?: string } {
-  const facts = sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, models: group.models, subagents: group.subagents, run: group.run }, "reader");
+  const facts = sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, models: group.models, subagents: group.subagents, switches: group.switches, stepModels: group.stepModels, run: group.run }, "reader");
   return facts ? { facts } : {};
 }
 
@@ -969,12 +995,25 @@ export function whatYouNeed(
     // BP-06: a tool that is a step of its own (a connection tile) lights that step too.
     const own = context.byId.get(tool.id)?.number;
     const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)), ids: idsOf([...(own ? [own] : []), ...numbers]) };
-    if (tool.mcp) {
-      const where = tool.mcp.runsAt === "web" ? "at a web address" : tool.mcp.runsAt === "local" ? "on your computer" : null;
-      row.mcp = true;
-      row.extra = ["MCP server", where, tool.mcp.signIn ? `sign in with your ${tool.name} account` : null].filter(Boolean).join(" · ");
-    }
+    if (tool.mcp) row.mcp = true;
+    if (tool.connection) row.connection = tool.connection;
+    const extra = connectedLine(tool.name, tool.connection, tool.mcp?.runsAt, { link: tool.link, signIn: tool.mcp?.signIn });
+    if (extra) row.extra = extra;
     tools.push(row);
+  }
+  /* RT-08: a tool a step's route names that has no tile of its own is needed too: one row for each way it was connected. */
+  const tiled = new Set([...context.tools.values()].map((tool) => tool.name.toLowerCase()));
+  const routed = new Map<string, { stop: RouteStop; numbers: string[] }>();
+  for (const step of context.all) {
+    for (const stop of step.route?.length ? routeOf(step, { steps: context.topSteps, groups: context.groups }) : []) {
+      if (stop.role === "harness" || stop.nodeId || tiled.has(stop.name.toLowerCase())) continue;
+      const key = `${stop.name}|${stop.connection ?? ""}|${stop.runs_at ?? ""}`;
+      routed.set(key, { stop, numbers: [...(routed.get(key)?.numbers ?? []), step.number] });
+    }
+  }
+  for (const { stop, numbers } of routed.values()) {
+    const extra = connectedLine(stop.name, stop.connection, stop.runs_at, { link: stop.custom?.link ?? serverLink(stop.server) });
+    tools.push({ title: stop.name, detail: `tool · ${stepList(numbers)}`, kind: "tool", where: capital(stepList(numbers)), ids: idsOf(numbers), ...(stop.connection ? { connection: stop.connection } : null), ...(stop.connection === "mcp" ? { mcp: true as const } : null), ...(extra ? { extra } : null) });
   }
   for (const node of walkTree(tree)) {
     if (node.type !== PREREQUISITE_TYPE || node.is_gap) continue;
@@ -996,7 +1035,7 @@ export function whatYouNeed(
       key: "tools",
       label: "Tools and models",
       rows: tools,
-      ...(servers.length > 0
+      ...(servers.length > 0 || [...routed.values()].some(({ stop }) => stop.connection === "mcp")
         ? { note: { title: "Before you connect", line: `This build uses an MCP server. Read its tool descriptions before you connect it.${day ? ` It was used on ${day}.` : ""}` } }
         : null),
     });

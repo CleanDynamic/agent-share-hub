@@ -11,7 +11,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useState } from "react";
 
 import type { CustomEntry } from "@/lib/build/customEntry";
-import { connectionMarkOf, readRouteOf, routeOf, routeToStore, type RouteBuild } from "@/lib/build/route";
+import { readRouteOf, routeOf, routeToStore, type RouteBuild } from "@/lib/build/route";
 import { ROUTE_MAX, ROUTE_ROLES, refKey, toolRefOf, type RouteLink, type RouteRef, type RouteRole } from "@/lib/build/routeShape";
 import type { Step } from "@/lib/build/graph";
 import type { JobNumber } from "@/lib/tools/jobs";
@@ -89,10 +89,9 @@ export function RouteField({ step, build, phone, onChange }: RouteFieldProps) {
       {rows.length > 0 ? (
         <ol aria-label={ROUTE_COPY.label} style={{ ...PANEL_LIST, listStyle: "none", margin: 0, padding: 0 }}>
           {rows.map((stop, at) => {
-            const mark = connectionMarkOf(stop.connection);
             return (
               <li key={`${refKey(stop.ref)}-${at}`} data-testid="route-link" data-role={stop.role} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0, ...text(textStep.meta, 400, t.text) }}>
-                <MarkedName name={stop.name} after={<>{mark ? <ConnectionMark>{mark}</ConnectionMark> : null}<Hint>{ROUTE_COPY.roles[stop.role]}</Hint></>}>
+                <MarkedName name={stop.name} after={<><ConnectionMark connection={stop.connection} /><Hint>{ROUTE_COPY.roles[stop.role]}</Hint></>}>
                   {stop.name}
                 </MarkedName>
                 <Menu.Root>

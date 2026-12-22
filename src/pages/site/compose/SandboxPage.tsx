@@ -3273,6 +3273,7 @@ function SandboxPageBody() {
             phone={phone}
             steps={steps}
             costGroups={groups}
+            groups={groups}
             dividers={dividerRows}
             emptySessions={emptySessions}
             onPickApp={(key, tool) => void onPickApp(key, tool)}

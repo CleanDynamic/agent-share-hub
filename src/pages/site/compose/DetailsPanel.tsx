@@ -76,6 +76,10 @@ import {
   VALUE,
 } from "./detailsRecipes";
 import type { ModelRun } from "@/lib/build/modelRun";
+import type { RouteRow } from "@/lib/build/routeView";
+import { ModelMark } from "@/components/brand/ModelMark";
+import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
+import { ConnectionMark, ROUTE } from "./tileRecipes";
 import type { RunHostChoice } from "./ModelRunFields";
 import type { CheckCase, CheckFacts, CheckRun, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
 import type { Gate } from "@/lib/build/teamFields";
@@ -117,6 +121,8 @@ export interface PromptView extends InputsView {
   /** A prompt written by hand: it names its own model. */
   typed: boolean;
   model: string | null;
+  /** RT-08: its route as rows. Absent for an agent's instructions, and where no build was given. */
+  route?: readonly RouteRow[];
   /** CA-02 P8: a typed prompt's tool, as saved (a name or as typed); absent for one from a session. */
   tool?: string | null;
   text: string;
@@ -242,6 +248,8 @@ export interface AgentView extends InputsView {
   instructions: string;
   /** "Team 3 · Copy team" for an agent inside a team; null otherwise. */
   parent: string | null;
+  /** RT-08: a subagent's route, and an agent's whose own was saved, as rows. */
+  route?: readonly RouteRow[];
   /** CA-02 P5, an agent only: what it ran in, its models with their roles and the tools it can use. */
   setup?: AgentSetupValue;
   /** CA-03 P7, an agent only: the tools it can use that read content it doesn't control. */
@@ -589,6 +597,25 @@ function Prose({ value, changes, clamp, onReadAll }: { value: Extract<SectionVal
   );
 }
 
+/** RT-08: a step's route, a row for each link: its logo, its name, how it was connected and where it was. A kind of link is named once. */
+function RouteRows({ rows }: { rows: readonly RouteRow[] }) {
+  return (
+    <div role="list">
+      {rows.map((row, at) => (
+        <div key={at} role="listitem" data-testid="details-row" data-row={row.label} style={ROW}>
+          <span style={ROW_LABEL}>{at > 0 && rows[at - 1].label === row.label ? <VisuallyHidden>{row.label}</VisuallyHidden> : row.label}</span>
+          <span style={{ ...ROW_VALUE, display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: ROUTE.line.gap }}>
+            {row.mark ? <ModelMark {...row.mark} size={ROUTE.line.logo} /> : null}
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{row.name}</span>
+            <ConnectionMark connection={row.connection} />
+            {row.note ? <span style={{ color: t.text2 }}>{row.note}</span> : null}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ValueView({ value, onSelect, clamp, onReadAll }: { value: SectionValue; onSelect?: (id: string) => void; clamp?: number; onReadAll?: () => void }) {
   switch (value.type) {
     case "prose":
@@ -624,6 +651,8 @@ function ValueView({ value, onSelect, clamp, onReadAll }: { value: SectionValue;
           ))}
         </div>
       );
+    case "route":
+      return <RouteRows rows={value.rows} />;
     case "chips":
       return (
         <div role="list" style={CHIPS}>

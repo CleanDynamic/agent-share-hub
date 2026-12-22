@@ -28,7 +28,7 @@ export type PhoneRowTrail =
   | { kind: "node"; node: ReactNode };
 
 export interface PhoneRowProps {
-  title: string;
+  title: ReactNode;
   line?: string;
   lead?: PhoneRowLead;
   trail?: PhoneRowTrail;

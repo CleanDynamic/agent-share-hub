@@ -9,6 +9,7 @@
  * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
  */
 
+import { ROUTE_VIEW_COPY } from "./routeView";
 import { buildStepsBare, CODE_TYPE, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import type { NodeTree } from "./types";
 
@@ -130,7 +131,11 @@ export const STEP_GROUP_COPY = {
 } as const;
 
 /** What the tiles inside a step are called: a check's are its test cases; anything else's were sent with it. */
-export const insideLabelOf = (step: Pick<Step, "kind">, count: number): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.attached(count));
+export const insideLabelOf = (step: Pick<Step, "kind">, count: number, subagents = 0): string => {
+  if (step.kind === "check") return STEP_GROUP_COPY.testCases;
+  // RT-08: a subagent worked inside the step; it was not attached to it.
+  return [count > subagents ? STEP_GROUP_COPY.attached(count - subagents) : null, subagents > 0 ? ROUTE_VIEW_COPY.count(subagents) : null].filter(Boolean).join(" · ") || STEP_GROUP_COPY.attached(count);
+};
 
 /** A file a step made, as the List draws it under the step: its number in the group and its name. */
 export interface GroupOutput {

@@ -7,8 +7,8 @@ type Row = Record<string, unknown> & { id: string; type: string; title: string |
 export const STEP_SIX = "Write the engine from the rules table";
 
 const SUBAGENTS = [
-  { id: "00000000-0000-4000-8000-0000000d0063", title: "Read the rules table into named constants", messages: 9, returned: "Five constants" },
-  { id: "00000000-0000-4000-8000-0000000d0064", title: "Work five estates by hand", messages: 14, returned: "Five worked estates" },
+  { id: "00000000-0000-4000-8000-0000000d0063", title: "Read the rules table into named constants", messages: 9, returned: "five constants" },
+  { id: "00000000-0000-4000-8000-0000000d0064", title: "Work five estates by hand", messages: 14, returned: "five worked estates" },
 ];
 
 export function withExampleRoute<T extends Record<string, unknown[]>>(seed: T): T {
