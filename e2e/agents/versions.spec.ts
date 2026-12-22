@@ -88,6 +88,7 @@ test("on a posted build a version a step used is kept, the save says so, and Rem
   await expect(panel).not.toContainText("not kept");
   await notice(page, 1).getByRole("button", { name: "Remove" }).click();
   await expect(panel).toContainText("v1, not kept");
+  await panel.getByText("v1, not kept").first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath("not-kept.png") });
 
   await page.getByTestId("step-card").filter({ hasText: "Estate letter drafter" }).first().click({ position: { x: 300, y: 12 } });
