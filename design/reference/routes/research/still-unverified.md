@@ -1,14 +1,16 @@
 # Still unverified
 
 What RT-09 did not add to the registry, or added without a full source, and what would settle each. The tables were read on 16 December
-2026. The pages behind them could not be read again on 22 December: this session's network allows none of the vendors' documentation sites.
+2026. On 22 December the session's network reached only Anthropic's pages and Google Cloud's front page, out of 174 sites; the rest were
+refused, so every other row still rests on the 16 December reading.
 An unknown is left out of the registry. It is never written as "no".
 
-## Products not added as entries of their own
+## Rows not added as entries of their own
 
 | Row | Why | What would settle it |
 | --- | --- | --- |
 | Windsurf Cascade | Devin Desktop's old name, from 2 June 2026. "Windsurf" finds Devin Desktop | Nothing to settle |
+| The two Claude models launched on 21 December 2026 | They came out after the tables were read | A row for each in `models.csv` |
 | ScaleDown (the fifth model, Toolcall) | ScaleDown's homepage names four models and its newer docs five. The registry has four | ScaleDown's own model list, once both pages agree |
 | Codex App Server, GitHub Copilot CLI, Kiro CLI, Devin CLI | Added, but from their product's shared row: each has no row of its own. Only the jobs that row gives that surface are claimed | A row for each |
 
@@ -45,7 +47,7 @@ Obsidian has no job at all: whether it has an official MCP server, and what its 
 
 ## MCP servers that exist, but not where they run
 
-codex, langsmith, lovable, v0, make, langfuse, and Base44 backend and LangSmith Managed Agents. Each says it has a server; none of the pages read says whether it is remote or
+Codex, LangSmith, Lovable, v0, Make, Langfuse, Base44 backend and LangSmith Managed Agents. Each says it has a server; the research did not establish whether it is remote or
 local, so job 4 is there and the server's details are not.
 What would settle it: the server's own set-up page.
 

@@ -479,6 +479,8 @@ const DUSK_INK: ReadonlySet<LogoKey> = new Set<LogoKey>([
   "unity", "unrealengine-icon",
   /* LG-04: near-black on Dusk too. */
   "mem0-icon", "pinecone-icon", "tailscale",
+  /* RT-09: Aider's dark green wordmark. */
+  "aider",
 ]);
 
 /** LG-04: full-colour pack files that cannot be seen in one room, each with the pack's own one-colour file of the same mark.

@@ -13,8 +13,22 @@ Rows mostly `U` (five or more of the eight detail columns): Kiro, Kiro Crew, Goo
 
 ## Reading the sources again
 
-Not possible for the rows that changed. This session's network allows code hosts and package registries, and refuses the vendors' documentation
-sites. No difference was found because none could be looked for; every job keeps the table's own `checked_date`.
+Of the 174 sites the two tables name, this session's network allows four: `code.claude.com`, `platform.claude.com`, `www.anthropic.com` and
+`cloud.google.com`. Read again on 22 December 2026:
+
+| Row | Page | What it says now |
+| --- | --- | --- |
+| Claude Sonnet 4.5, Opus 4.1, Sonnet 4, Opus 4 | platform.claude.com, model deprecations | The dates agree: 30 November, 5 August, 15 June and 15 June 2026 |
+| Claude Opus 4.5 | the same | Deprecated on 23 November 2026, retires on 22 January 2027. Still served, so it stays legacy |
+| Claude Code | code.claude.com, `mcp.md` and `sub-agents` | A local server through `claude mcp serve`, and a subagent has its own model: both agree |
+| Claude in Chrome | code.claude.com, `chrome` | Shares the visible browser's sign-in: agrees |
+| Claude Console | platform.claude.com, release notes | Workbench is now Playground: agrees. Legacy access ended on 17 August 2026 |
+| Claude Design | www.anthropic.com | Launched on Opus 4.7 as a research preview: agrees |
+
+**One difference.** The release notes list two Claude models launched on 21 December 2026, five days after the tables were read. They are not in
+`models.csv`, so they are not added here.
+
+Every other job keeps the table's own `checked_date`.
 
 ## Assumptions
 

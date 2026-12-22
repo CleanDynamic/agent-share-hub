@@ -347,7 +347,7 @@ export const MODEL_VERSIONS: readonly ModelVersion[] = [
     modality: "text",
     status: "current",
     isNew: false,
-    aliases: ["deepseek-v4-pro", "deepseek_v4_pro", "DeepSeek V4 Pro", "deepseek v4 pro", "deepseek-v4.pro"],
+    aliases: ["deepseek-v4-pro", "deepseek_v4_pro", "DeepSeek V4 Pro", "deepseek v4 pro", "deepseek-v4.pro", "DeepSeek-V4-Pro-0813"],
   },
   { id: "deepseek-v4-1-flash", name: "DeepSeek V4.1 Flash", lab: "DeepSeek", modality: "text", status: "current", isNew: false, aliases: ["deepseek-flash", "deepseek-v4-flash"] },
   { id: "deepseek-v4-1-flash-1017", name: "DeepSeek V4.1 Flash 1017", lab: "DeepSeek", modality: "text", status: "current", isNew: false, aliases: [] },
