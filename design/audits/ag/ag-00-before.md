@@ -86,7 +86,7 @@ AG-09 Part 2 reads old values as this table maps them. Read, never rewritten. "S
 | `ongoing`, with its `detail` | It keeps running; the detail stays as its ongoing goal | none |
 | no new keys, old `runs` | As `behaviourFromRuns` reads it today, then this table | `runs` "at most n times", the same way |
 
-`at_most` counts rounds of whatever the condition checks. The README's table turns it into "At most 3 review cycles", so it reads as kind review cycles. That can be wrong for a condition that is not a review ("until the tests pass"). See Questions.
+`at_most` counts how many times whatever the condition checks came round, so it reads as kind times: "until the tests pass · at most 3 times" (answered after review). Review cycles are only for a reviewer sending work back.
 
 ## Decisions taken without asking
 

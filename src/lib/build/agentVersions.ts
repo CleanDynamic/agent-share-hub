@@ -1,8 +1,10 @@
 /* AG-01: an agent's setup has versions. PURE, but for registering the cleaners the extras writer uses.
 
-   An agent's node holds its setup as it is now, with `payload.version` (absent: 1). Saving a change to the setup moves the setup it
-   had into `payload.previous`, with its number and the step that changed it, and raises the number. The newest PREVIOUS_MAX are
-   kept; older ones are a count (`payload.previous_more`). What names an agent keeps the version it named (`agent_version`, on the
+   An agent's node holds its setup as it is now, with `payload.version` (absent: 1). A save that changes the setup keeps the one it
+   had only when it matters: a step used it, or the builder said which step changed it ("Changed in"). It then goes into
+   `payload.previous`, with its number and that step, and the number rises. Any other save replaces the setup and leaves the number
+   alone, because a kept setup is public with a posted build: a drafting edit, or a name taken out, must not stay readable. The
+   newest PREVIOUS_MAX are kept; older ones are a count (`payload.previous_more`). What names an agent keeps the version it named (`agent_version`, on the
    input itself, or on a prompt inside the agent or a check of it); with none stored it reads as the version now.
 
    A name, a title, a colour or what a run cost is not setup, so changing one makes no version. A subagent is one run, not a setup:
@@ -32,7 +34,14 @@ export const VERSION_COPY = {
   /** A previous version with no step named. */
   noStep: "Step not recorded",
   changedField: "Changed in",
-  changedHint: "The step where this change happened. A save makes a new version.",
+  changedHint: "The step where this change happened. Keeps the version before it, which readers can see.",
+  /** What a step that used a version no longer kept reads. */
+  notKept: (version: number) => `${VERSION_COPY.short(version)}, not kept`,
+  /** Said when a save on a posted build keeps a version, with Remove beside it. */
+  readersSee: (version: number) => `Readers can still see ${VERSION_COPY.short(version)}`,
+  remove: "Remove",
+  /** The history's line for it. */
+  removed: (version: number) => `Removed ${VERSION_COPY.short(version)}`,
   noInstructions: "No instructions",
   removeLabel: (version: number) => `Remove ${VERSION_COPY.short(version)}`,
 } as const;
@@ -142,8 +151,8 @@ function withoutSecrets(value: unknown): unknown {
 }
 
 /**
- * The payload after a save changed the setup: the setup it had goes to `previous` with the step that changed it, and the version
- * rises. The same payload when the setup is as it was.
+ * The payload after a save changed a setup worth keeping (`keepsVersion`): the setup it had goes to `previous` with the step that
+ * changed it, and the version rises. The same payload when the setup is as it was.
  */
 export function withNewVersion(before: unknown, now: Raw, changedIn: string | null): Raw {
   if (!setupChanged(before, now)) return now;
@@ -153,7 +162,7 @@ export function withNewVersion(before: unknown, now: Raw, changedIn: string | nu
   return {
     ...now,
     version: held.version + 1,
-    previous: rows.slice(0, PREVIOUS_MAX).map((row) => ({ version: row.version, ...(row.changedIn ? { changed_in: row.changedIn } : null), setup: row.setup })),
+    previous: previousOf(rows.slice(0, PREVIOUS_MAX)),
     ...(more > 0 ? { previous_more: more } : null),
   };
 }
@@ -178,10 +187,49 @@ export function withAgentVersion(node: VersionedNode, agentId: string, version: 
   return next === payload ? null : next;
 }
 
+/** Whether a node used the agent as it is now: it names it and has not said an earlier version. */
+const usesNow = (node: VersionedNode, agentId: string, version: number): boolean => {
+  const payload = isRecord(node.payload) ? node.payload : {};
+  const now = (stored: unknown) => (whole(stored) ?? version) === version;
+  return (Array.isArray(payload.uses) && payload.uses.some((use) => isRecord(use) && use.node_id === agentId && now(use.agent_version))) || ((node.parent_id === agentId || testedOf(payload) === agentId) && now(payload.agent_version));
+};
+
+/** Whether the setup an agent had is kept when a save changes it: a step used it, or the builder said which step changed it. */
+export const keepsVersion = (nodes: readonly VersionedNode[], agentId: string, version: number, changedIn: string | null): boolean =>
+  Boolean(changedIn) || nodes.some((node) => node.id !== agentId && usesNow(node, agentId, version));
+
+/** `previous` as it is stored. */
+export const previousOf = (rows: readonly PreviousVersion[]): Raw[] => rows.map((row) => ({ version: row.version, ...(row.changedIn ? { changed_in: row.changedIn } : null), setup: row.setup }));
+
+/** `previous` with one version taken out, as the extras writer takes it. */
+export const previousWithout = (payload: unknown, version: number): Raw[] => previousOf(agentVersionsOf(payload).previous.filter((entry) => entry.version !== version));
+
+/** What a step says of the earlier version it used: "v1", or "v1, not kept" once that setup is gone. Null for the version now. */
+export function usedLine(stored: unknown, agentPayload: unknown): string | null {
+  const used = whole(stored);
+  const { version, previous } = agentVersionsOf(agentPayload);
+  if (used === null || used >= version) return null;
+  return previous.some((entry) => entry.version === used) ? VERSION_COPY.short(used) : VERSION_COPY.notKept(used);
+}
+
+/** What a node says of the versions it used: by agent for each input, and of the agent it sits in or tests. */
+export function usedLinesOf(node: VersionedNode, agents: ReadonlyMap<string, VersionedNode>): { inputs: Record<string, string>; own: string | null } {
+  const payload = isRecord(node.payload) ? node.payload : {};
+  const inputs: Record<string, string> = {};
+  for (const use of Array.isArray(payload.uses) ? payload.uses : []) {
+    const agent = isRecord(use) && typeof use.node_id === "string" ? agents.get(use.node_id) : undefined;
+    const said = agent && isRecord(use) ? usedLine(use.agent_version, agent.payload) : null;
+    if (agent && said) inputs[agent.id] = said;
+  }
+  const tested = testedOf(payload);
+  const agent = agents.get(node.parent_id ?? "") ?? (typeof tested === "string" ? agents.get(tested) : undefined);
+  return { inputs, own: agent ? usedLine(payload.agent_version, agent.payload) : null };
+}
+
 registerCleaners(AGENT, {
   /** The list with a version taken out by the builder; nothing else writes it through the extras writer. */
   previous: (value) => {
     const rows = agentVersionsOf({ version: Number.MAX_SAFE_INTEGER, previous: value }).previous.slice(0, PREVIOUS_MAX);
-    return rows.length > 0 ? (rows.map((row) => ({ version: row.version, ...(row.changedIn ? { changed_in: row.changedIn } : null), setup: row.setup })) as unknown as Json) : null;
+    return rows.length > 0 ? (previousOf(rows) as unknown as Json) : null;
   },
 });

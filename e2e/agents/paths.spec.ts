@@ -24,7 +24,10 @@ test("What are you recording? picks the questions, and each path saves where it 
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await installFakeDb(page, draftSeed("iht"));
+  // The fixture's site has no `team` type; this one has it switched on.
+  const seed = draftSeed("iht");
+  const types = seed.node_types as Record<string, unknown>[];
+  await installFakeDb(page, { ...seed, node_types: [...types, { ...types[0], key: "team", label: "Team", is_active: true }] });
   await servePictures(page);
   await signIn(page);
   await page.goto(`/compose/${MAP_VISUALISER_BUILDS.iht.build.id}`, { waitUntil: "load" });
@@ -86,6 +89,27 @@ test("What are you recording? picks the questions, and each path saves where it 
   await page.getByTestId("progression-save").click();
   await expect(page.getByTestId("step-card").filter({ hasText: "Night watch" }).first().getByTestId("container-eyebrow")).toHaveText("Agent");
 
+  // A run of an agent that is there, which started another way: just this run, so its step keeps the words and the agent stays v2.
+  await openAdd(page);
+  await answer(page, /^A run that started on its own/);
+  await next(page);
+  await answer(page, /Estate letter drafter/);
+  await next(page);
+  await page.getByRole("checkbox", { name: "When something happened" }).uncheck({ force: true });
+  await page.getByRole("checkbox", { name: "On a schedule" }).check({ force: true });
+  await next(page);
+  await next(page);
+  await expect(title(page)).toHaveText("Did the agent change, or just this run?");
+  await answer(page, /^Just this run/);
+  await page.screenshot({ path: test.info().outputPath("whose.png") });
+  await next(page);
+  await next(page);
+  await page.getByTestId("progression-save").click();
+  const panel = page.getByTestId("details-panel");
+  await expect(panel).toContainText("Started this time: On a schedule");
+  await expect(panel).toContainText("Agent 16 · v2");
+  await expect(panel).toContainText("a calculation is saved in the calculator");
+
   // A team.
   await openAdd(page);
   await answer(page, /^A team/);
@@ -93,6 +117,20 @@ test("What are you recording? picks the questions, and each path saves where it 
   await expect(title(page)).toHaveText("Which agents are in it?");
   await expect(page.getByTestId("progression-eyebrow")).toHaveText("Add a team · Question 1 of 5");
   expect(errors).toEqual([]);
+});
+
+test("A team is switched off, not left to fail at Save, while the site has no team type", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" })).newPage();
+  await installFakeDb(page, draftSeed("iht"));
+  await servePictures(page);
+  await signIn(page);
+  await page.goto(`/compose/${MAP_VISUALISER_BUILDS.iht.build.id}`, { waitUntil: "load" });
+  await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 90_000 });
+  await openAdd(page);
+  await expect(page.getByRole("radio", { name: /^A team/ })).toBeDisabled();
+  await expect(page.getByTestId("choice-row").filter({ hasText: "A team" })).toContainText("Not available yet");
+  await page.screenshot({ path: test.info().outputPath("no-team.png") });
 });
 
 test("on a phone the six answers fit the sheet", async ({ browser }) => {

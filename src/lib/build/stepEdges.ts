@@ -35,6 +35,8 @@ export interface EdgeRow {
   name: string;
   /** "1.2 · Dataset" under the name. */
   place: string;
+  /** AG-01: the earlier version of an agent this step used: "v1", or "v1, not kept". */
+  version?: string;
   /** The step it came from, as the tab says it when it is pointed at ("Step 3"); null for a file or a tool. */
   note: string | null;
   /** Its place in the order the build first takes things in: the colour, as the Map's for one build. */
@@ -139,6 +141,7 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
       open: use.node_id,
       sent: false,
       use,
+      ...(step.usedVersions?.[use.node_id] ? { version: step.usedVersions[use.node_id] } : null),
       usedIn: [],
       usedInIds: [],
     });

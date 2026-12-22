@@ -240,6 +240,8 @@ export interface AgentView extends InputsView {
   name: string | null;
   defaultName: string;
   model: string | null;
+  /** An agent only: its step's note, the builder's own words. */
+  note?: string;
   /** AG-01, an agent only: the version its setup is at. Absent for a subagent, which is one run. */
   version?: number;
   runs: Runs | null;
@@ -321,6 +323,8 @@ export interface CheckView extends InputsView {
   number: string;
   title: string | null;
   defaultTitle: string;
+  /** AG-01: the earlier version of the agent it tested. */
+  usedVersion?: string;
   check: CheckFacts;
   /** SV-29: the tiles a comparison row can name, and the kind of the tile under test (its metric defaults from it). */
   evalChoices?: { testedKind: TestedKind; tiles: readonly { id: string; label: string }[] };
@@ -446,7 +450,7 @@ export interface DetailsHandlers {
   onTrainedOn?: (resultId: string, file: File) => void;
   /** CA-05 P9: how an agent tidies its notes and what it changes each round; an empty string takes a line off. Absent: the wells are not shown. */
   /** AG-01: after a save's other writes: the agent's payload as the save found it, and the step that changed it, when said. */
-  onAgentVersion?: (id: string, before: unknown, changedIn: string | null) => void;
+  onAgentVersion?: (id: string, before: unknown, changedIn: string | null) => unknown;
   onAgentNotes?: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
   /** CA-05 P8: say how a model was run (null takes it off). Absent: How it was run and Where are not shown. */
   onModelRun?: (id: string, run: ModelRun | null) => void;

@@ -10,7 +10,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
+import { VERSION_COPY, agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
 import { subagentPatch } from "@/lib/build/stepModels";
 import { teammateSessions } from "@/lib/build/teammates";
 import { asksHowRun } from "@/lib/build/modelRun";
@@ -168,7 +168,7 @@ function VersionEdit({ view, phone, changedIn, onChangedIn, onExtras }: { view: 
                 onRemove={() => {
                   const next = kept.filter((row) => row.version !== entry.version);
                   setKept(next);
-                  onExtras(view.id, { previous: next.map((row) => ({ version: row.version, changed_in: row.changedIn, setup: row.setup })) });
+                  onExtras(view.id, { previous: previousOf(next) });
                 }}
               />
             ))}

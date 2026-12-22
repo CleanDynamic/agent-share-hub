@@ -149,7 +149,7 @@ const tiles = (n: number) => noun(n, "step");
 /** The "Uses" rows: what the tile takes in. */
 function usesOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   if (!("uses" in tile) || tile.uses.length === 0) return null;
-  const items = tile.uses.map((row) => ({ ...refItem(build, row.use.node_id, row.label), ...(build.ref(row.use.node_id) ? null : { detail: row.sub }) }));
+  const items = tile.uses.map((row) => ({ ...refItem(build, row.use.node_id, row.label), ...(build.ref(row.use.node_id) ? (row.version ? { detail: row.version } : null) : { detail: [row.sub, row.version].filter(Boolean).join(" · ") }) }));
   return { type: "links", items, count: tiles(items.length) };
 }
 
@@ -443,6 +443,8 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   }),
   USES,
   OUTPUTS,
+  /* AG-02: the step's note: the builder's description, and what one run did differently from the agent's setup. */
+  S("stepNote", "Note", "The builder's own words about the step", (tile) => (tile.kind === "agent" ? prose(tile.note ?? "") : null)),
   RUNTIME.runsWhen,
   ...(team ? [] : [RUNTIME.definedIn, RUNTIME.trace, RUNTIME.install, RUNTIME.shape]),
   RUNTIME.buildCost,
@@ -635,7 +637,7 @@ export function sectionsOf(kind: TileKind): readonly SectionDef[] {
 }
 
 /** UX-02 P9: sections read from the tile, not asked for: never named as not set. */
-const READ_ONLY = new Set(["file", "place"]);
+const READ_ONLY = new Set(["file", "place", "stepNote"]);
 
 /** What a tile holds, section by section, in order; an empty section is left out and named in `notSet`. */
 export function readSections(tile: DetailsView, build: BuildFacts): { sections: ReadSection[]; notSet: string[] } {
@@ -681,7 +683,7 @@ export function headOf(tile: DetailsView): TileHead {
       // WD-14: where it sits, as the window says it ("Code 3.2 · Sent with Step 3"); the language and length are the mono line's.
       return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, tile.inside?.role === "sent" && tile.inside.ownerNumber ? `Sent with Step ${tile.inside.ownerNumber}` : tile.inside?.role === "made" && tile.inside.ownerNumber ? `Made by Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
     case "check":
-      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null), tool: null, model: null };
+      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null, tile.usedVersion ? `Agent ${tile.usedVersion}` : null), tool: null, model: null };
     case "decision":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "works in the app"), tool: null, model: null };
     case "file":

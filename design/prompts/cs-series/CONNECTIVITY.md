@@ -88,7 +88,7 @@ These replace the older words in the last column. AG-00 changed the words here; 
 | Tasks | What an agent was asked to do, each with what it delivered and where it went | Jobs (an agent's) |
 | Where it ran | The harness, framework or code an agent ran in | Runs in |
 | How they worked together | Who sent what to whom in a team, who took over, and what repeated or waited | Orchestration pattern |
-| At most 3 review cycles | A limit that says what it counts: review cycles, tool calls, minutes, spend | At most n rounds |
+| At most 3 times | A limit that says what it counts: times, tool calls, minutes, spend; review cycles only where a reviewer sends work back | At most n rounds |
 
 ### Step windows (WD series)
 

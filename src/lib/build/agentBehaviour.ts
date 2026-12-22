@@ -31,7 +31,7 @@ export type AgentFinishHow = (typeof AGENT_FINISHES)[number];
 export interface AgentFinish {
   how: AgentFinishHow;
   detail?: string;
-  /** At most this many rounds; for the condition and the goal. */
+  /** At most this many times; for the condition and the goal. */
   at_most?: number;
 }
 
@@ -252,13 +252,15 @@ export const BEHAVIOUR_COPY = {
   starts: "When it starts",
   finishes: "When it finishes",
   atOnce: "How many at once",
+  startedThisTime: (said: string) => `Started this time: ${said}`,
+  finishedThisTime: (said: string) => `Finished this time: ${said}`,
 } as const;
 
 export const startLabel = (entry: StartEntry): string => [STARTS_LABEL[entry.on], entry.detail].filter(Boolean).join(" · ");
 
-/** "Again until the tests pass · at most 3 rounds". */
+/** "Again until the tests pass · at most 3 times". */
 export function finishLabel(finish: AgentFinish): string {
-  const atMost = finish.at_most !== undefined ? ` · at most ${finish.at_most} ${finish.at_most === 1 ? "round" : "rounds"}` : "";
+  const atMost = finish.at_most !== undefined ? ` · at most ${finish.at_most} ${finish.at_most === 1 ? "time" : "times"}` : "";
   switch (finish.how) {
     case "condition":
       return `${finish.detail ? `Again ${untilClause(finish.detail)}` : FINISHES_LABEL.condition}${atMost}`;
@@ -314,6 +316,35 @@ export const sameBehaviour = (a: AgentBehaviour, b: AgentBehaviour): boolean => 
   const said = (x: AgentBehaviour) => JSON.stringify([startsOf(x.starts), finishesOf(x.finishes), atOnceOf(x.atOnce)]);
   return said(a) === said(b);
 };
+
+/**
+ * AG-02: a run recorded of an agent that is there, beside what the agent says of itself: a run is not its setup. An answer the
+ * agent did not have is filled in, one the run does not give or gives the same is left, and one that differs is for the builder
+ * to say: the agent changed, or just this run. `behaviour` is the agent's own, with what was filled in.
+ */
+export type RunAnswer = "starts" | "finishes";
+export function runBeside(agent: AgentBehaviour, run: AgentBehaviour): { behaviour: AgentBehaviour; filled: RunAnswer[]; differs: RunAnswer[] } {
+  const filled: RunAnswer[] = [];
+  const differs: RunAnswer[] = [];
+  const kept: AgentBehaviour = { starts: startsOf(agent.starts), finishes: finishesOf(agent.finishes), atOnce: run.atOnce };
+  const said: AgentBehaviour = { starts: startsOf(run.starts), finishes: finishesOf(run.finishes), atOnce: run.atOnce };
+  if (said.starts.length > 0) {
+    if (kept.starts.length === 0) filled.push("starts");
+    else if (JSON.stringify(said.starts) !== JSON.stringify(kept.starts)) differs.push("starts");
+  }
+  if (said.finishes) {
+    if (!kept.finishes) filled.push("finishes");
+    else if (JSON.stringify(said.finishes) !== JSON.stringify(kept.finishes)) differs.push("finishes");
+  }
+  return { behaviour: { ...kept, ...(filled.includes("starts") ? { starts: said.starts } : null), ...(filled.includes("finishes") ? { finishes: said.finishes } : null) }, filled, differs };
+}
+
+/** What one run did differently, in words for its step's note: "Started this time: On a schedule · Fridays". */
+export const thisTimeLine = (run: AgentBehaviour, differs: readonly RunAnswer[]): string =>
+  [
+    differs.includes("starts") ? BEHAVIOUR_COPY.startedThisTime(run.starts.map(startLabel).join(", ")) : null,
+    differs.includes("finishes") && run.finishes ? BEHAVIOUR_COPY.finishedThisTime(finishLabel(run.finishes)) : null,
+  ].filter(Boolean).join("\n");
 
 const cleaners = {
   starts: (value: unknown): Json | null => {

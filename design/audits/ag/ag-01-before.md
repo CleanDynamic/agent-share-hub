@@ -27,3 +27,11 @@ Read on 22 December 2026, on the branch AG-00 left.
 2. `madeInSession` in `placement.ts` adds the changes to what `builtBySession` finds; `BuiltPieces.tsx` draws "name · v1, made in Step 2".
 3. `sent`, `teammate_session` and `internals` on the subagent's node, in its fields, its tile and the teammate session's head.
 4. The version in the tile's eyebrow (above one), in the panel's head line, and the earlier versions under "More detail".
+
+## After review (22 December)
+
+A kept setup is public with a posted build, and redaction only catches keys and tokens, so only versions that matter are kept.
+
+- **Kept only if** a step used the version (an input that names the agent, a prompt inside it, a check of it) or the builder filled in "Changed in". Otherwise the save replaces the setup and the number stays.
+- **On a posted build,** a save that keeps one says "Readers can still see v1", with Remove beside it.
+- **A step that used an earlier version says so:** "v1", or "v1, not kept" once it was removed or fell past the ten.

@@ -44,11 +44,11 @@ export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick
   step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
 
 /** Line 1: "1.2 · Dataset · Part of Step 1". */
-export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView">>): string {
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion">>): string {
   const parent = parentNumberOf(step);
   // WD-14 (Decision 18): code says where it sits: "3.2 · Code · Sent with Step 3", "3.3 · Code · Made by Step 3", "6.1 · Code" in a manual step.
   const where = step.kind === "code" && step.codeView ? (step.codeView.role === "sent" && parent ? CODE_INSIDE_COPY.sentWith(parent) : step.codeView.role === "made" && step.codeView.madeBy ? CODE_INSIDE_COPY.madeBy(step.codeView.madeBy.number) : null) : parent ? STEP_GROUP_COPY.partOf(parent) : null;
-  return [step.number ? stepLabel(step.number) : null, isInstructions(step) ? null : windowKindOf(step), step.kind === "code" && step.codeView?.role === "manual" ? null : where].filter(Boolean).join(" · ");
+  return [step.number ? stepLabel(step.number) : null, isInstructions(step) ? null : windowKindOf(step), step.kind === "code" && step.codeView?.role === "manual" ? null : where, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
 /** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */

@@ -48,3 +48,8 @@ Read on 22 December 2026, after AG-01.
 2. `AddAgentDialog.tsx`: the first screen, the paths' screens, and saving to a new agent, an agent in the build or a step.
 3. `SandboxPage.tsx` gives it the build's agents and steps. "Not available yet" and the Type cards go.
 4. "Paste its file instead" is written and hidden until AG-03 gives it something to open.
+
+## After review (22 December)
+
+- **A run of an agent that is there is kept apart from its setup.** An answer the agent did not have is filled in, with no new version. The same answer saves nothing. A different one asks "Did the agent change, or just this run?". Only "The agent changed" changes the agent, under AG-01's rule for keeping versions. "Just this run" adds a line to the step's note. There is no run record.
+- **"A team" is shown switched off, with "Not available yet",** when the site's `team` type is not switched on.

@@ -191,6 +191,7 @@ import { scrollToShow } from "./pageScroll";
 import { MotionChannel, MotionChannelContext } from "./listMotion";
 import { BASE, scrollBehavior } from "@/lib/theme/motion";
 import type { Drawn } from "@/lib/build/buildSelection";
+import { VERSION_COPY } from "@/lib/build/agentVersions";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { GroupLabelsProvider } from "./groupLabels";
@@ -261,6 +262,8 @@ const PUBLISH_OFFLINE = "You're offline. Post when you reconnect.";
 /** The later of two moments, either of which may be missing. */
 /** SV-07 P3: where a jump tab puts a session's head: this far below the sticky header. */
 const JUMP_GAP = 24;
+/** How long "Readers can still see v1" stays, long enough to press Remove; the agent's window has Remove for good. */
+const VERSION_NOTICE_MS = 20_000;
 
 /** SV-26 P3: these windows load the first time they open, or at idle once the composer is ready (lazyWindow.tsx). */
 const AddManualStepDialog = lazyWindow<ComponentProps<typeof AddManualStepDialogImpl>>(() => import("./AddManualStepDialog").then((m) => ({ default: m.AddManualStepDialog })), (p) => p.open);
@@ -547,6 +550,8 @@ function SandboxPageBody() {
 
   const [addAgentOpen, setAddAgentOpen] = useState(false);
   /** CA-13 P1, P2: Add › Decision, disabled until the `decision` node type is live. */
+  /** AG-02: a build can't hold a team until the site's `team` type is switched on. */
+  const teamsAvailable = Boolean(useNodeType(compose.nodeTypes, "team")?.is_active);
   const decisionType = useNodeType(compose.nodeTypes, "decision");
   const decisionAvailable = Boolean(decisionType?.is_active);
   const [addDecisionOpen, setAddDecisionOpen] = useState(false);
@@ -1645,6 +1650,14 @@ function SandboxPageBody() {
     [prompts, afterWrite, settleSeed, sessionToWrite, select],
   );
 
+  /** AG-01: a version kept on a posted build is public, so the save says so, with Remove beside it. */
+  const posted = (build as { status?: string } | null)?.status !== undefined && (build as { status?: string } | null)?.status !== "draft";
+  const onKeepVersion = async (id: string, before: unknown, changedIn: string | null) => {
+    const kept = await prompts.keepVersion(id, before, changedIn);
+    if (kept === null || !posted) return;
+    toast(VERSION_COPY.readersSee(kept), { duration: VERSION_NOTICE_MS, action: { label: VERSION_COPY.remove, onClick: () => void track(VERSION_COPY.removed(kept), () => prompts.removeVersion(id, kept)) } });
+  };
+
   /** SW-08 P1: a team, made with every agent the Team progression added; then it is selected, as an agent is. */
   const onAddTeam = useCallback(
     async ({ note, ...input }: AddTeamInput) => {
@@ -2698,8 +2711,7 @@ function SandboxPageBody() {
   };
 
   /* ── CA-17 P4: the map of sessions ── */
-  const published = (build as { status?: string } | null)?.status !== undefined && (build as { status?: string } | null)?.status !== "draft";
-  const mapSettings = makerMapOf(made, published);
+  const mapSettings = makerMapOf(made, posted);
   const mapModel = useMemo(() => sessionMapFor({ groups, steps, files: mapFiles, making: madeShown }), [groups, steps, mapFiles, madeShown]);
   /** The map's selected session: a session's key held in the page's selection (a link to a session selects it too). */
   const mapSelected = selectedId && mapModel.sessions.some((session) => session.key === selectedId) ? selectedId : null;
@@ -2884,7 +2896,7 @@ function SandboxPageBody() {
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
     onAgentNotes: prompts.setAgentNotes,
-    onAgentVersion: prompts.keepVersion,
+    onAgentVersion: onKeepVersion,
     onSessionTogether: (key, keys) => void onSessionTogether(key, keys),
     onDownload: (id) => void download(id),
     onFields: prompts.setFields,
@@ -2998,14 +3010,16 @@ function SandboxPageBody() {
             route: routeOf(step, { steps, groups, names: listFacts.names }),
           })),
         sessions: teammateSessions(groups),
-        onChangeAgent: (id, input, changedIn) => {
+        onChangeAgent: (id, input, changedIn, run) => {
           const found = viewOf(id);
           if (found?.kind !== "agent") return;
-          const writes = agentChangeWrites(found, input, changedIn, detailsStepped);
+          const writes = agentChangeWrites(found, input, changedIn, detailsStepped, run?.filled);
           select(id);
-          if (writes.length === 0) return;
+          const words = run?.words;
+          if (writes.length === 0 && !words) return;
           void track(`Saved ${editTitle(found)}`, async () => {
-            for (const run of writes) run();
+            for (const write of writes) write();
+            if (words) await prompts.addNote(id, words);
           });
         },
         onAddInside: (stepId, input) =>
@@ -3504,6 +3518,7 @@ function SandboxPageBody() {
         seed={agentSeed}
         inBuild={inBuild}
         paths={agentPaths}
+        teamsAvailable={teamsAvailable}
         onAdd={(input) => void stepOf.agent(input)}
         onAddTeam={(input) => void stepOf.team(input)}
       />

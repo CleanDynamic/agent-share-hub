@@ -2,11 +2,12 @@
 // keeps the version it used; a session lists what it made and what it changed; a teammate link round-trips.
 import { describe, expect, it } from "vitest";
 
-import { PREVIOUS_MAX, agentVersionsOf, usedVersionOf, withAgentVersion, withNewVersion } from "./agentVersions";
+import { PREVIOUS_MAX, agentVersionsOf, keepsVersion, previousWithout, usedVersionOf, withAgentVersion, withNewVersion } from "./agentVersions";
 import { methodOf } from "./forkRules";
 import { buildSteps, usesOf } from "./graph";
 import { builtLine, madeInSession } from "./placement";
 import { subagentFactsOf, subagentPatch } from "./stepModels";
+import { stepEdgesOf } from "./stepEdges";
 import { cleanExtras } from "./tileExtras";
 import type { NodeTree } from "./types";
 
@@ -84,6 +85,32 @@ describe("a step keeps its version", () => {
     expect(withAgentVersion(node("p", "prompt", { text: "go" }, 1, "a"), "a", 2)).toMatchObject({ agent_version: 2 });
     expect(withAgentVersion(node("c", "eval_run", { tests: "a" }, 1), "a", 2)).toMatchObject({ agent_version: 2 });
     expect(withAgentVersion(node("x", "prompt", { text: "go" }, 1), "a", 2)).toBeNull();
+  });
+});
+
+describe("only a version that matters is kept", () => {
+  const user = (payload: Raw, parent: string | null = null) => node("p", "prompt", { text: "go", ...payload }, 2, parent);
+  const input = (agent_version?: number) => ({ uses: [{ kind: "output", node_id: "a", ...(agent_version ? { agent_version } : null) }] });
+
+  it.each([
+    ["a step takes in its output", [user(input())], null, true],
+    ["a prompt sits inside it", [user({}, "a")], null, true],
+    ["a check tested it", [node("c", "eval_run", { tests: "a" }, 2)], null, true],
+    ["the builder said which step changed it", [], "p", true],
+    ["nothing used it and no step was named", [user({})], null, false],
+    ["what used it used an earlier one", [user(input(1))], null, false],
+  ])("%s", (_, nodes, changedIn, kept) => {
+    expect(keepsVersion(nodes as NodeTree[], "a", 2, changedIn as string | null)).toBe(kept);
+  });
+
+  it("the step says the earlier version it used, and that it was not kept once it is removed", () => {
+    const at2 = withNewVersion(agent, { ...agent, system_prompt: "Shorter." }, null);
+    const read = (payload: Raw) => {
+      const steps = buildSteps([node("a", "agent_config", payload, 1, null, [node("i", "prompt", { text: "in", agent_version: 1 }, 1, "a")]), node("p", "prompt", { text: "go", ...input(1) }, 2), node("c", "eval_run", { tested: "The letters", tests: "a", agent_version: 1 }, 3), node("n", "prompt", { text: "new", ...input() }, 4)]);
+      return [stepEdgesOf(steps[1], { steps, names: {} }).inputs[0].version, steps[0].children.find((child) => child.id === "i")?.usedVersion, steps[2].usedVersion, stepEdgesOf(steps[3], { steps, names: {} }).inputs[0].version];
+    };
+    expect(read(at2)).toEqual(["v1", "v1", "v1", undefined]);
+    expect(read({ ...at2, previous: previousWithout(at2, 1) })).toEqual(["v1, not kept", "v1, not kept", "v1, not kept", undefined]);
   });
 });
 

@@ -85,6 +85,7 @@ export interface ViewContext {
 }
 
 /** Every step, and (CA-04 P2) every tile sent with one, parents first. */
+const noteOf = (tree: readonly NodeTree[], id: string): string | null => findNode(tree, id)?.note?.trim() || null;
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
 
 /** CA-04 P2: what a tile inside another says in its eyebrow. */
@@ -149,7 +150,7 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     title: step.title,
     defaultTitle: step.defaultTitle,
     editable: !instructions,
-    ...(instructions ? null : { place: stepLabel(step.number) }),
+    ...(instructions ? null : { place: [stepLabel(step.number), step.usedVersion].filter(Boolean).join(" · ") }),
     sessionLine: instructions ? "Instructions" : typed && !inSession ? (tool ?? "Prompt") : [number ? `Session ${number}` : "Session", tool].filter(Boolean).join(" · "),
     detailLine: instructions ? "" : [facts ? modelsLineOf(facts, main ? modelRunLine(main, step.modelRun, { host: runHost }) : null) : null, when].filter(Boolean).join(" · "),
     typed,
@@ -255,6 +256,7 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     number: step.number,
     title: step.title,
     defaultTitle: step.defaultTitle,
+    ...(step.usedVersion ? { usedVersion: step.usedVersion } : null),
     check: step.check ?? { tested: step.text, passing: "", onFail: null, passed: null, total: null, runAt: null },
     evalChoices: evalChoicesOf(ctx.steps, step.uses.find((use) => use.kind === "output")?.node_id),
     // SW-08 P3: what it can say it tested, with the build's numbers; never itself.
@@ -293,6 +295,7 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(runHostsOf(ctx.tree).length > 0 ? { runHosts: runHostsOf(ctx.tree) } : null),
     // SV-27: the build's tiles, for the agent's deployment fields, worked out in their own chunk when its window opens.
     deploymentTree: ctx.tree,
+    ...(step.kind === "agent" && noteOf(ctx.tree, step.id) ? { note: noteOf(ctx.tree, step.id) as string } : null),
     ...(step.kind === "agent" && step.memoryTidy ? { memoryTidy: step.memoryTidy } : null),
     ...(step.kind === "agent" && step.changesEachRound ? { changesEachRound: step.changesEachRound } : null),
     runs: step.runs,

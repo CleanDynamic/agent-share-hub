@@ -148,6 +148,13 @@ describe("What are you recording? (AG-02 Part 1)", () => {
     expect(row("ownRun").disabled).toBe(false);
   });
 
+  it("a team is there but switched off while the site has none", () => {
+    open({ teamsAvailable: false });
+    expect(row("team").disabled).toBe(true);
+    expect(screen.getByText(RECORDING_COPY.noTeams)).toBeTruthy();
+    expect(screen.getAllByTestId("choice-row")).toHaveLength(6);
+  });
+
   it("Add as an agent starts on one I made, with its instructions", () => {
     const props = open({ seed: { harness: "hermes-agent", instructions: "Triage my inbox" } });
     expect(row("made").checked).toBe(true);
@@ -217,13 +224,43 @@ describe("where each path is saved", () => {
     expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ name: "Night watch", model: "", runs: { how: "schedule" }, behaviour: expect.objectContaining({ starts: [{ on: "schedule" }] }) }));
   });
 
-  it("a run on its own of an agent that is there is saved to it", () => {
-    const props = open();
-    choose("ownRun");
-    walk({ [R.whichOrNew]: () => radio("2 · Letter drafter") });
-    save();
-    expect(vi.mocked(props.paths.onChangeAgent).mock.calls[0][0]).toBe("a1");
-    expect(props.onAdd).not.toHaveBeenCalled();
+  describe("a run on its own of an agent that is there", () => {
+    const run = (props: ReturnType<typeof open>) => {
+      expect(props.onAdd).not.toHaveBeenCalled();
+      const [id, input, changedIn, said] = vi.mocked(props.paths.onChangeAgent).mock.calls[0];
+      return { id, behaviour: input.behaviour, changedIn, ...said };
+    };
+    const onSchedule = () => {
+      fireEvent.click(screen.getByRole("checkbox", { name: "When something happened" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "On a schedule" }));
+    };
+
+    it("that ran as the agent says changes nothing, and is not asked about", () => {
+      const props = open();
+      choose("ownRun");
+      expect(walk({ [R.whichOrNew]: () => radio("2 · Letter drafter") }).titles).not.toContain(R.whose);
+      save();
+      expect(run(props)).toEqual({ id: "a1", behaviour: DRAFTER.behaviour, changedIn: null, filled: [], words: null });
+    });
+
+    it("fills in an agent that did not say, and is not asked about", () => {
+      const props = open({ paths: data({ agents: [{ id: "a1", label: "2 · Letter drafter", current: () => ({ ...DRAFTER, behaviour: null }) }] }) });
+      choose("ownRun");
+      expect(walk({ [R.whichOrNew]: () => radio("2 · Letter drafter"), [R.ownStarts]: () => fireEvent.click(screen.getByRole("checkbox", { name: "On a schedule" })) }).titles).not.toContain(R.whose);
+      save();
+      expect(run(props)).toMatchObject({ behaviour: { starts: [{ on: "schedule" }], finishes: null }, filled: ["starts"], words: null });
+    });
+
+    it.each([
+      ["The agent changed", { starts: [{ on: "schedule" }], finishes: { how: "once" } }, null],
+      ["Just this run", DRAFTER.behaviour, "Started this time: On a schedule"],
+    ])("that differs asks whose it was: %s", (answer, behaviour, words) => {
+      const props = open();
+      choose("ownRun");
+      expect(walk({ [R.whichOrNew]: () => radio("2 · Letter drafter"), [R.ownStarts]: onSchedule, [R.whose]: () => radio(new RegExp(`^${answer}`)) }).titles).toContain(R.whose);
+      save();
+      expect(run(props)).toMatchObject({ behaviour, filled: [], words });
+    });
   });
 
   it("work inside a step: a subagent under it, offered only steps that can hold one", () => {

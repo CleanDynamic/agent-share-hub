@@ -101,7 +101,7 @@ import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
 import { modelsAcross, switchesOf } from "./modelChanges";
-import { isVersioned, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
+import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
@@ -211,6 +211,10 @@ export interface Step {
   runsWhere?: string;
   /** AG-01, an agent only: the version its setup is at, when it has had more than one (`agentVersions.ts`). Absent: 1. */
   version?: number;
+  /** AG-01: the earlier version of an agent each input used, by the agent's id: "v1", or "v1, not kept". */
+  usedVersions?: Readonly<Record<string, string>>;
+  /** The same for the agent a prompt sits in or a check tested. */
+  usedVersion?: string;
   /** CA-02 P5, an agent only: the tool it ran in, by name (or as typed); null when it names none. */
   harness?: string | null;
   /** SV-27: the agent is built in the maker's own code (no harness), as the maker said (`payload.built_in_code`). */
@@ -1455,6 +1459,25 @@ export function buildSteps(tree: readonly NodeTree[]): Step[] {
   return withCodeViews(buildStepsBare(tree), tree);
 }
 
+/** AG-01: each step with the earlier version of an agent it used; the same steps when no agent has had more than one. */
+function withUsedVersions(steps: Step[], tree: readonly NodeTree[]): Step[] {
+  const nodes = new Map(treeNodes(tree).map((node) => [node.id, node] as const));
+  const agents = new Map([...nodes].filter(([, node]) => isVersioned(node) && versionOf(node.payload) > 1));
+  if (agents.size === 0) return steps;
+  const read = (step: Step): Step => {
+    const node = nodes.get(step.id);
+    const said = node ? usedLinesOf(node, agents) : null;
+    return {
+      ...step,
+      ...(said && Object.keys(said.inputs).length > 0 ? { usedVersions: said.inputs } : null),
+      ...(said?.own ? { usedVersion: said.own } : null),
+      children: step.children.map(read),
+      ...(step.sentWith ? { sentWith: step.sentWith.map(read) } : null),
+    };
+  };
+  return steps.map(read);
+}
+
 /**
  * The steps as `buildSteps` reads them, before the code views are worked out. The code views read step numbers, which come from the
  * groups, which come from the steps: this is the one the groups read, so the three cannot loop.
@@ -1464,7 +1487,7 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   const owners = attachmentOwners(tree);
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
   const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node)));
-  return withAttachments(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), tree, owners);
+  return withAttachments(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), tree, owners);
 }
 
 /**
@@ -2571,15 +2594,15 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
 }
 
 /**
- * AG-01: a save changed an agent's setup: `before` is its payload as the save found it. The setup it had goes to `previous` with the
- * step that changed it and its version rises; what names the agent and had not said a version keeps the one it used. Resolves with
- * every row written, the agent first; none when the setup is as it was.
+ * AG-01: a save changed an agent's setup: `before` is its payload as the save found it. When a step used that setup or `changedIn`
+ * says where it changed (`keepsVersion`), it goes to `previous` and the version rises; what names the agent and had not said a
+ * version keeps the one it used. Resolves with every row written, the agent first; none when the setup is as it was or not kept.
  */
 export async function keepAgentVersion(node: BuildNode, tree: readonly NodeTree[], before: unknown, changedIn: string | null): Promise<BuildNode[]> {
   if (!isVersioned(node)) return [];
   const payload = payloadOf(node);
   const next = withNewVersion(before, payload, changedIn);
-  if (next === payload) return [];
+  if (next === payload || !keepsVersion(treeNodes(tree), node.id, versionOf(payload), changedIn)) return [];
   const rows = [await upsertNode(withPayload(node, next as Payload))];
   for (const other of treeNodes(tree)) {
     const kept = other.id === node.id ? null : withAgentVersion(other, node.id, versionOf(payload));

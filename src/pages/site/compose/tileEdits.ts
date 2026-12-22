@@ -34,7 +34,7 @@ import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } f
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
-import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
+import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
 import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
@@ -474,13 +474,17 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
 
 /**
  * AG-02: a change recorded in Add an agent, as the agent's own window saves it: the same writes, then the setup before them kept as
- * a version. None when nothing changed. Run in order, as one step of the history.
+ * a version when it matters. None when nothing changed. Run in order, as one step of the history. `filled` are the answers a
+ * recorded run gave an agent that had none: they are read as always there, so filling them in is no change to the agent.
  */
-export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H): (() => void)[] {
+export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H, filled: readonly RunAnswer[] = []): (() => void)[] {
   const buffer = new WriteBuffer();
   const h = bufferedHandlers(handlers, buffer);
   saveAgent(view, input, h);
-  if (buffer.size > 0) h.onAgentVersion?.(view.id, payloadOf(view), changedIn);
+  if (buffer.size > 0) {
+    const said = behaviourPatch(input.behaviour ?? { starts: [], finishes: null, atOnce: null });
+    h.onAgentVersion?.(view.id, { ...payloadOf(view), ...Object.fromEntries(filled.map((key) => [key, said[key]])) }, changedIn);
+  }
   return buffer.drain();
 }
 

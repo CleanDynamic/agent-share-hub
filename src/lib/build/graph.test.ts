@@ -16,6 +16,7 @@ const getNodeType = vi.fn();
 vi.mock("./nodeTypes", () => ({ getNodeType: (...a: unknown[]) => getNodeType(...a) }));
 
 import {
+  keepAgentVersion,
   addAgent,
   addAgentPrompt,
   addCode,
@@ -1105,5 +1106,27 @@ describe("CA-12 P7, P8: tool and file tiles", () => {
     const [check] = buildSteps([node({ id: "k", type: "eval_run", position: 1, payload: { tested: "Login", passing: "ok", passed: 9, total: 9, cases: [{ input: "a", expected: "b", actual: "b", passed: true }, { input: "c", expected: "d", actual: "x", passed: false }] } })]);
     expect(check.check).toMatchObject({ passed: 1, total: 2 });
     expect(check.cases).toHaveLength(2);
+  });
+});
+
+describe("keepAgentVersion (AG-01)", () => {
+  const before = { system_prompt: "Write to Mrs Example.", model: "Haiku 5.5" };
+  const agent = { id: "a", build_id: "b", type: "agent_config", title: null, parent_id: null, position: 1, payload: { ...before, system_prompt: "Write to the client." }, children: [], note: null, is_gap: false, source_ref: null } as unknown as NodeTree;
+  const user = { ...agent, id: "p", type: "prompt", position: 2, payload: { text: "go", uses: [{ kind: "output", node_id: "a" }] } } as unknown as NodeTree;
+  beforeEach(() => {
+    upsertNode.mockReset();
+    upsertNode.mockImplementation(async (row: unknown) => row);
+  });
+
+  it("writes nothing for a setup nothing used: the save replaced it, so what was edited out is nowhere", async () => {
+    expect(await keepAgentVersion(agent, [agent], before, null)).toEqual([]);
+    expect(upsertNode).not.toHaveBeenCalled();
+  });
+
+  it("keeps one a step used, and the step says which; one a step is named for is kept too", async () => {
+    const [kept, step] = await keepAgentVersion(agent, [agent, user], before, null);
+    expect(kept.payload).toMatchObject({ version: 2, previous: [{ version: 1, setup: before }] });
+    expect(step.payload).toMatchObject({ uses: [{ node_id: "a", agent_version: 1 }] });
+    expect((await keepAgentVersion(agent, [agent], before, "p"))[0].payload).toMatchObject({ version: 2, previous: [{ version: 1, changed_in: "p" }] });
   });
 });

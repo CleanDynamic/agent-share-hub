@@ -274,7 +274,7 @@ async function copyText(words: string): Promise<boolean> {
 /** SW-08 P3: a check's place line, "Tests Step 2", read through `pieceLabel`'s rules so it follows the renumbering. */
 function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
   const label = step.kind === "check" && step.check?.tests ? testsLabelOfSteps(step.check.tests, steps, groups) : null;
-  return label ? STEP_ANSWERS_COPY.testsLine(label) : null;
+  return label ? [STEP_ANSWERS_COPY.testsLine(label), step.usedVersion ? `Agent ${step.usedVersion}` : null].filter(Boolean).join(" · ") : null;
 }
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */

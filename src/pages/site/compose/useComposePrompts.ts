@@ -18,6 +18,7 @@ import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { previousWithout, versionOf } from "@/lib/build/agentVersions";
 
 import { addMadeWithTools, newSessionKey, setSessionMeta, type SessionMeta } from "@/lib/build/making";
 import { toolName } from "@/lib/tools/registry";
@@ -278,6 +279,8 @@ export interface ComposePrompts {
   setAgentNotes: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
   /** SW-09: a step's note, written once it is added (Describe it's description). */
   setNote: (id: string, note: string) => Promise<void>;
+  /** AG-02: a line added under a step's note. */
+  addNote: (id: string, line: string) => Promise<void>;
   /** CA-05 P8: how a model was run; null takes it off. */
   setModelRun: (id: string, run: ModelRun | null) => void;
   /** CA-05 P7: the runs of a check. */
@@ -355,7 +358,9 @@ export interface ComposePrompts {
   /** CA-02 P5: change what an agent ran in, its models or the tools it can use. */
   setAgent: (id: string, setup: AgentSetupInput) => void;
   /** AG-01: keep the setup an agent had before a save, with the step that changed it. */
-  keepVersion: (id: string, before: unknown, changedIn: string | null) => void;
+  keepVersion: (id: string, before: unknown, changedIn: string | null) => Promise<number | null>;
+  /** AG-01: takes a kept version out, as it is stored now. */
+  removeVersion: (id: string, version: number) => Promise<void>;
   /** CA-13 P2: Add › Decision. Resolves the new tile's id, or null if it failed. */
   addDecisionTile: (input: DecisionInput) => Promise<string | null>;
   /** CA-13 P2: change a decision's settings. */
@@ -783,6 +788,7 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
+  const addNote = (id: string, line: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, [node.note?.trim(), line].filter(Boolean).join("\n")));
   const setNoteOf = (id: string, note: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, note));
   const setModelRunOf = (id: string, run: ModelRun | null) =>
     void writeStep(id, "Couldn't save how the model was set up. Try again.", (node) => setModelRun(node, run));
@@ -1066,13 +1072,18 @@ export function useComposePrompts({
       noteTool(build, harness);
     }, undefined);
 
-  /** AG-01: the last write of a save that changed an agent's setup: the setup it had is kept as a version. */
-  const keepVersion = (id: string, before: unknown, changedIn: string | null) =>
-    void attempt("Couldn't keep the version before this one. Try again.", async () => {
+  /** AG-01: the last write of a save that changed an agent's setup: the setup it had is kept when it matters. Resolves with the version kept. */
+  const keepVersion = (id: string, before: unknown, changedIn: string | null): Promise<number | null> =>
+    attempt("Couldn't keep the version before this one. Try again.", async () => {
       const node = findNode(nodes.current(), id);
-      if (!node) return;
-      for (const row of await keepAgentVersion(rowOf(node), nodes.current(), before, changedIn)) nodes.record(row.id, row);
-    }, undefined);
+      if (!node) return null;
+      const kept = versionOf(node.payload);
+      const rows = await keepAgentVersion(rowOf(node), nodes.current(), before, changedIn);
+      for (const row of rows) nodes.record(row.id, row);
+      return rows.length > 0 ? kept : null;
+    }, null);
+  const removeVersion = (id: string, version: number) =>
+    writeStep(id, "Couldn't remove the version. Try again.", (node) => setExtras(node, { previous: previousWithout(node.payload, version) }, nodes.current()));
 
   const setInstructionsOf = (agentId: string, text: string) =>
     void writeStep(agentId, "Couldn't save the instructions. Try again.", (node) => setInstructions(node, text));
@@ -1230,5 +1241,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

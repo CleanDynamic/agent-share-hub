@@ -12,7 +12,7 @@
    2. When does it start? Checkboxes, any number: When I asked, On a schedule (the schedule line), When something happened (the
       event line), From a script or GitHub, All the time in the background. Stored as `starts`.
    3. When does it finish? Once, When a condition is met (the condition line), When a goal is reached, It keeps going; At most a
-      number of rounds for the condition and the goal. Stored as `finishes`.
+      number of times for the condition and the goal. Stored as `finishes`.
    4. How many at once? One, or several with a count (2 to 20). Asked only when it starts on a schedule, an event or a script.
       Stored as `at_once`.
    5. What can it use? Where it runs, its models, its tools, memory and the helper models.
@@ -38,6 +38,8 @@ import {
   START_DETAIL_MAX,
   STARTS_LABEL,
   asksAtOnce,
+  runBeside,
+  thisTimeLine,
   atOnceLabel,
   finishLabel,
   finishTakesAtMost,
@@ -104,7 +106,7 @@ export const AGENT_DIALOG_COPY = {
   ongoing: "The ongoing goal",
   ongoingPlaceholder: "Keep the docs current",
   atMost: "At most",
-  rounds: "rounds",
+  times: "times",
   atOnce: "How many at once",
   oneAtOnce: "One",
   several: "Several",
@@ -264,6 +266,8 @@ export interface AddAgentDialogProps {
   kindFixed?: boolean;
   /** SW-08 P1, AG-02: "A team" opens the Team progression in place of this one; absent, it is not offered. */
   onTeam?: () => void;
+  /** Whether the site has teams switched on; when not, "A team" is shown switched off. */
+  teamsAvailable?: boolean;
 }
 
 /** The model a new agent starts on. */
@@ -368,7 +372,7 @@ export function FinishesField({ name, finishes, onChange, atMost, onAtMost, phon
         <Inline>
           <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.atMost}</span>
           <FieldInput phone={phone} width={NARROW.count} inputMode="numeric" aria-label={AGENT_DIALOG_COPY.atMost} value={atMost} maxLength={2} onChange={(event) => onAtMost(event.target.value.replace(/[^0-9]/g, ""))} />
-          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.rounds}</span>
+          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.times}</span>
         </Inline>
       ) : null}
     </>
@@ -402,7 +406,7 @@ const asidesOf = (path: AgentPath, isThere: boolean): readonly string[] => {
   return isThere ? ["changedIn", ...all] : all;
 };
 
-function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, paths, kindFixed, onTeam }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
+function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, paths, kindFixed, onTeam, teamsAvailable = true }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const team = inherited?.team ?? null;
   const session = inherited?.session ?? null;
@@ -428,6 +432,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [changing, setChanging] = useState<AgentChange[]>([]);
   /** Whether "Which agent was it?" is answered with a new one. */
   const [isNew, setIsNew] = useState(false);
+  /** Whether a run that differs from the agent it is of says the agent changed, or that it was just this run. */
+  const [agentChanged, setAgentChanged] = useState<"agent" | "run" | null>(null);
   const [name, setName] = useState(current?.name ?? "");
   const [purpose, setPurpose] = useState(current?.purpose ?? "");
   const [instructions, setInstructions] = useState(current?.instructions ?? seed?.instructions ?? "");
@@ -601,6 +607,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setTranscript(from?.transcript ?? "");
     setChanging([]);
     setChangedIn(null);
+    setAgentChanged(null);
     rebase.current = true;
   };
   /** A path that does not ask the model starts with none, so a default nobody chose is never saved. */
@@ -925,6 +932,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         return !sameBehaviour(behaviour() ?? NO_BEHAVIOUR, was.behaviour ?? NO_BEHAVIOUR);
       })
     : [];
+  /** A run of an agent that is there, beside the agent: what it fills in, and what differs. */
+  const run = path === "ownRun" && was ? runBeside(was.behaviour ?? NO_BEHAVIOUR, behaviour() ?? NO_BEHAVIOUR) : null;
   const stepPicked = paths?.steps.find((step) => step.id === stepId) ?? null;
   const agentPicked = paths?.agents.find((agent) => agent.id === loaded?.id) ?? null;
   const agentRows = (more: { value: string; label: string }[] = []) => [...(paths?.agents ?? []).map((agent) => ({ value: agent.id, label: agent.label })), ...more];
@@ -1022,6 +1031,25 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ),
     },
     {
+      id: "whose",
+      title: R.whose,
+      shownWhen: () => Boolean(run && run.differs.length > 0),
+      required: true,
+      answer: agentChanged ? RECORDING_COPY.whose[agentChanged].label : null,
+      render: () => (
+        <Block noRule testId="agent-whose">
+          <ChoiceRows<"agent" | "run">
+            label={R.whose}
+            name={`${uid}-whose`}
+            phone={phone}
+            value={agentChanged ?? ("" as "agent" | "run")}
+            onChange={setAgentChanged}
+            rows={(["agent", "run"] as const).map((value) => ({ value, ...RECORDING_COPY.whose[value] }))}
+          />
+        </Block>
+      ),
+    },
+    {
       id: "step",
       title: R.step,
       required: true,
@@ -1056,7 +1084,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     },
   ];
   const screenOf = (id: string) => pathScreens.find((screen) => screen.id === id) as ProgressionScreen<Answers>;
-  const asks: readonly string[] = path && path !== "team" ? AGENT_PATHS[path] : [];
+  const asks: readonly string[] = path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
   const recording: ProgressionScreen<Answers> = {
     id: "recording",
     title: RECORDING_COPY.title,
@@ -1064,7 +1092,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     required: true,
     answer: path ? RECORDING_COPY.paths[path].label : null,
     ...(path === "team" ? { primary: { label: PROGRESSION_COPY.next, onClick: () => onTeam?.() } } : null),
-    render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={Boolean(onTeam)} phone={phone} />,
+    render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={onTeam ? (teamsAvailable ? "on" : "off") : "none"} phone={phone} />,
   };
   const questions = everything ? full : [recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).map((id): ProgressionScreen<Answers> => ({ ...screenOf(id), aside: true, required: false }))];
 
@@ -1096,7 +1124,14 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         }
         if (!(ready || isTeam) || why) return;
         if (loaded) {
-          paths?.onChangeAgent(loaded.id, input(), changedIn);
+          if (!run) paths?.onChangeAgent(loaded.id, input(), changedIn);
+          else {
+            const said = behaviour() ?? NO_BEHAVIOUR;
+            const changes = run.differs.length > 0 && agentChanged === "agent";
+            // An answer the run did not give leaves the agent's as it is, whichever was said.
+            const kept = changes ? { ...run.behaviour, ...(run.differs.includes("starts") ? { starts: said.starts } : null), ...(run.differs.includes("finishes") ? { finishes: said.finishes } : null) } : run.behaviour;
+            paths?.onChangeAgent(loaded.id, { ...input(), behaviour: kept }, changedIn, { filled: run.filled, words: changes ? null : thisTimeLine(said, run.differs) || null });
+          }
           onClose();
           return;
         }

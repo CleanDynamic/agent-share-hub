@@ -159,6 +159,11 @@ describe("applyNodeWrites", () => {
     expect(applyNodeWrites(tree, new Map([["a", row(node("a", 1))]]))).toBe(tree);
   });
 
+  it("lays over a write that changed only the note (AG-02)", () => {
+    const tree = [node("a", 1)];
+    expect(applyNodeWrites(tree, new Map([["a", row(node("a", 1, { note: "Started this time: On a schedule" }))]]))[0].note).toBe("Started this time: On a schedule");
+  });
+
   it("adds a node the tree has not read yet, drops a deleted one, and keeps position order", () => {
     const tree = [node("cover", 1, { type: "screenshot" }), node("a", 2), node("b", 3)];
     const next = applyNodeWrites(
