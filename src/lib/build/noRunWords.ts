@@ -43,6 +43,10 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "spaces nobody runs",
   // AddToolDialog.tsx: RT-04's question, in the words its prompt and its picture give.
   "Which models did it run?",
+  // AgentPathFields.tsx: AG-02's answer, its question and the line under pasting a file, in the words the AG prompts give.
+  "A run that started on its own",
+  "What ends each run?",
+  "Read, never run.",
   // ModelPicker.tsx: RT-07's group heading, in the words its prompt and its picture give ("Claude Code runs"), as the scan says it.
   "Claude Code runs",
   "Name runs",

@@ -79,7 +79,7 @@ describe("each state saves and reads back", () => {
     fireEvent.click(screen.getByRole("radio", { name: /^An agent I used/ }));
     fireEvent.click(screen.getByTestId("progression-next"));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Builder" } });
-    while (screen.getByTestId("progression-title").textContent !== "Where did it run, and on which model?") fireEvent.click(screen.getByTestId("progression-next"));
+    while (screen.getByTestId("progression-title").textContent !== "Where did it work, and on which model?") fireEvent.click(screen.getByTestId("progression-next"));
     const harness = () => screen.getAllByRole("button", { name: /(^|, )Harness$/ }).at(-1) as HTMLElement;
     fireEvent.click(harness());
     fireEvent.click(screen.getByRole("option", { name: "Built in code (no harness)" }));

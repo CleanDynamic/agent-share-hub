@@ -79,7 +79,7 @@ test("an agent, added by keyboard only", async ({ page }) => {
   await next(page);
   await expect(title(page)).toHaveText("What are its instructions?");
   await next(page);
-  await expect(title(page)).toHaveText("Where did it run, and on which model?");
+  await expect(title(page)).toHaveText("Where did it work, and on which model?");
   await next(page);
   await expect(title(page)).toHaveText("Which tools could it use?");
   await next(page);

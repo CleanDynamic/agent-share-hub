@@ -31,7 +31,7 @@ export const RECORDING_COPY = {
   questions: {
     work: "What was it called, and what did it do?",
     instructions: "What are its instructions?",
-    where: "Where did it run, and on which model?",
+    where: "Where did it work, and on which model?",
     tools: "Which tools could it use?",
     memory: "What did it remember, and what helped it?",
     which: "Which agent?",

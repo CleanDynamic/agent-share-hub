@@ -57,7 +57,7 @@ export function ChoiceRing({ on, stroke = t.line }: { on: boolean; /** AG-02: a 
 export const CHOSEN = { background: t.selectedFill, borderColor: t.controlBorder } as const;
 
 /** A ruled row: the window's rule over it, no fill and no side padding, so its ring lines up with the title. */
-const RULED = { padding: "10px 0", borderRadius: 0, borderWidth: 0, borderTop: `1px solid ${t.controlBorder}` } as const;
+const RULED = { padding: "8px 0", borderRadius: 0, borderWidth: 0, borderTop: `1px solid ${t.controlBorder}` } as const;
 
 function Row<V extends string>({ row, name, chosen, phone, ruled, onChange }: { row: ChoiceRow<V>; name: string; chosen: boolean; phone: boolean; ruled: boolean; onChange: (value: V) => void }) {
   const { state, handlers } = useInteractive<HTMLInputElement>();
