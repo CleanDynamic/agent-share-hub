@@ -3,7 +3,7 @@
 // Home's "Since you were last here", Library's changes and (from SV-20) notifications all read `listActivityFor`, so
 // the three never disagree. One kind about builds, newest first (CS-14: runs and stale builds are gone with the proof):
 //   rebuild  a published build whose parent is one the reader made or saved
-// and, with `savedOnly` (the Library's changes), two about the reader's SAVED ITEMS below build size (SV-19):
+// or, with `savedOnly` (the Library's changes), only the two about the reader's SAVED ITEMS below build size (SV-19):
 //   edited   a saved step, part or session whose source changed after `since` and after it was saved
 //   removed  a saved step, part or session whose source can no longer be read. Nothing records WHEN it went, so it is dated
 //            at the read: it stays in the list for as long as it is true, and Home (which does not pass `savedOnly`) never sees it.
@@ -59,7 +59,7 @@ export interface RebuildActivity extends ActivityBase {
 /** A saved item whose source was edited or went away. The build fields are the snapshot's own (empty where the snapshot has none). */
 export interface SavedItemActivity extends ActivityBase {
   kind: "edited" | "removed";
-  item: { id: string; kind: SavedKind; snapshot: Record<string, unknown> };
+  item: { id: string; kind: SavedKind; ref: string | null; snapshot: Record<string, unknown> };
 }
 
 export type ActivityEvent = RebuildActivity | SavedItemActivity;
@@ -69,7 +69,7 @@ export interface ListActivityArgs {
   /** The start of the window: an ISO string or a time in ms. Events at or before it are not returned. */
   since: string | number;
   limit?: number;
-  /** Only the events on builds the reader saved: their own builds and requests are not read. The Library's changes. */
+  /** Only the changes to the reader's saved pieces: no build and no rebuild is read (CN-09 H12). The Library's changes. */
   savedOnly?: boolean;
 }
 
@@ -130,18 +130,20 @@ export async function listActivityFor({ userId, since, limit = DEFAULT_LIMIT, sa
   /* ── hop 1: what the reader owns ── */
   const [mine, saves, kept] = await Promise.all([
     savedOnly ? NONE : db.from("builds").select(BUILD_COLUMNS).eq("creator_id", userId).neq("status", "draft").limit(OWN_LIMIT),
-    db
-      .from("build_saves")
-      .select(`build:builds!build_saves_build_id_fkey(${BUILD_COLUMNS})`)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(OWN_LIMIT),
+    savedOnly
+      ? NONE
+      : db
+          .from("build_saves")
+          .select(`build:builds!build_saves_build_id_fkey(${BUILD_COLUMNS})`)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(OWN_LIMIT),
     savedOnly
       ? db.from("saved_items").select("id, kind, build_id, ref, snapshot, source_version").eq("user_id", userId).in("kind", ["step", "part", "session"]).limit(OWN_LIMIT)
       : NONE,
   ]);
 
-  // A build the reader both made and saved is theirs as its maker, so savedOnly leaves it out. Keyed by id ⟦js-set-map-lookups⟧.
+  // A build the reader both made and saved is theirs as its maker. Keyed by id ⟦js-set-map-lookups⟧.
   const owned = new Map<string, { build: OwnedBuild; role: ActivityRole }>();
   for (const build of rows<OwnedBuild>(mine)) owned.set(build.id, { build, role: "maker" });
   for (const save of rows<{ build: OwnedBuild | OwnedBuild[] | null }>(saves)) {
@@ -196,7 +198,7 @@ export async function listActivityFor({ userId, since, limit = DEFAULT_LIMIT, sa
   for (const row of keptRows) {
     const status = sources.get(row.id);
     const source = (row.snapshot.source ?? {}) as { buildId?: string; buildSlug?: string | null; buildTitle?: string | null };
-    const base = { buildId: row.buildId ?? source.buildId ?? "", buildSlug: source.buildSlug ?? "", buildTitle: source.buildTitle ?? "", role: "saver" as const, item: { id: row.id, kind: row.kind, snapshot: row.snapshot } };
+    const base = { buildId: row.buildId ?? source.buildId ?? "", buildSlug: source.buildSlug ?? "", buildTitle: source.buildTitle ?? "", role: "saver" as const, item: { id: row.id, kind: row.kind, ref: row.ref, snapshot: row.snapshot } };
     if (status?.state === "edited" && status.version && Date.parse(status.version) > sinceMs) events.set(`edited:${row.id}`, { ...base, id: `edited:${row.id}`, kind: "edited", at: status.version });
     else if (status?.state === "removed") events.set(`removed:${row.id}`, { ...base, id: `removed:${row.id}`, kind: "removed", at: new Date(now).toISOString() });
   }

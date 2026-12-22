@@ -55,11 +55,10 @@ describe("listActivityFor", () => {
     expect(calls.map((c) => c.table).sort()).toEqual(["build_saves", "builds"].sort());
   });
 
-  it("savedOnly does not read the reader's own builds", async () => {
-    tables.builds = [];
+  it("savedOnly reads the saved pieces alone: no build, no save of one and no rebuild (CN-09 H12)", async () => {
     tables.build_saves = [{ build: build({ id: "b9", creator_id: "u3" }) }];
-    await listActivityFor({ userId: "u1", since: SINCE, savedOnly: true });
-    expect(calls.find((c) => c.table === "builds")?.filters).not.toContainEqual(["eq", "creator_id", "u1"]);
+    expect(await listActivityFor({ userId: "u1", since: SINCE, savedOnly: true })).toEqual([]);
+    expect(calls.map((c) => c.table)).toEqual(["saved_items"]);
   });
 
   it("orders newest first and cuts to the limit", async () => {

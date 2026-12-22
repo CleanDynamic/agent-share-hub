@@ -240,3 +240,19 @@ export async function currentLines(item: Pick<LibrarySavedItem, "kind" | "ref">)
   const node = response.data as { title: string | null; note: string | null; payload: unknown } | null;
   return node ? contentLines({ ...node, payload: methodOf((node.payload ?? {}) as object) }) : null;
 }
+
+/** CN-09 H12: the lines of several saved steps' and parts' sources now, by saved item, in one request. One that can't be read is absent. */
+export async function currentLinesOf(items: readonly Pick<LibrarySavedItem, "id" | "kind" | "ref">[]): Promise<Map<string, string[]>> {
+  const wanted = items.filter((item) => item.ref && (item.kind === "step" || item.kind === "part"));
+  const refs = [...new Set(wanted.map((item) => item.ref as string))];
+  if (refs.length === 0) return new Map();
+  const response = await db.from("build_nodes").select("id, title, note, payload").in("id", refs).limit(refs.length);
+  if (response.error) throw socialError("currentLinesOf", response);
+  const nodes = new Map(((response.data ?? []) as { id: string; title: string | null; note: string | null; payload: unknown }[]).map((node) => [node.id, node]));
+  return new Map(
+    wanted.flatMap((item) => {
+      const node = nodes.get(item.ref as string);
+      return node ? [[item.id, contentLines({ ...node, payload: methodOf((node.payload ?? {}) as object) })] as [string, string[]]] : [];
+    }),
+  );
+}

@@ -63,7 +63,7 @@ import {
 } from "@/lib/library/savedItems";
 import type { GalleryBuild } from "@/lib/build/gallery";
 import { listMySavedBuilds } from "@/lib/social";
-import { currentLines, diffLines, listBuildEdits, listSourceStates, savedLines } from "@/lib/library/sourceVersions";
+import { currentLines, currentLinesOf, diffLines, listBuildEdits, listSourceStates, savedLines } from "@/lib/library/sourceVersions";
 import { listActivityFor } from "@/lib/feed/activity";
 import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { readTopicCards } from "@/lib/openbuilds/feedTopics";
@@ -71,6 +71,7 @@ import { readTopicCards } from "@/lib/openbuilds/feedTopics";
 import { LibraryColumns, LibraryHead, LibraryLoadingView, useLibraryLayout } from "./LibraryFrame";
 import { LibraryView, type LibraryPreviewProps, type LibrarySelected, type LibraryTopic } from "./LibraryView";
 import {
+  CHANGES_COPY,
   CHANGES_WINDOW_DAYS,
   STATE_WORD,
   LIBRARY_KINDS,
@@ -86,11 +87,13 @@ import {
   itemType,
   kindTabs,
   libraryChanges,
+  linesChanged,
   privacyWord,
   readAddress,
   readsSavedItems,
   savedBuildRow,
   savedByWords,
+  savedOn,
   savedItemRow,
   savedKindOf,
   type LibraryAddress,
@@ -252,7 +255,7 @@ export default function LibraryPage() {
   const loading = visiting ? ownerState === "loading" || (ownerState === "ready" && collectionsState === "loading") : openId ? collectionBuildsState === "loading" : savedState === "loading";
   const firstScreen = !loading && !collections.isLoading;
 
-  /* The changes on the saved builds: the same events Home reads, saved builds only. Started once the first screen is up:
+  /* CN-09 H12: what happened to the saved pieces: edited, removed or no longer readable. Started once the first screen is up:
      its three hops would otherwise sit inside the page's one round and over SV-03's request budget. */
   const sinceMs = Math.floor((now - CHANGES_WINDOW_DAYS * 86_400_000) / 3_600_000) * 3_600_000;
   const activity = useQuery({
@@ -261,7 +264,18 @@ export default function LibraryPage() {
     enabled: !visiting && viewerId !== null && firstScreen,
     refetchOnWindowFocus: false,
   });
-  const changeRows = libraryChanges(activity.data ?? [], now).slice(0, 6);
+  /* How many lines each edited piece's source changed by: its text now against the saved copy, one request for all of them. */
+  const editedPieces = (activity.data ?? []).flatMap((event) => (event.kind === "edited" ? [event.item] : []));
+  const changedLines = useQuery({
+    queryKey: ["library", "currentLinesOf", viewerId, (activity.data ?? []).flatMap((event) => (event.kind === "edited" ? [`${event.item.id}:${event.at}`] : [])).join(",")],
+    queryFn: async () => {
+      const current = await currentLinesOf(editedPieces);
+      return new Map(editedPieces.flatMap((item) => (current.has(item.id) ? [[item.id, linesChanged(diffLines(savedLines(item), current.get(item.id) as string[]))] as [string, number]] : [])));
+    },
+    enabled: editedPieces.length > 0,
+    refetchOnWindowFocus: false,
+  });
+  const changeRows = libraryChanges(activity.data ?? [], now, changedLines.data).slice(0, 6);
 
 
   /* ── what the table shows ── */
@@ -484,7 +498,7 @@ export default function LibraryPage() {
             onChange: (next) => setVersionChoice({ id: item.id, value: next }),
             saved: lines.saved,
             current: lines.current,
-            changed: `Edited ${ageWords(status?.version ?? "", now)}. Your saved copy is unchanged.`,
+            changed: CHANGES_COPY.sinceSaved(linesChanged(lines), savedOn(item.savedAt, now)),
           }
         : undefined,
       title: itemTitle(item),
