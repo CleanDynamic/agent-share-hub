@@ -454,7 +454,7 @@ function TeamEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogPr
           <>
             <Block noRule>
               <Suspense fallback={null}>
-                <AgentRuntimeSection id={view.id} tree={view.deploymentTree ?? []} kind="team" phone={phone} harness={null} builtInCode={false} tools={[]} inTeam={false} approvals={false} onExtras={h.onExtras} onOpenTile={h.onSelect} onAddDeployment={h.onAddDeployment} />
+                <AgentRuntimeSection id={view.id} tree={view.deploymentTree ?? []} kind="team" phone={phone} harness={null} builtInCode={false} tools={[]} inTeam={false} onExtras={h.onExtras} onOpenTile={h.onSelect} onAddDeployment={h.onAddDeployment} />
               </Suspense>
               <TeamWorkFields id={view.id} tree={view.deploymentTree ?? []} phone={phone} onExtras={h.onExtras} exampleOnly />
             </Block>
@@ -516,7 +516,6 @@ function AgentEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogP
                 builtInCode={!input.harness && input.builtInCode === true}
                 tools={input.tools ?? []}
                 inTeam={Boolean(view.parent)}
-                approvals={false}
                 onExtras={h.onExtras}
                 onOpenTile={h.onSelect}
                 onAddDeployment={h.onAddDeployment}

@@ -5,7 +5,7 @@
 //   Agents it writes a plain description instead of guessing code. The site never invents a package name. What a reader copies
 //   from an agent is `agentCopies.ts` (AG-09).
 //
-//   READ. "Read the helpers from code" reads `create_deep_agent(...)` and its ScaleDown middleware, but only from literal
+//   READ. "Read the supporting model calls from code" reads `create_deep_agent(...)` and its ScaleDown middleware, but only from literal
 //   values; anything built from variables is listed as "Found, but set in code: fill this in". It never runs anything.
 
 import { HELPERS_MAX, helperChip, providerLabel, type Helper } from "./helpers";

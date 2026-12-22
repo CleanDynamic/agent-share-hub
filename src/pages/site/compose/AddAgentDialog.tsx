@@ -222,7 +222,7 @@ export const AGENT_DIALOG_COPY = {
   helpersAnswer: (n: number) => `${n} ${n === 1 ? "supporting model call" : "supporting model calls"}`,
   limitsAnswer: (n: number) => `${n} ${n === 1 ? "limit" : "limits"}`,
   moreDetail: "More detail",
-  limitsTooMany: `Limits: ${LIMITS_MAX} max, one per line`,
+  limitsTooMany: `Other limits: ${LIMITS_MAX} max, one per line`,
   limitTooLong: `Each limit: ${LIMIT_LINE_MAX} characters max`,
 } as const;
 

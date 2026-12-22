@@ -43,10 +43,10 @@ describe("helpers (CA-13 P6)", () => {
   });
 
   it("refuses a helper with no job or provider, or missing its few fields, in plain words", () => {
-    expect(helpersRefusal([{ provider: "", job: "summarize" }])).toBe("The summarize helper needs its provider");
-    expect(helpersRefusal([{ provider: "scaledown", job: "extract" }])).toBe("The extract helper needs the fields to pull out");
-    expect(helpersRefusal([{ provider: "scaledown", job: "classify" }])).toBe("The classify helper needs its labels");
-    expect(helpersRefusal([{ provider: "typesafe", job: "decide" }])).toBe("The decide helper needs a decision");
+    expect(helpersRefusal([{ provider: "", job: "summarize" }])).toBe("The summarize call needs its provider");
+    expect(helpersRefusal([{ provider: "scaledown", job: "extract" }])).toBe("The extract call needs the fields to pull out");
+    expect(helpersRefusal([{ provider: "scaledown", job: "classify" }])).toBe("The classify call needs its labels");
+    expect(helpersRefusal([{ provider: "typesafe", job: "decide" }])).toBe("The decide call needs a decision");
     expect(helpersRefusal(helpersOf(raw))).toBeNull();
   });
 });

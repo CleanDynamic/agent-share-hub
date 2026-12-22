@@ -94,7 +94,7 @@ describe("the run view's steps (CA-13 P13)", () => {
     ]);
     const items = decorateRun(copyables(steps), steps, []);
     expect(items.map((item) => item.id)).toEqual(["code1"]);
-    expect(items[0].setsUp).toEqual(["Agent 'Kitchen agent' with helpers: Summarize at 80%"]);
+    expect(items[0].setsUp).toEqual(["Agent 'Kitchen agent' with supporting model calls: Summarize at 80%"]);
   });
 
   it("a step with an answer shape copies its prompt, then 'Answer in this shape:' and the schema, plus the fragment for its provider", () => {

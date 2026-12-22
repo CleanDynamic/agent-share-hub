@@ -17,7 +17,6 @@ import type { NodeTree } from "@/lib/build/types";
 import { Fragment, useState, type ReactNode } from "react";
 
 import {
-  APPROVAL_MODES,
   APPROVALS_COPY,
   COMPATIBLE_COPY,
   COMPATIBLE_MODELS_MAX,
@@ -35,15 +34,12 @@ import {
   SANDBOX_LABEL,
   SANDBOXES,
   agentFieldsOf,
-  approvalsPatch,
   type AgentFields,
-  type ApprovalMode,
   type Network,
   type RoutingMode,
   type Sandbox,
 } from "@/lib/build/agentFields";
-import { harnessDefaultLine, sandboxShown } from "@/lib/build/harnessFacts";
-import { approvalLabel } from "@/lib/build/harnessMap";
+import { sandboxShown } from "@/lib/build/harnessFacts";
 import { Checkbox } from "@/components/brand/Checkbox";
 import {
   HANDOFF_COPY,
@@ -150,8 +146,6 @@ export interface AgentRuntimeFieldsProps {
   tools: readonly string[];
   /** The agent sits inside a team. */
   inTeam: boolean;
-  /** SW-07 P2: draw the Approvals field; the Agent progression asks it as a question of its own. Default true. */
-  approvals?: boolean;
   deployment: readonly { id: string; kind: string; name: string }[];
   /** SV-27 P6: its own setup items. */
   ownSetup?: readonly { id: string; kind: string; name: string; origin: string | null }[];
@@ -182,7 +176,7 @@ export function AgentRuntimeSection({ tree, ...rest }: Omit<AgentRuntimeFieldsPr
   );
 }
 
-export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCode = false, tools, inTeam, deployment, ownSetup = [], approvals = true, onExtras, onOpenTile, onAddDeployment }: AgentRuntimeFieldsProps) {
+export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCode = false, tools, inTeam, deployment, ownSetup = [], onExtras, onOpenTile, onAddDeployment }: AgentRuntimeFieldsProps) {
   const [shown, setShown] = useState<AgentFields>(fields);
   const [addingModels, setAddingModels] = useState(false);
   const write = (patch: Record<string, unknown>, next: Partial<AgentFields>) => {
@@ -190,7 +184,6 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
     onExtras?.(id, patch);
   };
   const routingMode: RoutingMode = shown.modelRouting?.mode ?? "fixed";
-  const harnessLine = harnessDefaultLine(harness);
   const compatible = shown.compatibleModels ?? [];
   return (
     <>
@@ -298,26 +291,6 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
           />
         ) : null}
       </Field>
-
-      {/* SW-07 P2: the Agent progression asks approvals as a question of its own, so its window leaves them out here. */}
-      {approvals ? (
-      <Field id={`${id}-approvals`} label={APPROVALS_COPY.label} hint={harnessLine ?? undefined} group>
-        <PickMenu<ApprovalMode | typeof NOT_SAID>
-          label={APPROVALS_COPY.label}
-          options={[...APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode) })), { value: NOT_SAID, label: APPROVALS_COPY.notSaid }]}
-          value={shown.approvalMode ?? NOT_SAID}
-          placeholder={APPROVALS_COPY.notSaid}
-          phone={phone}
-          onChange={(mode) => {
-            const chosen = mode === NOT_SAID ? null : mode;
-            write(approvalsPatch(chosen, shown.reviewerModel), { ownMode: undefined, approvalMode: chosen ?? undefined, reviewerModel: chosen === "reviewer" ? shown.reviewerModel : undefined });
-          }}
-        />
-        {shown.approvalMode === "reviewer" ? (
-          <Typed label={APPROVALS_COPY.reviewer} value={shown.reviewerModel ?? ""} max={60} placeholder="e.g. Haiku 5.5" phone={phone} onCommit={(model) => write({ reviewer_model: model || null }, { reviewerModel: model || undefined })} />
-        ) : null}
-      </Field>
-      ) : null}
 
       <Field id={`${id}-sandbox`} label={SANDBOX_COPY.label} group>
         <PickMenu<Sandbox | typeof NOT_SAID>

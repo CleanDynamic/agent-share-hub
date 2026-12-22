@@ -70,7 +70,7 @@ export function decisionRunCopy(step: Step): string {
     .join("\n");
 }
 
-/** An agent with helpers and no code: its instructions, its tools, "Helpers it used" one line each, and the labelled starting point. */
+/** An agent with supporting model calls and no code: its instructions, its tools, "Supporting model calls it used" one line each, and the labelled starting point. */
 export function agentRunCopy(step: Step, names: Readonly<Record<string, string>>, decisionName: (id: string) => string | undefined): string {
   const spec = agentSpecOf(step, names);
   const lines: string[] = [];
@@ -158,7 +158,7 @@ export function decorateRun(items: readonly RunItemIn[], steps: readonly Step[],
     const setsUp = (sets.get(item.id) ?? []).map((child) =>
       child.kind === "decision" && child.decision
         ? `Decision '${nameOf(child)}' (${modelShort(child.decision.provider, child.decision.model)}): ${child.decision.questions.map((q) => q.id).join(", ")}`
-        : `Agent '${nameOf(child)}'${child.helpers?.length ? ` with helpers: ${child.helpers.map((helper) => helperChip(helper, decisionName)).join(", ")}` : ""}`,
+        : `Agent '${nameOf(child)}'${child.helpers?.length ? ` with supporting model calls: ${child.helpers.map((helper) => helperChip(helper, decisionName)).join(", ")}` : ""}`,
     );
 
     const quiet = money

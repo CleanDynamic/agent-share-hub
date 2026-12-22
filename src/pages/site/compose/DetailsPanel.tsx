@@ -424,7 +424,7 @@ export interface DetailsHandlers {
   onRunsWhen?: (id: string, runsWhen: RunsWhen | null) => void;
   /** CA-13 P5 to P8: change a tile's helpers, "defined in", trace link, install line, answer shape or costs. Absent: they are not shown. */
   onRuntime?: (id: string, patch: RuntimePatch) => void;
-  /** CA-13 P6: "Read the helpers from code": the helpers, and the model and tools, as found in a create_deep_agent(...) call. */
+  /** CA-13 P6: "Read the supporting model calls from code": those calls, and the model and tools, as found in a create_deep_agent(...) call. */
   onReadHelpers?: (id: string, read: HelpersRead) => void;
   onRename: (id: string, title: string) => void;
   onOpenPrompt?: (id: string) => void;

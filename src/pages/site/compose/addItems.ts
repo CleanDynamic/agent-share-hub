@@ -13,7 +13,7 @@ export const ADD_ITEMS: readonly { key: AddKey; name: string; line: string; read
      CA-15: the twelve, with the terms the modals use. System prompt, Dataset and GitHub repository are ready only once their
      node type is live (`addEntries`). */
   { key: "prompt", name: "Prompt", line: "Message sent to a model", ready: true },
-  { key: "agent", name: "Agent", line: "Single agent or multi-agent team", ready: true },
+  { key: "agent", name: "Agent", line: "One agent or a team", ready: true },
   { key: "decision", name: "Decision", line: "Structured answer from a model", ready: true },
   /* SV-29 P2: the registry's `retrieval_config`; ready once its node type is live. */
   { key: "retrieval", name: "Retrieval", line: "Finds candidates by similarity search", ready: false },
