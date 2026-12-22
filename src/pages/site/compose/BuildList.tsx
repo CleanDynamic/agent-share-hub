@@ -93,6 +93,8 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine } from "@/lib/build/tileLines";
 import { CARD_LAYOUT_COPY, cardLayoutOf, fullBodyOf, promptCardOf } from "@/lib/build/cardLayout";
 import { usePieceCount } from "@/components/social/pieceCounts";
+import { ShareWhatYouGot, useCanShare } from "@/components/build/justCopied";
+import { FILLED_COPY, filledIn } from "@/lib/build/filledIn";
 import { StepCountRow, StepRebuildsPanel, useCountRowParts, useStepReach, useStepReachValue } from "@/components/build/StepReach";
 import { countRowWords } from "@/lib/build/stepReach";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
@@ -1705,12 +1707,23 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
   const routed = useContext(RouteBuildContext) !== null;
+  /* CN-12: "1 variable" says what rebuilds put there, once one has; and just after Copy, "Share what you got" stands in the foot. */
+  const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
+  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed });
+  const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
+  const canShare = useCanShare(step.id);
+  const foot = canShare ? (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+      <ShareWhatYouGot id={step.id} />
+      {link}
+    </span>
+  ) : link;
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter facts={withCounts(withFilled, counts)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}

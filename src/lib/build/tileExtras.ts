@@ -101,7 +101,7 @@ export interface PromptVariable {
 }
 
 /** `{name}`: letters, digits, spaces, dots, dashes and underscores, so a JSON example is not read as a variable. */
-const VARIABLE = /\{\s*([A-Za-z_][A-Za-z0-9_ .-]{0,59}?)\s*\}/g;
+export const VARIABLE = /\{\s*([A-Za-z_][A-Za-z0-9_ .-]{0,59}?)\s*\}/g;
 
 /** The variables a text names, once each, in the order they first appear. */
 export function variableNamesIn(text: string): string[] {

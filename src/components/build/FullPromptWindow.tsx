@@ -98,6 +98,7 @@ import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
 import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
+import { ShareWhatYouGot, useSayCopied } from "./justCopied";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
@@ -711,6 +712,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const [said, say] = useAnnouncer();
   /** CS-04 P2: the build page's kit (credit, conversation, Suggest an edit or Edit); the composer has none. */
   const kit = useStepWindowKit();
+  const sayCopied = useSayCopied();
   const readerKit = mode === "reader" ? kit : null;
   /** CS-04 P2: an action that opens the page's comment box or the composer closes this window and leaves focus to that. */
   const leave = () => {
@@ -734,7 +736,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   }, []);
 
   const copy = async () => {
-    say((await copyText(bracketed(step.text, step.changes))) ? FULL_PROMPT_COPY.copied : COPY_TEXT_FAILED);
+    const done = await copyText(bracketed(step.text, step.changes));
+    say(done ? FULL_PROMPT_COPY.copied : COPY_TEXT_FAILED);
+    if (done && readerKit) sayCopied(step.id);
   };
 
   const quiet = geist(11.5, 400, t.label);
@@ -902,6 +906,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                   {existing ? FULL_PROMPT_COPY.keepAsWritten : FULL_PROMPT_COPY.readerChanges}
                 </RecipeButton>
               ) : null}
+              {readerKit ? <ShareWhatYouGot id={step.id} onOpen={leave} /> : null}
               <RecipeButton small phone={phone} aria-label={FULL_PROMPT_COPY.copyAria(name)} onClick={() => void copy()}>
                 {FULL_PROMPT_COPY.copy}
               </RecipeButton>

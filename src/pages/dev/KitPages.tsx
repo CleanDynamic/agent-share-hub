@@ -88,6 +88,8 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
   "vision-openbuilds": lazy(() => import("./VisionOpenBuilds")),
   /* CS-00: the bakery build with the real List, post and windows, one state per `?shot=` (no board is compared). */
   connected: lazy(() => import("./ConnectedDemo")),
+  /* CN-12: the places that used to end, `?place=gone|compare|notfound|posted|empty|variables|row|email|draft`. */
+  "dead-ends": lazy(() => import("./DeadEndsDemo")),
 };
 
 /** A vision page draws its own frame and its own `data-design-ready`, so the wrapper below stays out of its way. */

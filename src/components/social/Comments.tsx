@@ -43,7 +43,7 @@
 // this section says only "Something went wrong." or "You don't have access to
 // this." (row 21) — and keeps what the reader typed in its box.
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -93,8 +93,9 @@ import { r } from "@/lib/theme/radius";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { body, data as dataText, measure, FIGTREE } from "@/lib/theme/type";
+import { body, data as dataText, measure, FIGTREE, textStep } from "@/lib/theme/type";
 import { signInButton } from "@/lib/copy/copy";
+import { finishAfterSignIn } from "@/lib/auth/finishAction";
 import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
 import { USE_THIS_COPY } from "@/lib/build/useThis";
@@ -133,6 +134,8 @@ export interface CommentsProps {
   onCommentGone?: () => void;
   /** CN-05 H4, CN-09 H15: the address opened a thread (`#comment-<id>` in it, or `#comments`), so its read point moves. Called with the thread's address. */
   onThreadOpened?: (address: string) => void;
+  /** CN-12: the posts and rebuilds about the piece ("2 posts", "3 rebuilds"), offered while there are no comments. */
+  elsewhere?: readonly { words: string; to: string }[];
   /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
   id?: string;
 }
@@ -140,7 +143,7 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, id = "comments" }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments" }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -228,7 +231,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (pages.isPending && !pages.isError) return;
     handled.current = request.at;
     const view = workOn ? pieces?.get(request.piece) ?? null : null;
-    if (view) setWork(draftFor(request.mode, view));
+    if (view) setWork(request.mode === "output" ? { ...emptyOutput("text"), from: request.piece.kind === "step" ? request.piece.id : "" } : draftFor(request.mode, view));
     else setAttached(request.piece.kind === "step" ? request.piece.id : request.firstStep ?? null);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
@@ -349,6 +352,18 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         {pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments"}
       </h2>
 
+      {/* CN-12: with no comments, where the piece is talked about and rebuilt instead, then the box. */}
+      {pages.data && shown === 0 && elsewhere && elsewhere.length > 0 ? (
+        <p data-testid="comments-elsewhere" style={{ ...body, fontSize: textStep.meta, color: t.text2, margin: 0 }}>
+          {elsewhere.map((way, at) => (
+            <Fragment key={way.to}>
+              {at > 0 ? " · " : null}
+              <Link to={way.to} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>{way.words}</Link>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+
       {isLoggedIn ? (
         <Composer
           boxRef={composerRef}
@@ -372,6 +387,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         <Link
           ref={signInRef}
           to={signInHref}
+          // CN-12: a comment or a suggestion begun on a piece opens on that piece after signing in.
+          onClick={() => request && finishAfterSignIn("comment", build.id, request)}
           data-testid="comments-sign-in"
           style={{ ...buttonStyle("link"), ...body, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone) }}
         >
@@ -662,12 +679,8 @@ function CommentList(props: ListProps) {
   }
 
   if (threads.length === 0) {
-    // STATES.md row 19: the composer above is the one action.
-    return (
-      <p data-testid="comments-empty" style={{ ...body, color: t.text2, margin: 0 }}>
-        No comments yet.
-      </p>
-    );
+    // STATES.md row 19: the composer above is the one action, and the heading has said there are none (CN-12: said once).
+    return null;
   }
 
   return (

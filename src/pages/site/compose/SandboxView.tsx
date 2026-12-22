@@ -22,6 +22,7 @@
    between `--hairline-module` dividers 28 wide. Build becomes a module (`flex: 999 1 560px`) holding its head, the
    Map's legend, the map well and its footer line. */
 
+import { PostedLine } from "./PostedLine";
 import type { Attachment } from "@/lib/build/attachments";
 import { DEPLOYMENT_GROUP_HEAD, deploymentMenuEntries, type DeploymentKind } from "@/lib/build/deployment";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -1310,16 +1311,7 @@ function SandboxBody(props: SandboxViewProps) {
   );
 
   const banner = published ? (
-    <div
-      role="status"
-      data-testid="sandbox-published"
-      style={{ padding: "8px 12px", borderRadius: 6, background: t.evidenceFill, ...text(textStep.meta, 400, t.text), display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 4 }}
-    >
-      <span>Posted. It is in the Gallery now.</span>
-      <Link to={`/b2/${published.slug}`} style={{ ...text(textStep.meta, 500, t.text), textDecoration: "underline", textUnderlineOffset: 3 }}>
-        See it
-      </Link>
-    </div>
+    <PostedLine slug={published.slug} told={published.told} />
   ) : phone && props.answering ? (
     <CrumbNoteLine note={props.answering} />
   ) : null;

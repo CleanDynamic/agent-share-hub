@@ -33,8 +33,8 @@ export interface PieceDirectory {
 export interface CommentRequest {
   at: number;
   piece: PieceKey;
-  /** `quote`: Comment on this piece, with the piece quoted; `suggest`: Suggest an edit. */
-  mode: "quote" | "suggest";
+  /** `quote`: Comment on this piece, with the piece quoted; `suggest`: Suggest an edit; `output`: CN-12, an output from the step attached. */
+  mode: "quote" | "suggest" | "output";
   /** A session's first step: where a comment on the session is attached until the migration lets sessions hold their own. */
   firstStep?: string | null;
 }

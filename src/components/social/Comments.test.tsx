@@ -222,11 +222,13 @@ describe("Comments", () => {
     await waitFor(() => expect(screen.queryAllByTestId("comment")).toHaveLength(0));
   });
 
-  it("says No comments yet. when there are none, with the box as the action", async () => {
+  it("says No comments yet once when there are none, with the box as the action", async () => {
     listComments.mockResolvedValue(page([]));
     renderSection();
 
-    expect((await screen.findByTestId("comments-empty")).textContent).toBe("No comments yet.");
+    expect(await screen.findByRole("heading", { name: "No comments yet" })).toBeTruthy();
+    expect(screen.queryAllByText(/No comments yet/)).toHaveLength(1);
+    expect(screen.queryByTestId("comments-elsewhere")).toBeNull();
     expect(screen.getByLabelText("Add a comment")).toBeTruthy();
   });
 

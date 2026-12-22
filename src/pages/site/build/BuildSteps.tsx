@@ -14,6 +14,7 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
+import { useSayCopied } from "@/components/build/justCopied";
 import { outputsOfFiles } from "@/lib/build/stepGroups";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
@@ -916,10 +917,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     ? { parts: partsModel.list.map((entry) => ({ ...entry, view: { ...entry.view, collapsed: foldedParts.has(entry.view.key) } })), withAbove: partsModel.withAbove, onToggle: (key: string) => setFoldedParts((before) => { const next = new Set(before); if (next.has(key)) next.delete(key); else next.add(key); return next; }) }
     : undefined;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
+  const sayCopied = useSayCopied();
   const copyStep = (id: string) => {
     const entry = flat.get(id);
     if (!entry) return;
-    void view.onCopy(copyTextOf(entry)).then((done) => done && announce(DONE.copied));
+    void view.onCopy(copyTextOf(entry)).then((done) => {
+      if (!done) return;
+      announce(DONE.copied);
+      sayCopied(id);
+    });
   };
   /* CS-05: Copy on a piece menu. A step is its own text; a session or a part is its steps' texts one after another, in the order the
      List draws them. */
@@ -934,10 +940,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     return {
       copy: (size: WorkSize, piece: PieceRef) => {
         const entries = size === "step" ? [flat.get(piece.id ?? "")].filter((entry): entry is ReaderStep => Boolean(entry)) : size === "session" ? (bySession.get(piece.key ?? "") ?? []) : (piece.keys ?? []).flatMap((key) => bySession.get(key) ?? []);
-        if (entries.length > 0) void view.onCopy(textOf(entries)).then((done) => done && announce(DONE.copied));
+        if (entries.length > 0)
+          void view.onCopy(textOf(entries)).then((done) => {
+            if (!done) return;
+            announce(DONE.copied);
+            if (size === "step" && piece.id) sayCopied(piece.id);
+          });
       },
     };
-  }, [steps, flat, view, announce]);
+  }, [steps, flat, view, announce, sayCopied]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];
