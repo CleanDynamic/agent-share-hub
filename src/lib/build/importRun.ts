@@ -9,7 +9,7 @@
    subagent's.
 
    MODELS. The session runs on the first model the source names. A step that starts on another one is a change of model from that
-   step. A model used only part way through a step is one of that step's other models.
+   step. Where the source says another model answered, the step has it as "Ran as". A model used only part way through a step is one of that step's other models.
 
    SUBAGENTS. Each is a subagent card inside the step that started it, or inside the subagent that did.
 
@@ -183,6 +183,8 @@ export function runOfProposal(proposal: TranscriptProposal, harness: string | nu
   const prompts = proposal.events.filter((event) => event.kind === "prompt").sort((a, b) => a.ordinal - b.ordinal);
   const models = (proposal.session_events ?? []).filter((event) => event.kind === "model" && said(event.value)).map((event) => ({ turn: event.turn, model: modelNameOf(said(event.value)) }));
 
+  const ranAs = (proposal.session_events ?? []).filter((event) => event.kind === "ran_as").map((event) => ({ turn: event.turn, model: event.value ? modelNameOf(said(event.value)) : null }));
+
   const agents = proposal.nodes.filter((node) => node.type === AGENT_TYPE && isSubagent(node));
   const steps = new Map<number, StepRun>();
   const first = models[0]?.model ?? null;
@@ -195,6 +197,9 @@ export function runOfProposal(proposal: TranscriptProposal, harness: string | nu
     const during = models.filter((found) => found.turn > turn && found.turn < next - 1).map((found) => found.model);
     const others = [...new Set(during)].filter((model) => model !== started).slice(0, STEP_MODELS_MAX - 1);
 
+    // What answered its first reply, when that was not the model it asked for.
+    const answered = ranAs.filter((found) => found.turn <= turn).pop()?.model ?? null;
+
     const route = routeOfCalls(tool, event.payload.tools);
     // A subagent stands on the turn that started it: its step's, or the reply after it.
     const mine = agents.filter((node) => node.source_ref.index >= turn && node.source_ref.index < next);
@@ -203,6 +208,7 @@ export function runOfProposal(proposal: TranscriptProposal, harness: string | nu
       payload: {
         ...(route.length > 0 ? { route: route as unknown as Json } : null),
         ...(others.length > 0 ? { models: others.map((model) => ({ model, role: "other" })) as unknown as Json } : null),
+        ...(answered && answered !== started ? { ran_as: answered } : null),
       },
       subagents: mine.map((node) => subagentOf(node, known)),
       changedTo: started && started !== now ? started : null,

@@ -172,6 +172,7 @@ import { intakeRegistry } from "../_shared/intake/readers/index.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
 import { alwaysStored, CLIENT_NAMES, KNOWN_CLIENTS } from "../_shared/clients.ts";
 import { findReuseManifests } from "../_shared/intake/reuse.ts";
+import { nothingReadBecause } from "../_shared/intake/losses.ts";
 import { prepareSend } from "../_shared/intake/bundle-redact.ts";
 import type { BundleRefusal } from "../_shared/intake/bundle.ts";
 import { heldPiecesWarning, holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
@@ -2096,7 +2097,7 @@ export function routeImport(
 
   // THE FALLBACK, on `unrecognised` and nothing else. `source_only` is a
   // recognised file with a known problem and is returned as it stands.
-  if (result.outcome === READ_OUTCOME.UNRECOGNISED) {
+  if (result.outcome === READ_OUTCOME.UNRECOGNISED && nothingReadBecause(result.reading) === null) {
     const readers = registry.readers();
     const fallback = readers[readers.length - 1];
     if (fallback && fallback.id !== best.reader.id) {
@@ -2939,7 +2940,7 @@ export function buildServer(
       // MC-12: a source that is not a session (a notebook, a workflow) is kept with what its reader filled;
       // one that filled nothing is still the wrong file.
       if (result.outcome === READ_OUTCOME.SOURCE_ONLY && !filledSource(result)) return await failWith(ERR_UNPARSEABLE, "source_only");
-      if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+      if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(nothingReadBecause(result.reading) ?? ERR_UNRECOGNISED, "unrecognised");
 
       // MC-11: pieces of a kind the registry does not hold yet wait in the kept
       // source; the reader's account of what it could not read goes beside.

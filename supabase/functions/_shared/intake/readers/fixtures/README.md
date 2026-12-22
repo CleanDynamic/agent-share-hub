@@ -53,9 +53,11 @@ tools, models, subagents and losses. Where each shape was read from is in the re
 | Fixture | What it is |
 | --- | --- |
 | `gemini-cli-share-0.74.1.json`, `.md` | Gemini CLI's `/chat share`, in both forms |
-| `opencode-1.19.6.json` | OpenCode's session export, with a subagent and a change of model |
+| `opencode-1.19.6.json` | OpenCode 1.x's session export, with a subagent and a change of model |
+| `opencode-2.6.7.json` | OpenCode 2's export, with flat messages, a subagent whose result comes back later and a tool called from `execute`; it decodes with `SessionTransfer.Data` in `@opencode/schema` 2.6.7 |
 | `amp-thread.json`, `.md` | An Amp thread; the shape is not published |
-| `goose-session.json` | Goose's session export; the shape is not published |
+| `goose-session.json` | Goose's session export |
+| `goose-session-inference.json` | The same, where messages say which model was asked for and which answered, with a turn context and a compaction summary |
 | `kiro-1.0/` | The files of Kiro IDE's ZIP; the names are documented and the keys are not |
 | `devin-cli-atif-1.8.json` | Devin CLI's `--export`, in the ATIF format, with an embedded subagent |
 | `copilot-cli-1.0.34.jsonl` | Copilot CLI's events, with a subagent, a change of model and a message autopilot sent itself |

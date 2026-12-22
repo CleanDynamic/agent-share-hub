@@ -12,19 +12,23 @@
 import { prepareSend } from "./bundle-redact.ts";
 import type { BundleRefusal } from "./bundle.ts";
 import type { ParseOptions, ParseResult } from "./envelope.ts";
+import { nothingReadBecause } from "./losses.ts";
 import { parseTranscript } from "./parsers/transcript.ts";
 import { emptyReading, filledSource, READ_OUTCOME } from "./reader.ts";
 import { intakeRegistry } from "./readers/index.ts";
 import { heldPiecesWarning, holdUnregistered } from "./readers/pieces.ts";
 
-export type FileReading = { kind: "refused"; refusal: BundleRefusal } | { kind: "read"; reader: string; result: ParseResult };
+export type FileReading = { kind: "refused"; refusal: BundleRefusal } | { kind: "empty"; why: string } | { kind: "read"; reader: string; result: ParseResult };
 
 /** The line the review shows for secrets taken out, or none. */
 function removedWarning(count: number) {
   return count > 0 ? [{ code: "secrets_removed", message: `${count.toLocaleString("en-GB")} ${count === 1 ? "secret was" : "secrets were"} removed before this was read.` }] : [];
 }
 
-/** `liveTypes`: the node types the database holds, so a piece of a kind it doesn't yet is held back and said. */
+/**
+ * `empty`: a file its reader knows, that holds nothing to read, and why.
+ * `liveTypes`: the node types the database holds, so a piece of a kind it doesn't yet is held back and said.
+ */
 export function readIntakeFile(rawText: string, options: ParseOptions, liveTypes: ReadonlySet<string>): FileReading {
   const prepared = prepareSend(rawText);
   if (prepared.kind === "refused") return prepared;
@@ -41,6 +45,8 @@ export function readIntakeFile(rawText: string, options: ParseOptions, liveTypes
       const warnings = removed.length > 0 ? result.warnings.filter((warning) => warning.code !== "secrets_removed") : result.warnings;
       return { kind: "read", reader: routed.reader.id, result: { ...result, warnings: [...removed, ...warnings, ...(held ? [held] : [])] } };
     }
+    const why = nothingReadBecause(read.reading);
+    if (why) return { kind: "empty", why };
   }
   const result = parseTranscript(prepared.file.text, options);
   return { kind: "read", reader: "transcript", result: { ...result, warnings: [...removed, ...result.warnings] } };

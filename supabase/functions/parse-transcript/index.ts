@@ -153,6 +153,7 @@ async function handle(req: Request): Promise<Response> {
     if (read.kind === "refused") {
       return fail("Couldn't read that archive. It holds too many files, or a file that can't be opened.", 400);
     }
+    if (read.kind === "empty") return fail(read.why, 422);
 
     // A proposal. Nothing above wrote, and nothing below writes.
     return respond(read.result, 200);

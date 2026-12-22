@@ -40,6 +40,20 @@ describe("RT-10: a session's run", () => {
     expect(groups.every((group) => payload(group.prompt).model === undefined)).toBe(true);
   });
 
+  it("OpenCode 2 lands as 1.x does, with the tool its program called on the route", () => {
+    const { groups, meta } = land(fixture("rt-10/opencode-2.6.7.json"));
+    expect(payload(groups[1].prompt).route).toEqual([{ role: "harness", ref: "opencode" }, { role: "tool", ref: "github" }]);
+    expect(groups[0].inside?.[0]).toMatchObject({ title: "Check the low marks", payload: { subagent: true, model: "Haiku 4.5", returned: "Two items have no low mark." } });
+    expect(meta).toMatchObject({ tool: "opencode", model: "Opus 4.7", model_changes: [{ from_node_id: groups[1].prompt.id, model: "Sonnet 4.6" }], captured: { how: "export_file", format: "opencode_2_export" } });
+  });
+
+  it("Goose: a change of model, and Ran as on the step another model answered", () => {
+    const { groups, meta } = land(fixture("rt-10/goose-session-inference.json"));
+    expect(groups).toHaveLength(2);
+    expect(meta).toMatchObject({ model: "Opus 4.7", model_changes: [{ from_node_id: groups[1].prompt.id, model: "Sonnet 4.6" }] });
+    expect(groups.map((group) => payload(group.prompt).ran_as)).toEqual([undefined, "Haiku 4.5"]);
+  });
+
   it("an MCP server is said to be one", () => {
     const { groups } = land(fixture("rt-10/copilot-cli-1.0.34.jsonl"));
     expect(payload(groups[1].prompt).route).toEqual([{ role: "harness", ref: "copilot-cli" }, { role: "tool", ref: "github", connection: "mcp" }]);

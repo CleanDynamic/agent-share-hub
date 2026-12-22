@@ -22,7 +22,7 @@
 // worked out from what the entry already said is marked `derived`, carrying the entry's own source. RT-09: the researched jobs,
 // and the products the research added, are in `research.ts`; a job is still `derived` only where the research could not confirm it. A renamed product keeps its old names in `formerNames`, matched by name and never shown.
 
-import { MODEL_VERSIONS } from "@/lib/models/registry";
+import { MODEL_VERSIONS, type Modality } from "@/lib/models/registry";
 
 import { RESEARCHED_ENTRIES, RESEARCHED_JOBS } from "./research";
 import type { JobNumber } from "./jobs";
@@ -233,6 +233,8 @@ export interface Tool {
   importsFile?: true;
   kind: ToolKind;
   models: ToolModels;
+  /** RT-11: what it mostly runs, where neither its kind nor a list of models says: "Built on" offers that kind first. */
+  mostlyRuns?: Modality;
   /** RT-01: the jobs it does, each with its source. */
   jobs: readonly ToolJob[];
   /** Model roles the tool really has, for agents: ["main"] or ["main", "plans", "acts"]. */
@@ -628,6 +630,7 @@ const ENTRIES: readonly ToolEntry[] = [
     id: "comfyui", name: "ComfyUI", family: "Comfy", surface: "ComfyUI", group: "automation", logo: "comfyui-color", aliases: ["comfy ui"], importsFile: true,
     kind: "automation",
     models: { mode: "any", suggested: [] },
+    mostlyRuns: "image",
     jobs: [2],
     status: "current",
     source: null,

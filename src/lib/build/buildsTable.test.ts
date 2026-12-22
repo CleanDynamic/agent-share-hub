@@ -344,3 +344,26 @@ describe("CN-07: builds holding a dataset", () => {
     expect((await datasetUseCounts("here", [{ id: "t1", dataset: A }])).size).toBe(0);
   });
 });
+
+describe("RT-11: the search reads custom names", () => {
+  const searched = () => call("or").map((entry) => String(entry.args[0])).filter((clause) => clause.startsWith("title.ilike"));
+
+  it("asks for the name as it is compared, on the list and on its count", async () => {
+    await listBuildsTable({ query: "Night-Ledger v1.5 (beta)" });
+    await countBuildsTable({ query: "Night-Ledger v1.5 (beta)" });
+    expect(searched()).toHaveLength(2);
+    for (const clause of searched()) expect(clause).toMatch(/,custom_names\.ilike\.%nightledgerv15beta%$/);
+  });
+
+  it("matches one character as a whole name", async () => {
+    await listBuildsTable({ query: "Q." });
+    expect(searched()[0]).toContain("custom_names.ilike.%|q|%");
+  });
+
+  it("without the migration, searches as it did, keeps the stored counts, and doesn't ask for the names again", async () => {
+    queue = [{ data: [], error: { code: "42703", message: "column builds.custom_names does not exist" }, count: null }];
+    expect((await listBuildsTable({ query: "night ledger" })).countsLive).toBe(true);
+    await countBuildsTable({ query: "night ledger" });
+    expect(searched().map((clause) => clause.includes("custom_names"))).toEqual([true, false, false]);
+  });
+});

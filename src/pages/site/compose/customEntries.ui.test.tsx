@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AnotherModelDialog } from "./AnotherModelDialog";
 import { AddToolDialog, TOOL_DIALOG_COPY, type AddToolDialogProps } from "./AddToolDialog";
 import { ModelPicker } from "./ModelPicker";
 import { next, questionTitle } from "./progressionKit";
@@ -155,6 +156,22 @@ describe("ModelPicker: a custom model it already holds", () => {
     expect((screen.getByLabelText("Link") as HTMLInputElement).value).toBe("huggingface.co/me/desk-chart");
     fireEvent.click(screen.getByTestId("progression-primary"));
     expect(onEntry).toHaveBeenCalledWith(LORA);
+  });
+
+  it("Built on offers every kind of model, and the kind its tool runs first once Ran in is set", () => {
+    const onEntry = vi.fn();
+    const heads = () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Built on/ }));
+      return screen.getAllByTestId("model-group").map((head) => head.textContent);
+    };
+    const started = render(<AnotherModelDialog max={40} start="Workshop style" onName={vi.fn()} onEntry={onEntry} onClose={vi.fn()} />);
+    expect(heads()).toEqual(["Text models", "Image models", "Video models", "Audio models", "Music models", "Decision models"]);
+    started.unmount();
+    render(<AnotherModelDialog max={40} startEntry={{ custom: true, kind: "model", name: "Workshop style", ran_in: "comfyui" }} start="Workshop style" onName={vi.fn()} onEntry={onEntry} onClose={vi.fn()} />);
+    expect(heads().slice(0, 2)).toEqual(["Image models", "Text models"]);
+    fireEvent.click(screen.getByRole("option", { name: "FLUX.2 [klein] 9B" }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
+    expect(onEntry).toHaveBeenCalledWith({ custom: true, kind: "model", name: "Workshop style", built_on: "FLUX.2 [klein] 9B", ran_in: "comfyui" });
   });
 
   it("Built on, inside the window, asks for a name only, so the window never opens a copy of itself", () => {

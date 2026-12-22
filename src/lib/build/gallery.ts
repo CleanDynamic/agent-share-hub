@@ -23,6 +23,7 @@ import type { NodeTree } from "./types";
 import { isPattern, type Pattern } from "./patterns";
 import { moreCountOf, type ThreadDoc } from "./thread";
 import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./galleryRanges";
+import { normalisedName } from "./customEntry";
 import { normaliseQuery, searchBuildIds } from "./search";
 import { isMissingColumn } from "@/lib/classify/storage";
 import { findAcross, isKnown, valueOf, type Facet } from "@/lib/classify/taxonomy";
@@ -839,11 +840,12 @@ const HANDLE_SHAPE = /^@?[a-z0-9_.-]{2,30}$/i;
  * on live, so the feed does not use it. This asks the table directly: title and
  * outcome by ilike; a build whose models_used holds the named version when the
  * query is one; and the builds of a creator whose handle matches when the
- * query looks like a handle (one profiles lookup, at most FEED_HANDLE_LIMIT).
- * Returns one PostgREST `or` clause, or null when there is no query. Delete
+ * query looks like a handle (one profiles lookup, at most FEED_HANDLE_LIMIT);
+ * and custom names, where their migration is applied.
+ * Returns the PostgREST `or` clause, or null when there is no query. Delete
  * this when the RPC is on live and the feed can take its ids as listGallery does.
  */
-async function feedSearchClause(raw: string | undefined, classified = false): Promise<string | null> {
+async function feedSearchClause(raw: string | undefined, classified = false): Promise<SearchClause | null> {
   const q = normaliseQuery(raw);
   if (q === null) return null;
 
@@ -871,7 +873,37 @@ async function feedSearchClause(raw: string | undefined, classified = false): Pr
     if (ids.length > 0) clauses.push(`creator_id.in.(${ids.join(",")})`);
   }
 
-  return clauses.join(",");
+  const plain = clauses.join(",");
+  const named = customNameClause(text);
+  return { plain, named: named ? `${plain},${named}` : plain };
+}
+
+/** The search as one `or` clause, without and with the custom names (RT-11), which need their migration. */
+interface SearchClause {
+  plain: string;
+  named: string;
+}
+
+/**
+ * RT-11: the names of harnesses, tools, servers and models the registry doesn't list, in posted builds. `custom_names` is a
+ * computed column holding each name as compared, between bars; this makes the same key as the database's `custom_name_key`.
+ * One character is matched as a whole name.
+ */
+function customNameClause(text: string): string | null {
+  const key = normalisedName(text).replace(/[|]/g, "");
+  if (!key) return null;
+  return `custom_names.ilike.%${key.length === 1 ? `|${key}|` : key}%`;
+}
+
+/** Until the custom names' migration is applied the column isn't there: the read is made again without it, and it isn't asked for again. */
+let customNamesMissing = false;
+
+async function withCustomNames<T extends { error: unknown }>(search: SearchClause | null, ask: (search: string | null) => PromiseLike<T>): Promise<T> {
+  if (!search || customNamesMissing) return ask(search?.plain ?? null);
+  const answer = await ask(search.named);
+  if (!isMissingColumn(answer.error) || !String((answer.error as { message?: unknown }).message).includes("custom_names")) return answer;
+  customNamesMissing = true;
+  return ask(search.plain);
 }
 
 /** CA-16 P6: the keys grouped by facet, unknown keys dropped: `{ field: [...], skill: [...] }` as a map. */
@@ -991,6 +1023,7 @@ const ASK_FILTER = "has_open_ask";
 /** For tests: forget that the count columns were missing. */
 export const resetBuildsCountColumns = (): void => {
   countColumnsMissing = false;
+  customNamesMissing = false;
 };
 
 /** One row of the Builds table. */
@@ -1183,9 +1216,9 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
   const limit = Math.max(1, Math.min(options.limit ?? BUILDS_TABLE_PAGE_SIZE, 100));
   const offset = Math.max(0, options.offset ?? 0);
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
-  const search = await feedSearchClause(options.query, true);
+  const clause = await feedSearchClause(options.query, true);
 
-  const request = async (withCounts: boolean) => {
+  const request = (withCounts: boolean) => withCustomNames(clause, async (search) => {
     const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}${options.dataset ? `, ${DATASET_JOIN}` : ""}`;
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact" }) => TableQuery } })
       .from("builds")
@@ -1197,7 +1230,7 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
 
     return (feedOrder(query as unknown as FeedQuery, options.sort ?? "newest", options.ascending === true, withCounts) as unknown as TableQuery)
       .range(offset, offset + limit - 1);
-  };
+  });
 
   let withCounts = !countColumnsMissing;
   let answer = await request(withCounts);
@@ -1225,9 +1258,9 @@ export function countBuildsTable(options: BuildsTableOptions = {}): Promise<numb
 
 async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolean): Promise<number> {
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
-  const search = await feedSearchClause(options.query, true);
+  const clause = await feedSearchClause(options.query, true);
 
-  const request = (withCounts: boolean) => {
+  const request = (withCounts: boolean) => withCustomNames(clause, (search) => {
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact"; head: true }) => TableQuery } })
       .from("builds")
       .select(options.dataset ? `id, ${DATASET_JOIN}` : "id", { count: "exact", head: true })
@@ -1235,7 +1268,7 @@ async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolea
       .or(galleryPredicate());
     query = applyTableFilters(query, options, { lens, withCounts, search });
     return leaveOutReviews(applyLensFilters(query, lens), reviews);
-  };
+  });
 
   let withCounts = !countColumnsMissing;
   let answer = await request(withCounts);

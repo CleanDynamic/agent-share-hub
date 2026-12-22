@@ -48,9 +48,13 @@ const LEFT_OUT: Record<string, readonly [string, string]> = {
   unreadable_line: ["line couldn't be read", "lines couldn't be read"],
 };
 
+/** An n8n run sent without its data. Nothing can be read from it, so it is the whole answer (`nothingReadBecause`). */
+export const RUN_TOO_LARGE = "run_data_too_large";
+
 /** Said once, with no count. */
 const SAID_ONCE: Record<string, string> = {
   model_not_recorded: "The file doesn't name the model.",
+  [RUN_TOO_LARGE]: "n8n left this run's data out because it was too large. Get the run again with ignoreDataSizeLimit=true, then add that file.",
   outcome_not_recorded: "The file doesn't say how each command ended.",
   shape_not_published: "The tool doesn't publish this file's shape, so some of it may be missing.",
 };
@@ -62,6 +66,10 @@ export function lossSentence(code: string, count: number): string {
   if (!words) return `${count} × ${code.replace(/_/g, " ")}`;
   return `${count.toLocaleString("en-GB")} ${words[count === 1 ? 0 : 1]}.`;
 }
+
+/** Why a file its reader knows gave nothing at all, in words; null when something was read, or when the reader doesn't know why. */
+export const nothingReadBecause = (reading: ReaderReading | undefined): string | null =>
+  reading?.known_losses.some(({ code }) => code === RUN_TOO_LARGE) ? lossSentence(RUN_TOO_LARGE, 1) : null;
 
 /** Everything a reading left out, as the review's warnings. */
 export const lossWarnings = (reading: ReaderReading): ParseWarning[] => reading.known_losses.map(({ code, count }) => ({ code, message: lossSentence(code, count) }));

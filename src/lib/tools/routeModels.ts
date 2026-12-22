@@ -5,9 +5,11 @@
    lists them for that tool, then the retired ones. A harness the registry can't check (typed, custom, or the maker's own code)
    leaves every text model on offer, by lab, as before.
 
+   "Built on" asks what a model was made from, not what a step ran on, so it offers every kind of model (`modelsByKind`).
+
    A model can be in two groups: both links offer it. Pure: no React. */
 
-import { MODEL_VERSIONS, isOfferedText, isSuggestedModel, modelById, type ModelVersion } from "@/lib/models/registry";
+import { MODEL_VERSIONS, isOfferedText, isSuggestedModel, modelById, type Modality, type ModelVersion } from "@/lib/models/registry";
 
 import { toolFor, type Tool } from "./registry";
 
@@ -27,8 +29,8 @@ export interface OfferedModel {
 }
 
 export interface OfferedGroup {
-  kind: "runs" | "through" | "lab";
-  /** The harness, the tool or the lab. */
+  kind: "runs" | "through" | "lab" | "modality";
+  /** The harness, the tool, the lab or the kind of model. */
   name: string;
   models: OfferedModel[];
 }
@@ -66,6 +68,30 @@ function byLab(): OfferedGroup[] {
     else groups.push({ kind: "lab", name: version.lab, models: [offered(version)] });
   }
   return groups.map((group) => ({ ...group, models: retiredLast(group.models.flatMap((model) => model.version ?? [])).map(offered) }));
+}
+
+/** The kinds of model, in the order they are offered. */
+const MODALITIES: readonly Modality[] = ["text", "image", "video", "audio", "music", "decision"];
+
+/** The kinds a tool runs: its own models' kinds, most of them first; else the one kind it is for; else none. */
+function kindsRun(tool: Tool | null): Modality[] {
+  if (!tool) return [];
+  if (tool.models.mode === "fixed" && tool.models.ids.length > 0) {
+    const kinds = tool.models.ids.flatMap((id) => modelById(id)?.modality ?? []);
+    const count = (kind: Modality) => kinds.filter((one) => one === kind).length;
+    return MODALITIES.filter((kind) => count(kind) > 0).sort((a, b) => count(b) - count(a));
+  }
+  const only = tool.mostlyRuns ?? MODALITIES.find((kind) => kind === tool.kind);
+  return only ? [only] : [];
+}
+
+/** Every model, by kind: the kinds the tool it ran in runs first. */
+export function modelsByKind(ranIn: string | null): OfferedGroup[] {
+  return [...new Set([...kindsRun(ranIn ? toolFor(ranIn) : null), ...MODALITIES])].map((kind) => ({
+    kind: "modality",
+    name: kind,
+    models: retiredLast(kind === "text" ? everyText() : MODEL_VERSIONS.filter((version) => version.modality === kind)).map(offered),
+  }));
 }
 
 const toolOf = (link: ModelLink): Tool | null => toolFor(link.toolId ?? link.name);

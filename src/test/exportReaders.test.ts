@@ -10,6 +10,7 @@ import { bundleDocument, entryOf } from "../../supabase/functions/_shared/intake
 import { prepareSend } from "../../supabase/functions/_shared/intake/bundle-redact.ts";
 import type { ParseResult } from "../../supabase/functions/_shared/intake/envelope.ts";
 import { lossSentence } from "../../supabase/functions/_shared/intake/losses.ts";
+import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 import type { ReaderResult } from "../../supabase/functions/_shared/intake/reader.ts";
 import { INTAKE_READERS, intakeRegistry } from "../../supabase/functions/_shared/intake/readers/index.ts";
 import { serviceOf } from "../../supabase/functions/_shared/intake/readers/n8n-execution.ts";
@@ -80,6 +81,13 @@ const CASES: Expected[] = [
     losses: ["reasoning_not_carried", "subagent_log_not_supplied"],
   },
   {
+    name: "OpenCode 2's session export", from: () => sent("opencode-2.6.7.json"), reader: "opencode-2",
+    capture: { harness: "opencode", kind: "export_file", format: "opencode_2_export", version: null },
+    tools: [["write", "subagent"], ["execute", "github.create_issue?", "shell"]], models: ["claude-opus-4-7", "claude-sonnet-4-6"],
+    subagents: [{ ...CHECK, model: "anthropic/claude-haiku-4-5", messages: null }], title: "Bakery stock list",
+    losses: ["injected_context_not_a_prompt", "reasoning_not_carried", "derived_text_not_carried", "subagent_log_not_supplied"],
+  },
+  {
     name: "an Amp thread, JSON", from: () => sent("amp-thread.json"), reader: "amp",
     capture: { harness: "amp", kind: "export_file", format: "amp_thread_json", version: null },
     tools: [["create_file", "Task"], ["github/create_issue"]], models: ["claude-opus-4-7", "claude-sonnet-4-6"],
@@ -97,7 +105,14 @@ const CASES: Expected[] = [
     capture: { harness: "goose", kind: "export_file", format: "goose_session_json", version: null },
     tools: [["developer__shell", "delegate"], ["github/create_issue"]], models: ["claude-opus-4-7"],
     subagents: [{ ...CHECK, title: null, model: "claude-haiku-4-5", messages: null }], title: "Bakery stock list",
-    losses: ["shape_not_published", "subagent_log_not_supplied"],
+    losses: ["subagent_log_not_supplied"],
+  },
+  {
+    name: "a Goose session whose messages say what they ran on", from: () => sent("goose-session-inference.json"), reader: "goose",
+    capture: { harness: "goose", kind: "export_file", format: "goose_session_json", version: null },
+    tools: [["developer__shell", "delegate"], ["github/create_issue"]], models: ["claude-opus-4-7", "claude-sonnet-4-6"],
+    subagents: [{ ...CHECK, title: null, model: "claude-haiku-4-5", messages: null }], title: "Bakery stock list",
+    losses: ["injected_context_not_a_prompt", "derived_text_not_carried", "subagent_log_not_supplied"],
   },
   {
     name: "Kiro's ZIP", from: () => sent("kiro-1.0", "messages.jsonl"), reader: "kiro",
@@ -161,6 +176,32 @@ describe("RT-10 Part 2: what each harness exports", () => {
     expect(result.envelope.events[0].payload.response_summary).toBe("Rye flour and butter are low.");
     expect(result.envelope.capture?.harness).toBe("n8n");
     expect(JSON.stringify(result.envelope)).not.toContain("Bakery Anthropic");
+  });
+
+  it("OpenCode 2: a file sent with a prompt is named, and a follow-up to a subagent is not a second one", () => {
+    const doc = JSON.parse(sent("opencode-2.6.7.json"));
+    expect(read(JSON.stringify(doc)).envelope.events[0].payload.items).toEqual([{ role: "sent", name: "stock.csv", text: null, mime: "text/csv", size: null, hash: null }]);
+    const again = structuredClone(doc.messages[2].content[2]);
+    again.id = "c9";
+    again.state.input.sessionID = "ses_child";
+    doc.messages[7].content.push(again);
+    expect(subagents(read(JSON.stringify(doc)))).toHaveLength(1);
+  });
+
+  it("Goose: the model that answered is kept only when it is not the one asked for", () => {
+    const events = read(sent("goose-session-inference.json")).envelope.session_events ?? [];
+    // A release date on the end is the same model; Haiku answering for Sonnet is not.
+    expect(events.filter((event) => event.kind === "ran_as").map((event) => event.value)).toEqual(["claude-haiku-4-5"]);
+  });
+
+  it("an n8n run without its data says it was too large, and is not read as a chat", () => {
+    const run = { id: "912", finished: true, mode: "trigger", status: "success", workflowId: "w1", dataTooLargeToDisplay: true, jsonSizeBytes: 90_000_000, data: {}, workflowData: { name: "Low stock", nodes: [], connections: {} } };
+    const why = lossSentence("run_data_too_large", 1);
+    for (const raw of [run, { data: [run], nextCursor: null }]) expect(readIntakeFile(JSON.stringify(raw), { session_id: "import-rt10" }, new Set())).toEqual({ kind: "empty", why });
+    // Beside a run that has its data, it is one more run left out.
+    const whole = JSON.parse(sent("n8n-execution.json"));
+    const both = readIntakeFile(JSON.stringify([run, whole]), { session_id: "import-rt10" }, new Set());
+    expect(both.kind === "read" && both.result.warnings.map((warning) => warning.code)).toContain("more_runs_in_file");
   });
 
   it("an n8n workflow is a recipe: no step, and one file", () => {

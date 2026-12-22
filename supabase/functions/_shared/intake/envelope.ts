@@ -49,7 +49,10 @@ export interface SourceRef<Source extends string = string> {
 export interface SessionEvent {
   /** The turn it was recorded at, as `SourceRef.index` counts turns; 0 before the first. */
   turn: number;
-  kind: "model" | "cwd" | "branch" | "version" | "approval" | "sandbox" | "effort" | "permission_mode" | "compaction";
+  /**
+   * `ran_as`: the model that answered, from here on, when it was not the one asked for (null: it is the one asked for again).
+   */
+  kind: "model" | "ran_as" | "cwd" | "branch" | "version" | "approval" | "sandbox" | "effort" | "permission_mode" | "compaction";
   /** The value as the source wrote it; for a folder, its last name only. Null for a compaction. */
   value: string | null;
   at: string | null;

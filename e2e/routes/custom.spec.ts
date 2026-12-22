@@ -106,6 +106,13 @@ test("another model", async ({ browser }) => {
   await page.keyboard.type("ComfyUI");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Built on" }).click();
+  await expect(page.getByTestId("model-group").first()).toHaveText("Image models");
+  await page.getByRole("combobox", { name: "Search models" }).fill("klein");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(OUT, "08-built-on.png") });
+  await page.getByRole("option", { name: "FLUX.2 [klein] 9B" }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.waitForTimeout(400);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: join(OUT, "08-another-model.png") });

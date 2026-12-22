@@ -14,6 +14,7 @@
 import type { ProposedNode } from "../envelope.ts";
 import { createLocalIdMinter } from "../local-id.ts";
 import type { IntakeFile } from "../reader.ts";
+import { RUN_TOO_LARGE } from "../losses.ts";
 import { noteLoss } from "../reader.ts";
 import { SessionDraft } from "./pieces.ts";
 import { arr, isRec, jsonOf, recs, sessionFileReader, str, timeOf } from "./session-file.ts";
@@ -28,11 +29,13 @@ const runDataOf = (execution: Rec): Rec | null => {
   return isRec(result.runData) ? result.runData : null;
 };
 const isExecution = (v: unknown): v is Rec => isRec(v) && runDataOf(v) !== null && isRec(v.workflowData) && Array.isArray(v.workflowData.nodes);
-function executionsIn(text: string): Rec[] {
+/** n8n sends a run without its data, and says so, when the data is over its size limit. */
+const isTooLarge = (v: unknown): v is Rec => isRec(v) && v.dataTooLargeToDisplay === true && runDataOf(v) === null;
+/** One execution, or a page of them ({ data: [...] }). */
+function executionsIn(text: string): { runs: Rec[]; tooLarge: number } {
   const root = jsonOf(text);
-  // One execution, or a page of them ({ data: [...] }).
   const list = Array.isArray(root) ? root : isRec(root) && Array.isArray(root.data) ? root.data : [root];
-  return list.filter(isExecution);
+  return { runs: list.filter(isExecution), tooLarge: list.filter(isTooLarge).length };
 }
 
 /** "n8n-nodes-base.googleSheets" as "Google Sheets"; "lmChatAnthropic" as "Anthropic". */
@@ -65,20 +68,25 @@ const firstJson = (run: Rec): Rec => {
 export const n8nExecutionReader = sessionFileReader<Format, typeof SOURCE>({
   id: SOURCE,
   label: "n8n execution",
-  version: "1.0.0",
-  provenance: [{ format: "n8n_execution", source: "n8n's API, an execution with includeData=true: workflowData with its nodes and connections, and data.resultData.runData by node name", identifier: "docs.n8n.io/api", read_on: "2026-12-22" }],
+  version: "1.1.0",
+  provenance: [{ format: "n8n_execution", source: "n8n's API, an execution with includeData=true: workflowData with its nodes and connections, and data.resultData.runData by node name", identifier: "docs.n8n.io/api; the outer fields, @n8n/api-types 2.7.3", read_on: "2026-12-22" }],
 
   detect(file: IntakeFile) {
-    const found = executionsIn(file.text);
+    const { runs: found, tooLarge } = executionsIn(file.text);
+    if (found.length === 0 && tooLarge > 0) return { score: 0.97, seen: "an n8n execution without its data, which n8n says was too large" };
     return found.length > 0 ? { score: 0.97, seen: `${found.length} n8n ${found.length === 1 ? "execution" : "executions"} with the data of each node` } : null;
   },
 
   read(file, options, reading) {
-    const found = executionsIn(file.text);
+    const { runs: found, tooLarge } = executionsIn(file.text);
+    if (found.length === 0 && tooLarge > 0) {
+      noteLoss(reading, RUN_TOO_LARGE);
+      return null;
+    }
     const execution = found[0];
     const runData = execution ? runDataOf(execution) : null;
     if (!execution || !runData) return null;
-    noteLoss(reading, "more_runs_in_file", found.length - 1);
+    noteLoss(reading, "more_runs_in_file", found.length - 1 + tooLarge);
     const workflow = execution.workflowData as Rec;
     const nodes = new Map(recs(workflow.nodes).map((n) => [str(n.name) ?? "", n]));
     const draft = new SessionDraft<typeof SOURCE>(SOURCE, options.session_id, "n8n", reading);
