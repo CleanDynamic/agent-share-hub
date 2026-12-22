@@ -158,10 +158,10 @@ export const placeLabel = (name: string | null | undefined): string => (name ? `
 
 const text = (value: unknown): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
 
-/** What decides whether a piece has changed: its title, its key text, its model and its tool. */
+/** What decides whether a piece has changed: its title, its key text, its model and its tool, and a session's or part's steps in order. Never their numbers: a step added before them moves the numbers, not the piece (TR-04). */
 function facts(snapshot: Pick<PieceSnapshot, "title" | "payload" | "steps">): string {
   const payload = snapshot.payload ?? {};
-  return JSON.stringify([text(snapshot.title), text(payload.text), text(payload.model), text(payload.tool), (snapshot.steps ?? []).map((step) => [text(step.number), text(step.title)])]);
+  return JSON.stringify([text(snapshot.title), text(payload.text), text(payload.model), text(payload.tool), (snapshot.steps ?? []).map((step) => text(step.title))]);
 }
 
 /**
