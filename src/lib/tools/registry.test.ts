@@ -72,11 +72,10 @@ describe("tool registry", () => {
 describe("what each tool is, offers and fits (CA-02)", () => {
   const known = new Set(MODEL_VERSIONS.map((m) => m.id));
 
-  it("gives every tool a kind, models, steps and a status", () => {
+  it("gives every tool a kind, models and a status", () => {
     for (const tool of TOOLS) {
       expect(["chat", "coding", "builder", "agent", "automation", "image", "video", "audio", "notes", "design", "app", "runtime"], tool.id).toContain(tool.kind);
       expect(["fixed", "any", "tiers", "hidden", "none"], tool.id).toContain(tool.models.mode);
-      expect(Array.isArray(tool.steps), tool.id).toBe(true);
       expect(["current", "retired"], tool.id).toContain(tool.status);
       expect(tool.source === null || /^https:\/\//.test(tool.source), tool.id).toBe(true);
       expect(tool.checked === null || ["2026-10-19", "2026-12-16"].includes(tool.checked), tool.id).toBe(true);
@@ -95,15 +94,6 @@ describe("what each tool is, offers and fits (CA-02)", () => {
     expect(toolFor("Sora")?.name).toBe("Sora");
     expect(isPickable(toolFor("sora")!)).toBe(false);
     for (const id of SUGGESTED_TOOLS) expect(toolFor(id)?.status, id).toBe("current");
-    expect(toolFor("sora")?.steps).toEqual([]);
-  });
-
-  it("never lists prompt for a tool that runs no model, or for an agent", () => {
-    for (const tool of TOOLS.filter((t) => t.models.mode === "none" || t.kind === "agent")) expect(tool.steps, tool.id).not.toContain("prompt");
-  });
-
-  it("lets every tool but a retired one be named on a manual step", () => {
-    for (const tool of excludeRuntime(TOOLS)) expect(tool.steps.includes("manual"), tool.id).toBe(!["sora", "roo-code-cloud"].includes(tool.id));
   });
 
   it("adds Muse Code beside Muse, Meta's consumer agent", () => {
@@ -162,8 +152,6 @@ describe("models run on your own computer (CA-05 P8)", () => {
     for (const id of ["ollama", "lm-studio"]) {
       const tool = toolFor(id);
       expect(tool, id).toMatchObject({ kind: "chat", group: "chat", local: true, status: "current", models: { mode: "any", suggested: [] } });
-      // RT-01: steps are worked out from the jobs, in one order; only which steps are there means anything.
-      expect([...(tool?.steps ?? [])].sort(), id).toEqual(["agent", "manual", "prompt", "result", "session", "tool"]);
     }
     expect(toolFor("LM Studio")?.id).toBe("lm-studio");
     expect(toolFor("ollama.com")?.id).toBe("ollama");

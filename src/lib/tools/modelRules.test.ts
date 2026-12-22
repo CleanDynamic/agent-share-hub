@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { offeredTextModels } from "@/lib/models/registry";
 
-import { DEFAULT_ROLES, OWN_CODE, SUGGESTED, fitsStep, harnessTool, hiddenModelName, modelMenu, modelRoles, nextModelAfterToolChange, pairCheck, startingModel, type PairCheck } from "./modelRules";
-import type { StepKey } from "./registry";
+import { DEFAULT_ROLES, OWN_CODE, SUGGESTED, harnessTool, hiddenModelName, modelMenu, modelRoles, nextModelAfterToolChange, pairCheck, startingModel, type PairCheck } from "./modelRules";
 
 const ids = (menu: ReturnType<typeof modelMenu>) => (menu.state === "options" ? menu.groups.flatMap((group) => group.models.map((m) => m.id)) : []);
 
@@ -80,32 +79,6 @@ describe("pairCheck", () => {
   ];
   it.each(table)("%s with %s is %s", (tool, model, expected) => {
     expect(pairCheck(tool, model)).toBe(expected);
-  });
-});
-
-describe("fitsStep", () => {
-  const table: [string | null, StepKey, boolean][] = [
-    ["hermes-agent", "prompt", false],
-    ["hermes-agent", "agent", true],
-    ["manus", "prompt", false],
-    ["n8n", "file", true],
-    ["n8n", "prompt", true],
-    ["zapier", "prompt", false],
-    ["claude", "prompt", true],
-    ["claude-code", "code", true],
-    ["claude", "code", false],
-    ["gmail", "tool", true],
-    ["gmail", "prompt", false],
-    ["sora", "prompt", false],
-    ["sora", "manual", false],
-    ["My own script", "prompt", true],
-    ["My own script", "agent", true],
-    ["My own script", "code", true],
-    ["My own script", "manual", true],
-    [null, "prompt", true],
-  ];
-  it.each(table)("%s on %s is %s", (tool, step, expected) => {
-    expect(fitsStep(tool, step)).toBe(expected);
   });
 });
 

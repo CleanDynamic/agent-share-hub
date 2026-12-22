@@ -1,10 +1,10 @@
-// RT-01: jobs in the registry. Lists and steps are worked out from the jobs and keep what they were before (the before picture,
+// RT-01: jobs in the registry. Lists are worked out from the jobs and keep what they were before (the before picture,
 // `rt01.before.json`, written from main before RT-01 changed the registry; RT-09's researched jobs add to it); former names match; retired entries are not suggested.
 import { describe, expect, it } from "vitest";
 import { MODEL_VERSIONS, isSuggestedModel } from "@/lib/models/registry";
 import { PICKER_JOBS, pickerRows } from "@/pages/site/compose/toolPickerModel";
 import { markFor } from "@/lib/models/marks";
-import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, isSuggested, listsOf, stepsOf, toolFor } from "./registry";
+import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, hasJob, isSuggested, runsAsAgent, listsOf, toolFor } from "./registry";
 import before from "./rt01.before.json";
 
 const BEFORE = before as Record<string, { lists: string[]; steps: string[] }>;
@@ -26,23 +26,30 @@ describe("RT-01 jobs", () => {
   });
 });
 
-describe("RT-01 lists and steps from the jobs", () => {
-  it("every tool from before is still here, with every list and step it had: a researched job only adds", () => {
+describe("RT-01 lists from the jobs", () => {
+  it("every tool from before is still here, in every list it was in: a researched job only adds", () => {
     for (const [id, had] of Object.entries(BEFORE)) {
       const tool = toolFor(id)!;
       expect(tool?.id, id).toBe(id);
-      expect([...tool.lists], `${id} lists`).toEqual(expect.arrayContaining(had.lists));
-      expect([...tool.steps], `${id} steps`).toEqual(expect.arrayContaining(had.steps));
+      expect(listsOf(tool), `${id} lists`).toEqual(expect.arrayContaining(had.lists));
     }
   });
 
-  it("every tool's lists and steps are the ones its jobs give, and AI_TOOLS and APPS follow the lists", () => {
-    for (const tool of TOOLS) {
-      expect(tool.lists, tool.id).toEqual(listsOf(tool));
-      expect(tool.steps, tool.id).toEqual(stepsOf(tool));
-    }
-    expect(AI_TOOLS).toEqual(TOOLS.filter((tool) => tool.lists.includes("ai")));
-    expect(APPS).toEqual(TOOLS.filter((tool) => tool.lists.includes("app")));
+  it("AI_TOOLS and APPS follow the jobs", () => {
+    expect(AI_TOOLS).toEqual(TOOLS.filter((tool) => listsOf(tool).includes("ai")));
+    expect(APPS).toEqual(TOOLS.filter((tool) => listsOf(tool).includes("app")));
+  });
+
+  // RT-11: what the prompt box offers to add as an agent, which read `steps` until then.
+  it("names the tools that run as an agent and take no prompt", () => {
+    const ids = TOOLS.filter(runsAsAgent).map((tool) => tool.id);
+    expect(ids).toEqual(expect.arrayContaining(["zapier", "make", "manus", "hermes-agent"]));
+    for (const id of ["n8n", "claude", "claude-code", "sora", "gmail"]) expect(ids).not.toContain(id);
+  });
+
+  // RT-11: what a reply's session offers, which read `steps` until then.
+  it("everything that could be named on a session holds sessions", () => {
+    for (const [id, had] of Object.entries(BEFORE)) if (had.steps.includes("session")) expect(hasJob(toolFor(id)!, 1), id).toBe(true);
   });
 });
 
