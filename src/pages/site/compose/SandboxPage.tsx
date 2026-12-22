@@ -170,6 +170,7 @@ import { BoxTitleSinkContext } from "./modalRecipes";
 import { BuildHistoryContext, useBuildHistory } from "./useBuildHistory";
 import { useUseThis } from "./useUseThis";
 import { useSourceChange } from "./useSourceChange";
+import { CopyChangesProvider } from "./copyChanged";
 import { rowOf } from "./useComposeNodes";
 import { ComposeDnd } from "./ComposeDnd";
 import type { IncomingAdd } from "./useBuildSorting";
@@ -3297,6 +3298,7 @@ function SandboxPageBody() {
       <PartRegistryProvider registry={registry}>
       <GroupLabelsProvider making={makingDrawn} onOpen={referenceActions.openGroup}>
       <DetailsReferencesProvider value={detailsRefs}>
+      <CopyChangesProvider tree={nodes.tree} buildId={buildId} parentBuildId={build?.parent_build_id ?? null}>
       {/* UX-02 P3: one drag context round Sources and the List, so a row of Sources can be dropped on the build. */}
       <ComposeDnd phone={phone}>
       <SandboxView
@@ -3518,6 +3520,7 @@ function SandboxPageBody() {
         mapAvailable={mapAvailable}
       />
       </ComposeDnd>
+      </CopyChangesProvider>
       </DetailsReferencesProvider>
       </GroupLabelsProvider>
       </PartRegistryProvider>

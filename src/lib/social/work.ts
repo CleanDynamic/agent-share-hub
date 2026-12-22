@@ -45,6 +45,9 @@ export const WORK_COPY = {
   suggestion: "Suggestion",
   used: "Used",
   changedSince: "Changed since this comment",
+  /** CN-09 H23: the same line on a post's attachment, and on a step copied into a draft. */
+  changedSincePost: "Changed since this post",
+  changedSinceAdded: "Changed since you added it",
   seeNow: (place: string) => `See ${place} now`,
   gone: "This piece is no longer in the build.",
   deleted: "Comment deleted",

@@ -18,6 +18,7 @@ import type { SessionReach } from "@/lib/build/accessLines";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
+import { CopyChanged } from "./copyChanged";
 import { Copy } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
@@ -778,6 +779,7 @@ export function DetailsHead({ view, colour, onEdit, onAddDetails }: { view: Deta
         </p>
         {/* CA-19 P5: a member of a named group: "In Login flow", under the header line. */}
         {colour?.to ? <MemberGroupLine to={colour.to} /> : null}
+        <CopyChanged id={"id" in view ? view.id : undefined} />
       </div>
       {/* F71: Add details in the head, beside Edit. */}
       {onAddDetails ? <AddDetails onEdit={onAddDetails} /> : null}

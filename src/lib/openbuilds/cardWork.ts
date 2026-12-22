@@ -57,6 +57,8 @@ export interface CardNode {
   own_step?: unknown;
   /** CS-16: a step attached on its own is read whole, as the build page reads it (a code step's lines are in `payload.source`). */
   payload?: Record<string, unknown> | null;
+  /** CN-09 H23: the step's version (SV-19), for "Changed since this post". Absent before that migration. */
+  updated_at?: string | null;
 }
 
 export interface CardWork {
@@ -112,6 +114,12 @@ export function workNamedBy(posts: readonly Post[]): { builds: string[]; strips:
 /** The work a page of posts names, in at most one round: builds, nodes and (only when needed) `making`, together. */
 export const readCardWork = (posts: readonly Post[]): Promise<CardWork> => readNamedWork(workNamedBy(posts));
 
+/** A read of nodes with their version, asked again without it when the column is not there yet (SV-19). */
+async function withVersion<T extends { error: unknown }>(ask: (columns: string) => PromiseLike<T>, columns: string): Promise<T> {
+  const response = await ask(`${columns}, updated_at`);
+  return (response.error as { code?: string } | null)?.code === "42703" ? ask(columns) : response;
+}
+
 /** The same reads for work named directly (the New post window's attachments). */
 export async function readNamedWork(named: ReturnType<typeof workNamedBy>): Promise<CardWork> {
   if (named.builds.length === 0 && named.steps.length === 0) return NO_CARD_WORK;
@@ -123,17 +131,19 @@ export async function readNamedWork(named: ReturnType<typeof workNamedBy>): Prom
     ? db.from("builds").select("id, making").in("id", named.making).limit(named.making.length)
     : Promise.resolve({ data: [], error: null });
   const stripsRead = named.strips.length
-    ? db
-        .from("build_nodes")
-        .select(NODE_COLUMNS)
-        .in("build_id", named.strips)
-        .is("parent_id", null)
-        .order("build_id", { ascending: true })
-        .order("position", { ascending: true })
-        .limit(NODE_ROWS_PER_BUILD * named.strips.length)
+    ? withVersion((columns) =>
+        db
+          .from("build_nodes")
+          .select(columns)
+          .in("build_id", named.strips)
+          .is("parent_id", null)
+          .order("build_id", { ascending: true })
+          .order("position", { ascending: true })
+          .limit(NODE_ROWS_PER_BUILD * named.strips.length),
+        NODE_COLUMNS)
     : Promise.resolve({ data: [], error: null });
   const stepsRead = named.steps.length
-    ? db.from("build_nodes").select(`${NODE_COLUMNS}, payload`).in("id", named.steps).limit(named.steps.length)
+    ? withVersion((columns) => db.from("build_nodes").select(columns).in("id", named.steps).limit(named.steps.length), `${NODE_COLUMNS}, payload`)
     : Promise.resolve({ data: [], error: null });
 
   const [builds, making, strips, steps] = await Promise.all([buildsRead, makingRead, stripsRead, stepsRead]);
