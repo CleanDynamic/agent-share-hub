@@ -65,6 +65,7 @@ import { dividers, type ListResult } from "../compose/buildListModel";
 import { GroupLabelsProvider } from "../compose/groupLabels";
 import { sourceSessions } from "../compose/sourcesModel";
 import { rowLit, useSharedSelection } from "./readerSelection";
+import { addressedStep, landOnTile, landWhenDrawn, mapTileOf, useSelectionAddress } from "./selectionAddress";
 import { PickLight } from "./pickLight";
 import { hasBeforeYouSend, BeforeYouSend } from "./BeforeYouSend";
 import { modelLabel } from "@/lib/models/registry";
@@ -75,10 +76,9 @@ import { copiesTogether, copyTogether, isMessage } from "@/lib/build/copyTogethe
 import { metaLine, sentModelOf } from "@/lib/build/attachments";
 import { MessageMetaLine, ReaderAttachmentStrip } from "@/components/build/AttachmentStrip";
 import { TeamLinesContext } from "@/components/build/teamLines";
-import { scrollBehavior } from "@/lib/theme/motion";
 import type { BuildStepsView } from "./buildModel";
 import { DONE } from "@/lib/copy/copy";
-import { StepsFullContext, shownInFull, type StepsFull } from "@/pages/site/compose/stepFull";
+import { StepsFullContext, type StepsFull } from "@/pages/site/compose/stepFull";
 
 /** How long the step a chip or an address named stays ringed. */
 export const RING_MS = 1200;
@@ -183,8 +183,7 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   const go = useCallback((id: string) => {
     const at = document.getElementById(stepDomId(id));
     if (!at) return;
-    /* BP-04: a step shown in full is taller than the window: it lands on its top, under the site's bar (`scroll-padding-top`). */
-    at.scrollIntoView?.({ behavior: scrollBehavior(), block: shownInFull(at) ? "start" : "center" });
+    landOnTile(at);
     clearTimeout(timer.current);
     setRinged(id);
     timer.current = setTimeout(() => setRinged(null), RING_MS);
@@ -603,6 +602,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const [ownSelected, setOwnSelected] = useState<string | null>(null);
   const selectedId = shared ? shared.selectedId : ownSelected;
   const select = (id: string | null) => (shared ? shared.select(id) : setOwnSelected(id));
+  /* CN-11: the step selected, here or on any map, is the page's address. */
+  useSelectionAddress(selectedId, Boolean(shared));
 
   /* BP-03 (README Decision 2): every session starts folded, whatever the builder left open for the composer; a reader can fold
      or open any of them, for this visit only. */
@@ -710,7 +711,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   useEffect(() => {
     if (!view.focus || view.focus.head) return;
     /* MV-06: on the Map by moments, the step is selected, which the Map rings, as `ReaderMap` rang what an address named. */
-    if (map && placesSessions(view)) select(view.focus.id);
+    /* CN-11: on the List too, so a reload brings the selection back. An old address the reader has since moved on from is not. */
+    if ((map && placesSessions(view)) || (flat.has(view.focus.id) && addressedStep() === view.focus.id)) select(view.focus.id);
     revealStep(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressed]);
@@ -750,19 +752,20 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     else setPart(refTo({ kind: "node", id }));
   };
   /* BP-07 (BP README Decision 13): at 1024 and up a click on a Map tile picks the step: Details shows it and the Map rings it. It
-     is opened in the List the one way a step is (`revealStep`): its part and session open now, and once the List shows it is
-     scrolled to and rung. */
-  const revealOnList = useRef<string | null>(null);
+     is opened in the List the one way a step is (`revealStep`): its part and session open now.
+     CN-11: whatever was selected, on either, is in view on the one switched to: on the List it is revealed and rung, on the Map
+     its tile comes to the middle, as it does on the List. */
   const pickOnMap = (id: string) => {
     select(id);
     openHolders(id);
-    revealOnList.current = id;
   };
+  const mapWas = useRef(map);
   useEffect(() => {
-    if (map || !revealOnList.current) return;
-    const id = revealOnList.current;
-    revealOnList.current = null;
-    revealStep(id);
+    if (mapWas.current === map) return;
+    mapWas.current = map;
+    if (!selectedId) return;
+    if (!map) return revealStep(selectedId);
+    return landWhenDrawn(() => mapTileOf(selectedId) ?? mapTileOf(groupOfTile(steps, selectedId) ?? ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
   /* BP-07: the side column holds Details alone while the Map shows. */

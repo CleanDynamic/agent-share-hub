@@ -42,7 +42,7 @@ import { UseThisShot } from "./ConnectedUseThis";
 import { BylineLinks } from "@/pages/site/build/BylineLinks";
 import { bylineLinksOf, type BylineLink } from "@/pages/site/build/bylineLinks";
 import { ConnectedPostShot } from "./ConnectedPost";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Notepad } from "@/components/brand/Notepad";
@@ -54,6 +54,7 @@ import { StepReachProvider } from "@/components/build/StepReach";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import { connectedReach } from "@/dev/fixtures/connectedReach";
 import { pieceAddress } from "@/lib/build/addresses";
+import { addressedStep } from "@/pages/site/build/selectionAddress";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { PartWindow } from "@/components/build/PartWindow";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
@@ -195,6 +196,11 @@ function ConnectedShots(_: DesignPageProps) {
   /** CS-03: the post's links go to their piece as they do on the build page: the page scrolls to it, selects it and opens its window. */
   const [focus, setFocus] = useState<ReaderFocus | null>(null);
   const links = useReaderPostLinks({ tree: build.tree, making, enabled: true, onFocus: setFocus });
+  /** CN-11: an address that names a step opens at it, as `BuildPage` opens. */
+  useEffect(() => {
+    const id = addressedStep();
+    if (id) setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
+  }, []);
   /** CS-03: the bakery's post as the build page reads it, for the post group. */
   const pageThread = useMemo<BuildThreadView>(
     () => ({
