@@ -9,11 +9,14 @@ import {
   goesInto,
   groupOfStep,
   inputRefusal,
+  KIND_NAME,
+  kindNameOf,
   madeFileNamesOf,
   madeFilesOf,
   RUNS_COUNT_MAX,
   RUNS_COUNT_MIN,
   SCRIPT_DETAIL_MAX,
+  stepLabel,
   stepTitle,
   UNTIL_DETAIL_MAX,
   WHEN_DETAIL_MAX,
@@ -24,6 +27,9 @@ import {
   type Step,
   type Use,
 } from "@/lib/build/graph";
+import { branchOf, branchUse } from "@/lib/build/sessionBranches";
+import { EDGES_COPY } from "@/lib/build/stepEdges";
+import type { GroupOutput } from "@/lib/build/stepGroups";
 import type { NodeTree } from "@/lib/build/types";
 
 /** Rows shown in any list before "Show {n} more" (CONCEPT §7). */
@@ -122,9 +128,25 @@ export interface UseRow {
   sub: string;
 }
 
+/** TR-04: one version of a piece a step may take in. */
+export interface InputVersion {
+  key: string;
+  use: Use;
+  /** The piece's number, "5.2", and the step that made that version, "Step 5". */
+  number: string;
+  step: string;
+}
+
 /** One input a step may add. */
 export interface InputOption extends UseRow {
   key: string;
+  /** TR-04: what the picker's row says: the piece's name, its kind, its own number, and the session it is listed under. */
+  name?: string;
+  kind?: string;
+  number?: string;
+  group?: { order: number; label: string };
+  /** TR-04: the versions made before this step, newest first, when there is more than one. The option itself is the newest. */
+  versions?: InputVersion[];
 }
 
 export interface GoesRow {
@@ -169,12 +191,25 @@ export function inputRows(step: Step, steps: readonly Step[], groups: readonly S
   });
 }
 
+/** TR-04: what the build holds besides its steps, for the input picker: each step's pieces, numbered (`groupOutputs`), and which piece is a version of which. */
+export interface InputPieces {
+  outputs: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** The first version of a piece's file, by id; the piece itself where there is only one. */
+  firstVersionOf: (id: string) => string;
+}
+
+/** TR-04: the head a session's pieces are listed under. */
+const sessionHead = (group: SessionGroup | null): InputOption["group"] =>
+  group && !group.implicit ? { order: group.number, label: [`Session ${group.number}`, group.title].filter(Boolean).join(" · ") } : undefined;
+
 /**
  * What a step may add as an input (DATA §3): the outputs of earlier steps, the
  * build's files and its tools. Never itself, its own container, or what it
  * already lists. A later step's output is offered only when that step sits in
  * the same agent or team and its runs is "until" (a checker sending work back).
- * A file a step makes is offered only to the steps it may go into.
+ * A file a step makes is offered only to the steps it may go into. TR-04: with
+ * `held`, every piece an earlier step made is offered too, one row per file at
+ * its newest version before this step, and each other session's branch.
  */
 export function inputOptions(
   step: Step,
@@ -183,29 +218,64 @@ export function inputOptions(
   files: readonly NamedPiece[],
   tools: readonly NamedPiece[],
   made: ReadonlyMap<string, string> = new Map(),
+  held?: InputPieces,
 ): InputOption[] {
   const all = flatten(steps).filter((candidate) => !isInstructions(candidate));
   const at = all.findIndex((candidate) => candidate.id === step.id);
   const taken = new Set(step.uses.map(keyOf));
   const mine = parentOf(steps, step.id);
   const out: InputOption[] = [];
+  const own = groupOfStep(groups, step);
+  /* Each piece an earlier step made, by the file it is a version of. */
+  const versions = new Map<string, { piece: GroupOutput; maker: Step }[]>();
+  for (const maker of held ? all : []) {
+    for (const piece of held?.outputs[maker.id] ?? []) {
+      const use: Use = { kind: "file", node_id: piece.id };
+      if (taken.has(keyOf(use)) || inputRefusal(step.id, [], use, steps, made) !== null) continue;
+      const first = held?.firstVersionOf(piece.id) ?? piece.id;
+      versions.set(first, [{ piece, maker }, ...(versions.get(first) ?? [])]);
+    }
+  }
+  const newestOf = new Map([...versions.values()].map((list) => [list[0].piece.id, list]));
 
   all.forEach((from, index) => {
-    if (from.id === step.id) return;
-    // A step does not take in the agent or team that holds it.
-    if (mine && from.id === mine.id) return;
-    if (index > at) {
-      const sameContainer = Boolean(mine) && parentOf(steps, from.id) === mine;
-      if (!sameContainer || from.runs?.how !== "until") return;
-    }
-    const use: Use = { kind: "output", node_id: from.id };
-    if (taken.has(keyOf(use))) return;
     const session = sessionNumberOf(from, groups);
-    out.push({ key: keyOf(use), use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · ") });
+    const group = sessionHead(groupOfStep(groups, from));
+    const offerResult = () => {
+      if (from.id === step.id) return;
+      // A step does not take in the agent or team that holds it.
+      if (mine && from.id === mine.id) return;
+      if (index > at) {
+        const sameContainer = Boolean(mine) && parentOf(steps, from.id) === mine;
+        if (!sameContainer || from.runs?.how !== "until") return;
+      }
+      const use: Use = { kind: "output", node_id: from.id };
+      if (taken.has(keyOf(use))) return;
+      out.push({ key: keyOf(use), use, label: `Step ${from.number}`, sub: [stepTitle(from), session ? `Session ${session}` : null].filter(Boolean).join(" · "), name: stepTitle(from), kind: kindNameOf(from), number: from.number, ...(group ? { group } : null) });
+    };
+    offerResult();
+    for (const piece of held?.outputs[from.id] ?? []) {
+      const list = newestOf.get(piece.id);
+      if (!list) continue;
+      const use: Use = { kind: "file", node_id: piece.id };
+      const kind = piece.eyebrow?.split(" · ")[0] ?? KIND_NAME.file;
+      out.push({
+        key: keyOf(use),
+        use,
+        label: piece.name,
+        sub: `${piece.number} · ${kind}`,
+        name: piece.name,
+        kind,
+        number: piece.number,
+        ...(group ? { group } : null),
+        ...(list.length > 1 ? { versions: list.map(({ piece: one, maker }) => ({ key: keyOf({ kind: "file", node_id: one.id }), use: { kind: "file", node_id: one.id } as Use, number: one.number, step: stepLabel(maker.number) })) } : null),
+      });
+    }
   });
+  const isPiece = new Set(Object.values(held?.outputs ?? {}).flatMap((list) => list.map((piece) => piece.id)));
   for (const file of files) {
     const use: Use = { kind: "file", node_id: file.id };
-    if (taken.has(keyOf(use))) continue;
+    if (taken.has(keyOf(use)) || isPiece.has(file.id)) continue;
     const maker = made.get(file.id);
     if (maker) {
       if (inputRefusal(step.id, [], use, steps, made) !== null) continue;
@@ -218,6 +288,16 @@ export function inputOptions(
   for (const tool of tools) {
     const use: Use = { kind: "tool", node_id: tool.id };
     if (!taken.has(keyOf(use))) out.push({ key: keyOf(use), use, label: tool.name, sub: tool.note });
+  }
+  if (held) {
+    // Another session's branch: a step that joins sessions takes in the branch, whichever session it is.
+    for (const group of groups) {
+      const name = branchOf(group);
+      const use = branchUse(group);
+      if (!name || group === own || taken.has(keyOf(use))) continue;
+      const head = sessionHead(group);
+      out.push({ key: keyOf(use), use, label: name, sub: [EDGES_COPY.branch, head ? `Session ${head.order}` : null].filter(Boolean).join(" · "), name, kind: EDGES_COPY.branch, ...(head ? { group: head } : null) });
+    }
   }
   return out;
 }

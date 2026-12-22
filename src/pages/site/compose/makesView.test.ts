@@ -59,7 +59,7 @@ describe("a file a step makes", () => {
     expect(keys("p1")).not.toContain("file:bg");
     expect(keys("p2")).not.toContain("file:bg");
     const view = resolveView({ ...context("p4"), tree: open, steps: buildSteps(open) }) as unknown as { options: { key: string; sub: string }[] };
-    expect(view.options.find((option) => option.key === "file:bg")?.sub).toBe("made in step 2");
+    expect(view.options.find((option) => option.key === "file:bg")?.sub).toBe("2.1 · File");
   });
 
   it("opens in Details as made in step 2, with the steps that use it, and no Download", () => {
