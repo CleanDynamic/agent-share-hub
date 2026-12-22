@@ -50,6 +50,10 @@ Classification (`src/lib/classify/derive.ts`) reads tiles and counts no steps. N
 
 `builds.step_count` is stored, so there is a migration: `supabase/migrations/20270105120000_tr02_step_counts.sql`. It clears the count of the builds whose number could have changed, and the existing admin backfill counts them again with the app's own function. Written, not applied.
 
+## Links to a made file
+
+A step that uses a made file stores `{ kind: "output", node_id: <the file> }`. The file is no longer a step, so `buildStepsBare` reads that link as `{ kind: "file" }` (`withMadeLinks`); the stored link stays.
+
 ## Plan
 
 - Part 1: `makersOf`, `placementOf`, the List's pieces -> `src/lib/build/makers.test.ts`, `placement.test.ts`.

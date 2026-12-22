@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { signIn } from "../pagestate/network";
-import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
+import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, seedFor } from "../fixtures/map-visualiser";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { contactSheet, PICTURES } from "./sheet";
@@ -134,7 +134,48 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
   });
-  test.fixme("TR-02: one home per piece, step and output counts (01, 02)", async () => {});
+  test("TR-02: one home per piece, step and output counts (01, 02)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const { page } = shown;
+      await expect(page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/9 sessions · 17 steps/).first()).toBeVisible();
+      // Step 4 holds its plan and its code, once each, by their numbers and kinds.
+      const card = page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name: "Write the schema from the audit" }) }).first();
+      await expect(card.getByTestId("output-tile")).toHaveCount(2);
+      await expect(card.getByRole("group", { name: /^4\.1 · Plan · Proposed approach · Step 4: One typed schema/ })).toBeVisible();
+      await expect(card.getByRole("group", { name: /^4\.2 · Code · TypeScript · \d+ lines · Step 4: src\/config\/schema\.ts/ })).toBeVisible();
+      await expect(page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" })).toHaveCount(1);
+      await expect(page.getByTestId("session-count").filter({ hasText: "3 steps · 7 outputs" }).or(page.getByText("3 steps · 7 outputs")).first()).toBeAttached();
+      // A piece whose window is a later prompt's can be selected, and nothing breaks.
+      const five = page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name: "Add the migration from v1 files" }) }).first();
+      await expect(five.getByTestId("output-tile")).toHaveCount(5);
+      await five.getByRole("group", { name: /^5\.3 · Command · Claude Code · Step 5: npx tsc --noEmit/ }).click();
+      await page.waitForTimeout(400);
+      if (!phone) await bring(page, STEP_4, 150);
+      if (!phone) await frame(page, "02-step-with-pieces");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+
+    // The composer draws the same pieces, and says the same count.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await expect(draft.page.getByText(/17 steps/).first()).toBeVisible();
+    await bring(draft.page, STEP_5, 250);
+    await draft.page.getByRole("group", { name: /^5\.4 · Command · Claude Code · Step 5/ }).first().click();
+    await draft.page.waitForTimeout(400);
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+
+    // A build stored before the rule: its made files say which step made them, so they are inside it too.
+    const old = MAP_VISUALISER_LEGACY.cli;
+    const legacy = await open(browser, seedFor("cli", "legacy"), `/b2/${old.build.slug}`);
+    await expect(legacy.page.getByText(/9 sessions · 17 steps/).first()).toBeVisible({ timeout: 60_000 });
+    expect(legacy.errors).toEqual([]);
+    await legacy.close();
+  });
   test.fixme("TR-03: pieces inside a step are full pieces (02, 03)", async () => {});
   test.fixme("TR-04: links by id and version (09-panel-workflow, 11-composer-moved-piece)", async () => {});
   test.fixme("TR-05: Command (03-commands-in-a-step, 05-window-command)", async () => {});

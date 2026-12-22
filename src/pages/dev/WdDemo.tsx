@@ -142,7 +142,7 @@ export function WdWindow({ state }: { state: string }) {
     const view = resolveView({ selectedId: codeNode, steps, groups, tree, sources: sourceSessions(groups, steps), sourceFiles: [], promptsState: () => ({ prompts: [], error: false }), intoResult: new Set(), media: () => undefined });
     body = view ? <TileEditDialog view={view} handlers={handlers} inBuild={[]} onClose={none} steps={steps} groups={groups} names={WD_NAMES} onNavigate={none} /> : null;
   } else if (state === "code-where")
-    body = <AddCodeWhereDialog open onOpenChange={none} choices={codeChoices(steps.slice(0, 3), steps[2]?.id ?? null, null, (step) => `${step.number}.2`)} place={CODE_PLACES_COPY.after("Session 1", steps[2]?.number ?? null)} onContinue={none} />;
+    body = <AddCodeWhereDialog open onOpenChange={none} choices={codeChoices(steps.slice(0, 3), steps[2]?.id ?? null, null, (step) => `${step.number}.1`)} place={CODE_PLACES_COPY.after("Session 1", steps[2]?.number ?? null)} onContinue={none} />;
   else if (state === "code-new") body = <AddCodeDialog open onOpenChange={none} onAdd={none} place={{ role: "prompt", stepId: null, stepNumber: null }} nextNumber="4" />;
   else if (state === "dataset-new") body = <AddDatasetDialog open onOpenChange={none} onAdd={none} />;
   else if (piece === "prompt" && mode === "reader") body = <FullPromptWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} openId={WD_IDS.prompt} mode="reader" onClose={none} onNavigate={none} />;
