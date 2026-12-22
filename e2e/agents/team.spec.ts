@@ -69,6 +69,8 @@ test("a team's sentences show under its tile; Edit opens them, and a chip change
   await under.getByRole("button").first().click();
   await expect(page.getByTestId("progression-title")).toHaveText("How did they work together?");
   await expect(sentences(page)).toHaveCount(4);
+  // A line you can see stands over every sentence, the first too: `06-proposed-team.jpg` measures rgb(42, 47, 43).
+  expect(await page.getByTestId("sentence").evaluateAll((rows) => rows.map((row) => `${getComputedStyle(row).borderTopWidth} ${getComputedStyle(row).borderTopColor}`))).toEqual(Array(4).fill("1px rgb(42, 47, 43)"));
   await page.waitForTimeout(400);
   await page.screenshot({ path: test.info().outputPath("06.png") });
 

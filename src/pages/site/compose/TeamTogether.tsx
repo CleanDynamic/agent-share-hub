@@ -421,7 +421,7 @@ export function TeamTogether({ work, layout, onChange, agents, phone, call }: Te
             const said = bitsText(bits);
             const open = editing === at;
             return (
-              <div key={at} role="listitem" data-testid="sentence" style={SENTENCE_ROW(at === 0)}>
+              <div key={at} role="listitem" data-testid="sentence" style={SENTENCE_ROW}>
                 <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
                   <p style={SENTENCE}>
                     {chipsOf(bits, (bit) => {
@@ -468,7 +468,7 @@ export function TeamTogether({ work, layout, onChange, agents, phone, call }: Te
             );
           })}
           {extra.map((row, at) => (
-            <div key={row.key} role="listitem" data-testid="sentence" style={SENTENCE_ROW(work.links.length + at === 0)}>
+            <div key={row.key} role="listitem" data-testid="sentence" style={SENTENCE_ROW}>
               <p style={SENTENCE}>
                 {chipsOf(row.bits, (bit) => (
                   <Chip label={bit.label} name={row.name} missing={bit.missing} phone={phone} picks={row.picks} onPick={row.onPick} />

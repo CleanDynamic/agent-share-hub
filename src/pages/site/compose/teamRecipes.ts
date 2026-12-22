@@ -1,5 +1,5 @@
 /* AG-08: the measures of a team's sentences (`06-proposed-team.jpg`): a sentence 15 on a 30 line, so a chip of 24 sits in it with
-   air above and below; a chip on the control fill, radius 6, 13 medium; a hairline over each. A phone's chip is a 44 target. */
+   air above and below; a chip on the control fill, radius 6, 13 medium; a line of the control border over each, the first too. A phone's chip is a 44 target. */
 
 import type { CSSProperties } from "react";
 
@@ -11,7 +11,7 @@ import { textStep } from "@/lib/theme/type";
 import { text } from "./refinedStyles";
 
 export const SENTENCE: CSSProperties = { ...text(textStep.body, 400, t.text), lineHeight: "30px", margin: 0, flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" };
-export const SENTENCE_ROW = (first: boolean): CSSProperties => ({ borderTop: first ? 0 : `1px solid ${t.hairlineModule}`, padding: `${space[1]}px 0`, minWidth: 0 });
+export const SENTENCE_ROW: CSSProperties = { borderTop: `1px solid ${t.controlBorder}`, padding: `${space[1]}px 0`, minWidth: 0 };
 export const SENTENCE_EDIT: CSSProperties = { display: "flex", flexDirection: "column", gap: space[2], padding: `${space[2]}px 0 ${space[3]}px`, minWidth: 0 };
 export const CHIP = (phone: boolean): CSSProperties => ({
   ...text(textStep.meta, 500, t.text),
