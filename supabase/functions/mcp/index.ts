@@ -170,6 +170,7 @@ import type {
 } from "../_shared/intake/index.ts";
 import { intakeRegistry } from "../_shared/intake/readers/index.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { alwaysStored, CLIENT_NAMES, KNOWN_CLIENTS } from "../_shared/clients.ts";
 import { findReuseManifests } from "../_shared/intake/reuse.ts";
 import { prepareSend } from "../_shared/intake/bundle-redact.ts";
 import type { BundleRefusal } from "../_shared/intake/bundle.ts";
@@ -438,8 +439,8 @@ export interface CallerIdentity {
 // Shared shapes and helpers
 // -----------------------------------------------------------------------------
 
-/** The six clients the import_sessions CHECK admits. Anything else is unknown. */
-const KNOWN_CLIENTS = ["claude", "claude-code", "chatgpt", "cursor", "web", "unknown"] as const;
+/** Postgres: a value a CHECK refuses. */
+const CHECK_VIOLATION = "23514";
 
 /**
  * What the connector's own sweep may expire. A parsed import stays its creator's. MC-02's states that never
@@ -542,10 +543,10 @@ function page(offset: number, returned: number, total: number | null) {
   return { total_count, has_more, next_offset: has_more ? offset + returned : null };
 }
 
-/** A client name outside the six the CHECK admits is a value to normalise. */
+/** A client name outside the list (`_shared/clients.ts`) is a value to normalise. */
 function normaliseClient(client: string | undefined): string | null {
   if (client === undefined) return null;
-  return (KNOWN_CLIENTS as readonly string[]).includes(client) ? client : "unknown";
+  return KNOWN_CLIENTS.includes(client) ? client : "unknown";
 }
 
 /** The one path convention. The first segment is the owner; the policies read it. */
@@ -1056,9 +1057,6 @@ const CheckBuildOutput = z.object({
 /** The step node types a draft's steps are stored as (draft.ts STEP_TYPE). */
 const STEP_NODE_TYPES = ["prompt", "manual_step", "eval_run"] as const;
 
-/** The connected tools a send can name, by name, for "Composed by …". */
-const CLIENT_NAMES: Record<string, string> = { claude: "Claude", "claude-code": "Claude Code", chatgpt: "ChatGPT", cursor: "Cursor" };
-
 const Uuid = z.string().uuid();
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, "64 lower-case hex characters");
 
@@ -1084,9 +1082,9 @@ const CreateDraftInput = z
       .optional()
       .describe("The ids of bundles the build was composed from, when the plugin sent them. Kept with the sources."),
     client: z
-      .enum(KNOWN_CLIENTS)
+      .enum(KNOWN_CLIENTS as [string, ...string[]])
       .optional()
-      .describe('The connected tool composing it: "claude", "claude-code", "chatgpt", "cursor", "web" or "unknown".'),
+      .describe('The connected tool composing it, by its id, e.g. "claude", "gemini-cli" or "opencode". "unknown" when it is not listed.'),
   })
   .strict();
 
@@ -1859,7 +1857,7 @@ const BeginImportInput = z
       .string()
       .max(64)
       .optional()
-      .describe('Which tool is sending, e.g. "claude", "claude-code", "chatgpt", "cursor" or "web".'),
+      .describe('Which tool the session is from, by its id, e.g. "claude-code", "gemini-cli", "opencode", "goose" or "copilot-cli".'),
     model: z
       .string()
       .max(64)
@@ -2968,12 +2966,14 @@ export function buildServer(
         turn_count: envelope.summary.turn_count,
         declared_turns: row.declared_turns,
       });
+      const named = unpackHint(row.source_hint).client;
       const parsedResult = {
         ...measured,
         // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
         // MC-11: and the reading, when the reader gave one.
         // MC-12: and, for a source that is not a session, that it was read as one.
-        proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}), ...readAs(result) },
+        // RT-10: and the tool it named, when the row could only say "unknown". Stored, never returned.
+        proposal: { ...envelope, provenance: { ...provenance, ...(named ? { client: named } : {}) }, ...(result.reading ? { reading } : {}), ...readAs(result) },
         source_session_id: result.source_session_id ?? null,
       };
 
@@ -2992,7 +2992,7 @@ export function buildServer(
       const { data: done, error: doneError } = keep
         ? await completeImportWithSource(supabase, importId, lease, parsedResult, {
           title: sourceTitle(result.envelope.summary.proposed_title?.value, hint),
-          tool: toolOf(result.reader.id, row.client),
+          tool: toolOf(result.reader.id, named ?? row.client),
           entries: prepared.bundled
             ? prepared.entries
             : [{ name: entryName(hint), media_type: "text/plain", size: byteLength(redacted), sha256: contentHash }],
@@ -3278,15 +3278,26 @@ export function buildServer(
 
       // MC-02. One transaction: reuse a live fingerprint, bind the target to
       // the caller, count the ceilings and open, under one lock.
-      const { data: opened, error } = await beginImport(supabase, {
-        client: normaliseClient(client),
+      const sender = normaliseClient(client);
+      const asked = {
+        client: sender,
         model: model?.trim() || null,
         source_hint: storedHint,
         fingerprint: fingerprint ?? null,
         declared_turns: declared_turns ?? null,
         declared_chars: declared_chars ?? null,
         target_build_id: target_build_id ?? null,
-      });
+      };
+      let { data: opened, error } = await beginImport(supabase, asked);
+      // RT-10. The CHECK takes the new clients once its migration is applied. Until then the import is stored as
+      // "unknown", and its real id waits in the packed hint for finish to put in the proposal.
+      if (pipeFailure(error).code === CHECK_VIOLATION && sender !== null && !alwaysStored(sender)) {
+        ({ data: opened, error } = await beginImport(supabase, {
+          ...asked,
+          client: "unknown",
+          source_hint: packHint(source_hint ?? null, source_kind ?? null, declared_coverage ?? null, sender),
+        }));
+      }
       if (!error && opened) return respond(opened, opened.reused === true);
       // EX-P13. A ceiling refusal is the ONE database error whose message is
       // safe, and required, to hand back untouched: the trigger raises the

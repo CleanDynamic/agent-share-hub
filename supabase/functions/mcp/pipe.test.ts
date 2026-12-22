@@ -860,6 +860,27 @@ Deno.test("MC-03: source_kind and declared_coverage travel from begin to finish 
   assertStringIncludes(done.text, "- **Source**: a session file · whole source, as declared · every chunk arrived");
 });
 
+Deno.test("RT-10: a new client is stored as itself, or as unknown with its real id kept until the CHECK takes it", async () => {
+  const applied = new World();
+  await begin(applied, { client: "gemini-cli" });
+  assertEquals(applied.only().client, "gemini-cli");
+
+  const world = new World();
+  const original = world.rpc.bind(world);
+  world.rpc = (fn, a) => (fn === "import_begin" && a._client === "gemini-cli" ? world.err("23514") : original(fn, a));
+  const id = await begin(world, { client: "gemini-cli", source_hint: "chat-share" });
+  assertEquals(world.only().client, "unknown");
+  assert(!(await append(world, id, 1, TRANSCRIPT)).isError);
+  const done = await finish(world, id, 1);
+  assert(!done.isError, done.text);
+  assertEquals((world.only().proposal as { provenance: { client?: string } }).provenance.client, "gemini-cli");
+  assertEquals("client" in (done.structured?.provenance as object), false);
+
+  const odd = new World();
+  await begin(odd, { client: "made-up" });
+  assertEquals(odd.only().client, "unknown");
+});
+
 Deno.test("MC-03: a send that says nothing about itself is recorded as not said, coverage not known", async () => {
   const world = new World();
   const id = await begin(world, { client: "claude" });
