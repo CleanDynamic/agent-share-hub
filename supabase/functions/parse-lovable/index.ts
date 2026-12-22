@@ -26,6 +26,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { withCors } from "../_shared/cors.ts";
 import { MAX_RAW_TEXT_CHARS, parseLovable } from "../_shared/intake/parsers/lovable.ts";
+import { redactStructured } from "../_shared/redact/structured.ts";
 
 // CORS comes from ../_shared/cors.ts: `withCors` replaces the headers on every answer below.
 const corsHeaders: Record<string, string> = {};
@@ -134,7 +135,8 @@ async function handle(req: Request): Promise<Response> {
       return fail("That build does not exist or is not yours to draft against.", 403);
     }
 
-    const result = parseLovable(raw_text, {
+    // RT-10: secrets out on the decoded values, before anything is read or proposed.
+    const result = parseLovable(redactStructured(raw_text).text, {
       session_id: crypto.randomUUID(),
       source_hint: hint,
     });
