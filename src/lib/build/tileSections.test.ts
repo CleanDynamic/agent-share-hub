@@ -72,8 +72,8 @@ describe("read", () => {
   it("returns null for every section an empty tile leaves empty, and names them", () => {
     for (const kind of TILE_KINDS) {
       const { sections, notSet } = readSections(tileView(kind, "empty"), buildFacts);
-      // UX-02 P9: a section read from the tile (a file's type and place) is never named as not set.
-      const readOnlyEmpty = sectionsOf(kind).filter((def) => ["type", "place"].includes(def.key) && !sections.some((section) => section.key === def.key)).length;
+      // UX-02 P9: a section read from the tile (a file's type and place, an agent's note) is never named as not set.
+      const readOnlyEmpty = sectionsOf(kind).filter((def) => ["type", "place", "stepNote"].includes(def.key) && !sections.some((section) => section.key === def.key)).length;
       expect(sections.length + notSet.length + readOnlyEmpty, kind).toBe(sectionsOf(kind).length);
       expect(notSet.length, `${kind} has empty sections`).toBeGreaterThan(0);
       for (const section of sections) expect(section.value, `${kind}.${section.key}`).not.toBeNull();

@@ -23,6 +23,8 @@ const read = (path: string) => readFileSync(join(root, path), "utf8");
 const RELATIONS = new Set(["uses", "outputs", "madeBy", "place", "inside", "versions", "together", "prompts", "extras"]);
 /** The section a step carries in `text` or `model` rather than in `fields`. */
 const STEP_OWN: Partial<Record<TileKind, string[]>> = { prompt: ["prompt", "model"], manual: ["done"], check: ["tested"] };
+/** AG-02: read from the step's own `note`, which v1 of the format has no field for, so a document does not carry it. */
+const NOT_IN_FORMAT = new Set(["stepNote"]);
 
 /** The ids a document's classification may name, with their labels, by facet. */
 function classificationIds(): string {
@@ -60,7 +62,7 @@ describe("MC-04: the build format", () => {
     for (const kind of kinds) {
       expect(TILE_KINDS).toContain(kind);
       const own = new Set(STEP_OWN[kind as TileKind] ?? []);
-      const sections = sectionsOf(kind as TileKind).map((s) => s.key).filter((k) => !RELATIONS.has(k) && !own.has(k));
+      const sections = sectionsOf(kind as TileKind).map((s) => s.key).filter((k) => !RELATIONS.has(k) && !own.has(k) && !NOT_IN_FORMAT.has(k));
       expect(Object.keys(defs[`fields_${kind}`].properties), kind).toEqual(sections);
     }
   });
