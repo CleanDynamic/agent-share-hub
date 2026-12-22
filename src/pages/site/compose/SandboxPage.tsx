@@ -132,7 +132,7 @@ import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
 import { opensEditDialog } from "./TileEditDialog";
 import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
-import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
+import { mapPiecesOf, sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
@@ -726,8 +726,8 @@ function SandboxPageBody() {
     for (const step of contextRepoSteps(tree)) if (step.session) out[step.session] = [...(out[step.session] ?? []), step];
     return out;
   }, [tree]);
-  /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
-  const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null, number: outputNumbers.get(file.id) ?? null })), [mapPieces.files, madeFiles, outputNumbers]);
+  /** The files and every other piece a step made (TR-04), each with the step that makes it: a tile that reads one reads from that step's session. */
+  const mapFiles = useMemo<MapPieceLike[]>(() => mapPiecesOf(mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null, number: outputNumbers.get(file.id) ?? null })), groupOutputsByStep), [mapPieces.files, madeFiles, outputNumbers, groupOutputsByStep]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
   const suggestions: ListSuggestion[] = useMemo(
     () =>
