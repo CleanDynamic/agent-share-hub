@@ -24,7 +24,7 @@ export interface ReasonInput {
   space?: string | null;
   /** The build a rebuild started from. */
   parentBuildId?: string | null;
-  /** The followed topic that brought the card (its name). Nothing follows topics until CN-08. */
+  /** The followed topic that brought the card (its name; CN-08, `followingFeed.ts`). */
   topic?: string | null;
 }
 

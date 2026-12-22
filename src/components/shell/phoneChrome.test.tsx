@@ -36,6 +36,7 @@ vi.mock("@/lib/build/gallery", () => ({
 // Prompt 21: Search reads the busy spaces while the field is empty; these tests are about the results.
 vi.mock("@/lib/openbuilds", () => ({ postKey: (...parts: unknown[]) => ["posts", ...parts] }));
 
+vi.mock("@/lib/build/stepSearch", () => ({ searchSteps: vi.fn(async () => ({ rows: [{ id: "s1", title: "Read the invoice", line: "Step 4 · Mail sorter", href: "/b2/mail-sorter#node-s1" }], total: 1 })) }));
 vi.mock("@/lib/search/phoneSearch", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/search/phoneSearch")>()),
   searchTopics: vi.fn(async () => ({ rows: [{ id: "t1", title: "How do I route invoices?", by: "@kit" }], total: 1 })),
@@ -151,6 +152,11 @@ describe("the search page", () => {
     fireEvent.change(await screen.findByRole("searchbox", { name: "Search builds" }), { target: { value: "invoice" } });
     expect(await screen.findByRole("heading", { name: "2 builds" }, { timeout: 3000 })).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "1 post" })).toBeTruthy();
+    // CN-08 H32: steps between builds and posts, each with its number and its build.
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent).slice(0, 4)).toEqual(["Search", "2 builds", "1 step", "1 post"]);
+    const step = screen.getByRole("link", { name: /Read the invoice/ });
+    expect(step.getAttribute("href")).toBe("/b2/mail-sorter#node-s1");
+    expect(step.textContent).toContain("Step 4 · Mail sorter");
     expect(await screen.findByRole("heading", { name: "3 people" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Invoice triage/ }).getAttribute("href")).toBe("/b2/invoice-triage");
     expect(screen.getByRole("link", { name: /How do I route invoices\?/ }).getAttribute("href")).toBe("/openbuilds/topics/t1");

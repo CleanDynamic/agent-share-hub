@@ -12,7 +12,7 @@ import { PhoneTopBar } from "@/components/phone/PhoneTopBar";
 import { BreadcrumbView } from "@/components/shell/Breadcrumb";
 import type { FrameViewer } from "@/components/shell/frameTypes";
 import { SiteFooterView } from "@/components/shell/SiteFooter";
-import { SiteHeaderView } from "@/components/shell/SiteHeader";
+import { SiteHeaderView, type SiteHeaderViewProps } from "@/components/shell/SiteHeader";
 import type { PrimarySection } from "@/components/shell/siteNav";
 import { fixtures } from "@/dev/designFixtures";
 
@@ -37,6 +37,8 @@ export interface DevChromeOptions {
   /** CN-07: what stands after the breadcrumb. */
   note?: CrumbNote | null;
   dockCurrent?: DockViewProps["current"];
+  /** CN-08: what the header's search holds and finds. */
+  search?: Pick<SiteHeaderViewProps, "searchInitial" | "onFind">;
 }
 
 export interface DevChrome {
@@ -61,7 +63,7 @@ const DEFAULT_TRAIL: Crumb[] = [
   { label: FIXTURE_BUILD_TITLE },
 ];
 
-export function devChrome({ theme, current = "gallery", activityCurrent = false, trail = DEFAULT_TRAIL, note = null, dockCurrent = "gallery" }: DevChromeOptions): DevChrome {
+export function devChrome({ theme, current = "gallery", activityCurrent = false, trail = DEFAULT_TRAIL, note = null, dockCurrent = "gallery", search }: DevChromeOptions): DevChrome {
   return {
     header: (
       <SiteHeaderView
@@ -74,6 +76,7 @@ export function devChrome({ theme, current = "gallery", activityCurrent = false,
         onSignIn={noop}
         onSignOut={noop}
         onNewBuild={noop}
+        {...search}
       />
     ),
     mobileHeader: (

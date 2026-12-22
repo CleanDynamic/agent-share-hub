@@ -38,7 +38,7 @@ export const PRIMARY_LINKS: readonly { key: PrimarySection; label: string; href:
  */
 export function sectionForPath(pathname: string): PrimarySection | null {
   if (pathname === "/" || pathname === "") return "home";
-  if (isBuildsPath(pathname) || pathname.startsWith("/b2/") || pathname.startsWith("/rebuild/")) return "gallery";
+  if (isBuildsPath(pathname) || pathname.startsWith("/topics/") || pathname.startsWith("/b2/") || pathname.startsWith("/rebuild/")) return "gallery";
   if (isOpenBuildsPath(pathname) || pathname.startsWith("/openbuilds/")) return "openbuilds";
   if (pathname === "/library" || pathname.startsWith("/library/")) return "library";
   return null;

@@ -114,6 +114,8 @@ function OldLineageRedirect() {
 const HomePage = lazy(ROUTE_TABLE.home.load as () => Promise<{ default: React.ComponentType }>);
 // UI-P28: the Gallery in the site frame; its own chunk, rendered directly. SV-11: it is Builds.
 const BuildsPage = lazy(ROUTE_TABLE.gallery.load as () => Promise<{ default: React.ComponentType }>);
+// CN-08 H27: a topic's page, which is Builds held to a fact or two.
+const TopicPage = lazy(ROUTE_TABLE.topicPage.load as () => Promise<{ default: React.ComponentType }>);
 // UI-P29: the Build page in the site frame; its own chunk, rendered directly.
 const BuildSitePage = lazy(ROUTE_TABLE.build.load as () => Promise<{ default: React.ComponentType }>);
 // UI-P31: Rebuild and lineage in the site frame; their own chunks, rendered directly.
@@ -508,6 +510,7 @@ const App = () => (
                         </RouteBoundary>
                   }
                 />
+                <Route path="/topics/:slug" element={<RouteBoundary><TopicPage /></RouteBoundary>} />
                 {/* RC-P05 — the OpenBuilds board's address, so the navigation has
                     a destination before RC-P12 fills it. Lazy, with the
                     Gallery's fallback, inside its own RouteBoundary

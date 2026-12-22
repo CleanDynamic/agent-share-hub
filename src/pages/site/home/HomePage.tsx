@@ -38,6 +38,7 @@ import { getGalleryBuildsByIds, listGallery } from "@/lib/build/gallery";
 import { attachSession } from "@/lib/build/sessions";
 import { listCommentItems } from "@/lib/feed/commentItems";
 import { listActivityFor } from "@/lib/feed/activity";
+import { getFollowingFeed } from "@/lib/feed/followingFeed";
 import { getBuildFeed, type FeedItem, type PostFeedEntry } from "@/lib/feed/getBuildFeed";
 import { likePost, unlikePost } from "@/lib/openbuilds";
 import { readFeedTopics } from "@/lib/openbuilds/feedTopics";
@@ -156,7 +157,7 @@ export function HomePage() {
     enabled: !feedWaitsForSession(scope) || !authLoading,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
-      const page = await getBuildFeed({ before: pageParam, onlyFollowing: scope === "following" });
+      const page = await (scope === "following" ? getFollowingFeed({ before: pageParam }) : getBuildFeed({ before: pageParam, onlyFollowing: false }));
       // The first screen's posts are asked for the moment the first page answers, not a render later: round 2 at once.
       if (!pageParam) void qc.prefetchQuery(postsQuery(firstScreenPosts(shownItems(page.items, seenAt, revealed))));
       return page;
@@ -442,7 +443,7 @@ export function HomePage() {
     // Drawn from the start, its counts filling in when they come, so the row does not push the feed down.
     engagement: (buildId: string) => engagementFor(engagement, buildId),
     answer: (buildId: string) => answers.data?.get(buildId)?.topic ?? null,
-    reason: (item: HomeFeedRow) => cardReason({ scope, authorId: item.maker.id, space: answers.data?.get(item.build.id)?.space, parentBuildId: item.kind === "rebuild" ? item.build.parent_build_id : null }, readerTies),
+    reason: (item: HomeFeedRow) => cardReason({ scope, authorId: item.maker.id, space: answers.data?.get(item.build.id)?.space, parentBuildId: item.kind === "rebuild" ? item.build.parent_build_id : null, topic: item.topic }, readerTies),
   };
   const postReason = (authorId: string, space: string | null) => (scope === "everyone" ? cardReason({ scope, authorId, space }, readerTies) : null);
 
