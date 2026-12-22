@@ -1,5 +1,6 @@
 // CM-06 Part 4: Build a reply. The reply box's text action opens the composer replying to a post (`/compose/new?reply=<post id>`);
-// the composer says "Replying to '<post title>'", and posting the build posts the reply with the build attached, once. The build's
+// the composer says "Answering ‘<post title>’" after its breadcrumb (CN-07), and Post and reply posts the build and the reply with
+// the build attached, once. Post posts the build alone. The build's
 // page then says "Shared in reply to '<post title>'".
 //
 // Nothing new is stored: the reply is an ordinary reply attaching the build (create_post), so "once" is a read of the post's replies
@@ -11,7 +12,7 @@ import { db, postLayerError } from "./types";
 import { currentUserId } from "@/lib/social/types";
 
 export const BUILD_REPLY_COPY = {
-  replying: (title: string) => `Replying to '${title}'`,
+  answering: "Answering",
   shared: (title: string) => `Shared in reply to '${title}'`,
   posted: "Your reply is in the post.",
   failed: "The build is posted, but the reply didn't send. Open the post to reply with it.",
@@ -22,6 +23,9 @@ export const BUILD_REPLY_COPY = {
 export const BUILD_REPLY_PARAM = "reply";
 
 export const buildReplyHref = (postId: string): string => `/compose/new?${BUILD_REPLY_PARAM}=${encodeURIComponent(postId)}`;
+
+/** CN-07 (H10): what stands after the composer's breadcrumb: the words, the topic's name and its page. */
+export const answeringNote = (target: ReplyTarget): { words: string; label: string; href: string } => ({ words: BUILD_REPLY_COPY.answering, label: target.title, href: `/openbuilds/topics/${target.id}` });
 
 /** The post a composer address replies to, or null. */
 export function replyTargetOf(search: string): string | null {

@@ -231,6 +231,8 @@ export const CONFIRM_COPY = {
   privateRow: "Your sessions not in the build, Recently removed",
   cancel: "Cancel",
   publish: "Post",
+  /** CN-07 (H10): posts the build and its reply to the topic it answers, in one act. */
+  publishAndReply: "Post and reply",
   /** Files named before the rest are counted as `+N`. */
   filesShown: 3,
 } as const;

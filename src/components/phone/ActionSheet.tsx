@@ -18,6 +18,8 @@ export interface ActionSheetProps {
   title: string;
   explanation?: ReactNode;
   action: { label: string; onSelect: () => void; danger?: boolean };
+  /** CN-07: a second way to do it ("Post" under "Post and reply"), Raised, between the action and Cancel. */
+  second?: { label: string; onSelect: () => void; "data-testid"?: string };
   /** Defaults to "Cancel". */
   cancelLabel?: string;
   /** Prompt 24: more the sheet shows under the explanation (the public rows of "Publish <title>?"). */
@@ -27,7 +29,7 @@ export interface ActionSheetProps {
   cancelTestId?: string;
 }
 
-export function ActionSheet({ open, onOpenChange, title, explanation, action, cancelLabel = "Cancel", children, actionTestId, cancelTestId, ...rest }: ActionSheetProps) {
+export function ActionSheet({ open, onOpenChange, title, explanation, action, second, cancelLabel = "Cancel", children, actionTestId, cancelTestId, ...rest }: ActionSheetProps) {
   /* Closed, focus goes back to what opened the sheet (Cancel still takes it as it opens). */
   const focus = useWindowFocus(open);
   return (
@@ -68,6 +70,13 @@ export function ActionSheet({ open, onOpenChange, title, explanation, action, ca
               {action.label}
             </BigButton>
           </AlertDialog.Action>
+          {second ? (
+            <AlertDialog.Action asChild>
+              <BigButton full data-testid={second["data-testid"]} onClick={second.onSelect}>
+                {second.label}
+              </BigButton>
+            </AlertDialog.Action>
+          ) : null}
           <AlertDialog.Cancel asChild>
             <BigButton full data-testid={cancelTestId}>{cancelLabel}</BigButton>
           </AlertDialog.Cancel>

@@ -30,7 +30,7 @@ import { useMinWidth } from "@/components/shell/useMinWidth";
 import { HISTORY_COPY } from "@/lib/build/buildHistory";
 import { SELECTION_COPY } from "@/lib/build/buildSelection";
 import { CLEAR_COPY } from "@/lib/build/componentMenus";
-import { readyLine, type ChecklistItem } from "@/lib/build/publishChecklist";
+import { CONFIRM_COPY, readyLine, type ChecklistItem } from "@/lib/build/publishChecklist";
 import { useRegisterPageBar, type MoreItem } from "@/components/shell/phoneBarRegistry";
 import { focusBuild } from "../SkipToBuild";
 import { ring } from "@/lib/theme/controls";
@@ -99,7 +99,9 @@ export interface PhoneEditorProps {
   pictures?: readonly Attachment[];
   /** Runs before anything opens; false stops it (offline). */
   prepare?: () => Promise<boolean>;
-  onPublish: () => void;
+  /** CN-07 (H10): the build answers a topic: the sheet offers Post and reply, then Post. */
+  answering?: boolean;
+  onPublish: (reply: boolean) => void;
   /** What a non-step checklist row does (the computer's checklist links). */
   onChecklistAction: (item: ChecklistItem) => void;
   previewTo: string | null;
@@ -522,7 +524,8 @@ export function PhoneEditor(props: PhoneEditorProps) {
         onOpenChange={setAsking}
         title={PHONE_EDITOR_COPY.publishAsk(isUntitled(props.title) ? UNTITLED : props.title.trim())}
         explanation={PHONE_EDITOR_COPY.publishLine}
-        action={{ label: "Post", onSelect: () => props.onPublish() }}
+        action={props.answering ? { label: CONFIRM_COPY.publishAndReply, onSelect: () => props.onPublish(true) } : { label: CONFIRM_COPY.publish, onSelect: () => props.onPublish(false) }}
+        second={props.answering ? { label: CONFIRM_COPY.publish, onSelect: () => props.onPublish(false) } : undefined}
       />
 
       {previewOpen && props.previewTo ? (

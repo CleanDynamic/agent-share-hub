@@ -2,7 +2,8 @@
 
    A 480 window of the modal recipes: "Publish {title}?" (15/500), under it "Visible to anyone with the link." (12.5 `--text2`),
    then Public and Private (labels at 12 `--label`). A public row is 44 tall, split by a 1px `--hairline`: the name at 13 on the left,
-   the value at 12.5 `--text2` at the right, cut to one line. What stays private is one line in `--text2`. Cancel and Publish below. */
+   the value at 12.5 `--text2` at the right, cut to one line. What stays private is one line in `--text2`. Cancel and Publish below; for a
+   build that answers a topic (CN-07), Cancel, Post and Post and reply. */
 
 import type { CSSProperties } from "react";
 
@@ -25,12 +26,18 @@ export interface PublishConfirmProps {
   title: string;
   rows: readonly ConfirmRow[];
   onCancel: () => void;
-  /** Runs the publish. The window has already closed. */
-  onPublish: () => void;
+  /** CN-07 (H10): the build answers a topic, so posting offers Post and reply (primary) and Post. */
+  answering?: boolean;
+  /** Runs the publish; `reply` is Post and reply. The window has already closed. */
+  onPublish: (reply: boolean) => void;
 }
 
-export function PublishConfirm({ open, title, rows, onCancel, onPublish }: PublishConfirmProps) {
+export function PublishConfirm({ open, title, rows, answering = false, onCancel, onPublish }: PublishConfirmProps) {
   const phone = useIsPhone();
+  const post = (reply: boolean) => {
+    onCancel();
+    onPublish(reply);
+  };
   /* Prompt 24: on a phone, an action sheet: the line, what goes public (each "name · value") and what stays private, then
      Publish and Cancel. */
   if (phone) {
@@ -40,16 +47,11 @@ export function PublishConfirm({ open, title, rows, onCancel, onPublish }: Publi
         onOpenChange={(next) => !next && onCancel()}
         title={CONFIRM_COPY.title(title)}
         explanation={CONFIRM_COPY.line}
-        action={{
-          label: CONFIRM_COPY.publish,
-          onSelect: () => {
-            onCancel();
-            onPublish();
-          },
-        }}
+        action={answering ? { label: CONFIRM_COPY.publishAndReply, onSelect: () => post(true) } : { label: CONFIRM_COPY.publish, onSelect: () => post(false) }}
+        second={answering ? { label: CONFIRM_COPY.publish, onSelect: () => post(false), "data-testid": "confirm-publish" } : undefined}
         cancelLabel={CONFIRM_COPY.cancel}
         data-testid="publish-confirm"
-        actionTestId="confirm-publish"
+        actionTestId={answering ? "confirm-publish-reply" : "confirm-publish"}
         cancelTestId="confirm-cancel"
       >
         <section aria-label={CONFIRM_COPY.public} style={{ margin: "0 0 8px" }}>
@@ -117,18 +119,14 @@ export function PublishConfirm({ open, title, rows, onCancel, onPublish }: Publi
           <RecipeButton small={!phone} phone={phone} data-testid="confirm-cancel" onClick={onCancel}>
             {CONFIRM_COPY.cancel}
           </RecipeButton>
-          <RecipeButton
-            small={!phone}
-            phone={phone}
-            variant="primary"
-            data-testid="confirm-publish"
-            onClick={() => {
-              onCancel();
-              onPublish();
-            }}
-          >
+          <RecipeButton small={!phone} phone={phone} variant={answering ? undefined : "primary"} data-testid="confirm-publish" onClick={() => post(false)}>
             {CONFIRM_COPY.publish}
           </RecipeButton>
+          {answering ? (
+            <RecipeButton small={!phone} phone={phone} variant="primary" data-testid="confirm-publish-reply" onClick={() => post(true)}>
+              {CONFIRM_COPY.publishAndReply}
+            </RecipeButton>
+          ) : null}
         </>
       }
     />

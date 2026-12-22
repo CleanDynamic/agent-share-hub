@@ -104,11 +104,11 @@ export function sessionSource(session: Pick<SessionSummary, "modelName" | "clien
 }
 
 /**
- * Synth 10: a session's detail line, "<date>", then "for <draft>" when the connector was aimed at one, then "In n drafts".
- * The tool and model are not drawn beside a session: the first prompt and the date say which it is.
+ * CN-07 (H34): a session's detail line, "<harness> · <date>", then "for <draft>" when the connector was aimed at one, then "In n
+ * drafts". A session whose harness isn't known starts at its date. The model is not drawn beside a session.
  */
 export function sessionMeta(session: SessionSummary, drafts: readonly DraftListItem[], now: number): string {
-  const parts = [sessionDate(session.createdAt, now)].filter(Boolean) as string[];
+  const parts = [sessionApp(session), sessionDate(session.createdAt, now)].filter(Boolean) as string[];
   const target = session.targetBuildId ? drafts.find((d) => d.id === session.targetBuildId) : undefined;
   if (target) parts.push(`for ${draftTitle(target.title)}`);
   const inDrafts = (session.draftIds ?? (session.buildId ? [session.buildId] : [])).length;

@@ -26,6 +26,8 @@
 import { labelOf } from "@/lib/build/customEntry";
 import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
 import { createReply } from "@/lib/openbuilds/posts";
+import { BuildConnectionsProvider, type BuildConnections } from "@/components/build/BuildConnections";
+import { useDatasetUse } from "@/hooks/useDatasetUse";
 import { listHelpRequests } from "@/lib/openbuilds/connections";
 import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
@@ -397,7 +399,10 @@ function SandboxPageBody() {
     await flushThread();
     return true;
   }, [flushThread]);
-  const onPublish = useCallback(() => viewProps.onPublish(), [viewProps]);
+  /* CN-07: "in 3 other builds" on a dataset's tile. Nothing else of the build page's connections is said here. */
+  const datasetIn = useDatasetUse(buildId, nodes.tree);
+  const connections = useMemo<BuildConnections>(() => ({ save: null, usedIn: new Map(), datasetIn }), [datasetIn]);
+  const onPublish = useCallback((options?: { reply?: boolean }) => viewProps.onPublish(options), [viewProps]);
   /* CA-23: the one pending-writes count, and whether there is a connection. The write guard holds writes while there is none. */
   useConnectionWatch();
   /* CA-23 P4: two tabs (or two devices) on one build. What each clash is called and where it falls is said once the page knows its tiles (`describeClash`, below). */
@@ -3205,6 +3210,7 @@ function SandboxPageBody() {
         }}
       />
       <RemovedKeysProvider buildId={buildId}>
+      <BuildConnectionsProvider value={connections}>
       <HelpRequestsProvider requests={helpRequests.data} onShare={shareUpdated}>
       <PartRegistryProvider registry={registry}>
       <GroupLabelsProvider making={makingDrawn} onOpen={referenceActions.openGroup}>
@@ -3432,6 +3438,7 @@ function SandboxPageBody() {
       </GroupLabelsProvider>
       </PartRegistryProvider>
       </HelpRequestsProvider>
+      </BuildConnectionsProvider>
       </RemovedKeysProvider>
       {library ? (
         <Suspense fallback={null}>

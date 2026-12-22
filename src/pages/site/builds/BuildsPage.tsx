@@ -42,7 +42,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
 import { isEmptyLayout, withCalculation, withColumns, withFilterColumns, type BuildsLayout } from "@/lib/build/buildsLayout";
 import { createFilterSet, deleteFilterSet, getFilterSet, joinFilterSet, leaveFilterSet, listMyFilterSets, renameFilterSet, saveFilterSetLayout, setFilterSetPublic, type FilterSet, type FilterSetDetail } from "@/lib/build/filterSets";
-import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getGalleryFacets, getModelCounts, getGalleryStats, listBuildsTable, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
+import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getDatasetTitle, getGalleryFacets, getModelCounts, getGalleryStats, listBuildsTable, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
 import { RANGE_KEYS, type RangeKey } from "@/lib/build/galleryRanges";
 import { galleryHref, parseGalleryParams, type GalleryParams, type GalleryViewMode } from "@/lib/build/galleryParams";
 import { LIST_STALE_MS, SLOW_STALE_MS } from "@/lib/query/client";
@@ -190,6 +190,8 @@ export default function BuildsPage() {
   const worksOn = useQuery({ queryKey: ["build", "getModelCounts"], queryFn: getModelCounts, staleTime: SLOW_STALE_MS });
   /* SV-24 P1: the reader's filter sets, and the one the address names. Neither waits for another read; signed out, neither is a request. */
   const mySets = useQuery({ queryKey: ["build", "listMyFilterSets", userId], queryFn: () => listMyFilterSets(), enabled: userId !== null, staleTime: SLOW_STALE_MS });
+  /* CN-07: the Dataset chip's name, asked only when the address holds one. */
+  const datasetName = useQuery({ queryKey: ["build", "getDatasetTitle", params.dataset], queryFn: () => getDatasetTitle(params.dataset as string), enabled: Boolean(params.dataset), staleTime: SLOW_STALE_MS });
   const openSet = useQuery({ queryKey: ["build", "getFilterSet", params.set], queryFn: () => getFilterSet(params.set as string), enabled: Boolean(params.set), staleTime: SLOW_STALE_MS });
 
   /* SV-24 P2: the layout, in the open set when the reader made it and in this browser otherwise. */
@@ -486,7 +488,7 @@ export default function BuildsPage() {
               lens: params.lens,
               setName: openDetail?.name,
               onLens: (lens) => go({ ...params, lens: lens as GalleryLens }),
-              chips: activeChips(params),
+              chips: activeChips(params, datasetName.data ?? null),
               onRemoveChip: (key) => go(withoutChip(params, key)),
               onClearAll: () => go(clearedFilters(params)),
               columns,
@@ -545,7 +547,7 @@ export default function BuildsPage() {
             hrefFor={hrefFor}
             onViewIntent={prefetchView}
             activeCount={activeCount(params)}
-            chips={activeChips(params)}
+            chips={activeChips(params, datasetName.data ?? null)}
             onRemoveChip={(key) => go(withoutChip(params, key))}
             onClearAll={() => go(clearedFilters(params))}
             filters={filters}
@@ -586,7 +588,7 @@ export default function BuildsPage() {
             onViewIntent={prefetchView}
             buildsLabel={buildsLabel}
             activeCount={activeCount(params)}
-            chips={activeChips(params)}
+            chips={activeChips(params, datasetName.data ?? null)}
             onRemoveChip={(key) => go(withoutChip(params, key))}
             onClearAll={() => go(clearedFilters(params))}
             filters={filters}

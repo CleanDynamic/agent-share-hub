@@ -37,6 +37,13 @@ export interface Crumb {
   href?: string;
 }
 
+/** CN-07 (H10): what stands after the breadcrumb: the words, then a name in quotes that is a link. */
+export interface CrumbNote {
+  words: string;
+  label: string;
+  href: string;
+}
+
 const HOME: Crumb = { label: "Home", href: SITE_NAV.home };
 const GALLERY: Crumb = { label: "Builds", href: SITE_NAV.gallery };
 const DRAFTS: Crumb = { label: "Drafts", href: SITE_NAV.drafts };

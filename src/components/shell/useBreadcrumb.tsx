@@ -9,13 +9,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 
-import { trailFor, type Crumb } from "./breadcrumbTrail";
+import { trailFor, type Crumb, type CrumbNote } from "./breadcrumbTrail";
 
 interface CrumbTitleState {
   title: string | null;
   /** UX-09 P6: the crumb between the section and the page (a topic's first space). */
   parent: Crumb | null;
   setTitle: (title: string | null, parent?: Crumb | null) => void;
+  /** CN-07 (H10): what stands after the breadcrumb ("· Answering ‘<topic>’"). */
+  note: CrumbNote | null;
+  setNote: (note: CrumbNote | null) => void;
 }
 
 const CrumbTitleContext = createContext<CrumbTitleState | null>(null);
@@ -24,7 +27,8 @@ export function CrumbTitleProvider({ children }: { children: ReactNode }) {
   const [named, setNamed] = useState<{ title: string | null; parent: Crumb | null }>({ title: null, parent: null });
   // One setter for the provider's life, as the bare state setter was: a page's effect depends on it.
   const [setTitle] = useState(() => (title: string | null, parent: Crumb | null = null) => setNamed({ title, parent }));
-  const value = useMemo(() => ({ ...named, setTitle }), [named, setTitle]);
+  const [note, setNote] = useState<CrumbNote | null>(null);
+  const value = useMemo(() => ({ ...named, setTitle, note, setNote }), [named, setTitle, note]);
   return <CrumbTitleContext.Provider value={value}>{children}</CrumbTitleContext.Provider>;
 }
 
@@ -42,6 +46,20 @@ export function useCrumbTitle(title: string | null | undefined, parent?: Crumb |
     return () => setTitle(null);
   }, [setTitle, next, parentLabel, parentHref]);
 }
+
+/** CN-07 (H10): says what the page is in answer to, after the breadcrumb. `null` draws nothing. Clears itself on unmount. */
+export function useCrumbNote(note: CrumbNote | null): void {
+  const setNote = useContext(CrumbTitleContext)?.setNote;
+  const { words, label, href } = note ?? { words: null, label: null, href: null };
+  useEffect(() => {
+    if (!setNote || words === null || label === null || href === null) return;
+    setNote({ words, label, href });
+    return () => setNote(null);
+  }, [setNote, words, label, href]);
+}
+
+/** What the page put after its breadcrumb, or null. */
+export const useCrumbNoteSaid = (): CrumbNote | null => useContext(CrumbTitleContext)?.note ?? null;
 
 /** The trail for the current route. */
 export function useBreadcrumb(): Crumb[] {

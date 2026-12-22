@@ -37,6 +37,7 @@ import type { PartViewerMode } from "@/components/brand/PartViewer";
 import { AnatomyTree } from "@/components/build/AnatomyTree";
 import { BuildConnectionsProvider, inCollectionsText, type BuildConnections } from "@/components/build/BuildConnections";
 import { inCollectionsCount, usedInCounts } from "@/lib/build/connections";
+import { useDatasetUse } from "@/hooks/useDatasetUse";
 import { useSavedPieces } from "@/hooks/useSavedPieces";
 import { CreditLine } from "@/components/build/CreditLine";
 import { useForkBuild } from "@/components/build/ForkControl";
@@ -596,6 +597,8 @@ function BuildPageBody() {
     enabled: published && tree.length > 0,
     staleTime: 60_000,
   });
+  /* CN-07: the other builds that hold each of its datasets. A build with no dataset asks for nothing. */
+  const datasetIn = useDatasetUse(buildId, tree, published);
   const inCollections = useQuery<number>({
     queryKey: ["build", "inCollectionsCount", buildId],
     queryFn: () => inCollectionsCount(buildId as string),
@@ -633,8 +636,9 @@ function BuildPageBody() {
       usedIn: new Map([...(usedIn.data ?? [])].filter(([, n]) => n > 0)),
       stepReplies: new Map([...(discussed.data?.stepReplies ?? [])].map(([step, entry]) => [step, { count: entry.count, to: `${topicHref(entry.rootId)}?step=${encodeURIComponent(step)}` }])),
       save: savedPieces,
+      datasetIn,
     }),
-    [usedIn.data, savedPieces, discussed.data],
+    [usedIn.data, savedPieces, discussed.data, datasetIn],
   );
 
   /* ── lookups ── */

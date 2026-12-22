@@ -98,6 +98,21 @@ Deno.test("links become uses on the node that uses the piece", () => {
   }
 });
 
+Deno.test("CN-07: a link from a file a step made is a file use, so its tag and Used in are drawn; from a step it is its output", () => {
+  const rows = draftOf(iht());
+  let files = 0;
+  for (const node of rows.nodes) {
+    for (const use of node.uses) {
+      const from = rows.nodes.find((n) => n.key === use.key);
+      if (!from) continue;
+      const madeFile = from.made_by !== null && (from.type === "document" || from.type === "code");
+      if (madeFile) files++;
+      assertEquals(use.kind === "file", madeFile, `${use.key} -> ${node.key}`);
+    }
+  }
+  assert(files > 0);
+});
+
 Deno.test("a fake key in any value, or a property name, is removed before anything is built", () => {
   const doc = iht();
   doc.sessions[0].steps[0].text.value += ` ${FAKE_KEY}`;

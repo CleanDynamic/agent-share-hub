@@ -10,12 +10,13 @@
 
 import { memo, type CSSProperties } from "react";
 
+import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
+import { FIGTREE, textStep } from "@/lib/theme/type";
 
-import type { Crumb } from "./breadcrumbTrail";
+import type { Crumb, CrumbNote } from "./breadcrumbTrail";
 import { FrameLink } from "./FrameLink";
-import { useBreadcrumb } from "./useBreadcrumb";
+import { useBreadcrumb, useCrumbNoteSaid } from "./useBreadcrumb";
 import { CRUMB_BAND, PANEL_PAD } from "./chromeSize";
 import { useIsPhone } from "./useMinWidth";
 
@@ -37,7 +38,23 @@ const LOADING_CRUMB: CSSProperties = {
   display: "inline-block",
 };
 
-export function BreadcrumbView({ trail }: { trail: readonly Crumb[] }) {
+/** The breadcrumb's one style: the parent's link, and what follows it. */
+const CRUMB_LINK: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, fontWeight: 400, color: t.label, textDecoration: "underline", textUnderlineOffset: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...LINK_HIT };
+
+/** CN-07 (H10): "Answering ‘<topic>’" in the breadcrumb's meta style; the topic's name goes back to it. The name gives way first. */
+export function CrumbNoteLine({ note, lead = false }: { note: CrumbNote; lead?: boolean }) {
+  return (
+    <span data-testid="crumb-note" style={{ display: "inline-flex", alignItems: "center", minWidth: 0, fontFamily: FIGTREE, fontSize: textStep.meta, fontWeight: 400, color: t.label, whiteSpace: "nowrap" }}>
+      <span style={{ flexShrink: 0, whiteSpace: "pre" }}>{`${lead ? "· " : ""}${note.words} ‘`}</span>
+      <FrameLink to={note.href} style={{ ...CRUMB_LINK, display: "block", lineHeight: "24px", minWidth: 0, maxWidth: 480 }} hoverStyle={{ color: t.text }}>
+        {note.label}
+      </FrameLink>
+      <span style={{ flexShrink: 0 }}>’</span>
+    </span>
+  );
+}
+
+export function BreadcrumbView({ trail, note = null }: { trail: readonly Crumb[]; note?: CrumbNote | null }) {
   const parent = trail.length >= 3 ? trail[trail.length - 2] : null;
   if (!parent || !parent.href) return null;
   return (
@@ -45,25 +62,26 @@ export function BreadcrumbView({ trail }: { trail: readonly Crumb[] }) {
       data-testid="breadcrumb"
       data-ui="breadcrumb"
       aria-label="Breadcrumb"
-      style={{ display: "flex", alignItems: "center", minWidth: 0 }}
+      style={{ display: "flex", alignItems: "center", minWidth: 0, ...(note ? { gap: space[1] } : null) }}
     >
       {parent.label === null ? (
         <span role="status" aria-label="Loading" style={LOADING_CRUMB} />
       ) : (
         <FrameLink
           to={parent.href}
-          style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 400, color: t.label, textDecoration: "underline", textUnderlineOffset: 3, maxWidth: 480, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...LINK_HIT }}
+          style={{ ...CRUMB_LINK, maxWidth: 480, ...(note ? { flexShrink: 0 } : null) }}
           hoverStyle={{ color: t.text }}
         >
           {parent.label}
         </FrameLink>
       )}
+      {note ? <CrumbNoteLine note={note} lead /> : null}
     </nav>
   );
 }
 
 function BreadcrumbContainer() {
-  return <BreadcrumbView trail={useBreadcrumb()} />;
+  return <BreadcrumbView trail={useBreadcrumb()} note={useCrumbNoteSaid()} />;
 }
 
 /* UI-P40: memoised, and it takes no props, so a page's data changing (which

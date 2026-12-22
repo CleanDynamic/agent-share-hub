@@ -19,6 +19,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { MODEL_VERSIONS, modelById, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
 import { TOOLS, spellingsOf, toolFor } from "@/lib/tools/registry";
+import type { NodeTree } from "./types";
 import { isPattern, type Pattern } from "./patterns";
 import { moreCountOf, type ThreadDoc } from "./thread";
 import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./galleryRanges";
@@ -705,7 +706,8 @@ export function hasFilters(options: LensCountFilters | undefined): boolean {
     options.stillOpen === true ||
     Boolean(options.query?.trim()) ||
     ranges ||
-    Boolean(options.worksOn)
+    Boolean(options.worksOn) ||
+    Boolean(options.dataset)
   );
 }
 
@@ -1034,6 +1036,10 @@ export interface BuildsTableOptions {
   ranges?: Partial<Record<RangeKey, NumberRange>>;
   /** CS-13: Model: a registry model id; builds whose steps used it (`builds.models_used`). */
   worksOn?: string;
+  /** CN-07: a dataset's id: the builds holding that dataset, or a copy of it (`source_ref.node_id`). */
+  dataset?: string;
+  /** CN-07: a build left out: the one a count is shown on. */
+  notBuild?: string;
   sort?: GalleryFeedSort;
   /** BF-12: the sort's own first order, smallest first. */
   ascending?: boolean;
@@ -1052,8 +1058,9 @@ export interface BuildsTablePage {
 /** The builder methods the Table's read calls; every PostgREST filter builder has them. */
 interface TableQuery extends PromiseLike<{ data: unknown; error: unknown; count?: number | null }> {
   in(column: string, values: readonly unknown[]): TableQuery;
-  or(filters: string): TableQuery;
+  or(filters: string, options?: { referencedTable: string }): TableQuery;
   eq(column: string, value: unknown): TableQuery;
+  neq(column: string, value: unknown): TableQuery;
   gte(column: string, value: string | number): TableQuery;
   lt(column: string, value: string | number): TableQuery;
   lte(column: string, value: string | number): TableQuery;
@@ -1131,6 +1138,13 @@ export function listBuildsTable(options: BuildsTableOptions = {}): Promise<Build
   return withReviewFilter((reviews) => listBuildsTableRows(options, reviews));
 }
 
+/** CN-07: a build's datasets, embedded inner so only the builds holding one that matches come back. */
+const DATASET_EMBED = "dataset_nodes";
+const DATASET_JOIN = `${DATASET_EMBED}:build_nodes!build_nodes_build_id_fkey!inner(id)`;
+/** The dataset itself, or a copy: a tile brought from another build carries the source's id (SV-17). */
+const DATASET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const datasetClause = (id: string): string => `id.eq.${id},source_ref->>node_id.eq.${id}`;
+
 /**
  * BF-08: the Table's filters, between the base query and the lens: what the list applies and what its counts apply, so a count
  * cannot drift from the rows. `search` is the feed's clause for the query, worked out (awaited) before the request.
@@ -1160,6 +1174,8 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
   // Model: `models_used` holds the models the build's steps used, as written; any spelling of the chosen version matches.
   const model = options.worksOn ? modelById(options.worksOn) : null;
   if (model) query = query.overlaps("models_used", modelUsedSpellings(model));
+  if (options.dataset && DATASET_ID.test(options.dataset)) query = query.or(datasetClause(options.dataset), { referencedTable: DATASET_EMBED });
+  if (options.notBuild) query = query.neq("id", options.notBuild);
   return query;
 }
 
@@ -1170,7 +1186,7 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
   const search = await feedSearchClause(options.query, true);
 
   const request = async (withCounts: boolean) => {
-    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}`;
+    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}${options.dataset ? `, ${DATASET_JOIN}` : ""}`;
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact" }) => TableQuery } })
       .from("builds")
       .select(columns, { count: "exact" })
@@ -1214,7 +1230,7 @@ async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolea
   const request = (withCounts: boolean) => {
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact"; head: true }) => TableQuery } })
       .from("builds")
-      .select("id", { count: "exact", head: true })
+      .select(options.dataset ? `id, ${DATASET_JOIN}` : "id", { count: "exact", head: true })
       .in("status", ["published", "gallery"])
       .or(galleryPredicate());
     query = applyTableFilters(query, options, { lens, withCounts, search });
@@ -1230,6 +1246,43 @@ async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolea
   }
   if (answer.error) throw buildLayerError("countBuildsTable", answer.error);
   return answer.count ?? 0;
+}
+
+/** A dataset tile as the count reads it: its own id, and the dataset it is a copy of (itself when it is the first). */
+export interface DatasetTileRef {
+  id: string;
+  dataset: string;
+}
+
+/** The datasets of a build's tree, each with the dataset it stands for: what its Builds filter is asked with. */
+export function datasetRefsOf(tree: readonly NodeTree[]): DatasetTileRef[] {
+  return tree.flatMap((node) => {
+    const from = (node.source_ref as { node_id?: unknown } | null)?.node_id;
+    const own = node.type === "dataset" ? [{ id: node.id, dataset: typeof from === "string" && DATASET_ID.test(from) ? from : node.id }] : [];
+    return [...own, ...datasetRefsOf(node.children ?? [])];
+  });
+}
+
+/** Datasets of one build counted on its page; the rest say nothing. */
+const DATASETS_COUNTED = 12;
+
+/**
+ * CN-07: how many OTHER builds hold each dataset, by tile id. The number is Builds' own, asked with the same filter the link
+ * opens (this build taken off when it is one of them), so the two can't disagree. Datasets in no other build are absent.
+ */
+export async function datasetUseCounts(buildId: string, refs: readonly DatasetTileRef[]): Promise<Map<string, number>> {
+  const datasets = [...new Set(refs.map((ref) => ref.dataset))].slice(0, DATASETS_COUNTED);
+  const counts = await Promise.all(datasets.map((dataset) => countBuildsTable({ dataset, notBuild: buildId })));
+  const by = new Map(datasets.map((dataset, at) => [dataset, counts[at]] as const));
+  return new Map(refs.flatMap((ref) => ((by.get(ref.dataset) ?? 0) > 0 ? [[ref.id, by.get(ref.dataset) as number] as const] : [])));
+}
+
+/** A dataset's name, for the filter's chip on Builds. Null when it can't be read. */
+export async function getDatasetTitle(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from("build_nodes").select("title, payload").eq("id", id).eq("type", "dataset").limit(1).maybeSingle();
+  if (error) throw buildLayerError("getDatasetTitle", error);
+  const title = data?.title?.trim() || (data?.payload as { title?: unknown } | null)?.title;
+  return typeof title === "string" && title.trim() ? title.trim() : null;
 }
 
 /**

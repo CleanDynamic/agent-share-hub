@@ -30,7 +30,7 @@ import { isTypedSession, patchMaking, refreshMakingStats, sessionsMetaOf, setSes
 import { reorderNodes } from "./nodes";
 import { planLayout } from "./sessionEdit";
 import { isSessionSummary } from "./summaryTurn";
-import { firstWords } from "./graph";
+import { firstWords, madeFilesOf } from "./graph";
 import { defaultWorkstream, orderWithNewSession, workstreamKeyOf } from "./workstreams";
 import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
@@ -121,9 +121,10 @@ export function placeSession(rows: readonly Pick<BuildSessionRow, "sessionKey" |
 }
 
 /** SW-04: each prompt and its files as one group, placed one after another from `from`. */
-export function promptGroups(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null, tree: readonly NodeTree[] = []): GroupRows[] {
-  // SW-04a: a file this build already holds, sent again, is linked to it.
-  return groupRows({ buildId, importId, model, from, credit, known: filesByHash(tree), prompts: prompts.map((prompt) => ({ ...prompt, items: prompt.items ?? itemsOfPrompt({ text: prompt.text }) })) });
+export function promptGroups(buildId: string, importId: string, model: string | null, prompts: readonly PromptTile[], from: number, credit: string | null = null, tree: readonly NodeTree[] = [], last = false): GroupRows[] {
+  // SW-04a: a file this build already holds, sent again, is linked to it. CN-07: when the session goes last (`last`), one an
+  // earlier step made is an input instead.
+  return groupRows({ buildId, importId, model, from, credit, known: filesByHash(tree), knownMade: last ? new Set(madeFilesOf(tree).keys()) : undefined, prompts: prompts.map((prompt) => ({ ...prompt, items: prompt.items ?? itemsOfPrompt({ text: prompt.text }) })) });
 }
 
 /** The tiles' rows, in order: each prompt, then the files of its group. */
@@ -328,16 +329,18 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     let replaced = emptyFirstSession(rows, making, tree);
     if (replaced && part && workstreamKeyOf(sessionsMetaOf(making)[replaced], storedWorkstreamsOf(making)) !== part) replaced = null;
     const place = placeSession(rows, replaced);
+    // CN-07: with no parts and nothing replaced, every step there stands before this session.
+    const last = !replaced && !part;
 
     // The tiles, at the end of the draft. A second writer taking the position first is read again and tried once more.
     let ids: string[];
     try {
       onProgress?.({ done: 0, total: prompts.length });
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit, tree), onProgress);
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit, tree, last), onProgress);
     } catch (cause) {
       if (!isUniqueViolation(cause)) throw buildLayerError("addSessionToBuild (tiles)", cause);
       const fresh = await getNodeTree(buildId);
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(fresh), credit, fresh), onProgress).catch((again) => {
+      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(fresh), credit, fresh, last), onProgress).catch((again) => {
         throw buildLayerError("addSessionToBuild (tiles)", again);
       });
     }
