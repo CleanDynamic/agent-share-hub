@@ -422,6 +422,7 @@ export const REF_KEYS = ["agent", "front_end_of", "read_by", "joins"] as const;
 export function rewriteDeploymentRefs<T>(payload: T, map: ReadonlyMap<string, string>): T {
   if (!isRecord(payload)) return payload;
   const swap = (id: unknown) => (typeof id === "string" ? (map.get(id) ?? id) : id);
+  const agentIn = (part: unknown) => (isRecord(part) && typeof part.agent === "string" ? { ...part, agent: swap(part.agent) } : part);
   const out: Raw = { ...payload };
   if (typeof out.agent === "string") out.agent = swap(out.agent);
   if (typeof out.front_end_of === "string") out.front_end_of = swap(out.front_end_of);
@@ -436,6 +437,11 @@ export function rewriteDeploymentRefs<T>(payload: T, map: ReadonlyMap<string, st
   if (isRecord(out.gate)) out.gate = { ...out.gate, ...(Array.isArray(out.gate.blocks) ? { blocks: out.gate.blocks.map(swap) } : null), ...(typeof out.gate.reviewer_agent === "string" ? { reviewer_agent: swap(out.gate.reviewer_agent) } : null) };
   if (isRecord(out.workspace) && typeof out.workspace.merged_by === "string") out.workspace = { ...out.workspace, merged_by: swap(out.workspace.merged_by) };
   if (Array.isArray(out.example_run)) out.example_run = out.example_run.map((entry) => (isRecord(entry) ? { ...entry, agent: swap(entry.agent) } : entry));
+  // AG-08: the agents a team's sentences, lead, decider and output name.
+  if (Array.isArray(out.links)) out.links = out.links.map((link) => (isRecord(link) ? Object.fromEntries(Object.entries(link).map(([key, part]) => [key, Array.isArray(part) ? part.map(agentIn) : agentIn(part)])) : link));
+  if (typeof out.lead === "string") out.lead = swap(out.lead);
+  if (isRecord(out.decides)) out.decides = agentIn(out.decides);
+  if (isRecord(out.output)) out.output = agentIn(out.output);
   // RT-05: a route's links to Tool tiles, and who served the model.
   if (Array.isArray(out.route)) out.route = out.route.map((link) => (isRecord(link) ? { ...link, ref: swap(link.ref) } : link));
   if (typeof out.served_by === "string") out.served_by = swap(out.served_by);

@@ -31,7 +31,9 @@ import { VERSION_COPY, agentVersionsOf } from "./agentVersions";
 import { lineDiff, patchOf } from "./lineDiff";
 import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
-import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
+import { TEAM_WORK_COPY, countWords, outputLine, teamSentences } from "./teamLinks";
+import { TOGETHER_LABEL } from "./tileExtras";
+import { BEHAVIOUR_COPY, atOnceLabel, atOnceLimitOf, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
 import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
 import { PARTS_COPY, connectionLine, storedPartsOf } from "./connectionParts";
@@ -557,6 +559,17 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     const place = typeof value === "string" ? placeOf(value, places) : null;
     return place ? [`- ${label}: ${place}`] : [];
   }
+  // AG-08: how a team worked together, a sentence each, written once at the first of its keys.
+  if (node.type === "team" && (key === "links" || key === "decides" || key === "lead")) {
+    if (key !== Object.keys(payload).find((name) => name === "links" || name === "decides" || name === "lead")) return [];
+    const { output: _output, ...work } = payload;
+    const lines = teamSentences(work, node.children.map((child) => child.path), (path) => node.children.find((child) => child.path === path)?.title?.trim() || node.children.find((child) => child.path === path)?.label || null);
+    return lines.length > 0 ? [`- ${TOGETHER_LABEL}:`, ...lines.map((line) => `  - ${inline(line)}`)] : [];
+  }
+  if (node.type === "team" && key === "output") {
+    const said = outputLine(payload, (path) => node.children.find((child) => child.path === path)?.title?.trim() || null);
+    return said ? [`- ${TEAM_WORK_COPY.output} ${inline(said)}`] : [];
+  }
   if (node.type === "team" && key === "on_finish") {
     const said = onFinishOf(payload);
     return said ? [`- ${STEP_ANSWERS_COPY.onFinish}: ${inline(onFinishLabel(said))}`] : [];
@@ -612,6 +625,10 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
   if (key === "finishes") {
     const finish = finishesOf(value);
     return finish ? [`- ${BEHAVIOUR_COPY.finishes}: ${inline(finishLabel(finish))}`] : [];
+  }
+  if (key === "at_once_limit") {
+    const limit = atOnceLimitOf(value);
+    return limit !== null ? [`- ${BEHAVIOUR_COPY.atOnceLimit}: ${countWords(limit)}`] : [];
   }
   if (key === "at_once") {
     const count = atOnceOf(value);

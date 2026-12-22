@@ -492,16 +492,17 @@ describe("runs", () => {
 
   it("enforces the limits and writes nothing for once", async () => {
     const agent = node({ type: "agent_config", payload: { system_prompt: "x", model: "m", runs: { how: "schedule", detail: "old" } } }) as BuildNode;
-    await expect(setRuns(agent, { how: "parallel", count: 1 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel", count: 21 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/2 to 20/);
+    await expect(setRuns(agent, { how: "parallel", count: 0 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel", count: 2.5 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/whole number/);
     await expect(setRuns(agent, { how: "until", detail: "x".repeat(81) })).rejects.toThrow(/80/);
     await expect(setRuns(agent, { how: "schedule", detail: "x".repeat(61) })).rejects.toThrow(/60/);
     await expect(setRuns(node({}) as BuildNode, { how: "once" })).rejects.toThrow(/agent or a team/);
     expect(upsertNode).not.toHaveBeenCalled();
 
-    await setRuns(agent, { how: "parallel", count: 20, detail: "ignored" });
-    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 20 });
+    await setRuns(agent, { how: "parallel", count: 45, detail: "ignored" });
+    // AG-08: any whole number from 1.
+    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 45 });
     upsertNode.mockClear();
     await setRuns(agent, { how: "until", detail: "  every claim has a source " });
     expect(payloadWritten().runs).toEqual({ how: "until", detail: "every claim has a source" });
@@ -571,19 +572,20 @@ describe("adding", () => {
     const made = await addTeam(BUILD, [], { name: "Crew", model: "claude-sonnet-5-5" });
     expect(made.team.id).toBe("tm");
     expect(upsertNode.mock.calls[1][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 1, payload: { system_prompt: "", model: "claude-sonnet-5-5" } });
-    await expect(addTeam(BUILD, [], { name: "Crew", model: " " })).rejects.toThrow(/needs a model/);
 
     const team = node({ id: "tm", type: "team", children: [node({ parent_id: "tm", position: 2 })] });
     await addAgent(BUILD, [team], { model: "claude-sonnet-5-5", parentId: "tm" });
     expect(upsertNode.mock.calls[2][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 3 });
   });
 
-  it("AG-02: keeps an agent without a model when none was asked, and takes one off again, never a team's", async () => {
+  it("AG-02: keeps an agent without a model when none was asked, and takes one off again", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: "new" }));
     const made = await addAgent(BUILD, [], { name: "Night watch", model: "" });
     expect(made.payload).toEqual({ system_prompt: "" });
     expect((await setAgentSetup(made, { model: "Haiku 5.5" })).payload).toEqual({ system_prompt: "", model: "Haiku 5.5" });
     expect((await setAgentSetup(made, { model: " " })).payload).toEqual({ system_prompt: "" });
+    // AG-08: a team's first agent is an agent like any other.
+    expect((await addTeam(BUILD, [], { name: "Crew", model: "" })).agent.payload).toEqual({ system_prompt: "" });
   });
 
   it("writes an agent's instructions as its system prompt, and only for an agent", async () => {
@@ -814,7 +816,7 @@ describe("what an agent ran in, its models and its tools (CA-02 P5)", () => {
     expect(upsertNode).not.toHaveBeenCalled();
   });
 
-  it("gives a team's leading agent the setup", async () => {
+  it("gives a team's first agent the setup", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: row.type === "team" ? "tm" : "new" }));
     await addTeam(BUILD, [], {
       model: "Fable 5.1",

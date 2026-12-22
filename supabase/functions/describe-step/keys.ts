@@ -41,9 +41,9 @@ export const TOOL_ACCESSES = ["read", "write"] as const;
 export const TOOL_ACCOUNTS = ["own", "shared", "service", "none"] as const;
 export const AGENT_STARTS = ["asked", "schedule", "event", "script", "background"] as const;
 export const AGENT_FINISHES = ["once", "condition", "goal", "ongoing"] as const;
-export const AGENT_PATTERNS = ["sequential", "lead", "parallel", "review", "handoff", "group"] as const;
+export const TEAM_LAYOUTS = ["sequential", "parallel", "lead", "delegate", "review", "group"] as const;
 export const WORKSPACE_KINDS = ["git_worktrees", "shared_folder", "separate"] as const;
-export const ON_FINISHES = ["lead_merges", "kept", "builder"] as const;
+export const OUTPUT_WAYS = ["agent", "code", "person", "voted", "separate", "workflow"] as const;
 export const WHO_BY = ["builder", "other"] as const;
 export const MANUAL_WHERES = ["app", "terminal", "phone", "offline", "site"] as const;
 export const OUTCOMES = ["as_planned", "changed"] as const;
@@ -59,6 +59,9 @@ export const OUTPUT_MAX = 280;
 export const WHO_NAME_MAX = 60;
 export const MANUAL_TOOL_MAX = 40;
 export const MANUAL_LINES_MAX = 12;
+/** AG-08: a team's lines on how it worked together. */
+export const HAPPENS_MAX = 12;
+export const LINK_TEXT_MAX = 240;
 export const MANUAL_TEXT_MAX = 140;
 export const ANSWER_LINE_MAX = 140;
 export const CHECK_TEXT_MAX = 280;
@@ -102,11 +105,12 @@ export const KIND_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = {
   },
   team: {
     name: { type: "text", max: NAME_MAX, question: "agents", means: "The team's name" },
-    pattern: { type: "enum", options: AGENT_PATTERNS, question: "together", means: "How the agents work together: sequential; lead = a lead with delegates; parallel = in parallel, then merged; review = a writer and a reviewer; handoff = they hand off to each other; group = they talk in one group chat" },
+    pattern: { type: "enum", options: TEAM_LAYOUTS, question: "together", means: "How the agents work together: sequential = one after another; parallel = in parallel, then combined; lead = a coordinator assigns the work; delegate = one delegates a task and gets it back; review = one reviews and sends rejected work back; group = they talk in one shared conversation" },
+    happens: { type: "lines", max: HAPPENS_MAX, each: LINK_TEXT_MAX, question: "together", means: "What happens between the agents, one short sentence per thing, only what the text says, using the agents' own names, in these forms where they fit: A sends the draft to B; B sends rejected work back to A; B takes over from A; A and B work at the same time; A waits for B; A reads the shared notes; A writes to the shared notes; Code combines their work; It repeats until the work is accepted, at most 3 review cycles" },
     workspace: { type: "enum", options: WORKSPACE_KINDS, question: "where", means: "Where they work: git_worktrees = each agent in its own git worktree; shared_folder = one shared folder; separate = separate places, nothing shared" },
     starts: { type: "enums", options: AGENT_STARTS, question: "when", means: "When the team starts, one or more: asked; schedule; event; script; background" },
     finishes: { type: "enum", options: AGENT_FINISHES, question: "when", means: "When the team finishes: once; condition; goal; ongoing" },
-    on_finish: { type: "enum", options: ON_FINISHES, question: "finish", means: "What happens when it finishes: lead_merges = the lead merges the work; kept = each agent's work is kept as it is; builder = the builder chooses" },
+    output: { type: "enum", options: OUTPUT_WAYS, question: "finish", means: "How the output is put together: agent = one agent's output; code = combined by code; person = a person chose; voted = voted or scored; separate = kept separate; workflow = passed to another workflow" },
   },
   manual: {
     who: { type: "enum", options: WHO_BY, question: "who", means: "Who did it by hand: builder = the builder; other = someone else" },

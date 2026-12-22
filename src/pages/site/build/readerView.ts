@@ -20,6 +20,8 @@ export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTr
   if (steps.length === 0) return null;
   const map = readerMap(drawnTree, making, files);
   return {
+    // AG-07: the build's tiles, for an agent's window: its sources, its states and what it could reach are in its payload.
+    tree: drawnTree,
     steps,
     // SW-05: what each session built (below its steps, unnumbered), and each session's Setup row (its items, and repositories by Usage).
     built: readerBuilt(drawnTree, making, files),

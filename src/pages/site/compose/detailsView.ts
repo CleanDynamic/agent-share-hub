@@ -6,7 +6,7 @@
    and a title the maker did not type stays the default. */
 
 import { labelOf } from "@/lib/build/customEntry";
-import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
+import { sessionReachOf, teamBehaviourOf } from "@/lib/build/agentPanel";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
@@ -273,20 +273,9 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
 const sessionApprovalOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionApproval"> | null =>
   group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode, harness: group.tool } } : null;
 
-/** AG-05: what its session could reach and where it was kept apart, for the Access lines. */
-const sessionReachOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionReach"> | null =>
-  group && !group.implicit ? { sessionReach: { number: group.number, harness: group.tool, mode: group.extras?.approval_mode ?? null, access: group.extras?.access, isolation: group.extras?.isolation } } : null;
-
-/** SW-07 P3: an agent inside a team follows the team's answers to questions 2 to 4: "From Team 3". */
-function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): Pick<AgentView, "teamBehaviour"> | null {
-  if (step.kind !== "agent") return null;
-  const team = flatten(steps).find((candidate) => candidate.kind === "team" && candidate.children.some((child) => child.id === step.id));
-  if (!team) return null;
-  const node = findNode(tree, team.id);
-  return { teamBehaviour: { label: `Team ${team.number}`, behaviour: agentBehaviourOf(node ? payloadOf(node) : { runs: team.runs }) } };
-}
-
 function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>): AgentView {
+  // AG-07: what it ran in and on, its own or its session's, for the panel's Setup.
+  const ran = step.kind === "agent" ? routeRowsOf(routeFactsOf(step, routeBuildOf(ctx, all))) : undefined;
   return {
     kind: step.kind === "team" ? "team" : "agent",
     ...insideOf(step),
@@ -296,7 +285,8 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     defaultName: step.defaultTitle,
     model: step.model ? modelLabel(step.model) : null,
     ...(step.kind === "agent" && !step.subagent ? { version: step.version ?? 1 } : null),
-    ...(step.subagent || (step.kind === "agent" && step.route?.length) ? { route: routeRowsOf(routeFactsOf(step, routeBuildOf(ctx, all))) } : null),
+    ...(step.subagent || (step.kind === "agent" && step.route?.length) ? { route: ran } : null),
+    ...(ran ? { ran } : null),
     ...(step.modelRun ? { modelRun: step.modelRun } : null),
     ...(runHostsOf(ctx.tree).length > 0 ? { runHosts: runHostsOf(ctx.tree) } : null),
     // SV-27: the build's tiles, for the agent's deployment fields, worked out in their own chunk when its window opens.
@@ -312,8 +302,8 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
     // SW-07 P2, P3: what it follows until it changes it: its session's approvals, and (inside a team) the team's answers.
     ...sessionApprovalOf(groupOfStep(ctx.groups, step)),
-    ...sessionReachOf(groupOfStep(ctx.groups, step)),
-    ...teamBehaviourOf(step, ctx.steps, ctx.tree),
+    sessionReach: sessionReachOf(groupOfStep(ctx.groups, step)),
+    teamBehaviour: teamBehaviourOf(step, ctx.steps, ctx.tree),
     // SV-28 P1: a team's instructions are its own (`payload.system_prompt`).
     instructions: step.kind === "agent" ? step.text : (step.teamInstructions ?? ""),
     parent: parentLine(step.id, ctx.steps),

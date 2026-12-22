@@ -24,6 +24,7 @@ import {
   toolExtrasOf,
   variableNamesIn,
   variablesOf,
+  TOGETHER_LABEL,
 } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
@@ -67,7 +68,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Sample transcript", text: extras.sample, mono: true });
   } else if (step.kind === "team") {
     const pattern = patternOf(raw.pattern);
-    add({ label: "Orchestration pattern", text: pattern ? AGENT_PATTERN_LABEL[pattern] : "" });
+    add({ label: TOGETHER_LABEL, text: pattern ? AGENT_PATTERN_LABEL[pattern] : "" });
   } else if (step.kind === "check") {
     const extras = checkExtrasOf(raw);
     add({ label: "Test method", text: extras.method ? CHECK_METHOD_LABEL[extras.method] : "" });

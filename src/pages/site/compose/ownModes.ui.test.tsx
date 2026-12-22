@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,7 +8,7 @@ import { approvalsPatch } from "@/lib/build/agentFields";
 import type { NodeTree } from "@/lib/build/types";
 
 import { AddCheckDialog, CHECK_DIALOG_COPY } from "./AddCheckDialog";
-import { AgentTeamDetails } from "./AgentTeamDetails";
+import { DetailsPanel as Panel } from "./DetailsPanel";
 import { AddAgentDialog, AGENT_DIALOG_COPY, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
 import { next, openQuestion, reviewLines } from "./progressionKit";
 import { saveAgent } from "./tileEdits";
@@ -118,14 +119,21 @@ describe("saving a mode", () => {
   });
 });
 
+/** The panel with only what an agent's Access reads. */
+const DetailsPanel = Panel as unknown as ComponentType<Record<string, unknown>>;
+
 describe("a model that reviewed the work is a check (Part 3)", () => {
   const tree = (payload: object) => [{ id: "a1", type: "agent_config", title: "Drafter", parent_id: null, position: 0, payload, children: [] }] as unknown as NodeTree[];
   it("the panel offers it, with the reviewer model, only for a reviewer mode", () => {
     const onAddReviewer = vi.fn();
-    const { rerender } = render(<AgentTeamDetails id="a1" kind="agent" tree={tree({ approval_mode: "reviewer", reviewer_model: "Haiku 5.5" })} onAddReviewer={onAddReviewer} />);
+    const panel = (payload: object) => {
+      const view = { kind: "agent", id: "a1", number: "5", name: "Drafter", defaultName: "Agent 5", model: null, runs: null, inside: "", insideRows: [], instructions: "", parent: null, uses: [], options: [], goesInto: [], deploymentTree: tree(payload), payload };
+      return <DetailsPanel phone={false} view={view} onAddReviewer={onAddReviewer} />;
+    };
+    const { rerender } = render(panel({ approval_mode: "reviewer", reviewer_model: "Haiku 5.5" }));
     fireEvent.click(screen.getByRole("button", { name: ACCESS_COPY.addReviewer }));
     expect(onAddReviewer).toHaveBeenCalledWith("a1", "Haiku 5.5");
-    rerender(<AgentTeamDetails id="a1" kind="agent" tree={tree({ approval_mode: "risky" })} onAddReviewer={onAddReviewer} />);
+    rerender(panel({ approval_mode: "risky" }));
     expect(screen.queryByRole("button", { name: ACCESS_COPY.addReviewer })).toBeNull();
     expect(screen.getByTestId("details-access").textContent).toContain("Network access not recorded");
   });

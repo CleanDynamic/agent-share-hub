@@ -1192,10 +1192,12 @@ export interface OptionGridProps<V extends string> {
   columns?: number;
   /** A row around it already names the group: draw no group of its own. */
   bare?: boolean;
+  /** AG-08: a long name takes a second line, each option 48 tall, in place of an ellipsis. */
+  wraps?: boolean;
 }
 
 /** Three equal columns of left-aligned, one-line options (two on a phone). */
-export function OptionGrid<V extends string>({ label, items, chosen, onPick, phone, multiple = false, columns = 3, bare = false }: OptionGridProps<V>) {
+export function OptionGrid<V extends string>({ label, items, chosen, onPick, phone, multiple = false, columns = 3, bare = false, wraps = false }: OptionGridProps<V>) {
   const cols = phone ? Math.min(columns, 2) : columns;
   return (
     <div
@@ -1206,13 +1208,13 @@ export function OptionGrid<V extends string>({ label, items, chosen, onPick, pho
       style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: space[2], minWidth: 0 }}
     >
       {items.map((item) => (
-        <OptionButton key={item.value} label={item.label} mark={item.mark} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} onPick={() => onPick(item.value)} />
+        <OptionButton key={item.value} label={item.label} mark={item.mark} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} wraps={wraps} onPick={() => onPick(item.value)} />
       ))}
     </div>
   );
 }
 
-function OptionButton({ label, mark, chosen, disabled, phone, onPick }: { label: string; mark?: ReactNode; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
+function OptionButton({ label, mark, chosen, disabled, phone, wraps, onPick }: { wraps: boolean; label: string; mark?: ReactNode; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled });
   return (
     <button
@@ -1235,6 +1237,7 @@ function OptionButton({ label, mark, chosen, disabled, phone, onPick }: { label:
         border: `1px solid ${t.windowBorder}`,
         ...type(textStep.meta, 400, t.text2),
         ...ELLIPSIS,
+        ...(wraps ? { height: "auto", minHeight: space[12], padding: `${space[1]}px ${space[3]}px`, whiteSpace: "normal" } : null),
         cursor: disabled ? "default" : "pointer",
         ...(state.hovered && !chosen ? { background: hoverFill(), color: t.text } : null),
         ...(chosen ? { ...SELECTED, color: t.text } : null),

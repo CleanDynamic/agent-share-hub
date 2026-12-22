@@ -88,10 +88,12 @@ export function routeAdds(facts: RouteFacts, step: Step, build: RouteBuild): boo
  * that recorded the tools it used always says them; with nothing more to say of a prompt's route, `stops` and `model` are empty.
  */
 export function routeLineOf(step: Step, build: RouteBuild): RouteFacts | null {
-  const draws = (step.kind === "prompt" && !step.summary) || (step.kind === "agent" && ((step.route?.length ?? 0) > 0 || Boolean(step.toolsUsed?.length)));
+  const draws = (step.kind === "prompt" && !step.summary) || step.kind === "agent";
   if (!draws || step.id.endsWith(":instructions")) return null;
   const facts = routeFactsOf(step, build);
-  if (routeAdds(facts, step, build) || (facts.used && step.kind === "agent")) return facts;
+  // AG-07: an agent always says what it ran in and on; its kind line no longer does.
+  if (step.kind === "agent") return facts.stops.length > 0 || facts.model || facts.used ? facts : null;
+  if (routeAdds(facts, step, build)) return facts;
   return facts.used ? { ...facts, stops: [], model: null } : null;
 }
 

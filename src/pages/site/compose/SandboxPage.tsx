@@ -143,6 +143,7 @@ import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
 import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
+import { teamConnections, teamLinksOf } from "@/lib/build/teamLinks";
 import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
 import { MAP_EDIT_COPY, mapEditPatch, type MapEdit } from "@/lib/build/mapEdits";
 import { MomentMap } from "@/pages/site/build/MomentMap";
@@ -1417,6 +1418,8 @@ function SandboxPageBody() {
   const [editId, setEditId] = useState<string | null>(null);
   /** Synth 09: the text box a tile's titled row asked to open in the notepad, with the tile's window under it. */
   const [editBox, setEditBox] = useState<string | null>(null);
+  /** The window opens at one question: AG-07, the panel's Answer (its output); AG-08, a team's sentence (how they worked together). */
+  const [openAt, setOpenAt] = useState<"output" | "together" | null>(null);
   /** SV-28 P7: the agent or team whose setup prompt is shown; copying it loads the assembler on the click. */
   /* CM-04: the post keeps what it was given; "Share the updated version" adds a reply with the piece as it is now (a draft's, a copy). */
   const shareUpdated = useCallback(
@@ -1497,12 +1500,15 @@ function SandboxPageBody() {
   const openTile = useCallback(
     (id: string) => {
       select(id);
+      setOpenAt(null);
       const part = allParts(steps).find((candidate) => candidate.id === id);
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
       else setEditId(id);
     },
     [steps, select],
   );
+  const editTogether = useCallback((id: string) => { openTile(id); setOpenAt("together"); }, [openTile]);
+  const answerOutput = useMemo(() => (selectedId ? () => { openTile(selectedId); setOpenAt("output"); } : undefined), [selectedId, openTile]);
   /** F11: "Open prompt" selects the prompt it opens. */
   const openPrompt = useCallback(
     (id: string) => {
@@ -2792,14 +2798,17 @@ function SandboxPageBody() {
     );
   /* SV-27 P10: Sessions or Architecture. The Map stays open to a build with deployment tiles even under two sessions; the choice
      is stored through the making writer (`making.map.view`) and changes at once. The architecture view is its own chunk. */
+  const placed = deploymentTiles.length > 0 || steps.some((step) => step.kind === "retrieval" || step.kind === "decision");
+  // AG-08: a team's connections are drawn between its agents' boxes, which only the Architecture view has.
+  const teamConnected = !placed && steps.some((step) => step.kind === "team" && teamConnections(teamLinksOf(step.teamWork, step.children.filter((child) => child.kind === "agent").map((agent) => agent.id))).length > 0);
   const architectureColumn =
-    mapSettings && (deploymentTiles.length > 0 || steps.some((step) => step.kind === "retrieval" || step.kind === "decision")) ? (
+    mapSettings && (placed || teamConnected) ? (
       <Suspense fallback={mapColumn}>
-        <MapViews made={made} sessions={savedGroups.length} tree={tree} direction={mapSettings.direction} sessionsMap={mapColumn} onView={(view) => changeMap({ ...mapSettings, view })} onOpen={select} />
+        <MapViews made={made} teamOnly={!placed} sessions={savedGroups.length} tree={tree} direction={mapSettings.direction} sessionsMap={mapColumn} onView={(view) => changeMap({ ...mapSettings, view })} onOpen={select} />
       </Suspense>
     ) : null;
   // MS-05: the canvas takes the panel's width in the Sessions view; the Architecture view keeps the panel beside it.
-  const architectureShown = Boolean(architectureColumn) && mapViewOf(made, true, savedGroups.length) === "architecture";
+  const architectureShown = Boolean(architectureColumn) && mapViewOf(made, placed, savedGroups.length) === "architecture";
   const mapPanel = mapSettings && mapActive && architectureShown ? <SessionMapPanel model={mapModel} selected={mapSelected} onOpenInBuild={openInBuild} onOpenTile={openTileInBuild} /> : null;
 
   /** The handlers Details had, which its tiles' windows now call (CA-18). */
@@ -2881,8 +2890,8 @@ function SandboxPageBody() {
       setCodePlace({ role: "manual", stepId: manualId, stepNumber: steps.find((candidate) => candidate.id === manualId)?.number ?? null });
       setAddCodeOpen(true);
     },
-    onAddTeamAgent: (teamId, input) => {
-      void prompts.addAgentOrTeam({ ...input, kind: "agent", parentId: teamId }).then((id) => id && afterWrite());
+    onAddTeamAgents: (teamId, agents, work) => {
+      void prompts.addTeamAgentsOf(teamId, agents, work).then(afterWrite);
     },
     onToggleSessionPrompt: (session, row, on) => {
       if (on) {
@@ -3341,10 +3350,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} plan={plan} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3373,6 +3382,7 @@ function SandboxPageBody() {
             onRemove={actions.removeTile}
             onAddAgentPrompt={stepOf.agentPrompt}
             onAddAgentTo={(teamId) => void stepOf.agentTo(teamId)}
+            onEditTogether={editTogether}
             onAddFromLibrary={onAddFromLibraryTo}
             onAttach={pickForStep}
             onNameMade={onNameMade}
@@ -3599,7 +3609,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} openAt={openAt} onClose={() => { setEditId(null); setEditBox(null); setOpenAt(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>
@@ -3680,6 +3690,7 @@ function SandboxPageBody() {
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
       <PartWindow
+        tree={nodes.tree}
         steps={steps}
         groups={groups}
         names={listFacts.names}

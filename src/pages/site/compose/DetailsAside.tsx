@@ -10,6 +10,7 @@ import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 
 import type { DetailsPlan } from "./DetailsPanel";
+import { DetailsMeasuredContext, type DetailsMeasured } from "./detailsMeasured";
 import { layoutDetails, type DetailsLayout, type Measured } from "./detailsLayout";
 
 /** Sticky, 16 below the 52 header, where the page gives no `top`. */
@@ -53,6 +54,16 @@ export function DetailsAside({ inner, windowHeight, render, label = "Details", t
   const headRef = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [top, setTop] = useState(stuck);
+  const [measured] = useState<DetailsMeasured>(() => {
+    const opened = new Set<string>();
+    return {
+      opened,
+      drawn: () => {
+        opened.clear();
+        setShown(null);
+      },
+    };
+  });
   const key = `${inner}x${windowHeight}x${top}x${stuck}`;
 
   useLayoutEffect(() => {
@@ -67,8 +78,8 @@ export function DetailsAside({ inner, windowHeight, render, label = "Details", t
     }
     const height = Math.max(320, windowHeight - Math.max(at, stuck) - BOTTOM_ROOM - (headRef.current?.offsetHeight ?? 0));
     const body = node.querySelector('[data-testid="details-measure"]');
-    const measured = (width: number) => measureAt(node, width);
-    const layout = body ? layoutDetails({ inner, height, measure: measured }) : null;
+    const measure = (width: number) => measureAt(node, width);
+    const layout = body ? layoutDetails({ inner, height, measure }) : null;
     const same = node.textContent ?? "";
     node.style.width = "";
     if (!layout || !layout.beside || layout.columns === 0) {
@@ -114,7 +125,7 @@ export function DetailsAside({ inner, windowHeight, render, label = "Details", t
           </div>
         ) : null}
         <div ref={host} style={{ width }}>
-          {render(shown ? shown.plan : MEASURING)}
+          <DetailsMeasuredContext.Provider value={measured}>{render(shown ? shown.plan : MEASURING)}</DetailsMeasuredContext.Provider>
         </div>
       </section>
     </div>

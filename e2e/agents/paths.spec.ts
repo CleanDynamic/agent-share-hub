@@ -73,7 +73,9 @@ test("What are you recording? picks the questions, and each path saves where it 
   expect(await top("review-row", "Changed")).toBeLessThan(await top("aside-row", "Changed in"));
   await page.getByTestId("progression-save").click();
   const agent = page.getByTestId("step-card").filter({ hasText: "Estate letter drafter" }).first();
-  await expect(agent.getByTestId("container-eyebrow")).toHaveText("Agent · v2 · Haiku 5.5");
+  // AG-07: its model is on the line under its title.
+  await expect(agent.getByTestId("container-eyebrow")).toHaveText("Agent · v2");
+  await expect(agent).toContainText("Haiku 5.5");
 
   // A run that started on its own, by a new agent: no model was asked, so none is said.
   await openAdd(page);
@@ -106,6 +108,8 @@ test("What are you recording? picks the questions, and each path saves where it 
   await next(page);
   await page.getByTestId("progression-save").click();
   const panel = page.getByTestId("details-panel");
+  // AG-07: its note stands behind the panel's last link.
+  await panel.getByTestId("details-more").getByRole("button").first().click();
   await expect(panel).toContainText("Started this time: On a schedule");
   await expect(panel).toContainText("Agent 16 · v2");
   await expect(panel).toContainText("a calculation is saved in the calculator");

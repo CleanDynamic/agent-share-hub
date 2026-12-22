@@ -60,6 +60,16 @@ export const ROW: CSSProperties = { display: "flex", alignItems: "center", justi
 export const ROW_LABEL: CSSProperties = { ...type(textStep.body, 400, t.text2, 19), flexShrink: 0 };
 export const ROW_VALUE: CSSProperties = { ...type(textStep.body, 400, t.text, 19), textAlign: "right", overflowWrap: "anywhere", minWidth: 0 };
 
+/** AG-07: a row whose value has its source under it: both start at the top, space[2] above and below. */
+export const SOURCED_ROW: CSSProperties = { ...ROW, alignItems: "flex-start", padding: `${space[2]}px 0` };
+export const SOURCED_VALUE: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "flex-end", minWidth: 0 };
+export const SOURCE_LINE: CSSProperties = { ...type(textStep.meta, 400, t.label, 17), textAlign: "right", overflowWrap: "anywhere" };
+/** A plain line of Access, and what sits under a block's rows (space[3] above). */
+export const PLAIN_LINES: CSSProperties = { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space[1], minWidth: 0 };
+export const PLAIN_LINE: CSSProperties = { ...type(textStep.body, 400, t.text, 22), margin: 0, overflowWrap: "anywhere" };
+export const BLOCK_PART: CSSProperties = { marginTop: space[3], minWidth: 0 };
+export const SMALL_HEAD: CSSProperties = { ...type(textStep.meta, 500, t.label, 17), margin: 0 };
+
 /** A list or links row: 27 tall, 13px, gap 10. */
 export const LIST_ROW: CSSProperties = { display: "flex", alignItems: "center", gap: 10, minHeight: 27, minWidth: 0, fontFamily: FIGTREE, fontSize: textStep.body };
 /** The tile's number: the data face 10.5/14 on the control, radius 3, padding 2 6, at least 30 wide, centred. */

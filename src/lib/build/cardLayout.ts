@@ -96,7 +96,10 @@ function openKind(step: Step): string | null {
 }
 
 /** The eyebrow, before the cap: the type line, except that code inside a step does not say where it came from (its place says it). */
-function eyebrowLine(step: Step): string {
+function eyebrowLine(step: Step, routed: boolean): string {
+  // AG-07: the line under the title says what an agent ran in and on, and how a team worked together.
+  if (routed && step.kind === "agent") return typeLineOf({ ...step, model: null });
+  if (routed && step.kind === "team") return typeLineOf({ ...step, pattern: undefined });
   if (step.kind === "code") {
     const role = step.codeView?.role ?? (step.inside ? "sent" : "prompt");
     // TR-02 (the card table): "Code · TypeScript · 84 lines". Code that is not shared has no length to give.
@@ -136,14 +139,14 @@ function insideBodyOf(step: Step, all: boolean): string[] {
 }
 
 /** The five parts of a tile, for any step. `numberOf` and `said` are `footerFactsOf`'s. */
-export function cardLayoutOf(step: Step, options: { numberOf?: (id: string) => number | string | undefined; said?: SaidAbove; words?: boolean; all?: boolean } = {}): CardLayout {
+export function cardLayoutOf(step: Step, options: { numberOf?: (id: string) => number | string | undefined; said?: SaidAbove; words?: boolean; all?: boolean; /** The tile draws the line under its title (`RouteLine`): not on the map. */ routed?: boolean } = {}): CardLayout {
   const kind = openKind(step);
   const prompt = step.kind === "prompt" && !step.summary ? promptCardOf(step, { all: options.all }) : null;
   return {
-    eyebrow: eyebrowOf(eyebrowLine(step)),
+    eyebrow: eyebrowOf(eyebrowLine(step, options.routed === true)),
     title: prompt ? prompt.title : stepTitle(step),
     body: prompt ? prompt.body : step.inside ? insideBodyOf(step, options.all === true) : [],
-    footer: step.command ? commandFooterOf(step.command) : footerFactsOf(step, options.numberOf, { words: options.words, said: options.said }),
+    footer: step.command ? commandFooterOf(step.command) : footerFactsOf(step, options.numberOf, { words: options.words, said: options.said, routed: options.routed }),
     open: kind ? CARD_LAYOUT_COPY.open(kind) : null,
   };
 }

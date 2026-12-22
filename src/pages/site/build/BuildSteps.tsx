@@ -1102,6 +1102,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         onCloseAutoFocus={onCloseAutoFocus}
       />
       <PartWindow
+        tree={view.tree}
         steps={raw}
         groups={view.groups ?? []}
         names={names}

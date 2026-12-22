@@ -1,11 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`setupPromptOf: the fixtures > the agent team 1`] = `
-"Use Hermes Agent.
-
-Model: Opus 5.5.
-
-Add the skill release-notes.
+"Add the skill release-notes.
 Install the skill email-triage from ClawHub.
 
 Create a shared notes folder of markdown files in Obsidian, synced with git, that the agents read. Add these notes:
@@ -30,9 +26,6 @@ Let the agents reach each other through a relay on Tailscale that queues message
 
 Keep working towards this goal: Keep the launch post on track.
 
-Have an AI reviewer check each action, and ask a person when it is unsure (reviewer model: Haiku 5.5).
-Work in a container.
-
 Create three agents that talk in one group chat.
 
 Give every agent these team instructions:
@@ -41,9 +34,9 @@ Give every agent these team instructions:
 Write in plain English for {audience}. Keep every source in the shared notes, and say when you are unsure.
 \`\`\`
 
-Researcher: Find three sources for each claim. Hands off to Writer when three sources are found. Model: Opus 5.5. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
-Writer: Write the post from the sources, then ask @Reviewer to check it. Hands off to Reviewer when the draft is complete. Model: Sonnet 5.5. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
-Reviewer: Check the draft against the sources. Hands off to Writer when changes are needed. Model: Qwen2.5. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
+Researcher: Find three sources for each claim. Hands off to Writer when three sources are found. Use Hermes Agent. Model: Opus 5.5. Have an AI reviewer check each action, and ask a person when it is unsure (reviewer model: Haiku 5.5). Work in a container. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
+Writer: Write the post from the sources, then ask @Reviewer to check it. Hands off to Reviewer when the draft is complete. Use Hermes Agent. Model: Sonnet 5.5. Have an AI reviewer check each action, and ask a person when it is unsure (reviewer model: Haiku 5.5). Work in a container. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
+Reviewer: Check the draft against the sources. Hands off to Writer when changes are needed. Use Hermes Agent. Model: Qwen2.5. Have an AI reviewer check each action, and ask a person when it is unsure (reviewer model: Haiku 5.5). Work in a container. Connect Slack (read and write), GitHub (read and write) and Gmail (read only).
 
 Give each agent its own git worktree, and have Reviewer merge one change at a time.
 
@@ -128,7 +121,7 @@ Run it when a request arrives in Slack.
 Ask before risky actions.
 Work in a container.
 
-Create four agents led by the first, who hands work to the others.
+Create four agents led by Chief of staff, who hands work to the others.
 
 Give every agent these team instructions:
 
@@ -184,13 +177,11 @@ Replace {agency_name} before running."
 exports[`setupPromptOf: the fixtures > the self-hosted team 1`] = `
 "Build it in code with LangGraph on an always-on machine (Workstation).
 
-Model: Qwen2.5 32B, Q4_K_M, GGUF, served by Ollama (OpenAI-compatible API).
-
 Watch it with Grafana (tokens per second, latency and GPU use).
 Charge the agent's users through Stripe, usage-based per 1M tokens.
 
 Create two agents that hand work to each other.
 
-Triage. Model: Qwen2.5.
-Resolver. Model: Qwen2.5."
+Triage. Model: Qwen2.5 32B, Q4_K_M, GGUF, served by Ollama (OpenAI-compatible API).
+Resolver. Model: Qwen2.5 32B, Q4_K_M, GGUF, served by Ollama (OpenAI-compatible API)."
 `;

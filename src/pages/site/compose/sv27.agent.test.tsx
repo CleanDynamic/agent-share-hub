@@ -172,13 +172,13 @@ describe("Roles in a team", () => {
 
 describe("Team patterns", () => {
   it("save handoff and group", () => {
-    expect(AGENT_PATTERNS).toEqual(["sequential", "lead", "parallel", "review", "handoff", "group"]);
+    expect(AGENT_PATTERNS).toEqual(["sequential", "lead", "parallel", "delegate", "review", "handoff", "group"]);
     expect(cleanExtras("team", { pattern: "handoff" })).toEqual({ pattern: "handoff" });
     expect(cleanExtras("team", { pattern: "group" })).toEqual({ pattern: "group" });
     expect(patternOf("swarm")).toBeNull();
     expect(AGENT_PATTERN_LABEL.handoff).toBe("Agents hand off to each other");
     expect(AGENT_PATTERN_LINE.handoff).toBe("LangGraph calls this a swarm.");
-    expect(AGENT_PATTERN_LABEL.group).toBe("Agents talk in one group chat");
+    expect(AGENT_PATTERN_LABEL.group).toBe("Discuss in one conversation");
   });
 });
 

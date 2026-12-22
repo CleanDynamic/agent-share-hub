@@ -333,16 +333,20 @@ export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: 
 
 /* ── an agent and a team (P7) ── */
 
-export const AGENT_PATTERNS = ["sequential", "lead", "parallel", "review", "handoff", "group"] as const;
+/** AG-08: how a team worked together, as the layout its sentences started from. `handoff` is an earlier answer: read, never offered. */
+export const AGENT_PATTERNS = ["sequential", "lead", "parallel", "delegate", "review", "handoff", "group"] as const;
 export type AgentPattern = (typeof AGENT_PATTERNS)[number];
+/** AG-07: what a team's pattern is asked as and read as. */
+export const TOGETHER_LABEL = "How they worked together";
 export const AGENT_PATTERN_LABEL: Record<AgentPattern, string> = {
-  sequential: "Sequential",
-  lead: "Lead with delegates",
-  parallel: "Parallel then merged",
-  review: "Writer and reviewer",
+  sequential: "One after another",
+  lead: "A coordinator assigns the work",
+  parallel: "Work in parallel, then combine",
+  delegate: "Delegate a task and return",
+  review: "Review and improve",
   /* SV-27 P5. */
   handoff: "Agents hand off to each other",
-  group: "Agents talk in one group chat",
+  group: "Discuss in one conversation",
 };
 
 /** SV-27 P5: a pattern's line under its label, where it has one. */

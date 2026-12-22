@@ -61,6 +61,8 @@ export interface AccessLine {
   how?: string;
   /** Nobody gave this one: the line is muted. */
   missing?: true;
+  /** It was answered with a state ("Not shared"), which a reader sees too. */
+  stated?: true;
 }
 
 /** What an agent's session says, which it follows where it says nothing of its own. */
@@ -107,7 +109,7 @@ export function accessLinesOf({ payload: raw, session = null, nodes }: AccessFro
   const missing = (thing: AccessLine["thing"]): AccessLine => ({ thing, text: ACCESS_COPY.notRecorded(things[thing]), missing: true });
   const orMissing = (thing: AccessLine["thing"], lines: AccessLine[]): AccessLine[] => (lines.length > 0 ? lines : [missing(thing)]);
   const stated = (thing: AccessLine["thing"], state: ChosenState | undefined, lines: () => AccessLine[]): AccessLine[] =>
-    state && hidesValue(state) ? [{ thing, text: ACCESS_COPY.stated(things[thing], state), missing: true }] : lines();
+    state && hidesValue(state) ? [{ thing, text: ACCESS_COPY.stated(things[thing], state), missing: true, stated: true }] : lines();
   const fromSession = session ? { how: ACCESS_COPY.fromSession(session.number) } : null;
 
   const reach = (session?.access ?? []).map((entry): AccessLine => ({ thing: "reach", text: REACH[entry.system][entry.scope], ...fromSession }));

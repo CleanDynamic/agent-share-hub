@@ -69,6 +69,10 @@ function didOf(raw: unknown): HelperDid | undefined {
   return Object.keys(out).length > 1 ? out : undefined;
 }
 
+/** AG-07: what an agent's helpers are called on screen, and one of them. */
+export const HELPERS_LABEL = "Supporting model calls";
+export const HELPER_LABEL = "supporting model call";
+
 /** An agent's helpers, read defensively: at most twelve; an entry with no known job or no provider is skipped. */
 export function helpersOf(raw: unknown): Helper[] {
   if (!Array.isArray(raw)) return [];
@@ -104,7 +108,7 @@ export function helpersOf(raw: unknown): Helper[] {
 
 /** Why these helpers cannot be saved, or null. Fixed words only. */
 export function helpersRefusal(helpers: readonly Helper[]): string | null {
-  if (helpers.length > HELPERS_MAX) return `Helpers: ${HELPERS_MAX} max`;
+  if (helpers.length > HELPERS_MAX) return `${HELPERS_LABEL}: ${HELPERS_MAX} max`;
   for (const helper of helpers) {
     if (!HELPER_JOBS.includes(helper.job)) return "A helper needs its job";
     if (!helper.provider.trim()) return `The ${HELPER_JOB_LABEL[helper.job].toLowerCase()} helper needs its provider`;
@@ -164,12 +168,12 @@ export function helperDidLine(helper: Helper): string | null {
   return null;
 }
 
-/** "Helpers cut about 310k tokens a run", only when a helper gave its before and after in tokens. Never characters, never a guess. */
+/** "Supporting model calls cut about 310k tokens each time", only when a helper gave its before and after in tokens. Never characters, never a guess. */
 export function helperSavingsLine(helpers: readonly Helper[]): string | null {
   const saved = helpers.reduce((sum, helper) => (helper.did?.unit === "tokens" && helper.did.before !== undefined && helper.did.after !== undefined && helper.did.before >= helper.did.after ? sum + (helper.did.before - helper.did.after) : sum), 0);
   if (saved <= 0) return null;
   const rounded = saved >= 1_000_000 ? `${Math.round(saved / 100_000) / 10}M` : saved >= 1000 ? `${Math.round(saved / 1000)}k` : String(saved);
-  return `Helpers cut about ${rounded} tokens each time`;
+  return `${HELPERS_LABEL} cut about ${rounded} tokens each time`;
 }
 
 /** The label for a helper's provider: ScaleDown, TypeSafe, or as typed. */

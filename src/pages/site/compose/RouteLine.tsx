@@ -9,6 +9,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { groupKey, stepTitle, type Step } from "@/lib/build/graph";
 import { connectionMarkOf, routeLabel, type RouteBuild, type RouteStop } from "@/lib/build/route";
+import { teamLineOf } from "@/lib/build/tileLines";
 import { TOOLS_USED_COPY, toolsUsedLine, type ToolsUsedFacts } from "@/lib/build/toolsUsed";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
 import { ROUTE_VIEW_COPY, moreModelsOf, routeLineOf } from "@/lib/build/routeView";
@@ -72,6 +73,8 @@ export function RouteLine({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const phone = useIsPhone();
+  const team = build ? teamLineOf(step) : null;
+  if (team) return <span data-testid="team-line" style={{ ...LINE_TEXT, marginTop: ROUTE.line.above, minWidth: 0, overflowWrap: "anywhere" }}>{team}</span>;
   if (!facts) return null;
   const used = facts.used;
   const usedWords = used && used.categories.length + used.delegated > 0 ? toolsUsedLine(used) : null;

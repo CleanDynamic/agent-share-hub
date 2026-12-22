@@ -66,6 +66,8 @@ test("the harness's own modes are asked, and the panel says them in plain words"
   await expect(access).toContainText("Can change the code · From Session");
   await expect(access).toContainText("Doesn't ask. A separate model checks actions before they run (auto) · Claude Code applies this");
   await expect(access).toContainText("Network access not recorded");
+  // AG-07: the panel's last link arrives in its own chunk, and the panel is measured again with it.
+  await page.getByTestId("details-panel").getByTestId("details-more").waitFor();
   // The panel is measured with its Access section, so it scrolls within the window when it is taller.
   await access.getByRole("button", { name: "Add the reviewer as a Check" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath("access.png") });

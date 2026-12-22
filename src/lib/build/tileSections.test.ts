@@ -115,7 +115,7 @@ describe("read", () => {
     const tool = readSections(tileView("tool", "full"), buildFacts).sections;
     expect(tool.find((section) => section.key === "permissions")?.value).toMatchObject({ rows: [{ label: "Permissions", value: "Read and write" }] });
     const team = readSections(tileView("team", "full"), buildFacts).sections;
-    expect(team.find((section) => section.key === "pattern")?.value).toMatchObject({ rows: [{ value: "Lead with delegates" }] });
+    expect(team.find((section) => section.key === "pattern")?.value).toMatchObject({ rows: [{ value: "A coordinator assigns the work" }] });
   });
 });
 
