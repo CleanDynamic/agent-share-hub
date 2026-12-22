@@ -64,40 +64,40 @@ test("a tool, added by keyboard only", async ({ page }) => {
 
 test("an agent, added by keyboard only", async ({ page }) => {
   await page.goto(`${PAGE}&window=agent`);
+  // AG-02: what is being recorded picks the questions.
+  await expect(title(page)).toHaveText("What are you recording?");
+  await tabTo(page, page.getByRole("radio", { name: /^An agent I used/ }));
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("radio", { name: /^An agent I made/ })).toBeChecked();
+  await next(page);
+
   await expect(title(page)).toHaveText("What is it called, and what is it for?");
   await tabTo(page, page.getByRole("textbox", { name: "Name" }));
   await page.keyboard.type("Ticket router");
   await tabTo(page, page.getByRole("textbox", { name: "What it is for" }));
   await page.keyboard.type("Routes support tickets");
   await next(page);
+  await expect(title(page)).toHaveText("What are its instructions?");
+  await next(page);
+  await expect(title(page)).toHaveText("Where did it work, and on which model?");
+  await next(page);
+  await expect(title(page)).toHaveText("Which tools could it use?");
+  await next(page);
+  await expect(title(page)).toHaveText("What could it do without asking?");
+  await next(page);
 
-  await expect(title(page)).toHaveText("When does it start?");
+  await expect(title(page)).toHaveText("Review");
+  await expect(reviewRow(page, "What is it called, and what is it for?")).toContainText("Ticket router · Routes support tickets");
+
+  // When it starts was not asked: it is under More detail, and Next comes back to the review.
+  await tabTo(page, page.getByRole("button", { name: "Edit: When does it start?" }));
+  await page.keyboard.press("Enter");
   await tabTo(page, page.getByRole("checkbox", { name: "When something happened" }));
   await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("textbox", { name: "Triggering event" }));
   await page.keyboard.type("A new ticket");
   await next(page);
-
-  await expect(title(page)).toHaveText("When does it finish?");
-  await tabTo(page, page.getByRole("radio", { name: "Once" }));
-  await page.keyboard.press("Space");
-  await expect(page.getByRole("radio", { name: "Once" })).toBeChecked();
-  await next(page);
-
-  // An event start asks how many at once.
-  await expect(title(page)).toHaveText("How many at once?");
-  await next(page);
-  await expect(title(page)).toHaveText("What can it use?");
-  await next(page);
-  await expect(title(page)).toHaveText("What could it do without asking?");
-  await next(page);
-  await expect(title(page)).toHaveText("What did it produce?");
-  await next(page);
-
   await expect(title(page)).toHaveText("Review");
-  await expect(reviewRow(page, "What is it called, and what is it for?")).toContainText("Ticket router · Routes support tickets");
-  await expect(reviewRow(page, "When does it start?")).toContainText("When something happened · A new ticket");
-  await expect(reviewRow(page, "When does it finish?")).toContainText("Once");
-  await expect(page.getByRole("dialog")).not.toContainText(/\bruns?\b/i);
+  await expect(page.getByTestId("aside-row").filter({ hasText: "When does it start?" })).toContainText("When something happened · A new ticket");
   await tabTo(page, page.getByRole("button", { name: "Save" }));
 });

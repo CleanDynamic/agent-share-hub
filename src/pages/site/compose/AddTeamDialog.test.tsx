@@ -3,6 +3,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { RECORDING_COPY } from "./AgentPathFields";
+import { AGENT_PATHS } from "./progressionModel";
 import { AGENT_DIALOG_COPY } from "./AddAgentDialog";
 import { AddAgentOrTeamDialog, AddTeamDialog, TEAM_DIALOG_COPY, type AddTeamDialogProps } from "./AddTeamDialog";
 import { next, openQuestion, questionTitle } from "./progressionKit";
@@ -25,8 +27,8 @@ function toReview() {
 function addAgent(name: string) {
   fireEvent.click(screen.getByRole("button", { name: TEAM_DIALOG_COPY.addAgent }));
   expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.name);
-  // Added from a team: no Type to choose.
-  expect(screen.queryByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) })).toBeNull();
+  // Added from a team: never asked what is being recorded.
+  expect(screen.queryByTestId("agent-recording")).toBeNull();
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
   toReview();
   fireEvent.click(screen.getByTestId("progression-save"));
@@ -97,14 +99,22 @@ describe("Add › Agent › Multi-agent team: the Team progression (SW-08 P1)", 
     expect(input.onFinish).toEqual({ how: "lead_merges", detail: "One pull request" });
   });
 
-  it("Single agent turns back to the Agent progression, and Multi-agent team opens this one", () => {
-    const props = { open: true, onOpenChange: vi.fn(), nextNumber: 3, teamsAvailable: true, onAdd: vi.fn(), onAddTeam: vi.fn() };
-    render(<AddAgentOrTeamDialog {...props} />);
-    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.name);
-    fireEvent.click(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) }));
+  it("AG-02: A team opens this one, on any build; Back goes to what is being recorded, and is gone once something is answered", () => {
+    render(<AddAgentOrTeamDialog open onOpenChange={vi.fn()} nextNumber={3} onAdd={vi.fn()} onAddTeam={vi.fn()} />);
+    expect(questionTitle()).toBe(RECORDING_COPY.title);
+    fireEvent.click(screen.getByRole("radio", { name: /^A team/ }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
     expect(questionTitle()).toBe(Q.agents);
-    fireEvent.click(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.one) }));
-    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.name);
+    fireEvent.click(screen.getByTestId("progression-back"));
+    expect(questionTitle()).toBe(RECORDING_COPY.title);
+    fireEvent.click(screen.getByRole("radio", { name: /^A team/ }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Newsletter" } });
+    expect(screen.queryByTestId("progression-back")).toBeNull();
+  });
+
+  it("AG-02: the count beside A team is this progression's own questions", () => {
+    expect(AGENT_PATHS.team).toEqual(Object.keys(Q));
   });
 });
 

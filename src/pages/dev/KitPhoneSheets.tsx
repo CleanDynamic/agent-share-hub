@@ -72,7 +72,7 @@ export function KitPhoneSheets() {
       {button("group", "Open Reference group")}
       <BigButton full onClick={() => setPromptId(prompts[0]?.id ?? null)}>Open the step sheet</BigButton>
       <AddManualStepDialog open={open === "manual"} onOpenChange={(next) => !next && shut()} after="Prompt 3" available onAdd={shut} />
-      <AddAgentDialog open={open === "agent"} onOpenChange={(next) => !next && shut()} onAdd={shut} nextNumber={4} teamsAvailable={false} />
+      <AddAgentDialog open={open === "agent"} onOpenChange={(next) => !next && shut()} onAdd={shut} nextNumber={4} />
       <AddSystemPromptDialog open={open === "system"} onOpenChange={(next) => !next && shut()} onAdd={shut} prompts={prompts.map((step) => ({ id: step.id, label: `Prompt ${step.number}` }))} session={null} />
       <RecentlyRemovedDialog open={open === "removed"} entries={REMOVED} onRestore={shut} onClose={shut} />
       <PublishConfirm open={open === "publish"} title="Kit rebuild" rows={[{ key: "post", name: "Post", value: "3 posts" }, { key: "build", name: "Build", value: "3 sessions · 12 steps" }]} onCancel={shut} onPublish={shut} />

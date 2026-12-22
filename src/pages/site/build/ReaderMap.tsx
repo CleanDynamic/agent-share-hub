@@ -46,7 +46,7 @@ export interface ReaderMapProps {
 export default function ReaderMap({ view, start, onRead, onPick, phone = false, selected }: ReaderMapProps) {
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   // SW-05a Part 2: what each session built, after its last step, unnumbered.
-  const built = useMemo<BuiltPiece[]>(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step as Step, madeBy: piece.madeBy, session: piece.session })), [view.built]);
+  const built = useMemo<BuiltPiece[]>(() => (view.built ?? []).map((piece) => ({ step: piece.entry.step as Step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) })), [view.built]);
   const model = useMemo(() => sessionMapFor({ groups: view.map.groups, steps, files: view.map.files, making: view.making ?? {} }), [view.map, steps, view.making]);
   const stacked = !useMinWidth(BETWEEN.stack);
   // A reader's Result is drawn by the List's own card, which takes the List's shape.

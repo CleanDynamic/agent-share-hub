@@ -6,8 +6,9 @@
 import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
 
 import { ModelMark } from "@/components/brand/ModelMark";
-import { stepTitle, type Step } from "@/lib/build/graph";
+import { groupKey, stepTitle, type Step } from "@/lib/build/graph";
 import { connectionMarkOf, routeLabel, type RouteBuild, type RouteStop } from "@/lib/build/route";
+import { INTERNALS_COPY } from "@/lib/build/stepModels";
 import { ROUTE_VIEW_COPY, moreModelsOf, routeLineOf } from "@/lib/build/routeView";
 import { markFor } from "@/lib/models/marks";
 import { modelLabel } from "@/lib/models/registry";
@@ -20,7 +21,14 @@ import { ConnectionMark, ROUTE } from "./tileRecipes";
 
 export const RouteBuildContext = createContext<RouteBuild | null>(null);
 
-export const SUBAGENT_CARD_COPY = { eyebrow: "Subagent" } as const;
+export const SUBAGENT_CARD_COPY = {
+  eyebrow: "Subagent",
+  /** AG-01: a nested step whose work another session of the build is: "Teammate · Session 9". */
+  teammate: (session: number | null) => (session ? `Teammate · Session ${session}` : "Teammate"),
+  /** AG-01, on that session's head. */
+  teammateOf: (step: string) => `Teammate of Step ${step}`,
+  asked: (line: string) => `Asked ${/[.!?…]$/.test(line) ? line : `${line}.`}`,
+} as const;
 
 const LINE_TEXT: CSSProperties = { ...text(textStep.meta, 400, t.text2), lineHeight: `${ROUTE.line.height}px` };
 
@@ -86,24 +94,43 @@ export function SessionTools({ tools }: { tools?: readonly RouteStop[] }) {
 
 /** A subagent's kind line: its model's logo, then "Subagent · Haiku 5.5". */
 export function SubagentEyebrow({ step }: { step: Step }) {
+  const build = useContext(RouteBuildContext);
   const model = step.model ? modelLabel(step.model) || step.model : null;
+  const teammate = step.subagent?.teammate;
+  const kind = teammate ? SUBAGENT_CARD_COPY.teammate(build?.groups.find((group) => groupKey(group) === teammate)?.number ?? null) : SUBAGENT_CARD_COPY.eyebrow;
   return (
     <span data-testid="subagent-eyebrow" style={{ ...text(textStep.meta, 400, t.text2), display: "inline-flex", alignItems: "center", gap: ROUTE.line.gap, flexGrow: 1, minWidth: 0 }}>
       {model ? <ModelMark model={model} size={ROUTE.line.small} /> : null}
-      <span style={TITLE_LINE}>{[SUBAGENT_CARD_COPY.eyebrow, model].filter(Boolean).join(" · ")}</span>
+      <span style={TITLE_LINE}>{[kind, model].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+/** AG-01: on a session's head, the nested steps that name the session as their teammate. Worked out from the steps; nothing when none does. */
+export function TeammateOf({ session }: { session: string }) {
+  const build = useContext(RouteBuildContext);
+  const numbers = useMemo(() => {
+    const visit = (list: readonly Step[]): string[] => list.flatMap((step) => [...(step.subagent?.teammate === session && step.number ? [step.number] : []), ...visit(step.children), ...visit(step.sentWith ?? [])]);
+    return visit(build?.steps ?? []);
+  }, [build, session]);
+  if (numbers.length === 0) return null;
+  return (
+    <span data-testid="teammate-of" style={{ ...text(textStep.meta, 400, t.text2), whiteSpace: "nowrap", flexShrink: 0 }}>
+      {numbers.map(SUBAGENT_CARD_COPY.teammateOf).join(" · ")}
     </span>
   );
 }
 
 /** A subagent's title (when it has one: its kind line already says "Subagent"), then its own conversation and what it returned. */
 export function SubagentBody({ step, style, full }: { step: Step; style: CSSProperties; full: boolean }) {
-  const { messages, returned } = step.subagent ?? {};
-  const line = [messages ? ROUTE_VIEW_COPY.conversation(messages) : null, returned ? ROUTE_VIEW_COPY.returned(returned) : null].filter(Boolean).join(" ");
-  if (!step.title && !line) return null;
+  const { messages, returned, sent, notShared } = step.subagent ?? {};
+  const line = [sent ? SUBAGENT_CARD_COPY.asked(sent) : null, messages ? ROUTE_VIEW_COPY.conversation(messages) : null, returned ? ROUTE_VIEW_COPY.returned(returned) : null].filter(Boolean).join(" ");
+  if (!step.title && !line && !notShared) return null;
   return (
     <div data-testid="subagent-body" style={{ ...style, display: "flex", flexDirection: "column", gap: ROUTE.line.gap }}>
       {step.title ? <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{stepTitle(step)}</span> : null}
       {line ? <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...(full ? null : PREVIEW) }}>{line}</p> : null}
+      {notShared ? <span data-testid="internals-not-shared" style={text(textStep.meta, 400, t.label)}>{INTERNALS_COPY.notShared}</span> : null}
     </div>
   );
 }

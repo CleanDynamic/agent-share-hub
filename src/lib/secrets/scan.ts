@@ -59,3 +59,15 @@ export function scanForSecrets(text: string): SecretFinding[] {
 /** Files read as text for the scan: by type, or by a name that says it is text. Pictures and video are not read. */
 export const isReadableAsText = (file: Pick<File, "name" | "type" | "size">): boolean =>
   file.size <= 2 * 1024 * 1024 && (file.type.startsWith("text/") || file.type === "application/json" || /\.(txt|md|json|log|csv|env|ya?ml|toml|ini|js|ts|tsx|jsx|py|sh|sql|html|css)$/i.test(file.name));
+
+/** The text with every secret in it replaced by "[removed]". Text with none comes back as it is. */
+export function redactSecrets(text: string): string {
+  let out = "";
+  let from = 0;
+  for (const { start, end } of [...findSecretSpans(text)].sort((a, b) => a.start - b.start)) {
+    if (start < from) continue;
+    out += `${text.slice(from, start)}[removed]`;
+    from = end;
+  }
+  return from === 0 ? text : out + text.slice(from);
+}

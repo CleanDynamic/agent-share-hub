@@ -200,6 +200,7 @@ export function applyNodeWrites(tree: NodeTree[], writes: ReadonlyMap<string, Bu
     a.parent_id === b.parent_id &&
     a.type === b.type &&
     a.title === b.title &&
+    (a.note ?? null) === (b.note ?? null) &&
     a.is_gap === b.is_gap &&
     JSON.stringify(a.payload) === JSON.stringify(b.payload) &&
     JSON.stringify(a.source_ref) === JSON.stringify(b.source_ref);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, behaviourPatch, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
+import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, behaviourPatch, purposeOf, runsFromBehaviour, type AgentBehaviour, runBeside, thisTimeLine } from "./agentBehaviour";
 import { buildSteps, runsLabel, stepRunsLabel, type Runs, type RunsHow } from "./graph";
 import { cleanExtras } from "./tileExtras";
 import type { NodeTree } from "./types";
@@ -39,7 +39,7 @@ describe("agentBehaviour (SW-07 P2): the old runs mapped to starts and finishes"
   it("says the new keys in one line; the normal case says nothing", () => {
     expect(behaviourLabel({ starts: asked, finishes: once, atOnce: null })).toBe("");
     expect(behaviourLabel({ starts: [{ on: "schedule", detail: "Mondays" }, { on: "event", detail: "A new order" }], finishes: { how: "condition", detail: "the menu is full", at_most: 3 }, atOnce: 2 })).toBe(
-      "On a schedule · Mondays or when something happened · A new order · Again until the menu is full · at most 3 rounds · Several at the same time · 2",
+      "On a schedule · Mondays or when something happened · A new order · Again until the menu is full · at most 3 times · Several at the same time · 2",
     );
     expect(behaviourLabel({ starts: [{ on: "background" }], finishes: { how: "ongoing" }, atOnce: null })).toBe("All the time, in the background");
   });
@@ -67,5 +67,23 @@ describe("agentBehaviour (SW-07 P2): the old runs mapped to starts and finishes"
     expect(cleanExtras("team", { at_once: 50 })).toEqual({ at_once: null });
     expect(behaviourPatch({ starts: [], finishes: null, atOnce: null })).toEqual({ starts: null, finishes: null, at_once: null });
     expect(purposeOf({ purpose: "  " })).toBeNull();
+  });
+});
+
+describe("a run beside the agent it is of (AG-02)", () => {
+  const none = { starts: [], finishes: null, atOnce: null };
+  const agent = { starts: [{ on: "schedule" as const, detail: "Mondays" }], finishes: { how: "once" as const }, atOnce: null };
+
+  it("fills in what the agent did not say, and leaves what is the same or not given", () => {
+    expect(runBeside(none, agent)).toEqual({ behaviour: agent, filled: ["starts", "finishes"], differs: [] });
+    expect(runBeside(agent, agent)).toEqual({ behaviour: agent, filled: [], differs: [] });
+    expect(runBeside(agent, none)).toEqual({ behaviour: agent, filled: [], differs: [] });
+  });
+
+  it("an answer that differs leaves the agent's, and is said in words", () => {
+    const run = { starts: [{ on: "event" as const, detail: "A new order" }], finishes: { how: "condition" as const, detail: "the tests pass", at_most: 3 }, atOnce: null };
+    expect(runBeside(agent, run)).toEqual({ behaviour: agent, filled: [], differs: ["starts", "finishes"] });
+    expect(thisTimeLine(run, ["starts", "finishes"])).toBe("Started this time: When something happened · A new order\nFinished this time: Again until the tests pass · at most 3 times");
+    expect(thisTimeLine(run, [])).toBe("");
   });
 });

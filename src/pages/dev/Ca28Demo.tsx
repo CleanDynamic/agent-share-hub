@@ -99,7 +99,7 @@ export default function Ca28Demo(_props: DesignPageProps) {
   const edit = which === "team-agent" ? teamAgentView() : which.startsWith("edit-") ? tileView(which.slice(5) as Parameters<typeof tileView>[0], "full") : null;
   return (
     <div style={{ minHeight: "100dvh" }}>
-      {which === "agent" ? <AddAgentDialog {...common} nextNumber={5} teamsAvailable onAdd={noop} start={params.get("question")} /> : null}
+      {which === "agent" ? <AddAgentDialog {...common} nextNumber={5} onAdd={noop} onTeam={noop} start={params.get("question")} /> : null}
       {which === "check" ? <AddCheckDialog {...common} onAdd={noop} start={params.get("question")} testsChoices={TESTS_CHOICES} testsFirst={TESTS_CHOICES[1].value} /> : null}
       {which === "team" ? <AddTeamDialog {...common} nextNumber={3} onAdd={noop} start={params.get("question")} /> : null}
       {which === "code" ? <AddCodeDialog {...common} onAdd={noop} /> : null}

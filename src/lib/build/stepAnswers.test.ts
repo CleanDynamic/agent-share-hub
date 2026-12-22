@@ -32,10 +32,10 @@ describe("SW-08: the new keys, read defensively", () => {
   });
 
   it("names what a check tested through the piece's label or the session's number", () => {
-    const piece = (id: string) => (id === "p2" ? "Step 2" : id === "b1" ? "Ticket router · Built in Session 2" : null);
+    const piece = (id: string) => (id === "p2" ? "Step 2" : id === "b1" ? "Ticket router · Made in Session 2" : null);
     const session = (key: string) => (key === "s2" ? 2 : null);
     expect(testsLabel({ node: "p2" }, piece, session)).toBe("Step 2");
-    expect(testsLabel({ node: "b1" }, piece, session)).toBe("Ticket router · Built in Session 2");
+    expect(testsLabel({ node: "b1" }, piece, session)).toBe("Ticket router · Made in Session 2");
     expect(testsLabel({ session: "s2" }, piece, session)).toBe("Session 2");
     expect(testsLabel({ node: "gone" }, piece, session)).toBeNull();
   });

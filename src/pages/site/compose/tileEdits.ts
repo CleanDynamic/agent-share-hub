@@ -7,6 +7,8 @@
 
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
+import { WriteBuffer } from "./editBuffer";
+import { bufferedHandlers } from "./editHandlers";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
 import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
@@ -32,7 +34,7 @@ import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } f
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
-import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
+import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
 import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
@@ -43,7 +45,7 @@ import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
-const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
+export const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** A list as the Optional rows hold it: one entry a line. */
@@ -468,6 +470,22 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
       : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
+}
+
+/**
+ * AG-02: a change recorded in Add an agent, as the agent's own window saves it: the same writes, then the setup before them kept as
+ * a version when it matters. None when nothing changed. Run in order, as one step of the history. `filled` are the answers a
+ * recorded run gave an agent that had none: they are read as always there, so filling them in is no change to the agent.
+ */
+export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H, filled: readonly RunAnswer[] = []): (() => void)[] {
+  const buffer = new WriteBuffer();
+  const h = bufferedHandlers(handlers, buffer);
+  saveAgent(view, input, h);
+  if (buffer.size > 0) {
+    const said = behaviourPatch(input.behaviour ?? { starts: [], finishes: null, atOnce: null });
+    h.onAgentVersion?.(view.id, { ...payloadOf(view), ...Object.fromEntries(filled.map((key) => [key, said[key]])) }, changedIn);
+  }
+  return buffer.drain();
 }
 
 /** SW-08 P1: what the Team progression starts with on a team that is there. */

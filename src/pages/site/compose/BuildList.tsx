@@ -418,7 +418,7 @@ export interface BuildListProps {
   onAddSubagent?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
-  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
+  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Made in this session". */
   built?: Readonly<Record<string, readonly BuiltPiece[]>>;
   /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
   setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;

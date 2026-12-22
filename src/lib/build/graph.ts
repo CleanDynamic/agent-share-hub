@@ -101,7 +101,8 @@ import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
 import { modelsAcross, switchesOf } from "./modelChanges";
-import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
+import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
+import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -133,6 +134,8 @@ export type UseKind = "output" | "file" | "tool";
 export interface Use {
   kind: UseKind;
   node_id: string;
+  /** AG-01, an agent's output only: the version of the agent it used. Absent: the version now. */
+  agent_version?: number;
 }
 
 /** CA-04 P6: "goal" ran until a goal was reached; "script" ran from a script or GitHub, its command or workflow as the detail. */
@@ -206,6 +209,12 @@ export interface Step {
   /** SV-30 P9, code only: what it belongs to, and where it runs. */
   partOf?: PartOf;
   runsWhere?: string;
+  /** AG-01, an agent only: the version its setup is at, when it has had more than one (`agentVersions.ts`). Absent: 1. */
+  version?: number;
+  /** AG-01: the earlier version of an agent each input used, by the agent's id: "v1", or "v1, not kept". */
+  usedVersions?: Readonly<Record<string, string>>;
+  /** The same for the agent a prompt sits in or a check tested. */
+  usedVersion?: string;
   /** CA-02 P5, an agent only: the tool it ran in, by name (or as typed); null when it names none. */
   harness?: string | null;
   /** SV-27: the agent is built in the maker's own code (no harness), as the maker said (`payload.built_in_code`). */
@@ -591,7 +600,9 @@ export function usesOf(node: Pick<BuildNode, "payload">): Use[] {
     const key = `${kind}:${nodeId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ kind: kind as UseKind, node_id: nodeId });
+    // AG-01: the version of the agent it used stays with the input through every rewrite of the list.
+    const version = entry.agent_version;
+    out.push({ kind: kind as UseKind, node_id: nodeId, ...(typeof version === "number" && Number.isInteger(version) && version > 0 ? { agent_version: version } : null) });
   }
   return out;
 }
@@ -775,7 +786,7 @@ const isStepNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): bool
 
 /**
  * SW-05 (README Decisions 3, 13, 16): the kinds a session can make as its output. One the builder set up and used is a step; one whose
- * `payload.made_by` is set was made by the session and is "Built in this session", unnumbered, below the session's steps.
+ * `payload.made_by` is set was made by the session and is "Made in this session", unnumbered, below the session's steps.
  */
 export const BUILT_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(["agent", "team", "retrieval", "decision"]);
 
@@ -923,7 +934,7 @@ export function toolRefsOf(payload: Record<string, unknown>): string[] {
 }
 
 /** The agent-only facts of a step (CA-02 P5, CA-03 P6); an old agent with none of them reads as it always did. */
-function agentFacts(payload: Payload): Pick<Step, "harness" | "builtInCode" | "models" | "toolRefs" | "memory" | "memoryTidy" | "changesEachRound" | "limits" | "output" | "sample"> {
+function agentFacts(payload: Payload): Pick<Step, "version" | "harness" | "builtInCode" | "models" | "toolRefs" | "memory" | "memoryTidy" | "changesEachRound" | "limits" | "output" | "sample"> {
   const harness = stringOf(payload.harness)?.trim();
   const models = agentModelsOf(payload);
   const toolRefs = toolRefsOf(payload);
@@ -931,6 +942,7 @@ function agentFacts(payload: Payload): Pick<Step, "harness" | "builtInCode" | "m
   const memoryTidy = stringOf(payload.memory_tidy)?.trim().slice(0, MEMORY_TIDY_MAX);
   const changesEachRound = stringOf(payload.changes_each_round)?.trim().slice(0, CHANGES_EACH_ROUND_MAX);
   return {
+    ...(versionOf(payload) > 1 ? { version: versionOf(payload) } : null),
     harness: harness ? (toolName(harness) ?? harness) : null,
     ...(!harness && payload.built_in_code === true ? { builtInCode: true } : null),
     ...(models.length > 1 ? { models } : null),
@@ -1447,6 +1459,25 @@ export function buildSteps(tree: readonly NodeTree[]): Step[] {
   return withCodeViews(buildStepsBare(tree), tree);
 }
 
+/** AG-01: each step with the earlier version of an agent it used; the same steps when no agent has had more than one. */
+function withUsedVersions(steps: Step[], tree: readonly NodeTree[]): Step[] {
+  const nodes = new Map(treeNodes(tree).map((node) => [node.id, node] as const));
+  const agents = new Map([...nodes].filter(([, node]) => isVersioned(node) && versionOf(node.payload) > 1));
+  if (agents.size === 0) return steps;
+  const read = (step: Step): Step => {
+    const node = nodes.get(step.id);
+    const said = node ? usedLinesOf(node, agents) : null;
+    return {
+      ...step,
+      ...(said && Object.keys(said.inputs).length > 0 ? { usedVersions: said.inputs } : null),
+      ...(said?.own ? { usedVersion: said.own } : null),
+      children: step.children.map(read),
+      ...(step.sentWith ? { sentWith: step.sentWith.map(read) } : null),
+    };
+  };
+  return steps.map(read);
+}
+
 /**
  * The steps as `buildSteps` reads them, before the code views are worked out. The code views read step numbers, which come from the
  * groups, which come from the steps: this is the one the groups read, so the three cannot loop.
@@ -1456,7 +1487,7 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   const owners = attachmentOwners(tree);
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
   const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node)));
-  return withAttachments(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), tree, owners);
+  return withAttachments(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), tree, owners);
 }
 
 /**
@@ -2192,8 +2223,9 @@ export interface AgentSetup {
  */
 function setupPayload(operation: string, model: string, { harness, builtInCode, models, toolRefs, memory, memoryTidy, changesEachRound }: AgentSetup): Payload {
   const main = model.trim();
-  if (!main) throw refuse(operation, "An agent needs a model.");
-  const out: Payload = { model: main };
+  // AG-02: an agent whose model nobody was asked for is kept without one; a team is still made on its lead's model.
+  if (!main && (operation === "addTeam" || (models && models.length > 0))) throw refuse(operation, "An agent needs a model.");
+  const out: Payload = main ? { model: main } : {};
   const named = harness?.trim();
   if (named) {
     if (named.length > HARNESS_MAX) throw refuse(operation, `Harness: ${HARNESS_MAX} characters max`);
@@ -2258,8 +2290,12 @@ export interface SubagentInput extends SubagentFacts {
   model?: string | null;
 }
 
+/** AG-02: whether work an agent did can go inside this step. */
+export const takesSubagent = (tree: readonly NodeTree[], id: string): boolean => nestHomeRefusal(tree, id, AGENT_TYPE) === null;
+
 /** RT-06 Part 2: a subagent, inside the step (or the subagent) that started it. */
-export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, returned, messages }: SubagentInput): Promise<BuildNode> {
+export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, ...facts }: SubagentInput): Promise<BuildNode> {
+  const { returned, messages } = facts;
   const why = nestHomeRefusal(tree, parentId, AGENT_TYPE);
   if (why) throw refuse("addSubagent", why);
   const name = titleOrNull(title);
@@ -2270,7 +2306,7 @@ export async function addSubagent(buildId: string, tree: readonly NodeTree[], pa
   return placeChildNode(buildId, tree, parentId, {
     type: AGENT_TYPE,
     title: name,
-    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentFactsOf({ returned, messages }) } as unknown as Json,
+    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentPatch(subagentFactsOf(subagentPatch(facts))) } as unknown as Json,
   });
 }
 
@@ -2520,7 +2556,8 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
   if (node.type !== AGENT_TYPE) throw refuse("setAgentSetup", "Only an agent names what ran it.");
   const keys = setupPayload("setAgentSetup", model, setup);
   let payload: Payload = { ...payloadOf(node) };
-  payload.model = keys.model;
+  if (keys.model) payload.model = keys.model;
+  else delete payload.model;
   if ("harness" in setup || "builtInCode" in setup) {
     if (keys.harness) payload.harness = keys.harness;
     else delete payload.harness;
@@ -2554,6 +2591,24 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
     else delete payload.changes_each_round;
   }
   return upsertNode(withPayload(node, payload));
+}
+
+/**
+ * AG-01: a save changed an agent's setup: `before` is its payload as the save found it. When a step used that setup or `changedIn`
+ * says where it changed (`keepsVersion`), it goes to `previous` and the version rises; what names the agent and had not said a
+ * version keeps the one it used. Resolves with every row written, the agent first; none when the setup is as it was or not kept.
+ */
+export async function keepAgentVersion(node: BuildNode, tree: readonly NodeTree[], before: unknown, changedIn: string | null): Promise<BuildNode[]> {
+  if (!isVersioned(node)) return [];
+  const payload = payloadOf(node);
+  const next = withNewVersion(before, payload, changedIn);
+  if (next === payload || !keepsVersion(treeNodes(tree), node.id, versionOf(payload), changedIn)) return [];
+  const rows = [await upsertNode(withPayload(node, next as Payload))];
+  for (const other of treeNodes(tree)) {
+    const kept = other.id === node.id ? null : withAgentVersion(other, node.id, versionOf(payload));
+    if (kept) rows.push(await upsertNode(withPayload(other as unknown as BuildNode, kept as Payload)));
+  }
+  return rows;
 }
 
 /**

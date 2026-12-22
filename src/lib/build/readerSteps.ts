@@ -51,7 +51,7 @@ import {
 import { serverOf, type ToolServer } from "./toolServer";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
-import { builtBySession, madeCodePieces, setupEntriesOf } from "./placement";
+import { builtBySession, changedBySession, madeCodePieces, setupEntriesOf, type BuiltPiece } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -829,11 +829,18 @@ export interface ReaderBuilt {
   entry: ReaderStep;
   madeBy: { id: string; number: string } | null;
   session: string | null;
+  /** AG-01, an agent only: the version it was made at. */
+  version?: number;
 }
 
 export function readerBuilt(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
   const context = contextFor(tree, making, media);
-  return [...builtBySession(tree, context.topSteps).values()].flat().map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
+  return [...builtBySession(tree, context.topSteps).values()].flat().map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }));
+}
+
+/** AG-01: the agents each session changed, for the List's "Made in this session". Not pieces of their own: the agent is drawn where it sits. */
+export function readerChanged(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): BuiltPiece[] {
+  return [...changedBySession(tree, contextFor(tree, making, media).topSteps).values()].flat();
 }
 
 /** WD-14: the code each step made, as the reader gets it: it opens a window, and no List or Map draws it. */

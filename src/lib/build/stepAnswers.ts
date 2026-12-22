@@ -120,7 +120,7 @@ export function testsOf(payload: unknown): Tested | null {
 export const testsValue = (tested: Tested): string => ("node" in tested ? tested.node : `${SESSION}${tested.session}`);
 
 /**
- * "Step 2", "Ticket router · Built in Session 2" or "Session 2": what a check tested, named as the site names it. `pieceName`
+ * "Step 2", "Ticket router · Made in Session 2" or "Session 2": what a check tested, named as the site names it. `pieceName`
  * is `pieceLabel` (placement.ts) for a piece, bound to the build; `sessionNumber` gives a session's number. Null when it names
  * nothing the build still holds.
  */

@@ -1,13 +1,18 @@
 /* UI-P69, CA-15 P7, CA-15b P2, SW-07 P2 and P3: Add › "Agent": a model that runs on its own, with instructions and tools.
 
+   AG-02: adding, it first asks "What are you recording?" (`RecordingField`). Each answer is a path (`AGENT_PATHS`): the questions
+   it asks, in order; the rest are rows under More detail on the review. A change goes to the agent that is there, work inside a
+   step becomes a subagent under it, and a team opens the Team progression. An agent that is there, and one added from inside a
+   team, are asked every question below, as before.
+
    Since SW-07 it is the Agent progression (`ProgressionWindow`): one question per screen, then the review.
 
    1. What is it called, and what is it for? Name (required), then a one-line purpose (`purpose`), then the instructions as
-      today. Adding, Single agent or Multi-agent team first.
+      today.
    2. When does it start? Checkboxes, any number: When I asked, On a schedule (the schedule line), When something happened (the
       event line), From a script or GitHub, All the time in the background. Stored as `starts`.
    3. When does it finish? Once, When a condition is met (the condition line), When a goal is reached, It keeps going; At most a
-      number of rounds for the condition and the goal. Stored as `finishes`.
+      number of times for the condition and the goal. Stored as `finishes`.
    4. How many at once? One, or several with a count (2 to 20). Asked only when it starts on a schedule, an event or a script.
       Stored as `at_once`.
    5. What can it use? Where it runs, its models, its tools, memory and the helper models.
@@ -20,7 +25,7 @@
    new keys. "Add as an agent" (CA-02 P4) opens it with the tool as where it runs and the prompt's text as the instructions.
    Nothing here asks for, shows or stores a secret. */
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -33,6 +38,8 @@ import {
   START_DETAIL_MAX,
   STARTS_LABEL,
   asksAtOnce,
+  runBeside,
+  thisTimeLine,
   atOnceLabel,
   finishLabel,
   finishTakesAtMost,
@@ -40,6 +47,7 @@ import {
   ALL_OWNED,
   NONE_OWNED,
   mergeBehaviour,
+  sameBehaviour,
   type AgentBehaviour,
   type BehaviourOwned,
   type AgentFinish,
@@ -51,6 +59,7 @@ import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/a
 import { AT_MOST_MAX, AT_MOST_MIN, RUNS_COUNT_MAX, RUNS_COUNT_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
 import { approvalLabel } from "@/lib/build/harnessMap";
 import type { Helper } from "@/lib/build/helpers";
+import { INTERNALS_COPY } from "@/lib/build/stepModels";
 import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
 import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
@@ -60,22 +69,21 @@ import { toolFor, toolName } from "@/lib/tools/registry";
 import { describedModel, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 
 import { AGENT_SETUP_COPY, savedModels, setupReady, useAgentSetupFields, type AgentSetupValue } from "./AgentSetupFields";
+import { NO_ANSWERS, SUBAGENT_DIALOG_COPY, SubagentFields, saidOfSubagent, type SubagentAnswers } from "./AddSubagentDialog";
+import { AGENT_CHANGES, ChangedField, RECORDING_COPY, RecordingField, type AgentChange, type AgentPathsData } from "./AgentPathFields";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
 import { HelpersField } from "./HelpersField";
 import type { EditMode } from "./ModalFrame";
-import { BODY_TEXT, Block, BlockHead, ChoiceCards, FieldArea, FieldInput, Hint, Inline, NARROW, PANEL_LIST, Row, TextLink } from "./modalRecipes";
+import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, NARROW, PANEL_LIST, Row, TextLink } from "./modalRecipes";
+import { ModelPicker } from "./ModelPicker";
+import { PickMenu } from "./PickMenu";
+import { AGENT_PATHS, PROGRESSION_COPY, type AgentPath } from "./progressionModel";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
 export const AGENT_DIALOG_COPY = {
   title: "Add an agent",
-  /** CA-02 P5: a team is led by its first agent, which this dialog describes. */
-  leadTitle: "The agent that leads the team",
   subtitle: "Autonomous model with instructions and tools",
-  one: "Single agent",
-  oneLine: "Autonomous model with instructions and tools",
-  team: "Multi-agent team",
-  teamsMissing: "Not available yet",
   name: "Name",
   purpose: "What it is for",
   purposePlaceholder: "Writes the weekly menu from stock",
@@ -98,7 +106,7 @@ export const AGENT_DIALOG_COPY = {
   ongoing: "The ongoing goal",
   ongoingPlaceholder: "Keep the docs current",
   atMost: "At most",
-  rounds: "rounds",
+  times: "times",
   atOnce: "How many at once",
   oneAtOnce: "One",
   several: "Several",
@@ -239,8 +247,6 @@ export interface AddAgentDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The number the new step will take, for the placeholder ("Agent 4"). */
   nextNumber: number;
-  /** False while the `team` node type is not live. */
-  teamsAvailable: boolean;
   onAdd?: (input: AddAgentInput) => void;
   /** CA-02 P4: set when "Add as an agent" opened the dialog. */
   seed?: AgentSeed | null;
@@ -254,10 +260,14 @@ export interface AddAgentDialogProps {
   inherited?: AgentInherited | null;
   /** A dev page's screen to open on: a question's id or "review". */
   start?: string | null;
-  /** SW-08 P1: an agent added from the Team progression: no Type to choose. */
+  /** AG-02: the build's agents and steps, and where a change or work inside a step is saved. */
+  paths?: AgentPathsData;
+  /** SW-08 P1: an agent added from the Team progression: it is asked every question, never what is being recorded. */
   kindFixed?: boolean;
-  /** SW-08 P1: Multi-agent team opens the Team progression in place of this one. */
+  /** SW-08 P1, AG-02: "A team" opens the Team progression in place of this one; absent, it is not offered. */
   onTeam?: () => void;
+  /** Whether the site has teams switched on; when not, "A team" is shown switched off. */
+  teamsAvailable?: boolean;
 }
 
 /** The model a new agent starts on. */
@@ -279,7 +289,6 @@ const START_LINE: Partial<Record<AgentStart, { label: string; placeholder: strin
 
 /** What a screen holds when it opens, put back by Skip. */
 interface Held {
-  kind: "agent" | "team";
   name: string;
   purpose: string;
   instructions: string;
@@ -299,6 +308,9 @@ interface Held {
   trace: string;
   transcript: string;
   pattern: AgentPattern | null;
+  facts: SubagentAnswers;
+  insideModel: string | null;
+  changedIn: string | null;
 }
 
 const whole = (value: string, min: number, max: number): number | null => {
@@ -360,7 +372,7 @@ export function FinishesField({ name, finishes, onChange, atMost, onAtMost, phon
         <Inline>
           <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.atMost}</span>
           <FieldInput phone={phone} width={NARROW.count} inputMode="numeric" aria-label={AGENT_DIALOG_COPY.atMost} value={atMost} maxLength={2} onChange={(event) => onAtMost(event.target.value.replace(/[^0-9]/g, ""))} />
-          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.rounds}</span>
+          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.times}</span>
         </Inline>
       ) : null}
     </>
@@ -375,7 +387,26 @@ export function finishToSave(finishes: AgentFinish | null, atMost: string): Agen
   return Object.fromEntries(Object.entries(finish).filter(([, value]) => value !== undefined && value !== "")) as unknown as AgentFinish;
 }
 
-function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, kindFixed, onTeam }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
+/** What a question's `shownWhen` reads. */
+interface Answers {
+  starts: StartEntry[];
+  isTeam: boolean;
+}
+
+const NO_BEHAVIOUR: AgentBehaviour = { starts: [], finishes: null, atOnce: null };
+const NEW_AGENT = "new";
+
+/** AG-02: every answer an agent can have; those its path does not ask are under More detail. */
+const asidesOf = (path: AgentPath, isThere: boolean): readonly string[] => {
+  if (path === "inside") return ["insideMore"];
+  const all = ["named", "instructions", "starts", "finishes", "atOnce", "where", "tools", "memory", "approvals", "produced"];
+  // "What it was called" and "which agent" already hold its name; what changed already holds the setup.
+  if (path === "used") return all.filter((id) => id !== "named");
+  if (path === "change") return ["changedIn", "named", "atOnce", "memory", "produced"];
+  return isThere ? ["changedIn", ...all] : all;
+};
+
+function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, paths, kindFixed, onTeam, teamsAvailable = true }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const team = inherited?.team ?? null;
   const session = inherited?.session ?? null;
@@ -384,9 +415,25 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   const owned = current?.owned ?? (ownBehaviour ? ALL_OWNED : NONE_OWNED);
   const first = team ? mergeBehaviour(ownBehaviour ?? { starts: [], finishes: null, atOnce: null }, team.behaviour, owned) : ownBehaviour;
   /** An old agent that ran several at once when asked keeps its count asked about. */
-  const hadAtOnce = (first?.atOnce ?? null) !== null;
+  const [loaded, setLoaded] = useState<{ id: string; current: AgentCurrent } | null>(null);
+  const hadAtOnce = ((loaded ? loaded.current.behaviour : first)?.atOnce ?? null) !== null;
+  /** AG-02: an agent that is there, and one added inside a team, are asked every question; any other says first what is being recorded. */
+  const everything = Boolean(edit) || Boolean(kindFixed);
 
-  const [kind, setKind] = useState<"agent" | "team">(current?.kind ?? "agent");
+  const kind = current?.kind ?? "agent";
+  const [path, setPath] = useState<AgentPath | null>(seed && !everything ? "made" : null);
+  /** The step the agent's work went inside. */
+  const [stepId, setStepId] = useState<string | null>(null);
+  const [facts, setFacts] = useState<SubagentAnswers>(NO_ANSWERS);
+  const [insideModel, setInsideModel] = useState<string | null>(null);
+  /** The step that changed an agent that is there. */
+  const [changedIn, setChangedIn] = useState<string | null>(null);
+  /** The changes ticked open on "What changed?". */
+  const [changing, setChanging] = useState<AgentChange[]>([]);
+  /** Whether "Which agent was it?" is answered with a new one. */
+  const [isNew, setIsNew] = useState(false);
+  /** Whether a run that differs from the agent it is of says the agent changed, or that it was just this run. */
+  const [agentChanged, setAgentChanged] = useState<"agent" | "run" | null>(null);
   const [name, setName] = useState(current?.name ?? "");
   const [purpose, setPurpose] = useState(current?.purpose ?? "");
   const [instructions, setInstructions] = useState(current?.instructions ?? seed?.instructions ?? "");
@@ -413,11 +460,16 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   /** SW-09: found answers into the controls; the questions they answered. A model the harness does not offer is dropped. */
   const applyFound = (found: Found): string[] => {
     const ids: string[] = [];
+    // AG-02: a description says which it is: one that started on its own, or else one the builder used.
+    const said = foundOptions(found, "starts", AGENT_STARTS);
+    const as: AgentPath = said.some((entry) => entry !== "asked") ? "ownRun" : "used";
+    setPath(as);
+    setIsNew(as === "ownRun");
     const named = foundText(found, "name");
     const forWhat = foundText(found, "purpose");
     if (named) setName(named.slice(0, TITLE_MAX));
     if (forWhat) setPurpose(forWhat.slice(0, PURPOSE_MAX));
-    if (named || forWhat) ids.push("name");
+    if (named || forWhat) ids.push(as === "used" ? "work" : "named");
     const on = foundOptions(found, "starts", AGENT_STARTS);
     if (on.length > 0) {
       setStarts(on.map((entry) => ({ on: entry })));
@@ -435,7 +487,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     const model = describedModel(harness, foundText(found, "model"));
     if (harnessSaid || model) {
       setSetup((now) => ({ ...now, ...(harnessSaid ? { harness, builtInCode: undefined } : null), ...(model ? { models: [{ model, role: now.models[0]?.role ?? "main" }, ...now.models.slice(1)] } : null) }));
-      ids.push("uses");
+      ids.push("where");
     }
     const mode = foundOption(found, "approval", APPROVAL_MODES);
     if (mode) {
@@ -453,7 +505,10 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
 
   /** A team has no model, instructions of an agent, tools or notes of its own. */
   const isTeam = kind === "team" && Boolean(edit);
-  const ready = setupReady(setup);
+  const modelless = setup.models.every((row) => !row.model?.trim());
+  /** AG-02: an agent nobody was asked the model of is kept without one; a path that asks it waits for it. */
+  const modelAsked = everything ? !(current && current.setup.models.every((row) => !row.model?.trim())) : path === "used" || path === "made";
+  const ready = setupReady(setup) || (modelless && !modelAsked);
   const parts = useAgentSetupFields({ value: setup, onChange: setSetup, phone, inBuild, dialog: true, bare: true });
   const limitLines = linesOf(limits);
   const why = traceRefusal(trace) ?? (limitLines.length > LIMITS_MAX ? AGENT_DIALOG_COPY.limitsTooMany : limitLines.some((entry) => entry.length > LIMIT_LINE_MAX) ? AGENT_DIALOG_COPY.limitTooLong : null);
@@ -476,7 +531,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
 
   const input = (): AddAgentInput => {
     const said = behaviour();
-    const runs = edit ? undefined : nearestRuns(said);
+    const runs = edit || loaded ? undefined : nearestRuns(said);
     return {
       kind,
       name: name.trim() || null,
@@ -497,14 +552,13 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       ...(said ? { behaviour: said } : null),
       ...(team ? { owned: { starts: !followTeam.starts, finishes: !followTeam.finishes, atOnce: !followTeam.atOnce } } : null),
       ...(!followSession && approval ? { approval } : null),
-      ...(edit && channels.length > 0 ? { channels } : null),
+      ...((edit || loaded) && channels.length > 0 ? { channels } : null),
     };
   };
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ kind, name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, followSession, channels, helpers, limits, output, trace, transcript, pattern });
+  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn });
   const restore = (held: Held) => {
-    setKind(held.kind);
     setName(held.name);
     setPurpose(held.purpose);
     setInstructions(held.instructions);
@@ -524,7 +578,59 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     setTrace(held.trace);
     setTranscript(held.transcript);
     setPattern(held.pattern);
+    setFacts(held.facts);
+    setInsideModel(held.insideModel);
+    setChangedIn(held.changedIn);
   };
+
+  /* AG-02: an agent that is there puts its answers in the controls; leaving it puts back a new agent's, so none of its setup is
+     carried into another. `opened` is taken again once the controls hold them: what differs from it is what changed. */
+  const rebase = useRef(false);
+  const load = (agent: { id: string; current: AgentCurrent } | null, as: AgentPath | null) => {
+    const from = agent?.current;
+    setLoaded(agent);
+    setName(from?.name ?? "");
+    setPurpose(from?.purpose ?? "");
+    setInstructions(from?.instructions ?? seed?.instructions ?? "");
+    setSetup(from?.setup ?? newSetup(as));
+    setStarts(from?.behaviour?.starts ?? []);
+    setFinishes(from?.behaviour?.finishes ?? null);
+    setAtOnce(from?.behaviour?.atOnce ?? null);
+    setAtMost(from?.behaviour?.finishes?.at_most !== undefined ? String(from.behaviour.finishes.at_most) : "");
+    setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(RUNS_COUNT_MIN));
+    setApproval(from?.approval ?? null);
+    setChannels(from?.channels ?? []);
+    setHelpers(from?.helpers ?? []);
+    setLimits((from?.limits ?? []).join("\n"));
+    setOutput(from?.output ?? "");
+    setTrace(from?.trace ?? "");
+    setTranscript(from?.transcript ?? "");
+    setChanging([]);
+    setChangedIn(null);
+    setAgentChanged(null);
+    rebase.current = true;
+  };
+  /** A path that does not ask the model starts with none, so a default nobody chose is never saved. */
+  const newSetup = (as: AgentPath | null): AgentSetupValue => (as === "ownRun" ? { harness: null, models: [{ model: null, role: "main" }], tools: [] } : firstSetup(seed));
+  const record = (as: AgentPath) => {
+    if (as === path) return;
+    if (loaded) load(null, as);
+    else if (as === "ownRun" ? JSON.stringify(setup) === JSON.stringify(firstSetup(seed)) : modelless) setSetup(newSetup(as));
+    setIsNew(false);
+    setPath(as);
+  };
+  const pickAgent = (id: string) => {
+    if (id === loaded?.id) return;
+    const picked = paths?.agents.find((agent) => agent.id === id)?.current();
+    if (!picked) return;
+    setIsNew(false);
+    load({ id, current: picked }, path);
+  };
+  useEffect(() => {
+    if (!rebase.current) return;
+    rebase.current = false;
+    opened.current = JSON.stringify(input());
+  });
 
   /** SW-07a P1: back to the team's answer for one of the three, leaving the other two as they are. */
   const followTeamFor = (key: keyof BehaviourOwned) => {
@@ -582,7 +688,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
   ].filter(Boolean).join(" · ");
   const producedAnswer = [output.trim() || null, limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, transcript.trim() ? AGENT_DIALOG_COPY.sample : null, trace.trim() || null, kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null].filter(Boolean).join(" · ");
 
-  const questions: ProgressionScreen<{ starts: StartEntry[]; isTeam: boolean }>[] = [
+  const full: ProgressionScreen<Answers>[] = [
     {
       id: "name",
       title: AGENT_DIALOG_COPY.questions.name,
@@ -591,21 +697,7 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       answer: [name.trim() || (edit ? defaultName : null), purpose.trim() || null].filter(Boolean).join(" · ") || null,
       render: () => (
         <>
-          {edit || kindFixed ? null : (
-            <Block noRule>
-              <ChoiceCards<"agent" | "team">
-                label="Type"
-                phone={phone}
-                value={kind}
-                onChange={(next) => (next === "team" && onTeam ? onTeam() : setKind(next))}
-                items={[
-                  { value: "agent", label: AGENT_DIALOG_COPY.one },
-                  { value: "team", label: AGENT_DIALOG_COPY.team, disabled: !teamsAvailable, line: teamsAvailable ? undefined : AGENT_DIALOG_COPY.teamsMissing },
-                ]}
-              />
-            </Block>
-          )}
-          <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule={Boolean(edit) || kindFixed}>
+          <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule>
             <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={defaultName} onChange={(event) => setName(event.target.value)} />
           </Row>
           <Row id={`${uid}-purpose`} label={AGENT_DIALOG_COPY.purpose} phone={phone}>
@@ -794,11 +886,221 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
     },
   ];
 
-  const where = edit ? edit.title : kind === "team" ? AGENT_DIALOG_COPY.leadTitle : AGENT_DIALOG_COPY.title;
+  const asked = (id: string) => full.find((question) => question.id === id) as ProgressionScreen<Answers>;
+  const R = RECORDING_COPY.questions;
+  const nameRow = (placeholder = defaultName) => (
+    <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule>
+      <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={placeholder} onChange={(event) => setName(event.target.value)} />
+    </Row>
+  );
+  const purposeRow = (label: string, placeholder: string) => (
+    <Row id={`${uid}-purpose`} label={label} phone={phone}>
+      <FieldInput phone={phone} id={`${uid}-purpose`} value={purpose} maxLength={PURPOSE_MAX} placeholder={placeholder} onChange={(event) => setPurpose(event.target.value)} />
+    </Row>
+  );
+  const instructionsBlock = () => (
+    <Block noRule testId="agent-instructions">
+      <FieldArea phone={phone} aria-label={AGENT_DIALOG_COPY.instructions} rows={8} value={instructions} placeholder={AGENT_DIALOG_COPY.instructionsPlaceholder} onChange={(event) => setInstructions(event.target.value)} />
+    </Block>
+  );
+  const whereBlocks = () => (
+    <>
+      <Block label={AGENT_SETUP_COPY.runsIn} noRule testId="agent-runs-in">
+        <BlockHead label={AGENT_SETUP_COPY.runsIn} />
+        {parts.host}
+      </Block>
+      {parts.models}
+    </>
+  );
+  const toolsBlock = () => (
+    <Block noRule testId="agent-tools">
+      {parts.tools}
+    </Block>
+  );
+  const nameAnswer = [name.trim() || null, purpose.trim() || null].filter(Boolean).join(" · ") || null;
+  const whereAnswer = [setup.harness ? (toolName(setup.harness) ?? setup.harness) : setup.builtInCode ? AGENT_SETUP_COPY.ownCode : null, setup.models.map((row) => modelLabel(row.model) || row.model).filter(Boolean).join(", ") || null].filter(Boolean).join(" · ") || null;
+
+  /** What differs from the agent as it is, for "What changed?". */
+  const was = loaded?.current;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = was
+    ? AGENT_CHANGES.filter((change) => {
+        if (change === "instructions") return instructions !== was.instructions;
+        if (change === "where") return !same([setup.harness, setup.builtInCode === true, setup.models], [was.setup.harness, was.setup.builtInCode === true, was.setup.models]);
+        if (change === "tools") return !same(setup.tools, was.setup.tools);
+        if (change === "approvals") return approval !== (was.approval ?? null);
+        return !sameBehaviour(behaviour() ?? NO_BEHAVIOUR, was.behaviour ?? NO_BEHAVIOUR);
+      })
+    : [];
+  /** A run of an agent that is there, beside the agent: what it fills in, and what differs. */
+  const run = path === "ownRun" && was ? runBeside(was.behaviour ?? NO_BEHAVIOUR, behaviour() ?? NO_BEHAVIOUR) : null;
+  const stepPicked = paths?.steps.find((step) => step.id === stepId) ?? null;
+  const agentPicked = paths?.agents.find((agent) => agent.id === loaded?.id) ?? null;
+  const agentRows = (more: { value: string; label: string }[] = []) => [...(paths?.agents ?? []).map((agent) => ({ value: agent.id, label: agent.label })), ...more];
+
+  /** AG-02: the paths' own screens; the others are the agent's, as every agent is asked them. */
+  const pathScreens: ProgressionScreen<Answers>[] = [
+    { id: "work", title: R.work, required: true, answered: Boolean(name.trim()), answer: nameAnswer, render: () => <>{nameRow()}{purposeRow(RECORDING_COPY.didWhat, RECORDING_COPY.didWhatPlaceholder)}</> },
+    { id: "named", title: AGENT_DIALOG_COPY.questions.name, required: true, answered: Boolean(name.trim()), answer: nameAnswer, render: () => <>{nameRow()}{purposeRow(AGENT_DIALOG_COPY.purpose, AGENT_DIALOG_COPY.purposePlaceholder)}</> },
+    { id: "instructions", title: R.instructions, answer: instructions.trim() || null, render: instructionsBlock },
+    { id: "where", title: R.where, required: modelAsked, answered: ready, answer: whereAnswer, render: whereBlocks },
+    { id: "tools", title: R.tools, answer: toolNames.join(", ") || null, render: toolsBlock },
+    asked("approvals"),
+    path === "ownRun" ? { ...asked("starts"), title: R.ownStarts } : asked("starts"),
+    path === "ownRun" ? { ...asked("finishes"), title: R.ownFinishes } : asked("finishes"),
+    asked("atOnce"),
+    asked("produced"),
+    {
+      id: "memory",
+      title: R.memory,
+      answer: [setup.memory?.trim() || null, helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null].filter(Boolean).join(" · ") || null,
+      render: () => (
+        <>
+          <Block label={AGENT_DIALOG_COPY.memory} noRule testId="agent-memory">
+            <BlockHead label={AGENT_DIALOG_COPY.memory} />
+            <Hint>{AGENT_DIALOG_COPY.memoryLine}</Hint>
+            {parts.memory}
+          </Block>
+          {loaded ? null : (
+            <Block label={AGENT_DIALOG_COPY.helpers} testId="agent-helpers">
+              <BlockHead label={AGENT_DIALOG_COPY.helpers} />
+              <HelpersField helpers={helpers} toolNames={toolNames} decisions={[]} phone={phone} onChange={setHelpers} bare />
+            </Block>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "which",
+      title: R.which,
+      required: true,
+      answer: agentPicked?.label ?? null,
+      render: () => (
+        <Block noRule testId="agent-which">
+          <ChoiceRows<string> label={R.which} name={`${uid}-which`} phone={phone} value={loaded?.id ?? ""} onChange={pickAgent} rows={agentRows()} />
+        </Block>
+      ),
+    },
+    {
+      id: "whichOrNew",
+      title: R.whichOrNew,
+      required: true,
+      answered: isNew ? Boolean(name.trim()) : Boolean(loaded),
+      answer: isNew ? name.trim() || null : (agentPicked?.label ?? null),
+      render: () => (
+        <>
+          <Block noRule testId="agent-which">
+            <ChoiceRows<string>
+              label={R.whichOrNew}
+              name={`${uid}-which`}
+              phone={phone}
+              value={isNew ? NEW_AGENT : (loaded?.id ?? "")}
+              onChange={(id) => {
+                if (id !== NEW_AGENT) return pickAgent(id);
+                if (loaded) load(null, path);
+                setIsNew(true);
+              }}
+              rows={agentRows([{ value: NEW_AGENT, label: RECORDING_COPY.newAgent }])}
+            />
+          </Block>
+          {isNew ? nameRow() : null}
+        </>
+      ),
+    },
+    {
+      id: "changed",
+      title: R.changed,
+      required: true,
+      answer: changed.map((change) => RECORDING_COPY.changes[change]).join(", ") || null,
+      render: () => (
+        <ChangedField
+          open={AGENT_CHANGES.filter((change) => changing.includes(change) || changed.includes(change))}
+          onOpen={setChanging}
+          fields={{ instructions: instructionsBlock, where: whereBlocks, tools: toolsBlock, approvals: asked("approvals").render, behaviour: () => <>{asked("starts").render()}{asked("finishes").render()}</> }}
+        />
+      ),
+    },
+    {
+      id: "changedIn",
+      title: R.changedIn,
+      answer: paths?.steps.find((step) => step.id === changedIn)?.label ?? null,
+      render: () => (
+        <Row id={`${uid}-changed-in`} label={RECORDING_COPY.changedInField} group phone={phone} noRule>
+          <PickMenu<string> id={`${uid}-changed-in`} label={RECORDING_COPY.changedInField} options={(paths?.steps ?? []).filter((step) => step.id !== loaded?.id).map((step) => ({ value: step.id, label: step.label }))} value={changedIn} onChange={setChangedIn} placeholder={RECORDING_COPY.pickStep} phone={phone} field />
+        </Row>
+      ),
+    },
+    {
+      id: "whose",
+      title: R.whose,
+      shownWhen: () => Boolean(run && run.differs.length > 0),
+      required: true,
+      answer: agentChanged ? RECORDING_COPY.whose[agentChanged].label : null,
+      render: () => (
+        <Block noRule testId="agent-whose">
+          <ChoiceRows<"agent" | "run">
+            label={R.whose}
+            name={`${uid}-whose`}
+            phone={phone}
+            value={agentChanged ?? ("" as "agent" | "run")}
+            onChange={setAgentChanged}
+            rows={(["agent", "run"] as const).map((value) => ({ value, ...RECORDING_COPY.whose[value] }))}
+          />
+        </Block>
+      ),
+    },
+    {
+      id: "step",
+      title: R.step,
+      required: true,
+      answer: stepPicked?.label ?? null,
+      render: () => (
+        <Row id={`${uid}-step`} label={RECORDING_COPY.stepField} group phone={phone} noRule>
+          <PickMenu<string> id={`${uid}-step`} label={RECORDING_COPY.stepField} options={(paths?.steps ?? []).filter((step) => step.holds).map((step) => ({ value: step.id, label: step.label }))} value={stepId} onChange={setStepId} placeholder={RECORDING_COPY.pickStep} phone={phone} field />
+        </Row>
+      ),
+    },
+    {
+      id: "asked",
+      title: R.asked,
+      answer: [facts.sent.trim() || null, facts.returned.trim() || null].filter(Boolean).join(" · ") || null,
+      render: () => <SubagentFields facts={saidOfSubagent(facts)} part="asked" phone={phone} onChange={setFacts} />,
+    },
+    {
+      id: "insideMore",
+      title: R.insideMore,
+      answer: [name.trim() || null, modelLabel(insideModel) || insideModel, facts.messages ? `${facts.messages} messages` : null, paths?.sessions?.find((entry) => entry.key === facts.teammate)?.label ?? null, facts.notShared ? INTERNALS_COPY.notShared : null].filter(Boolean).join(" · ") || null,
+      render: () => (
+        <>
+          <Row id={`${uid}-name`} label={AGENT_DIALOG_COPY.name} phone={phone} noRule>
+            <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} onChange={(event) => setName(event.target.value)} />
+          </Row>
+          <Row id={`${uid}-model`} label={SUBAGENT_DIALOG_COPY.model} group phone={phone}>
+            <ModelPicker field tool={stepPicked?.tool ?? null} route={stepPicked?.route} value={insideModel} onChange={setInsideModel} phone={phone} anyWithoutTool />
+          </Row>
+          <SubagentFields facts={saidOfSubagent(facts)} sessions={paths?.sessions} part="rest" phone={phone} onChange={setFacts} />
+        </>
+      ),
+    },
+  ];
+  const screenOf = (id: string) => pathScreens.find((screen) => screen.id === id) as ProgressionScreen<Answers>;
+  const asks: readonly string[] = path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
+  const recording: ProgressionScreen<Answers> = {
+    id: "recording",
+    title: RECORDING_COPY.title,
+    lead: true,
+    required: true,
+    answer: path ? RECORDING_COPY.paths[path].label : null,
+    ...(path === "team" ? { primary: { label: PROGRESSION_COPY.next, onClick: () => onTeam?.() } } : null),
+    render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={onTeam ? (teamsAvailable ? "on" : "off") : "none"} phone={phone} />,
+  };
+  const questions = everything ? full : [recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).map((id): ProgressionScreen<Answers> => ({ ...screenOf(id), aside: true, required: false }))];
+
+  const where = edit ? edit.title : AGENT_DIALOG_COPY.title;
   const more = edit?.after ? edit.after(input()) : null;
 
   return (
-    <ProgressionWindow<{ starts: StartEntry[]; isTeam: boolean }, Held>
+    <ProgressionWindow<Answers, Held>
       where={where}
       eyebrow={edit?.eyebrow}
       place={edit?.place}
@@ -812,9 +1114,27 @@ function Form({ nextNumber, teamsAvailable, onAdd, onClose, phone, seed, inBuild
       moreLabel={AGENT_DIALOG_COPY.moreDetail}
       snapshot={snapshot}
       restore={restore}
-      isDirty={() => JSON.stringify(input()) !== opened.current}
+      isDirty={() => JSON.stringify(input()) !== opened.current || (path === "inside" && (stepId !== null || facts !== NO_ANSWERS || insideModel !== null))}
       onSave={() => {
+        if (path === "inside" && !everything) {
+          if (!stepPicked) return;
+          paths?.onAddInside(stepPicked.id, { title: name, model: insideModel, ...saidOfSubagent(facts) });
+          onClose();
+          return;
+        }
         if (!(ready || isTeam) || why) return;
+        if (loaded) {
+          if (!run) paths?.onChangeAgent(loaded.id, input(), changedIn);
+          else {
+            const said = behaviour() ?? NO_BEHAVIOUR;
+            const changes = run.differs.length > 0 && agentChanged === "agent";
+            // An answer the run did not give leaves the agent's as it is, whichever was said.
+            const kept = changes ? { ...run.behaviour, ...(run.differs.includes("starts") ? { starts: said.starts } : null), ...(run.differs.includes("finishes") ? { finishes: said.finishes } : null) } : run.behaviour;
+            paths?.onChangeAgent(loaded.id, { ...input(), behaviour: kept }, changedIn, { filled: run.filled, words: changes ? null : thisTimeLine(said, run.differs) || null });
+          }
+          onClose();
+          return;
+        }
         const note = preparedDescription(description).text;
         if (edit) edit.onSave(input());
         else onAdd?.({ ...input(), ...(note ? { note } : null) });

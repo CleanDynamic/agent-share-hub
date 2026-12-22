@@ -49,6 +49,7 @@ export function bufferedHandlers(h: DetailsHandlers, buffer: WriteBuffer): Detai
     onAgentSetup: later("agentSetup", h.onAgentSetup),
     onRemoveInside: (id) => buffer.set(`inside-:${id}`, () => h.onRemoveInside(id)),
     onAgentNotes: h.onAgentNotes ? (id, notes) => buffer.set(`agentNotes:${id}:${keysOf(notes)}`, () => h.onAgentNotes?.(id, notes)) : undefined,
+    onAgentVersion: later("agentVersion", h.onAgentVersion),
     onModelRun: later("modelRun", h.onModelRun),
     onCheckRuns: later("checkRuns", h.onCheckRuns),
     onCheckCases: later("checkCases", h.onCheckCases),

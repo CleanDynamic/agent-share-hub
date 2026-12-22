@@ -6,7 +6,7 @@ import { shownGroups } from "@/lib/build/graph";
 import { readerSeesMap } from "@/lib/build/making";
 import { madeByOfNodes } from "@/lib/build/mapMoments";
 import { makingWithAllGroupColours, treeWithGroupColours } from "@/lib/build/referenceGroups";
-import { buildCounts, readerBuilt, readerMadeCode, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
+import { buildCounts, readerBuilt, readerChanged, readerMadeCode, readerMap, readerResults, readerSteps, whatYouNeed, type ReaderMedia } from "@/lib/build/readerSteps";
 import { sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { asMaking } from "./buildModel";
@@ -23,6 +23,8 @@ export function readerViewOf(build: Pick<Build, "making">, tree: readonly NodeTr
     steps,
     // SW-05: what each session built (below its steps, unnumbered), and each session's Setup row (its items, and repositories by Usage).
     built: readerBuilt(drawnTree, making, files),
+    // AG-01: the agents each session changed, listed with what it made.
+    changed: readerChanged(drawnTree, making, files),
     // WD-14: the code each step made: it opens its window, and no List or Map draws it.
     madeCode: readerMadeCode(drawnTree, making, files),
     setup: Object.fromEntries(setupEntriesOf(tree)),

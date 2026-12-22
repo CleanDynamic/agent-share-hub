@@ -41,7 +41,7 @@ describe("built pieces on the map (SW-05a Part 2)", () => {
     expect(boxes(layout).some((each) => each.tiles.includes("b-agent"))).toBe(false);
   });
 
-  it("draws both after the session's steps with no number and no line, and Made by Step n picks that step", () => {
+  it("draws both after the session's steps with no number and no line, and the step it was made in picks that step", () => {
     const onOpenTile = vi.fn();
     render(<MapCanvas layout={layout} steps={steps} groups={groups} files={[...fixture.files]} making={fixture.making} results={fixture.results} built={built} mode="reader" onOpenTile={onOpenTile} />);
     const ids = screen.getAllByTestId("map-tile").map((tile) => tile.dataset.tileId);
@@ -49,12 +49,12 @@ describe("built pieces on the map (SW-05a Part 2)", () => {
     expect(ids.indexOf("b-decision")).toBe(ids.indexOf(last.id) + 2);
     const agent = screen.getAllByTestId("map-tile").find((tile) => tile.dataset.tileId === "b-agent") as HTMLElement;
     const tile = within(agent).getByTestId("built-tile");
-    expect(tile.getAttribute("aria-label")).toBe(`Agent · Made by Step ${maker.number}: Ticket router`);
+    expect(tile.getAttribute("aria-label")).toBe(`Agent · made in Step ${maker.number}: Ticket router`);
     expect(within(agent).queryByTestId("inner-card-number")).toBeNull();
     expect(screen.queryAllByTestId("map-line").some((line) => [line.dataset.from, line.dataset.to, line.dataset.lineId].some((end) => end?.includes("b-")))).toBe(false);
     fireEvent.click(tile);
     expect(onOpenTile).toHaveBeenLastCalledWith("b-agent");
-    fireEvent.click(within(tile).getByRole("button", { name: new RegExp(`Made by Step ${maker.number}`) }));
+    fireEvent.click(within(tile).getByRole("button", { name: new RegExp(`made in Step ${maker.number}`) }));
     expect(onOpenTile).toHaveBeenLastCalledWith(maker.id);
   });
 });

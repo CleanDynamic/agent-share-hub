@@ -5,13 +5,23 @@
    - Trust boundary: each crossing that starts at this agent, one line each (Part 6). It describes the build; it blocks nothing.
    Plain rows, the window's own section head and type: no new look. */
 
+import { useMemo, useState } from "react";
+
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
+import { buildSteps } from "@/lib/build/graph";
 import { mentionsOf, MENTIONS_COPY } from "@/lib/build/mentions";
 import { agentLabel, agentsOfTeam, handoffsOf, HANDOFF_COPY, teamOfAgent, type TeamNode } from "@/lib/build/teamFields";
 import { crossingDetail, trustBoundaryOf, TRUST_COPY } from "@/lib/build/trustBoundary";
 import type { NodeTree } from "@/lib/build/types";
+import { windowOrder } from "@/lib/build/windowPlace";
 import { t } from "@/lib/theme/tokens";
 
+import { PREVIEW } from "@/lib/theme/truncate";
+
+import { TextButton } from "./composeControls";
 import { text } from "./refinedStyles";
+import { textLinkBox } from "./tileRecipes";
 
 import { textStep } from "@/lib/theme/type";
 const flat = (nodes: readonly TeamNode[]): TeamNode[] => nodes.flatMap((node) => [node, ...flat(node.children ?? [])]);
@@ -31,7 +41,46 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
   );
 }
 
-export function AgentTeamDetails({ id, kind, tree }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[] }) {
+/** AG-01: an agent's earlier setups, under "More detail": each with the step that changed it, which opens that step, and what it said. */
+function PreviousVersions({ payload, tree, onSelect }: { payload: unknown; tree: readonly NodeTree[]; onSelect?: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const phone = useIsPhone();
+  const { previous, more } = agentVersionsOf(payload);
+  const numberOf = useMemo(() => new Map(open ? windowOrder(buildSteps(tree)).map((step) => [step.id, step.number] as const) : []), [open, tree]);
+  if (previous.length === 0 && more === 0) return null;
+  return (
+    <section data-testid="details-versions" aria-label={VERSION_COPY.more} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}` }}>
+      <TextButton target={phone} aria-expanded={open} onClick={() => setOpen((now) => !now)} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) }}>
+        {open ? VERSION_COPY.less : VERSION_COPY.more}
+      </TextButton>
+      {open ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+          <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{VERSION_COPY.heading}</h3>
+          {previous.map((entry) => {
+            const number = entry.changedIn ? numberOf.get(entry.changedIn) : undefined;
+            const said = str(entry.setup.system_prompt).trim();
+            const line = number ? VERSION_COPY.until(entry.version, number) : `${VERSION_COPY.short(entry.version)} · ${VERSION_COPY.noStep}`;
+            return (
+              <div key={entry.version} data-testid="details-version" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minWidth: 0 }}>
+                {number && onSelect ? (
+                  <TextButton target={phone} underline onClick={() => entry.changedIn && onSelect(entry.changedIn)} style={{ ...textLinkBox(phone), ...text(textStep.body, 500, t.text) }}>
+                    {line}
+                  </TextButton>
+                ) : (
+                  <span style={text(textStep.body, 500, t.text)}>{line}</span>
+                )}
+                <p style={{ ...text(textStep.body, 400, said ? t.text2 : t.label), ...PREVIEW, lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>{said || VERSION_COPY.noInstructions}</p>
+              </div>
+            );
+          })}
+          {more > 0 ? <span data-testid="details-versions-more" style={text(textStep.meta, 400, t.label)}>{VERSION_COPY.older(more)}</span> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function AgentTeamDetails({ id, kind, tree, onSelect }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; onSelect?: (id: string) => void }) {
   const all = flat(tree as readonly TeamNode[]);
   const self = all.find((node) => node.id === id);
   if (!self) return null;
@@ -47,6 +96,7 @@ export function AgentTeamDetails({ id, kind, tree }: { id: string; kind: "agent"
       <Section title={HANDOFF_COPY.label} testId="details-handoffs" lines={handoffs} />
       <Section title={MENTIONS_COPY.notMatched} testId="details-mentions" lines={unmatched} />
       <Section title={TRUST_COPY.head} testId="details-trust" lines={crossings} />
+      {kind === "agent" ? <PreviousVersions key={id} payload={self.payload} tree={tree} onSelect={onSelect} /> : null}
     </>
   );
 }

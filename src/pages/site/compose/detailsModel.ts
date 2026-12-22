@@ -120,6 +120,8 @@ export interface UseRow {
   use: Use;
   label: string;
   sub: string;
+  /** AG-01: the earlier version of an agent it used: "v1", or "v1, not kept". */
+  version?: string;
 }
 
 /** One input a step may add. */
@@ -165,7 +167,8 @@ export function inputRow(use: Use, steps: readonly Step[], groups: readonly Sess
 export function inputRows(step: Step, steps: readonly Step[], groups: readonly SessionGroup[], pieces: Readonly<Record<string, NamedPiece>>): UseRow[] {
   return step.uses.flatMap((use) => {
     const row = inputRow(use, steps, groups, pieces);
-    return row ? [row] : [];
+    const version = step.usedVersions?.[use.node_id];
+    return row ? [version ? { ...row, version } : row] : [];
   });
 }
 

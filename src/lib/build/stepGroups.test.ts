@@ -117,7 +117,7 @@ describe("stepGroups (SW-02)", () => {
     const numberOf = sessionNumbersOf(groupedTree, groupedMaking);
     expect(pieceLabel(groupedTree, "g1", numberOf)).toBe("Step 1");
     expect(pieceLabel(groupedTree, "g3", numberOf)).toBe("Step 1.3");
-    expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Built in Session 2");
+    expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Made in Session 2");
     expect(pieceLabel(groupedTree, "g11", numberOf)).toBe("Step 3");
     expect(pieceLabel(groupedTree, "g19", numberOf)).toBe("owner/ticket-tools · Session 2 setup");
     expect(pieceLabel(groupedTree, "g7", numberOf)).toBe("CLAUDE.md · Session 2 setup");

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddAgentDialog, AGENT_DIALOG_COPY, DEFAULT_AGENT_MODEL, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(over: Partial<AddAgentDialogProps> = {}) {
-  const props: AddAgentDialogProps = { open: true, onOpenChange: vi.fn(), nextNumber: 4, teamsAvailable: true, onAdd: vi.fn(), ...over };
+function openAny(over: Partial<AddAgentDialogProps> = {}) {
+  const props: AddAgentDialogProps = { open: true, onOpenChange: vi.fn(), nextNumber: 4, onAdd: vi.fn(), ...over };
   render(<AddAgentDialog {...props} />);
   return props;
 }
@@ -31,7 +31,10 @@ function toReview() {
 }
 const added = (props: AddAgentDialogProps) => vi.mocked(props.onAdd!).mock.calls[0][0];
 
-describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
+describe("every question, as an agent added inside a team is asked them (SW-07 P2)", () => {
+  // AG-02: any other agent says first what is being recorded (AddAgentPaths.test.tsx).
+  const open = (over: Partial<AddAgentDialogProps> = {}) => openAny({ kindFixed: true, ...over });
+
   it("asks its questions one a screen, the name first and required, with no run or runs in any title", () => {
     open();
     expect(questionTitle()).toBe(Q.name);
@@ -46,13 +49,6 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     expect(titles).toEqual([Q.name, Q.starts, Q.finishes, Q.uses, Q.approvals, Q.produced]);
     expect(titles.join(" ")).not.toMatch(/\bruns?\b/i);
     expect(screen.getAllByTestId("review-row").length).toBeGreaterThanOrEqual(6);
-  });
-
-  it("keeps Single agent or Multi-agent team on the first screen, the team disabled while teams are not live", () => {
-    open({ teamsAvailable: false });
-    expect(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.one) }).getAttribute("aria-checked")).toBe("true");
-    expect((screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) }) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText("Not available yet")).toBeTruthy();
   });
 
   it("hands back today's payload for the answers both give: the name trimmed, the default model, no runs", () => {
@@ -127,20 +123,17 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     expect(props.onAdd).not.toHaveBeenCalled();
   });
 
-  it("hands back limits, output and the sample transcript, and a team's pattern only for a team", () => {
+  it("hands back limits, output and the sample transcript", () => {
     const props = open();
-    fireEvent.click(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) }));
-    expect((screen.getByLabelText("Name") as HTMLInputElement).placeholder).toBe("Team 4");
     named("Review team");
     toReview();
     openQuestion(Q.produced);
     fireEvent.change(screen.getAllByLabelText("Limits").find((node) => node.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never merges\n\n Stops after 20 steps " } });
     fireEvent.change(screen.getByLabelText("Output and destination"), { target: { value: " A pull request review " } });
     fireEvent.change(screen.getAllByLabelText("Sample transcript").find((node) => node.tagName === "TEXTAREA") as HTMLElement, { target: { value: "User: hi" } });
-    fireEvent.click(within(screen.getByTestId("choice-grid")).getByRole("button", { name: "Writer and reviewer" }));
     next();
     save();
-    expect(added(props)).toMatchObject({ kind: "team", limits: ["Never merges", "Stops after 20 steps"], output: "A pull request review", sample: "User: hi", pattern: "review" });
+    expect(added(props)).toMatchObject({ kind: "agent", limits: ["Never merges", "Stops after 20 steps"], output: "A pull request review", sample: "User: hi" });
   });
 
   it("opens with Add as an agent's host and text", () => {
@@ -187,7 +180,7 @@ const OLD: AgentCurrent = {
 
 function edit(over: Partial<AddAgentDialogProps> = {}) {
   const onSave = vi.fn();
-  open({ current: OLD, edit: { title: "Step 2", onSave } as unknown as AddAgentDialogProps["edit"], ...over });
+  openAny({ current: OLD, edit: { title: "Step 2", onSave } as unknown as AddAgentDialogProps["edit"], ...over });
   return onSave;
 }
 

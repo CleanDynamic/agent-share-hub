@@ -59,7 +59,7 @@ describe("the export writes each new key under its label", () => {
     const text = markdown([agent({ purpose: "Routes support tickets", starts: [{ on: "event", detail: "A new ticket" }, { on: "asked" }], finishes: { how: "condition", detail: "the ticket is labelled", at_most: 3 }, at_once: 4 })]);
     expect(text).toContain("- What it is for: Routes support tickets");
     expect(text).toContain("- When it starts: When I asked, When something happened · A new ticket");
-    expect(text).toMatch(/- When it finishes: .*the ticket is labelled.*at most 3 rounds/);
+    expect(text).toMatch(/- When it finishes: .*the ticket is labelled.*at most 3 times/);
     expect(text).toContain("- How many at once: ");
     expect(text).not.toMatch(/^- (Starts|Finishes|At once|Purpose):/m);
   });

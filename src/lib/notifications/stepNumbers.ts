@@ -34,7 +34,7 @@ export function stepNumberOf(rows: readonly BuildNode[], nodeId: string): string
 
 /**
  * SW-05 (README Decision 17): what a notification calls the node: its number and name ("4 · Build the homepage", "4.2 · router.ts";
- * LC-08, R3), or, for a piece without one, its name and where it sits ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"). Null when the node is not in the build. Pure.
+ * LC-08, R3), or, for a piece without one, its name and where it sits ("Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup"). Null when the node is not in the build. Pure.
  */
 export function stepNameOf(rows: readonly BuildNode[], nodeId: string, making: unknown = null): string | null {
   const number = stepNumberOf(rows, nodeId);
