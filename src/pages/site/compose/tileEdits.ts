@@ -520,7 +520,7 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     rows,
     view.kind === "team"
       ? { [TOGETHER_LABEL]: { pattern: input.pattern ?? "" } }
-      : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
+      : { "Other limits": { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
 }

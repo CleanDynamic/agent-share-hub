@@ -100,12 +100,12 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   Models: "What can it use?",
   Harness: "What can it use?",
   "Available tools": "What can it use?",
-  Memory: "What can it use?",
+  Memory: "What does it remember between sessions?",
   "Supporting model calls": "What can it use?",
   Approvals: "What could it do without asking?",
-  Limits: "What did it produce?",
+  "Other limits": "What else limits it?",
   "Output and destination": "What did it produce?",
-  "Sample transcript": "What did it produce?",
+  "Sample transcript": "What does its work look like?",
   "How they worked together": "How did they work together?",
 };
 

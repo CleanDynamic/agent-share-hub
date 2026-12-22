@@ -9,7 +9,7 @@
 //
 // A build with none of these is not touched: `hasRuntimeFacts` is false and the run view reads exactly as before.
 
-import { agentSpecOf, agentStartingPoint, definedInTiles, STARTING_POINT_NOTE } from "./agentCode";
+import { agentSpecOf, agentStartingPoint, definedInTiles, MADE_FROM_DETAILS } from "./agentCode";
 import { shapeFragment, SHAPE_COPY_LEAD } from "./answerShape";
 import { originalBuildLine, originalRunLine } from "./cost";
 import { showsCost } from "./costView";
@@ -186,4 +186,4 @@ export function decoratedText(title: string, prerequisites: readonly { title: st
   return `${blocks.join("\n\n")}\n`;
 }
 
-export { STARTING_POINT_NOTE, definedInTiles };
+export { MADE_FROM_DETAILS, definedInTiles };

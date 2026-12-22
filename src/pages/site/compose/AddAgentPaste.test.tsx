@@ -196,7 +196,7 @@ describe("kept with the agent (AG-03 Part 3)", () => {
   it("the panel says its source, and copies its instructions and setup from the file", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator), { clipboard: { writeText } }));
-    const tree = [{ id: "a1", type: "agent_config", parent_id: null, title: "Drafter", payload: { agent_file: { format: "claude-code", text: FILE } }, children: [] }] as never;
+    const tree = [{ id: "a1", type: "agent_config", parent_id: null, position: 1, title: "Drafter", payload: { agent_file: { format: "claude-code", text: FILE } }, children: [] }] as never;
     render(<AgentTeamDetails id="a1" kind="agent" tree={tree} />);
     fireEvent.click(screen.getByRole("button", { name: "1 more: agent file" }));
     const source = screen.getByTestId("details-source");
@@ -204,9 +204,9 @@ describe("kept with the agent (AG-03 Part 3)", () => {
     expect(screen.queryByTestId("details-source-text")).toBeNull();
     fireEvent.click(within(source).getByRole("button", { name: "More detail" }));
     expect(screen.getByTestId("details-source-text").textContent).toBe(FILE);
-    fireEvent.click(within(source).getByRole("button", { name: "Copy instructions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy instructions" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("When a calculation is saved, draft a one-page letter."));
-    fireEvent.click(within(source).getByRole("button", { name: "Copy setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy setup" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(FILE));
   });
 });

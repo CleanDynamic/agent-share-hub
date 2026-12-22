@@ -83,7 +83,7 @@ describe("the run view's steps (CA-13 P13)", () => {
     const agent = items.find((item) => item.id === "b1")!;
     expect(agent.copyText).toContain("Refund them.");
     expect(agent.copyText).toContain("Supporting model calls it used:\n- Summarize at 80%\n- Compress fetch_docs");
-    expect(agent.copyText).toContain("Written from the settings on this page, not the builder's own code");
+    expect(agent.copyText).toContain("Made from the recorded details. Not the builder's original.");
     expect(agent.copyText).toContain("create_deep_agent(");
   });
 

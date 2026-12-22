@@ -258,6 +258,9 @@ function pluginOf(payload: Record<string, unknown>): SetupPlugin | null {
   };
 }
 
+/** AG-09: a node's MCP server, as recorded. Its values are placeholders or names; readers name the keys only. */
+export const setupServerOf = (payload: unknown): SetupServer | null => (isRecord(payload) ? readServer(payload, str(labelOf(payload.service)) ?? "MCP server") : null);
+
 /** The setup items of a tree, in position order; with `session`, only that session's. */
 export function setupItemsOf(tree: readonly NodeTree[], session?: string | null): SetupItem[] {
   const out: SetupItem[] = [];

@@ -1,7 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`setupPromptOf: the fixtures > the agent team 1`] = `
-"Add the skill release-notes.
+"Made from the recorded details. Not the builder's original.
+
+Add the skill release-notes.
 Install the skill email-triage from ClawHub.
 
 Create a shared notes folder of markdown files in Obsidian, synced with git, that the agents read. Add these notes:
@@ -51,7 +53,9 @@ Replace {audience} before running."
 `;
 
 exports[`setupPromptOf: the fixtures > the assistant 1`] = `
-"Use OpenClaw on an always-on machine (Mac Mini).
+"Made from the recorded details. Not the builder's original.
+
+Use OpenClaw on an always-on machine (Mac Mini).
 
 Model: Opus 5.5. The builder reports it also works with GPT and Gemini.
 
@@ -90,7 +94,9 @@ Replace {your_clients} (who you work for) before running."
 `;
 
 exports[`setupPromptOf: the fixtures > the chief of staff 1`] = `
-"Use Claude Code.
+"Made from the recorded details. Not the builder's original.
+
+Use Claude Code.
 
 Model: Opus 5.5.
 
@@ -175,7 +181,9 @@ Replace {agency_name} before running."
 `;
 
 exports[`setupPromptOf: the fixtures > the self-hosted team 1`] = `
-"Build it in code with LangGraph on an always-on machine (Workstation).
+"Made from the recorded details. Not the builder's original.
+
+Build it in code with LangGraph on an always-on machine (Workstation).
 
 Watch it with Grafana (tokens per second, latency and GPU use).
 Charge the agent's users through Stripe, usage-based per 1M tokens.

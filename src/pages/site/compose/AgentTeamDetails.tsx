@@ -9,16 +9,15 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { readAgentFile } from "@/lib/agents/agentFiles";
 import { AGENT_FILE_COPY, agentFileLabel, agentFileOf } from "@/lib/agents/agentSource";
+import { AgentCopies } from "@/components/build/AgentCopies";
 import { PanelLink } from "@/components/build/AgentPanelBlock";
 import { AGENT_PANEL_COPY } from "@/lib/build/agentPanel";
 import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
-import { buildSteps } from "@/lib/build/graph";
+import { buildSteps, builtSteps } from "@/lib/build/graph";
 import { mentionsOf, MENTIONS_COPY } from "@/lib/build/mentions";
 import { agentLabel, agentsOfTeam, handoffsOf, HANDOFF_COPY, teamOfAgent, type TeamNode } from "@/lib/build/teamFields";
 import { crossingDetail, trustBoundaryOf, TRUST_COPY } from "@/lib/build/trustBoundary";
-import { copyText } from "@/lib/connect/copyText";
 import type { NodeTree } from "@/lib/build/types";
 import { windowOrder } from "@/lib/build/windowPlace";
 import { t } from "@/lib/theme/tokens";
@@ -49,16 +48,13 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
   );
 }
 
-/** AG-03: the file an agent was read from; its text under "More detail", with its instructions and its whole setup to copy as they were written. */
+/** AG-03: the file an agent was read from; its text under "More detail". AG-09: what can be copied of it stands above the link (`AgentCopies`). */
 function SourceFile({ payload }: { payload: unknown }) {
   const [open, toggle] = useKeptOpen("file");
-  const [copied, setCopied] = useState<"instructions" | "setup" | "failed" | null>(null);
   const phone = useIsPhone();
   const file = agentFileOf(payload);
   if (!file) return null;
   const link = { ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) };
-  const copy = async (what: "instructions" | "setup", words: string) => setCopied((await copyText(words)) ? what : "failed");
-  const instructions = file.text ? readAgentFile(file.text, { path: file.path, as: file.format }).read?.instructions : undefined;
   return (
     <section data-testid="details-source" aria-label={AGENT_FILE_COPY.file} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}`, minWidth: 0 }}>
       <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{AGENT_FILE_COPY.file}</h3>
@@ -69,22 +65,9 @@ function SourceFile({ payload }: { payload: unknown }) {
         </TextButton>
       ) : null}
       {open && file.text ? (
-        <>
-          <pre data-testid="details-source-text" tabIndex={0} aria-label={agentFileLabel(file)} style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, maxHeight: 320, overflowY: "auto", alignSelf: "stretch" }}>
-            {file.text}
-          </pre>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-            {instructions ? (
-              <TextButton target={phone} underline onClick={() => void copy("instructions", instructions)} style={link}>
-                {copied === "instructions" ? AGENT_FILE_COPY.copied : AGENT_FILE_COPY.copyInstructions}
-              </TextButton>
-            ) : null}
-            <TextButton target={phone} underline onClick={() => void copy("setup", file.text as string)} style={link}>
-              {copied === "setup" ? AGENT_FILE_COPY.copied : AGENT_FILE_COPY.copySetup}
-            </TextButton>
-          </div>
-          {copied === "failed" ? <span role="status" style={text(textStep.meta, 400, t.label)}>{AGENT_FILE_COPY.notCopied}</span> : null}
-        </>
+        <pre data-testid="details-source-text" tabIndex={0} aria-label={agentFileLabel(file)} style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, maxHeight: 320, overflowY: "auto", alignSelf: "stretch" }}>
+          {file.text}
+        </pre>
       ) : null}
     </section>
   );
@@ -152,14 +135,20 @@ export function AgentTeamDetails({ id, kind, tree, onSelect, rest = [], last = [
     ...(self && versions && (versions.previous.length > 0 || versions.more > 0) ? [{ name: VERSION_COPY.heading, node: <PreviousVersions payload={self.payload} tree={tree} onSelect={onSelect} /> }] : []),
     ...last,
   ];
-  if (parts.length === 0) return null;
+  const every = useMemo(() => [...windowOrder(buildSteps(tree)), ...builtSteps(tree).map((built) => built.step)], [tree]);
+  const step = kind === "agent" ? every.find((entry) => entry.id === id) : undefined;
+  const copies = step ? <AgentCopies step={step} parts={every} tree={tree} style={SECTION_BREAK} /> : null;
+  if (parts.length === 0) return copies;
   return (
-    <div data-testid="details-more" style={SECTION_BREAK}>
-      <PanelLink expanded={open} onClick={toggle}>
-        {open ? AGENT_PANEL_COPY.less : AGENT_PANEL_COPY.more(parts.map((part) => part.name))}
-      </PanelLink>
-      {open ? parts.map((part) => <Fragment key={part.name}>{part.node}</Fragment>) : null}
-    </div>
+    <>
+      {copies}
+      <div data-testid="details-more" style={SECTION_BREAK}>
+        <PanelLink expanded={open} onClick={toggle}>
+          {open ? AGENT_PANEL_COPY.less : AGENT_PANEL_COPY.more(parts.map((part) => part.name))}
+        </PanelLink>
+        {open ? parts.map((part) => <Fragment key={part.name}>{part.node}</Fragment>) : null}
+      </div>
+    </>
   );
 }
 

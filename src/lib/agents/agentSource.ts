@@ -35,10 +35,6 @@ export const AGENT_FILE_COPY = {
   file: "Agent file",
   more: "More detail",
   less: "Less detail",
-  copyInstructions: "Copy instructions",
-  copySetup: "Copy setup",
-  copied: "Copied",
-  notCopied: "Couldn't copy. Select the text instead.",
 } as const;
 
 export interface AgentFile {

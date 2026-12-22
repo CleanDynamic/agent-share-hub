@@ -1,5 +1,5 @@
 // SV-28 Part 7: the setup prompt. One plain-text instruction a reader gives their own harness to recreate an agent or a team,
-// assembled from the tiles' fields by this pure function. No model call: the same build gives the same text.
+// assembled from the tiles' fields by this pure function; its first line says so (AG-09). No model call: the same build gives the same text.
 //
 // The text runs in a fixed order (Harness, Model, Instructions, Context file, Skills, MCP servers, Tools, Output rules, Rules
 // followed, Jobs, Knowledge base, Deployment, How it runs, Approvals and sandbox, Limits, Team, Approvals between steps, Example
@@ -16,6 +16,7 @@ import { leadOf, teamHarnessOf, teamSentences } from "./teamLinks";
 import { labelOf } from "@/lib/build/customEntry";
 import { BEHAVIOUR_COPY, agentBehaviourOf, hasBehaviourKeys, runsOfPayload, scheduleEndLabel } from "@/lib/build/agentBehaviour";
 import { limitLabel } from "@/lib/build/runLimit";
+import { MADE_FROM_DETAILS } from "@/lib/build/agentCode";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
 
@@ -568,7 +569,7 @@ function codePartSections(steps: readonly Step[]): string[] {
 function finish(sections: string[], into: Collect): SetupPrompt {
   const variables = [...into.variables.entries()].map(([name, description]) => ({ name, description }));
   if (variables.length > 0) sections.push(variables.map((variable) => `Replace {${variable.name}}${variable.description ? ` (${lowerFirst(variable.description)})` : ""} before running.`).join("\n"));
-  return { text: sections.join("\n\n"), variables, secrets: into.secrets, notCarried: [...new Set(into.notCarried)] };
+  return { text: (sections.length > 0 ? [MADE_FROM_DETAILS, ...sections] : []).join("\n\n"), variables, secrets: into.secrets, notCarried: [...new Set(into.notCarried)] };
 }
 
 /** Why Copy setup prompt is off, or null when it can copy: an agent with no instructions whose harness is not vendor-hosted. */

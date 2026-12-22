@@ -85,7 +85,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 const sameTool = (a: string | null | undefined, b: string | null | undefined): boolean => Boolean(a && b) && (toolFor(a)?.id ?? a) === (toolFor(b)?.id ?? b);
 
 /** Each tool it names, with what it could do and whose account: the agent's own permission first, then the tool's tile. */
-function toolsOf(payload: Record<string, unknown>, nodes: AccessFrom["nodes"] = []) {
+export function agentToolsOf(payload: Record<string, unknown>, nodes: AccessFrom["nodes"] = []) {
   const own = agentFieldsOf(payload).toolPermissions ?? {};
   const said = new Map(Object.entries(own).map(([tool, permission]) => [toolName(tool) ?? tool, accessOfPermission(permission, null)] as const));
   for (const ref of toolRefsOf(payload)) {
@@ -114,7 +114,7 @@ export function accessLinesOf({ payload: raw, session = null, nodes }: AccessFro
 
   const reach = (session?.access ?? []).map((entry): AccessLine => ({ thing: "reach", text: REACH[entry.system][entry.scope], ...fromSession }));
 
-  const tools = toolsOf(payload, nodes);
+  const tools = agentToolsOf(payload, nodes);
   const can = tools.flatMap((tool): AccessLine[] => (tool.access ? [{ thing: "tools", text: ACCESS_COPY.tool[tool.access](tool.name) }] : []));
 
   const mode = (): AccessLine[] => {
