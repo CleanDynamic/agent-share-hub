@@ -74,7 +74,7 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { ROUTE, TEXT_LINK_BOX } from "./tileRecipes";
-import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
+import { AREA_LINE, AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
 export { GrowArea, useGrowingArea } from "./growingArea";
 export { useOptionalSections } from "./useOptionalSections";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
@@ -727,6 +727,8 @@ export function FieldInput({ phone, mono = false, width, headline = false, onFoc
 }
 
 export interface FieldAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "style"> {
+  /** AG-03: never taller than `rows`: a whole file is pasted in it, and what was read from it is under it. It scrolls inside; the notepad shows it whole. */
+  capped?: boolean;
   phone: boolean;
   rows: number;
   mono?: boolean;
@@ -789,7 +791,7 @@ export const PHONE_TITLE_FIELD = 36;
  * The title is shared with the notepad: editing one edits the other. An untitled box shows nowhere else.
  */
 /* `placeholder` is accepted so callers compile and is not drawn: a box in a modal is empty. */
-export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, ...rest }: FieldAreaProps) {
+export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, capped = false, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
@@ -867,7 +869,7 @@ export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, o
                 },
               }
             : null)}
-          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
+          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(capped ? { maxHeight: rows * AREA_LINE + 2 * 8 + 2, overflowY: "auto" } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
         />
         <button
           ref={expand}
@@ -1550,9 +1552,9 @@ export function FactList({ children }: { children: ReactNode }) {
 
 /** WD-02 (Part 3): a fact is a row of key and value. One key width per window (`FACT_KEY`, 128), the key a field label, the value at body size, a hairline between rows. */
 export const FACT_KEY = 128;
-export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean }) {
+export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false, rowTestId, question }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean; rowTestId?: string; /** AG-04: the question a review's row is of. */ question?: string }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
+    <div data-testid={rowTestId} data-question={question} style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
       <dt style={{ ...LABEL, margin: 0 }}>{label}</dt>
       <dd data-testid={testId} style={{ margin: 0, ...(mono ? { ...type(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO } : type(textStep.body, 400, t.text, 20)), overflowWrap: "anywhere", minWidth: 0 }}>
         {children}

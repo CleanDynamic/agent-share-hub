@@ -10,12 +10,16 @@
    5. What happens when it finishes? `on_finish`: the lead merges the work, each agent's work is kept as it is, or the builder
       chooses, with one optional line.
 
+   AG-04: every answer says where it came from, and every question but which agents are in it can be answered with a state. The
+   review lists the answers in four groups.
+
    What the team is for (`purpose`) and what only the tile's own window has are under More detail. Adding, Back on the
    first question goes to "What are you recording?" (AG-02). Nothing here asks for, shows or stores a secret. */
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { ANSWER_COPY, fromLabel, hidesValue, statedAnswer, type AnswerFrom, type AnswerFroms, type AnswerStates, type TeamAnswer, type TeamStated } from "@/lib/agents/answerSource";
 import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX, startLabel, finishLabel, type AgentBehaviour, type AgentFinish, type StartEntry } from "@/lib/build/agentBehaviour";
 import { foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { TITLE_MAX } from "@/lib/build/graph";
@@ -24,10 +28,13 @@ import { MAKER, MERGES, MERGE_LABEL, TEAM_INSTRUCTIONS_COPY, WORKSPACE_COPY, WOR
 import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, type AgentPattern } from "@/lib/build/tileExtras";
 
 import { AddAgentDialog, AGENT_DIALOG_COPY, FinishesField, StartsField, finishToSave, type AddAgentDialogProps, type AddAgentInput } from "./AddAgentDialog";
+import { PASTE_FILE_COPY, wordsIn } from "./AgentFileField";
+import { AnswerStateField } from "./AnswerStateField";
 import { ChoiceRows } from "./ChoiceRows";
 import type { EditMode } from "./ModalFrame";
 import { Alert, Block, BlockHead, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
+import type { ReviewEntry } from "./progressionModel";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
 export const TEAM_DIALOG_COPY = {
@@ -66,6 +73,8 @@ export const TEAM_DIALOG_COPY = {
   purpose: AGENT_DIALOG_COPY.purpose,
   purposePlaceholder: "Writes and checks the weekly newsletter",
   moreDetail: "More detail",
+  /** AG-04: the review's short labels. */
+  rows: { name: "Name", agents: "Agents", instructions: "Instructions", pattern: "Pattern", workspace: "Workspace", starts: "Starts", finishes: "Finishes", onFinish: "At the end" },
   agentsAnswer: (labels: readonly string[]) => labels.join(", "),
 } as const;
 
@@ -91,6 +100,9 @@ export interface AddTeamInput {
   workspace?: Workspace | null;
   behaviour?: AgentBehaviour | null;
   onFinish?: OnFinish | null;
+  /** AG-04: where each stored answer came from, and the questions answered with a state. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
 }
 
 /** What the window starts with on a team that is there. */
@@ -102,6 +114,9 @@ export interface TeamCurrent {
   workspace: Workspace | null;
   behaviour: AgentBehaviour | null;
   onFinish: OnFinish | null;
+  /** AG-04. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
 }
 
 export interface AddTeamDialogProps {
@@ -135,6 +150,7 @@ interface Held {
   finishes: AgentFinish | null;
   atMost: string;
   onFinish: OnFinish | null;
+  states: AnswerStates;
 }
 
 const NOT_SAID = "none";
@@ -153,6 +169,9 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
   const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
   const [onFinish, setOnFinish] = useState<OnFinish | null>(current?.onFinish ?? null);
+  const [states, setStates] = useState<AnswerStates>(current?.states ?? {});
+  const [given, setGiven] = useState<Record<TeamAnswer, string | null> | null>(null);
+  const off = (key: TeamStated): boolean => hidesValue(states[key]);
   /** SW-09: the builder's description, kept while the Agent progression is open over the team's. */
   const [description, setDescription] = useState("");
   /** The Agent progression, open over the team's while an agent is added; the team's opens again on its first question. */
@@ -168,25 +187,56 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const enough = rows.length >= 2;
 
   const behaviour = (): AgentBehaviour | null => {
-    const said = starts.map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
-    const finish = finishToSave(finishes, atMost);
+    const said = (off("starts") ? [] : starts).map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
+    const finish = off("finishes") ? null : finishToSave(finishes, atMost);
     const atOnce = first?.atOnce ?? null;
     if (said.length === 0 && !finish && atOnce === null) return null;
     return { starts: said, finishes: finish, atOnce };
   };
   const finishSaid = (): OnFinish | null => (onFinish ? { how: onFinish.how, ...(onFinish.detail?.trim() ? { detail: onFinish.detail.trim() } : null) } : null);
 
-  const input = (): AddTeamInput => ({
+  /** What the controls hold for each answer, to tell a changed one from one that was there; null for none. */
+  const values = (): Record<TeamAnswer, string | null> => ({
     name: name.trim() || null,
+    purpose: purpose.trim() || null,
+    instructions: instructions.trim() || null,
+    pattern,
+    workspace: workspace ? JSON.stringify(workspace) : null,
+    starts: starts.length > 0 ? JSON.stringify(starts) : null,
+    finishes: finishes ? JSON.stringify([finishes, atMost]) : null,
+    on_finish: onFinish ? JSON.stringify(onFinish) : null,
+  });
+  /** AG-04: a team has no file and no session of its own: an answer is the builder's, or was there before this was recorded. */
+  const froms = (): AnswerFroms => {
+    const now = values();
+    return Object.fromEntries(
+      (Object.keys(now) as TeamAnswer[]).flatMap((key): [string, AnswerFrom][] => {
+        if (key !== "purpose" && off(key)) return [[key, { from: "you" }]];
+        if (now[key] === null) return [];
+        if (current && (!given || given[key] === now[key])) return current.from?.[key] ? [[key, current.from[key]]] : [];
+        return [[key, { from: "you" }]];
+      }),
+    );
+  };
+  useLayoutEffect(() => {
+    setGiven(values());
+    // What the window opened with, once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const input = (): AddTeamInput => ({
+    name: off("name") ? null : name.trim() || null,
     ...(purpose.trim() ? { purpose: purpose.trim() } : null),
-    ...(instructions.trim() ? { instructions: instructions.trim() } : null),
+    ...(!off("instructions") && instructions.trim() ? { instructions: instructions.trim() } : null),
     agents: added,
     ...(removed.length > 0 ? { removed } : null),
-    pattern,
-    workspace,
+    pattern: off("pattern") ? null : pattern,
+    workspace: off("workspace") ? null : workspace,
     behaviour: behaviour(),
-    onFinish: finishSaid(),
+    onFinish: off("on_finish") ? null : finishSaid(),
+    ...(Object.keys(states).length > 0 ? { states } : null),
   });
+  const saved = (): AddTeamInput => ({ ...input(), from: froms() });
   const opened = useRef(JSON.stringify(input()));
 
   /** SW-09: found answers into the controls; the questions they answered. A team's agents are never found: each is added. */
@@ -220,7 +270,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     return ids;
   };
 
-  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, workspace, starts, finishes, atMost, onFinish });
+  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, workspace, starts, finishes, atMost, onFinish, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -233,6 +283,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     setFinishes(held.finishes);
     setAtMost(held.atMost);
     setOnFinish(held.onFinish);
+    setStates(held.states);
   };
 
   const teamLabel = name.trim() || defaultName;
@@ -260,6 +311,29 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const workspaceAnswer = workspace ? [WORKSPACE_SHORT[workspace.kind], takesMerge(workspace.kind) && workspace.merge ? MERGE_LABEL[workspace.merge] : null].filter(Boolean).join(" · ") : null;
   const finishAnswer = finishSaid();
 
+  const ROWS = TEAM_DIALOG_COPY.rows;
+  /** AG-04: a question's controls, with Not shared and the other states under them. */
+  const withState = (key: TeamStated, label: string, controls: ReactNode): ReactNode => (
+    <AnswerStateField
+      label={label}
+      state={states[key] ?? null}
+      phone={phone}
+      onChange={(next) =>
+        setStates((now) => {
+          const { [key]: _was, ...others } = now;
+          return next ? { ...others, [key]: next } : others;
+        })
+      }
+    >
+      {controls}
+    </AnswerStateField>
+  );
+  const came = froms();
+  const line = (id: keyof typeof ROWS, group: ReviewEntry["group"], answer: string | null, key?: TeamStated): ReviewEntry => {
+    const from = key ? came[key] : { from: "you" as const };
+    return { id, group, label: ROWS[id], answer: statedAnswer(answer, key ? states[key] : null), source: from ? fromLabel(from) : null };
+  };
+
   const questions: ProgressionScreen<null>[] = [
     {
       id: "agents",
@@ -268,11 +342,16 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       required: !edit,
       answered: enough,
       answer: [name.trim() || (edit ? defaultName : null), rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null].filter(Boolean).join(": ") || null,
+      rows: [line("name", "setup", name.trim() || (edit ? defaultName : null), "name"), line("agents", "setup", rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null)],
       render: () => (
         <>
-          <Row id={`${uid}-name`} label={TEAM_DIALOG_COPY.name} phone={phone} noRule>
-            <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={defaultName} onChange={(event) => setName(event.target.value)} />
-          </Row>
+          {withState(
+            "name",
+            ROWS.name,
+            <Row id={`${uid}-name`} label={TEAM_DIALOG_COPY.name} phone={phone} noRule>
+              <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={defaultName} onChange={(event) => setName(event.target.value)} />
+            </Row>,
+          )}
           <Block label={TEAM_DIALOG_COPY.agents} testId="team-agents">
             <BlockHead label={TEAM_DIALOG_COPY.agents} count={String(rows.length)} />
             {rows.length > 0 ? (
@@ -299,9 +378,10 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       id: "together",
       title: TEAM_DIALOG_COPY.questions.together,
       answer: pattern ? AGENT_PATTERN_LABEL[pattern] : null,
+      rows: [line("pattern", "work", pattern ? AGENT_PATTERN_LABEL[pattern] : null, "pattern"), line("instructions", "setup", instructions.trim() ? PASTE_FILE_COPY.words(wordsIn(instructions)) : null, "instructions")],
       render: () => (
         <>
-          <Block noRule testId="team-pattern">
+          {withState("pattern", ROWS.pattern, <Block noRule testId="team-pattern">
             <ChoiceRows<AgentPattern>
               label={TEAM_DIALOG_COPY.pattern}
               name={`${uid}-pattern`}
@@ -310,11 +390,11 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
               onChange={setPattern}
               rows={AGENT_PATTERNS.map((value) => ({ value, label: AGENT_PATTERN_LABEL[value], line: TEAM_DIALOG_COPY.patternLine[value] }))}
             />
-          </Block>
-          <Block label={TEAM_INSTRUCTIONS_COPY.label} testId="team-instructions">
+          </Block>)}
+          {withState("instructions", ROWS.instructions, <Block label={TEAM_INSTRUCTIONS_COPY.label} testId="team-instructions">
             <BlockHead label={TEAM_INSTRUCTIONS_COPY.label} htmlFor={`${uid}-instructions`} />
             <FieldArea phone={phone} id={`${uid}-instructions`} rows={4} value={instructions} placeholder={TEAM_INSTRUCTIONS_COPY.placeholder} onChange={(event) => setInstructions(event.target.value)} />
-          </Block>
+          </Block>)}
         </>
       ),
     },
@@ -322,7 +402,8 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       id: "where",
       title: TEAM_DIALOG_COPY.questions.where,
       answer: workspaceAnswer,
-      render: () => (
+      rows: [line("workspace", "work", workspaceAnswer, "workspace")],
+      render: () => withState("workspace", ROWS.workspace,
         <Block noRule testId="team-workspace">
           <ChoiceRows<WorkspaceKind>
             label={TEAM_DIALOG_COPY.workspace}
@@ -364,23 +445,24 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
               ) : null}
             </>
           ) : null}
-        </Block>
+        </Block>,
       ),
     },
     {
       id: "when",
       title: TEAM_DIALOG_COPY.questions.when,
       answer: whenAnswer || null,
+      rows: [line("starts", "work", starts.length > 0 ? starts.map(startLabel).join(", ") : null, "starts"), line("finishes", "work", said?.finishes ? finishLabel(said.finishes) : null, "finishes")],
       render: () => (
         <>
-          <Block label={TEAM_DIALOG_COPY.starts} noRule testId="team-starts">
+          {withState("starts", ROWS.starts, <Block label={TEAM_DIALOG_COPY.starts} noRule testId="team-starts">
             <BlockHead label={TEAM_DIALOG_COPY.starts} />
             <StartsField starts={starts} onChange={setStarts} phone={phone} />
-          </Block>
-          <Block label={TEAM_DIALOG_COPY.finishes} testId="team-finishes">
+          </Block>)}
+          {withState("finishes", ROWS.finishes, <Block label={TEAM_DIALOG_COPY.finishes} testId="team-finishes">
             <BlockHead label={TEAM_DIALOG_COPY.finishes} />
             <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
-          </Block>
+          </Block>)}
         </>
       ),
     },
@@ -388,7 +470,8 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       id: "finish",
       title: TEAM_DIALOG_COPY.questions.finish,
       answer: finishAnswer ? onFinishLabel(finishAnswer) : null,
-      render: () => (
+      rows: [line("onFinish", "output", finishAnswer ? onFinishLabel(finishAnswer) : null, "on_finish")],
+      render: () => withState("on_finish", ROWS.onFinish,
         <Block noRule testId="team-on-finish">
           <ChoiceRows<OnFinishHow>
             label={TEAM_DIALOG_COPY.onFinish}
@@ -408,7 +491,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
               onChange={(event) => setOnFinish((now) => (now ? { ...now, detail: event.target.value } : now))}
             />
           ) : null}
-        </Block>
+        </Block>,
       ),
     },
   ];
@@ -433,14 +516,16 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       start={back}
       more={more}
       moreLabel={TEAM_DIALOG_COPY.moreDetail}
+      grouped
+      note={states.instructions === "not_shared" ? ANSWER_COPY.notEnough : null}
       snapshot={snapshot}
       restore={restore}
       isDirty={() => JSON.stringify(input()) !== opened.current}
       onSave={() => {
         if (!edit && !enough) return;
         const note = preparedDescription(description).text;
-        if (edit) edit.onSave(input());
-        else onAdd?.({ ...input(), ...(note ? { note } : null) });
+        if (edit) edit.onSave(saved());
+        else onAdd?.({ ...saved(), ...(note ? { note } : null) });
         onClose();
       }}
       onClose={onClose}

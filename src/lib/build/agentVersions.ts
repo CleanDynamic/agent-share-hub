@@ -77,6 +77,9 @@ export const SETUP_KEYS = [
   "finishes",
   "at_once",
   "runs",
+  // AG-03: the file it was read from, and its harness's own tools.
+  "agent_file",
+  "built_in_tools",
 ] as const;
 
 /** The keys versions are written under. A copy starts without them: they are the original's history (`forkRules.ts`). */

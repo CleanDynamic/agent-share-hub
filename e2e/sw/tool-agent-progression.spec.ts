@@ -87,10 +87,12 @@ test("an agent, added by keyboard only", async ({ page }) => {
   await next(page);
 
   await expect(title(page)).toHaveText("Review");
-  await expect(reviewRow(page, "What is it called, and what is it for?")).toContainText("Ticket router · Routes support tickets");
+  // AG-04: a short label for each answer, in four groups.
+  await expect(reviewRow(page, "Name")).toContainText("Ticket router");
+  await expect(reviewRow(page, "What for")).toContainText("Routes support tickets");
 
   // When it starts was not asked: it is under More detail, and Next comes back to the review.
-  await tabTo(page, page.getByRole("button", { name: "Edit: When does it start?" }));
+  await tabTo(page, page.getByRole("button", { name: "Answer: When does it start?" }));
   await page.keyboard.press("Enter");
   await tabTo(page, page.getByRole("checkbox", { name: "When something happened" }));
   await page.keyboard.press("Space");
@@ -98,6 +100,6 @@ test("an agent, added by keyboard only", async ({ page }) => {
   await page.keyboard.type("A new ticket");
   await next(page);
   await expect(title(page)).toHaveText("Review");
-  await expect(page.getByTestId("aside-row").filter({ hasText: "When does it start?" })).toContainText("When something happened · A new ticket");
+  await expect(page.getByTestId("aside-row").filter({ hasText: "Starts" })).toContainText("When something happened · A new ticket");
   await tabTo(page, page.getByRole("button", { name: "Save" }));
 });

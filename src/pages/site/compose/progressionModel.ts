@@ -38,6 +38,9 @@ export const AGENT_PATHS = {
 
 export type AgentPath = keyof typeof AGENT_PATHS;
 
+/** AG-03: what an agent read from its file is asked: the questions of one the builder made, then the two no file answers. */
+export const PASTED_ASKS = [...AGENT_PATHS.made, "starts", "produced"] as const;
+
 /** How many questions follow an answer. */
 export const pathCount = (path: AgentPath): number => AGENT_PATHS[path].length;
 
@@ -59,6 +62,12 @@ export const PROGRESSION_COPY = {
   save: "Save",
   edit: "Edit",
   editOne: (title: string) => `Edit: ${title}`,
+  /** AG-04: a grouped review's missing answer. */
+  answer: "Answer",
+  answerOne: (title: string) => `Answer: ${title}`,
+  /** A question's second row and those after it. */
+  editPart: (label: string, title: string) => `Edit ${label}: ${title}`,
+  answerPart: (label: string, title: string) => `Answer ${label}: ${title}`,
   notRecorded: "Not recorded",
   /** Escape with answers not saved: said in the footer, never a second window. */
   discard: "Discard your answers?",
@@ -117,6 +126,23 @@ export function shareDone<A>(questions: readonly ProgressionQuestion<A>[], answe
   if (at === REVIEW || total + lead === 0) return 1;
   if (total === 0) return 0; // nothing picked yet, so nothing to pass
   return (index - 1 + lead) / (total + lead);
+}
+
+/** AG-04: the groups an agent's or a team's review lists its answers in, always in this order. */
+export const REVIEW_GROUPS = ["setup", "work", "access", "output"] as const;
+export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
+export const REVIEW_GROUP_LABEL: Record<ReviewGroup, string> = { setup: "Setup", work: "Work", access: "Access", output: "Output" };
+
+/** AG-04: one line of a grouped review. A question can have several ("Harness" and "Model"). */
+export interface ReviewEntry {
+  id: string;
+  group: ReviewGroup;
+  /** A short label: "Harness". */
+  label: string;
+  /** Null reads Not recorded, with Answer. */
+  answer: string | null;
+  /** Where it came from, at the right: "From the file". */
+  source: string | null;
 }
 
 /** One row of the review: the question, its answer (null reads Not recorded) and what the answer came from. */

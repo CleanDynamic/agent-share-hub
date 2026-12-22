@@ -13,6 +13,8 @@
    A PROMPT FROM A SESSION is refused when it is already in the build, and
    while it is on its way, so a double press adds it once. */
 
+import type { AgentFile } from "@/lib/agents/agentSource";
+import type { AnswerFroms, AnswerStates } from "@/lib/agents/answerSource";
 import type { ReplyKind } from "@/lib/build/replyKind";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -238,6 +240,12 @@ export interface AgentInput extends AgentSetupInput {
   purpose?: string;
   behaviour?: AgentBehaviour | null;
   approval?: ApprovalMode | null;
+  /** AG-03: its harness's own tools, and the file it was read from. */
+  builtInTools?: string[];
+  file?: AgentFile;
+  /** AG-04: where each answer came from, and the questions answered with a state. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
   /** SW-08 P1: an agent added inside this team. */
   parentId?: string | null;
 }
@@ -252,6 +260,9 @@ export interface TeamInput {
   workspace?: Workspace | null;
   behaviour?: AgentBehaviour | null;
   onFinish?: OnFinish | null;
+  /** AG-04. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
   session?: string | null;
 }
 
@@ -973,12 +984,14 @@ export function useComposePrompts({
     ...(purpose?.trim() ? { purpose: purpose.trim() } : null),
     ...(behaviour ? Object.fromEntries(Object.entries(behaviourPatch(behaviour)).filter(([, value]) => value !== null)) : null),
   });
+  const answersOf = ({ from, states }: Pick<AgentInput, "from" | "states">) => ({ ...(from && Object.keys(from).length > 0 ? { answer_from: from } : null), ...(states && Object.keys(states).length > 0 ? { answer_state: states } : null) });
   /** CA-13 P6, CA-15 P7: what an agent says beyond its setup, written to the agent itself (the one that leads a team, too). */
   const dressAgent = async (agent: BuildNode, input: AgentInput, own: boolean): Promise<BuildNode> => {
-    const { helpers, traceUrl, limits, output, sample, approval } = input;
+    const { helpers, traceUrl, limits, output, sample, approval, builtInTools, file } = input;
+    const answers = answersOf(input);
     let made = agent;
     if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(own ? saidOf(input) : null) };
+    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(builtInTools?.length ? { built_in_tools: builtInTools } : null), ...(file ? { agent_file: file } : null), ...answers, ...(own ? saidOf(input) : null) };
     return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
   };
 
@@ -1005,7 +1018,7 @@ export function useComposePrompts({
     }, null);
 
   /** SW-08 P1: Add › Agent › Multi-agent team: the team, its lead first, then each agent inside it, then the team's own answers. */
-  const addTeamOf = ({ name, purpose, instructions, agents, pattern, workspace, behaviour, onFinish, session }: TeamInput) =>
+  const addTeamOf = ({ name, purpose, instructions, agents, pattern, workspace, behaviour, onFinish, from, states, session }: TeamInput) =>
     attempt("Couldn't add the team. Try again.", async () => {
       const [lead, ...others] = agents;
       if (!lead) return null;
@@ -1018,6 +1031,7 @@ export function useComposePrompts({
         ...(workspace ? { workspace } : null),
         ...(onFinish ? { on_finish: onFinish } : null),
         ...saidOf({ purpose, behaviour }),
+        ...answersOf({ from, states }),
       };
       const made = Object.keys(teamExtras).length > 0 ? await setExtras(team, teamExtras) : team;
       nodes.record(made.id, made);

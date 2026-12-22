@@ -11,6 +11,8 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { ANSWER_COPY, answerStatesOf, hidesValue, type AgentStated, type TeamStated } from "@/lib/agents/answerSource";
+import { AGENT_FILE_COPY, builtInToolsOf } from "@/lib/agents/agentSource";
 import { VERSION_COPY } from "./agentVersions";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
@@ -417,7 +419,13 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
     labelOf: (tile) => ((tile.kind === "agent" && tile.route) ? ROUTE_VIEW_COPY.label : team ? "Team" : "Models"),
   },
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
-  S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
+  S("tools", "Available tools", "Apps the agent can call", (tile) => {
+    if (tile.kind !== "agent") return null;
+    // AG-03: its harness's own tools first; they are no app of the build.
+    const own = builtInToolsOf(payloadOf(tile));
+    const apps = tile.setup?.tools ?? [];
+    return chips([...own, ...apps], [own.length > 0 ? `${own.length} ${AGENT_FILE_COPY.builtIn}` : null, apps.length > 0 || own.length === 0 ? noun(apps.length, "app") : null].filter(Boolean).join(" · "));
+  }),
   // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
   S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
@@ -639,12 +647,22 @@ export function sectionsOf(kind: TileKind): readonly SectionDef[] {
 /** UX-02 P9: sections read from the tile, not asked for: never named as not set. */
 const READ_ONLY = new Set(["file", "place", "stepNote"]);
 
+/** AG-04: the section that says each of an agent's or a team's answers, for one answered with a state in place of a value. */
+const STATED_SECTION: Partial<Record<string, AgentStated | TeamStated>> = { model: "where", instructions: "instructions", tools: "tools", starts: "starts", memory: "memory", output: "output", pattern: "pattern" };
+const statedSection = (tile: DetailsView, key: string, label: string): SectionValue | null => {
+  if (tile.kind !== "agent" && tile.kind !== "team") return null;
+  const question = STATED_SECTION[key];
+  // A team's first section is where it is, not its model.
+  const state = question && !(tile.kind === "team" && question === "where") ? answerStatesOf(payloadOf(tile))[question] : undefined;
+  return state && hidesValue(state) ? one(label, ANSWER_COPY.state[state]) : null;
+};
+
 /** What a tile holds, section by section, in order; an empty section is left out and named in `notSet`. */
 export function readSections(tile: DetailsView, build: BuildFacts): { sections: ReadSection[]; notSet: string[] } {
   const sections: ReadSection[] = [];
   const notSet: string[] = [];
   for (const def of sectionsOf(tile.kind)) {
-    const value = def.read(tile, build);
+    const value = statedSection(tile, def.key, def.label) ?? def.read(tile, build);
     if (value) sections.push({ key: def.key, label: def.labelOf?.(tile) ?? def.label, value });
     else if (!READ_ONLY.has(def.key)) notSet.push(def.label);
   }

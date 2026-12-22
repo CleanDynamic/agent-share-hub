@@ -28,7 +28,7 @@ export const RECORDING_COPY = {
   noSteps: "This build has no steps yet",
   /** The site's `team` type is not switched on. */
   noTeams: "Not available yet",
-  /** AG-03 opens it; until then it is not drawn. */
+  /** AG-03. */
   paste: "Paste its file instead",
   pasteLine: "From .claude/agents, .codex/agents or .cursor/agents. Read, never run.",
   questions: {
@@ -103,6 +103,8 @@ export interface AgentPathsData {
   onChangeAgent: (id: string, input: AddAgentInput, changedIn: string | null, run?: RecordedRun) => void;
   /** The subagent, under the chosen step. */
   onAddInside: (stepId: string, input: SubagentInput) => void;
+  /** AG-03: an AGENTS.md or a CLAUDE.md pasted as an agent, added to the build as the file it is. */
+  onAddFile?: (file: File) => void;
 }
 
 export function RecordingField({ name, value, onChange, data, teams, onPaste, phone }: { name: string; value: AgentPath | null; onChange: (path: AgentPath) => void; data?: AgentPathsData; teams: "on" | "off" | "none"; onPaste?: () => void; phone: boolean }) {
