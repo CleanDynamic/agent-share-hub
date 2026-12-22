@@ -131,6 +131,8 @@ import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
 import { DotLine, Quiet, ToolMark } from "./refinedPieces";
+import { leadOf } from "@/lib/build/teamLinks";
+import { TeamSentences, sentencesOfStep } from "@/components/build/TeamSentences";
 import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext, WaitsLine, mentionTeam } from "@/components/build/teamLines";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { KIND_ICON } from "./phone/phoneEditorModel";
@@ -397,6 +399,8 @@ export interface BuildListProps {
   onAddAgentPrompt: (agentId: string, text: string) => Promise<boolean>;
   /** UI-P69: "Add an agent to this team". */
   onAddAgentTo: (teamId: string) => void;
+  /** AG-08: a team's sentence pressed: its window opens on how they worked together. Absent, the sentences are plain. */
+  onEditTogether?: (teamId: string) => void;
   /** SV-18: "Add from Library" inside an agent (its prompts) or a team (its agents). Absent: the row is not shown. */
   onAddFromLibrary?: (parentId: string) => void;
   /** TF-06: "Attach a file" opens the file picker for this prompt. Absent: the item is not shown. */
@@ -2145,11 +2149,12 @@ const AGENT_TILE_TOOLS = 3;
 function TeamAgents({ team }: { team: Step }) {
   const INDENT = useTileIndent();
   const full = useTileFull();
+  const lead = leadOf(team.teamWork, team.children.map((agent) => agent.id));
   return (
     <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
       <ul data-testid="team-agents" style={LIST_BOX}>
         {team.children.map((agent, at) => {
-          const right = [at === 0 ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
+          const right = [agent.id === lead ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
           return (
             <li key={agent.id} data-testid="team-agent" style={listRow(at === 0)}>
               <span style={wholeIf(full, { ...text(textStep.body, 400, agent.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis })}>{stepTitle(agent)}</span>
@@ -2167,6 +2172,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const focus = useItemRing(step.id);
   const isTeam = step.kind === "team";
   const noun = isTeam ? "Team" : "Agent";
+  /** AG-08: its first agent is said to lead only where the team says so. */
+  const leads = isTeam && step.children.length > 0 && leadOf(step.teamWork, step.children.map((agent) => agent.id)) === step.children[0].id;
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
@@ -2228,6 +2235,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       {isTeam ? (
         <>
           <TeamAgents team={step} />
+          {/* AG-08: how they worked together; the builder presses one to edit it. */}
+          <TeamSentences sentences={sentencesOfStep(step)} onEdit={props.reader || !props.onEditTogether ? undefined : () => props.onEditTogether?.(step.id)} phone={phone} style={{ paddingLeft: INDENT }} />
           <TeamHead team={step} style={{ paddingLeft: INDENT }} />
         </>
       ) : (
@@ -2266,14 +2275,14 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           const open = isTeam && (openAgent === child.id || full);
           return (
             <div key={child.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {isTeam && index === 1 ? (
+              {isTeam && index === 1 && leads ? (
                 <span data-testid="handed-work-to" style={{ ...text(textStep.meta, 500, t.label), paddingTop: 4 }}>
                   {TEAM_COPY.handedTo}
                 </span>
               ) : null}
               <InnerCard
                 step={child}
-                eyebrow={isTeam ? (index === 0 ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
+                eyebrow={isTeam ? (index === 0 && leads ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
                 runs={isTeam ? stepRunsLabel(child) : undefined}
                 outside={isTeam ? outsideOf(child, props) : []}
                 made={props.madeNames?.[child.id]}

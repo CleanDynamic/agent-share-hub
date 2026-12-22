@@ -117,7 +117,7 @@ describe.skip("the build page, every kind with its optional details given: read 
 
   it("tells a reader a team's pattern, a check's method, reviewer, scoring, model and evidence", () => {
     page(full());
-    expect(facts(byKind("team"))).toEqual([["Orchestration pattern", "Parallel then merged"]]);
+    expect(facts(byKind("team"))).toEqual([["How they worked together", "Work in parallel, then combine"]]);
     expect(facts(byKind("check"))).toEqual([["Test method", "Automated"], ["Reviewer", "Client"], ["Scoring method", "Metric against a target · 95%"], ["Model tested", "Opus 5.5 · v1"], ["Evidence", "https://example.com/results"]]);
   });
 

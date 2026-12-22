@@ -4,6 +4,7 @@
 import { useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { TeamSentences } from "./TeamSentences";
 import { AGENT_PANEL_COPY, type AgentPanel, type PanelBlock, type PanelRow } from "@/lib/build/agentPanel";
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
 import { t } from "@/lib/theme/tokens";
@@ -79,6 +80,12 @@ function Work({ work, onSelect }: { work: AgentPanel["work"]; onSelect?: (id: st
   return (
     <>
       <Rows rows={work.rows} />
+      {work.happens.length > 0 ? (
+        <div style={BLOCK_PART}>
+          <h5 style={SMALL_HEAD}>{AGENT_PANEL_COPY.happens}</h5>
+          <TeamSentences sentences={work.happens} />
+        </div>
+      ) : null}
       {work.instructions ? (
         <div style={BLOCK_PART}>
           <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>

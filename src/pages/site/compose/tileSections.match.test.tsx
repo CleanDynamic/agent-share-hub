@@ -95,18 +95,18 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Model tested": "Which model and version?",
   // SW-07 P2: the Agent progression.
   "System instructions": "What is it called, and what is it for?",
-  "Team instructions": "How do they work together?",
+  "Team instructions": "Which agents are in it?",
   "When it starts": "When does it start?",
   Models: "What can it use?",
   Harness: "What can it use?",
   "Available tools": "What can it use?",
   Memory: "What can it use?",
-  Helpers: "What can it use?",
+  "Supporting model calls": "What can it use?",
   Approvals: "What could it do without asking?",
   Limits: "What did it produce?",
   "Output and destination": "What did it produce?",
   "Sample transcript": "What did it produce?",
-  "Orchestration pattern": "How do they work together?",
+  "How they worked together": "How did they work together?",
 };
 
 /** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */

@@ -103,7 +103,7 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(footerFactsOf(of("ck"))).toEqual(["1 test case", "Last used 12 Oct 2026"]);
     expect(typeLineOf(of("tl"))).toBe("Tool · MCP server");
     expect(footerFactsOf(of("tl"))).toEqual(["Read and write", "Free plan"]);
-    expect(typeLineOf(of("tm"))).toBe("Multi-agent team · Parallel then merged");
+    expect(typeLineOf(of("tm"))).toBe("Multi-agent team · Work in parallel, then combine");
     expect(footerFactsOf(of("tm"))[0]).toBe("2 agents");
     expect(typeLineOf(of("ds"))).toBe("Dataset · Evaluation");
     expect(footerFactsOf(of("ds"))).toEqual([]); // WD-09: structure and access are on the tile's second line
@@ -157,11 +157,11 @@ describe("each kind's tile as its board (CA-15b P3)", () => {
     expect(within(check).getByTestId("check-status")).toBeTruthy();
   });
 
-  it("a team: its agents in a list, the lead marked Lead", () => {
+  it("a team: its agents in a list, nobody marked Lead where the team does not say who leads (AG-08)", () => {
     show(boardTiles());
     const agents = screen.getAllByTestId("team-agent");
-    expect(agents[0].textContent).toMatch(/^Menu writer.*Lead/);
-    expect(agents[1].textContent).not.toMatch(/Lead/);
+    expect(agents[0].textContent).toMatch(/^Menu writer/);
+    for (const agent of agents) expect(agent.textContent).not.toMatch(/Lead/);
   });
 
   it("a dataset: its structure in the data face, the columns no longer on the tile (WD-09)", () => {
