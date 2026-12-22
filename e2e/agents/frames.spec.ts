@@ -43,6 +43,8 @@ test("frames", async ({ browser }) => {
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(400);
   await page.getByTestId("title-add").click(); await page.waitForTimeout(700);
   await page.getByRole("menuitem", { name: /^Agent/ }).first().click(); await page.waitForTimeout(1000);
+  // AG-02: what is being recorded comes before the name.
+  await page.getByRole("radio", { name: /^An agent I made/ }).check({ force: true }); await page.getByTestId("progression-next").click(); await page.waitForTimeout(400);
   await page.getByLabel("Name", { exact: true }).first().fill("Estate letter drafter");
   await page.getByRole("button", { name: "Next", exact: true }).click(); await page.waitForTimeout(800);
   for (const n of ["record", "pasted", "review", "approvals", "team"]) {
