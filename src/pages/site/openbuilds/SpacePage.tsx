@@ -30,6 +30,7 @@ import { hiddenWorkKey, spaceWorkOf } from "./sharedWork";
 import { SpaceView } from "./SpaceView";
 import { PostControl } from "@/components/post/postControls";
 import { screenError } from "@/lib/auth/authMessages";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
@@ -87,7 +88,10 @@ export default function SpacePage() {
   const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
 
   const join = async () => {
-    if (!viewerId) return signIn();
+    if (!viewerId) {
+      if (space) finishAfterSignIn("join", space.id);
+      return signIn();
+    }
     if (!space) return;
     try {
       await joinSpace(space.id);
@@ -98,6 +102,8 @@ export default function SpacePage() {
       toast.error(screenError(error, JOIN_SPACE_FAILED, false));
     }
   };
+
+  useFinishAction("join", space?.id, viewerId !== null, () => void join());
 
   /* ── moderation: shown at once, put back if refused ── */
 

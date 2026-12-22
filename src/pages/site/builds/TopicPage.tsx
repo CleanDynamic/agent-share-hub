@@ -5,6 +5,7 @@
    With fewer builds the address leads to Builds with the same filter; a pair written the other way round to its one address; anything
    else to Builds. The tab is in the address (`?tab=steps`), beside Builds' own parameters. */
 
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { lazy, Suspense } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -65,7 +66,10 @@ function TopicBuilds({ topic }: { topic: Topic }) {
   const follows = useQuery({ queryKey: followsKey, queryFn: readTopicFollows, enabled: !authLoading, staleTime: SLOW_STALE_MS });
   const following = follows.data?.includes(topic.slug) ?? false;
   const onFollow = async () => {
-    if (!userId) return navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+    if (!userId) {
+      finishAfterSignIn("followTopic", topic.slug);
+      return navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+    }
     const was = follows.data ?? [];
     queryClient.setQueryData(followsKey, following ? was.filter((slug) => slug !== topic.slug) : [topic.slug, ...was]);
     try {
@@ -77,6 +81,11 @@ function TopicBuilds({ topic }: { topic: Topic }) {
       toast.error(following ? UNFOLLOW_FAILED : FOLLOW_FAILED);
     }
   };
+
+  // CN-12: a Follow pressed signed out is finished here.
+  useFinishAction("followTopic", topic.slug, userId !== null && Boolean(follows.data), () => {
+    if (!following) void onFollow();
+  });
 
   if (scope.data && !enough) return <Navigate to={galleryHref(topicFilters(topic))} replace />;
 
