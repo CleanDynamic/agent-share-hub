@@ -1173,6 +1173,8 @@ export interface OptionGridItem<V extends string> {
   value: V;
   label: string;
   disabled?: boolean;
+  /** RT-04: a logo before the label. */
+  mark?: ReactNode;
 }
 
 export interface OptionGridProps<V extends string> {
@@ -1202,13 +1204,13 @@ export function OptionGrid<V extends string>({ label, items, chosen, onPick, pho
       style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: space[2], minWidth: 0 }}
     >
       {items.map((item) => (
-        <OptionButton key={item.value} label={item.label} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} onPick={() => onPick(item.value)} />
+        <OptionButton key={item.value} label={item.label} mark={item.mark} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} onPick={() => onPick(item.value)} />
       ))}
     </div>
   );
 }
 
-function OptionButton({ label, chosen, disabled, phone, onPick }: { label: string; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
+function OptionButton({ label, mark, chosen, disabled, phone, onPick }: { label: string; mark?: ReactNode; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled });
   return (
     <button
@@ -1238,9 +1240,17 @@ function OptionButton({ label, chosen, disabled, phone, onPick }: { label: strin
         ...(phone ? { borderRadius: PHONE_TILE_RADIUS, border: 0, background: chosen ? t.action : t.control, color: chosen ? t.onAction : t.text, fontWeight: 500 } : null),
         ...(disabled ? { filter: t.dimFilter } : null),
         ...ring(state.focusVisible),
+        ...(mark ? { display: "flex", alignItems: "center", gap: space[2] } : null),
       }}
     >
-      {label}
+      {mark ? (
+        <>
+          {mark}
+          <span style={{ minWidth: 0, ...ELLIPSIS }}>{label}</span>
+        </>
+      ) : (
+        label
+      )}
     </button>
   );
 }

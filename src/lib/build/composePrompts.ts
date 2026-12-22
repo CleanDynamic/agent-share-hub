@@ -22,6 +22,7 @@
 // does the swap: it parks both rows before placing them, because the unique
 // index on (build_id, parent_id, position) is not deferrable.
 
+import { withMainModel } from "./stepModels";
 import type { ReplyKind } from "./replyKind";
 import { namedFilesOf } from "./attachments";
 import type { Json } from "@/integrations/supabase/types";
@@ -248,7 +249,7 @@ export async function setPromptModel(node: BuildNode, model: string | null): Pro
   const payload = { ...payloadOf(node) };
   if (model) payload.model = model;
   else delete payload.model;
-  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+  return upsertNode({ ...nodeRow(node), payload: withMainModel(payload) as Json });
 }
 
 /** CA-12 P12: the longest "What came back". */

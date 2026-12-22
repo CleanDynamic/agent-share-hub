@@ -6,11 +6,14 @@
    2. How was it connected? The nine ways (`CONNECTION_LABEL`), the six most used first and "Show all 9" for the rest, in the
       choice grid. For an MCP server, a second control on the same screen: Local (stdio) or Remote (HTTP), stored where an MCP
       server's place always was (`payload.runs_at`: `local`, `web`).
-   3. What did it do? Actions performed (`scopes`), then what it could do: Read only or Read and write (`permissions`).
-   4. Whose account did it use? `account`: the builder's own, a shared or team account, a separate service account, or none.
+      RT-04: under it, "Which server": the tool's own, or another by its link (`toolServer.ts`, `payload.server`).
+   3. Which models did it run? (RT-04) Only for a tool that offers models or routes to them: its models with their marks, the
+      first six then "Show all n", then "Another model" (RT-03's window). Several can be chosen (`payload.models`).
+   4. What did it do? Actions performed (`scopes`), then what it could do: Read only or Read and write (`permissions`).
+   5. Whose account did it use? `account`: the builder's own, a shared or team account, a separate service account, or none.
       A tool stored with `permissions: "delegated"` reads as Read and write with the builder's own account (`toolAccessOf`);
       the stored value is never rewritten unless the builder changes the answer.
-   5. What does it need? Required plan, setup steps (key names only) and alternatives, each optional.
+   6. What does it need? Required plan, setup steps (key names only) and alternatives, each optional.
 
    SW-09: added (never edited), with Describe it on, the window first offers a description that fills these answers.
 
@@ -31,18 +34,22 @@ import { foundOption, foundText, preparedDescription, type Found } from "@/lib/b
 import { CONNECTION_LABEL, TOOL_CONNECTIONS, TOOL_RUNS_AT, TOOL_SCOPES_MAX, type ToolConnection, type ToolRunsAt } from "@/lib/build/graph";
 import { TOOL_ALTERNATIVES_MAX, TOOL_PLAN_MAX, TOOL_SETUP_LINE_MAX, TOOL_SETUP_MAX, linesOf, type ToolPermission } from "@/lib/build/tileExtras";
 import { TOOL_ACCESSES, TOOL_ACCESS_LABEL, TOOL_ACCOUNTS, TOOL_ACCOUNT_LABEL, accessOfPermission, type ToolAccess, type ToolAccount } from "@/lib/build/toolAccess";
+import { isOfficial, ownServerOf, serverFromLink, toolModelChoices, toolModelName, type ToolServer } from "@/lib/build/toolServer";
 import { saveCustomEntry } from "@/lib/build/customEntries";
-import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, type CustomEntry, type CustomMadeBy } from "@/lib/build/customEntry";
+import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, labelOf, type CustomEntry, type CustomMadeBy } from "@/lib/build/customEntry";
 import { commandLine, maskSecrets, readMcpConfig, type FoundServer } from "@/lib/build/mcpConfig";
 import { toolFor, toolName } from "@/lib/tools/registry";
+import { normaliseModel } from "@/lib/models/registry";
 import { ModelMark } from "@/components/brand/ModelMark";
 
+import { AnotherModelDialog } from "./AnotherModelDialog";
 import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
 import type { EditMode } from "./ModalFrame";
-import { Alert, Block, BlockHead, FieldArea, FieldInput, FoundRow, Hint, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
+import { Alert, Block, BlockHead, FieldArea, FieldInput, FoundRow, Hint, OptionGrid, PickerFieldButton, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
 import { AppMark, ROUTE } from "./tileRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
+import { ServerField } from "./ServerField";
 import { ToolPicker, type PickerExtra } from "./ToolPicker";
 import { PICKER_JOBS } from "./toolPickerModel";
 
@@ -73,6 +80,8 @@ export const TOOL_DIALOG_COPY = {
   questions: {
     app: "Which tool?",
     connection: "How was it connected?",
+    /** RT-04. */
+    models: "Which models did it run?",
     did: "What did it do?",
     account: "Whose account did it use?",
     needs: "What does it need?",
@@ -82,6 +91,16 @@ export const TOOL_DIALOG_COPY = {
   transport: "Where the server ran",
   transportLocal: "Local (stdio)",
   transportRemote: "Remote (HTTP)",
+  /** RT-04: which MCP server, and the models it ran. */
+  whichServer: "Which server",
+  ownServer: (tool: string, host: string | null) => [`${tool}'s own`, host].filter(Boolean).join(" · "),
+  anotherByLink: "Or another: paste its link, npm package or repo",
+  serverLink: "Its link, npm package or repo",
+  /** A server's address or link may hold a key: what was taken out, by name only. */
+  linkNotSaved: (name: string) => `Not saved: ${name}.`,
+  models: (tool: string, n: number) => (n > 0 ? `${tool}: ${n} ${n === 1 ? "model" : "models"}` : "Models"),
+  anotherModel: "Another model",
+  anotherModelPlaceholder: "Type a model name",
   setupCount: (n: number) => `${n} setup ${n === 1 ? "step" : "steps"}`,
   alternativesAnswer: (names: readonly string[]) => `Alternatives: ${names.join(", ")}`,
   moreDetail: "More detail",
@@ -131,6 +150,9 @@ export const CONNECTION_CHOICES: readonly { value: ToolConnection; label: string
 /** SW-07 P1: the six most used ways come first; the rest wait for "Show all 9". */
 export const CONNECTIONS_SHOWN = 6;
 
+/** RT-04: the models shown before "Show all n". */
+export const MODELS_SHOWN = 6;
+
 /** Local (stdio) is `local`, Remote (HTTP) is `web`: the keys an MCP server's place always had. */
 const TRANSPORTS: readonly { value: ToolRunsAt; label: string }[] = [
   { value: "local", label: TOOL_DIALOG_COPY.transportLocal },
@@ -159,6 +181,10 @@ export interface AddToolInput {
   note?: string;
   /** RT-03: a tool the registry doesn't list, stored in `service` in place of its name. */
   custom?: CustomEntry | null;
+  /** RT-04: the MCP server it went through; absent when not said or not an MCP server. */
+  server?: ToolServer | null;
+  /** RT-04: the models it ran, by id, or whole when custom; absent when none was said. */
+  models?: (string | CustomEntry)[];
 }
 
 export interface AddToolDialogProps {
@@ -189,6 +215,9 @@ interface Held {
   alternatives: string[];
   all: boolean;
   custom: CustomEntry | null;
+  own: boolean;
+  link: string;
+  models: (string | CustomEntry)[];
 }
 
 function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<AddToolDialogProps, "onAdd" | "inBuild" | "seed" | "edit" | "start"> & { onClose: () => void; phone: boolean }) {
@@ -212,17 +241,40 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const [pasted, setPasted] = useState("");
   const found = useMemo(() => readMcpConfig(pasted), [pasted]);
 
+  /** RT-04: the tool's own server (once MCP server is chosen, unless a link says another), and the link as typed. */
+  const [own, setOwn] = useState(isOfficial(seed?.server));
+  const seedServer = seed?.server && !isOfficial(seed.server) ? seed.server : null;
+  const [link, setLink] = useState(seedServer ? (seedServer.link ?? seedServer.name) : "");
+  const [models, setModels] = useState<(string | CustomEntry)[]>(seed?.models ?? []);
+  const [allModels, setAllModels] = useState(false);
+  const [another, setAnother] = useState(false);
+
+  /** RT-04: another tool runs other models, through another server. */
+  const chooseTool = (next: string | null) => {
+    if (next !== picked) {
+      setModels([]);
+      setAllModels(false);
+      setLink("");
+      setOwn(connection === "mcp");
+    }
+    setPicked(next);
+  };
+  const chooseConnection = (next: ToolConnection | null) => {
+    setConnection(next);
+    setOwn(next === "mcp");
+  };
+
   /** SW-09: found answers into the controls; the questions they answered. */
   const applyFound = (found: Found): string[] => {
     const ids: string[] = [];
     const named = foundText(found, "service");
     if (named) {
-      setPicked(toolFor(named)?.id ?? named);
+      chooseTool(toolFor(named)?.id ?? named);
       ids.push("app");
     }
     const how = foundOption(found, "connection", TOOL_CONNECTIONS);
     if (how) {
-      setConnection(how);
+      chooseConnection(how);
       if (TOOL_CONNECTIONS.indexOf(how) >= CONNECTIONS_SHOWN) setAll(true);
       const at = foundOption(found, "runs_at", TOOL_RUNS_AT);
       if (how === "mcp" && at) setRunsAt(at);
@@ -248,6 +300,14 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
 
   const service = custom ? custom.name : picked ? (toolName(picked) ?? picked.trim()) : "";
   const steps = linesOf(setup);
+  /* RT-04: a server by hand is the tool itself, so nothing is asked of it again. */
+  const asksServer = connection === "mcp" && custom?.kind !== "server";
+  const ownServer = custom ? null : ownServerOf(picked);
+  const linked = useMemo(() => serverFromLink(link), [link]);
+  /** The stored server while its link stays as it was, so what it holds beside the link is kept. */
+  const linkedServer = linked && seedServer && link === (seedServer.link ?? seedServer.name) ? seedServer : linked?.server;
+  const server: ToolServer | null = !asksServer ? null : linkedServer ? { ...linkedServer, ...(runsAt ? { runs_at: runsAt } : null) } : ownServer && own ? { official: true } : null;
+  const choicesOfModels = custom ? null : toolModelChoices(picked);
   const input = (): AddToolInput => ({
     service,
     connection,
@@ -259,10 +319,12 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     runsAt: connection === "mcp" ? runsAt : null,
     account,
     ...(custom ? { custom: { ...custom, ...(connection === "mcp" && runsAt ? { runs_at: runsAt } : null) } } : null),
+    ...(server ? { server } : null),
+    ...(models.length > 0 ? { models } : null),
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all, custom });
+  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all, custom, own, link, models });
   const restore = (held: Held) => {
     setPicked(held.picked);
     setConnection(held.connection);
@@ -275,12 +337,15 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     setAlternatives(held.alternatives);
     setAll(held.all);
     setCustom(held.custom);
+    setOwn(held.own);
+    setLink(held.link);
+    setModels(held.models);
   };
 
   /** RT-03: a server by hand: question 1 becomes its rows, MCP server chosen. */
   const openServer = () => {
     setCustom((now) => now ?? { custom: true, kind: "server", name: "" });
-    setPicked(null);
+    chooseTool(null);
     setConnection("mcp");
     setMode("server");
   };
@@ -312,6 +377,55 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const transport = connection === "mcp" && runsAt ? TRANSPORTS.find((entry) => entry.value === runsAt)?.label : null;
   const needs = [plan.trim() || null, steps.length > 0 ? TOOL_DIALOG_COPY.setupCount(steps.length) : null, alternatives.length > 0 ? TOOL_DIALOG_COPY.alternativesAnswer(alternatives) : null].filter(Boolean).join(" · ");
   const choices = all ? CONNECTION_CHOICES : CONNECTION_CHOICES.slice(0, CONNECTIONS_SHOWN);
+
+  /** RT-04: a model's stored value as a choice's key: its id, or a custom model's name. */
+  const keyOf = (model: string | CustomEntry): string => labelOf(model) ?? "";
+  const modelsQuestion = (offered: readonly string[]): ProgressionScreen<null> => {
+    const typed = models.filter((model) => !offered.includes(keyOf(model)));
+    const late = offered.slice(MODELS_SHOWN).some((id) => models.includes(id));
+    const open = allModels || late || offered.length <= MODELS_SHOWN;
+    const items = [...(open ? offered : offered.slice(0, MODELS_SHOWN)), ...typed].map((model) => ({
+      value: keyOf(model),
+      label: toolModelName(model),
+      mark: <ModelMark model={toolModelName(model)} size={16} />,
+    }));
+    const heading = TOOL_DIALOG_COPY.models(service, offered.length);
+    const add = (model: string | CustomEntry) => setModels((now) => (now.some((one) => keyOf(one).toLowerCase() === keyOf(model).toLowerCase()) ? now : [...now, model]));
+    return {
+      id: "models",
+      title: TOOL_DIALOG_COPY.questions.models,
+      answer: models.length > 0 ? models.map(toolModelName).join(", ") : null,
+      render: () => (
+        <>
+          <Block noRule testId="tool-models">
+            <BlockHead label={heading} />
+            {items.length > 0 ? (
+              <OptionGrid
+                label={heading}
+                multiple
+                columns={2}
+                items={items}
+                chosen={models.map(keyOf)}
+                onPick={(key) => setModels((now) => (now.some((one) => keyOf(one) === key) ? now.filter((one) => keyOf(one) !== key) : [...now, key]))}
+                phone={phone}
+              />
+            ) : null}
+            {open ? null : (
+              <span>
+                <TextLink phone={phone} onClick={() => setAllModels(true)}>
+                  {TOOL_DIALOG_COPY.showAll(offered.length)}
+                </TextLink>
+              </span>
+            )}
+          </Block>
+          <Row id={`${uid}-another-model`} label={TOOL_DIALOG_COPY.anotherModel} group phone={phone} noRule>
+            <PickerFieldButton aria-label={TOOL_DIALOG_COPY.anotherModel} aria-haspopup="dialog" value={null} placeholder={TOOL_DIALOG_COPY.anotherModelPlaceholder} phone={phone} open={another} onClick={() => setAnother(true)} />
+          </Row>
+          {another ? <AnotherModelDialog max={CUSTOM_NAME_MAX} onName={(name) => add(normaliseModel(name)?.id ?? name)} onEntry={add} onClose={() => setAnother(false)} /> : null}
+        </>
+      ),
+    };
+  };
 
   const questions: ProgressionScreen<null>[] = [
     mode === "server"
@@ -386,10 +500,10 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
                   value={custom ? custom.name : picked}
                   onChange={(next) => {
                     setCustom(null);
-                    setPicked(next);
+                    chooseTool(next);
                   }}
                   onEntry={(entry) => {
-                    setPicked(null);
+                    chooseTool(null);
                     setCustom(entry);
                     if (entry.kind === "server") {
                       setConnection("mcp");
@@ -409,12 +523,12 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     {
       id: "connection",
       title: TOOL_DIALOG_COPY.questions.connection,
-      answer: connection ? [CONNECTION_LABEL[connection], transport].filter(Boolean).join(" · ") : null,
+      answer: connection ? [CONNECTION_LABEL[connection], transport, server && !isOfficial(server) ? server.name : null].filter(Boolean).join(" · ") : null,
       render: () => (
         <>
           <Block noRule testId="tool-connection">
             <BlockHead label={TOOL_DIALOG_COPY.connected} />
-            <ChoiceGrid<ToolConnection> label={TOOL_DIALOG_COPY.connected} items={choices} value={connection} onChange={setConnection} phone={phone} allowClear />
+            <ChoiceGrid<ToolConnection> label={TOOL_DIALOG_COPY.connected} items={choices} value={connection} onChange={chooseConnection} phone={phone} allowClear />
             {all ? null : (
               <span>
                 <TextLink phone={phone} onClick={() => setAll(true)}>
@@ -428,9 +542,29 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
               <SegmentedField<ToolRunsAt> label={TOOL_DIALOG_COPY.transport} phone={phone} items={TRANSPORTS} value={runsAt} onChange={(next) => setRunsAt((current) => (current === next ? null : next))} />
             </Row>
           ) : null}
+          {asksServer ? (
+            <Row id={`${uid}-which-server`} label={TOOL_DIALOG_COPY.whichServer} phone={phone} noRule>
+              <ServerField
+                id={`${uid}-which-server`}
+                phone={phone}
+                own={ownServer ? { tool: ownServer.tool.id, label: TOOL_DIALOG_COPY.ownServer(ownServer.tool.name, ownServer.host), said: own } : null}
+                link={link}
+                onLink={(next) => {
+                  setLink(next);
+                  if (!next.trim()) setOwn(true);
+                }}
+              />
+              {linked?.dropped.map((name) => (
+                <Hint key={name} testId="link-not-saved">
+                  {TOOL_DIALOG_COPY.linkNotSaved(name)}
+                </Hint>
+              ))}
+            </Row>
+          ) : null}
         </>
       ),
     },
+    ...(choicesOfModels ? [modelsQuestion(choicesOfModels)] : []),
     {
       id: "did",
       title: TOOL_DIALOG_COPY.questions.did,
@@ -534,6 +668,8 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
         const note = preparedDescription(description).text;
         const entry = input().custom;
         if (entry && !edit) void saveCustomEntry(entry);
+        // RT-04: another server is kept for reuse, like one added by hand.
+        if (linkedServer && linkedServer !== seedServer && asksServer) void saveCustomEntry(linkedServer);
         if (edit) edit.onSave(input());
         else onAdd?.({ ...input(), ...(note ? { note } : null) });
         onClose();

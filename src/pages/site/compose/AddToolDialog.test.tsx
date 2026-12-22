@@ -166,6 +166,87 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ permissions: "write", account: "own" });
   });
 
+  it("RT-04: asks which server only for an MCP server, the tool's own first", () => {
+    const props = open();
+    pickApp("higgsfield");
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 1 of 6");
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "API key" }));
+    expect(screen.queryByLabelText("Which server")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "MCP server" }));
+    expect(screen.getByLabelText("Which server")).toBeTruthy();
+    expect(screen.getByTestId("own-server").textContent).toBe("Higgsfield's own · mcp.higgsfield.ai");
+    fireEvent.click(screen.getByRole("radio", { name: "Remote (HTTP)" }));
+    for (let i = 0; i < 5; i += 1) next();
+    save();
+    expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ service: "Higgsfield", connection: "mcp", runsAt: "web", server: { official: true } }));
+  });
+
+  it("RT-04: a link typed over it is another server, and clearing it goes back to the tool's own", () => {
+    const props = open();
+    pickApp("higgsfield");
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "MCP server" }));
+    const field = screen.getByLabelText("Which server");
+    fireEvent.change(field, { target: { value: "github.com/someone/higgs-mcp" } });
+    expect(screen.getByTestId("own-server").hidden).toBe(true);
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.getByTestId("own-server").hidden).toBe(false);
+    fireEvent.change(field, { target: { value: "github.com/someone/higgs-mcp" } });
+    for (let i = 0; i < 5; i += 1) next();
+    expect(screen.getAllByTestId("review-row")[1].textContent).toContain("MCP server · higgs-mcp");
+    save();
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].server).toEqual({ custom: true, kind: "server", name: "higgs-mcp", link: "github.com/someone/higgs-mcp" });
+  });
+
+  it("RT-04: asks which models it ran, six then all, several at once, and the review names them", () => {
+    const props = open();
+    pickApp("higgsfield");
+    next();
+    next();
+    expect(questionTitle()).toBe("Which models did it run?");
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add a tool · Question 3 of 6");
+    const grid = () => within(screen.getByRole("group", { name: "Higgsfield: 15 models" })).getAllByRole("button");
+    expect(grid()).toHaveLength(6);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 15" }));
+    expect(grid()).toHaveLength(15);
+    fireEvent.click(screen.getByRole("button", { name: "Seedance 2.5" }));
+    fireEvent.click(screen.getByRole("button", { name: "Veo 3.1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Another model" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "House style" } });
+    fireEvent.click(screen.getByTestId("progression-primary"));
+    expect(screen.getByRole("button", { name: "House style" }).getAttribute("aria-pressed")).toBe("true");
+    for (let i = 0; i < 4; i += 1) next();
+    expect(screen.getAllByTestId("review-row")[2].textContent).toContain("Seedance 2.5, Veo 3.1, House style");
+    save();
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0].models).toEqual(["seedance-2-5", "veo-3-1", "House style"]);
+  });
+
+  it("RT-04: Skip leaves the server and the models unset", () => {
+    const props = open();
+    pickApp("higgsfield");
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "MCP server" }));
+    skip();
+    fireEvent.click(screen.getByRole("button", { name: "Seedance 2.5" }));
+    for (let i = 0; i < 4; i += 1) skip();
+    save();
+    const added = (props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(added).not.toHaveProperty("server");
+    expect(added).not.toHaveProperty("models");
+  });
+
+  it("RT-04: a tool saved with both opens with both, and an older one is given neither", () => {
+    const onSave = vi.fn();
+    open({ onAdd: undefined, seed: { service: "Higgsfield", connection: "mcp", runsAt: "web", server: { official: true }, models: ["seedance-2-5"] }, edit: { title: "Tool 3 · Higgsfield", onSave } });
+    save();
+    expect(onSave.mock.calls[0][0]).toMatchObject({ server: { official: true }, models: ["seedance-2-5"] });
+    cleanup();
+    open({ onAdd: undefined, seed: { service: "Higgsfield", connection: "mcp", runsAt: "web" }, edit: { title: "Tool 3 · Higgsfield", onSave } });
+    save();
+    expect(onSave.mock.calls[1][0]).not.toHaveProperty("server");
+  });
+
   it("is the step sheet on a phone", () => {
     phone = true;
     open();

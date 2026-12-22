@@ -41,6 +41,8 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "runs this space now",
   "People who run the space",
   "spaces nobody runs",
+  // AddToolDialog.tsx: RT-04's question, in the words its prompt and its picture give.
+  "Which models did it run?",
 ];
 
 /** "Run N at the same time" (setupPrompt.ts), with any count. */

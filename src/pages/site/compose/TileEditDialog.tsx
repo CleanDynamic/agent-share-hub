@@ -27,6 +27,7 @@ import { AddRetrievalDialog } from "./AddRetrievalDialog";
 import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddManualStepDialog } from "./AddManualStepDialog";
 import { AddRepoDialog } from "./AddRepoDialog";
+import { SubagentFields } from "./AddSubagentDialog";
 import { AddResultDialog } from "./AddResultDialog";
 import { AddSystemPromptDialog } from "./AddSystemPromptDialog";
 import { AddToolDialog } from "./AddToolDialog";
@@ -73,6 +74,7 @@ import {
   systemPromptCurrent,
   toolCurrent,
 } from "./tileEdits";
+import { RouteField } from "./RouteField";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
@@ -95,7 +97,7 @@ export interface TileEditDialogProps {
 }
 
 /** WD-01: what the header needs from the page: its steps and sessions, and how to open a neighbour. */
-const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "onNavigate">>({});
+const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "names" | "onNavigate">>({});
 
 /** WD-01: an edit window's header: the tile's name as its title, "1.2 · Dataset · Part of Step 1" above it, the place line under it,
     and the tiles either side in List order. */
@@ -109,6 +111,22 @@ function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: 
   const near = steps && id && step && onNavigate ? windowNeighboursOf(steps, id) : null;
   const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => onNavigate?.(to.id) } : null);
   return { id: id ?? undefined, title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
+}
+
+/** RT-05: a step's route, for the windows of an agent and of code; the prompt window draws its own. */
+function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
+  const { steps, groups, names } = useContext(EditPlace);
+  const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  if (!steps || !step || !onExtras) return null;
+  return <RouteField step={step} build={{ steps, groups: groups ?? [], names }} phone={phone} onChange={(route) => onExtras(id, { route })} />;
+}
+
+/** RT-06: what a subagent returned and its own messages, in its edit window. */
+function SubagentEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
+  const { steps } = useContext(EditPlace);
+  const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  if (!step?.subagent || !onExtras) return null;
+  return <SubagentFields facts={step.subagent} phone={phone} onChange={(facts) => onExtras(id, { ...facts })} />;
 }
 
 /** The kinds this window takes. */
@@ -287,6 +305,7 @@ function CodePromptEdit({ view, handlers, inBuild, onClose }: TileEditDialogProp
         },
         after: () => (
           <>
+            <RouteEdit id={view.id} phone={phone} onExtras={h.onExtras} />
             {inputs(view, h, phone, true)}
             <RuntimeBlocks view={view} phone={phone} handlers={h} />
           </>
@@ -419,6 +438,8 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
         after: (input) => (
           <>
             {view.kind === "agent" && h.onModelRun && asksHowRun(input.harness, input.model) ? <ModelRunFields id={view.id} run={view.modelRun ?? null} hosts={view.runHosts} phone={phone} onChange={(run) => h.onModelRun?.(view.id, run)} /> : null}
+            {view.kind === "agent" ? <RouteEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
+            {view.kind === "agent" ? <SubagentEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
             {/* SV-28: SV-27's and SV-28's fields take the window's inset, as a Block from modalRecipes. */}
             <Block>
               {/* SV-27 P5: framework, compatible models, model routing, sandbox, role, tool permissions, the Deployment line. Approvals are question 6. */}
@@ -584,7 +605,7 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 /** The window for the selected tile, in edit mode. */
 export function TileEditDialog(props: TileEditDialogProps) {
   const { view, steps, groups, names, onNavigate } = props;
-  const place = useMemo(() => ({ steps, groups, onNavigate }), [steps, groups, onNavigate]);
+  const place = useMemo(() => ({ steps, groups, names, onNavigate }), [steps, groups, names, onNavigate]);
   const edges = useMemo(() => ({ steps, names }), [steps, names]);
   if (!view) return null;
   return (

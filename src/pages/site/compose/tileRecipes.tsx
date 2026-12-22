@@ -255,7 +255,7 @@ export const ROUTE = {
 } as const;
 
 /** RT-03: the connection mark's words, for the four ways the reference names; the other ways draw no mark. */
-export const CONNECTION_MARK_COPY: Partial<Record<string, string>> = { mcp: "MCP", api_key: "API", cli: "CLI", plugin: "Plugin" };
+export { CONNECTION_MARK_COPY } from "@/lib/build/graph";
 
 /** RT-03: how a tool was connected, after its name, never in place of its logo: "MCP", "API", "CLI", "Plugin". */
 export function ConnectionMark({ children }: { children: ReactNode }) {

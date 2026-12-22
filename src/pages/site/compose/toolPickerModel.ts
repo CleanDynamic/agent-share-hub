@@ -37,6 +37,8 @@ export const PICKER_JOBS = {
   code: [1],
   /** A manual step's "Where was it done?": a tool, as Add a tool. */
   manual: [4, 5, 6, 9],
+  /** RT-05: a host on a route: what serves another company's models, or runs work for others. */
+  routeHost: [6, 7],
 } as const satisfies Record<string, readonly JobNumber[]>;
 
 /** RT-02: the picker's headings. */

@@ -31,6 +31,7 @@ import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
+import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
 import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
@@ -125,6 +126,9 @@ export function toolCurrent(view: V<"tool">): AddToolInput {
     plan: value("Required plan", "plan"),
     setup: value("Setup steps", "setup").split("\n").filter(Boolean),
     alternatives: value("Alternatives", "alternatives").split("\n").filter(Boolean),
+    // RT-04: its server and the models it ran.
+    server: view.connection === "mcp" ? serverOf(payloadOf(view).server) : null,
+    models: toolModelsOf(payloadOf(view).models),
   };
 }
 
@@ -330,6 +334,14 @@ export function saveTool(view: V<"tool">, input: AddToolInput, h: H): void {
   // SW-07 P1: only what changed; a `delegated` tool saved unchanged keeps `delegated`.
   const access = accessPatch(payloadOf(view), { access: input.permissions === "delegated" ? "write" : (input.permissions ?? null), account: input.account ?? null });
   if (Object.keys(access).length > 0) h.onExtras?.(id, access);
+  // RT-04: each only when it changed.
+  const before = toolCurrent(view);
+  const server = input.connection === "mcp" ? (input.server ?? null) : null;
+  const answers = {
+    ...(!same(server, before.server ?? null) ? { server } : null),
+    ...(!same(input.models ?? [], before.models ?? []) ? { models: input.models ?? [] } : null),
+  };
+  if (Object.keys(answers).length > 0) h.onExtras?.(id, answers);
   saveRows(h, id, toolRows(payloadOf(view)), {
     "Required plan": { plan: input.plan },
     "Setup steps": { setup: input.setup.join("\n") },

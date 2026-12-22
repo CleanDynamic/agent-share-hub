@@ -7,7 +7,7 @@
 // Both read the tree as the composer's node queue holds it, and `dropNodes` is called inside that queue.
 
 import { subtreeIds } from "./buildSnapshot";
-import { madeFilesOf, removeUse, usesOf, type Use } from "./graph";
+import { TOOL_TYPE, dropRouteRefs, madeFilesOf, removeUse, usesOf, type Use } from "./graph";
 import { deleteNode } from "./nodes";
 import { flatRows } from "./sessionEdit";
 import type { BuildNode, NodeTree } from "./types";
@@ -57,6 +57,19 @@ export async function dropFile(nodes: RemovableNodes, fileId: string): Promise<v
   for (const gone of inside) nodes.record(gone, null);
 }
 
+/** RT-05: Tool tiles are going: every step's route lets go of them first. `ids` can hold any tile; only a Tool tile is on a route. */
+export async function dropFromRoutes(nodes: RemovableNodes, ids: readonly string[]): Promise<void> {
+  const going = new Set(ids);
+  const tools = new Set(allNodes(nodes.current()).filter((node) => node.type === TOOL_TYPE && going.has(node.id)).map((node) => node.id));
+  if (tools.size === 0) return;
+  for (const node of allNodes(nodes.current())) {
+    if (going.has(node.id)) continue;
+    const fresh = rowOf(node);
+    const saved = await dropRouteRefs(fresh, tools);
+    if (saved !== fresh) nodes.record(node.id, saved);
+  }
+}
+
 /** These nodes go with what is inside them and the files their tiles make. Call inside the node queue. */
 export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
@@ -66,6 +79,7 @@ export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): 
     for (const [fileId, maker] of madeFilesOf(rows)) if (within.has(maker) && !within.has(fileId)) await dropFile(nodes, fileId);
     // It may have been a made file of an earlier one, and already gone.
     if (!flatRows(nodes.current()).some((row) => row.id === id)) continue;
+    await dropFromRoutes(nodes, [...within]);
     // What is inside goes first, deepest last to first: the foreign key would take it with its parent, and this does not depend on it.
     for (const inner of [...within].reverse()) await deleteNode(inner);
     for (const gone of within) nodes.record(gone, null);
