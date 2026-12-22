@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { AGENT_FILE_COPY, builtInToolsOf } from "@/lib/agents/agentSource";
 import { VERSION_COPY } from "./agentVersions";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
@@ -417,7 +418,13 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
     labelOf: (tile) => ((tile.kind === "agent" && tile.route) ? ROUTE_VIEW_COPY.label : team ? "Team" : "Models"),
   },
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
-  S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
+  S("tools", "Available tools", "Apps the agent can call", (tile) => {
+    if (tile.kind !== "agent") return null;
+    // AG-03: its harness's own tools first; they are no app of the build.
+    const own = builtInToolsOf(payloadOf(tile));
+    const apps = tile.setup?.tools ?? [];
+    return chips([...own, ...apps], [own.length > 0 ? `${own.length} ${AGENT_FILE_COPY.builtIn}` : null, apps.length > 0 || own.length === 0 ? noun(apps.length, "app") : null].filter(Boolean).join(" · "));
+  }),
   // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
   S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;

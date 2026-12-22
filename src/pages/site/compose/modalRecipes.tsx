@@ -74,7 +74,7 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { ROUTE, TEXT_LINK_BOX } from "./tileRecipes";
-import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
+import { AREA_LINE, AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
 export { GrowArea, useGrowingArea } from "./growingArea";
 export { useOptionalSections } from "./useOptionalSections";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
@@ -727,6 +727,8 @@ export function FieldInput({ phone, mono = false, width, headline = false, onFoc
 }
 
 export interface FieldAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "style"> {
+  /** AG-03: never taller than `rows`: a whole file is pasted in it, and what was read from it is under it. It scrolls inside; the notepad shows it whole. */
+  capped?: boolean;
   phone: boolean;
   rows: number;
   mono?: boolean;
@@ -789,7 +791,7 @@ export const PHONE_TITLE_FIELD = 36;
  * The title is shared with the notepad: editing one edits the other. An untitled box shows nowhere else.
  */
 /* `placeholder` is accepted so callers compile and is not drawn: a box in a modal is empty. */
-export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, ...rest }: FieldAreaProps) {
+export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, capped = false, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
@@ -867,7 +869,7 @@ export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, o
                 },
               }
             : null)}
-          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
+          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(capped ? { maxHeight: rows * AREA_LINE + 2 * 8 + 2, overflowY: "auto" } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
         />
         <button
           ref={expand}

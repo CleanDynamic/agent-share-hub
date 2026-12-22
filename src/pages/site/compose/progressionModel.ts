@@ -38,6 +38,9 @@ export const AGENT_PATHS = {
 
 export type AgentPath = keyof typeof AGENT_PATHS;
 
+/** AG-03: what an agent read from its file is asked: the questions of one the builder made, then the two no file answers. */
+export const PASTED_ASKS = [...AGENT_PATHS.made, "starts", "produced"] as const;
+
 /** How many questions follow an answer. */
 export const pathCount = (path: AgentPath): number => AGENT_PATHS[path].length;
 

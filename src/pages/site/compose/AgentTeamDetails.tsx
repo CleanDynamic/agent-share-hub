@@ -8,11 +8,14 @@
 import { useMemo, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { readAgentFile } from "@/lib/agents/agentFiles";
+import { AGENT_FILE_COPY, agentFileLabel, agentFileOf } from "@/lib/agents/agentSource";
 import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
 import { buildSteps } from "@/lib/build/graph";
 import { mentionsOf, MENTIONS_COPY } from "@/lib/build/mentions";
 import { agentLabel, agentsOfTeam, handoffsOf, HANDOFF_COPY, teamOfAgent, type TeamNode } from "@/lib/build/teamFields";
 import { crossingDetail, trustBoundaryOf, TRUST_COPY } from "@/lib/build/trustBoundary";
+import { copyText } from "@/lib/connect/copyText";
 import type { NodeTree } from "@/lib/build/types";
 import { windowOrder } from "@/lib/build/windowPlace";
 import { t } from "@/lib/theme/tokens";
@@ -23,7 +26,7 @@ import { TextButton } from "./composeControls";
 import { text } from "./refinedStyles";
 import { textLinkBox } from "./tileRecipes";
 
-import { textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
 const flat = (nodes: readonly TeamNode[]): TeamNode[] => nodes.flatMap((node) => [node, ...flat(node.children ?? [])]);
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -37,6 +40,47 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
           {line}
         </p>
       ))}
+    </section>
+  );
+}
+
+/** AG-03: the file an agent was read from; its text under "More detail", with its instructions and its whole setup to copy as they were written. */
+function SourceFile({ payload }: { payload: unknown }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState<"instructions" | "setup" | "failed" | null>(null);
+  const phone = useIsPhone();
+  const file = agentFileOf(payload);
+  if (!file) return null;
+  const link = { ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) };
+  const copy = async (what: "instructions" | "setup", words: string) => setCopied((await copyText(words)) ? what : "failed");
+  const instructions = file.text ? readAgentFile(file.text, { path: file.path, as: file.format }).read?.instructions : undefined;
+  return (
+    <section data-testid="details-source" aria-label={AGENT_FILE_COPY.source} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}`, minWidth: 0 }}>
+      <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{AGENT_FILE_COPY.source}</h3>
+      <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>{agentFileLabel(file)}</p>
+      {file.text ? (
+        <TextButton target={phone} aria-expanded={open} onClick={() => setOpen((now) => !now)} style={link}>
+          {open ? AGENT_FILE_COPY.less : AGENT_FILE_COPY.more}
+        </TextButton>
+      ) : null}
+      {open && file.text ? (
+        <>
+          <pre data-testid="details-source-text" tabIndex={0} aria-label={agentFileLabel(file)} style={{ ...text(textStep.meta, 400, t.text2), fontFamily: DM_MONO, whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, maxHeight: 320, overflowY: "auto", alignSelf: "stretch" }}>
+            {file.text}
+          </pre>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            {instructions ? (
+              <TextButton target={phone} underline onClick={() => void copy("instructions", instructions)} style={link}>
+                {copied === "instructions" ? AGENT_FILE_COPY.copied : AGENT_FILE_COPY.copyInstructions}
+              </TextButton>
+            ) : null}
+            <TextButton target={phone} underline onClick={() => void copy("setup", file.text as string)} style={link}>
+              {copied === "setup" ? AGENT_FILE_COPY.copied : AGENT_FILE_COPY.copySetup}
+            </TextButton>
+          </div>
+          {copied === "failed" ? <span role="status" style={text(textStep.meta, 400, t.label)}>{AGENT_FILE_COPY.notCopied}</span> : null}
+        </>
+      ) : null}
     </section>
   );
 }
@@ -96,6 +140,7 @@ export function AgentTeamDetails({ id, kind, tree, onSelect }: { id: string; kin
       <Section title={HANDOFF_COPY.label} testId="details-handoffs" lines={handoffs} />
       <Section title={MENTIONS_COPY.notMatched} testId="details-mentions" lines={unmatched} />
       <Section title={TRUST_COPY.head} testId="details-trust" lines={crossings} />
+      {kind === "agent" ? <SourceFile key={`${id}-source`} payload={self.payload} /> : null}
       {kind === "agent" ? <PreviousVersions key={id} payload={self.payload} tree={tree} onSelect={onSelect} /> : null}
     </>
   );

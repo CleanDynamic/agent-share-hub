@@ -4,7 +4,8 @@ import * as childProcess from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { redactAgentFile, removedFrom } from "./agentFileRedact";
-import { agentFileLabel, agentFileOf, readAgentFile, type AgentFileRead } from "./agentFiles";
+import { readAgentFile, type AgentFileRead } from "./agentFiles";
+import { agentFileLabel, agentFileOf } from "./agentSource";
 
 vi.mock("node:child_process", () => {
   const stubs = { exec: vi.fn(), execFile: vi.fn(), execSync: vi.fn(), spawn: vi.fn(), spawnSync: vi.fn(), fork: vi.fn() };
@@ -206,7 +207,7 @@ describe("the readers (AG-03 Part 1)", () => {
     expect(readAgentFile("# CLAUDE.md\n\nUse tabs.").problem).toBe("context");
     expect(readAgentFile("Use tabs.").problem).toBe("unreadable");
     expect(readAgentFile("").problem).toBeNull();
-    expect(readAgentFile("a".repeat(100_001)).problem).toBe("tooLong");
+    expect(readAgentFile("a".repeat(50_001)).problem).toBe("tooLong");
   });
 });
 
@@ -231,6 +232,10 @@ describe("keys come out first", () => {
     for (const value of ["line-one", "line-two", "two\n", "three", "four"]) expect(clean).not.toContain(value);
     expect(clean).toContain("command: npx");
     expect(removedFrom(clean)).toEqual(["PEM", "B", "C", "--token"]);
+  });
+
+  it("a value typed on after it was taken out goes too", () => {
+    expect(redactAgentFile("---\nmcpServers:\n  a:\n    env:\n      PASS: [removed]nter2\n    args: [--api-key, [removed]cd]\n---\n")).not.toMatch(/nter2|cd\]/);
   });
 
   it("is the same again the second time, and leaves a file with no keys alone", () => {

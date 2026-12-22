@@ -115,8 +115,8 @@ describe("What are you recording? (AG-02 Part 1)", () => {
     expect(nextButton().textContent).toBe("Next");
     expect(screen.queryByTestId("progression-skip")).toBeNull();
     expect(screen.queryByText("Not available yet")).toBeNull();
-    // Part 2: hidden until AG-03 gives it something to open.
-    expect(screen.queryByText(RECORDING_COPY.paste)).toBeNull();
+    // AG-03: its own file, under the six.
+    expect(screen.getByRole("button", { name: RECORDING_COPY.paste })).toBeTruthy();
   });
 
   it.each(Object.keys(ASKS) as (keyof typeof ASKS)[])("%s asks exactly its questions, as many as its row says", (path) => {

@@ -16,7 +16,8 @@ const REFERENCE = /^["']?(?:\$\w+|\$\{\w+\}|\$\{\{\s*[\w.]+\s*\}\})["']?$/;
 
 const removedOr = (value: string): string => {
   const said = value.trim();
-  if (!said || said.includes(REMOVED) || REFERENCE.test(said)) return value;
+  // Only the mark alone is left: a value typed on after it was taken out goes too.
+  if (!said || said.replace(/^["']|["']$/g, "") === REMOVED || REFERENCE.test(said)) return value;
   const quote = /^["']/.exec(said)?.[0] ?? "";
   return value.replace(said, `${quote}${REMOVED}${quote}`);
 };
@@ -97,8 +98,8 @@ function tomlHolders(text: string): string {
 /** A value after `--api-key`, `--token=`, or `?key=` in a link. */
 const flagged = (text: string): string =>
   text
-    .replace(new RegExp(`(--?${SECRET_NAME})(=|["']?[ \\t]*,?[ \\t]*(?:\\n[ \\t]*-[ \\t]+)?["']?)([^\\s"',\\]]+)`, "gi"), (all, flag: string, between: string, value: string) => (!between || /^[-$[]/.test(value) ? all : `${flag}${between}${REMOVED}`))
-    .replace(new RegExp(`([?&]${SECRET_NAME}=)([^&\\s"']+)`, "gi"), (all, name: string, value: string) => (/^[$[]/.test(value) ? all : name + REMOVED));
+    .replace(new RegExp(`(--?${SECRET_NAME})(=|["']?[ \\t]*,?[ \\t]*(?:\\n[ \\t]*-[ \\t]+)?["']?)(\\[removed\\][^\\s"',\\]]*|[^\\s"',\\]]+)`, "gi"), (all, flag: string, between: string, value: string) => (!between || value === REMOVED || /^[-${]/.test(value) ? all : `${flag}${between}${REMOVED}`))
+    .replace(new RegExp(`([?&]${SECRET_NAME}=)([^&\\s"']+)`, "gi"), (all, name: string, value: string) => (value === REMOVED || value.startsWith("$") ? all : name + REMOVED));
 
 /** Where the front matter ends (the start of its closing line), or null when the text has none. */
 export function frontMatterEnd(text: string): { start: number; end: number; body: number } | null {

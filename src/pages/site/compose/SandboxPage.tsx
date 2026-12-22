@@ -2987,6 +2987,9 @@ function SandboxPageBody() {
     dropOnStep: asStep((id: string) => `Attached a file to ${whatIs(id)}`, onDropOnStep),
     setup: asStep("Added setup files", addSetup),
   };
+  /** AG-03: the session a new agent goes into: its approvals are followed, and a file that names no model ran on its. */
+  const agentGroup = addAgentOpen && currentSession ? groups.find((group) => groupKey(group) === currentSession) : undefined;
+  const agentSession = agentGroup && !agentGroup.implicit ? { number: agentGroup.number, mode: agentGroup.extras?.approval_mode ?? null, harness: agentGroup.tool, model: agentGroup.model } : null;
   /** AG-02: what Add an agent knows of the build, worked out only while it is open: the agents a change can be of, the steps work can go inside, and where each is saved. */
   const agentPaths: AgentPathsData | undefined = addAgentOpen
     ? {
@@ -3010,6 +3013,12 @@ function SandboxPageBody() {
             route: routeOf(step, { steps, groups, names: listFacts.names }),
           })),
         sessions: teammateSessions(groups),
+        // AG-03: an AGENTS.md is no agent; it goes in as the file it is.
+        onAddFile: (file) => void asStep(ADDED.file, () => addOneFile(file, "add", null, null, true))().then((node) => {
+          if (!node) return;
+          select(node.id);
+          afterWrite();
+        }),
         onChangeAgent: (id, input, changedIn, run) => {
           const found = viewOf(id);
           if (found?.kind !== "agent") return;
@@ -3518,6 +3527,7 @@ function SandboxPageBody() {
         seed={agentSeed}
         inBuild={inBuild}
         paths={agentPaths}
+        inherited={{ session: agentSession }}
         teamsAvailable={teamsAvailable}
         onAdd={(input) => void stepOf.agent(input)}
         onAddTeam={(input) => void stepOf.team(input)}

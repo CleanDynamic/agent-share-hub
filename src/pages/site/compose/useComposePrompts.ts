@@ -13,6 +13,7 @@
    A PROMPT FROM A SESSION is refused when it is already in the build, and
    while it is on its way, so a double press adds it once. */
 
+import type { AgentFile } from "@/lib/agents/agentSource";
 import type { ReplyKind } from "@/lib/build/replyKind";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -238,6 +239,9 @@ export interface AgentInput extends AgentSetupInput {
   purpose?: string;
   behaviour?: AgentBehaviour | null;
   approval?: ApprovalMode | null;
+  /** AG-03: its harness's own tools, and the file it was read from. */
+  builtInTools?: string[];
+  file?: AgentFile;
   /** SW-08 P1: an agent added inside this team. */
   parentId?: string | null;
 }
@@ -975,10 +979,10 @@ export function useComposePrompts({
   });
   /** CA-13 P6, CA-15 P7: what an agent says beyond its setup, written to the agent itself (the one that leads a team, too). */
   const dressAgent = async (agent: BuildNode, input: AgentInput, own: boolean): Promise<BuildNode> => {
-    const { helpers, traceUrl, limits, output, sample, approval } = input;
+    const { helpers, traceUrl, limits, output, sample, approval, builtInTools, file } = input;
     let made = agent;
     if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(own ? saidOf(input) : null) };
+    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(builtInTools?.length ? { built_in_tools: builtInTools } : null), ...(file ? { agent_file: file } : null), ...(own ? saidOf(input) : null) };
     return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
   };
 

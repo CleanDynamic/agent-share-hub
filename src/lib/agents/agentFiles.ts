@@ -12,30 +12,11 @@ import { modelOfAlias, normaliseModel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 
 import { frontMatterEnd } from "./agentFileRedact";
+import { AGENT_FILE_COPY, AGENT_FILE_MAX, TOOL_NAME_MAX, type AgentFileFormat } from "./agentSource";
 import { ownToolOf } from "./builtInTools";
 
-export const AGENT_FILE_FORMATS = ["claude-code", "codex", "cursor", "copilot", "devin"] as const;
-export type AgentFileFormat = (typeof AGENT_FILE_FORMATS)[number];
-
-/** The longest file kept: an agent file is a page or two. */
-export const AGENT_FILE_MAX = 100_000;
-/** The longest name a tool the registry doesn't list is kept under. */
-const TOOL_NAME_MAX = 60;
-
-export const AGENT_FILE_COPY = {
-  /** What the source reads when only the format is known. */
-  format: {
-    "claude-code": "Claude Code agent file (.claude/agents)",
-    codex: "Codex agent file (.codex/agents)",
-    cursor: "Cursor agent file (.cursor/agents)",
-    copilot: "GitHub Copilot agent profile (.agent.md)",
-    devin: "Devin agent file (.devin/agents)",
-  } satisfies Record<AgentFileFormat, string>,
-  allTools: "All tools",
-} as const;
-
 /** The harness each format belongs to, as the registry names it. */
-const HARNESS: Record<AgentFileFormat, string> = { "claude-code": "claude-code", codex: "codex", cursor: "cursor", copilot: "github-copilot", devin: "devin-cli" };
+export const FILE_HARNESS: Record<AgentFileFormat, string> = { "claude-code": "claude-code", codex: "codex", cursor: "cursor", copilot: "github-copilot", devin: "devin-cli" };
 
 export interface AgentFileRead {
   format: AgentFileFormat;
@@ -332,7 +313,7 @@ function readAs(format: AgentFileFormat, sure: boolean, { fields, lost }: { fiel
     if (role && !by.has(role)) by.set(role, field);
     else kept.push(field.key);
   }
-  const harness = HARNESS[format];
+  const harness = FILE_HARNESS[format];
   const model = modelOf(by.get("model"));
   if (by.has("model") && !model) kept.push("model");
   const approval = approvalOf(harness, by.get("approval")?.value);
@@ -397,30 +378,3 @@ export function readAgentFile(text: string, { path = null, as = null }: { path?:
   const { format, sure } = formatOf(said.fields, toml, path);
   return { read: readAs(!sure && as ? as : format, sure, said, front ? text.slice(front.body) : ""), problem: null };
 }
-
-/* ── kept with the agent ── */
-
-/** `payload.agent_file`: the file an agent's answers were read from. */
-export interface AgentFile {
-  format: AgentFileFormat;
-  /** A dropped file's name; absent for a paste, whose place nobody said. */
-  path?: string;
-  /** Absent once something the file says is Not shared. */
-  text?: string;
-}
-
-export function agentFileOf(payload: unknown): AgentFile | null {
-  const raw = payload && typeof payload === "object" ? (payload as Record<string, unknown>).agent_file : null;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const { format, path, text } = raw as Record<string, unknown>;
-  if (!(AGENT_FILE_FORMATS as readonly unknown[]).includes(format)) return null;
-  return { format: format as AgentFileFormat, ...(typeof path === "string" && path.trim() ? { path: path.trim().slice(0, 200) } : null), ...(typeof text === "string" && text.trim() ? { text: text.slice(0, AGENT_FILE_MAX) } : null) };
-}
-
-/** "estate-letter-drafter.md", or "Claude Code agent file (.claude/agents)". */
-export const agentFileLabel = (file: AgentFile): string => file.path ?? AGENT_FILE_COPY.format[file.format];
-
-export const builtInToolsOf = (payload: unknown): string[] => {
-  const raw = payload && typeof payload === "object" ? (payload as Record<string, unknown>).built_in_tools : null;
-  return Array.isArray(raw) ? [...new Set(raw.filter((name): name is string => typeof name === "string" && Boolean(name.trim())).map((name) => name.trim().slice(0, TOOL_NAME_MAX)))].slice(0, 100) : [];
-};

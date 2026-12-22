@@ -5,6 +5,9 @@
    step becomes a subagent under it, and a team opens the Team progression. An agent that is there, and one added from inside a
    team, are asked every question below, as before.
 
+   AG-03: "Paste its file instead" reads the agent's own file (`agentFiles.ts`) into the same controls, and asks only what the file
+   does not answer (`PASTED_ASKS`). The file is kept with the setup.
+
    Since SW-07 it is the Agent progression (`ProgressionWindow`): one question per screen, then the review.
 
    1. What is it called, and what is it for? Name (required), then a one-line purpose (`purpose`), then the instructions as
@@ -29,6 +32,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { readAgentFile, type AgentFileRead } from "@/lib/agents/agentFiles";
+import { AGENT_FILE_COPY, agentFileLabel, type AgentFile } from "@/lib/agents/agentSource";
 import {
   AGENT_STARTS,
   AGENT_FINISHES,
@@ -68,6 +73,7 @@ import { startingModel } from "@/lib/tools/modelRules";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { describedModel, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 
+import { AgentFileField, NO_FILE, PASTE_FILE_COPY, wordsIn, type PastedFile } from "./AgentFileField";
 import { AGENT_SETUP_COPY, savedModels, setupReady, useAgentSetupFields, type AgentSetupValue } from "./AgentSetupFields";
 import { NO_ANSWERS, SUBAGENT_DIALOG_COPY, SubagentFields, saidOfSubagent, type SubagentAnswers } from "./AddSubagentDialog";
 import { AGENT_CHANGES, ChangedField, RECORDING_COPY, RecordingField, type AgentChange, type AgentPathsData } from "./AgentPathFields";
@@ -75,10 +81,10 @@ import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
 import { HelpersField } from "./HelpersField";
 import type { EditMode } from "./ModalFrame";
-import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, NARROW, PANEL_LIST, Row, TextLink } from "./modalRecipes";
+import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, NARROW, PANEL_LIST, RemovableTag, Row, TagList, TextLink } from "./modalRecipes";
 import { ModelPicker } from "./ModelPicker";
 import { PickMenu } from "./PickMenu";
-import { AGENT_PATHS, PROGRESSION_COPY, type AgentPath } from "./progressionModel";
+import { AGENT_PATHS, PASTED_ASKS, PROGRESSION_COPY, type AgentPath } from "./progressionModel";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
 export const AGENT_DIALOG_COPY = {
@@ -149,6 +155,12 @@ export const AGENT_DIALOG_COPY = {
     approvals: "What could it do without asking?",
     produced: "What did it produce?",
   },
+  /** AG-03: the harness's own tools, which are no app of the build. */
+  builtInTools: "Built-in tools",
+  removeBuiltIn: (name: string) => `Remove ${name}`,
+  /** AG-03: the file its answers were read from. */
+  sourceTitle: "Which file was it read from?",
+  removeFile: "Remove the file",
   toolsAnswer: (n: number) => `${n} ${n === 1 ? "tool" : "tools"}`,
   helpersAnswer: (n: number) => `${n} ${n === 1 ? "helper" : "helpers"}`,
   limitsAnswer: (n: number) => `${n} ${n === 1 ? "limit" : "limits"}`,
@@ -198,6 +210,10 @@ export interface AddAgentInput {
   approval?: ApprovalMode | null;
   /** SW-07 P2: the Channel tiles that start it, for an event or all the time (edit only). */
   channels?: string[];
+  /** AG-03: the harness's own tools it could use, by the harness's names. */
+  builtInTools?: string[];
+  /** AG-03: the file its answers were read from; absent when there is none. */
+  file?: AgentFile;
   /** SW-09: the builder's description, saved as the step's note once it is added. */
   note?: string;
 }
@@ -230,12 +246,15 @@ export interface AgentCurrent {
   approval?: ApprovalMode | null;
   /** The Channel tiles that start it. */
   channels?: string[];
+  /** AG-03. */
+  builtInTools?: string[];
+  file?: AgentFile | null;
 }
 
 /** SW-07 P2, P3: the answers an agent follows until it changes them. */
 export interface AgentInherited {
-  /** Its session's approvals: "From Session 2: Asks before risky actions". */
-  session?: { number: number; mode: ApprovalMode } | null;
+  /** Its session's approvals: "From Session 2: Asks before risky actions". AG-03: adding, the session it goes into, with what that session ran in and on. */
+  session?: { number: number; mode?: ApprovalMode | null; harness?: string | null; model?: string | null } | null;
   /** Its team's behaviour, for an agent inside a team: "From Team 3". */
   team?: { label: string; behaviour: AgentBehaviour } | null;
   /** The build's Channel tiles that can start it. */
@@ -311,6 +330,8 @@ interface Held {
   facts: SubagentAnswers;
   insideModel: string | null;
   changedIn: string | null;
+  builtInTools: string[];
+  file: AgentFile | null;
 }
 
 const whole = (value: string, min: number, max: number): number | null => {
@@ -409,13 +430,15 @@ const asidesOf = (path: AgentPath, isThere: boolean): readonly string[] => {
 function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, edit, inherited, start, paths, kindFixed, onTeam, teamsAvailable = true }: Omit<AddAgentDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const team = inherited?.team ?? null;
-  const session = inherited?.session ?? null;
   const ownBehaviour = current?.behaviour ?? null;
   /** SW-07a P1: which answers it made its own; each other answer follows the team until its own Change. */
   const owned = current?.owned ?? (ownBehaviour ? ALL_OWNED : NONE_OWNED);
   const first = team ? mergeBehaviour(ownBehaviour ?? { starts: [], finishes: null, atOnce: null }, team.behaviour, owned) : ownBehaviour;
   /** An old agent that ran several at once when asked keeps its count asked about. */
   const [loaded, setLoaded] = useState<{ id: string; current: AgentCurrent } | null>(null);
+  /** The session it goes into, or is in; an agent that was picked may be in another. */
+  const inSession = loaded ? null : (inherited?.session ?? null);
+  const session = inSession?.mode ? { number: inSession.number, mode: inSession.mode } : null;
   const hadAtOnce = ((loaded ? loaded.current.behaviour : first)?.atOnce ?? null) !== null;
   /** AG-02: an agent that is there, and one added inside a team, are asked every question; any other says first what is being recorded. */
   const everything = Boolean(edit) || Boolean(kindFixed);
@@ -456,6 +479,13 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [transcript, setTranscript] = useState(current?.transcript ?? "");
   const [pattern, setPattern] = useState<AgentPattern | null>(current?.pattern ?? null);
   const [description, setDescription] = useState("");
+  /** AG-03: the harness's own tools, and the file kept with the agent. */
+  const [builtInTools, setBuiltInTools] = useState<string[]>(current?.builtInTools ?? []);
+  const [file, setFile] = useState<AgentFile | null>(current?.file ?? null);
+  /** What the paste screen holds, and whether it is open. */
+  const [pasted, setPasted] = useState<PastedFile>(NO_FILE);
+  const [pasting, setPasting] = useState(false);
+  const fromFile = path === "made" && Boolean(file) && !everything;
 
   /** SW-09: found answers into the controls; the questions they answered. A model the harness does not offer is dropped. */
   const applyFound = (found: Found): string[] => {
@@ -553,11 +583,13 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ...(team ? { owned: { starts: !followTeam.starts, finishes: !followTeam.finishes, atOnce: !followTeam.atOnce } } : null),
       ...(!followSession && approval ? { approval } : null),
       ...((edit || loaded) && channels.length > 0 ? { channels } : null),
+      ...(builtInTools.length > 0 ? { builtInTools } : null),
+      ...(file ? { file } : null),
     };
   };
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn });
+  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -581,6 +613,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setFacts(held.facts);
     setInsideModel(held.insideModel);
     setChangedIn(held.changedIn);
+    setBuiltInTools(held.builtInTools);
+    setFile(held.file);
   };
 
   /* AG-02: an agent that is there puts its answers in the controls; leaving it puts back a new agent's, so none of its setup is
@@ -599,6 +633,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setAtMost(from?.behaviour?.finishes?.at_most !== undefined ? String(from.behaviour.finishes.at_most) : "");
     setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(RUNS_COUNT_MIN));
     setApproval(from?.approval ?? null);
+    setFollowSession(!from && Boolean(inherited?.session?.mode));
+    setBuiltInTools(from?.builtInTools ?? []);
+    setFile(from?.file ?? null);
+    setPasted(NO_FILE);
     setChannels(from?.channels ?? []);
     setHelpers(from?.helpers ?? []);
     setLimits((from?.limits ?? []).join("\n"));
@@ -614,10 +652,46 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const newSetup = (as: AgentPath | null): AgentSetupValue => (as === "ownRun" ? { harness: null, models: [{ model: null, role: "main" }], tools: [] } : firstSetup(seed));
   const record = (as: AgentPath) => {
     if (as === path) return;
-    if (loaded) load(null, as);
+    // Another path is not the file's agent: what was read goes with it.
+    if (loaded || file) load(null, as);
     else if (as === "ownRun" ? JSON.stringify(setup) === JSON.stringify(firstSetup(seed)) : modelless) setSetup(newSetup(as));
     setIsNew(false);
     setPath(as);
+  };
+  /** AG-03: a file's answers into the controls, in place of what the last one gave; what no file answers stays as it is. */
+  const applyFile = (next: PastedFile) => {
+    setPasted(next);
+    const { read } = readAgentFile(next.text, next);
+    const was = file;
+    if (!read) {
+      if (was) takeFile(null);
+      return setFile(null);
+    }
+    takeFile(read);
+    setFile({ format: read.format, ...(next.path ? { path: next.path } : null), text: next.text });
+  };
+  const takeFile = (read: AgentFileRead | null) => {
+    setPath("made");
+    setName((read?.name ?? "").slice(0, TITLE_MAX));
+    setPurpose((read?.description ?? "").replace(/\s+/g, " ").slice(0, PURPOSE_MAX));
+    setInstructions(read?.instructions ?? "");
+    setBuiltInTools(read?.builtInTools ?? []);
+    // A file that names no model runs on its session's.
+    const sessionModel = read && inSession?.harness && toolFor(inSession.harness)?.id === read.harness ? inSession.model : null;
+    setSetup((now) => (read ? { harness: read.harness, models: [{ model: read.model?.name ?? sessionModel ?? null, role: "main" }], tools: read.tools, ...(now.memory ? { memory: now.memory } : null) } : firstSetup(seed)));
+    setApproval(read?.approval ?? null);
+    setFollowSession(Boolean(session) && !read?.approval);
+  };
+  const pathBefore = useRef<AgentPath | null>(null);
+  const openPaste = () => {
+    pathBefore.current = path;
+    if (loaded) load(null, "made");
+    setIsNew(false);
+    setPasting(true);
+  };
+  const closePaste = () => {
+    if (!file && path !== pathBefore.current) setPath(pathBefore.current);
+    setPasting(false);
   };
   const pickAgent = (id: string) => {
     if (id === loaded?.id) return;
@@ -682,11 +756,26 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const usesAnswer = [
     setup.harness ? (toolName(setup.harness) ?? setup.harness) : setup.builtInCode ? AGENT_SETUP_COPY.ownCode : null,
     isTeam ? null : setup.models.map((row) => modelLabel(row.model) || row.model).filter(Boolean).join(", ") || null,
-    toolNames.length > 0 ? AGENT_DIALOG_COPY.toolsAnswer(toolNames.length) : null,
+    toolNames.length + builtInTools.length > 0 ? AGENT_DIALOG_COPY.toolsAnswer(toolNames.length + builtInTools.length) : null,
     setup.memory?.trim() ? `${AGENT_DIALOG_COPY.memory}: ${setup.memory.trim()}` : null,
     helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null,
   ].filter(Boolean).join(" · ");
   const producedAnswer = [output.trim() || null, limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, transcript.trim() ? AGENT_DIALOG_COPY.sample : null, trace.trim() || null, kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null].filter(Boolean).join(" · ");
+
+  /** AG-03: the harness's own tools, each with its remove; nothing when it has none. */
+  const builtInTags =
+    builtInTools.length > 0 ? (
+      <>
+        <Hint>{AGENT_DIALOG_COPY.builtInTools}</Hint>
+        <TagList label={AGENT_DIALOG_COPY.builtInTools}>
+          {builtInTools.map((tool) => (
+            <RemovableTag key={tool} removeLabel={AGENT_DIALOG_COPY.removeBuiltIn(tool)} phone={phone} onRemove={() => setBuiltInTools((now) => now.filter((other) => other !== tool))}>
+              {tool}
+            </RemovableTag>
+          ))}
+        </TagList>
+      </>
+    ) : null;
 
   const full: ProgressionScreen<Answers>[] = [
     {
@@ -806,6 +895,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
           </Block>
           <Block label={AGENT_DIALOG_COPY.tools} testId="agent-tools">
             <BlockHead label={AGENT_DIALOG_COPY.tools} />
+            {builtInTags}
             {parts.tools}
           </Block>
           <Block label={AGENT_DIALOG_COPY.memory} testId="agent-memory">
@@ -914,6 +1004,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   );
   const toolsBlock = () => (
     <Block noRule testId="agent-tools">
+      {builtInTags}
       {parts.tools}
     </Block>
   );
@@ -927,7 +1018,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     ? AGENT_CHANGES.filter((change) => {
         if (change === "instructions") return instructions !== was.instructions;
         if (change === "where") return !same([setup.harness, setup.builtInCode === true, setup.models], [was.setup.harness, was.setup.builtInCode === true, was.setup.models]);
-        if (change === "tools") return !same(setup.tools, was.setup.tools);
+        if (change === "tools") return !same([setup.tools, builtInTools], [was.setup.tools, was.builtInTools ?? []]);
         if (change === "approvals") return approval !== (was.approval ?? null);
         return !sameBehaviour(behaviour() ?? NO_BEHAVIOUR, was.behaviour ?? NO_BEHAVIOUR);
       })
@@ -944,9 +1035,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     { id: "named", title: AGENT_DIALOG_COPY.questions.name, required: true, answered: Boolean(name.trim()), answer: nameAnswer, render: () => <>{nameRow()}{purposeRow(AGENT_DIALOG_COPY.purpose, AGENT_DIALOG_COPY.purposePlaceholder)}</> },
     { id: "instructions", title: R.instructions, answer: instructions.trim() || null, render: instructionsBlock },
     { id: "where", title: R.where, required: modelAsked, answered: ready, answer: whereAnswer, render: whereBlocks },
-    { id: "tools", title: R.tools, answer: toolNames.join(", ") || null, render: toolsBlock },
+    { id: "tools", title: R.tools, answer: [...builtInTools, ...toolNames].join(", ") || null, render: toolsBlock },
     asked("approvals"),
-    path === "ownRun" ? { ...asked("starts"), title: R.ownStarts } : asked("starts"),
+    path === "ownRun" || fromFile ? { ...asked("starts"), title: R.ownStarts } : asked("starts"),
     path === "ownRun" ? { ...asked("finishes"), title: R.ownFinishes } : asked("finishes"),
     asked("atOnce"),
     asked("produced"),
@@ -1083,8 +1174,44 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ),
     },
   ];
+  const sourceScreen: ProgressionScreen<Answers> = {
+    id: "source",
+    title: AGENT_DIALOG_COPY.sourceTitle,
+    aside: true,
+    answer: file ? agentFileLabel(file) : null,
+    render: () =>
+      file ? (
+        <Block noRule testId="agent-source">
+          <span style={BODY_TEXT}>{agentFileLabel(file)}</span>
+          {file.text ? <FieldArea phone={phone} rows={8} mono capped titled={false} readOnly aria-label={PASTE_FILE_COPY.box} value={file.text} /> : null}
+          <Hint>{PASTE_FILE_COPY.kept}</Hint>
+          <span>
+            <TextLink phone={phone} onClick={() => setFile(null)}>
+              {AGENT_DIALOG_COPY.removeFile}
+            </TextLink>
+          </span>
+        </Block>
+      ) : (
+        <Block noRule>
+          <Hint>{PROGRESSION_COPY.notRecorded}</Hint>
+        </Block>
+      ),
+  };
   const screenOf = (id: string) => pathScreens.find((screen) => screen.id === id) as ProgressionScreen<Answers>;
-  const asks: readonly string[] = path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
+  const asks: readonly string[] = fromFile ? PASTED_ASKS : path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
+  /** AG-03: what the file leaves to answer, in the order it is asked. */
+  const left = asks.map(screenOf).filter((screen) => !(screen.answered ?? screen.answer !== null));
+  const paste: ProgressionScreen<Answers> = {
+    id: "recording",
+    title: PASTE_FILE_COPY.title,
+    eyebrow: PASTE_FILE_COPY.eyebrow(AGENT_DIALOG_COPY.title, RECORDING_COPY.paths.made.label),
+    lead: true,
+    required: true,
+    answer: null,
+    back: closePaste,
+    primary: { label: PROGRESSION_COPY.next, disabled: !file, queue: left.map((screen) => screen.id) },
+    render: () => <AgentFileField file={pasted} result={readAgentFile(pasted.text, pasted)} left={file ? left.map((screen) => screen.title) : []} onChange={applyFile} onAddFile={paths?.onAddFile ? (picked) => { paths.onAddFile?.(picked); onClose(); } : undefined} phone={phone} />,
+  };
   const recording: ProgressionScreen<Answers> = {
     id: "recording",
     title: RECORDING_COPY.title,
@@ -1092,9 +1219,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     required: true,
     answer: path ? RECORDING_COPY.paths[path].label : null,
     ...(path === "team" ? { primary: { label: PROGRESSION_COPY.next, onClick: () => onTeam?.() } } : null),
-    render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={onTeam ? (teamsAvailable ? "on" : "off") : "none"} phone={phone} />,
+    render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={onTeam ? (teamsAvailable ? "on" : "off") : "none"} onPaste={openPaste} phone={phone} />,
   };
-  const questions = everything ? full : [recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).map((id): ProgressionScreen<Answers> => ({ ...screenOf(id), aside: true, required: false }))];
+  const questions = everything ? (file || current?.file ? [...full, sourceScreen] : full) : [pasting ? paste : recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).map((id): ProgressionScreen<Answers> => ({ ...screenOf(id), aside: true, required: false })), ...(fromFile ? [sourceScreen] : [])];
 
   const where = edit ? edit.title : AGENT_DIALOG_COPY.title;
   const more = edit?.after ? edit.after(input()) : null;

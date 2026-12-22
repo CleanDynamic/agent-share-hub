@@ -1,7 +1,7 @@
 /* AG-03: the tools each harness has of its own, by the names its agent files use. They are marked "Built in" and never become Tool
    tiles. AG-06 moves them to the registry with their categories. PURE. */
 
-import type { AgentFileFormat } from "./agentFiles";
+import type { AgentFileFormat } from "./agentSource";
 
 export interface OwnTools {
   names: readonly string[];

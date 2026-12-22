@@ -96,8 +96,10 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   back?: () => void;
   /** RT-03: the eyebrow says only where the window is, without "Question n of m" (a pasted config, which ends the window). */
   uncounted?: boolean;
-  /** RT-03: the screen's own primary in place of Skip and Next ("Add 3"). */
-  primary?: { label: string; onClick: () => void; disabled?: boolean };
+  /** RT-03: the screen's own primary in place of Skip and Next ("Add 3"). AG-03: with `queue`, it goes through those questions in order, then the review. */
+  primary?: { label: string; onClick?: () => void; disabled?: boolean; queue?: readonly string[] };
+  /** AG-03: line 1 while this screen shows, in place of where the window is ("Add an agent · An agent I made"). */
+  eyebrow?: string;
 }
 
 /** SW-09: what a progression gives Describe it. */
@@ -166,7 +168,9 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   /** The questions the description answered, and each one's answer then: changed by the builder, it is theirs. */
   const [filled, setFilled] = useState<ReadonlyMap<string, string | null>>(new Map());
   /** After what was found: the required questions still to answer, gone through in order, then the review. */
-  const [queue, setQueue] = useState<string[] | null>(null);
+  const [queue, setQueue] = useState<readonly string[] | null>(null);
+  /** The screen the queue was started from: Back from its first question goes there. */
+  const [queueFrom, setQueueFrom] = useState<string>(FOUND);
   const [waiting, setWaiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [keyRemoved, setKeyRemoved] = useState(false);
@@ -196,12 +200,12 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   const onDescribe = screen === DESCRIBE || screen === FOUND;
   const queued = queue && question ? queue.indexOf(question.id) : -1;
   // AG-02: a screen that picks the questions is never the last: some always follow.
-  const last = screen !== REVIEW && !onDescribe && !question?.lead && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
+  const last = screen !== REVIEW && !onDescribe && !question?.lead && (queued >= 0 ? queued === (queue as readonly string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
   // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
   const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
   const base = lead ?? where;
-  const eyebrow = question ? (question.uncounted || question.lead || question.aside ? base : PROGRESSION_COPY.counter(base, at, total)) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
+  const eyebrow = question?.eyebrow ? question.eyebrow : question ? (question.uncounted || question.lead || question.aside ? base : PROGRESSION_COPY.counter(base, at, total)) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
   /** What an answer came from: the caller's own word, else the description's while the answer is the one it gave. */
   const sourceOf = (candidate: ProgressionScreen<A>): string | null =>
     candidate.source ?? (filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : null);
@@ -258,7 +262,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     }
     const before = previousScreen(live, answers, screen);
     if (fromReview) go(REVIEW);
-    else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : FOUND);
+    else if (queue && queued >= 0) go(queued > 0 ? queue[queued - 1] : queueFrom);
     else if (before) go(before);
     else if (describing) go(DESCRIBE);
     else requestClose();
@@ -321,12 +325,19 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     const full = questions.find((one) => one.id === candidate.id);
     return Boolean(full?.required) && !(full?.answered ?? full?.answer !== null);
   });
-  const fromFound = () => {
-    const ids = stillToAnswer.map((candidate) => candidate.id);
+  const goThrough = (ids: readonly string[], from: string) => {
+    leaveField();
     setConfirming(false);
     setFromReview(false);
     setQueue(ids.length > 0 ? ids : null);
+    setQueueFrom(from);
     setScreen(ids[0] ?? REVIEW);
+  };
+  const fromFound = () => goThrough(stillToAnswer.map((candidate) => candidate.id), FOUND);
+  /** A screen's own primary: what it does, or the questions it leads to. */
+  const press = (primary: NonNullable<ProgressionScreen<A>["primary"]>) => {
+    if (primary.queue) goThrough(primary.queue, screen);
+    else primary.onClick?.();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -336,7 +347,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
     if (target.closest(OWN_ENTER)) return;
     event.preventDefault();
     if (question.primary) {
-      if (!question.primary.disabled) question.primary.onClick();
+      if (!question.primary.disabled) press(question.primary);
     } else next();
   };
 
@@ -542,7 +553,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
           )}
           <div style={FOOT_SIDE}>
             {question?.primary ? (
-              <RecipeButton small phone={phone} data-testid="progression-primary" disabled={question.primary.disabled} onClick={question.primary.onClick}>
+              <RecipeButton small phone={phone} data-testid="progression-primary" disabled={question.primary.disabled} onClick={() => question.primary && press(question.primary)}>
                 {question.primary.label}
               </RecipeButton>
             ) : null}

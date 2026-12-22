@@ -5,6 +5,7 @@
    used, and only for what changed. A check's test description, pass criteria, failure notes and last run date, and a code tile's
    lines and language, are written by `onCheckText` and `onCodeSource` (an update of the tile's own payload, the keys Add wrote). */
 
+import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
 import { WriteBuffer } from "./editBuffer";
@@ -238,6 +239,8 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
     channels: view.runs?.channels ?? [],
+    builtInTools: builtInToolsOf(payloadOf(view)),
+    file: agentFileOf(payloadOf(view)),
   };
 }
 
@@ -455,6 +458,11 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     if (changed) h.onExtras?.(id, changed);
   } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
   if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
+  // AG-03: the file it was read from, and its harness's own tools.
+  if (view.kind === "agent") {
+    const kept = { ...(!same(input.file ?? null, was.file ?? null) ? { agent_file: input.file ?? null } : null), ...(!same(input.builtInTools ?? [], was.builtInTools ?? []) ? { built_in_tools: input.builtInTools ?? null } : null) };
+    if (Object.keys(kept).length > 0) h.onExtras?.(id, kept);
+  }
   const channels = input.channels ?? [];
   if (!same(channels, was.channels ?? []) && next) {
     const runs = runsFromBehaviour(next, view.runs);
