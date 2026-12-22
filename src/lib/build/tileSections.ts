@@ -463,7 +463,7 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
   S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
-  S("pattern", TOGETHER_LABEL, "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
+  S("pattern", TOGETHER_LABEL, "One after another, assigned by a coordinator, in parallel, reviewed or in one conversation", (tile) => {
     const pattern = patternOf(payloadOf(tile).pattern);
     return team && pattern ? one("Pattern", AGENT_PATTERN_LABEL[pattern]) : null;
   }),

@@ -12,6 +12,7 @@
 // servers do not carry over and are listed in `notCarried`. A target harness (Part 8) renames the files after its entry and lists
 // each field it has no documented equivalent for.
 
+import { teamSentences } from "./teamLinks";
 import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolFor, toolName } from "@/lib/tools/registry";
@@ -95,6 +96,7 @@ const PATTERN_WORDS: Record<string, string> = {
   lead: "led by the first, who hands work to the others",
   parallel: "that work at the same time, then merge their work",
   review: "where one writes and another reviews",
+  delegate: "where the first gives a task to another and gets the result back",
   handoff: "that hand work to each other",
   group: "that talk in one group chat",
 };
@@ -469,6 +471,9 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   if (team) {
     const pattern = str(p.pattern);
     add(`Create ${count(members.length)} ${members.length === 1 ? "agent" : "agents"}${PATTERN_WORDS[pattern] ? ` ${PATTERN_WORDS[pattern]}` : ""}.`);
+    // AG-08: how they work together, a sentence each. An earlier team's pattern is already in the line above.
+    const happens = Array.isArray(p.links) || p.decides || p.lead || p.output ? teamSentences(p, members.map((member) => member.id), (id) => agentLabel(members.find((member) => member.id === id))) : [];
+    if (happens.length > 0) sections.push(`Have them work together like this:\n\n${happens.map((line) => `- ${line}`).join("\n")}`);
     if (str(p.system_prompt)) {
       sections.push(`Give every agent these team instructions:\n\n${fence(str(p.system_prompt))}`);
       noteVariables(into, str(p.system_prompt));

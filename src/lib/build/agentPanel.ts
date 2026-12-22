@@ -16,21 +16,23 @@ import { toolFor, toolName } from "@/lib/tools/registry";
 import type { AgentSetupValue } from "@/pages/site/compose/AgentSetupFields";
 
 import { ACCESS_COPY, accessLinesOf, type AccessLine, type SessionReach } from "./accessLines";
-import { agentBehaviourOf, behaviourFromRuns, finishLabel, hasBehaviourKeys, mergeBehaviour, ownedOf, startLabel, type AgentBehaviour } from "./agentBehaviour";
+import { BEHAVIOUR_COPY, agentBehaviourOf, atOnceLimitOf, behaviourFromRuns, finishLabel, hasBehaviourKeys, mergeBehaviour, ownedOf, startLabel, type AgentBehaviour } from "./agentBehaviour";
 import { VERSION_COPY, agentVersionsOf } from "./agentVersions";
 import { groupOfStep, stepTitle, type Runs, type SessionGroup, type Step } from "./graph";
 import { HARNESS_COPY } from "./harnessWords";
 import { ROUTE_VIEW_COPY, routeFactsOf, routeRowsOf, type RouteRow } from "./routeView";
-import { onFinishLabel, onFinishOf } from "./stepAnswers";
 import { WORKSPACE_COPY, agentLabel, workspaceLine, workspaceOf } from "./teamFields";
+import { TEAM_WORK_COPY, countWords, outputLine, teamSentences } from "./teamLinks";
 import { AGENT_PATTERN_LABEL, agentExtrasOf, patternOf } from "./tileExtras";
 import { toolUsesOf } from "./toolsUsed";
 import type { NodeTree } from "./types";
 
 export const AGENT_PANEL_COPY = {
   blocks: { setup: "Setup", access: ACCESS_COPY.heading, work: "Work", output: "Output" },
-  rows: { source: AGENT_FILE_COPY.source, harness: HARNESS_COPY.label, model: "Model", tools: "Tools", version: "Version", together: "How they worked together", workspace: WORKSPACE_COPY.label, starts: "Starts", finishes: "Finishes", atOnce: "At once", instructions: "Instructions" },
+  rows: { source: AGENT_FILE_COPY.source, harness: HARNESS_COPY.label, model: "Model", tools: "Tools", version: "Version", together: "How they worked together", workspace: WORKSPACE_COPY.label, starts: "Starts", finishes: "Finishes", atOnce: BEHAVIOUR_COPY.ranAtOnce, atOnceLimit: BEHAVIOUR_COPY.atOnceLimit, instructions: "Instructions" },
   tasks: "Tasks",
+  /** AG-08: a team's sentences. */
+  happens: TEAM_WORK_COPY.what,
   agents: "Agents",
   limits: "Limits",
   words: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "word" : "words"}`,
@@ -67,7 +69,7 @@ export interface PanelRow {
 export interface AgentPanel {
   setup: PanelRow[];
   access: AccessLine[];
-  work: { rows: PanelRow[]; instructions: string; /** An agent's tasks, or a team's agents. */ inside: { label: string; items: { id: string; number: string; name: string }[] } | null; limits: string[] };
+  work: { rows: PanelRow[]; instructions: string; /** An agent's tasks, or a team's agents. */ inside: { label: string; items: { id: string; number: string; name: string }[] } | null; limits: string[]; /** AG-08: how a team worked together, a sentence each. */ happens: string[] };
   output: PanelRow;
 }
 
@@ -88,6 +90,7 @@ export interface AgentPanelFrom {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const sentence = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 const flat = (nodes: readonly NodeTree[]): NodeTree[] => nodes.flatMap((node) => [node, ...flat(node.children ?? [])]);
 const wordsIn = (value: string): number => value.split(/\s+/).filter(Boolean).length;
 
@@ -107,6 +110,12 @@ export function agentPanelOf(view: AgentPanelFrom, { numberOf, reader = false }:
       : value?.trim()
         ? { key, label, value: state === "partial" ? `${value.trim()} · ${ANSWER_COPY.state.partial}` : value.trim(), ...(source ? { source } : null) }
         : { key, label, value: ANSWER_COPY.notRecorded, missing: true };
+
+  /** An agent of the team, by the name its row says. */
+  const agentName = (id: string): string | null => {
+    const label = view.insideRows.find((entry) => entry.id === id)?.label;
+    return label ? label.split(" · ").slice(1).join(" · ") || label : null;
+  };
 
   const setup: PanelRow[] = [];
   if (team) {
@@ -171,16 +180,18 @@ export function agentPanelOf(view: AgentPanelFrom, { numberOf, reader = false }:
       row("starts", L.starts, starts, said(froms.starts) ?? followed(owned.starts), states.starts),
       ...(ends || stated(states.finishes) ? [row("finishes", L.finishes, ends, said(froms.finishes) ?? followed(owned.finishes), states.finishes)] : []),
       ...((behaviour && behaviour.atOnce !== null) || stated(atOnceState) ? [row("atOnce", L.atOnce, behaviour?.atOnce?.toLocaleString("en-GB"), said(froms.at_once) ?? followed(owned.atOnce), atOnceState)] : []),
+      // AG-08: how many may run at once is kept apart from how many did.
+      ...(atOnceLimitOf(payload.at_once_limit) !== null ? [row("atOnceLimit", L.atOnceLimit, sentence(countWords(atOnceLimitOf(payload.at_once_limit) as number | "run")))] : []),
       ...(stated(states.instructions) ? [row("instructions", L.instructions, null, undefined, states.instructions)] : words > 0 ? [row("instructions", L.instructions, AGENT_PANEL_COPY.words(words), said(froms.instructions), states.instructions)] : []),
     ],
     instructions: stated(states.instructions) ? "" : view.instructions.trim(),
     inside: view.insideRows.length === 0 ? null : { label: team ? AGENT_PANEL_COPY.agents : AGENT_PANEL_COPY.tasks, items: view.insideRows.map(({ id, label }) => ({ id, number: label.split(" · ")[0] ?? "", name: label.split(" · ").slice(1).join(" · ") || label })) },
+    happens: team && !stated(states.pattern) ? teamSentences(payload, view.insideRows.map((row) => row.id), agentName) : [],
     // An agent's limits are asked with its output, so one Not shared covers both.
     limits: stated(states.output) ? [] : (extras.limits ?? []),
   };
 
-  const finish = team ? onFinishOf(payload) : null;
-  const output = team ? row("output", AGENT_PANEL_COPY.blocks.output, finish ? onFinishLabel(finish) : null, said(froms.on_finish), states.on_finish) : row("output", AGENT_PANEL_COPY.blocks.output, extras.output, said(froms.output), states.output);
+  const output = team ? row("output", AGENT_PANEL_COPY.blocks.output, outputLine(payload, agentName), said(froms.on_finish), states.on_finish) : row("output", AGENT_PANEL_COPY.blocks.output, extras.output, said(froms.output), states.output);
 
   const panel: AgentPanel = { setup, access, work, output };
   return reader ? { ...panel, setup: setup.filter(given), access: access.filter((line) => !line.missing || line.stated), work: { ...work, rows: work.rows.filter(given) } } : panel;
@@ -201,7 +212,7 @@ function teamAccessOf(payload: Record<string, unknown>, nodes: readonly NodeTree
 export function blockHolds(panel: AgentPanel, block: PanelBlock): boolean {
   if (block === "setup") return panel.setup.length > 0;
   if (block === "access") return panel.access.length > 0;
-  if (block === "work") return panel.work.rows.length > 0 || panel.work.inside !== null || panel.work.limits.length > 0;
+  if (block === "work") return panel.work.rows.length > 0 || panel.work.inside !== null || panel.work.happens.length > 0 || panel.work.limits.length > 0;
   return !panel.output.missing;
 }
 /** The blocks to draw, in order. The builder always sees all four. */
@@ -234,7 +245,7 @@ export function panelFromStep(step: Step, build: { steps: readonly Step[]; group
   return {
     kind: step.kind === "team" ? "team" : "agent",
     // With no tile to read (a piece drawn on its own), what the step itself says.
-    payload: flat(tree).find((node) => node.id === step.id)?.payload ?? { limits: step.limits, output: step.output, pattern: step.pattern, workspace: step.workspace, tools_used: step.toolsUsed },
+    payload: flat(tree).find((node) => node.id === step.id)?.payload ?? { limits: step.limits, output: step.output, ...step.teamWork, workspace: step.workspace, tools_used: step.toolsUsed },
     ...(step.kind === "agent" && !step.subagent ? { version: step.version ?? 1 } : null),
     instructions: step.kind === "agent" ? step.text : (step.teamInstructions ?? ""),
     insideRows: step.children.filter((child) => !child.id.endsWith(":instructions")).map((child) => ({ id: child.id, label: `${child.number} · ${stepTitle(child)}` })),

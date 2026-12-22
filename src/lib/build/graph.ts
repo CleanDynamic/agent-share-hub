@@ -40,6 +40,7 @@ import {
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
+import { teamWorkKeysOf } from "./teamLinks";
 import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
@@ -311,6 +312,8 @@ export interface Step {
   limits?: string[];
   output?: string;
   sample?: string;
+  /** AG-08, a team only: what it stores of how it worked together, as stored (`teamLinks.ts` reads it). Absent when it says nothing. */
+  teamWork?: Record<string, unknown>;
   /** CA-15 P7, a team only: how its agents work together (`payload.pattern`). */
   pattern?: AgentPattern;
   /** SV-28 P1, a team only: the rules every agent in it follows (`payload.system_prompt`). Drawn in the team's head, unnumbered. */
@@ -515,8 +518,9 @@ export interface SessionGroup {
 export const TYPED_HERE = "typed here";
 
 export const TITLE_MAX = 80;
-export const RUNS_COUNT_MIN = 2;
-export const RUNS_COUNT_MAX = 20;
+/** AG-08: how many ran at once is any whole number; a count says what it counts, so nothing caps it. */
+export const RUNS_COUNT_MIN = 1;
+export const RUNS_COUNT_MAX = Number.MAX_SAFE_INTEGER;
 export const UNTIL_DETAIL_MAX = 80;
 export const WHEN_DETAIL_MAX = 60;
 export const MANUAL_TOOL_MAX = 40;
@@ -1256,6 +1260,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "agent" ? agentFacts(payload) : null),
     ...(kind === "prompt" && promptModelsOf(payload).length > 0 ? { models: promptModelsOf(payload) } : null),
     ...(kind === "prompt" || kind === "agent" || kind === "code" ? routeFactsOf(payload) : null),
+    ...(kind === "team" && teamWorkKeysOf(payload) ? { teamWork: teamWorkKeysOf(payload) as Record<string, unknown> } : null),
     ...(kind === "team" && patternOf(payload.pattern) ? { pattern: patternOf(payload.pattern) as AgentPattern } : null),
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
@@ -2179,7 +2184,7 @@ function runsPayload(operation: string, runs: Runs | null | undefined): Json | n
   if (runs.how === "parallel") {
     const count = runs.count;
     if (typeof count !== "number" || !Number.isInteger(count) || count < RUNS_COUNT_MIN || count > RUNS_COUNT_MAX) {
-      throw refuse(operation, `Several at the same time is ${RUNS_COUNT_MIN} to ${RUNS_COUNT_MAX} at a time.`);
+      throw refuse(operation, "Several at the same time is a whole number from 1.");
     }
     next.count = count;
   } else if (runs.how === "goal") {
