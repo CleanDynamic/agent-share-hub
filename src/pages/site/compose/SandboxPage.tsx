@@ -1414,6 +1414,8 @@ function SandboxPageBody() {
   const [editId, setEditId] = useState<string | null>(null);
   /** Synth 09: the text box a tile's titled row asked to open in the notepad, with the tile's window under it. */
   const [editBox, setEditBox] = useState<string | null>(null);
+  /** AG-07: the window opens at the question about what it produced: the panel's Answer. */
+  const [answering, setAnswering] = useState(false);
   /** SV-28 P7: the agent or team whose setup prompt is shown; copying it loads the assembler on the click. */
   /* CM-04: the post keeps what it was given; "Share the updated version" adds a reply with the piece as it is now (a draft's, a copy). */
   const shareUpdated = useCallback(
@@ -1493,12 +1495,14 @@ function SandboxPageBody() {
   const openTile = useCallback(
     (id: string) => {
       select(id);
+      setAnswering(false);
       const part = allParts(steps).find((candidate) => candidate.id === id);
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
       else setEditId(id);
     },
     [steps, select],
   );
+  const answerOutput = useMemo(() => (selectedId ? () => { openTile(selectedId); setAnswering(true); } : undefined), [selectedId, openTile]);
   /** F11: "Open prompt" selects the prompt it opens. */
   const openPrompt = useCallback(
     (id: string) => {
@@ -3337,10 +3341,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} plan={plan} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3595,7 +3599,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} answerOutput={answering} onClose={() => { setEditId(null); setEditBox(null); setAnswering(false); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>
@@ -3676,6 +3680,7 @@ function SandboxPageBody() {
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
       <PartWindow
+        tree={nodes.tree}
         steps={steps}
         groups={groups}
         names={listFacts.names}

@@ -31,6 +31,8 @@ export const AGENT_FILE_COPY = {
   allTools: "All tools",
   builtIn: "built in",
   source: "Source",
+  /** AG-07: the file itself, behind the panel's last link. */
+  file: "Agent file",
   more: "More detail",
   less: "Less detail",
   copyInstructions: "Copy instructions",

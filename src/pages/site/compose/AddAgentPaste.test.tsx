@@ -166,6 +166,7 @@ describe("kept with the agent (AG-03 Part 3)", () => {
     vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator), { clipboard: { writeText } }));
     const tree = [{ id: "a1", type: "agent_config", parent_id: null, title: "Drafter", payload: { agent_file: { format: "claude-code", text: FILE } }, children: [] }] as never;
     render(<AgentTeamDetails id="a1" kind="agent" tree={tree} />);
+    fireEvent.click(screen.getByRole("button", { name: "1 more: agent file" }));
     const source = screen.getByTestId("details-source");
     expect(source.textContent).toContain("Claude Code agent file (.claude/agents)");
     expect(screen.queryByTestId("details-source-text")).toBeNull();

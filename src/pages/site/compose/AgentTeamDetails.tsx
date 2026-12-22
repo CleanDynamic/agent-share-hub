@@ -1,18 +1,18 @@
 /* SV-28: what Details adds for an agent or a team, in its own chunk (the composer's stays within its budget).
 
-   - Access: what an agent could reach and do, and "Add the reviewer as a Check" when a model reviews its work (AG-05).
+   - AG-07: it all stands behind one link at the end of the panel, with what the tile's window holds beyond the four blocks.
    - Hands off to: each rule, "Writer when the draft is complete", with "A person approves first" when it says so (Part 1).
    - Mentions not matched: an "@" name in its instructions (or the team's) that names no agent of the team, or names two (Part 2).
    - Trust boundary: each crossing that starts at this agent, one line each (Part 6). It describes the build; it blocks nothing.
    Plain rows, the window's own section head and type: no new look. */
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { readAgentFile } from "@/lib/agents/agentFiles";
 import { AGENT_FILE_COPY, agentFileLabel, agentFileOf } from "@/lib/agents/agentSource";
-import { ACCESS_COPY, accessLinesOf, offersReviewer, type SessionReach } from "@/lib/build/accessLines";
-import { agentFieldsOf } from "@/lib/build/agentFields";
+import { PanelLink } from "@/components/build/AgentPanelBlock";
+import { AGENT_PANEL_COPY } from "@/lib/build/agentPanel";
 import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
 import { buildSteps } from "@/lib/build/graph";
 import { mentionsOf, MENTIONS_COPY } from "@/lib/build/mentions";
@@ -26,6 +26,7 @@ import { t } from "@/lib/theme/tokens";
 import { PREVIEW } from "@/lib/theme/truncate";
 
 import { TextButton } from "./composeControls";
+import { SECTION_BREAK } from "./detailsRecipes";
 import { text } from "./refinedStyles";
 import { textLinkBox } from "./tileRecipes";
 
@@ -47,28 +48,6 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
   );
 }
 
-/** AG-05: what it could reach and do, one plain line for each answer; the ones nobody gave are muted. */
-function AccessSection({ self, nodes, session, onAddReviewer }: { self: TeamNode; nodes: readonly TeamNode[]; session?: SessionReach | null; onAddReviewer?: (agentId: string, model: string | null) => void }) {
-  const phone = useIsPhone();
-  const lines = accessLinesOf({ payload: self.payload, session, nodes });
-  return (
-    <section data-testid="details-access" aria-label={ACCESS_COPY.heading} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}` }}>
-      <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{ACCESS_COPY.heading}</h3>
-      {lines.map((line, at) => (
-        <p key={at} data-missing={line.missing} style={{ ...text(textStep.body, 400, line.missing ? t.label : t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>
-          {line.text}
-          {line.how ? <span style={text(textStep.meta, 400, t.label)}>{` · ${line.how}`}</span> : null}
-        </p>
-      ))}
-      {onAddReviewer && offersReviewer(self.id, self.payload, nodes) ? (
-        <TextButton target={phone} underline onClick={() => onAddReviewer(self.id, agentFieldsOf(self.payload).reviewerModel ?? null)} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) }}>
-          {ACCESS_COPY.addReviewer}
-        </TextButton>
-      ) : null}
-    </section>
-  );
-}
-
 /** AG-03: the file an agent was read from; its text under "More detail", with its instructions and its whole setup to copy as they were written. */
 function SourceFile({ payload }: { payload: unknown }) {
   const [open, setOpen] = useState(false);
@@ -80,8 +59,8 @@ function SourceFile({ payload }: { payload: unknown }) {
   const copy = async (what: "instructions" | "setup", words: string) => setCopied((await copyText(words)) ? what : "failed");
   const instructions = file.text ? readAgentFile(file.text, { path: file.path, as: file.format }).read?.instructions : undefined;
   return (
-    <section data-testid="details-source" aria-label={AGENT_FILE_COPY.source} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}`, minWidth: 0 }}>
-      <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{AGENT_FILE_COPY.source}</h3>
+    <section data-testid="details-source" aria-label={AGENT_FILE_COPY.file} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}`, minWidth: 0 }}>
+      <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{AGENT_FILE_COPY.file}</h3>
       <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>{agentFileLabel(file)}</p>
       {file.text ? (
         <TextButton target={phone} aria-expanded={open} onClick={() => setOpen((now) => !now)} style={link}>
@@ -110,19 +89,14 @@ function SourceFile({ payload }: { payload: unknown }) {
   );
 }
 
-/** AG-01: an agent's earlier setups, under "More detail": each with the step that changed it, which opens that step, and what it said. */
+/** AG-01: an agent's earlier setups: each with the step that changed it, which opens that step, and what it said. */
 function PreviousVersions({ payload, tree, onSelect }: { payload: unknown; tree: readonly NodeTree[]; onSelect?: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
   const phone = useIsPhone();
   const { previous, more } = agentVersionsOf(payload);
-  const numberOf = useMemo(() => new Map(open ? windowOrder(buildSteps(tree)).map((step) => [step.id, step.number] as const) : []), [open, tree]);
+  const numberOf = useMemo(() => new Map(windowOrder(buildSteps(tree)).map((step) => [step.id, step.number] as const)), [tree]);
   if (previous.length === 0 && more === 0) return null;
   return (
-    <section data-testid="details-versions" aria-label={VERSION_COPY.more} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}` }}>
-      <TextButton target={phone} aria-expanded={open} onClick={() => setOpen((now) => !now)} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) }}>
-        {open ? VERSION_COPY.less : VERSION_COPY.more}
-      </TextButton>
-      {open ? (
+    <section data-testid="details-versions" aria-label={VERSION_COPY.heading} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}` }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
           <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{VERSION_COPY.heading}</h3>
           {previous.map((entry) => {
@@ -144,31 +118,47 @@ function PreviousVersions({ payload, tree, onSelect }: { payload: unknown; tree:
           })}
           {more > 0 ? <span data-testid="details-versions-more" style={text(textStep.meta, 400, t.label)}>{VERSION_COPY.older(more)}</span> : null}
         </div>
-      ) : null}
     </section>
   );
 }
 
-export function AgentTeamDetails({ id, kind, tree, session, onSelect, onAddReviewer }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; session?: SessionReach | null; onAddReviewer?: (agentId: string, model: string | null) => void; onSelect?: (id: string) => void }) {
+/** One part of what stands behind the link: its name, as the link says it, and what it draws. */
+export interface MorePart {
+  name: string;
+  node: ReactNode;
+}
+
+/** AG-07: everything an agent or a team says beyond its four blocks, behind one link that names it. `rest` is what its window's
+    sections still hold; `last` closes it (colour and linked text). What this file works out sits between the two. */
+export function AgentTeamDetails({ id, kind, tree, onSelect, rest = [], last = [] }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; onSelect?: (id: string) => void; rest?: readonly MorePart[]; last?: readonly MorePart[] }) {
+  const [open, setOpen] = useState(false);
   const all = flat(tree as readonly TeamNode[]);
   const self = all.find((node) => node.id === id);
-  if (!self) return null;
-  const team = kind === "team" ? self : teamOfAgent(tree, id);
+  const team = !self ? null : kind === "team" ? self : teamOfAgent(tree, id);
   const members = team ? agentsOfTeam(tree, team.id) : [];
   const roster = members.map((member) => ({ id: member.id, role: str((member.payload as Record<string, unknown> | undefined)?.role), title: member.title ?? null }));
-  const instructions = str((self.payload as Record<string, unknown> | undefined)?.system_prompt);
+  const instructions = str((self?.payload as Record<string, unknown> | undefined)?.system_prompt);
   const unmatched = team ? mentionsOf(instructions, roster).unmatched.map((mention) => (mention.ambiguous ? `${mention.text} (${MENTIONS_COPY.ambiguous})` : mention.text)) : [];
-  const handoffs = kind === "agent" ? handoffsOf(self.payload).map((rule) => `${agentLabel(members.find((member) => member.id === rule.to))} when ${rule.when}${rule.needs_approval ? ` · ${HANDOFF_COPY.approval}` : ""}`) : [];
-  const crossings = kind === "agent" ? trustBoundaryOf({ tree: tree as readonly TeamNode[] }).filter((crossing) => crossing.from === id).map((crossing) => crossingDetail(crossing, tree as readonly TeamNode[])) : [];
+  const handoffs = self && kind === "agent" ? handoffsOf(self.payload).map((rule) => `${agentLabel(members.find((member) => member.id === rule.to))} when ${rule.when}${rule.needs_approval ? ` · ${HANDOFF_COPY.approval}` : ""}`) : [];
+  const crossings = self && kind === "agent" ? trustBoundaryOf({ tree: tree as readonly TeamNode[] }).filter((crossing) => crossing.from === id).map((crossing) => crossingDetail(crossing, tree as readonly TeamNode[])) : [];
+  const versions = self && kind === "agent" ? agentVersionsOf(self.payload) : null;
+  const parts: MorePart[] = [
+    ...rest,
+    ...(handoffs.length > 0 ? [{ name: HANDOFF_COPY.label, node: <Section title={HANDOFF_COPY.label} testId="details-handoffs" lines={handoffs} /> }] : []),
+    ...(unmatched.length > 0 ? [{ name: MENTIONS_COPY.notMatched, node: <Section title={MENTIONS_COPY.notMatched} testId="details-mentions" lines={unmatched} /> }] : []),
+    ...(crossings.length > 0 ? [{ name: TRUST_COPY.head, node: <Section title={TRUST_COPY.head} testId="details-trust" lines={crossings} /> }] : []),
+    ...(self && kind === "agent" && agentFileOf(self.payload) ? [{ name: AGENT_FILE_COPY.file, node: <SourceFile payload={self.payload} /> }] : []),
+    ...(self && versions && (versions.previous.length > 0 || versions.more > 0) ? [{ name: VERSION_COPY.heading, node: <PreviousVersions payload={self.payload} tree={tree} onSelect={onSelect} /> }] : []),
+    ...last,
+  ];
+  if (parts.length === 0) return null;
   return (
-    <>
-      {kind === "agent" ? <AccessSection self={self} nodes={all} session={session} onAddReviewer={onAddReviewer} /> : null}
-      <Section title={HANDOFF_COPY.label} testId="details-handoffs" lines={handoffs} />
-      <Section title={MENTIONS_COPY.notMatched} testId="details-mentions" lines={unmatched} />
-      <Section title={TRUST_COPY.head} testId="details-trust" lines={crossings} />
-      {kind === "agent" ? <SourceFile key={`${id}-source`} payload={self.payload} /> : null}
-      {kind === "agent" ? <PreviousVersions key={id} payload={self.payload} tree={tree} onSelect={onSelect} /> : null}
-    </>
+    <div data-testid="details-more" style={SECTION_BREAK}>
+      <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>
+        {open ? AGENT_PANEL_COPY.less : AGENT_PANEL_COPY.more(parts.map((part) => part.name))}
+      </PanelLink>
+      {open ? parts.map((part) => <Fragment key={part.name}>{part.node}</Fragment>) : null}
+    </div>
   );
 }
 
