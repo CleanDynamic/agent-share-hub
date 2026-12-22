@@ -66,6 +66,7 @@ export function crumbHeading(heading: string): string {
 export function trailFor(pathname: string, title: string | null, parent: Crumb | null = null): Crumb[] {
   if (pathname === "/" || pathname === "") return [{ label: "Home" }];
   if (here(pathname, "/builds") || here(pathname, "/gallery")) return [HOME, { label: "Builds" }];
+  if (here(pathname, "/topics/:slug")) return [HOME, GALLERY, { label: title }];
 
   const lineage = here(pathname, "/b2/:slug/lineage");
   if (lineage) {

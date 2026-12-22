@@ -40,6 +40,10 @@ describe("trailFor", () => {
     expect(lineage[2].href).toBe("/b2/invoice");
   });
 
+  it("CN-08: a topic's page sits under Builds", () => {
+    expect(labels("/topics/claude-code", "Claude Code")).toEqual(["Home", "Builds", "Claude Code"]);
+  });
+
   it("carries a null label while the title loads", () => {
     expect(trailFor("/b2/invoice", null).at(-1)?.label).toBeNull();
   });

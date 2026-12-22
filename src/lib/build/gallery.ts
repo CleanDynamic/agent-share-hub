@@ -390,14 +390,14 @@ interface ReviewQuery {
 /** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends.
     CS-13: so is a rebuild that changed only its title or description (`rebuild_light`, CS-09b), as it is from the feed. Both columns
     come from migrations, so a read that finds either missing is run again without both, through the same fallback. */
-function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
+export function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
   if (!reviews) return query;
   const held = (query as unknown as ReviewQuery).eq("in_review", false) as ReviewQuery;
   return held.eq("rebuild_light", false) as Q;
 }
 
 /** Runs `read` with the review filter, and again without it once if the column turns out to be missing. */
-async function withReviewFilter<T>(read: (reviews: boolean) => Promise<T>): Promise<T> {
+export async function withReviewFilter<T>(read: (reviews: boolean) => Promise<T>): Promise<T> {
   if (reviewColumnMissing) return read(false);
   try {
     return await read(true);
@@ -708,7 +708,8 @@ export function hasFilters(options: LensCountFilters | undefined): boolean {
     Boolean(options.query?.trim()) ||
     ranges ||
     Boolean(options.worksOn) ||
-    Boolean(options.dataset)
+    Boolean(options.dataset) ||
+    (options.within?.length ?? 0) > 0
   );
 }
 
@@ -1073,6 +1074,8 @@ export interface BuildsTableOptions {
   dataset?: string;
   /** CN-07: a build left out: the one a count is shown on. */
   notBuild?: string;
+  /** CN-08: a topic's facts: only its builds, whatever else is filtered. */
+  within?: readonly string[];
   sort?: GalleryFeedSort;
   /** BF-12: the sort's own first order, smallest first. */
   ascending?: boolean;
@@ -1118,6 +1121,17 @@ export function stackClause(keys: readonly string[]): string {
   const clauses = [`facets.ov.{${keys.map(quoted).join(",")}}`];
   if (spellings.size > 0) clauses.push(`made_with.ov.{${[...spellings].map(quoted).join(",")}}`);
   return clauses.join(",");
+}
+
+/** CN-08 H27: one fact of a topic (`topics.ts`) as a clause. Every fact is its own `or`, so a pair is both. */
+export function factClause(key: string): string {
+  const id = key.slice(key.indexOf(":") + 1);
+  if (key.startsWith("tool:")) return `made_with.ov.{${madeWithSpellings(id).map(quoted).join(",")}}`;
+  if (key.startsWith("model:")) {
+    const model = modelById(id);
+    return `models_used.ov.{${(model ? modelUsedSpellings(model) : []).map(quoted).join(",")}}`;
+  }
+  return key.startsWith("stack:") ? stackClause([key]) : `facets.ov.{${quoted(key)}}`;
 }
 
 interface BuildsTableRow {
@@ -1209,6 +1223,7 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
   if (model) query = query.overlaps("models_used", modelUsedSpellings(model));
   if (options.dataset && DATASET_ID.test(options.dataset)) query = query.or(datasetClause(options.dataset), { referencedTable: DATASET_EMBED });
   if (options.notBuild) query = query.neq("id", options.notBuild);
+  for (const key of options.within ?? []) query = query.or(factClause(key));
   return query;
 }
 

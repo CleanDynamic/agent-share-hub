@@ -15,6 +15,10 @@ describe("phoneBarFor (prompt 19's table)", () => {
     expect(phoneBarFor(path)).toEqual({ left: "account", centre: title("Builds"), right: "search", extra: "more" });
   });
 
+  it("CN-08: a topic's page goes back, names itself in its heading, and keeps Builds' More", () => {
+    expect(phoneBarFor("/topics/claude-code")).toMatchObject({ left: "back", right: "search", extra: "more", backTo: "/builds" });
+  });
+
   it("Activity: account, its title, Mark all read", () => {
     expect(phoneBarFor("/notifications")).toEqual({ left: "account", centre: title("Activity"), right: "markAll" });
   });
