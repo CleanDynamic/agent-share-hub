@@ -78,6 +78,18 @@ export function DetailsAside({ inner, windowHeight, render, label = "Details", t
     setShown({ layout, plan: { columnWidth: layout.columnWidth, columns: layout.assignment, cut: layout.cut }, text: same, key });
   });
 
+  /* AG-05: a part in its own chunk arrives without this drawing again, so it is measured once it has. */
+  useEffect(() => {
+    const node = host.current;
+    const loading = () => node?.querySelector("[data-part-loading]") != null;
+    if (!node || !shown || !loading() || typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      if (!loading()) setShown(null);
+    });
+    observer.observe(node, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [shown]);
+
   const layout = shown?.layout;
   const width = layout && layout.width > 0 ? layout.width : undefined;
   return (

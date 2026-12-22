@@ -18,7 +18,7 @@ import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
 import { Copy } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 import { ColourDot } from "@/components/brand/ColourButton";
 import { MemberLabel, useGroupOf } from "./groupLabels";
@@ -811,7 +811,7 @@ function AddDetails({ onEdit }: { onEdit: () => void }) {
 
 /* ── the panel ── */
 
-function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { view: DetailsView; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
+function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, foot = null }: { view: DetailsView; foot?: ReactNode; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
   const { sections, notSet } = detailsOf(view, build);
   /* F71: Add details stands in the head, beside Edit; nothing closes the panel under the sections. */
   const addDetails = notSet.length > 0 && onEdit ? onEdit : undefined;
@@ -828,6 +828,7 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
       <div style={COLUMN}>
         <DetailsHead view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />
         {sections.map((section) => one(section, false))}
+        {foot}
         {references(false)}
       </div>
     );
@@ -839,11 +840,14 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
         {sections.map((section) => (
           <div key={section.key} data-measure={section.key} style={FLOW}>{one(section, true)}</div>
         ))}
+        {foot ? <div data-measure="foot" style={FLOW}>{foot}</div> : null}
         {refs ? <div data-measure="references" data-trailing="true" style={FLOW}>{references(true)}</div> : null}
       </div>
     );
   }
-  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />]]);
+  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />], ["foot", <Fragment key="foot">{foot}</Fragment>]]);
+  /* AG-05: what an agent adds arrives in its own chunk, so it is drawn before it could be measured; the aside then measures again. */
+  const footPlaced = plan.columns.some((keys) => keys.includes("foot"));
   return (
     <div data-testid="details-columns" style={{ display: "flex", alignItems: "flex-start", gap: 48 }}>
       {plan.columns.map((keys, at) => (
@@ -854,6 +858,7 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
             if (key === "references") return references(false);
             return byKey.get(key) ?? null;
           })}
+          {foot && !footPlaced && at === plan.columns.length - 1 ? foot : null}
         </div>
       ))}
     </div>
@@ -889,12 +894,22 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
     <DetailsFade view={view}>
       <div data-testid="details-panel" data-kind={view.kind} style={{ ...COLUMN, fontSize: textStep.body }}>
         {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
-        <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
-        {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
-          <Suspense fallback={null}>
-            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} session={view.sessionReach} onSelect={onSelect} onAddReviewer={onAddReviewer} />
-          </Suspense>
-        ) : null}
+        <Body
+          view={view}
+          plan={plan}
+          colour={colour}
+          build={build}
+          onSelect={onSelect}
+          onEdit={onEdit}
+          onOpenPrompt={onOpenPrompt}
+          foot={
+            (view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
+              <Suspense fallback={<span data-part-loading="" hidden />}>
+                <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} session={view.sessionReach} onSelect={onSelect} onAddReviewer={onAddReviewer} />
+              </Suspense>
+            ) : null
+          }
+        />
       </div>
     </DetailsFade>
   );
