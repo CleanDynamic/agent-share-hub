@@ -8,6 +8,8 @@
 // READERS NEVER SEE A SUGGESTION: nothing here reads `dismissed` or calls
 // suggest.ts. Only the uses the maker accepted are published.
 
+import { countsOfSteps } from "./stepAndOutputCounts";
+import { groupOutputs, stepGroupsOf, type GroupOutput } from "./stepGroups";
 import { labelOf } from "@/lib/build/customEntry";
 import { readerFacts, repoRetrievedLines, type ReaderFact } from "./readerFacts";
 import { readsOutsideContent } from "./outsideContent";
@@ -27,7 +29,7 @@ import {
   groupKey,
   groupKind,
   groupOfStep,
-  madeByOf,
+  makersOf,
   promptNumbersOf,
   shownGroups,
   stepRunsLabel,
@@ -418,6 +420,7 @@ function readFiles(
   steps: ReadonlyMap<string, Pick<Step, "id" | "number">>,
 ): Map<string, ReaderFile> {
   const files = new Map<string, ReaderFile>();
+  const makers = makersOf(tree);
   const visit = (nodes: readonly NodeTree[]) => {
     for (const node of nodes) {
       // CA-04 P4: a session's setup is read by `setupItemsOf`, and lists under its session, not in Files.
@@ -426,7 +429,7 @@ function readFiles(
         const mediaId = text(node, "media_id");
         const found = mediaId ? media.get(mediaId) : undefined;
         const bytes = found?.bytes ?? null;
-        const madeBy = madeByOf(node);
+        const madeBy = makers.get(node.id) ?? null;
         const maker = madeBy ? steps.get(madeBy) : undefined;
         files.set(node.id, {
           id: node.id,
@@ -441,8 +444,8 @@ function readFiles(
         });
       }
       // WD-14: code a step made is a made file: "Made in step 3 · used in step 5", as for a file. No size and no download.
-      if (node.type === CODE_TYPE && madeByOf(node)) {
-        const madeBy = madeByOf(node);
+      if (node.type === CODE_TYPE && makers.has(node.id)) {
+        const madeBy = makers.get(node.id) as string;
         const maker = madeBy ? steps.get(madeBy) : undefined;
         files.set(node.id, { id: node.id, name: text(node, "filename") ?? text(node, "title") ?? "Code", mediaId: null, bytes: null, size: null, download: null, madeBy, madeIn: maker ? { stepId: maker.id, number: maker.number } : null });
       }
@@ -480,11 +483,12 @@ function contextFor(tree: readonly NodeTree[], making: Making | null | undefined
   const all = walk(topSteps);
   const sessions = making?.sessions ?? [];
   const resultFrom = new Set<string>();
+  const makers = makersOf(tree);
   for (const node of tree) {
     if (node.type !== RESULT_TYPE) continue;
     const uses = isRecord(node.payload) && Array.isArray(node.payload.uses) ? node.payload.uses : [];
     for (const use of uses) {
-      if (isRecord(use) && use.kind === "output" && typeof use.node_id === "string") resultFrom.add(use.node_id);
+      if (isRecord(use) && use.kind === "output" && typeof use.node_id === "string") resultFrom.add(makers.get(use.node_id) ?? use.node_id);
     }
   }
   const byId = new Map(all.map((step) => [step.id, step]));
@@ -839,7 +843,7 @@ export function readerResults(tree: readonly NodeTree[], media: ReadonlyMap<stri
         url: text(node, "url") ?? (found ? mediaUrl(found, { width: "original" }) : null),
         mediaId,
         facts: resultFactsOf(node),
-        from: from ? (numberOf.get(from.node_id) ?? null) : null,
+        from: from ? (numberOf.get(makersOf(tree).get(from.node_id) ?? from.node_id) ?? null) : null,
         ...(trained
           ? {
               trained: {
@@ -859,13 +863,18 @@ export function readerResults(tree: readonly NodeTree[], media: ReadonlyMap<stri
 export interface ReaderMapData {
   groups: SessionGroup[];
   files: MapPieceLike[];
+  /** TR-02: what each step brought back, by the step's id, numbered as the List draws it. */
+  outputs?: Record<string, GroupOutput[]>;
 }
 
 export function readerMap(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderMapData {
   const context = contextFor(tree, making, media);
+  const outputs = groupOutputs(stepGroupsOf(context.topSteps, tree));
+  const numbers = new Map(Object.values(outputs).flatMap((list) => list.map((one): [string, string] => [one.id, one.number])));
   return {
     groups: context.groups,
-    files: [...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy })),
+    files: [...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy, ...(numbers.has(file.id) ? { number: numbers.get(file.id) } : null) })),
+    outputs,
   };
 }
 
@@ -1061,8 +1070,10 @@ export function whatYouNeed(
 
   /* Other parts */
   const handled = new Set<string>([PROMPT_TYPE, AGENT_TYPE, TEAM_TYPE, MANUAL_STEP_TYPE, FILE_TYPE, TOOL_TYPE, RESULT_TYPE, PREREQUISITE_TYPE, DECISION_TYPE]);
+  // TR-02: a piece a step brought back is inside that step, so it is not listed again here.
+  const makers = makersOf(tree);
   const other: NeedRow[] = tree
-    .filter((node) => node.parent_id === null && !handled.has(node.type) && !EVIDENCE_NODE_TYPES.has(node.type) && !isSetupPayload(node.payload))
+    .filter((node) => node.parent_id === null && !makers.has(node.id) && !handled.has(node.type) && !EVIDENCE_NODE_TYPES.has(node.type) && !isSetupPayload(node.payload))
     .map((node) => ({ id: node.id, title: (node.title ?? "").trim() || node.type, detail: node.type }));
   if (other.length > 0) groups.push({ key: "other", label: "Other parts", rows: other });
 
@@ -1109,7 +1120,7 @@ export function buildCounts(steps: readonly ReaderStep[]): string {
   const sessions = chats.filter((entry) => !entry.chat.typed).length;
   const teams = flat.filter((entry) => entry.step.kind === "team").length;
   const agents = flat.filter((entry) => entry.step.kind === "agent").length;
-  const stepCount = steps.length;
+  const stepCount = countsOfSteps(steps.map((entry) => entry.step)).steps;
   const files = new Set(flat.flatMap((entry) => entry.attach.map((file) => file.id))).size;
   const span = dateRange(chats.map((entry) => entry.chat.startedAt));
 

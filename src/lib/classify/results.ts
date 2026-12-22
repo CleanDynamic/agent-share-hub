@@ -9,7 +9,7 @@
    confirm in the window (CL-07). A result never counts just because it exists. */
 
 import type { Making } from "@/lib/build/making";
-import { RESULT_TYPE, TRAINED_MODEL, groupKey, resultFactsOf, sessionGroups, usesOf, type Step } from "@/lib/build/graph";
+import { RESULT_TYPE, TRAINED_MODEL, groupKey, makersOf, resultFactsOf, sessionGroups, usesOf, type Step } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import { valueOf } from "./taxonomy";
@@ -267,6 +267,8 @@ export function suggestedCounts(
     return group ? groupKey(group) : null;
   };
 
+  // TR-02: a result that came from a made file came from the step that made it.
+  const makers = makersOf(tree);
   const last = new Map<string, { number: string; ids: string[] }>();
   for (const node of results) {
     if (showsTheBuild(node, mediaKind)) {
@@ -274,7 +276,7 @@ export function suggestedCounts(
       continue;
     }
     const from = usesOf(node).find((use) => use.kind === "output");
-    const number = from ? numberOf.get(from.node_id) : undefined;
+    const number = from ? numberOf.get(makers.get(from.node_id) ?? from.node_id) : undefined;
     const session = number ? sessionOf(number) : null;
     if (!number || !session) continue;
     const seen = last.get(session);

@@ -19,6 +19,7 @@
      under it         the comments and where next, each a glass panel (UI-P30);
                       where next asks for nothing until the reader nears it */
 
+import { stepsWords } from "@/lib/build/stepAndOutputCounts";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -798,7 +799,7 @@ function BuildPageBody() {
      for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
      section is near). */
   const pieceDirectory = useMemo(
-    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, built: reader.built, setup: reader.setup }) : null),
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, outputs: reader.map.outputs, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
   const pieceCounts = usePartCommentCounts(build?.id, published);
@@ -955,6 +956,16 @@ function BuildPageBody() {
     queryKey: ["openbuilds", "listRebuildsMadeInReply", buildId],
     queryFn: () => listRebuildsMadeInReply(buildId as string),
     enabled: Boolean(buildId) && tab === "rebuilds",
+    staleTime: STALE_TIME,
+    refetchOnWindowFocus: false,
+  });
+
+  /* TR-02: each rebuild's steps, as stored by the one count: a card's nodes are not its steps. */
+  const rebuildIds = useMemo(() => (rebuildCards.data ?? []).map((card) => card.id), [rebuildCards.data]);
+  const rebuildStepCounts = useQuery({
+    queryKey: ["build", "readStepCounts", rebuildIds.join(",")],
+    queryFn: async () => (await import("@/lib/build/buildCountsWrite")).readStepCounts(rebuildIds),
+    enabled: rebuildIds.length > 0,
     staleTime: STALE_TIME,
     refetchOnWindowFocus: false,
   });
@@ -1171,14 +1182,14 @@ function BuildPageBody() {
               cards: (rebuildCards.data ?? []).map((card) => {
                 const made = madeInReply.data?.get(card.id);
                 const handle = (rebuildMakers.data?.get(card.creator_id) ?? "").trim();
-                const parts = card.nodes.length;
+                const steps = rebuildStepCounts.data?.get(card.id) ?? 0;
                 return {
                   ...cardOf(card, "rebuild"),
                   madeInReply: made ? { handle: made.handle, to: replyHref(made.rootId, made.replyId) } : undefined,
                   summary: {
                     title: (card.title ?? "").trim() || "Untitled build",
                     to: `/b2/${card.slug}`,
-                    meta: [handle ? `@${handle}` : null, parts > 0 ? `${parts.toLocaleString("en-GB")} ${parts === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · "),
+                    meta: [handle ? `@${handle}` : null, steps > 0 ? stepsWords(steps) : null].filter(Boolean).join(" · "),
                   },
                 };
               }),

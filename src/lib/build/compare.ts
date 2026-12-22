@@ -1,6 +1,7 @@
 // CA-13 Part 9: comparing two builds of the same thing, pure. Steps are matched by kind and order and the ones with no match are
 // shown as gaps. Totals keep "to build" and "to run" in separate rows (rule 3); the differences read in plain words.
 
+import { countsOfSteps } from "./stepAndOutputCounts";
 import { setupDifference } from "./deploymentCost";
 import { buildPartsOf, runTilesOf, showsCost } from "./costView";
 import { buildTotals, duration, money, runTotals, tokensWords, type BuildTotals, type RunTotals } from "./cost";
@@ -59,7 +60,7 @@ export function totalsOf(side: CompareSide): SideTotals {
   return {
     build: buildTotals(buildPartsOf(side.steps, side.groups)),
     run: runTotals(runTilesOf(side.steps)),
-    steps: side.steps.length,
+    steps: countsOfSteps(side.steps).steps,
     models: [...new Set(side.models)],
     patterns: buildPatterns(side.steps, side.groups),
     money: showsCost(side.groups),

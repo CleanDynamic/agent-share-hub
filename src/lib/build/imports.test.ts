@@ -490,8 +490,8 @@ describe("listClaimTargets", () => {
     ]);
     answer({
       data: [
-        { id: OTHER_BUILD_ID, build_nodes: [{ count: 0 }], build_events: [] },
-        { id: BUILD_ID, build_nodes: [{ count: 4 }], build_events: [{ count: 12 }] },
+        { id: OTHER_BUILD_ID, build_nodes: [{ count: 0 }], step_count: null },
+        { id: BUILD_ID, build_nodes: [{ count: 4 }], step_count: 12 },
       ],
       error: null,
     });
@@ -503,16 +503,16 @@ describe("listClaimTargets", () => {
     const select = String(callOf("select")?.args[0]);
     expect(select).not.toContain("*");
     expect(select).toBe(
-      "id, build_nodes!build_nodes_build_id_fkey(count), build_events!build_events_build_id_fkey(count)",
+      "id, build_nodes!build_nodes_build_id_fkey(count), step_count",
     );
     expect(callOf("in")?.args).toEqual(["id", [BUILD_ID, OTHER_BUILD_ID]]);
     expect(callOf("limit")?.args).toEqual([2]);
 
     // The drafts keep their order — most recently worked on first — whatever
-    // order the counts came back in, and an absent count is zero.
+    // order the counts came back in; parts with no count are zero, and steps not counted yet say so (TR-02).
     expect(targets).toEqual([
       { id: BUILD_ID, title: "Inbox triage agent", updated_at: "2026-09-16T10:00:00Z", part_count: 4, step_count: 12 },
-      { id: OTHER_BUILD_ID, title: "Older notes", updated_at: "2026-09-12T10:00:00Z", part_count: 0, step_count: 0 },
+      { id: OTHER_BUILD_ID, title: "Older notes", updated_at: "2026-09-12T10:00:00Z", part_count: 0, step_count: null },
     ]);
   });
 
@@ -534,7 +534,7 @@ describe("listClaimTargets", () => {
     listDraftBuildsByCreator.mockResolvedValueOnce([
       { id: BUILD_ID, title: "Inbox triage agent", updated_at: "2026-09-16T10:00:00Z" },
     ]);
-    answerAsPostgrest([{ id: BUILD_ID, build_nodes: [{ count: 4 }], build_events: [{ count: 12 }] }]);
+    answerAsPostgrest([{ id: BUILD_ID, build_nodes: [{ count: 4 }], step_count: 12 }]);
 
     await expect(listClaimTargets()).resolves.toEqual([
       { id: BUILD_ID, title: "Inbox triage agent", updated_at: "2026-09-16T10:00:00Z", part_count: 4, step_count: 12 },
@@ -551,8 +551,8 @@ describe("listClaimTargets", () => {
     };
     listDraftBuildsByCreator.mockImplementation(async (creatorId: string) => draftsOf[creatorId] ?? []);
     const bothCounted = [
-      { id: OTHER_BUILD_ID, build_nodes: [{ count: 9 }], build_events: [{ count: 9 }] },
-      { id: BUILD_ID, build_nodes: [{ count: 1 }], build_events: [{ count: 2 }] },
+      { id: OTHER_BUILD_ID, build_nodes: [{ count: 9 }], step_count: 9 },
+      { id: BUILD_ID, build_nodes: [{ count: 1 }], step_count: 2 },
     ];
 
     answerAsPostgrest(bothCounted);
