@@ -95,12 +95,12 @@ describe("how a build shows", () => {
 });
 
 describe("the filter", () => {
-  it("hides an option with nothing in it, never All; at most four, with no Notes (Synth 12)", () => {
+  it("hides an option with nothing in it, never All; at most five, with no Notes (Synth 12, CN-10)", () => {
     expect(feedOptions({ builds: 2, topics: 0, replies: 1, notes: 3 }).map((option) => option.label)).toEqual(["All", "Builds", "Replies"]);
     expect(feedOptions(null)).toHaveLength(4);
     mount();
     const group = screen.getByRole("radiogroup", { name: "Show" });
-    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["All", "Builds", "Posts", "Replies"]);
+    expect(within(group).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["All", "Builds", "Posts", "Replies", "Suggestions"]);
   });
 
   it("opens on the owner's filter; ?show= overrides it; a hidden option falls back to All", () => {

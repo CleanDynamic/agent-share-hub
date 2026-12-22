@@ -14,7 +14,7 @@ import type { ProfileFeedItem } from "@/lib/profile/getProfileFeed";
 import type { FeedEntry } from "@/pages/site/profile/ProfileFeed";
 import type { ProfileViewProps } from "@/pages/site/profile/ProfileView";
 import { entryOf } from "@/pages/site/profile/profileEntries";
-import { emptyFeed, feedOptions, metaParts, othersLines, recordParts } from "@/pages/site/profile/profileFeedModel";
+import { emptyFeed, feedOptions, metaParts, othersLines, recordParts, WHERE_COPY } from "@/pages/site/profile/profileFeedModel";
 
 const noop = () => undefined;
 export const PROFILE_NOW = VISION_HOME_NOW;
@@ -81,8 +81,16 @@ export function profileEntries(items: readonly ProfileFeedItem[] = profileItems)
 
 const COUNTS = { builds: 14, topics: 22, replies: 9, notes: 5 };
 
+/** CN-10: four suggestions of theirs a builder used. */
+const USED: FeedEntry[] = [
+  ["Step 4 · Build the homepage", "Bakery homepage", "maya-r", "12 Oct 2026"],
+  ["Step 2 · Search plan", "Research brief agent", "mira", "3 Oct 2026"],
+  ["Step 3 · Rank the applications", "Resume screener", "kit", "21 Sep 2026"],
+  ["Step 1 · Label list", "Inbox triage", "kofi", "2 Sep 2026"],
+].map(([step, build, builder, date], index) => ({ kind: "suggestion", key: `used:${index}`, id: `used-${index}`, heading: step, pinned: false, to: "#", line: WHERE_COPY.suggestionLine(build, builder, date) }));
+
 /** The profile as the view takes it: someone else's (`own` false) or your own. */
-export function profileFixture(state: DesignState = "populated", own = false): ProfileViewProps {
+export function profileFixture(state: DesignState = "populated", own = false, { reuse = true, show = "all" }: { /** CN-10: the profile with no reuse draws no pill and neither line. */ reuse?: boolean; show?: "all" | "suggestions" } = {}): ProfileViewProps {
   const empty = state === "empty";
   const entries = empty ? [] : profileEntries();
   const side = {
@@ -91,6 +99,8 @@ export function profileFixture(state: DesignState = "populated", own = false): P
     firstRebuildSlug: "call-notes-local",
     stepsAdded: empty ? 0 : 11,
     topicsStarted: empty ? 0 : 4,
+    reusedStep: empty || !reuse ? null : { step: "Step 2", builds: 5, to: "/b2/call-notes#node-c2" },
+    suggestionsUsed: empty || !reuse ? 0 : USED.length,
   };
   return {
     head: {
@@ -116,14 +126,14 @@ export function profileFixture(state: DesignState = "populated", own = false): P
       onChangePicture: own ? noop : undefined,
     },
     feed: {
-      filter: "all",
-      options: feedOptions(side.counts),
+      filter: show,
+      options: feedOptions({ ...side.counts, suggestions: side.suggestionsUsed }),
       onFilter: noop,
-      entries,
+      entries: show === "suggestions" ? USED : entries,
       status: state === "loading" ? "loading" : state === "error" ? "error" : "ready",
       onRetry: noop,
       empty: emptyFeed("all", own),
-      hasMore: !empty,
+      hasMore: !empty && show === "all",
       loadingMore: false,
       onMore: noop,
       isOwn: own,

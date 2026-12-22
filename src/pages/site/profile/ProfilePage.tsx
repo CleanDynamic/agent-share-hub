@@ -40,6 +40,7 @@ import { followMaker, unfollowMaker } from "@/lib/profile/follow";
 import { readNewBuildNotice, setNewBuildNotice } from "@/lib/profile/newBuildNotices";
 import { getProfileFeed, PROFILE_FEED_PAGE, type ProfileFeedPage } from "@/lib/profile/getProfileFeed";
 import { getProfileSide } from "@/lib/profile/profileSide";
+import { listUsedSuggestions, readMostReusedStep } from "@/lib/profile/whereItWent";
 import { getProfileSummary } from "@/lib/profile/getProfileSummary";
 import { DEFAULT_SETTINGS, PINS_MAX, type FeedFilter, type Pin } from "@/lib/profile/settings";
 import { usePageReady } from "@/lib/routing/pageReady";
@@ -51,7 +52,7 @@ import { CustomiseProfile } from "./CustomiseProfile";
 import type { FeedEntry } from "./ProfileFeed";
 import { ProfileView, ProfileViewSkeleton, ProfileViewState } from "./ProfileView";
 import { entryOf } from "./profileEntries";
-import { emptyFeed, feedOptions, joinedLabel, metaParts, oneLineOf, othersLines, privateLine, recordParts, shownFilter, STANDING_LABEL } from "./profileFeedModel";
+import { emptyFeed, feedOptions, joinedLabel, metaParts, oneLineOf, othersLines, privateLine, recordParts, shownFilter, usedOn, STANDING_LABEL, WHERE_COPY, type ShownFilter } from "./profileFeedModel";
 import { useProfilePictures } from "./useProfilePictures";
 import { screenError } from "@/lib/auth/authMessages";
 import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED, COPY_LINK_FAILED, DONE, SAVE_FAILED } from "@/lib/copy/copy";
@@ -141,11 +142,34 @@ export function ProfilePage() {
   });
   const side = sideQuery.data ?? null;
 
-  const filter = shownFilter(params.get("show"), settings.feedFilter, side?.counts ?? null);
+  /* CN-10: where their work went: the suggestions a builder used (their count, and their feed), and the most reused step. */
+  const usedQuery = useQuery({
+    queryKey: ["profile", "listUsedSuggestions", summary?.id ?? null, viewerId],
+    enabled: Boolean(summary?.id) && !locked && !authLoading,
+    queryFn: () => listUsedSuggestions(summary?.id as string),
+    staleTime: STALE_MS,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const reusedQuery = useQuery({
+    queryKey: ["profile", "readMostReusedStep", handle, viewerId],
+    enabled: Boolean(handle) && !authLoading,
+    queryFn: () => readMostReusedStep(handle as string),
+    staleTime: STALE_MS,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const used = usedQuery.data ?? [];
+  const counts = side ? { ...side.counts, suggestions: used.length } : null;
+
+  /* `?show=suggestions` before their count is known is Suggestions still, so its feed never flashes All. */
+  const asked = params.get("show");
+  const shown = asked === "suggestions" && usedQuery.isPending ? "suggestions" : shownFilter(asked, settings.feedFilter, counts);
+  const filter: FeedFilter = shown === "suggestions" ? settings.feedFilter : shown;
   const feedKey = profileKeys.feed(handle, filter, viewerId);
   const feed = useInfiniteQuery({
     queryKey: feedKey,
-    enabled: Boolean(handle) && !authLoading,
+    enabled: Boolean(handle) && !authLoading && shown !== "suggestions",
     ...feedQuery(handle ?? "", filter),
     staleTime: STALE_MS,
     refetchOnWindowFocus: false,
@@ -273,7 +297,8 @@ export function ProfilePage() {
 
   /* ── pins and a build's display ── */
 
-  const pinOf = (entry: FeedEntry): Pin => ({ kind: entry.kind === "build" ? "build" : entry.kind, id: entry.id });
+  // CN-10: a suggestion has no menu, so it is never pinned.
+  const pinOf = (entry: FeedEntry): Pin => ({ kind: entry.kind as Pin["kind"], id: entry.id });
   const pinWrite = async (write: () => Promise<void>, failed: string) => {
     try {
       await write();
@@ -286,7 +311,7 @@ export function ProfilePage() {
   /* ── usePageReady: the head and the first feed page ── */
 
   const waiting = authLoading || !lookup || summaryQuery.isPending;
-  usePageReady("profile", !waiting && (locked || !summary || !feed.isPending));
+  usePageReady("profile", !waiting && (locked || !summary || (shown === "suggestions" ? !usedQuery.isPending : !feed.isPending)));
 
   const arrive = (node: ReactNode) => (
     <PageArrival loading={waiting} placeholder={<ProfileViewSkeleton />}>
@@ -369,7 +394,9 @@ export function ProfilePage() {
     uploading: pictures.uploading,
   };
 
-  const onFilter = (next: FeedFilter) => {
+  const suggestionEntries: FeedEntry[] = used.map((one) => ({ kind: "suggestion", key: `suggestion:${one.id}`, id: one.id, heading: one.step, pinned: false, to: one.to, line: WHERE_COPY.suggestionLine(one.build, one.builder, usedOn(one.at)) }));
+
+  const onFilter = (next: ShownFilter) => {
     const nextParams = new URLSearchParams(params);
     if (next === settings.feedFilter) nextParams.delete("show");
     else nextParams.set("show", next);
@@ -383,14 +410,14 @@ export function ProfilePage() {
     feed: locked
       ? null
       : {
-          filter,
-          options: feedOptions(side?.counts ?? null),
+          filter: shown,
+          options: feedOptions(counts),
           onFilter,
           entries,
           status: (feed.isError && entries.length === 0 ? "error" : feed.isPending ? "loading" : "ready") as "error" | "loading" | "ready",
           onRetry: () => void feed.refetch(),
           read: feed,
-          empty: emptyFeed(filter, isOwn),
+          empty: emptyFeed(shown, isOwn),
           hasMore: Boolean(feed.hasNextPage),
           loadingMore: feed.isFetchingNextPage,
           onMore: () => void feed.fetchNextPage(),
@@ -400,6 +427,16 @@ export function ProfilePage() {
           onUnpin: (entry: FeedEntry) => void pinWrite(() => unpinFromProfile(summary.id, pinOf(entry)), "Couldn't unpin that. Try again."),
           onDisplay: (buildId: string, display: "first_post" | "map") => void pinWrite(() => setBuildDisplay(buildId, display), "Couldn't change how it shows. Try again."),
           now,
+          ...(shown === "suggestions"
+            ? {
+                entries: suggestionEntries,
+                status: (usedQuery.isError ? "error" : usedQuery.isPending ? "loading" : "ready") as "error" | "loading" | "ready",
+                onRetry: () => void usedQuery.refetch(),
+                read: usedQuery,
+                hasMore: false,
+                loadingMore: false,
+              }
+            : null),
         },
     side: locked
       ? null
@@ -408,7 +445,7 @@ export function ProfilePage() {
           about: summary.about ?? null,
           worksIn: side?.worksIn ?? [],
           spaces: (side?.spaces ?? []).map((space) => ({ slug: space.slug, name: space.name, standing: STANDING_LABEL[space.standing] })),
-          others: side ? othersLines(summary.handle, side) : [],
+          others: side ? othersLines(summary.handle, { ...side, reusedStep: reusedQuery.data ?? null, suggestionsUsed: used.length }) : [],
           collections: collections.map((collection: CollectionPreview) => ({
             key: collection.id,
             to: isOwn ? `/library/collections/${collection.id}` : `/library/${summary.handle}/collections/${collection.id}`,
