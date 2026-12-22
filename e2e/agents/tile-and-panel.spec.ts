@@ -64,7 +64,7 @@ test("the tile says what it ran in and on; the panel is four blocks and one link
   await card.scrollIntoViewIfNeeded();
   await card.getByText("Estate letter drafter").first().click();
   await expect(card.getByTestId("container-eyebrow")).toHaveText("Agent");
-  await expect(card.getByTestId("route-line").first()).toHaveText(/Claude Code.*Haiku 5\.5 · Used tools: Read files, Write files.*Show calls/);
+  await expect(card.getByTestId("route-line").first()).toHaveText(/Claude Code.*Haiku 5\.5 *· Used tools: Read files, Write files.*Show calls/);
 
   const panel = page.getByTestId("details-panel");
   await expect(panel.getByTestId("details-more")).toBeVisible();
@@ -93,9 +93,11 @@ for (const phone of [false, true]) {
     const { db, agent } = withLetterDrafter(seedFor("iht") as unknown as Seed, { answer_state: { output: "not_shared" } });
     await installFakeDb(page, db);
     await servePictures(page);
-    await page.goto(`/b2/${MAP_VISUALISER_BUILDS.iht.build.slug}?part=node:${agent}`, { waitUntil: "load" });
+    await page.goto(`/b2/${MAP_VISUALISER_BUILDS.iht.build.slug}#node-${agent}`, { waitUntil: "load" });
+    const tile = page.getByRole("group", { name: "Step 16: Estate letter drafter" });
+    await expect(() => (phone ? tile.getByText("Estate letter drafter").first() : tile.getByRole("button", { name: "Open agent" })).click({ timeout: 3000 })).toPass({ timeout: 60_000 });
     const body = page.getByTestId("part-body");
-    await body.waitFor({ timeout: 90_000 });
+    await body.waitFor({ timeout: 20_000 });
     expect(await blocks(page, "agent-block")).toEqual(["setup", "work", "output"]);
     await expect(body).toContainText("The builder said");
     await expect(body.getByTestId("details-output")).toHaveText("Not shared");

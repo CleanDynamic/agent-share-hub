@@ -157,14 +157,16 @@ describe("the windows", () => {
 
   it("draws an agent's instructions and models", () => {
     open("node:o-build");
-    expect(screen.getByRole("region", { name: "System instructions" }).textContent).toContain("Build what the lead hands you");
-    expect(screen.getByRole("heading", { name: "Models" })).toBeTruthy();
+    // AG-07: the four blocks; the instructions open from their word count.
+    fireEvent.click(screen.getByRole("button", { name: "Show the instructions" }));
+    expect(screen.getByTestId("panel-instructions").textContent).toContain("Build what the lead hands you");
+    expect(screen.getByRole("heading", { name: "Setup" })).toBeTruthy();
   });
 
   it("draws a team's agents as rows that each go to that agent", () => {
     const onGo = vi.fn();
     open("node:o-team", { onGo });
-    fireEvent.click(screen.getAllByTestId("part-row")[1]);
+    fireEvent.click(within(screen.getByRole("list", { name: "Agents" })).getAllByRole("button")[1]);
     expect(onGo).toHaveBeenCalledWith("node:o-build");
   });
 

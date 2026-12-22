@@ -173,6 +173,8 @@ describe("everything at once, in the composer", () => {
     expect(within(screen.getByRole("region", { name: "Passed and total" })).getAllByRole("listitem")).toHaveLength(3);
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-a1"))));
+    // AG-07: what is not in the four blocks is behind one link.
+    fireEvent.click(screen.getByTestId("details-more"));
     expect(screen.getByRole("region", { name: "How the model was set up" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Memory" }).textContent).toContain("How it tidies");
     cleanup();
