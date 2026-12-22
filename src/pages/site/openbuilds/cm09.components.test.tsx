@@ -26,7 +26,7 @@ describe("Your threads", () => {
     render(
       <MemoryRouter>
         <YourThreads
-          threads={[{ id: "a", title: "Hero copy", line: "You replied · 2h", at: "2026-12-17T10:00:00Z", unseen: 2, to: "/openbuilds/a" }]}
+          threads={[{ id: "a", title: "Hero copy", line: "You replied · 2h", at: "2026-12-17T10:00:00Z", unseen: 2, reason: "started", space: null, to: "/openbuilds/a" }]}
           waiting={[{ id: "w", title: "Help with auth", line: "Ask for help · Apps · 8h", to: "/openbuilds/w" }]}
           notificationsTo="/notifications"
         />

@@ -30,7 +30,7 @@ export function replyTargetOf(search: string): string | null {
 }
 
 /** A post's heading: its title, else its first line (as `headingOf` reads a post). */
-const headingOfRow = (row: { title?: string | null; body?: string | null } | null | undefined): string => {
+export const headingOfRow = (row: { title?: string | null; body?: string | null } | null | undefined): string => {
   const title = row?.title?.trim();
   if (title) return title;
   const first = plainWords(row?.body ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";

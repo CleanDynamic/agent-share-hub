@@ -33,6 +33,9 @@ export interface ThreadRow {
   unseen: number;
   /** The post at the first reply the reader has not seen, or the post. */
   to: string;
+  /** CN-05: why the reader has it, and its space, for Home's rows. */
+  reason: FollowReason;
+  space: string | null;
 }
 
 /** The replies of one thread the reader would hear about. */
@@ -62,6 +65,8 @@ export function yourThreadsOf(data: YourThreadsData, now: number = Date.now()): 
         at,
         unseen: unseen.length,
         to: unseen[0] ? replyHref(root.id, unseen[0].id) : topicHref(root.id),
+        reason: follow.reason,
+        space: root.space ?? null,
       },
     ];
   });

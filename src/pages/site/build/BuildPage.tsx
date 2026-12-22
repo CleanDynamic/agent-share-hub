@@ -842,6 +842,16 @@ function BuildPageBody() {
     () => (build && relations.relations.length > 0 ? stepPostsOf(relations.relations, build.slug) : new Map([...(discussed.data?.stepPosts ?? [])].map(([node, roots]) => [node, roots.map((root) => topicHref(root))]))),
     [build, relations.relations, discussed.data],
   );
+  /* Opening a step's thread moves its read point (CN-00): from the step's count row, or from an address naming one of its comments. */
+  const openStepThread = useCallback(
+    (nodeId: string) => {
+      if (!build) return;
+      void markThreadRead(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`)
+        .then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ["build", "readStepUnseen", build.id] }), queryClient.invalidateQueries({ queryKey: ["watch", "listStepThreads"] })]))
+        .catch(() => undefined);
+    },
+    [build, queryClient],
+  );
   const stepReach = useMemo<StepReachValue | null>(() => {
     if (!build || !published) return null;
     return {
@@ -849,11 +859,7 @@ function BuildPageBody() {
       unseen: stepUnseen.data ?? undefined,
       posts: stepPosts,
       rebuilds: stepRebuilds,
-      onOpenThread: (nodeId) => {
-        void markThreadRead(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`)
-          .then(() => queryClient.invalidateQueries({ queryKey: ["build", "readStepUnseen", build.id] }))
-          .catch(() => undefined);
-      },
+      onOpenThread: openStepThread,
       actionsFor: (rebuild) => ({
         build: { id: rebuild.buildId, slug: rebuild.slug, title: rebuild.title },
         viewerIsBuilder: false,
@@ -1478,7 +1484,7 @@ function BuildPageBody() {
         {build.status !== "draft" ? (
           <CommentsPanel>
             <PieceActionsProvider value={pieceActions ?? {}}>
-              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} />
+              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} onStepThreadOpened={openStepThread} />
             </PieceActionsProvider>
           </CommentsPanel>
         ) : null}

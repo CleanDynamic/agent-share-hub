@@ -37,7 +37,9 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
-import { atHandle, HOME_FILTERS, refreshedLine, STILL_OPEN_HREF, REQUESTS_COPY, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
+import { SITE_NAV } from "@/components/shell/siteNav";
+import { HOME_THREADS_COPY } from "./homeThreads";
+import { answersLine, atHandle, HOME_FILTERS, refreshedLine, STILL_OPEN_HREF, REQUESTS_COPY, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
 import type { HomeScope, HomeViewProps } from "./HomeView";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
@@ -182,6 +184,8 @@ function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcB
           classification={item.classification}
           engagement={item.engagement}
           now={now}
+          reason={item.reason}
+          answers={item.answers ? answersLine(item.answers) : null}
           onMore={() => setMore(true)}
         />
       </div>
@@ -224,6 +228,7 @@ function TopicPost({ item, actions }: { item: Extract<HomeFeedItem, { kind: "top
         phone="home"
         x="phone"
         card={item.card}
+        reason={item.reason}
         topic={
           actions
             ? {
@@ -290,7 +295,9 @@ export function PhoneHome(props: HomeViewProps) {
 
   const visible = feed.items.filter((item) => filter === "all" || (filter === "builds" ? item.kind === "build" : filter === "rebuilds" ? item.kind === "rebuild" : item.kind === "topic" || item.kind === "reply_group"));
   const openRows = props.requests.status === "ready" ? props.requests.data : [];
-  const openLine = openRows.length > 0 ? REQUESTS_COPY.row[props.stillOpenScope ?? "spaces"] : null;
+  // CN-05 H4: the reader's threads with something new take the row, and with none it is not drawn; absent, today's requests.
+  const openLine = props.threads ? (props.threads.length > 0 ? HOME_THREADS_COPY.title : null) : openRows.length > 0 ? REQUESTS_COPY.row[props.stillOpenScope ?? "spaces"] : null;
+  const openTo = props.threads ? SITE_NAV.openbuilds : STILL_OPEN_HREF;
   const moduleAt = Math.min(5, visible.length);
 
   const body =
@@ -325,7 +332,7 @@ export function PhoneHome(props: HomeViewProps) {
                 ) : (
                   <ReplyGroup key={item.key} item={item} />
                 );
-              return index + 1 === moduleAt && openLine ? [node, <PhoneRow key="open" data-testid="home-open-row" to={STILL_OPEN_HREF} title={openLine} lead={{ kind: "icon", icon: "ob" }} trail={{ kind: "chevron" }} />] : [node];
+              return index + 1 === moduleAt && openLine ? [node, <PhoneRow key="open" data-testid="home-open-row" to={openTo} title={openLine} lead={{ kind: "icon", icon: "ob" }} trail={{ kind: "chevron" }} />] : [node];
             })}
           </div>
         </PriorityImageScope>
@@ -359,7 +366,7 @@ export function PhoneHome(props: HomeViewProps) {
 
 function ReplyGroup({ item }: { item: Extract<HomeFeedItem, { kind: "reply_group" }> }) {
   const name = item.topic.author.name;
-  const line = [atHandle(item.topic.author.handle), item.topic.age].filter(Boolean).join(" · ");
+  const line = [atHandle(item.topic.author.handle), item.topic.age, item.reason].filter(Boolean).join(" · ");
   return (
     <Frame height={200} kind="reply_group">
       <article aria-label={`${item.count} in ${item.topic.heading || "Untitled post"}`} style={xGrid("phone")}>

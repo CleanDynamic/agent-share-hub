@@ -161,6 +161,36 @@ const SRC: ReadonlyMap<string, string> = new Map([
   [BARS.path, `/${BARS.path}`],
 ]);
 
+/** CN-05: what the page can be given on top of a state. `threads`: rows, none, or not live; `reasons`: the cards say why they are here; `answer`: the last build answers a topic. */
+export interface VisionHomeOptions {
+  threads?: "rows" | "none";
+  reasons?: boolean;
+  answer?: boolean;
+  scope?: "everyone" | "following";
+}
+
+const VISION_THREADS: HomeViewProps["threads"] = [
+  { key: "topic:t1", title: "Keeping layouts consistent", detail: "Design systems · 2 new", href: "/openbuilds/topics/t1?reply=r1" },
+  { key: "/b2/call-notes#node-s4", title: "Build the homepage", detail: "Call notes that write themselves · 1 new", href: "/b2/call-notes#comment-c1" },
+  { key: "topic:t2", title: "Speaker names from audio", detail: "Apps and coding · 4 new", href: "/openbuilds/topics/t2?reply=r2" },
+];
+
+export function visionHomeWith(state: DesignState, options: VisionHomeOptions): HomeViewProps {
+  const base = visionHomeProps(state);
+  const items = base.feed.items.map((item): HomeFeedItem => {
+    if (item.kind !== "build" && item.kind !== "rebuild") return item;
+    if (options.answer && item.key === "build:gbngd") return { ...item, answers: "Keeping layouts consistent", reason: "Design systems" };
+    if (options.reasons && options.scope !== "following") return { ...item, reason: item.kind === "rebuild" ? "Rebuild of a saved build" : item.maker.id === MAYA.id ? "Following" : null };
+    return item;
+  });
+  return {
+    ...base,
+    ...(options.threads ? { threads: options.threads === "rows" ? VISION_THREADS : [] } : null),
+    ...(options.scope ? { scope: options.scope } : null),
+    feed: { ...base.feed, items },
+  };
+}
+
 /** The view's props for a state; `?state=` on the dev page picks one. */
 export function visionHomeProps(state: DesignState = "populated"): HomeViewProps {
   const base: HomeViewProps = {

@@ -72,6 +72,8 @@ export interface PostCardProps {
   phone?: "home" | "list";
   /** Prompt 29a: Home's topic at X's proportions: the post's grid and sizes, the lead line at the post text size in 600, the text in Text 2, Like, Reply and Save at X's places. */
   x?: XSize;
+  /** CN-05 H6: why the card is in the reader's feed, after the time. The caller gives none when the card's space already says it. */
+  reason?: string | null;
 }
 
 /** The phone's More: three dots at 18 in Text 3, a 32 hit area with the touch target reaching 44 round it. */
@@ -246,7 +248,7 @@ function MoveForm({ spaces, onMove, onCancel }: { spaces: readonly { id: string;
 
 export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
 
-export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
+export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x, reason }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
   const pieces = usePieceState();
   /* The post page reads Answered itself (it changes there); null where no page read it. */
@@ -315,6 +317,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
                   <SpaceLink to={`/openbuilds/spaces/${space.slug}`}>{space.name}</SpaceLink>
                 </span>
               ))}
+              {reason ? <span data-testid="card-reason">{` · ${reason}`}</span> : null}
             </span>
           </div>
           {phone ? (

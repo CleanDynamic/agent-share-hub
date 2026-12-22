@@ -42,8 +42,8 @@ export const OPENBUILDS_POSTS: readonly FeedItem[] = [
 
 /** The right column's rows, as `YourThreads` takes them. */
 export const OPENBUILDS_THREADS: readonly ThreadRow[] = [
-  { id: "t1", title: "Keeping layouts consistent across generated pages", line: "You replied · 2h", at: "2026-12-15T10:00:00Z", unseen: 2, to: "/openbuilds/topics/t1#reply-r9" },
-  { id: "t3", title: "Show your homepage builds", line: "You started it · 1d", at: "2026-12-14T09:00:00Z", unseen: 0, to: "/openbuilds/topics/t3" },
+  { id: "t1", title: "Keeping layouts consistent across generated pages", line: "You replied · 2h", at: "2026-12-15T10:00:00Z", unseen: 2, reason: "started", space: null, to: "/openbuilds/topics/t1#reply-r9" },
+  { id: "t3", title: "Show your homepage builds", line: "You started it · 1d", at: "2026-12-14T09:00:00Z", unseen: 0, reason: "started", space: null, to: "/openbuilds/topics/t3" },
 ];
 
 export const OPENBUILDS_WAITING: readonly WaitingRow[] = [{ id: "t4", title: "Why does my agent stop after one tool call?", line: "Ask for help · Claude Code · 8h", to: "/openbuilds/topics/t4" }];
