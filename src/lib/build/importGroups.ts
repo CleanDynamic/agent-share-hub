@@ -59,8 +59,12 @@ export interface PromptGroup {
 /** The rows of one group: the prompt first, then what was sent with it, what it made, and any file left loose on its turn. */
 export interface GroupRows {
   prompt: BuildNodeInsert;
+  /** RT-10: the subagents the prompt started, inside it, each after the one that started it. */
+  inside?: BuildNodeInsert[];
   files: BuildNodeInsert[];
 }
+
+const rowsOfGroup = (group: GroupRows): BuildNodeInsert[] => [group.prompt, ...(group.inside ?? []), ...group.files];
 
 export interface GroupRowsInput {
   buildId: string;
@@ -184,7 +188,7 @@ export function groupRows({ buildId, importId, model, prompts, from, credit = nu
 }
 
 /** The groups' rows flat, in order. */
-export const rowsOfGroups = (groups: readonly GroupRows[]): BuildNodeInsert[] => groups.flatMap((group) => [group.prompt, ...group.files]);
+export const rowsOfGroups = (groups: readonly GroupRows[]): BuildNodeInsert[] => groups.flatMap(rowsOfGroup);
 
 /**
  * The rows in batches of at most `max`, a group never split across two: a group bigger than `max` is a batch of its own.
@@ -194,7 +198,7 @@ export function groupBatches(groups: readonly GroupRows[], max: number): { rows:
   const batches: { rows: BuildNodeInsert[]; prompts: number }[] = [];
   let current: { rows: BuildNodeInsert[]; prompts: number } = { rows: [], prompts: 0 };
   for (const group of groups) {
-    const rows = [group.prompt, ...group.files];
+    const rows = rowsOfGroup(group);
     if (current.rows.length > 0 && current.rows.length + rows.length > max) {
       batches.push(current);
       current = { rows: [], prompts: 0 };

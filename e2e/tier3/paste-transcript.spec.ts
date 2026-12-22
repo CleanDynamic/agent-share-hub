@@ -36,7 +36,7 @@ import { writeFileSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 import { parseLovable } from "../../supabase/functions/_shared/intake/parsers/lovable.ts";
-import { parseTranscript } from "../../supabase/functions/_shared/intake/parsers/transcript.ts";
+import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 
 const PROJECT_REF = "zybdotagjwektucfdkri";
 const USER = "11111111-0000-4000-8000-000000000013";
@@ -345,7 +345,9 @@ async function stubParsers(page: Page, db: Db, calls: ParseCall[]) {
         typeof body.source_hint === "string" ? body.source_hint.trim().slice(0, MAX_SOURCE_HINT_CHARS) : null,
     };
     const rawText = String(body.raw_text ?? "");
-    return reply(200, fn === "parse-lovable" ? parseLovable(rawText, options) : parseTranscript(rawText, options));
+    if (fn === "parse-lovable") return reply(200, parseLovable(rawText, options));
+    const read = readIntakeFile(rawText, options, new Set());
+    return read.kind === "read" ? reply(200, read.result) : reply(400, { error: "refused" });
   });
 }
 

@@ -46,7 +46,7 @@ and the plain transcript as the fallback.
 - Part 1: `_shared/clients.ts` written from the registry; the widened CHECK as a migration, not applied; `unknown` with the real id in the proposal's
   provenance until then -> verified by: `importClients.test.ts`, `mcp/index.test.ts`, `mcp/pipe.test.ts`.
 - Part 2: the readers, each step's tool calls by name, capture and version; the browser's half, `importRun.ts`, which writes routes, models, switches and
-  subagents -> verified by: `rt10.readers.test.ts`, `importRun.test.ts`, `addSession` tests.
-- Part 3: `parse-transcript` and `parse-lovable` redact before they read -> verified by: `rt10.secrets.test.ts`.
+  subagents -> verified by: `exportReaders.test.ts`, `importRun.test.ts`, `addSession` tests.
+- Part 3: `parse-transcript` and `parse-lovable` redact before they read -> verified by: `importSecrets.test.ts`.
 - Part 4: the connector takes the new ids and its descriptions say so -> verified by: `mcp/index.test.ts`, `openbuildsPlugin.test.ts`.
 - Checks: a fixture per format; Playwright imports a Claude Code session with a subagent file -> verified by: `e2e/routes/imports.spec.ts`.

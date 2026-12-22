@@ -20,13 +20,15 @@
 import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { modelLabel } from "@/lib/models/registry";
+import { toolFor } from "@/lib/tools/registry";
 import { COLLAPSE_OVER, deleteBuildSession, insertBuildSession, isMissingTable, listBuildSessionRows, nextSessionPosition, type BuildSessionRow } from "./buildSessions";
 import { createBuild, getBuildHeader } from "./builds";
 import { creditColumn, creditFor, noteMissingContributorColumn, withoutCredit } from "./contributors";
 import { nextTopPosition } from "./composeCover";
 import { loadImportProposal } from "./imports";
+import { asImportProvenance } from "./importProvenance";
 import type { TranscriptProposal, TranscriptSourceRef } from "./intake";
-import { isTypedSession, patchMaking, refreshMakingStats, sessionsMetaOf, setSessionMeta, type SessionMeta } from "./making";
+import { isTypedSession, newSessionKey, patchMaking, refreshMakingStats, sessionsMetaOf, setSessionMeta, type SessionMeta } from "./making";
 import { reorderNodes } from "./nodes";
 import { planLayout } from "./sessionEdit";
 import { isSessionSummary } from "./summaryTurn";
@@ -36,6 +38,7 @@ import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
 import { getNodeTree } from "./nodes";
 import { filesByHash, groupBatches, groupRows, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
+import { runMeta, runOfProposal, runTiles, withRun, type ImportRun } from "./importRun";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError, type BuildNodeInsert, type NodeTree } from "./types";
 
@@ -219,6 +222,7 @@ export async function addSessionToBuild(importId: string, target: AddTarget, onP
   const proposal = await loadImportProposal(importId);
   const prompts = promptsOfProposal(proposal);
   const model = row.model?.trim() ? modelLabel(row.model) : null;
+  const ran = runOfProposal(proposal, senderOf(row, proposal));
 
   const isNew = target.kind === "new";
   const buildId = isNew
@@ -230,11 +234,40 @@ export async function addSessionToBuild(importId: string, target: AddTarget, onP
     sessionKey: importId,
     model,
     prompts,
+    ran,
     isNew,
     workstream: target.kind === "existing" ? target.workstream : undefined,
     run: runFactsOf(proposal.summary.turn_count || (proposal.summary.user_turn_count ?? 0) + (proposal.summary.assistant_turn_count ?? 0), prompts),
     onProgress,
     beforeStats: isNew ? () => recordCreatedVia(buildId, { destination: "new", importId, client: row.client, readerId: null }) : undefined,
+  });
+}
+
+/** RT-10: the tool that sent an import: the row's, or the one it named when the row could only say "unknown". */
+function senderOf(row: Pick<ImportRow, "client">, proposal: TranscriptProposal): string | null {
+  const named = asImportProvenance((proposal as { provenance?: unknown }).provenance)?.client ?? row.client;
+  const tool = named ? toolFor(named) : null;
+  return tool?.jobs.some((held) => held.job === 1) ? tool.id : null;
+}
+
+/**
+ * RT-10: a file the builder brought to the site, written into the draft it was read for as a session made here: its prompts, what
+ * each ran on, and how the file was got. There is no import row, so the key is a new one. `kept` is the proposal with only what
+ * the builder kept.
+ */
+export async function addReadSession(buildId: string, kept: TranscriptProposal, onProgress?: TileProgress): Promise<AddSessionResult> {
+  const ran = runOfProposal(kept);
+  if (!ran) throw buildLayerError("addReadSession", new Error("That file has no session in it."));
+  const prompts = promptsOfProposal(kept);
+  return writeSession({
+    buildId: await verifyDraft(buildId),
+    sessionKey: newSessionKey(),
+    model: null,
+    prompts,
+    ran,
+    isNew: false,
+    run: runFactsOf(kept.summary.turn_count, prompts),
+    onProgress,
   });
 }
 
@@ -284,6 +317,8 @@ interface WriteSessionInput {
   sessionKey: string;
   model: string | null;
   prompts: readonly PromptTile[];
+  /** RT-10: what it ran on, when its reader recorded it. */
+  ran?: ImportRun | null;
   /** A build made a moment ago for this session: it has no sessions or tiles to read. */
   isNew: boolean;
   /** CA-17 P3: the part the session joins, when the build has parts. */
@@ -309,8 +344,18 @@ const runExtras = (run: { messages?: number; compactions?: number } | undefined)
   return from.length > 0 ? { ...run, from_run: from } : null;
 };
 
+/** A session made here is named on its tiles by its key alone: there is no import for `source_ref` to point at. */
+function inSession(groups: readonly GroupRows[], key: string): GroupRows[] {
+  if (!isTypedSession(key)) return [...groups];
+  const own = (row: BuildNodeInsert): BuildNodeInsert => {
+    const { import_session_id: _none, ...ref } = (row.source_ref ?? {}) as Record<string, Json>;
+    return { ...row, source_ref: ref as Json, ...(row.parent_id === null ? { payload: { ...(row.payload as Record<string, Json>), session: key } as Json } : null) };
+  };
+  return groups.map((group) => ({ ...group, prompt: own(group.prompt), files: group.files.map(own), ...(group.inside ? { inside: group.inside.map(own) } : null) }));
+}
+
 /** The writes of one session into a build, whoever it comes from; undone as a whole if any of them fails. */
-async function writeSession({ buildId, sessionKey: importId, model, prompts, isNew, workstream, credit = null, run, onProgress, beforeStats }: WriteSessionInput): Promise<AddSessionResult> {
+async function writeSession({ buildId, sessionKey: importId, model, prompts, ran = null, isNew, workstream, credit = null, run, onProgress, beforeStats }: WriteSessionInput): Promise<AddSessionResult> {
   const written: string[] = [];
   let oldRow: BuildSessionRow | undefined;
   let oldMeta: ReturnType<typeof sessionsMetaOf>[string] | undefined;
@@ -332,15 +377,23 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     // CN-07: with no parts and nothing replaced, every step there stands before this session.
     const last = !replaced && !part;
 
+    const groupsFrom = (from: readonly NodeTree[]): GroupRows[] => {
+      const groups = withRun(promptGroups(buildId, importId, model, prompts, nextTopPosition(from), credit, from, last), ran);
+      const placed = rowsOfGroups(groups).filter((row) => row.parent_id === null).length;
+      return [...inSession(groups, importId), ...runTiles(ran, buildId, importId, nextTopPosition(from) + placed)];
+    };
+
     // The tiles, at the end of the draft. A second writer taking the position first is read again and tried once more.
     let ids: string[];
+    let groups = groupsFrom(tree);
     try {
-      onProgress?.({ done: 0, total: prompts.length });
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(tree), credit, tree, last), onProgress);
+      onProgress?.({ done: 0, total: groups.length });
+      ids = await insertTiles(groups, onProgress);
     } catch (cause) {
       if (!isUniqueViolation(cause)) throw buildLayerError("addSessionToBuild (tiles)", cause);
       const fresh = await getNodeTree(buildId);
-      ids = await insertTiles(promptGroups(buildId, importId, model, prompts, nextTopPosition(fresh), credit, fresh, last), onProgress).catch((again) => {
+      groups = groupsFrom(fresh);
+      ids = await insertTiles(groups, onProgress).catch((again) => {
         throw buildLayerError("addSessionToBuild (tiles)", again);
       });
     }
@@ -355,7 +408,7 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     }
     // CA-12: an entry in sessions_meta marks a session added this way, so its head is drawn even when it is the only one.
     if (!sessionsMetaOf(making)[importId]) {
-      await setSessionMeta(buildId, importId, { tool: null, date: "", ...(part ? { workstream: part } : null), ...(credit ? { contributor_id: credit } : null), ...runExtras(run) });
+      await setSessionMeta(buildId, importId, { tool: null, date: "", ...(part ? { workstream: part } : null), ...(credit ? { contributor_id: credit } : null), ...runExtras(run), ...runMeta(ran, importId, groups) });
       marked = true;
     }
     const collapsed = startsCollapsed(prompts.length);
@@ -391,7 +444,7 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, isN
     await beforeStats?.();
     // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
     await refreshMakingStats(buildId).catch((cause) => console.warn("[addSession] making stats not refreshed", cause));
-    return { buildId, sessionKey: importId, tiles: prompts.length, collapsed, replaced };
+    return { buildId, sessionKey: importId, tiles: groups.length, collapsed, replaced };
   } catch (cause) {
     // Leave nothing half-added: the tiles go, and an empty Session 1 that was taken down comes back.
     await removeTiles(written);
@@ -441,7 +494,7 @@ export async function fillMissingTiles(importId: string, buildId: string): Promi
   if (missing.length === 0) return 0;
   const model = row?.model?.trim() ? modelLabel(row.model) : null;
   try {
-    await insertTiles(promptGroups(buildId, importId, model, missing, nextTopPosition(tree), null, tree));
+    await insertTiles(withRun(promptGroups(buildId, importId, model, missing, nextTopPosition(tree), null, tree), runOfProposal(proposal, row ? senderOf(row, proposal) : null)));
   } catch (cause) {
     throw buildLayerError("fillMissingTiles", cause);
   }
