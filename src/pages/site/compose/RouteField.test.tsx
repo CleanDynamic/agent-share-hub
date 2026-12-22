@@ -52,7 +52,7 @@ describe("the Route row", () => {
     fireEvent.click(screen.getByRole("radio", { name: ROUTE_COPY.roles.harness }));
     pick(ROUTE_COPY.pick.harness, "Goose");
     choose("Goose", ROUTE_COPY.up);
-    expect(onChange).toHaveBeenLastCalledWith([{ role: "harness", ref: { custom: true, kind: "harness", name: "Goose" } }, { role: "harness", ref: "claude-code" }]);
+    expect(onChange).toHaveBeenLastCalledWith([{ role: "harness", ref: "goose" }, { role: "harness", ref: "claude-code" }]);
     // Back to what the session says: the step's own route comes off.
     choose("Goose", ROUTE_COPY.remove);
     expect(onChange).toHaveBeenLastCalledWith(null);

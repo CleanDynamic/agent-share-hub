@@ -40,9 +40,10 @@ describe("pickerRows", () => {
     const session = toolsFor(PICKER_JOBS.session).map((tool) => tool.id);
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("github"));
     expect(session.indexOf("claude-code")).toBeLessThan(session.indexOf("midjourney"));
-    // The Result's application: 8, then 9. RT-03's Replicate is the one entry with job 8 so far (RT-09 adds the rest), then the apps.
-    expect(toolsFor(PICKER_JOBS.resultApplication)[0].id).toBe("replicate");
-    expect(toolsFor(PICKER_JOBS.resultApplication)[1].id).toBe("github");
+    // The Result's application: 8, then 9: what hosts a result comes before the apps that only connect.
+    const hosts = toolsFor(PICKER_JOBS.resultApplication).map((tool) => tool.id);
+    expect(hosts[0]).toBe("lovable");
+    expect(hosts.indexOf("replicate")).toBeLessThan(hosts.indexOf("github"));
     expect(toolsFor(PICKER_JOBS.session, { inBuild: ["Gmail"] })[0].id).toBe("gmail");
   });
 
@@ -124,9 +125,9 @@ describe("RT-02 · suggest, never refuse", () => {
     }
   });
 
-  it("typing GitHub finds GitHub and GitHub Copilot, and a typed name that matches picks that tool", () => {
+  it("typing GitHub finds GitHub and its Copilot products, and a typed name that matches picks that tool", () => {
     const rows = pickerRows({ ...base, jobs: PICKER_JOBS.addTool, query: "github" });
-    expect(ids(rows)).toEqual(["github", "github-copilot"]);
+    expect(ids(rows)).toEqual(["github", "github-copilot", "copilot-cloud-agent", "copilot-cli"]);
     expect(rows.some((row) => row.kind === "use")).toBe(false);
     expect(toolFor("GitHub")?.id).toBe("github");
   });

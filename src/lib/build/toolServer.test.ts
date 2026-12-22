@@ -38,7 +38,8 @@ describe("the registry's answers", () => {
   it("knows a tool's own server and its address where the research gives it", () => {
     expect(ownServerOf("higgsfield")?.host).toBe("mcp.higgsfield.ai");
     expect(ownServerOf("replicate")?.host).toBeNull();
-    expect(ownServerOf("gmail")).toBeNull();
+    expect(ownServerOf("gmail")?.tool.id).toBe("gmail");
+    expect(ownServerOf("midjourney")).toBeNull();
     expect(ownServerOf("My CRM")).toBeNull();
   });
 

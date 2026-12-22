@@ -128,6 +128,8 @@ const jobRank = (tool: Tool, jobs: readonly JobNumber[]): number => jobs.findInd
 
 /** The old suggested lists, which still lead the tools that do the job. */
 const LEADS: readonly string[] = [...SUGGESTED_TOOLS, ...SUGGESTED_APPS];
+/** RT-09: a picker for connections leads with the apps: some harnesses now have a server of their own too. */
+const APP_LEADS: readonly string[] = [...SUGGESTED_APPS, ...SUGGESTED_TOOLS];
 /** RT-09: what a host picker leads with: the ones whose work is serving other makers' models. */
 const HOST_LEADS: readonly string[] = ["openrouter", "amazon-bedrock", "gemini-platform", "microsoft-foundry", "together-ai", "replicate"];
 const leadRank = (tool: Tool, leads: readonly string[]): number => (leads.includes(tool.id) ? leads.indexOf(tool.id) : leads.length);
@@ -145,7 +147,7 @@ function sections(jobs: readonly JobNumber[], { inBuild = [], runtime = false }:
   const used = buildTools(inBuild).filter((tool) => isPickable(tool) && tool.category !== "runtime");
   const taken = new Set(used.map((tool) => tool.id));
   const left = offered.filter((tool) => !taken.has(tool.id));
-  const leads = jobs[0] === PICKER_JOBS.routeHost[0] ? HOST_LEADS : LEADS;
+  const leads = jobs[0] === PICKER_JOBS.routeHost[0] ? HOST_LEADS : jobs[0] === PICKER_JOBS.session[0] ? LEADS : APP_LEADS;
   const doing = left
     .map((tool, at) => ({ tool, at, rank: jobRank(tool, jobs) }))
     .filter((each) => each.rank >= 0 && isSuggested(each.tool))
