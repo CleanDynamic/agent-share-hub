@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { SeoHead } from "@/components/SeoHead";
+import { galleryHref } from "@/lib/build/galleryParams";
 import { reportError } from "@/lib/errors/report";
 import { useGo } from "@/lib/routing/go";
 import { usePageReady } from "@/lib/routing/pageReady";
@@ -20,16 +21,23 @@ function useHome(): () => void {
   return () => (go ? go("/") : navigate("/"));
 }
 
+function useSearch(): (words: string) => void {
+  const navigate = useNavigate();
+  return (words) => navigate(galleryHref({ query: words }));
+}
+
 /** For another page's own not-found state. */
 export function NotFoundHere({ sentence }: { sentence: string }) {
   const { pathname } = useLocation();
   const onHome = useHome();
-  return <NotFoundView path={pathname} onHome={onHome} sentence={sentence} />;
+  const onSearch = useSearch();
+  return <NotFoundView path={pathname} onHome={onHome} sentence={sentence} onSearch={onSearch} />;
 }
 
 const NotFoundPage = () => {
   const location = useLocation();
   const onHome = useHome();
+  const onSearch = useSearch();
   usePageReady("notfound", true);
 
   useEffect(() => {
@@ -39,7 +47,7 @@ const NotFoundPage = () => {
   return (
     <>
       <SeoHead title="Page not found" description="This page isn't here." path={location.pathname} noIndex />
-      <NotFoundView path={location.pathname} onHome={onHome} />
+      <NotFoundView path={location.pathname} onHome={onHome} onSearch={onSearch} />
     </>
   );
 };

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const getBuildBySlug = vi.fn();
 vi.mock("@/lib/build", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/build")>()), getBuildBySlug: (...a: unknown[]) => getBuildBySlug(...a) }));
+let viewer: { id: string } | null = null;
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: viewer, isLoggedIn: viewer !== null }) }));
 vi.mock("@/components/shell/useBreadcrumb", () => ({ useCrumbTitle: () => undefined, useBreadcrumb: () => [] }));
 
 import { ComparePage } from "./ComparePage";
@@ -59,5 +61,18 @@ describe("ComparePage (CA-13 P9)", () => {
     expect(await screen.findByText("Nothing at this address.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Compare" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Browse builds" }).getAttribute("href")).toBe("/builds");
+  });
+
+  it("CN-12: offers Use this on the other build's step to its own builder only, and Add to a draft on both", async () => {
+    viewer = { id: "me" };
+    getBuildBySlug.mockImplementation(async (slug: string) => {
+      const one = slug === "orig" ? record("r", "orig", null, "Original") : record("c", "copy", "r", "The rebuild");
+      return { ...one, build: { ...one.build, creator_id: slug === "copy" ? "me" : "ana" } };
+    });
+    mount();
+    await screen.findByTestId("compare-view");
+    expect(screen.getAllByRole("button", { name: /Add .*draft/i })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Use this/i })).toHaveLength(1);
+    viewer = null;
   });
 });

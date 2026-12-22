@@ -5,7 +5,7 @@
    Two forms of the one menu: a text button in a reply's action row (`AddToDraftButton`), and a sub-menu inside the piece menu
    (`PieceMenu`, through `useAddToDraft`). The drafts are read when the menu opens, on the key Drafts and Home read them on. */
 
-import { useState, type ReactNode } from "react";
+import { cloneElement, useState, type ReactElement, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -81,13 +81,22 @@ export function useAddToDraft(step: PieceToCopy, open: boolean) {
 /** In a reply's action row. */
 /** CM-06: `label` is "Save to a draft" under a step written in the reply itself. */
 export function AddToDraftButton({ step, label = "Add to a draft" }: { step: PieceToCopy; label?: string }) {
+  return (
+    <AddToDraftMenu step={step} label={label}>
+      <TextButton icon="new">{label}</TextButton>
+    </AddToDraftMenu>
+  );
+}
+
+/** The same menu under any button (CN-12: Compare's). Signed out, the button goes to sign in and back. */
+export function AddToDraftMenu({ step, label, children }: { step: PieceToCopy; label: string; children: ReactElement<{ onClick?: () => void }> }) {
   const [open, setOpen] = useState(false);
   const menu = useAddToDraft(step, open);
-  if (!menu.signedIn) return <TextButton icon="new" onClick={menu.signIn}>{label}</TextButton>;
+  if (!menu.signedIn) return cloneElement(children, { onClick: menu.signIn });
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <TextButton icon="new">{label}</TextButton>
+        {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" aria-label={label} style={{ zIndex: MENU_Z }}>
         {menu.items}
