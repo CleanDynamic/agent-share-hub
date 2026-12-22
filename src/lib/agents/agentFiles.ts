@@ -7,7 +7,8 @@
    (`redactAgentFile`). */
 
 import type { ApprovalMode } from "@/lib/build/agentFields";
-import { HARNESS_MAP } from "@/lib/build/harnessMap";
+import { modesOf } from "@/lib/build/harnessMap";
+import type { ToolMode } from "@/lib/tools/modes";
 import { modelOfAlias, normaliseModel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 
@@ -36,6 +37,8 @@ export interface AgentFileRead {
   skills: string[];
   hooks: string[];
   mcpServers: string[];
+  /** AG-05: the mode it is given, by its harness's own name, and which of the four that is where the harness's docs say so. */
+  mode: string | null;
   approval: ApprovalMode | null;
   /** The fields nothing above holds, by name. */
   kept: string[];
@@ -296,11 +299,10 @@ function modelOf(field: Field | undefined): AgentFileRead["model"] {
   return { name: (modelOfAlias(said) ?? normaliseModel(said))?.name ?? said, said };
 }
 
-const approvalOf = (harness: string, said: string | null | undefined): ApprovalMode | null => {
+const approvalOf = (harness: string, said: string | null | undefined): ToolMode | null => {
   // Claude Code's own second name for `default`.
   const mode = said === "manual" ? "default" : said;
-  const modes = HARNESS_MAP.find((entry) => entry.harness === harness)?.approvalModes ?? {};
-  return mode ? ((Object.entries(modes).find(([, own]) => own === mode)?.[0] as ApprovalMode | undefined) ?? null) : null;
+  return modesOf(harness).find((entry) => entry.name === mode) ?? null;
 };
 
 /** What the file says for one format. */
@@ -348,7 +350,8 @@ function readAs(format: AgentFileFormat, sure: boolean, { fields, lost }: { fiel
     skills: format === "codex" ? (skills?.items ?? []).map((path) => baseName(path.replace(/[\\/]SKILL\.md$/i, ""))) : [...listOf(skills), ...(skills?.names ?? [])],
     hooks: [...listOf(by.get("hooks")), ...(by.get("hooks")?.names ?? [])],
     mcpServers: [...listOf(by.get("mcpServers")), ...(by.get("mcpServers")?.names ?? [])],
-    approval,
+    mode: approval?.name ?? null,
+    approval: approval?.reads ?? null,
     kept: [...new Set([...kept, ...lost.map((line) => (line.length > 40 ? `${line.slice(0, 40)}…` : line))])],
   };
 }

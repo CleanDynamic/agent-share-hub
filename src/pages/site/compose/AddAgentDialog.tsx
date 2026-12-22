@@ -64,9 +64,9 @@ import {
   type AgentStart,
   type StartEntry,
 } from "@/lib/build/agentBehaviour";
-import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
+import { APPROVAL_LABEL, APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode, type OwnMode } from "@/lib/build/agentFields";
 import { AT_MOST_MAX, AT_MOST_MIN, RUNS_COUNT_MAX, RUNS_COUNT_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
-import { HARNESS_MAP, approvalLabel } from "@/lib/build/harnessMap";
+import { HARNESS_MAP, approvalLabel, modesOf } from "@/lib/build/harnessMap";
 import type { Helper } from "@/lib/build/helpers";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
 import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
@@ -86,11 +86,12 @@ import { ChoiceGrid } from "./ChoiceGrid";
 import { ChoiceRows } from "./ChoiceRows";
 import { HelpersField } from "./HelpersField";
 import type { EditMode } from "./ModalFrame";
-import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, NARROW, PANEL_LIST, RemovableTag, Row, TagList, TextLink } from "./modalRecipes";
+import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, HINT, Hint, Inline, NARROW, PANEL_LIST, RemovableTag, Row, TagList, TextLink } from "./modalRecipes";
 import { ModelPicker } from "./ModelPicker";
 import { PickMenu } from "./PickMenu";
 import { AGENT_PATHS, PASTED_ASKS, PROGRESSION_COPY, type AgentPath, type ReviewEntry } from "./progressionModel";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
+import { ToolMark } from "./refinedPieces";
 
 export const AGENT_DIALOG_COPY = {
   title: "Add an agent",
@@ -130,6 +131,9 @@ export const AGENT_DIALOG_COPY = {
   useTeam: "Use the team's answer",
   fromTheTeam: (answer: string) => `From the team: ${answer}`,
   changedHere: "Changed for this agent",
+  /** AG-05: over a harness's own modes. */
+  ownModes: (harness: string) => `${harness}'s own modes.`,
+  sessionUsed: (n: number, mode: string) => `Session ${n} used ${mode}.`,
   limits: "Limits",
   limitsLine: "Steps, budget, time, prohibited actions",
   limitsPlaceholder: "One per line",
@@ -245,6 +249,8 @@ export interface AddAgentInput {
   owned?: BehaviourOwned;
   /** SW-07 P2: its own approvals; null when it follows its session or nothing was said. */
   approval?: ApprovalMode | null;
+  /** AG-05: the same answer as its harness names it. */
+  ownMode?: OwnMode | null;
   /** SW-07 P2: the Channel tiles that start it, for an event or all the time (edit only). */
   channels?: string[];
   /** AG-03: the harness's own tools it could use, by the harness's names. */
@@ -284,6 +290,8 @@ export interface AgentCurrent {
   owned?: BehaviourOwned;
   /** Its own approvals (`approval_mode`), or null. */
   approval?: ApprovalMode | null;
+  /** AG-05. */
+  ownMode?: OwnMode | null;
   /** The Channel tiles that start it. */
   channels?: string[];
   /** AG-03. */
@@ -362,6 +370,7 @@ interface Held {
   count: string;
   followTeam: BehaviourOwned;
   approval: ApprovalMode | null;
+  ownMode: OwnMode | null;
   followSession: boolean;
   channels: string[];
   helpers: Helper[];
@@ -482,7 +491,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [loaded, setLoaded] = useState<{ id: string; current: AgentCurrent } | null>(null);
   /** The session it goes into, or is in; an agent that was picked may be in another. */
   const inSession = loaded ? null : (inherited?.session ?? null);
-  const session = inSession?.mode ? { number: inSession.number, mode: inSession.mode } : null;
+  const session = inSession?.mode ? { number: inSession.number, mode: inSession.mode, harness: inSession.harness ?? null } : null;
   const hadAtOnce = ((loaded ? loaded.current.behaviour : first)?.atOnce ?? null) !== null;
   /** AG-02: an agent that is there, and one added inside a team, are asked every question; any other says first what is being recorded. */
   const everything = Boolean(edit) || Boolean(kindFixed);
@@ -513,8 +522,14 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   /** It follows each of its team's answers until that answer's Change. */
   const [followTeam, setFollowTeam] = useState<BehaviourOwned>(team ? { starts: !owned.starts, finishes: !owned.finishes, atOnce: !owned.atOnce } : NONE_OWNED);
   const [approval, setApproval] = useState<ApprovalMode | null>(current?.approval ?? null);
+  /** AG-05: the mode its harness calls it by. Chosen in one harness, it says nothing about another. */
+  const [ownMode, setOwnMode] = useState<OwnMode | null>(current?.ownMode ?? null);
+  const sameTool = (a: string | null | undefined, b: string | null | undefined): boolean => Boolean(a && b && (toolFor(a)?.id ?? a) === (toolFor(b)?.id ?? b));
+  const modes = modesOf(setup.harness);
+  const ownHere = ownMode && sameTool(ownMode.harness, setup.harness) ? ownMode : null;
+  const approvalHere = ownMode && !ownHere ? null : approval;
   /** It follows its session's approvals until Change. */
-  const [followSession, setFollowSession] = useState(Boolean(session) && !current?.approval);
+  const [followSession, setFollowSession] = useState(Boolean(session) && !current?.approval && !current?.ownMode);
   const [channels, setChannels] = useState<string[]>(current?.channels ?? []);
   const [helpers, setHelpers] = useState<Helper[]>(current?.helpers ?? []);
   const [limits, setLimits] = useState((current?.limits ?? []).join("\n"));
@@ -572,6 +587,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     const mode = foundOption(found, "approval", APPROVAL_MODES);
     if (mode) {
       setApproval(mode);
+      setOwnMode(null);
       setFollowSession(false);
       ids.push("approvals");
     }
@@ -621,7 +637,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       harness: setup.harness ?? (setup.builtInCode ? AGENT_SETUP_COPY.ownCode : null),
       model: held(models.map((row) => [row.model, row.role]), models.length === 0),
       tools: held([builtInTools, setup.tools], builtInTools.length + setup.tools.length === 0),
-      approvals: followSession && session ? null : approval,
+      approvals: followSession && session ? null : (ownHere?.name ?? approvalHere),
       starts: held(said?.starts, !said?.starts.length || (Boolean(team) && followTeam.starts)),
       finishes: held(said?.finishes, !said?.finishes || (Boolean(team) && followTeam.finishes)),
       at_once: held(said?.atOnce, (said?.atOnce ?? null) === null || (Boolean(team) && followTeam.atOnce)),
@@ -675,7 +691,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ...(!off("name") && purpose.trim() ? { purpose: purpose.trim() } : null),
       ...(said ? { behaviour: said } : null),
       ...(team ? { owned: { starts: !followTeam.starts && !off("starts"), finishes: !followTeam.finishes && !off("finishes"), atOnce: !followTeam.atOnce && !off("at_once") } } : null),
-      ...(!off("approvals") && !followSession && approval ? { approval } : null),
+      ...(!off("approvals") && !followSession && approvalHere ? { approval: approvalHere } : null),
+      ...(!off("approvals") && !followSession && ownHere ? { ownMode: ownHere } : null),
       ...((edit || loaded) && channels.length > 0 ? { channels } : null),
       ...(!off("tools") && builtInTools.length > 0 ? { builtInTools } : null),
       ...(shared ? { file: shared } : null),
@@ -691,7 +708,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
+  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, ownMode, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -704,6 +721,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setCount(held.count);
     setFollowTeam(held.followTeam);
     setApproval(held.approval);
+    setOwnMode(held.ownMode);
     setFollowSession(held.followSession);
     setChannels(held.channels);
     setHelpers(held.helpers);
@@ -736,6 +754,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setAtMost(from?.behaviour?.finishes?.at_most !== undefined ? String(from.behaviour.finishes.at_most) : "");
     setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(RUNS_COUNT_MIN));
     setApproval(from?.approval ?? null);
+    setOwnMode(from?.ownMode ?? null);
     setFollowSession(!from && Boolean(inherited?.session?.mode));
     setBuiltInTools(from?.builtInTools ?? []);
     setFile(from?.file ?? null);
@@ -786,7 +805,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     const sessionModel = read && inSession?.harness && toolFor(inSession.harness)?.id === read.harness ? inSession.model : null;
     setSetup((now) => (read ? { harness: read.harness, models: [{ model: read.model?.name ?? sessionModel ?? null, role: "main" }], tools: read.tools, ...(now.memory ? { memory: now.memory } : null) } : firstSetup(seed)));
     setApproval(read?.approval ?? null);
-    setFollowSession(Boolean(session) && !read?.approval);
+    setOwnMode(read?.mode ? { harness: read.harness, name: read.mode } : null);
+    setFollowSession(Boolean(session) && !read?.mode);
     // AG-04: each answer the file gave. A harness that is its session's is the session's; the others the builder gave stay theirs.
     const { name: _n, purpose: _p, instructions: _i, harness: _h, model: _m, tools: _t, approvals: _a, ...rest } = froms();
     const fromSession = inSession ? ({ from: "session", session: inSession.number } as const) : null;
@@ -865,7 +885,15 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     states[key === "atOnce" ? "at_once" : key]
       ? { answer: statedAnswer(team && followTeam[key] ? null : answer, states[key === "atOnce" ? "at_once" : key]), source: null }
       : team && followTeam[key] ? { answer: answer ? AGENT_DIALOG_COPY.fromTheTeam(answer) : null, source: null } : { answer, source: team ? AGENT_DIALOG_COPY.changedHere : null };
-  const sessionLabel = session ? approvalLabel(session.mode, setup.harness) : null;
+  /** AG-05: its session's mode, by the harness's own name for it, when it ran in the same one. */
+  const sessionMode = session && (!session.harness || sameTool(session.harness, setup.harness)) ? (modes.find((entry) => entry.reads === session.mode)?.name ?? null) : null;
+  const sessionLabel = session ? (sessionMode ?? approvalLabel(session.mode, setup.harness)) : null;
+  const pickMode = (picked: string) => {
+    if (!setup.harness) return;
+    setFollowSession(false);
+    setOwnMode({ harness: setup.harness, name: picked });
+    setApproval(modes.find((entry) => entry.name === picked)?.reads ?? null);
+  };
   const channelOptions = inherited?.channels ?? [];
   const takesChannels = Boolean(edit) && starts.some((entry) => entry.on === "event" || entry.on === "background");
 
@@ -1075,10 +1103,19 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       id: "approvals",
       title: AGENT_DIALOG_COPY.questions.approvals,
       shownWhen: (answers) => !answers.isTeam,
-      answer: statedAnswer(followSession && sessionLabel ? sessionLabel : approval ? approvalLabel(approval, setup.harness) : null, states.approvals),
-      source: followSession && session ? `From Session ${session.number}` : session && approval ? AGENT_DIALOG_COPY.changedHere : null,
+      answer: statedAnswer(followSession && sessionLabel ? sessionLabel : (ownHere?.name ?? (approvalHere ? approvalLabel(approvalHere, setup.harness) : null)), states.approvals),
+      source: followSession && session ? `From Session ${session.number}` : session && (ownHere || approvalHere) ? AGENT_DIALOG_COPY.changedHere : null,
       render: () =>
-        withState("approvals", ROWS.approvals, session && followSession ? (
+        withState("approvals", ROWS.approvals, modes.length > 0 && setup.harness ? (
+          <Block noRule testId="agent-own-modes">
+            <span style={{ ...HINT, display: "flex", alignItems: "center", gap: 6 }}>
+              <ToolMark tool={setup.harness} size={16} />
+              <span>{[AGENT_DIALOG_COPY.ownModes(toolName(setup.harness) ?? setup.harness), session && sessionMode ? AGENT_DIALOG_COPY.sessionUsed(session.number, sessionMode) : null].filter(Boolean).join(" ")}</span>
+            </span>
+            {!followSession && approvalHere && !ownHere ? <span style={HINT}>{APPROVALS_COPY.recordedAs(APPROVAL_LABEL[approvalHere])}</span> : null}
+            <ChoiceRows ruled label={AGENT_DIALOG_COPY.approvals} name={`${uid}-approvals`} phone={phone} value={(followSession ? sessionMode : ownHere?.name) ?? ""} onChange={pickMode} rows={modes.map((entry) => ({ value: entry.name, label: entry.name, line: entry.line, mono: true }))} />
+          </Block>
+        ) : session && followSession ? (
           <Block noRule testId="agent-from-session">
             <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.fromSession(session.number, sessionLabel ?? "")}</span>
             <span>
@@ -1095,7 +1132,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
           </Block>
         ) : (
           <Block noRule testId="agent-approvals">
-            <ChoiceRows<ApprovalMode> label={AGENT_DIALOG_COPY.approvals} name={`${uid}-approvals`} phone={phone} value={approval ?? ("" as ApprovalMode)} onChange={setApproval} rows={APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode, setup.harness) }))} />
+            <ChoiceRows<ApprovalMode> label={AGENT_DIALOG_COPY.approvals} name={`${uid}-approvals`} phone={phone} value={approvalHere ?? ("" as ApprovalMode)} onChange={(picked) => { setApproval(picked); setOwnMode(null); }} rows={APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode, setup.harness) }))} />
           </Block>
         )),
     },
@@ -1170,7 +1207,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         if (change === "instructions") return instructions !== was.instructions;
         if (change === "where") return !same([setup.harness, setup.builtInCode === true, setup.models], [was.setup.harness, was.setup.builtInCode === true, was.setup.models]);
         if (change === "tools") return !same([setup.tools, builtInTools], [was.setup.tools, was.builtInTools ?? []]);
-        if (change === "approvals") return approval !== (was.approval ?? null);
+        if (change === "approvals") return approval !== (was.approval ?? null) || !same(ownMode, was.ownMode ?? null);
         return !sameBehaviour(behaviour() ?? NO_BEHAVIOUR, was.behaviour ?? NO_BEHAVIOUR);
       })
     : [];
@@ -1344,7 +1381,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     const said = asked(id);
     return { ...line(id, "work", null, key, undefined, said.source), answer: said.answer, ...(team && followTeam[id] && !states[key] ? { source: null } : null) };
   };
-  const mode = session && followSession ? session.mode : approval;
+  const mode = session && followSession ? session.mode : approvalHere;
+  // The harness's own word for the mode, where it has one. An old answer keeps its label, said to be one.
+  const modeSaid = (session && followSession ? sessionMode : ownHere?.name) ?? (mode ? (modes.length > 0 && !followSession ? APPROVALS_COPY.recordedAs(APPROVAL_LABEL[mode]) : (HARNESS_MAP.find((entry) => entry.harness === setup.harness)?.approvalModes?.[mode] ?? approvalLabel(mode))) : null);
   const linesFor: Record<string, () => ReviewEntry[]> = {
     // The full list's own name question asks its instructions too.
     name: () => [...nameLines(), instructionsLine()],
@@ -1358,8 +1397,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     starts: () => [behaviourLine("starts", "starts")],
     finishes: () => [behaviourLine("finishes", "finishes")],
     atOnce: () => [behaviourLine("atOnce", "at_once")],
-    // The harness's own word for the mode, where it has one.
-    approvals: () => [line("approvals", "access", mode ? (HARNESS_MAP.find((entry) => entry.harness === setup.harness)?.approvalModes?.[mode] ?? approvalLabel(mode)) : null, "approvals", "approvals", session && followSession && !off("approvals") ? ANSWER_COPY.session(session.number) : null)],
+    approvals: () => [line("approvals", "access", modeSaid, "approvals", "approvals", session && followSession && !off("approvals") ? ANSWER_COPY.session(session.number) : null)],
     produced: () => [
       line("made", "output", output.trim() || null, "output", "output"),
       ...(off("output")

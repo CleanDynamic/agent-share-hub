@@ -142,6 +142,7 @@ describe("the readers (AG-03 Part 1)", () => {
       skills: ["plain-english"],
       hooks: ["PreToolUse"],
       mcpServers: ["linear", "playwright"],
+      mode: "acceptEdits",
       approval: "risky",
       kept: ["color"],
     });
@@ -198,8 +199,10 @@ describe("the readers (AG-03 Part 1)", () => {
   it("a model it takes from its parent is not a model, and a line that is no field is kept", () => {
     const said = read("---\nname: x\nmodel: inherit\npermissionMode: plan\njust some words\n---\nGo.");
     expect(said.model).toBeNull();
+    // AG-05: `plan` is a mode of its own, and none of the four.
+    expect(said.mode).toBe("plan");
     expect(said.approval).toBeNull();
-    expect(said.kept).toEqual(["model", "permissionMode", "just some words"]);
+    expect(said.kept).toEqual(["model", "just some words"]);
   });
 
   it("an AGENTS.md or a CLAUDE.md is not an agent file, and neither is plain text", () => {

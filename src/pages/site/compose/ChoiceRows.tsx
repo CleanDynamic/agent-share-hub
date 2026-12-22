@@ -16,12 +16,14 @@ import { t } from "@/lib/theme/tokens";
 
 import { text } from "./refinedStyles";
 
-import { textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
 export interface ChoiceRow<V extends string> {
   value: V;
   label: string;
   /** A second line under the label. */
   line?: ReactNode;
+  /** AG-05: the label is a name from a file or a tool, set in the data font. */
+  mono?: boolean;
   /** AG-02: said at the row's right ("4 questions"). */
   end?: string;
   /** AG-02: shown, and not to be chosen; `line` says why. */
@@ -95,7 +97,7 @@ function Row<V extends string>({ row, name, chosen, phone, ruled, onChange }: { 
         <ChoiceRing on={chosen} stroke={ruled ? t.label : undefined} />
       </span>
       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: row.end ? 1 : undefined }}>
-        <span style={{ ...text(textStep.body, 400, row.disabled ? t.label : t.text), lineHeight: "19px" }}>{row.label}</span>
+        <span style={{ ...text(textStep.body, 400, row.disabled ? t.label : t.text), lineHeight: "19px", ...(row.mono ? { fontFamily: DM_MONO } : null) }}>{row.label}</span>
         {row.line ? <span style={{ ...text(textStep.meta, 400, t.text2), lineHeight: "16px" }}>{row.line}</span> : null}
       </span>
       {row.end ? <span style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", flexShrink: 0 }}>{row.end}</span> : null}

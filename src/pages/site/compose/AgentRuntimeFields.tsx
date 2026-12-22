@@ -5,7 +5,7 @@
      button that opens the tile; with none, "Add deployment" (when the composer gives a way to add one).
    - Framework, when the harness is Built in code (no harness): the agent frameworks in the tool list.
    - Compatible models: "Add compatible models", stored as the maker's claim, never as a result.
-   - Model routing, Approvals (with a reviewer model for the AI reviewer), Sandbox.
+   - Model routing, Approvals (with a reviewer model for the AI reviewer), Sandbox, Network access (AG-05).
    - Role, for an agent inside a team.
    - A permission on each of its Available tools.
    Every write goes through `onExtras` (the existing extras writer), held by the window until Save. */
@@ -22,6 +22,9 @@ import {
   COMPATIBLE_COPY,
   COMPATIBLE_MODELS_MAX,
   FRAMEWORK_COPY,
+  NETWORK_COPY,
+  NETWORK_LABEL,
+  NETWORKS,
   ROLE_COPY,
   ROLE_MAX,
   ROUTING_COPY,
@@ -35,6 +38,7 @@ import {
   approvalsPatch,
   type AgentFields,
   type ApprovalMode,
+  type Network,
   type RoutingMode,
   type Sandbox,
 } from "@/lib/build/agentFields";
@@ -306,7 +310,7 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
           phone={phone}
           onChange={(mode) => {
             const chosen = mode === NOT_SAID ? null : mode;
-            write(approvalsPatch(chosen, shown.reviewerModel), { approvalMode: chosen ?? undefined, reviewerModel: chosen === "reviewer" ? shown.reviewerModel : undefined });
+            write(approvalsPatch(chosen, shown.reviewerModel), { ownMode: undefined, approvalMode: chosen ?? undefined, reviewerModel: chosen === "reviewer" ? shown.reviewerModel : undefined });
           }}
         />
         {shown.approvalMode === "reviewer" ? (
@@ -323,6 +327,17 @@ export function AgentRuntimeFields({ id, kind, phone, fields, harness, builtInCo
           placeholder={SANDBOX_COPY.notSaid}
           phone={phone}
           onChange={(value) => write({ sandbox: value === NOT_SAID ? null : value }, { sandbox: value === NOT_SAID ? undefined : value })}
+        />
+      </Field>
+
+      <Field id={`${id}-network`} label={NETWORK_COPY.label} group>
+        <PickMenu<Network | typeof NOT_SAID>
+          label={NETWORK_COPY.label}
+          options={[...NETWORKS.map((value) => ({ value, label: NETWORK_LABEL[value] })), { value: NOT_SAID, label: NETWORK_COPY.notSaid }]}
+          value={shown.network ?? NOT_SAID}
+          placeholder={NETWORK_COPY.notSaid}
+          phone={phone}
+          onChange={(value) => write({ network: value === NOT_SAID ? null : value }, { network: value === NOT_SAID ? undefined : value })}
         />
       </Field>
 

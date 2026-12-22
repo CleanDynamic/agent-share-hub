@@ -243,6 +243,7 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
+    ownMode: agentFieldsOf(payloadOf(view)).ownMode ?? null,
     channels: view.runs?.channels ?? [],
     builtInTools: builtInToolsOf(payloadOf(view)),
     file: agentFileOf(payloadOf(view)),
@@ -477,7 +478,8 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
     if (changed) h.onExtras?.(id, changed);
   } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
-  if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
+  // AG-05: with the mode's own name; an old agent's one of the four is left alone until it is answered again.
+  if ((input.approval ?? null) !== (was.approval ?? null) || !same(input.ownMode ?? null, was.ownMode ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel, input.ownMode ?? null));
   // AG-03: the file it was read from, and its harness's own tools.
   if (view.kind === "agent") {
     const kept = { ...(!same(input.file ?? null, was.file ?? null) ? { agent_file: input.file ?? null } : null), ...(!same(input.builtInTools ?? [], was.builtInTools ?? []) ? { built_in_tools: input.builtInTools ?? null } : null) };

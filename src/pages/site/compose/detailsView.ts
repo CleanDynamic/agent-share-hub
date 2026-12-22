@@ -269,7 +269,7 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
 
 /** SW-07 P2: the session's approvals, as an agent's window opens on them. */
 const sessionApprovalOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionApproval"> | null =>
-  group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode } } : null;
+  group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode, harness: group.tool } } : null;
 
 /** SW-07 P3: an agent inside a team follows the team's answers to questions 2 to 4: "From Team 3". */
 function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): Pick<AgentView, "teamBehaviour"> | null {

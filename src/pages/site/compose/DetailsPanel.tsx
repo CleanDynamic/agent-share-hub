@@ -273,7 +273,7 @@ export interface AgentView extends InputsView {
   memoryTidy?: string;
   changesEachRound?: string;
   /** SW-07 P2: its session's approvals, which it follows until it changes them: "From Session 2". */
-  sessionApproval?: { number: number; mode: ApprovalMode } | null;
+  sessionApproval?: { number: number; mode: ApprovalMode; harness?: string | null } | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
   teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
 }

@@ -148,7 +148,7 @@ import type { AgentPattern } from "@/lib/build/tileExtras";
 import { behaviourPatch, type AgentBehaviour } from "@/lib/build/agentBehaviour";
 import type { OnFinish } from "@/lib/build/stepAnswers";
 import type { Workspace } from "@/lib/build/teamFields";
-import type { ApprovalMode } from "@/lib/build/agentFields";
+import type { ApprovalMode, OwnMode } from "@/lib/build/agentFields";
 import type { ModelRun } from "@/lib/build/modelRun";
 import { rowOf, type ComposeNodes } from "./useComposeNodes";
 import { showMadeWithIn } from "./useComposeSessions";
@@ -240,6 +240,8 @@ export interface AgentInput extends AgentSetupInput {
   purpose?: string;
   behaviour?: AgentBehaviour | null;
   approval?: ApprovalMode | null;
+  /** AG-05: the same answer as its harness names it. */
+  ownMode?: OwnMode | null;
   /** AG-03: its harness's own tools, and the file it was read from. */
   builtInTools?: string[];
   file?: AgentFile;
@@ -987,11 +989,11 @@ export function useComposePrompts({
   const answersOf = ({ from, states }: Pick<AgentInput, "from" | "states">) => ({ ...(from && Object.keys(from).length > 0 ? { answer_from: from } : null), ...(states && Object.keys(states).length > 0 ? { answer_state: states } : null) });
   /** CA-13 P6, CA-15 P7: what an agent says beyond its setup, written to the agent itself (the one that leads a team, too). */
   const dressAgent = async (agent: BuildNode, input: AgentInput, own: boolean): Promise<BuildNode> => {
-    const { helpers, traceUrl, limits, output, sample, approval, builtInTools, file } = input;
+    const { helpers, traceUrl, limits, output, sample, approval, ownMode, builtInTools, file } = input;
     const answers = answersOf(input);
     let made = agent;
     if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(builtInTools?.length ? { built_in_tools: builtInTools } : null), ...(file ? { agent_file: file } : null), ...answers, ...(own ? saidOf(input) : null) };
+    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(ownMode ? { own_mode: ownMode } : null), ...(builtInTools?.length ? { built_in_tools: builtInTools } : null), ...(file ? { agent_file: file } : null), ...answers, ...(own ? saidOf(input) : null) };
     return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
   };
 
