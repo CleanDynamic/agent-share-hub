@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddAgentDialog, AGENT_DIALOG_COPY, DEFAULT_AGENT_MODEL, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
 import { withHarness } from "./AgentSetupFields";
-import { next, openQuestion, questionTitle } from "./progressionKit";
+import { next, openQuestion, questionTitle, reviewLines } from "./progressionKit";
 
 let phone = false;
 beforeEach(() => {
@@ -56,7 +56,7 @@ describe("every question, as an agent added inside a team is asked them (SW-07 P
     named("  Order checker ");
     toReview();
     save();
-    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [] });
+    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [], from: { name: { from: "you" }, model: { from: "you" } } });
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -231,10 +231,9 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     openQuestion(Q.atOnce);
     expect(screen.getByTestId("agent-from-team").textContent).toContain("Several at the same time · 3");
     next();
-    const rows = screen.getAllByTestId("review-row").map((row) => row.textContent ?? "");
-    expect(rows.find((row) => row.includes(Q.starts))).toContain(AGENT_DIALOG_COPY.changedHere);
-    expect(rows.find((row) => row.includes(Q.finishes))).toContain("From the team: When a goal is reached");
-    expect(rows.find((row) => row.includes(Q.atOnce))).toContain("From the team: Several at the same time · 3");
+    expect(reviewLines(Q.starts)[0]).toContain(AGENT_DIALOG_COPY.changedHere);
+    expect(reviewLines(Q.finishes)[0]).toContain("From the team: When a goal is reached");
+    expect(reviewLines(Q.atOnce)[0]).toContain("From the team: Several at the same time · 3");
     save();
     expect(onSave.mock.calls[0][0].owned).toEqual({ starts: true, finishes: false, atOnce: false });
     expect(onSave.mock.calls[0][0].behaviour.starts.map((entry: { on: string }) => entry.on)).toEqual(["asked", "schedule"]);
@@ -256,8 +255,7 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
 
   it("SW-07a answer 2: an agent with no session and no approvals reads Not recorded on the review", () => {
     edit();
-    const row = screen.getAllByTestId("review-row").find((candidate) => candidate.textContent?.includes(Q.approvals));
-    expect(row?.textContent).toContain("Not recorded");
+    expect(reviewLines(Q.approvals)[0]).toContain("Not recorded");
   });
 
   it("approvals read From Session n until Change for this agent", () => {

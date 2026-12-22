@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AGENT_DIALOG_COPY, AddAgentDialog, DEFAULT_AGENT_MODEL, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
 import { RECORDING_COPY, type AgentPathsData } from "./AgentPathFields";
-import { next, openQuestion, questionTitle } from "./progressionKit";
+import { next, openQuestion, questionTitle, reviewLines } from "./progressionKit";
 import { AGENT_PATHS, pathCount, type AgentPath } from "./progressionModel";
 
 beforeEach(() => {
@@ -126,10 +126,11 @@ describe("What are you recording? (AG-02 Part 1)", () => {
     expect(titles).toEqual(ASKS[path]);
     expect(titles).toHaveLength(pathCount(path));
     expect(eyebrows).toEqual(titles.map((_, at) => `Add an agent · Question ${at + 1} of ${pathCount(path)}`));
-    expect(screen.getAllByTestId("review-row")).toHaveLength(pathCount(path));
-    // What it did not ask is under More detail, once each, and none of it was asked.
-    const asides = screen.getAllByTestId("aside-row").map((entry) => entry.textContent ?? "");
-    for (const title of titles) expect(asides.some((entry) => entry.startsWith(title))).toBe(false);
+    // AG-04: each question it asked has a line in the four groups, and none of another question's.
+    expect([...new Set(screen.getAllByTestId("review-row").map((entry) => entry.getAttribute("data-question")))].sort()).toEqual([...titles].sort());
+    // What it did not ask is under More detail, and none of it was asked.
+    expect(screen.getAllByTestId("aside-row").length).toBeGreaterThan(0);
+    for (const title of titles) expect(reviewLines(title, "aside-row")).toEqual([]);
   });
 
   it("A team opens the Team progression", () => {
@@ -172,7 +173,7 @@ describe("where each path is saved", () => {
     fireEvent.change(screen.getByLabelText(RECORDING_COPY.didWhat), { target: { value: "Checked every order" } });
     walk(ANSWERS);
     save();
-    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [], purpose: "Checked every order" });
+    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [], purpose: "Checked every order", from: { name: { from: "you" }, purpose: { from: "you" }, model: { from: "you" } } });
   });
 
   it("a field its path did not ask is reached from the review, and goes back there", () => {
@@ -291,7 +292,7 @@ describe("where each path is saved", () => {
     choose("made");
     walk(ANSWERS);
     save();
-    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [] });
+    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [], from: { name: { from: "you" }, model: { from: "you" } } });
   });
 });
 

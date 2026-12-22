@@ -5,6 +5,7 @@
    used, and only for what changed. A check's test description, pass criteria, failure notes and last run date, and a code tile's
    lines and language, are written by `onCheckText` and `onCodeSource` (an update of the tile's own payload, the keys Add wrote). */
 
+import { answerFromsOf, answerStatesOf, hidesValue, withoutNotShared } from "@/lib/agents/answerSource";
 import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
@@ -35,6 +36,7 @@ import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } f
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
+import { agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
 import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
@@ -218,6 +220,9 @@ const EVAL_KEYS = ["test_set", "metric", "rows", "design", "failure_types", "gra
 const extrasOf = (payload: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(EVAL_KEYS.flatMap((key) => (payload[key] !== undefined && payload[key] !== null ? [[key, payload[key]]] : [])));
 
 export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
+  const states = answerStatesOf(payloadOf(view));
+  // AG-04: with a state in its place, an agent that stores nothing on when it starts is not one that starts when asked.
+  const behaviour = ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null;
   const extras = Object.fromEntries(agentRows(payloadOf(view), view.kind === "team").map((row) => [row.name, row.values]));
   const setup: AgentSetupValue = view.setup ?? { harness: null, models: [{ model: view.model ?? "", role: "main" }], tools: [] };
   const flat = Object.assign({}, ...Object.values(extras)) as Record<string, string>;
@@ -234,13 +239,15 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     helpers: view.runtime?.agent?.helpers ?? [],
     // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
     purpose: purposeOf(payloadOf(view)) ?? "",
-    behaviour: ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null,
+    behaviour: behaviour && { starts: hidesValue(states.starts) ? [] : behaviour.starts, finishes: hidesValue(states.finishes) ? null : behaviour.finishes, atOnce: hidesValue(states.at_once) ? null : behaviour.atOnce },
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
     channels: view.runs?.channels ?? [],
     builtInTools: builtInToolsOf(payloadOf(view)),
     file: agentFileOf(payloadOf(view)),
+    from: answerFromsOf(payloadOf(view)),
+    states,
   };
 }
 
@@ -435,6 +442,19 @@ export function teamAgentChanges(payload: Record<string, unknown>, next: AgentBe
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/** AG-04: where each answer came from, and its states, each only when it changed. */
+function saveAnswers(view: V<"agent" | "team">, input: Pick<AddAgentInput, "from" | "states">, h: H): void {
+  const payload = payloadOf(view);
+  const sorted = (value: object) => Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+  const from = input.from ?? answerFromsOf(payload);
+  const states = input.states ?? {};
+  const patch = { ...(!same(sorted(from), sorted(answerFromsOf(payload))) ? { answer_from: from } : null), ...(!same(sorted(states), sorted(answerStatesOf(payload))) ? { answer_state: states } : null) };
+  if (Object.keys(patch).length > 0) h.onExtras?.(view.id, patch);
+}
+
+/** AG-04: the setup an agent had before a save, as a version may keep it: without what the save made Not shared. */
+export const setupBefore = (view: V<"agent" | "team">, input: AddAgentInput): Record<string, unknown> => withoutNotShared(payloadOf(view), input.states ?? {});
+
 export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H): void {
   const id = view.id;
   const now = agentCurrent(view);
@@ -462,6 +482,12 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
   if (view.kind === "agent") {
     const kept = { ...(!same(input.file ?? null, was.file ?? null) ? { agent_file: input.file ?? null } : null), ...(!same(input.builtInTools ?? [], was.builtInTools ?? []) ? { built_in_tools: input.builtInTools ?? null } : null) };
     if (Object.keys(kept).length > 0) h.onExtras?.(id, kept);
+    saveAnswers(view, input, h);
+    // What is Not shared goes from what the agent stored before `starts`, and from its earlier versions, which are public too.
+    if (hidesValue(input.states?.starts) && payloadOf(view).runs) h.onRuns(id, null);
+    const { previous } = agentVersionsOf(payloadOf(view));
+    const shared = previous.map((entry) => ({ ...entry, setup: withoutNotShared(entry.setup, input.states ?? {}) }));
+    if (!same(shared, previous)) h.onExtras?.(id, { previous: previousOf(shared) });
   }
   const channels = input.channels ?? [];
   if (!same(channels, was.channels ?? []) && next) {
@@ -491,7 +517,7 @@ export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInpu
   saveAgent(view, input, h);
   if (buffer.size > 0) {
     const said = behaviourPatch(input.behaviour ?? { starts: [], finishes: null, atOnce: null });
-    h.onAgentVersion?.(view.id, { ...payloadOf(view), ...Object.fromEntries(filled.map((key) => [key, said[key]])) }, changedIn);
+    h.onAgentVersion?.(view.id, { ...setupBefore(view, input), ...Object.fromEntries(filled.map((key) => [key, said[key]])) }, changedIn);
   }
   return buffer.drain();
 }
@@ -507,6 +533,8 @@ export function teamCurrent(view: V<"agent" | "team">): TeamCurrent {
     workspace: workspaceOf(payload),
     behaviour: hasBehaviourKeys(payload) || payload.runs !== undefined ? agentBehaviourOf(payload) : null,
     onFinish: onFinishOf(payload),
+    from: answerFromsOf(payload),
+    states: answerStatesOf(payload),
   };
 }
 
@@ -524,6 +552,8 @@ export function saveTeam(view: V<"agent" | "team">, input: AddTeamInput, h: H): 
   const none = { starts: [], finishes: null, atOnce: null };
   if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourPatch(input.behaviour ?? none));
   if (Object.keys(patch).length > 0) h.onExtras?.(id, patch);
+  saveAnswers(view, input, h);
+  if (hidesValue(input.states?.starts) && payloadOf(view).runs) h.onRuns(id, null);
   for (const agent of input.removed ?? []) h.onRemoveInside(agent);
   for (const agent of input.agents) h.onAddTeamAgent?.(id, agent);
 }

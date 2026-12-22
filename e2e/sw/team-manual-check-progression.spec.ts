@@ -80,10 +80,10 @@ test("a team, added by keyboard only", async ({ page }) => {
   await next(page);
 
   await expect(title(page)).toHaveText("Review");
-  await expect(reviewRow(page, "Which agents are in it?")).toContainText("Newsletter: 3.1 · Planner, 3.2 · Writer");
-  await expect(reviewRow(page, "How do they work together?")).toContainText("Lead with delegates");
-  await expect(reviewRow(page, "Where do they work?")).toContainText("Git worktrees · One at a time");
-  await expect(reviewRow(page, "What happens when it finishes?")).toContainText("The lead merges the work");
+  await expect(reviewRow(page, "Agents")).toContainText("3.1 · Planner, 3.2 · Writer");
+  await expect(reviewRow(page, "Pattern")).toContainText("Lead with delegates");
+  await expect(reviewRow(page, "Workspace")).toContainText("Git worktrees · One at a time");
+  await expect(reviewRow(page, "At the end")).toContainText("The lead merges the work");
   await tabTo(page, page.getByRole("button", { name: "Save" }));
 });
 

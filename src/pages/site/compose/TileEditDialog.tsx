@@ -69,6 +69,7 @@ import {
   saveAgent,
   saveCheck,
   saveTeam,
+  setupBefore,
   teamCurrent,
   saveCode,
   saveDatasetPatch,
@@ -488,7 +489,7 @@ function AgentEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & {
         },
         onSave: (input) => {
           saveAgent(view, input, h);
-          if (versioned && waiting()) h.onAgentVersion?.(view.id, payloadOf(view), changedIn);
+          if (versioned && waiting()) h.onAgentVersion?.(view.id, setupBefore(view, input), changedIn);
           flush();
         },
         after: (input) => (

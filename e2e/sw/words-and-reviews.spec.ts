@@ -30,7 +30,7 @@ for (const width of [1440, 390]) {
         await page.goto(`${SANDBOX}&window=${window}&question=review`);
         await expect(title(page)).toHaveText("Review");
         const first = page.getByTestId("review-row").first();
-        const edit = first.getByRole("button", { name: /^Edit/ });
+        const edit = first.getByRole("button", { name: /^(Edit|Answer)/ });
         await tabTo(page, edit);
         await page.keyboard.press("Enter");
         await expect(title(page)).not.toHaveText("Review");

@@ -1552,9 +1552,9 @@ export function FactList({ children }: { children: ReactNode }) {
 
 /** WD-02 (Part 3): a fact is a row of key and value. One key width per window (`FACT_KEY`, 128), the key a field label, the value at body size, a hairline between rows. */
 export const FACT_KEY = 128;
-export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean }) {
+export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false, rowTestId, question }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean; rowTestId?: string; /** AG-04: the question a review's row is of. */ question?: string }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
+    <div data-testid={rowTestId} data-question={question} style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
       <dt style={{ ...LABEL, margin: 0 }}>{label}</dt>
       <dd data-testid={testId} style={{ margin: 0, ...(mono ? { ...type(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO } : type(textStep.body, 400, t.text, 20)), overflowWrap: "anywhere", minWidth: 0 }}>
         {children}

@@ -54,8 +54,18 @@ test("a pasted file fills the agent, asks the rest, and stays with it", async ({
     if (question === "What starts it?") await page.getByRole("checkbox", { name: "When something happened" }).check({ force: true });
     await page.getByTestId("progression-next").click();
   }
+  // AG-04: the review in four groups, each answer with where it came from; Answer opens its question.
+  await expect(page.getByTestId("review-group").locator("visible=true").first()).toHaveAttribute("aria-label", "Setup");
+  expect((await page.getByTestId("review-group").evaluateAll((groups) => groups.map((group) => group.getAttribute("aria-label")))).slice(0, 4)).toEqual(["Setup", "Work", "Access", "Output"]);
   await page.waitForTimeout(400);
   await page.getByRole("dialog").screenshot({ path: test.info().outputPath("03.png") });
+  await page.getByRole("button", { name: "Answer: What did it produce?" }).click();
+  await expect(title(page)).toHaveText("What did it produce?");
+  await page.getByRole("checkbox", { name: "Not shared" }).check({ force: true });
+  await page.waitForTimeout(400);
+  await page.getByRole("dialog").screenshot({ path: test.info().outputPath("not-shared.png") });
+  await page.getByTestId("progression-next").click();
+  await expect(page.getByTestId("review-row").filter({ hasText: "Made" })).toContainText("Not shared");
   await page.getByTestId("progression-save").click();
 
   const source = page.getByTestId("details-panel").getByTestId("details-source");

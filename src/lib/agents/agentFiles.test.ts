@@ -47,7 +47,7 @@ mcpServers:
   - linear
 ---
 
-When a calculation is saved, draft a one-page letter. Today is !\`date\` in \$(pwd).
+When a calculation is saved, draft a one-page letter. Today is !\`date\` in $(pwd).
 `;
 
 const CODEX = `# the reviewer

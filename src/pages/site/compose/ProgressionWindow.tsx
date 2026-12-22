@@ -80,7 +80,8 @@ import { OptionalSection } from "./OptionalSection";
 import { HideButton, HiddenRow, HideScope, HideSection, useHideControl } from "./HideOptional";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { KEY_TEXT_LAYER } from "./tileRecipes";
-import { PROGRESSION_COPY, REVIEW, canGoOn, nextScreen, positionOf, previousScreen, reviewRows, shareDone, shownQuestions, startScreen, type ProgressionQuestion } from "./progressionModel";
+import { PROGRESSION_COPY, REVIEW, REVIEW_GROUPS, REVIEW_GROUP_LABEL, canGoOn, nextScreen, positionOf, previousScreen, reviewRows, shareDone, shownQuestions, startScreen, type ProgressionQuestion, type ReviewEntry } from "./progressionModel";
+import { ReviewRows, type ReviewRowOf } from "./ReviewRows";
 
 /** A question as the window draws it: the model's question, its controls, and its answer as the review says it. */
 export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
@@ -90,6 +91,9 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   answer: string | null;
   /** What the answer came from ("From the import"), said after it on the review; null when the builder gave it here. */
   source?: string | null;
+  /** AG-04: its lines in a grouped review. An aside's are under More detail; one in `grouped` is in its group all the same. */
+  rows?: readonly ReviewEntry[];
+  grouped?: boolean;
   /** For a required question: whether it holds an answer. Absent: it does when `answer` is not null. */
   answered?: boolean;
   /** RT-03: a screen opened from inside the question (Add a tool's "Which MCP server?"): Back runs this, even on the first screen. */
@@ -154,12 +158,16 @@ export interface ProgressionWindowProps<A, S> {
   scopeKey?: string | null;
   /** RT-03: the window's layer: a window opened from inside another (Another model) sits over any window (`LAYER.confirm`). */
   layer?: number;
+  /** AG-04: the review lists each question's `rows` under Setup, Work, Access and Output. */
+  grouped?: boolean;
+  /** AG-04: a muted line at the end of the review. */
+  note?: string | null;
 }
 
 /** A control that takes Enter itself, or a text box of several lines: Enter there is not Next. */
 const OWN_ENTER = 'textarea, button, a[href], select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="option"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [aria-expanded="true"]';
 
-export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe, scopeKey, layer = LAYER.window }: ProgressionWindowProps<A, S>) {
+export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, questions, answers, held, start, more, moreLabel, snapshot, restore, isDirty, onSave, onClose, testId, describe, scopeKey, layer = LAYER.window, grouped = false, note }: ProgressionWindowProps<A, S>) {
   const phone = useIsPhone();
   const keyboard = useKeyboardInset();
   /** SW-09: Describe it is offered once, on a step being added, with the flag on. */
@@ -396,6 +404,31 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   /** AG-02: what the path did not ask, under More detail: each with its answer and Edit, on a screen of its own. */
   const asides = questions.filter((candidate) => candidate.aside && (!candidate.shownWhen || candidate.shownWhen(answers)));
   const reviewHeld: Record<string, boolean> = Object.fromEntries(rows.map((row) => [row.id, row.answer !== null]));
+  /** AG-04: every line of these questions, with the question it opens; a source the description gave is said as that. */
+  const linesOf = (from: readonly ProgressionScreen<A>[]): ReviewRowOf[] =>
+    from.flatMap((candidate) =>
+      (candidate.rows ?? []).map((row, at) => ({ ...row, first: at === 0, question: candidate.title, source: row.answer !== null && filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : row.source, open: () => go(candidate.id, true) })),
+    );
+  const askedScreens = questions.filter((candidate) => !candidate.lead && (candidate.grouped || !candidate.aside) && (!candidate.shownWhen || candidate.shownWhen(answers)));
+  const askedLines = linesOf([...askedScreens.filter((candidate) => candidate.aside), ...askedScreens.filter((candidate) => !candidate.aside)]);
+  const groupedReview = (
+    <HideScope sections={[]} values={{}} scopeKey={scopeKey}>
+      <div data-testid="progression-review" style={{ display: "flex", flexDirection: "column" }}>
+        {REVIEW_GROUPS.map((group) => (
+          <ReviewRows key={group} label={REVIEW_GROUP_LABEL[group]} rows={askedLines.filter((row) => row.group === group)} testId="review-row" phone={phone} />
+        ))}
+        <ReviewRows label={moreLabel ?? PROGRESSION_COPY.review} rows={linesOf(asides.filter((aside) => !aside.grouped))} testId="aside-row" phone={phone} />
+        {note ? (
+          <Block noRule>
+            <Hint testId="review-note">{note}</Hint>
+          </Block>
+        ) : null}
+        {more ? <OptionalSection heading={moreLabel}>{more}</OptionalSection> : null}
+        <HideButton />
+        <HiddenRow />
+      </div>
+    </HideScope>
+  );
   const review = (
     <HideScope sections={reviewSections} values={reviewHeld} scopeKey={scopeKey} onHidden={setHiddenQs}>
       <div data-testid="progression-review" style={{ display: "flex", flexDirection: "column" }}>
@@ -584,7 +617,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
       {bar}
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <div ref={body} data-testid="modal-body" data-screen={screen} style={keptHeight(phone, tallest)}>
-          {question ? <div key={question.id}>{question.render()}</div> : screen === DESCRIBE ? describeScreen : screen === FOUND ? foundScreen : review}
+          {question ? <div key={question.id}>{question.render()}</div> : screen === DESCRIBE ? describeScreen : screen === FOUND ? foundScreen : grouped ? groupedReview : review}
         </div>
       </ModalInset.Provider>
       {screen === DESCRIBE && !phone ? privacy : null}
