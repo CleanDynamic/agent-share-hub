@@ -52,11 +52,36 @@ export const NOT_ANSWERED_KEY = "not-answered";
 
 /** CM-04: the filter chips, in order. All posts clears the other two. */
 export const SHOW_COPY = { all: "All posts", requests: "Requests for help", notAnswered: "Not answered" } as const;
+/** CN-06 H7: what Not answered means, as the chip's title and so its accessible description. Never on the page. */
+export const NOT_ANSWERED_MEANS = "Not marked answered";
 export const mySpacesKey = (viewerId: string | null) => postKey("listMySpaces", viewerId);
 export const recentTimesKey = (ids: readonly string[]) => postKey("listRecentPostTimes", ...ids);
 /** CM-09: the reader's threads, and the requests in their spaces waiting for a first reply. */
 export const yourThreadsKey = (viewerId: string | null) => postKey("listYourThreads", viewerId);
 export const waitingKey = (ids: readonly string[]) => postKey("listWaitingForFirstReply", ...ids);
+
+/* ── CN-06 H5: Spaces ── */
+
+export const openSpacesKey = postKey("listOpenSpaces");
+export const SPACES_PANEL = "Spaces";
+/** Rows in the panel: Find spaces holds the rest. */
+export const SPACES_SHOWN = 5;
+
+export interface OpenSpaceRow {
+  id: string;
+  slug: string;
+  name: string;
+  purpose: string;
+  /** "12 posts"; null at zero. */
+  posts: string | null;
+}
+
+/** The spaces the reader is not in, as they were read (newest first). */
+export const openSpaceRows = (spaces: readonly { id: string; slug: string; name: string; description: string; posts: number }[], mine: readonly string[]): OpenSpaceRow[] =>
+  spaces
+    .filter((space) => !mine.includes(space.id))
+    .slice(0, SPACES_SHOWN)
+    .map((space) => ({ id: space.id, slug: space.slug, name: space.name, purpose: space.description.trim(), posts: space.posts > 0 ? `${space.posts} ${space.posts === 1 ? "post" : "posts"}` : null }));
 
 /** Posts a page. */
 export const FEED_PAGE = 20;

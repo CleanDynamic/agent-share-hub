@@ -45,7 +45,7 @@ for (const size of SIZES) {
       await expect(page.getByRole("heading", { level: 1, name: "Apps and coding" })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText("Run by @kit").first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Start a post" }).first()).toBeVisible();
-      for (const tab of ["Posts", "Shared work", "About"]) await expect(page.getByRole("tab", { name: tab })).toBeVisible();
+      for (const tab of ["Posts", "Work", "About"]) await expect(page.getByRole("tab", { name: tab })).toBeVisible();
       const info = page.getByRole("region", { name: "Space information" });
       if (size.width >= 1024) {
         await expect(info.getByText("Remove keys before you attach a step.")).toBeVisible();

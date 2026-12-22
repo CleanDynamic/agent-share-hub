@@ -5,6 +5,7 @@
 
 import { readOf } from "@/components/pagestate/pageStateModel";
 import type { PostCardData } from "@/components/post/postCardModel";
+import type { OpenSpaceRow } from "@/pages/site/openbuilds/openBuildsFeedModel";
 import type { FeedItem, OpenBuildsFeedViewProps } from "@/pages/site/openbuilds/OpenBuildsFeedView";
 import type { SpaceViewProps } from "@/pages/site/openbuilds/SpaceView";
 import type { ThreadRow, WaitingRow } from "@/pages/site/openbuilds/yourThreads";
@@ -48,14 +49,14 @@ export const OPENBUILDS_THREADS: readonly ThreadRow[] = [
 
 export const OPENBUILDS_WAITING: readonly WaitingRow[] = [{ id: "t4", title: "Why does my agent stop after one tool call?", line: "Ask for help · Claude Code · 8h", to: "/openbuilds/topics/t4" }];
 
-export function visionOpenBuildsProps(): Omit<OpenBuildsFeedViewProps, "right"> {
+export function visionOpenBuildsProps(show: "mine" | "everyone" | "unanswered" = "mine"): Omit<OpenBuildsFeedViewProps, "right"> {
   return {
     signedIn: true,
-    scope: "mine",
+    scope: show === "mine" ? "mine" : "everyone",
     onScope: noop,
     open: false,
     onOpen: noop,
-    notAnswered: false,
+    notAnswered: show === "unanswered",
     onNotAnswered: noop,
     onPost: noop,
     onFindSpaces: noop,
@@ -68,11 +69,11 @@ export function visionOpenBuildsProps(): Omit<OpenBuildsFeedViewProps, "right"> 
         { id: "3", slug: "prompt-evals", name: "Prompt evals", fresh: 1 },
       ],
     },
-    posts: { read: readOf("ready"), items: [...OPENBUILDS_POSTS] },
+    posts: { read: readOf("ready"), items: OPENBUILDS_POSTS.filter((item) => show !== "unanswered" || item.card.stillOpen) },
   };
 }
 
-export function visionSpaceProps(): SpaceViewProps {
+export function visionSpaceProps(tab: "posts" | "shared" = "posts", empty = false): SpaceViewProps {
   return {
     name: "Design systems",
     description: "Keeping generated pages consistent: tokens, type and spacing.",
@@ -80,10 +81,29 @@ export function visionSpaceProps(): SpaceViewProps {
     orderLine: "Newest first, by when posted",
     rules: "Show the build.\nSay what you tried.",
     role: "member",
-    tab: "posts",
+    tab,
+    work: { read: readOf("ready"), cards: empty ? [] : SPACE_WORK },
     onTab: noop,
     onJoin: noop,
     onPost: noop,
     posts: { status: "ready", onRetry: noop, read: readOf("ready"), items: OPENBUILDS_POSTS.filter((item) => item.card.spaces.some((space) => space.slug === "design-systems")).concat(OPENBUILDS_POSTS.slice(2)) },
   };
 }
+
+/* ── CN-06 ── */
+
+/** The spaces the reader is not in, newest first. */
+export const OPENBUILDS_SPACES: readonly OpenSpaceRow[] = [
+  { id: "s4", slug: "data-work", name: "Data work", purpose: "Cleaning, joining and checking tables with a model.", posts: "12 posts" },
+  { id: "s5", slug: "agents-in-ci", name: "Agents in CI", purpose: "Runs that open, review and fix pull requests.", posts: "1 post" },
+  { id: "s6", slug: "small-tools", name: "Small tools", purpose: "One page, one job.", posts: null },
+];
+
+const work = (id: string, name: string, handle: string, age: string, heading: string, text: string, replies: number): PostCardData => ({ ...card(id, name, handle, age, "Design systems", heading, text, false, replies).card, spaces: [] });
+
+/** The reference's three cards of Work. */
+export const SPACE_WORK: readonly PostCardData[] = [
+  work("w1", "Ana Reyes", "ana", "2h", "Consistent page layouts", "Answers ‘Keeping layouts consistent’", 8),
+  work("w2", "Sam Okafor", "sam", "5h", "Step 2 · Write the tokens", "Quoted in ‘Naming colour tokens’", 3),
+  work("w3", "Lee Park", "lee", "1d", "Bakery homepage", "Shared in ‘Show your homepage builds’", 14),
+];
