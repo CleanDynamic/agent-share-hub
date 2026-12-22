@@ -502,6 +502,26 @@ describe("agents and teams (UI-P69)", () => {
     expect(handed.compareDocumentPosition(inner[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("AG-08: marks a Lead on an old lead team only, never on another old pattern or a new team that names none", () => {
+    const { steps, ...rest } = shapeListProps("team");
+    const show = (teamWork: Record<string, unknown> | null) => {
+      cleanup();
+      list({ ...rest, steps: steps?.map((step) => (step.kind === "team" ? { ...step, teamWork } : step)) });
+      const card = screen.getByRole("group", { name: /^Step 1:/ });
+      const rows = within(card).getAllByTestId("team-agent").map((row) => row.textContent ?? "");
+      fireEvent.click(within(card).getByRole("button", { name: "Show agents" }));
+      return { rows: rows.map((row) => /Lead ·/.test(row)), heads: within(card).getAllByTestId("inner-card").map((entry) => entry.firstElementChild?.textContent === "Lead agent"), handed: within(card).queryByTestId("handed-work-to") !== null };
+    };
+    const none = { rows: [false, false, false, false], heads: [false, false, false, false], handed: false };
+    expect(show({ pattern: "lead" })).toEqual({ rows: [true, false, false, false], heads: [true, false, false, false], handed: true });
+    for (const pattern of ["sequential", "parallel", "delegate", "review", "handoff", "group"]) expect(show({ pattern, on_finish: { how: "lead_merges" } }), pattern).toEqual(none);
+    expect(show({ pattern: "lead", links: [] })).toEqual(none);
+    expect(show(null)).toEqual(none);
+    // A lead that is not first is marked where it stands.
+    const second = steps?.find((step) => step.kind === "team")?.children[1].id;
+    expect(show({ links: [], lead: second })).toEqual({ rows: [false, true, false, false], heads: [false, true, false, false], handed: false });
+  });
+
   it("reads Multi-agent team alone when the team has no orchestration pattern, and says its lead without a tool plainly (CA-03 P4, CA-15 P10)", () => {
     const { list: props } = sandboxTeamFixture();
     list({ ...props });

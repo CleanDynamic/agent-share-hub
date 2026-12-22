@@ -81,7 +81,8 @@ describe("a team saved before", () => {
   });
   it("keeps the words of what happened when it finished until that is answered again", () => {
     expect(outputLine({ on_finish: { how: "lead_merges" } }, nameOf)).toBe("The lead merges the work");
-    expect(teamOutputOf({ on_finish: { how: "lead_merges" } }, ["a", "b"])).toEqual({ how: "agent", agent: "a" });
+    expect(teamOutputOf({ on_finish: { how: "lead_merges" } }, ["a", "b"])).toEqual({ how: "agent" });
+    expect(teamOutputOf({ pattern: "lead", on_finish: { how: "lead_merges" } }, ["a", "b"])).toEqual({ how: "agent", agent: "a" });
     expect(teamOutputOf({ on_finish: { how: "kept" } }, ["a"])).toEqual({ how: "separate" });
     expect(teamOutputOf({ on_finish: { how: "builder", detail: "On Fridays" } }, ["a"])).toEqual({ how: "person", detail: "On Fridays" });
     expect(outputLine({ output: { how: "agent", agent: "b" }, on_finish: { how: "kept" } }, nameOf)).toBe("Compliance reviewer's output");
@@ -97,7 +98,8 @@ describe("a lead is optional", () => {
   });
   it("is an earlier team's first agent only where that was saved", () => {
     expect(leadOf({ pattern: "lead" }, ["a", "b"])).toBe("a");
-    expect(leadOf({ on_finish: { how: "lead_merges" } }, ["a", "b"])).toBe("a");
+    for (const pattern of ["sequential", "parallel", "delegate", "review", "handoff", "group"]) expect(leadOf({ pattern, on_finish: { how: "lead_merges" } }, ["a", "b"])).toBeNull();
+    expect(leadOf({ on_finish: { how: "lead_merges" } }, ["a", "b"])).toBeNull();
     expect(leadOf({ pattern: "lead", links: [] }, ["a", "b"])).toBeNull();
   });
 });

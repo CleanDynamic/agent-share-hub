@@ -9,6 +9,7 @@ import { selfHostedTree } from "@/dev/fixtures/deployment/self-hosted";
 import { TOOLS } from "@/lib/tools/registry";
 
 import { setupPromptOf, setupPromptRefusal, SETUP_PROMPT_COPY } from "./setupPrompt";
+import { layoutLinks } from "./teamLinks";
 import { trustBoundaryOf } from "./trustBoundary";
 import type { NodeTree } from "./types";
 
@@ -113,5 +114,69 @@ describe("SV-30: plugins and prompt origin in the setup prompt", () => {
     const tree = [node("a", 0, "agent_config", { model: "m", system_prompt: "Help." }, null, [job])];
     const text = setupPromptOf("a", { tree }).text;
     expect(text).toContain("(sent daily at 09:00)");
+  });
+});
+
+describe("setupPromptOf: who leads a team (AG-08)", () => {
+  const drafter = node("a", 1, "agent_config", { system_prompt: "Draft each letter.", harness: "claude-code", model: "Haiku 5.5", approval_mode: "risky", limits: ["Never send a letter"] }, "Letter drafter");
+  const reviewer = node("b", 2, "agent_config", { system_prompt: "Check each letter.", harness: "codex", model: "Opus 5.5", approval_mode: "every", limits: ["Never rewrite a letter"] }, "Compliance reviewer");
+  const team = (payload: Record<string, unknown>) => [node("t", 1, "team", payload, "Client letters", [drafter, reviewer])];
+  const said = (payload: Record<string, unknown>, harness?: string) => setupPromptOf("t", { tree: team(payload) }, harness).text;
+  const lineOf = (text: string, name: string) => text.split("\n").find((line) => line.startsWith(`${name}:`)) ?? "";
+
+  /** Each agent's own setup on its own line, and nothing at the top taken from the first. */
+  const eachItsOwn = (text: string) => {
+    const [first, second] = [lineOf(text, "Letter drafter"), lineOf(text, "Compliance reviewer")];
+    for (const words of ["Use Claude Code.", "Model: Haiku 5.5.", "Ask before risky actions", "Never send a letter."]) {
+      expect(first).toContain(words);
+      expect(text.split(words)).toHaveLength(2);
+    }
+    for (const words of ["Use Codex.", "Model: Opus 5.5.", "Ask before every action", "Never rewrite a letter."]) expect(second).toContain(words);
+    expect(text).not.toMatch(/\bled by\b|\bleads?\b/i);
+  };
+
+  it("an old team saved as \"The lead hands work to the others\": its first agent leads, by name", () => {
+    const text = said({ pattern: "lead" });
+    expect(text).toMatch(/^Use Claude Code\./);
+    expect(text).toContain("Create two agents led by Letter drafter, who hands work to the others.");
+    expect(text).not.toContain("led by the first");
+  });
+
+  it("an old team with another pattern: no lead, each agent its own harness, approvals and limits", () => {
+    for (const pattern of ["sequential", "parallel", "delegate", "review", "handoff", "group"]) eachItsOwn(said({ pattern }));
+    // Its old answer about the output says a lead merged the work, never which agent that was.
+    expect(said({ pattern: "parallel", on_finish: { how: "lead_merges" } })).not.toContain("led by");
+  });
+
+  it("a new team with no lead: the same, though a coordinator assigns the work", () => {
+    eachItsOwn(said({ links: [] }));
+    const text = said({ pattern: "lead", links: layoutLinks("lead", ["a", "b"]) });
+    eachItsOwn(text);
+    expect(text).toContain("- Letter drafter sends a task to Compliance reviewer.");
+  });
+
+  it("a new team whose lead is its second agent opens with that agent's setup", () => {
+    const text = said({ links: [], lead: "b" });
+    expect(text).toMatch(/^Use Codex\./);
+    expect(text).toContain("- Compliance reviewer leads the team.");
+  });
+
+  it("in another harness, names it once at the top", () => {
+    const text = said({ pattern: "group" }, "openclaw");
+    expect(text).toMatch(/^Use OpenClaw\./);
+    expect(text).not.toContain("Use Claude Code");
+  });
+
+  it("a team with no lead is vendor-hosted only when every agent is", () => {
+    const bare = (first: string, second: string) => [node("t", 1, "team", {}, null, [node("a", 1, "agent_config", { harness: first }), node("b", 2, "agent_config", { harness: second })])];
+    const tool = TOOLS.find((entry) => entry.id === "manus") as { facts?: unknown };
+    const before = tool.facts;
+    tool.facts = { hosting: "vendor", checked: "2026-11", source: "https://example.com" };
+    try {
+      expect(setupPromptRefusal("t", { tree: bare("manus", "manus") })).toBeNull();
+      expect(setupPromptRefusal("t", { tree: bare("manus", "claude-code") })).toBe(SETUP_PROMPT_COPY.needsInstructions);
+    } finally {
+      tool.facts = before;
+    }
   });
 });

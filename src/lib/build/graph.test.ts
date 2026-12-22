@@ -572,19 +572,20 @@ describe("adding", () => {
     const made = await addTeam(BUILD, [], { name: "Crew", model: "claude-sonnet-5-5" });
     expect(made.team.id).toBe("tm");
     expect(upsertNode.mock.calls[1][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 1, payload: { system_prompt: "", model: "claude-sonnet-5-5" } });
-    await expect(addTeam(BUILD, [], { name: "Crew", model: " " })).rejects.toThrow(/needs a model/);
 
     const team = node({ id: "tm", type: "team", children: [node({ parent_id: "tm", position: 2 })] });
     await addAgent(BUILD, [team], { model: "claude-sonnet-5-5", parentId: "tm" });
     expect(upsertNode.mock.calls[2][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 3 });
   });
 
-  it("AG-02: keeps an agent without a model when none was asked, and takes one off again, never a team's", async () => {
+  it("AG-02: keeps an agent without a model when none was asked, and takes one off again", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: "new" }));
     const made = await addAgent(BUILD, [], { name: "Night watch", model: "" });
     expect(made.payload).toEqual({ system_prompt: "" });
     expect((await setAgentSetup(made, { model: "Haiku 5.5" })).payload).toEqual({ system_prompt: "", model: "Haiku 5.5" });
     expect((await setAgentSetup(made, { model: " " })).payload).toEqual({ system_prompt: "" });
+    // AG-08: a team's first agent is an agent like any other.
+    expect((await addTeam(BUILD, [], { name: "Crew", model: "" })).agent.payload).toEqual({ system_prompt: "" });
   });
 
   it("writes an agent's instructions as its system prompt, and only for an agent", async () => {
@@ -815,7 +816,7 @@ describe("what an agent ran in, its models and its tools (CA-02 P5)", () => {
     expect(upsertNode).not.toHaveBeenCalled();
   });
 
-  it("gives a team's leading agent the setup", async () => {
+  it("gives a team's first agent the setup", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: row.type === "team" ? "tm" : "new" }));
     await addTeam(BUILD, [], {
       model: "Fable 5.1",

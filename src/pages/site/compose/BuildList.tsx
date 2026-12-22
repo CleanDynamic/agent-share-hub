@@ -17,8 +17,8 @@
    CA-03 P3: how a step ran is one quiet line under it, led by a 7px `--label` dot ("On a schedule · Weekdays 07:30");
    "When I asked" is the normal case and shows nothing.
 
-   CA-03 P4: a team's first agent is its lead. The team's eyebrow says what the lead ran in ("Team · led by an agent
-   in Claude Code"); the lead's row is "Lead agent"; the others sit under "Handed work to", each "Agent · {name}".
+   CA-03 P4, AG-08: where a team says who led, that agent's row is "Lead agent", and under a lead that comes first the
+   others sit under "Handed work to", each "Agent · {name}". With no lead said, every row is "Agent · {name}".
 
    CA-03 P6: what an agent remembers is one quiet line under it, led by a 7px `--label` dot: "Remembers {memory}".
 
@@ -131,7 +131,7 @@ import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
 import { DotLine, Quiet, ToolMark } from "./refinedPieces";
-import { leadOf } from "@/lib/build/teamLinks";
+import { leadOf, teamHarnessOf } from "@/lib/build/teamLinks";
 import { TeamSentences, sentencesOfStep } from "@/components/build/TeamSentences";
 import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext, WaitsLine, mentionTeam } from "@/components/build/teamLines";
 import { MobileIcon } from "@/components/brand/MobileIcon";
@@ -894,7 +894,7 @@ function SubagentRow({ step, props }: { step: Step; props: BuildListProps }) {
 
 /** SV-28 P7: Copy setup prompt, off with its reason while the agent (or every agent of the team) has no instructions. */
 function SetupPromptRows({ step, phone, on }: { step: Step; phone: boolean; on: (id: string, how: "copy" | "show") => void }) {
-  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.harness ?? step.children[0]?.harness)?.facts?.hosting === "vendor";
+  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.kind === "team" ? teamHarnessOf(step.teamWork, step.children) : step.harness)?.facts?.hosting === "vendor";
   return (
     <>
       <MenuRow phone={phone} disabled={!said} reason={said ? undefined : "Add instructions first"} onSelect={() => on(step.id, "copy")}>
@@ -2172,8 +2172,9 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const focus = useItemRing(step.id);
   const isTeam = step.kind === "team";
   const noun = isTeam ? "Team" : "Agent";
-  /** AG-08: its first agent is said to lead only where the team says so. */
-  const leads = isTeam && step.children.length > 0 && leadOf(step.teamWork, step.children.map((agent) => agent.id)) === step.children[0].id;
+  /** AG-08: an agent is said to lead only where the team says so; "Handed work to" stands under a lead that comes first. */
+  const leadId = isTeam ? leadOf(step.teamWork, step.children.map((agent) => agent.id)) : null;
+  const leads = leadId !== null && leadId === step.children[0]?.id;
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
@@ -2282,7 +2283,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
               ) : null}
               <InnerCard
                 step={child}
-                eyebrow={isTeam ? (index === 0 && leads ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
+                eyebrow={isTeam ? (child.id === leadId ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
                 runs={isTeam ? stepRunsLabel(child) : undefined}
                 outside={isTeam ? outsideOf(child, props) : []}
                 made={props.madeNames?.[child.id]}

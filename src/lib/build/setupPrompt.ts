@@ -12,7 +12,7 @@
 // servers do not carry over and are listed in `notCarried`. A target harness (Part 8) renames the files after its entry and lists
 // each field it has no documented equivalent for.
 
-import { teamSentences } from "./teamLinks";
+import { leadOf, teamHarnessOf, teamSentences } from "./teamLinks";
 import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolFor, toolName } from "@/lib/tools/registry";
@@ -93,7 +93,6 @@ const APPROVAL_WORDS: Record<ApprovalMode, string> = { full: "Let it act without
 const SANDBOX_WORDS: Record<Sandbox, string> = { none: "Work directly on the host, with no sandbox", container: "Work in a container", vm: "Work in a virtual machine", vendor: "Work in the vendor's cloud" };
 const PATTERN_WORDS: Record<string, string> = {
   sequential: "that work one after another",
-  lead: "led by the first, who hands work to the others",
   parallel: "that work at the same time, then merge their work",
   review: "where one writes and another reviews",
   delegate: "where the first gives a task to another and gets the result back",
@@ -389,8 +388,11 @@ function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, 
   return out;
 }
 
+const limitLines = (payload: Raw): string[] => (Array.isArray(payload.limits) ? (payload.limits as unknown[]).map(str).filter(Boolean).map(sentence) : []);
+const harnessOfMember = (member: NodeTree) => ({ id: member.id, harness: str(payloadOf(member).harness) });
+
 /** The lines an agent takes in a team's block. */
-function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly NodeTree[], into: Collect): string {
+function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly NodeTree[], into: Collect, own: readonly (string | null)[] | null): string {
   const p = payloadOf(node);
   const name = agentLabel(node);
   const instructions = str(p.system_prompt);
@@ -399,7 +401,8 @@ function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly 
   const handoffs = handoffsOf(p).map((rule) => `Hands off to ${agentLabel(members.find((member) => member.id === rule.to))} when ${rule.when.replace(/[.]$/, "")}${rule.needs_approval ? ", after a person approves" : ""}.`);
   const model = modelLabel(str(p.model));
   const tools = toolsLine(p, all);
-  return [head, ...handoffs, model ? `Model: ${model}.` : null, tools].filter(Boolean).join(" ");
+  // AG-08: with no lead recorded, each agent says its own setup (`own`); nothing at the top stands for it.
+  return [head, ...handoffs, ...(own ?? [model ? `Model: ${model}.` : null]), tools].filter(Boolean).join(" ");
 }
 
 /** The whole setup prompt for an agent or a team. */
@@ -421,8 +424,10 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const members = team ? all.filter((entry) => entry.parent_id === node.id && entry.type === "agent_config").sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) : [];
   const ids = [node.id, ...members.map((member) => member.id)];
   const p = payloadOf(node);
-  const lead = team ? (members[0] ?? node) : node;
-  const ownHarness = str(payloadOf(lead).harness) || str(p.harness);
+  const leadId = team ? leadOf(p, members.map((member) => member.id)) : null;
+  /** Whose setup the prompt opens with: the agent, or the team's lead where one is said. */
+  const lead = team ? (members.find((member) => member.id === leadId) ?? null) : node;
+  const ownHarness = (team ? teamHarnessOf(p, members.map(harnessOfMember)) : str(p.harness)) || str(p.harness);
   // Part 8: the files follow a target harness's entry only when one is asked for; the maker's own setup keeps its own names.
   const entry = harness ? harnessEntry(harness) : null;
   const tiles = tilesFor(deploymentTilesOf(tree), ids);
@@ -439,16 +444,17 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
     const product = toolName(ownHarness) ?? ownHarness;
     const runs = runsOfPayload(p) ?? {};
     add(`In ${product}, set this goal: ${sentence(str(runs.detail) || str(p.system_prompt).split("\n")[0] || "the goal the maker set")}`);
-    add(toolsLine(payloadOf(lead), all));
+    if (lead) add(toolsLine(payloadOf(lead), all));
+    else add(...members.map((member) => (toolsLine(payloadOf(member), all) ? `${agentLabel(member)}: ${toolsLine(payloadOf(member), all)}` : null)));
     add(...approvalLines(p, null, into, approvals));
     const items = setupItemsOf(tree as NodeTree[]).filter((item) => item.agent && ids.includes(item.agent));
     for (const kind of ["instructions", "skill", "server"] as const) if (items.some((item) => item.kind === kind)) into.notCarried.push(`${kind === "instructions" ? FIELD_WORDS.contextFile : kind === "skill" ? FIELD_WORDS.skillsDir : FIELD_WORDS.mcpConfig}: ${product} is hosted by its vendor, so files are not set up by hand`);
     return finish(sections, into);
   }
 
-  // A team's harness is its lead agent's; a framework may sit on the team itself.
-  add(harnessLine(team ? ({ ...node, payload: { ...p, ...payloadOf(lead), framework: str(payloadOf(lead).framework) || str(p.framework) } } as NodeTree) : node, tiles, entry));
-  add(...modelLines(lead === node ? node : lead, all, tiles));
+  // A team's harness is its lead's where one is said; a framework may sit on the team itself.
+  add(harnessLine(team && lead ? ({ ...node, payload: { ...p, ...payloadOf(lead), framework: str(payloadOf(lead).framework) || str(p.framework) } } as NodeTree) : node, tiles, entry));
+  if (lead) add(...modelLines(lead, all, tiles));
   if (!team && str(p.system_prompt)) {
     sections.push(`Give it these instructions:\n\n${fence(str(p.system_prompt))}`);
     noteVariables(into, str(p.system_prompt));
@@ -463,14 +469,23 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const memberName = (agentId: string) => (team && members.some((member) => member.id === agentId) ? agentLabel(members.find((member) => member.id === agentId)) : null);
   add(...deploymentLines(tiles.filter((tile) => tile.kind !== "knowledge_base" && tile.kind !== "host" && tile.kind !== "inference_server"), into, memberName));
   add(runsLine(p, tiles));
-  add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into, approvals));
-  const limits = Array.isArray(payloadOf(lead).limits) ? (payloadOf(lead).limits as unknown[]).map(str).filter(Boolean) : [];
-  add(...limits.map(sentence));
+  if (lead) {
+    add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into, approvals));
+    add(...limitLines(payloadOf(lead)));
+  }
+  /** One agent's own harness, model, approvals and limits, where no lead's stand for the team. */
+  const setupOf = (member: NodeTree) => [
+    entry ? null : harnessLine(member, [], null),
+    ...modelLines(member, all, tiles),
+    ...approvalLines({ ...payloadOf(member), ...p }, entry, into, sessionApprovals(tree as NodeTree[], sessions, member.id)?.mode),
+    ...limitLines(payloadOf(member)),
+  ];
 
   /* Team: the pattern, the team's instructions, each agent's block, the workspace. */
   if (team) {
     const pattern = str(p.pattern);
-    add(`Create ${count(members.length)} ${members.length === 1 ? "agent" : "agents"}${PATTERN_WORDS[pattern] ? ` ${PATTERN_WORDS[pattern]}` : ""}.`);
+    const how = pattern === "lead" && lead ? `led by ${agentLabel(lead)}, who hands work to the others` : PATTERN_WORDS[pattern];
+    add(`Create ${count(members.length)} ${members.length === 1 ? "agent" : "agents"}${how ? ` ${how}` : ""}.`);
     // AG-08: how they work together, a sentence each. An earlier team's pattern is already in the line above.
     const happens = Array.isArray(p.links) || p.decides || p.lead || p.output ? teamSentences(p, members.map((member) => member.id), (id) => agentLabel(members.find((member) => member.id === id))) : [];
     if (happens.length > 0) sections.push(`Have them work together like this:\n\n${happens.map((line) => `- ${line}`).join("\n")}`);
@@ -478,7 +493,7 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
       sections.push(`Give every agent these team instructions:\n\n${fence(str(p.system_prompt))}`);
       noteVariables(into, str(p.system_prompt));
     }
-    sections.push(members.map((member) => agentBlock(member, members, all, into)).join("\n"));
+    sections.push(members.map((member) => agentBlock(member, members, all, into, lead ? null : setupOf(member))).join("\n"));
     for (const member of members) {
       for (const section of rulesSections(payloadOf(member))) sections.push(`${agentLabel(member)}: ${section}`);
       for (const section of jobSections(flatSteps.find((step) => step.id === member.id), all, into)) sections.push(`${agentLabel(member)}, ${lowerFirst(section)}`);
@@ -558,8 +573,7 @@ export function setupPromptRefusal(target: AgentOrTeam, build: Pick<BuildRecord,
   // SV-29 P8: a pipeline tile copies when the build has something of a pipeline to say.
   if (PIPELINE_TYPES.has(node.type)) return hasPipelineSetup(buildSteps(build.tree as NodeTree[])) ? null : SETUP_PROMPT_COPY.needsInstructions;
   const members = node.type === "team" ? all.filter((entry) => entry.parent_id === id && entry.type === "agent_config") : [];
-  const lead = members[0] ?? node;
-  if (isVendorHosted(str(payloadOf(lead).harness))) return null;
+  if (isVendorHosted(node.type === "team" ? teamHarnessOf(node.payload, members.map(harnessOfMember)) : str(payloadOf(node).harness))) return null;
   const said = [node, ...members].some((entry) => str(payloadOf(entry).system_prompt));
   return said ? null : SETUP_PROMPT_COPY.needsInstructions;
 }

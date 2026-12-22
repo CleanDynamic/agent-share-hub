@@ -298,13 +298,22 @@ export function teamLinksOf(payload: unknown, agents: readonly string[]): TeamLi
   return pattern ? layoutLinks(pattern, agents) : [];
 }
 
-/** The team's lead when it is said: its own answer, or an earlier team's first agent where it was saved as the lead. */
+/** The team's lead when it is said: its own answer, or the first agent of an earlier team saved as "The lead hands work to the
+    others", whose window said the first was the lead. No other pattern, and no place in the list, says who led. */
 export function leadOf(payload: unknown, agents: readonly string[]): string | null {
   const raw = isRecord(payload) ? payload : {};
   const own = words(raw.lead, 80);
   if (own) return agents.includes(own) ? own : null;
   if (Array.isArray(raw.links) || isRecord(raw.output)) return null;
-  return patternOf(raw.pattern) === "lead" || onFinishOf(raw)?.how === "lead_merges" ? (agents[0] ?? null) : null;
+  return patternOf(raw.pattern) === "lead" ? (agents[0] ?? null) : null;
+}
+
+/** What the team ran in when one answer stands for it: its lead's harness, or with no lead the one every agent shares. */
+export function teamHarnessOf(payload: unknown, agents: readonly { id: string; harness?: string | null }[]): string | null {
+  const lead = leadOf(payload, agents.map((agent) => agent.id));
+  if (lead) return agents.find((agent) => agent.id === lead)?.harness || null;
+  const [shared, ...others] = [...new Set(agents.map((agent) => agent.harness || null))];
+  return others.length === 0 ? (shared ?? null) : null;
 }
 
 /** How the output is put together: its own answer, or an earlier `on_finish` as the nearest one. */
@@ -317,7 +326,9 @@ export function teamOutputOf(payload: unknown, agents: readonly string[]): TeamO
   const detail = was.detail ? { detail: was.detail } : null;
   if (was.how === "kept") return { how: "separate", ...detail };
   if (was.how === "builder") return { how: "person", ...detail };
-  return { how: "agent", ...(agents[0] ? { agent: agents[0] } : null), ...detail };
+  // "The lead merges the work": the lead's where one is said, else an agent nobody named.
+  const lead = leadOf(payload, agents);
+  return { how: "agent", ...(lead ? { agent: lead } : null), ...detail };
 }
 
 export const teamWorkOf = (payload: unknown, agents: readonly string[]): TeamWork => ({

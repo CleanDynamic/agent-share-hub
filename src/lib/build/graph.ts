@@ -2238,8 +2238,8 @@ export interface AgentSetup {
  */
 function setupPayload(operation: string, model: string, { harness, builtInCode, models, toolRefs, memory, memoryTidy, changesEachRound }: AgentSetup): Payload {
   const main = model.trim();
-  // AG-02: an agent whose model nobody was asked for is kept without one; a team is still made on its lead's model.
-  if (!main && (operation === "addTeam" || (models && models.length > 0))) throw refuse(operation, "An agent needs a model.");
+  // AG-02: an agent whose model nobody was asked for is kept without one, a team's first agent too (AG-08).
+  if (!main && models && models.length > 0) throw refuse(operation, "An agent needs a model.");
   const out: Payload = main ? { model: main } : {};
   const named = harness?.trim();
   if (named) {
@@ -2325,11 +2325,11 @@ export async function addSubagent(buildId: string, tree: readonly NodeTree[], pa
   });
 }
 
-/** A team is never empty: it is made holding one agent, which `model` and the setup describe: the agent that leads it. */
+/** A team is never empty: it is made holding one agent, which `model` and the setup describe. Being first does not make it the lead (AG-08). */
 export async function addTeam(
   buildId: string,
   tree: readonly NodeTree[],
-  { name, model, instructions, session, runs, leadName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; leadName?: string | null } & AgentSetup,
+  { name, model, instructions, session, runs, agentName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; agentName?: string | null } & AgentSetup,
 ): Promise<{ team: BuildNode; agent: BuildNode }> {
   await requireLiveType("addTeam", TEAM_TYPE);
   const title = titleOrNull(name);
@@ -2337,10 +2337,10 @@ export async function addTeam(
   const keys = setupPayload("addTeam", model, setup);
   const start = runsPayload("addTeam", runs);
   const team = await placeTopNode(buildId, tree, { type: TEAM_TYPE, title, payload: { ...(session ? { session } : null), ...(start ? { runs: start } : null) } as Json });
-  // SW-08 P1: the lead keeps the name it was given in the Team progression; null shows its default title, as before.
-  const lead = titleOrNull(leadName);
-  if (lead && lead.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
-  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: lead, payload: { system_prompt: instructions ?? "", ...keys } as Json });
+  // SW-08 P1: its first agent keeps the name it was given in the Team progression; null shows its default title, as before.
+  const first = titleOrNull(agentName);
+  if (first && first.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
+  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: first, payload: { system_prompt: instructions ?? "", ...keys } as Json });
   return { team, agent };
 }
 

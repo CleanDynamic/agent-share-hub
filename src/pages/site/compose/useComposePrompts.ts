@@ -1034,8 +1034,8 @@ export function useComposePrompts({
       const [first, ...others] = agents;
       if (!first) return null;
       const build = await latest.current.ensureBuild();
-      const leadRefs = await toolRefsFor(build, first.tools ?? []);
-      const { team, agent } = await addTeam(build, nodes.current(), { name, model: first.model, leadName: first.name, ...agentSetupOf(first, leadRefs, session) });
+      const firstRefs = await toolRefsFor(build, first.tools ?? []);
+      const { team, agent } = await addTeam(build, nodes.current(), { name, model: first.model, agentName: first.name, ...agentSetupOf(first, firstRefs, session) });
       const teamExtras = {
         ...(pattern ? { pattern } : null),
         ...(instructions?.trim() ? { system_prompt: instructions.trim() } : null),
