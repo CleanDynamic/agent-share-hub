@@ -14,6 +14,7 @@ import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { AttachmentView, PicturesBlock } from "@/components/post/PostCard";
+import { ReferenceText } from "@/components/references/ReferenceText";
 import { PostControl } from "@/components/post/postControls";
 import type { CardAttachment } from "@/components/post/postCardModel";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -184,7 +185,7 @@ export function ReplyAnatomy({ reply, children, phone = false }: { reply: ReplyI
             ) : null}
           </div>
         </div>
-        {reply.body ? <p style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{reply.body}</p> : null}
+        {reply.body ? <p style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><ReferenceText text={reply.body} /></p> : null}
         <Attachments attachments={reply.attachments} />
         {reply.aiLabel ? (
           <p data-testid="reply-ai-label" style={{ ...plain, marginTop: 8, fontSize: 13, lineHeight: "20px", color: t.label }}>

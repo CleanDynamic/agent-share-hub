@@ -4,6 +4,7 @@
    NOTHING HERE FETCHES. `RebuildPage` and `LineagePage` load, these map, the
    views draw; the dev compare page builds the same shapes from the sample. */
 
+import { plainWords } from "@/lib/references/references";
 import type { CSSProperties } from "react";
 
 import {
@@ -50,7 +51,7 @@ export const NOTE_WORDS = 4;
 
 /** "Multi-currency", or "Adds a triage step for…": the first few words of a rebuild's note; null when it has none. */
 export function noteWords(note: string | null | undefined): string | null {
-  const words = (note ?? "").trim().split(/\s+/).filter(Boolean);
+  const words = plainWords(note ?? "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;
   const cut = words.slice(0, NOTE_WORDS).join(" ").replace(/[.,;:]+$/, "");
   return words.length > NOTE_WORDS ? `${cut}…` : cut;

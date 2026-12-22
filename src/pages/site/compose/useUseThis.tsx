@@ -5,6 +5,7 @@
    puts them back like any other edit. Only then is the comment marked used (`markSuggestionUsed`, the builder's own function, a no-op
    until the migration is applied; the credit on the step stands either way). Keep mine writes nothing and leaves the suggestion open. */
 
+import { plainWords } from "@/lib/references/references";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -128,7 +129,7 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
       badge={step ? String(step.number) : "·"}
       who={who}
       suggestedAt={row?.createdAt}
-      note={gone ?? (row?.body || null)}
+      note={gone ?? (row?.body ? plainWords(row.body) : null)}
       busy={busy}
       phone={phone}
       onChoose={(choice) => void choose(choice)}

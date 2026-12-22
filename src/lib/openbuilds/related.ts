@@ -4,6 +4,7 @@
 // one title word. Each says what it matched on, so a person can judge it. Nothing ranks: the order is how many things matched, then
 // newest. The matching is pure; `listRelatedCandidates` is the one read.
 
+import { plainWords } from "@/lib/references/references";
 import { db, postLayerError } from "./types";
 import { readTitleWith } from "./postColumns";
 import { isPostKind, type PostKind } from "./postKind";
@@ -55,7 +56,7 @@ export function relatedPosts(candidates: readonly RelatedCandidate[], query: { t
   const matches: RelatedMatch[] = [];
   for (const candidate of candidates) {
     const heading = headingOf(candidate);
-    const whole = `${heading}\n${candidate.body}`;
+    const whole = `${heading}\n${plainWords(candidate.body)}`;
     const candidateLines = new Set(lines(whole).map((line) => line.toLowerCase()));
     const matchedErrors = errors.filter((line) => candidateLines.has(line));
     const theirWords = new Set(titleWords(heading));

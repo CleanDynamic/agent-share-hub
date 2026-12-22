@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
+import { seedBakery } from "@/dev/fixtures/connectedRecord";
 import { Comments } from "@/components/social/Comments";
 import { WorkBox, emptyOutput, type WorkDraft } from "@/components/social/CommentWork";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
@@ -66,7 +67,7 @@ export function row(id: string, over: Partial<BuildComment>): BuildComment {
 
 export const person = (handle: string, name: string): Pick<BuildComment, "authorId" | "author"> => ({ authorId: handle, author: { id: handle, username: handle, displayName: name, avatarUrl: null } });
 
-export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsView; phone: boolean; box: string | null; builder: boolean }) {
+export function CommentsShot({ view, phone, box, builder, refs = false }: { view: BuildStepsView; phone: boolean; box: string | null; builder: boolean; refs?: boolean }) {
   const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? view.map.groups ?? [], making: view.making, build: { id: BUILD, title: "Bakery homepage", slug: SLUG } }), [view]);
   const step = (id: string): PieceView => directory.get({ kind: "step", id }) as PieceView;
   const homepage = step("b4");
@@ -79,6 +80,13 @@ export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsVi
     const worded = (text: string): PieceSnapshot => ({ ...live, payload: { ...live.payload, text } });
     const edited: PieceSnapshot = { ...live, payload: { ...live.payload, text: `${(live.payload.text ?? "").replace(/\.$/, "")}, and keep the hero image under 200 KB.`, model: live.payload.model }, was: { title: live.title, payload: live.payload } };
     return [
+      /* CN-04, `&refs=1`: a comment that names a step, and one that pastes a link to it. */
+      ...(refs
+        ? [
+            row("n1", { ...person("maya", "Maya"), body: "I kept the palette from [Step 4 · Build the homepage](/b2/bakery-homepage#node-b4) and it still builds.", createdAt: "2026-12-01T07:00:00Z" }),
+            row("n2", { ...person("kofi", "Kofi"), body: "Same here: https://openbuilds.ai/b2/bakery-homepage#node-b4", createdAt: "2026-12-01T08:00:00Z" }),
+          ]
+        : []),
       row("c1", { nodeId: homepage.key.kind === "step" ? homepage.key.id : null, body: "Does this work with Tailwind 4?", createdAt: "2026-12-01T09:00:00Z" }),
       row("c2", { ...person("maya", "Maya"), nodeId: "b4", workKind: "quote", snapshot: live as unknown as Record<string, unknown>, body: "This is the line that made the difference for me.", createdAt: "2026-12-01T10:00:00Z" }),
       row("c3", { ...person("lee", "Lee"), nodeId: "b4", workKind: "quote", snapshot: worded("Build the homepage for Crumb, a neighbourhood bakery.") as unknown as Record<string, unknown>, body: "I tried this version of the prompt first.", createdAt: "2026-12-01T11:00:00Z" }),
@@ -91,13 +99,14 @@ export function CommentsShot({ view, phone, box, builder }: { view: BuildStepsVi
       row("c10", { ...person("sam", "Sam"), deletedAt: "2026-12-02T08:00:00Z", createdAt: "2026-12-01T18:00:00Z" }),
       row("c11", { ...person("maya", "Maya"), parentId: "c10", body: "Replying here: it was the Tailwind question, and it is answered above.", createdAt: "2026-12-01T19:00:00Z" }),
     ];
-  }, [homepage, session, part]);
+  }, [homepage, session, part, refs]);
 
   const counts = useMemo<PieceCounts>(() => countsOf(rows), [rows]);
   const client = useMemo(() => {
     const made = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, staleTime: Infinity } } });
     made.setQueryData([COMMENTS_KEY, BUILD], { pages: [{ rows, comments: nestComments(rows), nextAfter: null, workAvailable: true }], pageParams: [undefined] });
     made.setQueryData([PART_COUNTS_KEY, BUILD], counts);
+    seedBakery(made);
     for (const entry of rows) if (entry.mediaPath) made.setQueryData(["comment-output", entry.mediaPath], entry.mediaKind === "image" ? picture() : null);
     return made;
   }, [rows, counts]);

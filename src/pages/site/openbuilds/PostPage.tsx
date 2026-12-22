@@ -337,6 +337,8 @@ export default function PostPage() {
   /* ── the view's props ── */
 
   const postBuild = shown ? postBuildOf(shown, data.work) : { buildId: null, steps: [] };
+  /* CN-04: the build whose steps a reply can name: the one the post is about, else the first its pieces come from. */
+  const replyBuildSlug = [postBuild.buildId, ...(shown?.attachments ?? []).map((attachment) => attachment.buildId)].flatMap((buildId) => (buildId ? [data.work.builds.get(buildId)?.slug ?? null] : [])).find(Boolean) ?? null;
   const buildNodes = postBuild.buildId ? (data.work.nodes.get(postBuild.buildId) ?? []) : [];
   /* SW-03a P5: a tile inside a step is labelled by its place in the group ("Step 2.4 · Dataset"). */
   const stepLabels = new Map([...postBuild.steps.map((step): [string, string] => [step.id, step.label]), ...tileLabelsOf(buildNodes)]);
@@ -533,6 +535,7 @@ export default function PostPage() {
             suggest={at === "foot" ? suggestTarget : null}
             buildReplyTo={buildReplyHref(shown.id)}
             attachOpen={at === "foot" && attachOpen}
+            buildSlug={replyBuildSlug}
             bar={phone}
             onSent={() => {
               setReplyAt("foot");

@@ -16,7 +16,7 @@ export interface BuildReading {
   state: "loading" | "found" | "missing" | "failed";
   view: ReaderBuildView | null;
   published: boolean;
-  build: { id: string; slug: string | null; title: string | null; builderId: string | null } | null;
+  build: { id: string; slug: string | null; title: string | null; builderId: string | null; /** The builder's handle. */ builder?: string | null } | null;
 }
 
 export function useBuildReader(slug: string | null | undefined, enabled = true): BuildReading {
@@ -36,7 +36,7 @@ export function useBuildReader(slug: string | null | undefined, enabled = true):
       state: "found",
       view: readerViewOf(data.build, data.tree, map),
       published: data.build.status !== "draft",
-      build: { id: data.build.id, slug: data.build.slug ?? null, title: data.build.title ?? null, builderId: data.build.creator_id ?? null },
+      build: { id: data.build.id, slug: data.build.slug ?? null, title: data.build.title ?? null, builderId: data.build.creator_id ?? null, builder: data.maker?.username ?? null },
     };
   }, [on, data, files, record.isPending, record.isError, media.isError, media.isPending]);
 }

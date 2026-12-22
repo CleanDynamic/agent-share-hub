@@ -738,6 +738,8 @@ export interface FieldAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextArea
   tapOpens?: boolean;
   /** WD-05: false draws no "Title · optional" row above the box (the prompt window's response); a title already kept is still carried. Default true. */
   titled?: boolean;
+  /** CN-04: drawn under the box, inside the element that holds it: the reference list. */
+  under?: ReactNode;
 }
 
 /** The text a native control now holds, written back so a controlled field's own `onChange` runs. */
@@ -787,7 +789,7 @@ export const PHONE_TITLE_FIELD = 36;
  * The title is shared with the notepad: editing one edits the other. An untitled box shows nowhere else.
  */
 /* `placeholder` is accepted so callers compile and is not drawn: a box in a modal is empty. */
-export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, ...rest }: FieldAreaProps) {
+export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
@@ -881,6 +883,7 @@ export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, o
         >
           <Glyph name="expand" size={size.icon} />
         </button>
+        {under}
       </div>
       <Notepad
         open={open}
