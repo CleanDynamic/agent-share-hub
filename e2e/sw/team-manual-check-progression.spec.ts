@@ -54,16 +54,14 @@ test("a team, added by keyboard only", async ({ page }) => {
   await expect(page.getByTestId("team-agents")).toContainText("3.2 · Writer");
   await next(page);
 
-  await expect(title(page)).toHaveText("How do they work together?");
-  await tabTo(page, page.getByRole("radio", { name: /Lead with delegates/ }));
+  await expect(title(page)).toHaveText("How did they work together?");
+  await tabTo(page, page.getByRole("button", { name: "A coordinator assigns the work" }));
   await page.keyboard.press("Space");
-  await expect(page.getByRole("radio", { name: /Lead with delegates/ })).toBeChecked();
+  await expect(page.getByTestId("sentence").first()).toContainText("Planner sends a task to Writer.");
   await next(page);
 
   await expect(title(page)).toHaveText("Where do they work?");
   await tabTo(page, page.getByRole("radio", { name: /Each agent in its own git worktree/ }));
-  await page.keyboard.press("Space");
-  await tabTo(page, page.getByRole("radio", { name: /One at a time/ }));
   await page.keyboard.press("Space");
   await next(page);
 
@@ -74,16 +72,18 @@ test("a team, added by keyboard only", async ({ page }) => {
   await page.keyboard.press("Space");
   await next(page);
 
-  await expect(title(page)).toHaveText("What happens when it finishes?");
-  await tabTo(page, page.getByRole("radio", { name: /The lead merges the work/ }));
+  await expect(title(page)).toHaveText("How is the output put together?");
+  await tabTo(page, page.getByRole("radio", { name: "Combined by code" }));
+  await page.keyboard.press("Space");
+  await tabTo(page, page.getByRole("radio", { name: /One at a time/ }));
   await page.keyboard.press("Space");
   await next(page);
 
   await expect(title(page)).toHaveText("Review");
   await expect(reviewRow(page, "Agents")).toContainText("3.1 · Planner, 3.2 · Writer");
-  await expect(reviewRow(page, "Pattern")).toContainText("Lead with delegates");
-  await expect(reviewRow(page, "Workspace")).toContainText("Git worktrees · One at a time");
-  await expect(reviewRow(page, "At the end")).toContainText("The lead merges the work");
+  await expect(reviewRow(page, "How they worked together")).toContainText("A coordinator assigns the work · 2 sentences");
+  await expect(reviewRow(page, "Workspace")).toContainText("Git worktrees");
+  await expect(reviewRow(page, "How it was put together")).toContainText("Combined by code · One at a time");
   await tabTo(page, page.getByRole("button", { name: "Save" }));
 });
 

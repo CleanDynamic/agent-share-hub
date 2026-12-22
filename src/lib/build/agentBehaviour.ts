@@ -13,7 +13,7 @@
    stored, else `behaviourFromRuns` maps the old one. `runsFromBehaviour` gives the nearest `Runs` of an answer, so the readers
    that still switch on `runs.how` agree with the new keys. */
 
-import { AT_MOST_MAX, AT_MOST_MIN, BACKGROUND_DETAIL_MAX, ONGOING_DETAIL_MAX, RUNS_COUNT_MAX, RUNS_COUNT_MIN, SCRIPT_DETAIL_MAX, UNTIL_DETAIL_MAX, WHEN_DETAIL_MAX, parseRuns, runsTakeChannels, untilClause, untilDetail, untilParts, type Runs } from "./graph";
+import { AT_MOST_MAX, AT_MOST_MIN, BACKGROUND_DETAIL_MAX, ONGOING_DETAIL_MAX, SCRIPT_DETAIL_MAX, UNTIL_DETAIL_MAX, WHEN_DETAIL_MAX, parseRuns, runsTakeChannels, untilClause, untilDetail, untilParts, type Runs } from "./graph";
 import { registerCleaners } from "./tileExtras";
 import type { Json } from "@/integrations/supabase/types";
 
@@ -124,7 +124,10 @@ export function finishesOf(value: unknown): AgentFinish | null {
   return { how, ...(detail ? { detail } : null), ...(atMost !== null ? { at_most: atMost } : null) };
 }
 
-export const atOnceOf = (value: unknown): number | null => whole(value, RUNS_COUNT_MIN, RUNS_COUNT_MAX);
+/** How many ran at once, when more than one: any whole number (AG-08 took the cap of 20 off). */
+export const atOnceOf = (value: unknown): number | null => whole(value, 2, Number.MAX_SAFE_INTEGER);
+/** AG-08: how many were allowed to run at once (`at_once_limit`), kept apart from how many did; "run" is "Chosen during the run". */
+export const atOnceLimitOf = (value: unknown): number | "run" | null => (value === "run" ? "run" : whole(value, 1, Number.MAX_SAFE_INTEGER));
 
 /** The one-line purpose: "Writes the weekly menu from stock"; null when there is none. */
 export const purposeOf = (payload: unknown): string | null => (isRecord(payload) ? (line(payload.purpose, PURPOSE_MAX) ?? null) : null);
@@ -252,6 +255,9 @@ export const BEHAVIOUR_COPY = {
   starts: "When it starts",
   finishes: "When it finishes",
   atOnce: "How many at once",
+  /** AG-08: the two counts it was split into. */
+  ranAtOnce: "How many ran at once",
+  atOnceLimit: "Limit at once",
   startedThisTime: (said: string) => `Started this time: ${said}`,
   finishedThisTime: (said: string) => `Finished this time: ${said}`,
 } as const;
@@ -354,6 +360,7 @@ const cleaners = {
   finishes: (value: unknown): Json | null => (finishesOf(value) as unknown as Json) ?? null,
   // SW-07a P1: 0 and 1 are kept, for an agent inside a team (`ownedOf`).
   at_once: (value: unknown): Json | null => (value === AT_ONCE_FOLLOWS || value === AT_ONCE_ONE ? value : atOnceOf(value)),
+  at_once_limit: (value: unknown): Json | null => atOnceLimitOf(value),
   purpose: (value: unknown): Json | null => line(value, PURPOSE_MAX) ?? null,
 };
 

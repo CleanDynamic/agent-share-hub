@@ -64,7 +64,9 @@ describe("agentBehaviour (SW-07 P2): the old runs mapped to starts and finishes"
       at_once: 3,
       purpose: "Writes the menu",
     });
-    expect(cleanExtras("team", { at_once: 50 })).toEqual({ at_once: null });
+    // AG-08: any whole number; the limit is its own, and may be chosen during the run.
+    expect(cleanExtras("team", { at_once: 50, at_once_limit: 200 })).toEqual({ at_once: 50, at_once_limit: 200 });
+    expect(cleanExtras("team", { at_once: 2.5, at_once_limit: "run" })).toEqual({ at_once: null, at_once_limit: "run" });
     expect(behaviourPatch({ starts: [], finishes: null, atOnce: null })).toEqual({ starts: null, finishes: null, at_once: null });
     expect(purposeOf({ purpose: "  " })).toBeNull();
   });

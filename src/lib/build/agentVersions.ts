@@ -78,6 +78,7 @@ export const SETUP_KEYS = [
   "starts",
   "finishes",
   "at_once",
+  "at_once_limit",
   "runs",
   // AG-03: the file it was read from, and its harness's own tools.
   "agent_file",

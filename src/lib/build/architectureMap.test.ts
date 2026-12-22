@@ -122,3 +122,26 @@ describe("SV-28: the relay and the handoff lines", () => {
     });
   }
 });
+
+describe("AG-08: a team's connections", () => {
+  const agent = (id: string, title: string) => ({ id, build_id: "b", parent_id: "t", position: Number(id.slice(1)), type: "agent_config", title, note: null, payload: { model: "Opus 5.5" }, source_ref: null, event_id: null, is_gap: false, created_at: "", children: [] });
+  const tree = (payload: Record<string, unknown>) => [{ ...agent("t0", "Letters"), id: "t", parent_id: null, type: "team", payload, children: [agent("a1", "Drafter"), agent("a2", "Reviewer"), agent("a3", "Sender")] }] as unknown as Parameters<typeof layoutArchitecture>[0];
+  const joined = (payload: Record<string, unknown>, direction: "horizontal" | "vertical" = "horizontal") => layoutArchitecture(tree(payload), direction).lines.filter((line) => line.arrow);
+
+  it("draws a labelled connection for each link that names two agents, and no other", () => {
+    expect(joined({ pattern: "review", links: [{ kind: "sends", from: { agent: "a1" }, to: { agent: "a2" } }, { kind: "returns", from: { agent: "a2" }, to: { agent: "a1" } }, { kind: "repeats", until: "it passes" }] }).map((line) => [line.from, line.to, line.label])).toEqual([["a1", "a2", "sends"], ["a2", "a1", "returns"]]);
+    expect(joined({})).toEqual([]);
+    expect(joined({ pattern: "handoff" })).toEqual([]);
+    expect(joined({ links: [{ kind: "parallel", who: [{ agent: "a1" }, { agent: "a2" }] }] })).toEqual([]);
+  });
+
+  for (const direction of ["horizontal", "vertical"] as const) {
+    it(`two connections between the same agents do not lie on each other, and one past an agent goes round its box (${direction})`, () => {
+      const lines = joined({ links: [{ kind: "sends", from: { agent: "a1" }, to: { agent: "a2" } }, { kind: "returns", from: { agent: "a2" }, to: { agent: "a1" } }, { kind: "sends", from: { agent: "a1" }, to: { agent: "a3" } }] }, direction);
+      expect(lines).toHaveLength(3);
+      const at = (line: (typeof lines)[number]) => (direction === "horizontal" ? line.x1 : line.y1);
+      expect(at(lines[0])).not.toBe(at(lines[1]));
+      expect(lines[2].path?.length ?? 0).toBeGreaterThan(2);
+    });
+  }
+});

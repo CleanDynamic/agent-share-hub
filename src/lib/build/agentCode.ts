@@ -39,7 +39,7 @@ export function agentDescription(spec: AgentSpec, decisionName?: (id: string) =>
   if (spec.tools.length) lines.push(`Tools: ${spec.tools.join(", ")}`);
   if (spec.instructions?.trim()) lines.push("", "Instructions:", spec.instructions.trim());
   if (spec.helpers.length) {
-    lines.push("", "Helpers it used:");
+    lines.push("", "Supporting model calls it used:");
     for (const helper of spec.helpers) lines.push(`- ${helperChip(helper, decisionName)} (${providerLabel(helper.provider)}${helper.model ? `, ${helper.model}` : ""})`);
   }
   return lines.join("\n");

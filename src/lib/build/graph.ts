@@ -40,6 +40,7 @@ import {
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
+import { teamWorkKeysOf } from "./teamLinks";
 import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
@@ -311,6 +312,8 @@ export interface Step {
   limits?: string[];
   output?: string;
   sample?: string;
+  /** AG-08, a team only: what it stores of how it worked together, as stored (`teamLinks.ts` reads it). Absent when it says nothing. */
+  teamWork?: Record<string, unknown>;
   /** CA-15 P7, a team only: how its agents work together (`payload.pattern`). */
   pattern?: AgentPattern;
   /** SV-28 P1, a team only: the rules every agent in it follows (`payload.system_prompt`). Drawn in the team's head, unnumbered. */
@@ -515,8 +518,9 @@ export interface SessionGroup {
 export const TYPED_HERE = "typed here";
 
 export const TITLE_MAX = 80;
-export const RUNS_COUNT_MIN = 2;
-export const RUNS_COUNT_MAX = 20;
+/** AG-08: how many ran at once is any whole number; a count says what it counts, so nothing caps it. */
+export const RUNS_COUNT_MIN = 1;
+export const RUNS_COUNT_MAX = Number.MAX_SAFE_INTEGER;
 export const UNTIL_DETAIL_MAX = 80;
 export const WHEN_DETAIL_MAX = 60;
 export const MANUAL_TOOL_MAX = 40;
@@ -1256,6 +1260,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "agent" ? agentFacts(payload) : null),
     ...(kind === "prompt" && promptModelsOf(payload).length > 0 ? { models: promptModelsOf(payload) } : null),
     ...(kind === "prompt" || kind === "agent" || kind === "code" ? routeFactsOf(payload) : null),
+    ...(kind === "team" && teamWorkKeysOf(payload) ? { teamWork: teamWorkKeysOf(payload) as Record<string, unknown> } : null),
     ...(kind === "team" && patternOf(payload.pattern) ? { pattern: patternOf(payload.pattern) as AgentPattern } : null),
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
@@ -2179,7 +2184,7 @@ function runsPayload(operation: string, runs: Runs | null | undefined): Json | n
   if (runs.how === "parallel") {
     const count = runs.count;
     if (typeof count !== "number" || !Number.isInteger(count) || count < RUNS_COUNT_MIN || count > RUNS_COUNT_MAX) {
-      throw refuse(operation, `Several at the same time is ${RUNS_COUNT_MIN} to ${RUNS_COUNT_MAX} at a time.`);
+      throw refuse(operation, "Several at the same time is a whole number from 1.");
     }
     next.count = count;
   } else if (runs.how === "goal") {
@@ -2233,8 +2238,8 @@ export interface AgentSetup {
  */
 function setupPayload(operation: string, model: string, { harness, builtInCode, models, toolRefs, memory, memoryTidy, changesEachRound }: AgentSetup): Payload {
   const main = model.trim();
-  // AG-02: an agent whose model nobody was asked for is kept without one; a team is still made on its lead's model.
-  if (!main && (operation === "addTeam" || (models && models.length > 0))) throw refuse(operation, "An agent needs a model.");
+  // AG-02: an agent whose model nobody was asked for is kept without one, a team's first agent too (AG-08).
+  if (!main && models && models.length > 0) throw refuse(operation, "An agent needs a model.");
   const out: Payload = main ? { model: main } : {};
   const named = harness?.trim();
   if (named) {
@@ -2320,11 +2325,11 @@ export async function addSubagent(buildId: string, tree: readonly NodeTree[], pa
   });
 }
 
-/** A team is never empty: it is made holding one agent, which `model` and the setup describe: the agent that leads it. */
+/** A team is never empty: it is made holding one agent, which `model` and the setup describe. Being first does not make it the lead (AG-08). */
 export async function addTeam(
   buildId: string,
   tree: readonly NodeTree[],
-  { name, model, instructions, session, runs, leadName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; leadName?: string | null } & AgentSetup,
+  { name, model, instructions, session, runs, agentName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; agentName?: string | null } & AgentSetup,
 ): Promise<{ team: BuildNode; agent: BuildNode }> {
   await requireLiveType("addTeam", TEAM_TYPE);
   const title = titleOrNull(name);
@@ -2332,10 +2337,10 @@ export async function addTeam(
   const keys = setupPayload("addTeam", model, setup);
   const start = runsPayload("addTeam", runs);
   const team = await placeTopNode(buildId, tree, { type: TEAM_TYPE, title, payload: { ...(session ? { session } : null), ...(start ? { runs: start } : null) } as Json });
-  // SW-08 P1: the lead keeps the name it was given in the Team progression; null shows its default title, as before.
-  const lead = titleOrNull(leadName);
-  if (lead && lead.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
-  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: lead, payload: { system_prompt: instructions ?? "", ...keys } as Json });
+  // SW-08 P1: its first agent keeps the name it was given in the Team progression; null shows its default title, as before.
+  const first = titleOrNull(agentName);
+  if (first && first.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
+  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: first, payload: { system_prompt: instructions ?? "", ...keys } as Json });
   return { team, agent };
 }
 

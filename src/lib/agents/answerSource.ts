@@ -88,7 +88,7 @@ const STORED_UNDER: Record<AgentStated, readonly string[]> = {
   approvals: ["approval_mode", "own_mode", "reviewer_model"],
   starts: ["starts", "runs"],
   finishes: ["finishes"],
-  at_once: ["at_once"],
+  at_once: ["at_once", "at_once_limit"],
   memory: ["memory", "memory_tidy", "helpers"],
   output: ["output", "output_rules", "output_shape", "limits"],
 };

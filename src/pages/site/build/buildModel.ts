@@ -250,6 +250,8 @@ export interface BuildViewerView {
  * the place of the anatomy, the part viewer and the timeline.
  */
 export interface BuildStepsView {
+  /** AG-07: the build's tiles, for an agent's window. Absent: it says what its step says. */
+  tree?: readonly NodeTree[];
   steps: readonly ReaderStep[];
   /** SV-28 P7: an agent's or team's setup prompt, assembled on the click (its module loads then); null when it has none. */
   setupPrompt?: (id: string) => Promise<string | null>;

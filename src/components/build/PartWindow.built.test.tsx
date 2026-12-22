@@ -71,7 +71,8 @@ describe("a built agent's window", () => {
     // WD-01: the kind is line 1 and where it was built is line 3.
     expect(screen.getByTestId("part-eyebrow").textContent).toBe("Agent");
     expect(screen.getByTestId("part-place").textContent).toBe("Made in Session 2 setup · Made by Step 2");
-    // The agent's own body, as an agent step's window draws it.
+    // The agent's own body, as an agent step's window draws it: AG-07 puts its instructions behind their link.
+    fireEvent.click(within(window).getByRole("button", { name: "Show the instructions" }));
     expect(window.textContent).toContain("Read each new ticket and send it to billing, delivery or product.");
   });
 

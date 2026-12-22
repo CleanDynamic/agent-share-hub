@@ -20,7 +20,7 @@ describe("cost lines (CA-13 P8)", () => {
     const lines = costLines(steps, sessions, "maker");
     expect(lines.build).toBe("To build: 3 h 12 min · 1M tokens · £8.40 · from 2 of 5 steps");
     expect(lines.run).toEqual(["Cost to use: about £0.003 a call · 400 ms"]);
-    expect(lines.savings).toBe("Helpers cut about 310k tokens each time");
+    expect(lines.savings).toBe("Supporting model calls cut about 310k tokens each time");
   });
 
   it("shows readers money only when the maker ticked Show readers, and time and tokens always", () => {

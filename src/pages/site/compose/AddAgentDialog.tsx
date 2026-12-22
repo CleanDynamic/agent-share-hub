@@ -46,6 +46,7 @@ import {
   PURPOSE_MAX,
   START_DETAIL_MAX,
   STARTS_LABEL,
+  BEHAVIOUR_COPY,
   asksAtOnce,
   runBeside,
   thisTimeLine,
@@ -65,11 +66,12 @@ import {
   type StartEntry,
 } from "@/lib/build/agentBehaviour";
 import { APPROVAL_LABEL, APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode, type OwnMode } from "@/lib/build/agentFields";
-import { AT_MOST_MAX, AT_MOST_MIN, RUNS_COUNT_MAX, RUNS_COUNT_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
+import { AT_MOST_MAX, AT_MOST_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
 import { HARNESS_MAP, approvalLabel, modesOf } from "@/lib/build/harnessMap";
-import type { Helper } from "@/lib/build/helpers";
+import { HELPERS_LABEL, type Helper } from "@/lib/build/helpers";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
-import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
+import { TEAM_LAYOUTS, TEAM_WORK_COPY, countWords, type LinkCount } from "@/lib/build/teamLinks";
+import { AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, TOGETHER_LABEL, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
 import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
@@ -88,6 +90,7 @@ import { HelpersField } from "./HelpersField";
 import type { EditMode } from "./ModalFrame";
 import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, HINT, Hint, Inline, NARROW, PANEL_LIST, RemovableTag, Row, TagList, TextLink } from "./modalRecipes";
 import { ModelPicker } from "./ModelPicker";
+import { CountField } from "./TeamTogether";
 import { PickMenu } from "./PickMenu";
 import { AGENT_PATHS, PASTED_ASKS, PROGRESSION_COPY, type AgentPath, type ReviewEntry } from "./progressionModel";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
@@ -119,10 +122,13 @@ export const AGENT_DIALOG_COPY = {
   ongoingPlaceholder: "Keep the docs current",
   atMost: "At most",
   times: "times",
-  atOnce: "How many at once",
+  atOnce: BEHAVIOUR_COPY.ranAtOnce,
+  atOnceLimit: BEHAVIOUR_COPY.atOnceLimit,
+  notRecorded: TEAM_WORK_COPY.notRecorded,
   oneAtOnce: "One",
   several: "Several",
   count: "How many",
+  limitOf: (n: string) => `Limit: ${n}`,
   approvals: APPROVALS_COPY.label,
   fromSession: (n: number, label: string) => `From Session ${n}: ${label}`,
   fromTeam: (team: string) => `From ${team}`,
@@ -147,19 +153,19 @@ export const AGENT_DIALOG_COPY = {
   transcript: "Sample transcript",
   transcriptPlaceholder: "User: Summarise today's orders\nAgent: Three orders came in…",
   keyNames: "Key names only, not values",
-  pattern: "Orchestration pattern",
+  pattern: TOGETHER_LABEL,
   patternLine: "Sequential, lead and delegates, parallel then merge, writer and reviewer",
   /** SW-07: "Stored between runs" took CS-15's out word. */
   memoryLine: "Kept between sessions, and where",
   tools: "Available tools",
-  helpers: "Helpers",
+  helpers: HELPERS_LABEL,
   memory: "Memory",
   /** SW-07 P2: the Agent progression's questions, in their order. */
   questions: {
     name: "What is it called, and what is it for?",
     starts: "When does it start?",
     finishes: "When does it finish?",
-    atOnce: "How many at once?",
+    atOnce: "How many ran at once?",
     uses: "What can it use?",
     approvals: "What could it do without asking?",
     produced: "What did it produce?",
@@ -183,7 +189,7 @@ export const AGENT_DIALOG_COPY = {
     atOnce: "At once",
     tools: "Tools",
     memory: "Memory",
-    helpers: "Helpers",
+    helpers: HELPERS_LABEL,
     limits: "Limits",
     approvals: "Without asking",
     made: "Made",
@@ -245,6 +251,8 @@ export interface AddAgentInput {
   purpose?: string;
   /** SW-07 P2: when it starts and finishes, and how many at once; null when not recorded or it follows its team. */
   behaviour?: AgentBehaviour | null;
+  /** AG-08: how many were allowed at once, and whether one at a time was said; absent when neither was. */
+  counts?: AtOnceCounts;
   /** SW-07a P1: for an agent inside a team, which of the three answers it made its own; `behaviour` then holds all three. */
   owned?: BehaviourOwned;
   /** SW-07 P2: its own approvals; null when it follows its session or nothing was said. */
@@ -286,6 +294,7 @@ export interface AgentCurrent {
   purpose?: string;
   /** Its own behaviour, read through `agentBehaviourOf`; null when it says nothing of its own (it follows its team). */
   behaviour?: AgentBehaviour | null;
+  counts?: AtOnceCounts;
   /** SW-07a P1: inside a team, which answers are its own (`ownedOf`); the others follow the team. */
   owned?: BehaviourOwned;
   /** Its own approvals (`approval_mode`), or null. */
@@ -368,6 +377,8 @@ interface Held {
   atOnce: number | null;
   atMost: string;
   count: string;
+  atOnceLimit: LinkCount | null;
+  oneSaid: boolean;
   followTeam: BehaviourOwned;
   approval: ApprovalMode | null;
   ownMode: OwnMode | null;
@@ -385,6 +396,12 @@ interface Held {
   builtInTools: string[];
   file: AgentFile | null;
   states: AnswerStates;
+}
+
+/** AG-08: the two counts of runs at once: the limit, and whether it is said that one ran at a time. */
+export interface AtOnceCounts {
+  limit: LinkCount | null;
+  one: boolean;
 }
 
 const whole = (value: string, min: number, max: number): number | null => {
@@ -467,6 +484,8 @@ interface Answers {
   isTeam: boolean;
 }
 
+/** The least that is "Several". */
+const SEVERAL = 2;
 const NO_BEHAVIOUR: AgentBehaviour = { starts: [], finishes: null, atOnce: null };
 const NEW_AGENT = "new";
 
@@ -518,7 +537,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
   const [atOnce, setAtOnce] = useState<number | null>(first?.atOnce ?? null);
   const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
-  const [count, setCount] = useState(first?.atOnce ? String(first.atOnce) : String(RUNS_COUNT_MIN));
+  const [count, setCount] = useState(String(first?.atOnce ?? SEVERAL));
+  const [atOnceLimit, setAtOnceLimit] = useState<LinkCount | null>(current?.counts?.limit ?? null);
+  /** One at a time is an answer only where it was given: an agent of a team made it its own, any other says so. */
+  const [oneSaid, setOneSaid] = useState(Boolean(current?.counts?.one) || Boolean(team && current && owned.atOnce));
   /** It follows each of its team's answers until that answer's Change. */
   const [followTeam, setFollowTeam] = useState<BehaviourOwned>(team ? { starts: !owned.starts, finishes: !owned.finishes, atOnce: !owned.atOnce } : NONE_OWNED);
   const [approval, setApproval] = useState<ApprovalMode | null>(current?.approval ?? null);
@@ -690,6 +712,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ...(kind === "team" && pattern ? { pattern } : null),
       ...(!off("name") && purpose.trim() ? { purpose: purpose.trim() } : null),
       ...(said ? { behaviour: said } : null),
+      ...(!off("at_once") && (atOnceLimit !== null || (oneSaid && atOnce === null)) ? { counts: { limit: atOnceLimit, one: oneSaid && atOnce === null } } : null),
       ...(team ? { owned: { starts: !followTeam.starts && !off("starts"), finishes: !followTeam.finishes && !off("finishes"), atOnce: !followTeam.atOnce && !off("at_once") } } : null),
       ...(!off("approvals") && !followSession && approvalHere ? { approval: approvalHere } : null),
       ...(!off("approvals") && !followSession && ownHere ? { ownMode: ownHere } : null),
@@ -708,7 +731,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, followTeam, approval, ownMode, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
+  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, atOnceLimit, oneSaid, followTeam, approval, ownMode, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -719,6 +742,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setAtOnce(held.atOnce);
     setAtMost(held.atMost);
     setCount(held.count);
+    setAtOnceLimit(held.atOnceLimit);
+    setOneSaid(held.oneSaid);
     setFollowTeam(held.followTeam);
     setApproval(held.approval);
     setOwnMode(held.ownMode);
@@ -752,7 +777,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setFinishes(from?.behaviour?.finishes ?? null);
     setAtOnce(from?.behaviour?.atOnce ?? null);
     setAtMost(from?.behaviour?.finishes?.at_most !== undefined ? String(from.behaviour.finishes.at_most) : "");
-    setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(RUNS_COUNT_MIN));
+    setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(SEVERAL));
     setApproval(from?.approval ?? null);
     setOwnMode(from?.ownMode ?? null);
     setFollowSession(!from && Boolean(inherited?.session?.mode));
@@ -851,7 +876,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     }
     if (key === "atOnce") {
       setAtOnce(said.atOnce);
-      setCount(said.atOnce ? String(said.atOnce) : String(RUNS_COUNT_MIN));
+      setCount(said.atOnce ? String(said.atOnce) : String(SEVERAL));
     }
     setFollowTeam((now) => ({ ...now, [key]: true }));
   };
@@ -879,7 +904,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
 
   const startsAnswer = starts.length > 0 ? starts.map(startLabel).join(", ") : null;
   const finishesAnswer = finishes ? finishLabel({ ...finishes, ...(finishTakesAtMost(finishes.how) && whole(atMost, AT_MOST_MIN, AT_MOST_MAX) !== null ? { at_most: whole(atMost, AT_MOST_MIN, AT_MOST_MAX) as number } : null) }) : null;
-  const atOnceAnswer = atOnce !== null ? atOnceLabel(atOnce) : AGENT_DIALOG_COPY.oneAtOnce;
+  const atOnceAnswer = [atOnce !== null ? atOnceLabel(atOnce) : oneSaid || (team && !followTeam.atOnce) ? AGENT_DIALOG_COPY.oneAtOnce : null, atOnceLimit !== null ? AGENT_DIALOG_COPY.limitOf(countWords(atOnceLimit)) : null].filter(Boolean).join(" · ") || null;
   /** SW-07a P1: the review says "From the team: Once" for an answer it follows, its own answer with "Changed for this agent" else. */
   const reviewOf = (key: keyof BehaviourOwned, answer: string | null) =>
     states[key === "atOnce" ? "at_once" : key]
@@ -1015,15 +1040,20 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       render: () =>
         withState("at_once", ROWS.atOnce, followingTeam("atOnce", atOnceAnswer) ?? (
           <Block noRule testId="agent-at-once">
-            <ChoiceRows<"one" | "several">
+            <ChoiceRows<"one" | "several" | "none">
               label={AGENT_DIALOG_COPY.atOnce}
               name={`${uid}-at-once`}
               phone={phone}
-              value={atOnce === null ? "one" : "several"}
-              onChange={(next) => setAtOnce(next === "one" ? null : (whole(count, RUNS_COUNT_MIN, RUNS_COUNT_MAX) ?? RUNS_COUNT_MIN))}
+              value={atOnce !== null ? "several" : oneSaid || team ? "one" : "none"}
+              onChange={(next) => {
+                setOneSaid(next === "one");
+                setAtOnce(next === "several" ? Math.max(SEVERAL, whole(count, 1, Number.MAX_SAFE_INTEGER) ?? SEVERAL) : null);
+              }}
               rows={[
                 { value: "one", label: AGENT_DIALOG_COPY.oneAtOnce },
                 { value: "several", label: AGENT_DIALOG_COPY.several },
+                // An agent of a team answers for itself or follows its team.
+                ...(team ? [] : [{ value: "none" as const, label: AGENT_DIALOG_COPY.notRecorded }]),
               ]}
             />
             {atOnce !== null ? (
@@ -1035,16 +1065,19 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
                   inputMode="numeric"
                   aria-label={AGENT_DIALOG_COPY.count}
                   value={count}
-                  maxLength={2}
+                  maxLength={9}
                   onChange={(event) => setCount(event.target.value.replace(/[^0-9]/g, ""))}
                   onBlur={() => {
-                    const n = whole(count, RUNS_COUNT_MIN, RUNS_COUNT_MAX) ?? RUNS_COUNT_MIN;
+                    const n = whole(count, 1, Number.MAX_SAFE_INTEGER) ?? SEVERAL;
                     setCount(String(n));
-                    setAtOnce(n);
+                    // One at a time is the first choice.
+                    setAtOnce(n > 1 ? n : null);
+                    setOneSaid(n === 1);
                   }}
                 />
               </Inline>
             ) : null}
+            <CountField label={AGENT_DIALOG_COPY.atOnceLimit} value={atOnceLimit} onChange={setAtOnceLimit} phone={phone} />
             {backToTeam("atOnce")}
           </Block>
         )),
@@ -1162,7 +1195,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
           {kind === "team" ? (
             <Block label={AGENT_DIALOG_COPY.pattern} noRule={isTeam} testId="agent-pattern">
               <BlockHead label={AGENT_DIALOG_COPY.pattern} />
-              <ChoiceGrid<AgentPattern> label={AGENT_DIALOG_COPY.pattern} items={AGENT_PATTERNS.map((value) => ({ value, label: AGENT_PATTERN_LABEL[value] }))} value={pattern} onChange={setPattern} phone={phone} columns={2} allowClear />
+              <ChoiceGrid<AgentPattern> label={AGENT_DIALOG_COPY.pattern} items={TEAM_LAYOUTS.map((value) => ({ value, label: AGENT_PATTERN_LABEL[value] }))} value={pattern} onChange={setPattern} phone={phone} columns={2} allowClear />
             </Block>
           ) : null}
           {why ? <Hint testId="agent-refusal">{why}</Hint> : null}

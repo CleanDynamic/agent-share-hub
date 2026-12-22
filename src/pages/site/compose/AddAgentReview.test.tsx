@@ -9,7 +9,8 @@ import { AGENT_DIALOG_COPY, AddAgentDialog, type AddAgentDialogProps, type AddAg
 import { AddTeamDialog, TEAM_DIALOG_COPY, type AddTeamInput, type TeamCurrent } from "./AddTeamDialog";
 import { PASTE_FILE_COPY } from "./AgentFileField";
 import { RECORDING_COPY } from "./AgentPathFields";
-import { saveAgent, setupBefore } from "./tileEdits";
+import { saveAgent, saveTeam, setupBefore, teamCurrent } from "./tileEdits";
+import { teamWorkOf } from "@/lib/build/teamLinks";
 import { next, openQuestion, questionTitle, reviewLines } from "./progressionKit";
 
 beforeEach(() => {
@@ -287,7 +288,7 @@ describe("saving an agent that is there (AG-04)", () => {
 });
 
 describe("a team's review (AG-04)", () => {
-  const current: TeamCurrent = { name: "Newsletter", purpose: "", instructions: "Write it", pattern: "lead", workspace: null, behaviour: null, onFinish: null, from: { pattern: { from: "you" } } };
+  const current: TeamCurrent = { name: "Newsletter", purpose: "", instructions: "Write it", pattern: "lead", workspace: null, behaviour: null, work: teamWorkOf({ pattern: "lead" }, ["a", "b"]), from: { pattern: { from: "you" } } };
   const open = () => {
     const onSave = vi.fn();
     render(<AddTeamDialog open onOpenChange={vi.fn()} nextNumber={3} current={current} agents={[{ id: "a", label: "3.1 · Planner" }, { id: "b", label: "3.2 · Writer" }]} edit={{ title: "Team 3", onSave }} />);
@@ -298,11 +299,11 @@ describe("a team's review (AG-04)", () => {
     const onSave = open();
     expect(groups()).toEqual(["Setup", "Work", "Output"]);
     expect(linesIn("Setup")).toEqual(["NameNewsletter", "Agents3.1 · Planner, 3.2 · WriterYou said", "Instructions2 words"]);
-    expect(linesIn("Output")).toEqual(["At the endNot recordedAnswer"]);
+    expect(linesIn("Output")).toEqual(["How it was put togetherNot recordedAnswer"]);
     openQuestion(TEAM_DIALOG_COPY.questions.finish);
-    fireEvent.click(screen.getByRole("radio", { name: /The builder chooses/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "A person chose" }));
     next();
-    openQuestion(TEAM_DIALOG_COPY.questions.together);
+    openQuestion(TEAM_DIALOG_COPY.questions.agents);
     say("not_shared", 1);
     next();
     expect(screen.getByTestId("review-note").textContent).toBe(ANSWER_COPY.notEnough);
@@ -311,5 +312,53 @@ describe("a team's review (AG-04)", () => {
     expect(input.instructions).toBeUndefined();
     expect(input.states).toEqual({ instructions: "not_shared" });
     expect(input.from).toEqual({ pattern: { from: "you" }, instructions: { from: "you" }, on_finish: { from: "you" } });
+  });
+});
+
+describe("what a save writes of a team (AG-08)", () => {
+  const saved = (payload: Record<string, unknown>, over: Partial<AddTeamInput>) => {
+    const view = { id: "t", kind: "team", name: "Newsletter", instructions: "", payload, insideRows: [{ id: "a", label: "3.1 · Planner" }, { id: "b", label: "3.2 · Writer" }] } as unknown as Parameters<typeof saveTeam>[0];
+    const onExtras = vi.fn();
+    const onAddTeamAgents = vi.fn();
+    const h = new Proxy({ onExtras, onAddTeamAgents }, { get: (own, key) => (own as Record<string | symbol, unknown>)[key] ?? vi.fn() }) as unknown as Parameters<typeof saveTeam>[2];
+    const was = teamCurrent(view);
+    saveTeam(view, { name: "Newsletter", agents: [], pattern: was.pattern, work: was.work, workspace: was.workspace, ...over }, h);
+    return { extras: Object.assign({}, ...onExtras.mock.calls.map(([, patch]) => patch)) as Record<string, unknown>, onExtras, onAddTeamAgents, was };
+  };
+
+  it("nothing when nothing changed; an earlier pattern's sentences once, on the first edit", () => {
+    expect(saved({ pattern: "lead" }, {}).onExtras).not.toHaveBeenCalled();
+    const { extras, was } = saved({ pattern: "lead" }, { purpose: "Letters" });
+    expect(extras).toEqual({ purpose: "Letters", links: was.work.links, lead: "a" });
+    expect(saved({ pattern: "lead", links: was.work.links, lead: "a" }, { purpose: "Letters" }).extras).toEqual({ purpose: "Letters" });
+  });
+
+  it("the new output in place of what happened when it finished", () => {
+    const { extras } = saved({ on_finish: { how: "kept" }, links: [] }, { work: { links: [], decides: null, lead: null, output: { how: "voted" } } });
+    expect(extras).toEqual({ output: { how: "voted" }, on_finish: null });
+  });
+
+  it("a sentence that names an agent added here waits for it; the others are written at once", () => {
+    const links = [{ kind: "sends" as const, from: { agent: "a" }, to: { agent: "new-1" } }];
+    const { extras, onAddTeamAgents } = saved({}, { agents: [{ kind: "agent", name: "Editor", model: "Haiku 5.5", harness: null, tools: [], key: "new-1" }], work: { links, decides: null, lead: "b", output: null } });
+    expect(extras).toEqual({ lead: "b" });
+    expect(onAddTeamAgents).toHaveBeenCalledWith("t", [expect.objectContaining({ key: "new-1" })], { links });
+  });
+});
+
+describe("how many at once (AG-08)", () => {
+  const view = (payload: Record<string, unknown>) => ({ id: "a1", kind: "agent", name: "Drafter", instructions: "", payload: { model: "Haiku 5.5", ...payload }, runs: null }) as unknown as Parameters<typeof saveAgent>[0];
+  const written = (payload: Record<string, unknown>, over: Partial<AddAgentInput>) => {
+    const onExtras = vi.fn();
+    const h = new Proxy({ onExtras }, { get: (own, key) => (own as Record<string | symbol, unknown>)[key] ?? vi.fn() }) as unknown as Parameters<typeof saveAgent>[2];
+    saveAgent(view(payload), { kind: "agent", name: "Drafter", model: "Haiku 5.5", harness: null, tools: [], ...over } as AddAgentInput, h);
+    return Object.assign({}, ...onExtras.mock.calls.map(([, patch]) => patch)) as Record<string, unknown>;
+  };
+  it("keeps the limit apart from how many did, over 20 too, and one at a time only where it was said", () => {
+    const starts = [{ on: "schedule" as const }];
+    expect(written({ starts }, { behaviour: { starts, finishes: null, atOnce: 45 }, counts: { limit: 120, one: false } })).toMatchObject({ at_once: 45, at_once_limit: 120 });
+    expect(written({ starts }, { behaviour: { starts, finishes: null, atOnce: null }, counts: { limit: "run", one: true } })).toMatchObject({ at_once: 1, at_once_limit: "run" });
+    expect(written({ starts }, { behaviour: { starts, finishes: null, atOnce: null } })).toEqual({});
+    expect(written({ starts, at_once_limit: 3 }, { behaviour: { starts, finishes: null, atOnce: null } })).toEqual({ at_once_limit: null });
   });
 });

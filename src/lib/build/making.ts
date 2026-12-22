@@ -338,7 +338,7 @@ export function mapOf(making: unknown): MapSettings | null {
 
 /**
  * SV-27 P10: the view the Map opens on: the stored one, else Architecture for a build with deployment tiles and one session,
- * else Sessions.
+ * else Sessions. AG-08: a build that has the switch only for its team's connections opens on Sessions, as it did.
  */
 export function mapViewOf(making: unknown, hasDeployment: boolean, sessions: number): MapView {
   const stored = mapOf(making)?.view;

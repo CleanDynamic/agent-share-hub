@@ -60,13 +60,15 @@ test("a save nothing used replaces the setup, and one with Changed in keeps it",
   const panel = page.getByTestId("details-panel");
 
   await edit(page, "Draft a letter to Mrs Example.");
+  // AG-07: the instructions stand behind their own link.
+  await panel.getByRole("button", { name: "Show the instructions" }).click();
   await expect(panel).toContainText("Mrs Example");
   await page.waitForTimeout(1000);
   await expect(panel).toContainText("Agent 16 · v1");
   await expect(notice(page, 1)).toHaveCount(0);
 
   // Still v2, so the save before it kept nothing.
-  await expect(await edit(page, "Draft a letter to the client.", /^Step 2 ·/)).toHaveText("Agent · v2 · Haiku 5.5");
+  await expect(await edit(page, "Draft a letter to the client.", /^Step 2 ·/)).toHaveText("Agent · v2");
   await expect(notice(page, 1)).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -77,7 +79,7 @@ test("on a posted build a version a step used is kept, the save says so, and Rem
   const page = await open(browser, postedSeed(false), errors);
   const panel = page.getByTestId("details-panel");
   const eyebrow = await edit(page, "Draft a letter to the client.");
-  await expect(eyebrow).toHaveText("Agent · v2 · Haiku 5.5");
+  await expect(eyebrow).toHaveText("Agent · v2");
   await expect(notice(page, 1)).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("readers.png") });
 
@@ -104,7 +106,7 @@ test("a change to an agent's instructions is a new version, and the one before i
   const agent = page.getByTestId("step-card").filter({ hasText: "Estate letter drafter" }).first();
   const eyebrow = agent.getByTestId("container-eyebrow");
   await agent.scrollIntoViewIfNeeded();
-  await expect(eyebrow).toHaveText("Agent · Haiku 5.5");
+  await expect(eyebrow).toHaveText("Agent");
   await agent.click({ position: { x: 300, y: 12 } });
   const panel = page.getByTestId("details-panel");
   await expect(panel).toContainText("Agent 16 · v1");
@@ -123,9 +125,10 @@ test("a change to an agent's instructions is a new version, and the one before i
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  await expect(eyebrow).toHaveText("Agent · v2 · Haiku 5.5");
+  await expect(eyebrow).toHaveText("Agent · v2");
   await expect(panel).toContainText("Agent 16 · v2");
-  await panel.getByRole("button", { name: "More detail" }).click();
+  // AG-07: the versions before it stand behind the panel's last link.
+  await panel.getByTestId("details-more").getByRole("button").first().click();
   await expect(panel.getByTestId("details-version")).toHaveCount(1);
   await expect(panel.getByTestId("details-version")).toContainText("v1, until Step 2");
   await expect(panel.getByTestId("details-version")).toContainText("When a calculation is saved");

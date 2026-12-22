@@ -128,7 +128,7 @@ describe("the sections", () => {
 
   // UX-02 P9: in place of "Not set: … Edit to add them.", one Add details control that opens the window Edit opens.
   it("do not draw the empty ones, and end with one Add details, which opens the editor", () => {
-    const props = panel({ view: tileView("agent", "empty") });
+    const props = panel({ view: tileView("tool", "empty") });
     expect(screen.queryByText(/^Not set: /)).toBeNull();
     expect(screen.getAllByTestId("details-add")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Add details" }));

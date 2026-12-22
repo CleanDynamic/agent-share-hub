@@ -68,6 +68,8 @@ test("a pasted file fills the agent, asks the rest, and stays with it", async ({
   await expect(page.getByTestId("review-row").filter({ hasText: "Made" })).toContainText("Not shared");
   await page.getByTestId("progression-save").click();
 
+  // AG-07: the file stands behind the panel's last link.
+  await page.getByTestId("details-panel").getByTestId("details-more").getByRole("button").first().click();
   const source = page.getByTestId("details-panel").getByTestId("details-source");
   await expect(source).toContainText("Claude Code agent file (.claude/agents)");
   await source.getByRole("button", { name: "More detail" }).click();

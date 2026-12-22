@@ -167,12 +167,14 @@ describe("everything at once, in the composer", () => {
     expect(within(section("Setup")).getAllByRole("listitem").length).toBeGreaterThan(0);
   });
 
-  it("reads the check's runs, the agent's way it ran and its notes, and the result as a trained model", () => {
+  it("reads the check's runs, the agent's way it ran and its notes, and the result as a trained model", async () => {
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-chk"))));
     expect(within(screen.getByRole("region", { name: "Passed and total" })).getAllByRole("listitem")).toHaveLength(3);
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-a1"))));
+    // AG-07: what is not in the four blocks is behind one link.
+    fireEvent.click(within(await screen.findByTestId("details-more", undefined, { timeout: 20_000 })).getByRole("button"));
     expect(screen.getByRole("region", { name: "How the model was set up" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Memory" }).textContent).toContain("How it tidies");
     cleanup();

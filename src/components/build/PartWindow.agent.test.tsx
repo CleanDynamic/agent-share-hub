@@ -49,10 +49,14 @@ function open(definedIn: string[]) {
   return { onGo };
 }
 
+/** AG-07: what is not in the four blocks is behind one link that names it. */
+const openMore = () => fireEvent.click(screen.getByRole("button", { name: /^\d+ more: / }));
+
 describe("an agent's window (CA-13 P5 to P7)", () => {
   it("shows where it runs, a trace link, each helper in full with before and after worked out, and the answer shape", () => {
     open(["code1"]);
-    expect(screen.getByText("Ran in LangChain Deep Agents")).toBeTruthy();
+    expect(screen.getByText("LangChain Deep Agents")).toBeTruthy();
+    openMore();
     const trace = screen.getByTestId("trace-link") as HTMLAnchorElement;
     expect(trace.target).toBe("_blank");
     expect(screen.getAllByTestId("helper-body")).toHaveLength(3);
@@ -65,6 +69,7 @@ describe("an agent's window (CA-13 P5 to P7)", () => {
 
   it("with a 'defined in' Code tile, the main button copies that tile's real code and the starting point is second", async () => {
     const { onGo } = open(["code1"]);
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: /Defined in kitchen_agent\.py/ }));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "code1" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
@@ -83,6 +88,7 @@ describe("an agent's window (CA-13 P5 to P7)", () => {
 
   it("copies the setting for the Claude API as output_config.format", async () => {
     open([]);
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: "Copy the setting" }));
     await waitFor(() => expect(written).toContain("output_config"));
     expect(JSON.parse(written).output_config.format.type).toBe("json_schema");
