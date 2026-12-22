@@ -98,7 +98,7 @@ test("another model", async ({ browser }) => {
   await window.getByRole("button", { name: /^Change: / }).first().click();
   await window.getByTestId("session-settings-change").getByRole("button", { name: /^model/ }).focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Another model" }).click();
+  await page.getByRole("option", { name: "Another model" }).click();
   await expect(page.getByTestId("progression-title")).toHaveText("Which model?");
   await page.getByLabel("Name", { exact: true }).fill("Desk chart style");
   await page.getByRole("radio", { name: "LoRA" }).click();

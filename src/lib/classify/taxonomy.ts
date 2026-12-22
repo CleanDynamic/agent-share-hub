@@ -399,6 +399,9 @@ const HEADING_OF_TOOL_GROUP: Readonly<Record<string, { heading: string; idGroup:
   "runtime-tracing": { heading: "evaluation-and-observability", idGroup: "ai-frameworks" },
 };
 const OTHER_TOOLS = HEADING_OF_TOOL_GROUP.other;
+/** RT-09: an app or service that serves models (jobs 2 and 6) goes under the register's own heading for those. */
+const MODEL_SERVICES = { heading: "model-apis-gateways-and-inference-providers", idGroup: "applications" };
+const headingOf = (tool: Tool) => (tool.group === "services" && tool.jobs.some(({ job }) => job === 2 || job === 6) ? MODEL_SERVICES : (HEADING_OF_TOOL_GROUP[tool.group] ?? OTHER_TOOLS));
 
 /** The heading the register files model families under: a registry app with a model's name is still its own entry. */
 const MODEL_HEADING = "model-families";
@@ -437,7 +440,7 @@ function stackValues(): TaxonomyValue[] {
     const spellings = spellingsOf(tool);
     // Already listed under any heading but the model families: the registry entry is that product.
     if (named.some((value) => value.parent !== MODEL_HEADING && spellings.includes(squash(value.label)))) continue;
-    const { heading, idGroup } = HEADING_OF_TOOL_GROUP[tool.group] ?? OTHER_TOOLS;
+    const { heading, idGroup } = headingOf(tool);
     const id = `${idGroup}.${tool.id}`;
     if (base.some((value) => value.id === id) || extra.some((value) => value.id === id)) continue;
     const searchTerms = toolSpellingsOf(tool).slice(1).filter((alias) => alias.toLowerCase() !== tool.name.toLowerCase());

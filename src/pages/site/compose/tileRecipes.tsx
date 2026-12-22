@@ -5,6 +5,8 @@ import type { CSSProperties, ButtonHTMLAttributes, ReactNode, Ref } from "react"
 
 import { Glyph } from "@/components/brand/Glyph";
 import { ModelMark } from "@/components/brand/ModelMark";
+import type { ToolConnection } from "@/lib/build/graph";
+import { connectionMarkOf } from "@/lib/build/route";
 import { markFor } from "@/lib/models/marks";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -252,16 +254,19 @@ export const ROUTE = {
   labelColumn: 120,
   foundName: 132,
   mark: { size: 11, line: 15, padX: 4 },
+  /** RT-07: the model picker's list. */
+  modelList: 320,
+  /** RT-08: a tile's route line: 13/18, 16 logos, 6 apart, 6 under the title. The session head's tools and a subagent's model: 14 logos. */
+  line: { height: 18, logo: size.icon, gap: 6, above: 6, small: 14 },
 } as const;
 
-/** RT-03: the connection mark's words, for the four ways the reference names; the other ways draw no mark. */
-export { CONNECTION_MARK_COPY } from "@/lib/build/graph";
-
-/** RT-03: how a tool was connected, after its name, never in place of its logo: "MCP", "API", "CLI", "Plugin". */
-export function ConnectionMark({ children }: { children: ReactNode }) {
+/** RT-03, RT-08: how a tool was connected, after its name, never in place of its logo: "MCP", "API", "CLI", "Plugin". Nothing for the other ways. */
+export function ConnectionMark({ connection }: { connection: ToolConnection | null | undefined }) {
+  const words = connectionMarkOf(connection ?? undefined);
+  if (!words) return null;
   return (
-    <span data-testid="connection-mark" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, boxSizing: "border-box", padding: `0 ${ROUTE.mark.padX}px`, border: `1px solid ${t.line}`, borderRadius: r.control, fontFamily: DM_MONO, fontSize: ROUTE.mark.size, lineHeight: `${ROUTE.mark.line}px`, color: t.text2, whiteSpace: "nowrap" }}>
-      {children}
+    <span data-testid="connection-mark" style={{ display: "inline-flex", alignItems: "center", flexShrink: 0, boxSizing: "border-box", padding: `0 ${ROUTE.mark.padX}px`, border: `1px solid ${t.controlBorder}`, borderRadius: r.control, fontFamily: DM_MONO, fontSize: ROUTE.mark.size, lineHeight: `${ROUTE.mark.line}px`, color: t.text2, whiteSpace: "nowrap" }}>
+      {words}
     </span>
   );
 }

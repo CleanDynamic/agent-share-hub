@@ -60,6 +60,8 @@ import { testsChoicesOf } from "@/lib/build/placement";
 import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
 import { lineCount } from "./codeModel";
 import { codeInsideOf, earlierChoicesOf, manualCodeOf } from "@/lib/build/codeInside";
+import type { RouteBuild } from "@/lib/build/route";
+import { modelsLineOf, routeFactsOf, routeRowsOf } from "@/lib/build/routeView";
 import type { BuildFacts } from "@/lib/build/tileSections";
 import { shortDate, type SourceFile, type SourceSession } from "./sourcesModel";
 
@@ -121,6 +123,8 @@ export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[]):
   return { files: fileRows, tools: toolRows, byId };
 }
 
+const routeBuildOf = (ctx: ViewContext, all: ReturnType<typeof pieces>): RouteBuild => ({ steps: ctx.steps, groups: ctx.groups, names: Object.fromEntries(Object.values(all.byId).map((piece) => [piece.id, piece.name])) });
+
 function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>): PromptView {
   const instructions = step.id.endsWith(":instructions");
   const group = groupOfStep(ctx.groups, step);
@@ -130,6 +134,9 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
   // CA-04 P1: a prompt typed into a session (one made here, or an imported one) reads as that session's.
   const inSession = Boolean(group) && groupKind(group as SessionGroup) !== "legacy";
   const model = step.model ? modelLabel(step.model) : null;
+  // RT-08: its route, and every model it used, as the session's line names them.
+  const facts = instructions ? null : routeFactsOf(step, routeBuildOf(ctx, all));
+  const main = model ?? (inSession ? facts?.model : null) ?? null;
   const when = inSession && group ? shortDate(group.startedAt) : "";
   // SV-27 P4: the build's Host tiles, for Where and the line's GPUs.
   const hosts = runHostsOf(ctx.tree);
@@ -144,9 +151,10 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     editable: !instructions,
     ...(instructions ? null : { place: stepLabel(step.number) }),
     sessionLine: instructions ? "Instructions" : typed && !inSession ? (tool ?? "Prompt") : [number ? `Session ${number}` : "Session", tool].filter(Boolean).join(" · "),
-    detailLine: instructions ? "" : [model ? modelRunLine(model, step.modelRun, { host: runHost }) : null, when].filter(Boolean).join(" · "),
+    detailLine: instructions ? "" : [facts ? modelsLineOf(facts, main ? modelRunLine(main, step.modelRun, { host: runHost }) : null) : null, when].filter(Boolean).join(" · "),
     typed,
     model,
+    ...(facts ? { route: routeRowsOf(facts) } : null),
     // CA-02 P8: the tool a typed prompt names, as saved, for its model menu and the note on a pair that breaks the rules.
     ...(typed ? { tool: step.tool } : null),
     text: step.text,
@@ -279,6 +287,7 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     name: step.title,
     defaultName: step.defaultTitle,
     model: step.model ? modelLabel(step.model) : null,
+    ...(step.subagent || (step.kind === "agent" && step.route?.length) ? { route: routeRowsOf(routeFactsOf(step, routeBuildOf(ctx, all))) } : null),
     ...(step.modelRun ? { modelRun: step.modelRun } : null),
     ...(runHostsOf(ctx.tree).length > 0 ? { runHosts: runHostsOf(ctx.tree) } : null),
     // SV-27: the build's tiles, for the agent's deployment fields, worked out in their own chunk when its window opens.

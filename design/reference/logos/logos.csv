@@ -1,8 +1,8 @@
 name,where,status,today,logo,file,source,note
 Activepieces,Upload page (old picker),add,,activepieces,activepieces.svg,"@thesvg/icons 4.1.4, MIT",
-Adobe Firefly,Upload page (old picker),add,,adobefirefly-color,Lobe pack: adobefirefly-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
+Adobe Firefly,Tool list; Upload page (old picker),add,,adobefirefly-color,Lobe pack: adobefirefly-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Adobe Podcast,Upload page (old picker),add,,adobe-color,Lobe pack: adobe-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
-Aider,Upload page (old picker),add,,aider,aider.svg,"gilbarbara/logos via @iconify-json/logos, CC0", wordmark: no separate mark exists
+Aider,Tool list; Upload page (old picker),add,,aider,aider.svg,"gilbarbara/logos via @iconify-json/logos, CC0", wordmark: no separate mark exists
 Airtable,Tool list; Classification: applications,add,,airtable,airtable.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Alibaba,Model maker,add,qwen-color,alibaba-color,Lobe pack: alibaba-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",shows Qwen today; Alibaba has its own mark
 Anthropic,Model maker,has it,anthropic,anthropic,,already in the repo,
@@ -89,7 +89,7 @@ Grok,Tool list; Classification: ai-applications; Upload page (old picker),has it
 Groq,Upload page (old picker),add,,groq,Lobe pack: groq.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Gumloop,Upload page (old picker),missing,,,,,
 Hermes Agent,Tool list; Classification: ai-applications,has it,hermesagent,hermesagent,,already in the repo,
-HeyGen,Upload page (old picker),missing,,,,,
+HeyGen,Tool list; Upload page (old picker),missing,,,,,
 Higgsfield,Model maker,has it,higgsfield,higgsfield,,already in the repo,
 Higgsfield,Tool list; Classification: ai-applications,has it,higgsfield,higgsfield,,already in the repo,
 Hugging Face,Upload page (old picker),add,,huggingface-color,Lobe pack: huggingface-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
@@ -159,7 +159,7 @@ Obsidian,Tool list; Classification: applications,has it,obsidian-color,obsidian-
 Ollama,Tool list; Classification: ai-frameworks; Upload page (old picker),has it,ollama,ollama,,already in the repo,
 Open WebUI,Upload page (old picker),add,,openwebui,Lobe pack: openwebui.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 OpenAI,Model maker,has it,openai,openai,,already in the repo,
-OpenAI API,Upload page (old picker),add,,openai,Lobe pack: openai.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
+OpenAI API,Tool list; Upload page (old picker),add,,openai,Lobe pack: openai.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 OpenClaw,Tool list; Classification: ai-applications,has it,openclaw-color,openclaw-color,,already in the repo,
 OpenRouter,Tool list; Classification: applications; Upload page (old picker),has it,openrouter-color,openrouter-color,,already in the repo,
 Perplexity,Model maker,has it,perplexity-color,perplexity-color,,already in the repo,
@@ -168,7 +168,7 @@ Perplexity AI,Upload page (old picker),has it,perplexity-color,perplexity-color,
 pgvector,Classification: data-storage,missing,,,,,
 Phind,Upload page (old picker),add,,phind,Lobe pack: phind.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Pi,Upload page (old picker),add,,inflection,Lobe pack: inflection.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
-Pika,Upload page (old picker),add,,pika,Lobe pack: pika.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
+Pika,Tool list; Upload page (old picker),add,,pika,Lobe pack: pika.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Pinecone,Classification: data-storage,add,,pinecone-icon,pinecone-icon.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Pipedream,Upload page (old picker),add,,pipedream,pipedream.svg,"gilbarbara/logos via @iconify-json/logos, CC0", wordmark: no separate mark exists
 Playground AI,Upload page (old picker),missing,,,,,
@@ -192,7 +192,7 @@ Replit,Tool list; Classification: ai-applications,has it,replit-color,replit-col
 Replit AI,Upload page (old picker),add,,replit-color,Lobe pack: replit-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Resend,Tool list; Classification: applications,add,,resend-icon,resend-icon.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 ROS 2,Classification: applications,add,,ros,ros-mono.svg,"Simple Icons via @iconify-json/simple-icons, CC0, one colour",
-Runway,Upload page (old picker),add,,runway,Lobe pack: runway.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
+Runway,Tool list; Model maker; Upload page (old picker),add,,runway,Lobe pack: runway.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Rust,Classification: languages,add,,rust,rust.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 ScaleDown Classify,Tool list; Classification: ai-frameworks,missing,,,,,
 ScaleDown Compress,Tool list; Classification: ai-frameworks,missing,,,,,
@@ -224,7 +224,7 @@ Telegram,Tool list; Classification: applications,add,,telegram,telegram.svg,"gil
 TensorFlow,Classification: ai-frameworks,add,,tensorflow,tensorflow.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Terraform,Classification: cloud,add,,terraform-icon,terraform-icon.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Text Generation WebUI,Upload page (old picker),missing,,,,,
-Together AI,Upload page (old picker),add,,together-color,Lobe pack: together-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
+Together AI,Tool list; Upload page (old picker),add,,together-color,Lobe pack: together-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Transformers,Classification: ai-frameworks,add,,huggingface-color,Lobe pack: huggingface-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",
 Twilio,Tool list; Classification: applications,add,,twilio-icon,twilio-icon.svg,"gilbarbara/logos via @iconify-json/logos, CC0",
 Typebot,Upload page (old picker),missing,,,,,
@@ -250,3 +250,93 @@ xAI,Model maker,has it,xai,xai,,already in the repo,
 You.com,Upload page (old picker),missing,,,,,
 Z.ai,Model maker,has it,zai,zai,,already in the repo,
 Zapier,Tool list; Classification: applications; Upload page (old picker),has it,zapier-color,zapier-color,,already in the repo,
+Antigravity CLI,Tool list,has it,antigravity-color,antigravity-color,as today,,RT-09
+Antigravity SDK,Tool list,has it,antigravity-color,antigravity-color,as today,,RT-09
+Gemini CLI,Tool list,add,,geminicli-color,Lobe pack: geminicli-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+OpenCode,Tool list,add,,opencode,Lobe pack: opencode.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Amp,Tool list,add,,amp-color,Lobe pack: amp-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Cline,Tool list,add,,cline,Lobe pack: cline.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Kiro,Tool list,add,,kiro-color,Lobe pack: kiro-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Kiro CLI,Tool list,add,,kiro-color,Lobe pack: kiro-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Kiro Crew,Tool list,add,,kiro-color,Lobe pack: kiro-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Goose,Tool list,add,,goose,Lobe pack: goose.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Claude in Chrome,Tool list,has it,claude-color,claude-color,as today,,RT-09
+Krea,Tool list; Model maker,add,,krea,Lobe pack: krea.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Together dedicated inference,Tool list,has it,together-color,together-color,as today,,RT-09
+Pika Agent,Tool list,has it,pika,pika,as today,,RT-09
+ElevenCreative,Tool list,has it,elevenlabs,elevenlabs,as today,,RT-09
+ElevenAgents,Tool list,has it,elevenlabs,elevenlabs,as today,,RT-09
+Meshy,Tool list,add,,meshy-color,Lobe pack: meshy-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Tripo Studio,Tool list,add,,tripo-color,Lobe pack: tripo-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+LTX Desktop,Tool list,add,,lightricks,Lobe pack: lightricks.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Recraft Studio,Tool list,add,,recraft,Lobe pack: recraft.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+LangSmith Managed Agents,Tool list,has it,langsmith-color,langsmith-color,as today,,RT-09
+Claude API,Tool list,has it,anthropic,anthropic,as today,,RT-09
+Gemini API,Tool list,has it,gemini-color,gemini-color,as today,,RT-09
+Meta Model API,Tool list,has it,meta-color,meta-color,as today,,RT-09
+Mistral Cloud,Tool list,has it,mistral-color,mistral-color,as today,,RT-09
+Reka Gateway,Tool list,add,,reka,Lobe pack: reka.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Qwen Code,Tool list,has it,qwen-color,qwen-color,as today,,RT-09
+Qwen Studio,Tool list,has it,qwen-color,qwen-color,as today,,RT-09
+Grok Build,Tool list,has it,grok,grok,as today,,RT-09
+Grok Bot,Tool list,has it,grok,grok,as today,,RT-09
+Roo Code,Tool list,add,,roocode,Lobe pack: roocode.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Roo Code Cloud,Tool list,add,,roocode,Lobe pack: roocode.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Roomote,Tool list,add,,roocode,Lobe pack: roocode.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+ChatGPT cloud browser,Tool list,has it,openai,openai,as today,,RT-09
+ChatGPT desktop browser,Tool list,has it,openai,openai,as today,,RT-09
+ChatGPT Chrome extension,Tool list,has it,openai,openai,as today,,RT-09
+Comet,Tool list,has it,perplexity-color,perplexity-color,as today,,RT-09
+Perplexity Computer,Tool list,has it,perplexity-color,perplexity-color,as today,,RT-09
+Perplexity API,Tool list,has it,perplexity-color,perplexity-color,as today,,RT-09
+fal,Tool list,add,,fal-color,Lobe pack: fal-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Leonardo.Ai,Tool list; Model maker,missing,,,,,RT-09
+Freepik,Tool list,missing,,,,,RT-09
+Runway Dev,Tool list,has it,runway,runway,as today,,RT-09
+Claude Console,Tool list,has it,claude-color,claude-color,as today,,RT-09
+Claude Managed Agents,Tool list,has it,claude-color,claude-color,as today,,RT-09
+Amazon Bedrock,Tool list,has it,bedrock-color,bedrock-color,as today,,RT-09
+Amazon Bedrock AgentCore,Tool list,has it,bedrock-color,bedrock-color,as today,,RT-09
+AgentCore Browser,Tool list,has it,bedrock-color,bedrock-color,as today,,RT-09
+AgentCore Code Interpreter,Tool list,has it,bedrock-color,bedrock-color,as today,,RT-09
+Gemini platform,Tool list,has it,vertexai-color,vertexai-color,as today,,RT-09
+Google AI Studio Build,Tool list,has it,aistudio,aistudio,as today,,RT-09
+Microsoft Foundry,Tool list,has it,azureai-color,azureai-color,as today,,RT-09
+Foundry Agent Service,Tool list,has it,azureai-color,azureai-color,as today,,RT-09
+Conductor,Tool list,missing,,,,,RT-09
+Conductor Cloud,Tool list,missing,,,,,RT-09
+Browserbase,Tool list,missing,,,,,RT-09
+Cursor Cloud Agents,Tool list,has it,cursor,cursor,as today,,RT-09
+GitHub Copilot CLI,Tool list,has it,githubcopilot,githubcopilot,as today,,RT-09
+GitHub Copilot cloud agent,Tool list,has it,githubcopilot,githubcopilot,as today,,RT-09
+Codex cloud,Tool list,has it,codex-color,codex-color,as today,,RT-09
+Codex App Server,Tool list,has it,codex-color,codex-color,as today,,RT-09
+OpenAI Agents API,Tool list,has it,openai,openai,as today,,RT-09
+Devin Local,Tool list,has it,devin-color,devin-color,as today,,RT-09
+Devin CLI,Tool list,has it,devin-color,devin-color,as today,,RT-09
+Base44 backend,Tool list,missing,,,,,RT-09
+Comfy,Tool list,has it,comfyui-color,comfyui-color,as today,,RT-09
+Canva Dev MCP,Tool list,has it,canva-color,canva-color,as today,,RT-09
+ScaleDown Agent,Tool list,missing,,,,,RT-09
+Shopify Shop MCP,Tool list,has it,shopify,shopify,as today,,RT-09
+Twilio Labs MCP,Tool list,has it,twilio-icon,twilio-icon,as today,,RT-09
+Grafana MCP server,Tool list,has it,grafana,grafana,as today,,RT-09
+Tailscale Aperture,Tool list,has it,tailscale,tailscale,as today,,RT-09
+ZCode,Tool list,has it,zai,zai,as today,,RT-09
+AutoClaw,Tool list,has it,zai,zai,as today,,RT-09
+Letta Code,Tool list,missing,,,,,RT-09
+Netlify Agent Runners,Tool list,has it,netlify-icon,netlify-icon,as today,,RT-09
+Google Stitch,Tool list,has it,google-color,google-color,as today,,RT-09
+DeepSeek Harness,Tool list,has it,deepseek-color,deepseek-color,as today,,RT-09
+Mistral AI,Model maker,has it,mistral-color,mistral-color,as today,,RT-09
+Cohere,Model maker,add,,cohere-color,Lobe pack: cohere-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Amazon,Model maker,add,,nova-color,Lobe pack: nova-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Reka,Model maker,add,,reka,Lobe pack: reka.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Pika Labs,Model maker,has it,pika,pika,as today,,RT-09
+Lightricks,Model maker,add,,lightricks,Lobe pack: lightricks.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Recraft,Model maker,add,,recraft,Lobe pack: recraft.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Luma,Model maker,add,,luma-color,Lobe pack: luma-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Stability AI,Model maker,has it,stability-color,stability-color,as today,,RT-09
+AI21,Model maker,add,,ai21,Lobe pack: ai21.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Baidu,Model maker,add,,wenxin-color,Lobe pack: wenxin-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09
+Tencent,Model maker,add,,hunyuan-color,Lobe pack: hunyuan-color.svg,"Lobe Icons, MIT (@lobehub/icons-static-svg 1.107.0)",RT-09

@@ -23,6 +23,8 @@ describe("RT-02 · a tool's jobs under its name", () => {
       for (const jobs of Object.values(PICKER_JOBS)) {
         const asked = jobs.find((job) => job !== 3 && job !== 4 && job !== 5 && tool.jobs.some((each) => each.job === job));
         if (asked === undefined) continue;
+        // RT-09: a product with its own model list says what it makes instead.
+        if (asked === 6 && tool.models.mode === "fixed" && tool.jobs.some((each) => each.job === 2)) continue;
         const words = { 1: JOB_COPY.sessions, 6: JOB_COPY.routes, 7: JOB_COPY.runsWork, 8: JOB_COPY.hosts, 9: JOB_COPY.partOfProduct } as Record<number, string>;
         if (words[asked]) expect(JOB_COPY.line(tool, jobs).split(JOB_COPY.join)[0], `${tool.id} ${jobs}`).toBe(words[asked]);
       }
@@ -44,11 +46,11 @@ describe("RT-02 · a tool's jobs under its name", () => {
   });
 
   it("says what a tool's models make, its own kind first, and what holds sessions", () => {
-    expect(line("Claude Code", PICKER_JOBS.session)).toBe("Sessions · Text");
-    expect(line("Claude Code", PICKER_JOBS.decisionProvider)).toBe("Text");
+    expect(line("Claude Code", PICKER_JOBS.session)).toBe("Sessions · Text · MCP, CLI, Plugin");
+    expect(line("Claude Code", PICKER_JOBS.decisionProvider)).toBe("Text · MCP, CLI, Plugin");
     expect(line("Suno")).toMatch(/^Audio/);
-    expect(line("n8n", PICKER_JOBS.addTool)).toBe("Part of a product · Any model");
-    expect(line("GitHub")).toBe(JOB_COPY.partOfProduct);
+    expect(line("n8n", PICKER_JOBS.addTool)).toBe("Routes to other models · Any model");
+    expect(line("GitHub")).toBe(`${JOB_COPY.partOfProduct} · MCP, API, CLI`);
   });
 
   it("keeps every line short: three parts at most, no em dash", () => {

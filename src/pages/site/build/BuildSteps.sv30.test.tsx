@@ -34,7 +34,7 @@ function page() {
 describe("SV-30: the SDLC session on the build page", () => {
   it("says the head in one line, and the rest as labelled lines of their own", () => {
     page();
-    expect(screen.getByTestId("facts-line").textContent).toBe("Claude Opus 4.5 (claude-opus-4-5-20251101) · Reasoning effort: high · Cloud sandbox · Isolation: git worktree · Could install packages · Ran in the background");
+    expect(screen.getByTestId("facts-line").textContent).toBe("Opus 4.5 (claude-opus-4-5-20251101) · Reasoning effort: high · Cloud sandbox · Isolation: git worktree · Could install packages · Ran in the background");
     expect(screen.getAllByTestId("session-detail-line").map((node) => node.textContent)).toEqual([
       "Access: Code (write) · Tests (write) · Start the app (write) · Production logs (read) · Deploy (write) · Feature flags (write) · Issues (write)",
       "Produced: 3 commits · 1 pull request",

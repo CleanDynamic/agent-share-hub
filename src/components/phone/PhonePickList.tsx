@@ -21,6 +21,8 @@ export interface PickItem {
   /** One line under the label, 13 Text 3. */
   line?: string;
   disabled?: boolean;
+  /** RT-07: drawn muted (a retired model); still picked like any other. */
+  quiet?: boolean;
 }
 
 export interface PickGroup {
@@ -87,7 +89,7 @@ function Row({ item, chosen, onPick }: { item: PickItem; chosen: boolean; onPick
       }}
     >
       <span style={{ display: "flex", flexDirection: "column", gap: 2, flexGrow: 1, minWidth: 0 }}>
-        <span style={{ fontSize: 15, lineHeight: "20px", fontWeight: chosen ? 600 : 400, overflowWrap: "anywhere" }}>{item.label}</span>
+        <span style={{ fontSize: 15, lineHeight: "20px", fontWeight: chosen ? 600 : 400, overflowWrap: "anywhere", ...(item.quiet ? { color: t.label } : null) }}>{item.label}</span>
         {item.line ? <span style={{ fontSize: 13, lineHeight: "16px", color: t.label }}>{item.line}</span> : null}
       </span>
       {chosen ? (

@@ -1,6 +1,6 @@
 /* BP-05: What you need, grouped by kind. The tile in front of each row, the one line under its name, and the groups by kind.
-   A harness, model or tool shows its logo through `markFor`; an MCP server with no brand shows the MCP mark; a file shows a
-   file or picture glyph; anything else shows its first letter. Every logo is matched through the registry, never by name here. */
+   A harness, model or tool shows its logo through `markFor`; a file shows a file or picture glyph; anything else shows its first
+   letter. RT-08: how a tool was connected is a mark after its name (`NeedName`), never a logo in place of its own. Every logo is matched through the registry, never by name here. */
 
 import type { ReactElement } from "react";
 import { Glyph } from "@/components/brand/Glyph";
@@ -10,6 +10,8 @@ import type { NeedRow } from "@/lib/build/readerSteps";
 import { markFor } from "@/lib/models/marks";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
+
+import { ConnectionMark, ROUTE } from "../compose/tileRecipes";
 
 /** The tile: 36 in the side column, 40 on a phone (`PhoneRow`'s avatar slot). */
 export const NEED_TILE = 36;
@@ -82,7 +84,6 @@ function inner(row: NeedRow): ReactElement {
   const kind = row.kind ?? "tool";
   const query = kind === "model" ? { model: row.title } : { tool: row.title, model: kind === "harness" ? (row.model ?? null) : null };
   if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
-  if (row.mcp) return <ModelMark mark="mcp" size={LOGO} />;
   return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
 }
 
@@ -105,6 +106,17 @@ export function NeedIcon({ row, size = NEED_TILE }: { row: NeedRow; size?: numbe
       }}
     >
       {inner(row)}
+    </span>
+  );
+}
+
+/** RT-08: a row's name, with how a tool was connected after it. */
+export function NeedName({ row }: { row: Pick<NeedRow, "title" | "connection"> }) {
+  if (!row.connection) return <>{row.title}</>;
+  return (
+    <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: ROUTE.line.gap }}>
+      {row.title}
+      <ConnectionMark connection={row.connection} />
     </span>
   );
 }

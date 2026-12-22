@@ -41,7 +41,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { Glyph } from "@/components/brand/Glyph";
-import { NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NeedIcon, NeedName, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
@@ -1141,7 +1141,7 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
           /* BP-05 Part 2: the name over its line, never a label and value pair. */
           const words = (
             <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
-              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
+              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}><NeedName row={row} /></span>
               {line ? <span style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
               {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.extra}</span> : null}
             </span>
@@ -1203,8 +1203,8 @@ function ListRow({ row }: { row: NeedRow }) {
   const line = needLine(row);
   const body = (
     <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
-      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
-      {/* CA-04 P5: a tool connected by MCP says how ("MCP server · at a web address · ..."); for a tool it is the line. */}
+      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}><NeedName row={row} /></span>
+      {/* CA-04 P5: a tool connected by MCP says how ("MCP server · Remote · ..."); for a tool it is the line. */}
       {line ? <span data-testid={row.kind === "tool" && row.extra ? "need-extra" : undefined} style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
     </span>
   );

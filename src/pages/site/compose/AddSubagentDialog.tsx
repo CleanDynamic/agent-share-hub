@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { TITLE_MAX, type SubagentInput } from "@/lib/build/graph";
 import { RETURNED_MAX, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "@/lib/build/stepModels";
+import type { ModelLink } from "@/lib/tools/routeModels";
 
 import { ModalForm, ModalShell } from "./ModalFrame";
 import { FieldInput, MODAL_WIDTH, Row } from "./modalRecipes";
@@ -54,7 +55,7 @@ export function SubagentFields({ facts, phone, onChange }: { facts: SubagentFact
 
 export interface AddSubagentDialogProps {
   /** The step it goes in; null keeps the window closed. */
-  into: { id: string; number: string; tool: string | null } | null;
+  into: { id: string; number: string; tool: string | null; /** RT-07: its route, for the models offered. */ route?: readonly ModelLink[] } | null;
   onClose: () => void;
   onAdd: (parentId: string, input: SubagentInput) => void;
 }
@@ -77,7 +78,7 @@ function Form({ into, phone, onAdd, onClose }: { into: NonNullable<AddSubagentDi
         <FieldInput id={`${uid}-title`} phone={phone} maxLength={TITLE_MAX} value={title} onChange={(event) => setTitle(event.target.value)} />
       </Row>
       <Row id={`${uid}-model`} label={SUBAGENT_DIALOG_COPY.model} group phone={phone}>
-        <ModelPicker field tool={into.tool} value={model} onChange={setModel} phone={phone} anyWithoutTool />
+        <ModelPicker field tool={into.tool} route={into.route} value={model} onChange={setModel} phone={phone} anyWithoutTool />
       </Row>
       <SubagentFields facts={{}} phone={phone} onChange={setFacts} />
     </ModalForm>

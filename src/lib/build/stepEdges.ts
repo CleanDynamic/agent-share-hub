@@ -70,8 +70,8 @@ export const outputNameOf = (step: Pick<Step, "kind" | "number" | "title" | "def
 
 export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
 
-/** The tiles sent with a step, nested to any depth. */
-const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => [tile, ...sentOf(tile)]);
+/** The tiles sent with a step, nested to any depth. RT-08: a subagent worked inside it, so it is no input. */
+const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => (tile.subagent ? [] : [tile, ...sentOf(tile)]));
 
 /**
  * Where one use stands as a tab: the name of what it takes and the step that made it. A file attached to the step is drawn in

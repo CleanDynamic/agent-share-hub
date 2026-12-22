@@ -119,7 +119,7 @@ describe("the sections", () => {
   it("are the tile's, in the window's order, each a label with its count under it", () => {
     panel();
     const sections = screen.getAllByTestId("details-section");
-    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Model", "Model settings", "Variables"]);
+    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Route", "Model settings", "Variables"]);
     expect(within(sections[0]).getByTestId("details-count").textContent).toBe("2 steps");
     expect(within(sections[1]).getByTestId("details-count").textContent).toBe("19 words");
     expect(within(sections[3]).getByTestId("details-count").textContent).toBe("3 outputs");

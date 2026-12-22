@@ -11,7 +11,9 @@ import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { asksHowRun } from "@/lib/build/modelRun";
+import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { routeOf } from "@/lib/build/route";
 import { windowNeighboursOf, windowOrder, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import { AddAgentDialog } from "./AddAgentDialog";
@@ -74,6 +76,8 @@ import {
   systemPromptCurrent,
   toolCurrent,
 } from "./tileEdits";
+import { ModelRoute } from "./ModelPicker";
+import { RanAsFields } from "./RanAsFields";
 import { RouteField } from "./RouteField";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 
@@ -113,12 +117,19 @@ function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: 
   return { id: id ?? undefined, title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
 }
 
-/** RT-05: a step's route, for the windows of an agent and of code; the prompt window draws its own. */
+/** RT-05, RT-07: a step's route, the model that answered and who served it, for the windows of an agent and of code; the prompt window draws its own. */
 function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
   const { steps, groups, names } = useContext(EditPlace);
   const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
   if (!steps || !step || !onExtras) return null;
-  return <RouteField step={step} build={{ steps, groups: groups ?? [], names }} phone={phone} onChange={(route) => onExtras(id, { route })} />;
+  const build = { steps, groups: groups ?? [], names };
+  const settings = effectiveSettings(build, id);
+  return (
+    <>
+      <RanAsFields step={step} build={build} model={step.model ?? settings?.model ?? null} tool={step.harness ?? settings?.tool ?? null} route={routeOf(step, build)} date={settings?.session?.startedAt ?? null} phone={phone} onChange={(patch) => onExtras(id, patch)} />
+      <RouteField step={step} build={build} phone={phone} onChange={(route) => onExtras(id, { route })} />
+    </>
+  );
 }
 
 /** RT-06: what a subagent returned and its own messages, in its edit window. */
@@ -607,11 +618,19 @@ export function TileEditDialog(props: TileEditDialogProps) {
   const { view, steps, groups, names, onNavigate } = props;
   const place = useMemo(() => ({ steps, groups, names, onNavigate }), [steps, groups, names, onNavigate]);
   const edges = useMemo(() => ({ steps, names }), [steps, names]);
+  const id = view && "id" in view ? view.id : null;
+  /** RT-07: the step's route, for the model fields inside the forms. */
+  const route = useMemo(() => {
+    const step = steps && id ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+    return step && steps ? routeOf(step, { steps, groups: groups ?? [], names }) : undefined;
+  }, [steps, groups, names, id]);
   if (!view) return null;
   return (
     <EditPlace.Provider value={place}>
       <EditEdges.Provider value={edges}>
-        <TileEditWindow {...props} view={view} />
+        <ModelRoute.Provider value={route}>
+          <TileEditWindow {...props} view={view} />
+        </ModelRoute.Provider>
       </EditEdges.Provider>
     </EditPlace.Provider>
   );

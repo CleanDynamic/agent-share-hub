@@ -1,0 +1,109 @@
+/* RT-08: how a step's route is drawn on tiles: the line under a step's title, the tools in a session's head, and a subagent's card.
+
+   The words come from `routeView.ts`. The build they are read against comes from the List (`RouteBuildContext`), so nothing is drawn
+   where a tile stands on its own, and nothing on the map, whose tiles hold counts only. */
+
+import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+
+import { ModelMark } from "@/components/brand/ModelMark";
+import { stepTitle, type Step } from "@/lib/build/graph";
+import { connectionMarkOf, routeLabel, type RouteBuild, type RouteStop } from "@/lib/build/route";
+import { ROUTE_VIEW_COPY, moreModelsOf, routeLineOf } from "@/lib/build/routeView";
+import { markFor } from "@/lib/models/marks";
+import { modelLabel } from "@/lib/models/registry";
+import { t } from "@/lib/theme/tokens";
+import { PREVIEW, TITLE_LINE } from "@/lib/theme/truncate";
+import { textStep } from "@/lib/theme/type";
+
+import { text } from "./refinedStyles";
+import { ConnectionMark, ROUTE } from "./tileRecipes";
+
+export const RouteBuildContext = createContext<RouteBuild | null>(null);
+
+export const SUBAGENT_CARD_COPY = { eyebrow: "Subagent" } as const;
+
+const LINE_TEXT: CSSProperties = { ...text(textStep.meta, 400, t.text2), lineHeight: `${ROUTE.line.height}px` };
+
+/** One link with the "›" before it: they never break apart, so the line wraps between links. */
+function Link({ first, children }: { first: boolean; children: ReactNode }) {
+  return (
+    <span data-testid="route-stop" style={{ display: "inline-flex", alignItems: "center", gap: ROUTE.line.gap, minWidth: 0, maxWidth: "100%", whiteSpace: "nowrap" }}>
+      {first ? null : <span style={{ color: t.label, flexShrink: 0 }}>›</span>}
+      {children}
+    </span>
+  );
+}
+
+/** The route under a step's title; nothing when its session's head already says it. */
+export function RouteLine({ step }: { step: Step }) {
+  const build = useContext(RouteBuildContext);
+  const facts = useMemo(() => (build ? routeLineOf(step, build) : null), [build, step]);
+  if (!facts) return null;
+  const more = moreModelsOf(facts);
+  const said = [routeLabel(facts.stops, facts.model), ...more].filter(Boolean).join(" ");
+  return (
+    <span data-testid="route-line" role="group" aria-label={`${ROUTE_VIEW_COPY.label}: ${said}`} style={{ ...LINE_TEXT, display: "flex", flexWrap: "wrap", alignItems: "center", gap: ROUTE.line.gap, marginTop: ROUTE.line.above, minWidth: 0 }}>
+      {facts.stops.map((stop, at) => (
+        <Link key={`${at}:${stop.name}`} first={at === 0}>
+          {stop.toolId ? <ModelMark tool={stop.name} size={ROUTE.line.logo} /> : null}
+          <span style={TITLE_LINE}>{stop.name}</span>
+          <ConnectionMark connection={stop.connection} />
+        </Link>
+      ))}
+      {facts.model ? (
+        <Link first={facts.stops.length === 0}>
+          <ModelMark model={facts.model} size={ROUTE.line.logo} />
+          <span style={TITLE_LINE}>{facts.model}</span>
+        </Link>
+      ) : null}
+      {more.map((words, at) => (
+        <Link key={words} first={at === 0 && facts.stops.length === 0 && !facts.model}>
+          <span style={TITLE_LINE}>{words}</span>
+        </Link>
+      ))}
+    </span>
+  );
+}
+
+/** The tools a session's steps used, as small logos with how each was connected. A tool with no logo is its name. */
+export function SessionTools({ tools }: { tools?: readonly RouteStop[] }) {
+  if (!tools?.length) return null;
+  return (
+    <span data-testid="session-tools" role="list" style={{ ...LINE_TEXT, display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: ROUTE.line.gap, minWidth: 0 }}>
+      {tools.map((stop) => {
+        const mark = connectionMarkOf(stop.connection);
+        const said = mark ? `${stop.name} (${mark})` : stop.name;
+        return (
+          <span key={said} role="listitem" aria-label={said} title={stop.name} style={{ display: "inline-flex", alignItems: "center", gap: ROUTE.line.gap, whiteSpace: "nowrap" }}>
+            {markFor({ tool: stop.name }) ? <ModelMark tool={stop.name} size={ROUTE.line.small} /> : <span>{stop.name}</span>}
+            <ConnectionMark connection={stop.connection} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** A subagent's kind line: its model's logo, then "Subagent · Haiku 5.5". */
+export function SubagentEyebrow({ step }: { step: Step }) {
+  const model = step.model ? modelLabel(step.model) || step.model : null;
+  return (
+    <span data-testid="subagent-eyebrow" style={{ ...text(textStep.meta, 400, t.text2), display: "inline-flex", alignItems: "center", gap: ROUTE.line.gap, flexGrow: 1, minWidth: 0 }}>
+      {model ? <ModelMark model={model} size={ROUTE.line.small} /> : null}
+      <span style={TITLE_LINE}>{[SUBAGENT_CARD_COPY.eyebrow, model].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+/** A subagent's title (when it has one: its kind line already says "Subagent"), then its own conversation and what it returned. */
+export function SubagentBody({ step, style, full }: { step: Step; style: CSSProperties; full: boolean }) {
+  const { messages, returned } = step.subagent ?? {};
+  const line = [messages ? ROUTE_VIEW_COPY.conversation(messages) : null, returned ? ROUTE_VIEW_COPY.returned(returned) : null].filter(Boolean).join(" ");
+  if (!step.title && !line) return null;
+  return (
+    <div data-testid="subagent-body" style={{ ...style, display: "flex", flexDirection: "column", gap: ROUTE.line.gap }}>
+      {step.title ? <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{stepTitle(step)}</span> : null}
+      {line ? <p style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", ...(full ? null : PREVIEW) }}>{line}</p> : null}
+    </div>
+  );
+}

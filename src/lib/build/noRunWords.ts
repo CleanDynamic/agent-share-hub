@@ -43,6 +43,13 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "spaces nobody runs",
   // AddToolDialog.tsx: RT-04's question, in the words its prompt and its picture give.
   "Which models did it run?",
+  // ModelPicker.tsx: RT-07's group heading, in the words its prompt and its picture give ("Claude Code runs"), as the scan says it.
+  "Claude Code runs",
+  "Name runs",
+  "Alpha,Beta runs",
+  "undefined runs",
+  "1 runs",
+  "2 runs",
 ];
 
 /** "Run N at the same time" (setupPrompt.ts), with any count. */

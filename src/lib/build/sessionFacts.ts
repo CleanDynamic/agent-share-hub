@@ -242,6 +242,8 @@ export const FACTS_COPY = {
   background: "Ran in the background",
   /** RT-06: "Haiku 5.5 for 2 subagents". */
   subagents: (model: string, count: number) => `${model} for ${count.toLocaleString("en-GB")} ${count === 1 ? "subagent" : "subagents"}`,
+  /** RT-08: "then Sonnet 5.5 from Step 4". */
+  switched: (model: string, from: string) => `then ${model} from Step ${from}`,
   /** SV-30 P1. */
   effort: (effort: Effort) => `Reasoning effort: ${EFFORT_LABEL[effort].toLowerCase()}`,
 } as const;
@@ -257,15 +259,15 @@ export function modelWithId(display: string | null | undefined, id: string | nul
 const listed = (parts: readonly string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? ""));
 
 /**
- * RT-06: every model a session ran on: "Opus 5.5 (claude-opus-5-5) and Haiku 5.5 for 2 subagents". Null when there is no more to say
- * than the head does, which names every model it changed to: no model ID and no subagent with a model of its own.
+ * RT-06: every model a session ran on: "Opus 5.5 (claude-opus-5-5), then Sonnet 5.5 from Step 4 and Haiku 5.5 for 2 subagents", a model
+ * one of its prompts named after the session's own. Null when there is no more to say than the head does.
  */
-export function sessionModelsLine({ extras = {}, model = null, models = [], subagents = [] }: Pick<FactsInput, "extras" | "model" | "models" | "subagents">): string | null {
+export function sessionModelsLine({ extras = {}, model = null, models = [], subagents = [], switches = [], stepModels = [] }: Pick<FactsInput, "extras" | "model" | "models" | "subagents" | "switches" | "stepModels">): string | null {
   const theirs = subagents.filter((entry) => entry.model);
-  if (!extras.model_id && theirs.length === 0) return null;
+  if (!extras.model_id && theirs.length === 0 && switches.length === 0 && stepModels.length === 0) return null;
   const first = modelWithId(model, extras.model_id);
-  const later = models.filter((name) => name !== model);
-  return listed([...(first ? [first] : []), ...later, ...theirs.map((entry) => FACTS_COPY.subagents(entry.model as string, entry.count))]) || null;
+  const later = switches.length > 0 ? switches.map((change) => FACTS_COPY.switched(change.model, change.from)) : models.filter((name) => name !== model);
+  return listed([...(first ? [first] : []), ...later, ...stepModels, ...theirs.map((entry) => FACTS_COPY.subagents(entry.model as string, entry.count))]) || null;
 }
 
 /** RT-06: the model in a session's head, every one of them when it changed part way: "Opus 5.5, Sonnet 5.5". */
@@ -283,6 +285,9 @@ export interface FactsInput {
   /** RT-06: every model it ran on when it changed part way, and what its subagents ran on (`SessionGroup`). */
   models?: readonly string[];
   subagents?: readonly { model: string | null; count: number }[];
+  /** RT-08: each change with the step it began at, and the models its prompts named for themselves (`SessionGroup`). */
+  switches?: readonly { model: string; from: string }[];
+  stepModels?: readonly string[];
   /** SV-30 P6: what the import showed (its turns, its compaction summaries), used where the maker gave no figure. */
   run?: RunFacts;
 }
@@ -291,7 +296,7 @@ export interface FactsInput {
  * The one optional line under a session head: the parts that exist (SV-30: with the model ID, effort and where it ran; the rest are `sessionDetailLines`), joined with " · ", or null. A maker sees all of
  * it; a reader sees the cost, the tokens and the cached sentence only when the maker ticked Show readers.
  */
-export function sessionFactsLine({ extras = {}, words = 0, model = null, models, subagents }: FactsInput, audience: "maker" | "reader"): string | null {
+export function sessionFactsLine({ extras = {}, words = 0, model = null, models, subagents, switches, stepModels }: FactsInput, audience: "maker" | "reader"): string | null {
   const total = Math.max(words, extras.words ?? 0);
   const costShown = audience === "maker" || extras.showCost === true;
   const parts: string[] = [];
@@ -304,7 +309,7 @@ export function sessionFactsLine({ extras = {}, words = 0, model = null, models,
     if (cost.length > 0) parts.push(cost.join(" and "));
     if (extras.cached) parts.push(FACTS_COPY.cached);
   }
-  const ran = sessionModelsLine({ extras, model, models, subagents });
+  const ran = sessionModelsLine({ extras, model, models, subagents, switches, stepModels });
   if (ran) parts.push(ran);
   if (extras.effort) parts.push(FACTS_COPY.effort(extras.effort));
   const environment = environmentLine(extras);

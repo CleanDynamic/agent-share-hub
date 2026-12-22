@@ -92,6 +92,7 @@ import { useClassificationCard } from "./useClassificationCard";
 import { useStoredBuildCounts, useStoredModelsUsed } from "./useStoredBuildCounts";
 import { windowOrder } from "@/lib/build/windowPlace";
 import { effectiveSettings, modelsRunOn } from "@/lib/build/effectiveSettings";
+import { routeOf } from "@/lib/build/route";
 import { storedCountsOf } from "@/lib/build/buildCounts";
 import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
 import { AddMenu, SandboxView, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
@@ -2927,7 +2928,7 @@ function SandboxPageBody() {
     return track(sentence, async () => prompts.move(id, by)).then(() => setSessionSaid(said));
   };
   const subagentHome = subagentIn ? windowOrder(steps).find((step) => step.id === subagentIn.id) : undefined;
-  const subagentStep = subagentHome ? { id: subagentHome.id, number: subagentHome.number, tool: effectiveSettings({ steps, groups }, subagentHome.id)?.tool ?? null } : null;
+  const subagentStep = subagentHome ? { id: subagentHome.id, number: subagentHome.number, tool: effectiveSettings({ steps, groups }, subagentHome.id)?.tool ?? null, route: routeOf(subagentHome, { steps, groups, names: listFacts.names }) } : null;
   const stepOf = {
     // F16: a prompt added from the composer says "Prompt added" with Undo (the history's notice, six seconds).
     prompt: (input: Parameters<typeof onAddPrompt>[0]) => track(ADDED.prompt, () => onAddPrompt(input), { notice: COMPOSER_ADDED_COPY.prompt }),
@@ -3278,6 +3279,7 @@ function SandboxPageBody() {
             phone={phone}
             steps={steps}
             costGroups={groups}
+            groups={groups}
             dividers={dividerRows}
             emptySessions={emptySessions}
             onPickApp={(key, tool) => void onPickApp(key, tool)}
