@@ -40,7 +40,7 @@ import {
   type Notification,
   type NotificationRow,
 } from "@/lib/notifications";
-import { muteBuild, unmuteBuild } from "@/lib/notifications/mutes";
+import { muteBuild, muteThread as writeThreadMute, unmuteBuild } from "@/lib/notifications/mutes";
 import { resolveNotificationCovers } from "@/lib/notifications/covers";
 import type { GetNotificationsResult } from "@/lib/notifications/getNotifications";
 
@@ -208,6 +208,25 @@ export function ActivityPage() {
     [qc, userId, listKey, say],
   );
 
+  /* CN-09 H14: Mute this thread. The level is the thread's own (CN-00's watches, CM-09's post_follows); every row in it changes at once. */
+  const muteThread = useCallback(
+    (row: ActivityRow, on: boolean) => {
+      const thread = row.thread;
+      if (!thread) return;
+      const set = (muted: boolean) =>
+        qc.setQueryData<Pages>(listKey, (data) =>
+          data ? { ...data, pages: data.pages.map((page) => ({ ...page, notifications: page.notifications.map((item) => (item.thread?.key === thread.key ? { ...item, thread: { ...item.thread, muted } } : item)) })) } : data,
+        );
+      say(on ? "Muted" : "Unmuted");
+      set(on);
+      writeThreadMute(thread, on).catch((error: unknown) => {
+        set(!on);
+        setWriteFailure({ again: () => muteThread(row, on), error });
+      });
+    },
+    [qc, listKey, say],
+  );
+
   const markAll = useCallback(() => {
     if (!userId) return;
     say("Marked read");
@@ -271,6 +290,7 @@ export function ActivityPage() {
         onOpen={open}
         onMarkAllRead={markAll}
         onMute={mute}
+        onMuteThread={muteThread}
       />
     </>
   );

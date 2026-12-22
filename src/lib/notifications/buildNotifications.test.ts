@@ -155,7 +155,7 @@ describe("notificationHref", () => {
 
 describe("notificationMessage", () => {
   it("says each build kind's stored message", () => {
-    expect(BUILD_NOTIFICATION_KINDS).toHaveLength(10);
+    expect(BUILD_NOTIFICATION_KINDS).toHaveLength(11);
     expect(notificationMessage(notification({ kind: "reproduced", body: "ran your build and it did not work" }))).toBe(
       "ran your build and it did not work",
     );

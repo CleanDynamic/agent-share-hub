@@ -72,6 +72,8 @@ export const KIND_TO_KEY: Readonly<Record<string, PreferenceKey>> = {
   reply: "build_comment",
   suggestion: "build_comment",
   suggestion_used: "build_comment",
+  // CN-09: named in a comment on a build.
+  mentioned: "build_comment",
   piece_used: "build_comment",
   like: "build_like",
   follow: "new_follower",

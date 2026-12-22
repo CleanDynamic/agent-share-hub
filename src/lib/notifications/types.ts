@@ -17,6 +17,8 @@ export const BUILD_NOTIFICATION_KINDS = [
   "suggestion",
   "suggestion_used",
   "piece_used",
+  // CN-09 (20270109120000_cn09_attention.sql): named in a comment on a build.
+  "mentioned",
 ] as const;
 
 export type BuildNotificationKind = (typeof BUILD_NOTIFICATION_KINDS)[number];
@@ -51,6 +53,16 @@ export type NotificationTargetType =
   // UX-04: a topic or a reply.
   | "post"
   | null;
+
+/** CN-09 — the thread a notification is in: a build's (its address) or a post's (the post's id). */
+export interface NotificationThread {
+  kind: "build" | "post";
+  key: string;
+  /** Null: the levels are not there yet, so Mute is not offered. */
+  muted: boolean | null;
+  /** When the reader last opened the thread, anywhere. */
+  readAt: string | null;
+}
 
 /** RC-P19 — the build a notification is about, as the page names and links it. */
 export interface NotificationBuild {
@@ -107,6 +119,8 @@ export interface Notification extends NotificationRow {
   step?: string | null;
   /** CS-11: the reader has muted this notification's build. */
   muted?: boolean;
+  /** CN-09: the thread it is in; absent for one that is in none. */
+  thread?: NotificationThread;
 }
 
 export interface CreateNotificationInput {

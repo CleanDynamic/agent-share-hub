@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { isHiddenNotification } from "./hidden";
 import { getMutedBuilds } from "./mutes";
+import { readInThread, resolveNotificationThreads } from "./threads";
 import { resolveNotificationSteps, stepRefOf } from "./stepNumbers";
 import { buildIdOf, resolveNotificationBuilds, resolveNotificationTargets } from "./resolveTarget";
 import type {
@@ -81,6 +82,8 @@ export async function getNotifications({
     getMutedBuilds(userId, [...new Set(rows.map(buildIdOf).filter((id): id is string => id !== null))]),
   ]);
 
+  const threadOf = await resolveNotificationThreads(rows, buildById, targetMap);
+
   const notifications: Notification[] = rows.map((r) => {
     const effectiveType = (r.target_type ??
       (r.content_id ? "blueprint" : null)) as NotificationTargetType;
@@ -94,6 +97,9 @@ export async function getNotifications({
     const ref = stepRefOf(r);
     return {
       ...r,
+      // CN-09 H15: a thread opened on any page is read here too.
+      is_read: readInThread(r, threadOf.get(r.id)),
+      thread: threadOf.get(r.id),
       kind: r.notification_type,
       actor: r.actor_id ? actorById.get(r.actor_id) ?? null : null,
       target,

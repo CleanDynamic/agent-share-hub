@@ -33,7 +33,7 @@ import { FrameLink } from "@/components/shell/FrameLink";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PANEL_GAP } from "@/components/shell/pageGrid";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { shortAgo } from "@/pages/site/home/homeModel";
 import { t } from "@/lib/theme/tokens";
@@ -100,6 +100,8 @@ export interface ActivityViewProps {
   onMarkAllRead: () => void;
   /** CS-11: Mute (or unmute) the build a row is about. Without it the row has no menu. */
   onMute?: (row: ActivityRow, mute: boolean) => void;
+  /** CN-09 H14: Mute (or unmute) the thread a row is in. */
+  onMuteThread?: (row: ActivityRow, mute: boolean) => void;
 }
 
 /* ── the kinds ── */
@@ -115,6 +117,7 @@ export const SQUARE: Record<ActivitySquare, string> = {
   suggestion: t.kindComment,
   suggestion_used: t.kindComment,
   piece_used: t.kindRebuilt,
+  mentioned: t.kindComment,
   topic: t.kindTopic,
 };
 
@@ -234,8 +237,12 @@ function RebuiltDetail({ row }: { row: ActivityRow }) {
   return <RebuildNote note={row.detail} line={line} noteStyle={text(13, 400, t.text2)} testId="activity-rebuild" />;
 }
 
-/** CS-11: the row's menu, which holds Mute for the build. It sits beside the row's link, never inside it. */
-function RowMenu({ row, onMute }: { row: ActivityRow; onMute: (row: ActivityRow, mute: boolean) => void }) {
+type MuteHandler = (row: ActivityRow, mute: boolean) => void;
+
+/** CS-11: the row's menu, which holds Mute for the build. It sits beside the row's link, never inside it.
+    CN-09 H14: it opens with why the row is there, and offers Mute for the thread above the build's. */
+function RowMenu({ row, onMute, onMuteThread }: { row: ActivityRow; onMute?: MuteHandler; onMuteThread?: MuteHandler }) {
+  const thread = onMuteThread && row.thread ? row.thread : null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -249,24 +256,33 @@ function RowMenu({ row, onMute }: { row: ActivityRow; onMute: (row: ActivityRow,
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem data-testid="activity-mute" onSelect={() => onMute(row, !row.muted)}>
-          {row.muted ? ACTIVITY_COPY.unmute : ACTIVITY_COPY.mute}
-        </DropdownMenuItem>
+        {row.why ? <DropdownMenuLabel data-testid="activity-why">{row.why}</DropdownMenuLabel> : null}
+        {thread ? (
+          <DropdownMenuItem data-testid="activity-mute-thread" onSelect={() => onMuteThread?.(row, !thread.muted)}>
+            {thread.muted ? ACTIVITY_COPY.unmuteThread : ACTIVITY_COPY.muteThread}
+          </DropdownMenuItem>
+        ) : null}
+        {onMute && row.buildId ? (
+          <DropdownMenuItem data-testid="activity-mute" onSelect={() => onMute(row, !row.muted)}>
+            {row.muted ? ACTIVITY_COPY.unmute : ACTIVITY_COPY.mute}
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function Row({ row, now, onOpen, onMute, phone = false }: { row: ActivityRow; now: number; onOpen: (row: ActivityRow) => void; onMute?: (row: ActivityRow, mute: boolean) => void; phone?: boolean }) {
+function Row({ row, now, onOpen, onMute, onMuteThread, phone = false }: { row: ActivityRow; now: number; onOpen: (row: ActivityRow) => void; onMute?: MuteHandler; onMuteThread?: MuteHandler; phone?: boolean }) {
+  const menu = Boolean((onMute && row.buildId) || (onMuteThread && row.thread));
   return (
     <div style={{ position: "relative" }}>
-      <RowBody row={row} now={now} onOpen={onOpen} phone={phone} />
-      {onMute && row.buildId ? <RowMenu row={row} onMute={onMute} /> : null}
+      <RowBody row={row} now={now} onOpen={onOpen} menu={menu} phone={phone} />
+      {menu ? <RowMenu row={row} onMute={onMute} onMuteThread={onMuteThread} /> : null}
     </div>
   );
 }
 
-function RowBody({ row, now, onOpen, phone = false }: { row: ActivityRow; now: number; onOpen: (row: ActivityRow) => void; phone?: boolean }) {
+function RowBody({ row, now, onOpen, menu, phone = false }: { row: ActivityRow; now: number; onOpen: (row: ActivityRow) => void; /** The row has a menu at its right: its words stop short of it. */ menu: boolean; phone?: boolean }) {
   return (
     <RowFrame row={row} onOpen={onOpen} style={rowStyle}>
       {row.unread ? (
@@ -278,18 +294,15 @@ function RowBody({ row, now, onOpen, phone = false }: { row: ActivityRow; now: n
         )
       ) : null}
       <Who row={row} phone={phone} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, paddingRight: menu ? 32 : undefined }}>
         <Line row={row} phone={phone} />
         {row.rebuildId ? <RebuiltDetail row={row} /> : row.detail ? <span style={text(13, 400, t.text2, { overflowWrap: "anywhere" })}>{row.detail}</span> : null}
-        {row.why ? (
-          <span data-testid="activity-why" style={text(13, 400, t.label, { overflowWrap: "anywhere" })}>
-            {row.why}
-            {row.muted ? " · Muted" : ""}
-          </span>
-        ) : null}
-        <time dateTime={row.at} style={text(13, 400, t.label, tnum)}>
-          {shortAgo(row.at, now)}
-        </time>
+        <span style={text(13, 400, t.label, tnum)}>
+          <time dateTime={row.at} style={text(13, 400, t.label, tnum)}>
+            {shortAgo(row.at, now)}
+          </time>
+          {row.muted || row.thread?.muted ? <span data-testid="activity-muted">{` · ${ACTIVITY_COPY.muted}`}</span> : null}
+        </span>
       </div>
     </RowFrame>
   );
@@ -348,7 +361,7 @@ function MoreButton({ list, phone }: { list: ActivityListProps; phone: boolean }
   );
 }
 
-function ActivityList({ list, chosen, now, phone, onOpen, onMute, live }: { list: ActivityListProps; live: boolean; chosen: ReadonlySet<ActivityKind>; now: number; phone: boolean; onOpen: (row: ActivityRow) => void; onMute?: (row: ActivityRow, mute: boolean) => void }) {
+function ActivityList({ list, chosen, now, phone, onOpen, onMute, onMuteThread, live }: { list: ActivityListProps; live: boolean; chosen: ReadonlySet<ActivityKind>; now: number; phone: boolean; onOpen: (row: ActivityRow) => void; onMute?: MuteHandler; onMuteThread?: MuteHandler }) {
   const column: CSSProperties = { display: "flex", flexDirection: "column", gap: phone ? 0 : 16, minWidth: 0 };
   const day: CSSProperties = { display: "flex", flexDirection: "column" };
 
@@ -390,7 +403,7 @@ function ActivityList({ list, chosen, now, phone, onOpen, onMute, live }: { list
                 <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
                   {group.rows.map((row) => (
                     <li key={row.id}>
-                      <Row row={row} now={now} onOpen={onOpen} onMute={onMute} phone={phone} />
+                      <Row row={row} now={now} onOpen={onOpen} onMute={onMute} onMuteThread={onMuteThread} phone={phone} />
                     </li>
                   ))}
                 </ol>
@@ -539,7 +552,7 @@ const PHONE_PILLS: readonly { value: string; label: string; kinds: readonly Acti
 ];
 
 function Layout(props: ActivityViewProps) {
-  const { now, list, unread, live, kindCounts, writeError, onOpen, onMarkAllRead, onMute } = props;
+  const { now, list, unread, live, kindCounts, writeError, onOpen, onMarkAllRead, onMute, onMuteThread } = props;
   useColumnPanels(true);
   const phone = useIsPhone();
   usePhoneRowLine(phone);
@@ -559,7 +572,7 @@ function Layout(props: ActivityViewProps) {
           <WriteFailed failure={writeError} />
         </div>
       ) : null}
-      <ActivityList list={list} chosen={shown} now={now} phone={phone} onOpen={onOpen} onMute={onMute} live={live} />
+      <ActivityList list={list} chosen={shown} now={now} phone={phone} onOpen={onOpen} onMute={onMute} onMuteThread={onMuteThread} live={live} />
     </section>
   );
 
