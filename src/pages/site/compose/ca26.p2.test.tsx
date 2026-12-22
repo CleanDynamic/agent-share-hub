@@ -67,7 +67,7 @@ const WINDOWS: readonly (readonly [string, Render])[] = [
   ["Add › Code", (open, close) => <AddCodeDialog open={open} onOpenChange={(next) => !next && close()} onAdd={noop} />],
   ["Add › Decision", (open, close) => <AddDecisionDialog open={open} onOpenChange={(next) => !next && close()} onAdd={noop} codeTiles={[]} stepChoices={[]} />],
   ["Add › Manual step", (open, close) => <AddManualStepDialog open={open} onOpenChange={(next) => !next && close()} onAdd={noop} available after="3 · Fix it" />],
-  ["Add › Agent", (open, close) => <AddAgentDialog open={open} onOpenChange={(next) => !next && close()} onAdd={noop} nextNumber={4} teamsAvailable />],
+  ["Add › Agent", (open, close) => <AddAgentDialog open={open} onOpenChange={(next) => !next && close()} onAdd={noop} nextNumber={4} />],
   ["Recently removed", (open, close) => <RecentlyRemovedDialog open={open} entries={[]} onRestore={noop} onClose={close} />],
   ["Clear build", (open, close) => <ClearBuildDialog open={open} counts={{ parts: 1, sessions: 2, tiles: 3, files: 0 }} onClose={close} onConfirm={close} />],
   ["Shortcuts", (open, close) => <ShortcutsDialog open={open} onClose={close} />],

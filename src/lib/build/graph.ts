@@ -2200,8 +2200,9 @@ export interface AgentSetup {
  */
 function setupPayload(operation: string, model: string, { harness, builtInCode, models, toolRefs, memory, memoryTidy, changesEachRound }: AgentSetup): Payload {
   const main = model.trim();
-  if (!main) throw refuse(operation, "An agent needs a model.");
-  const out: Payload = { model: main };
+  // AG-02: an agent whose model nobody was asked for is kept without one; a team is still made on its lead's model.
+  if (!main && (operation === "addTeam" || (models && models.length > 0))) throw refuse(operation, "An agent needs a model.");
+  const out: Payload = main ? { model: main } : {};
   const named = harness?.trim();
   if (named) {
     if (named.length > HARNESS_MAX) throw refuse(operation, `Harness: ${HARNESS_MAX} characters max`);
@@ -2265,6 +2266,9 @@ export interface SubagentInput extends SubagentFacts {
   /** Its own model; absent, it ran on the model of the step that started it. */
   model?: string | null;
 }
+
+/** AG-02: whether work an agent did can go inside this step. */
+export const takesSubagent = (tree: readonly NodeTree[], id: string): boolean => nestHomeRefusal(tree, id, AGENT_TYPE) === null;
 
 /** RT-06 Part 2: a subagent, inside the step (or the subagent) that started it. */
 export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, ...facts }: SubagentInput): Promise<BuildNode> {
@@ -2529,7 +2533,8 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
   if (node.type !== AGENT_TYPE) throw refuse("setAgentSetup", "Only an agent names what ran it.");
   const keys = setupPayload("setAgentSetup", model, setup);
   let payload: Payload = { ...payloadOf(node) };
-  payload.model = keys.model;
+  if (keys.model) payload.model = keys.model;
+  else delete payload.model;
   if ("harness" in setup || "builtInCode" in setup) {
     if (keys.harness) payload.harness = keys.harness;
     else delete payload.harness;

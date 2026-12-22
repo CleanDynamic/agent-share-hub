@@ -10,8 +10,8 @@
    5. What happens when it finishes? `on_finish`: the lead merges the work, each agent's work is kept as it is, or the builder
       chooses, with one optional line.
 
-   What the team is for (`purpose`) and what only the tile's own window has are under More detail. Adding, Single agent turns
-   back to the Agent progression. Nothing here asks for, shows or stores a secret. */
+   What the team is for (`purpose`) and what only the tile's own window has are under More detail. Adding, Back on the
+   first question goes to "What are you recording?" (AG-02). Nothing here asks for, shows or stores a secret. */
 
 import { useId, useRef, useState, type ReactNode } from "react";
 
@@ -26,7 +26,7 @@ import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, type AgentPattern } from "@/lib/bu
 import { AddAgentDialog, AGENT_DIALOG_COPY, FinishesField, StartsField, finishToSave, type AddAgentDialogProps, type AddAgentInput } from "./AddAgentDialog";
 import { ChoiceRows } from "./ChoiceRows";
 import type { EditMode } from "./ModalFrame";
-import { Alert, Block, BlockHead, ChoiceCards, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
+import { Alert, Block, BlockHead, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
@@ -117,8 +117,8 @@ export interface AddTeamDialogProps {
   inBuild?: readonly string[];
   /** False: Add an agent is not offered (no writer for it). */
   canAddAgents?: boolean;
-  /** Adding: Single agent turns back to the Agent progression. */
-  onAgent?: () => void;
+  /** AG-02: Back on its first question, to "What are you recording?", while nothing is answered here: Back never drops an answer. */
+  onBack?: () => void;
   /** A dev page's screen to open on: a question's id or "review". */
   start?: string | null;
 }
@@ -139,7 +139,7 @@ interface Held {
 
 const NOT_SAID = "none";
 
-function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = [], edit, inBuild = [], onAgent, start, canAddAgents = true }: Omit<AddTeamDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
+function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = [], edit, inBuild = [], onBack, start, canAddAgents = true }: Omit<AddTeamDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
   const first = current?.behaviour ?? null;
   const [name, setName] = useState(current?.name ?? "");
@@ -248,7 +248,6 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
           setBack("agents");
         }}
         nextNumber={rows.length + 1}
-        teamsAvailable={false}
         kindFixed
         inBuild={inBuild}
         inherited={{ team: { label: teamLabel, behaviour: said ?? { starts: [], finishes: null, atOnce: null } } }}
@@ -265,26 +264,13 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     {
       id: "agents",
       title: TEAM_DIALOG_COPY.questions.agents,
+      ...(onBack && JSON.stringify(input()) === opened.current ? { back: onBack } : null),
       required: !edit,
       answered: enough,
       answer: [name.trim() || (edit ? defaultName : null), rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null].filter(Boolean).join(": ") || null,
       render: () => (
         <>
-          {edit ? null : (
-            <Block noRule>
-              <ChoiceCards<"agent" | "team">
-                label="Type"
-                phone={phone}
-                value="team"
-                onChange={(kind) => (kind === "agent" ? onAgent?.() : undefined)}
-                items={[
-                  { value: "agent", label: AGENT_DIALOG_COPY.one },
-                  { value: "team", label: AGENT_DIALOG_COPY.team },
-                ]}
-              />
-            </Block>
-          )}
-          <Row id={`${uid}-name`} label={TEAM_DIALOG_COPY.name} phone={phone} noRule={Boolean(edit)}>
+          <Row id={`${uid}-name`} label={TEAM_DIALOG_COPY.name} phone={phone} noRule>
             <FieldInput phone={phone} id={`${uid}-name`} value={name} maxLength={TITLE_MAX} placeholder={defaultName} onChange={(event) => setName(event.target.value)} />
           </Row>
           <Block label={TEAM_DIALOG_COPY.agents} testId="team-agents">
@@ -479,9 +465,9 @@ export function AddAgentOrTeamDialog({ onAddTeam, ...props }: AddAgentDialogProp
     props.onOpenChange(open);
   };
   if (team && props.open) {
-    return <AddTeamDialog open onOpenChange={close} nextNumber={props.nextNumber} inBuild={props.inBuild} onAdd={onAddTeam} onAgent={() => setTeam(false)} />;
+    return <AddTeamDialog open onOpenChange={close} nextNumber={props.nextNumber} inBuild={props.inBuild} onAdd={onAddTeam} onBack={() => setTeam(false)} />;
   }
-  return <AddAgentDialog {...props} onOpenChange={close} onTeam={props.teamsAvailable && onAddTeam ? () => setTeam(true) : undefined} />;
+  return <AddAgentDialog {...props} onOpenChange={close} onTeam={onAddTeam ? () => setTeam(true) : undefined} />;
 }
 
 export default AddTeamDialog;

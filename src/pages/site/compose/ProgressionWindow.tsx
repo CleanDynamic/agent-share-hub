@@ -195,12 +195,13 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
   const { at, total } = positionOf(live, answers, screen);
   const onDescribe = screen === DESCRIBE || screen === FOUND;
   const queued = queue && question ? queue.indexOf(question.id) : -1;
-  const last = screen !== REVIEW && !onDescribe && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
+  // AG-02: a screen that picks the questions is never the last: some always follow.
+  const last = screen !== REVIEW && !onDescribe && !question?.lead && (queued >= 0 ? queued === (queue as string[]).length - 1 : nextScreen(live, answers, screen) === REVIEW);
   const answered = question ? (question.answered ?? question.answer !== null) : true;
   // WD-01: a tile's review, editing it, is titled by its name ("Gmail"), "Review" said on line 1.
   const heading = question ? question.title : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundTitle : lead ? where : PROGRESSION_COPY.review;
   const base = lead ?? where;
-  const eyebrow = question ? (question.uncounted ? base : PROGRESSION_COPY.counter(base, at, total)) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
+  const eyebrow = question ? (question.uncounted || question.lead || question.aside ? base : PROGRESSION_COPY.counter(base, at, total)) : onDescribe ? DESCRIBE_IT_COPY.eyebrow(base) : `${base} · ${PROGRESSION_COPY.review}`;
   /** What an answer came from: the caller's own word, else the description's while the answer is the one it gave. */
   const sourceOf = (candidate: ProgressionScreen<A>): string | null =>
     candidate.source ?? (filled.has(candidate.id) && filled.get(candidate.id) === candidate.answer ? PROGRESSION_COPY.fromDescription : null);
@@ -214,7 +215,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
       first.current = false;
       return;
     }
-    say(question ? PROGRESSION_COPY.live(at, total, question.title) : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundLive : PROGRESSION_COPY.reviewLive);
+    say(question?.lead || question?.aside ? question.title : question ? PROGRESSION_COPY.live(at, total, question.title) : screen === DESCRIBE ? DESCRIBE_IT_COPY.title : screen === FOUND ? DESCRIBE_IT_COPY.foundLive : PROGRESSION_COPY.reviewLive);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
@@ -380,7 +381,9 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
 
   /* WD-10: each question the review lists is a section. A required one can't be hidden; an optional one that holds an answer can't
      either; an empty optional one has Hide. What `more` brings (OptionalFields) joins the same list. */
-  const reviewSections: OptionalSectionSpec[] = shownQuestions(questions, answers).map((candidate) => ({ id: candidate.id, name: candidate.title, needed: Boolean(questions.find((one) => one.id === candidate.id)?.required) }));
+  const reviewSections: OptionalSectionSpec[] = shownQuestions(questions, answers).filter((candidate) => !candidate.lead).map((candidate) => ({ id: candidate.id, name: candidate.title, needed: Boolean(questions.find((one) => one.id === candidate.id)?.required) }));
+  /** AG-02: what the path did not ask, under More detail: each with its answer and Edit, on a screen of its own. */
+  const asides = questions.filter((candidate) => candidate.aside && (!candidate.shownWhen || candidate.shownWhen(answers)));
   const reviewHeld: Record<string, boolean> = Object.fromEntries(rows.map((row) => [row.id, row.answer !== null]));
   const review = (
     <HideScope sections={reviewSections} values={reviewHeld} scopeKey={scopeKey} onHidden={setHiddenQs}>
@@ -401,6 +404,24 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
             </Row>
           </HideSection>
         ))}
+        {asides.length > 0 ? (
+          /* The review orders its rows with CSS `order` (HideOptional): these come after every question asked, before what is hidden. */
+          <div data-testid="progression-asides" style={{ order: 500_000 }}>
+            <Block>
+              <BlockHead label={moreLabel ?? PROGRESSION_COPY.review} />
+            </Block>
+            {asides.map((aside) => (
+              <Row key={aside.id} id={`progression-${aside.id}`} label={aside.title} phone={phone} noRule testId="aside-row">
+                <div style={REVIEW_LINE}>
+                  <span style={REVIEW_ANSWER}>{aside.answer ?? <span style={REVIEW_NOTE}>{PROGRESSION_COPY.notRecorded}</span>}</span>
+                  <TextLink phone={phone} aria-label={PROGRESSION_COPY.editOne(aside.title)} onClick={() => go(aside.id, true)}>
+                    {PROGRESSION_COPY.edit}
+                  </TextLink>
+                </div>
+              </Row>
+            ))}
+          </div>
+        ) : null}
         {more ? <OptionalSection heading={moreLabel}>{more}</OptionalSection> : null}
         <HideButton />
         <HiddenRow />

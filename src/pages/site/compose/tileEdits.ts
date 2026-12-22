@@ -7,6 +7,8 @@
 
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
+import { WriteBuffer } from "./editBuffer";
+import { bufferedHandlers } from "./editHandlers";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
 import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
@@ -468,6 +470,18 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
       : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
+}
+
+/**
+ * AG-02: a change recorded in Add an agent, as the agent's own window saves it: the same writes, then the setup before them kept as
+ * a version. None when nothing changed. Run in order, as one step of the history.
+ */
+export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H): (() => void)[] {
+  const buffer = new WriteBuffer();
+  const h = bufferedHandlers(handlers, buffer);
+  saveAgent(view, input, h);
+  if (buffer.size > 0) h.onAgentVersion?.(view.id, payloadOf(view), changedIn);
+  return buffer.drain();
 }
 
 /** SW-08 P1: what the Team progression starts with on a team that is there. */

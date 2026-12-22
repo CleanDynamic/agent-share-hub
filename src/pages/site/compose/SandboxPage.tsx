@@ -48,7 +48,7 @@ import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -115,6 +115,8 @@ import type { AddRepoDialog as AddRepoDialogImpl } from "./AddRepoDialog";
 import type { AddSystemPromptDialog as AddSystemPromptDialogImpl } from "./AddSystemPromptDialog";
 import type { DecisionInput } from "@/lib/build/graph";
 import { DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
+import type { AgentPathsData } from "./AgentPathFields";
+import { agentChangeWrites, agentCurrent, editTitle } from "./tileEdits";
 import { AddAgentOrTeamDialog, type AddTeamInput } from "./AddTeamDialog";
 import { ADD_FLASH_MS, BuildList, partName, type AddAsAgentInput, type PendingAdd } from "./BuildList";
 import { useComposerScrollPadding } from "./composeChrome";
@@ -543,8 +545,6 @@ function SandboxPageBody() {
 
   /* ── agents and teams (UI-P69) ── */
 
-  const teamType = useNodeType(compose.nodeTypes, "team");
-  const teamsAvailable = Boolean(teamType?.is_active);
   const [addAgentOpen, setAddAgentOpen] = useState(false);
   /** CA-13 P1, P2: Add › Decision, disabled until the `decision` node type is live. */
   const decisionType = useNodeType(compose.nodeTypes, "decision");
@@ -1445,23 +1445,23 @@ function SandboxPageBody() {
   const copySetup = (text: string) => void navigator.clipboard?.writeText(text).then(() => buildHistory.notify(DONE.setupCopied, { undo: false }), () => undefined);
   const onSetupPrompt = (id: string, how: "copy" | "show") =>
     how === "show" ? setPromptFor(id) : void import("@/lib/build/setupPrompt").then((m) => copySetup(m.setupPromptOf(id, { tree: nodes.current(), showCost: true }).text));
-  const editView = useMemo(
-    () =>
-      editId
-        ? resolveView({
-            selectedId: editId,
-            steps,
-            groups,
-            tree,
-            sources: sourceSessionRows,
-            sourceFiles: sourceFileRows,
-            promptsState: sessions.promptsState,
-            intoResult: listFacts.intoResult,
-            media: mediaFacts,
-          })
-        : null,
-    [editId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+  /** A tile as its own window reads it. */
+  const viewOf = useCallback(
+    (id: string) =>
+      resolveView({
+        selectedId: id,
+        steps,
+        groups,
+        tree,
+        sources: sourceSessionRows,
+        sourceFiles: sourceFileRows,
+        promptsState: sessions.promptsState,
+        intoResult: listFacts.intoResult,
+        media: mediaFacts,
+      }),
+    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
   );
+  const editView = useMemo(() => (editId ? viewOf(editId) : null), [editId, viewOf]);
   /* Synth 09: the tile's own window starts from its box titles and writes them back when it is saved. */
   const editTitles = useMemo(() => {
     const step = editId ? findStepIn(steps, editId) : null;
@@ -2975,6 +2975,47 @@ function SandboxPageBody() {
     dropOnStep: asStep((id: string) => `Attached a file to ${whatIs(id)}`, onDropOnStep),
     setup: asStep("Added setup files", addSetup),
   };
+  /** AG-02: what Add an agent knows of the build, worked out only while it is open: the agents a change can be of, the steps work can go inside, and where each is saved. */
+  const agentPaths: AgentPathsData | undefined = addAgentOpen
+    ? {
+        agents: windowOrder(steps)
+          .filter((step) => step.kind === "agent" && !step.subagent)
+          .map((step) => ({
+            id: step.id,
+            label: `${step.number} · ${stepTitle(step)}`,
+            current: () => {
+              const found = viewOf(step.id);
+              return found?.kind === "agent" ? agentCurrent(found) : null;
+            },
+          })),
+        steps: windowOrder(steps)
+          .filter((step) => step.number)
+          .map((step) => ({
+            id: step.id,
+            label: `${stepLabel(step.number)} · ${stepTitle(step)}`,
+            holds: takesSubagent(tree, step.id),
+            tool: effectiveSettings({ steps, groups }, step.id)?.tool ?? null,
+            route: routeOf(step, { steps, groups, names: listFacts.names }),
+          })),
+        sessions: teammateSessions(groups),
+        onChangeAgent: (id, input, changedIn) => {
+          const found = viewOf(id);
+          if (found?.kind !== "agent") return;
+          const writes = agentChangeWrites(found, input, changedIn, detailsStepped);
+          select(id);
+          if (writes.length === 0) return;
+          void track(`Saved ${editTitle(found)}`, async () => {
+            for (const run of writes) run();
+          });
+        },
+        onAddInside: (stepId, input) =>
+          void stepOf.subagent(stepId, input).then((id) => {
+            if (!id) return;
+            select(id);
+            afterWrite();
+          }),
+      }
+    : undefined;
 
   /* UX-02 P3: a row of Sources dropped on the List. A file is written through P1's path (or inside the step it was let go over); a
      session through the + path, then put where it was dropped by the same move a dragged session makes, in the same step, so one
@@ -3459,9 +3500,10 @@ function SandboxPageBody() {
         open={addAgentOpen}
         onOpenChange={onAgentDialog}
         nextNumber={steps.length + 1}
-        teamsAvailable={teamsAvailable}
+       
         seed={agentSeed}
         inBuild={inBuild}
+        paths={agentPaths}
         onAdd={(input) => void stepOf.agent(input)}
         onAddTeam={(input) => void stepOf.team(input)}
       />
@@ -3522,7 +3564,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>

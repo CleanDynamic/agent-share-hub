@@ -577,6 +577,14 @@ describe("adding", () => {
     expect(upsertNode.mock.calls[2][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 3 });
   });
 
+  it("AG-02: keeps an agent without a model when none was asked, and takes one off again, never a team's", async () => {
+    upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: "new" }));
+    const made = await addAgent(BUILD, [], { name: "Night watch", model: "" });
+    expect(made.payload).toEqual({ system_prompt: "" });
+    expect((await setAgentSetup(made, { model: "Haiku 5.5" })).payload).toEqual({ system_prompt: "", model: "Haiku 5.5" });
+    expect((await setAgentSetup(made, { model: " " })).payload).toEqual({ system_prompt: "" });
+  });
+
   it("writes an agent's instructions as its system prompt, and only for an agent", async () => {
     const agent = node({ id: "ag", type: "agent_config", payload: { system_prompt: "", model: "m" } }) as BuildNode;
     await setInstructions(agent, "Be brief.");

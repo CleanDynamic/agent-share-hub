@@ -94,8 +94,6 @@ export interface TileEditDialogProps {
   handlers: DetailsHandlers;
   inBuild?: readonly string[];
   onClose: () => void;
-  /** The tool and file pieces the window offers as inputs are in the view; a team's agents too. */
-  teamsAvailable?: boolean;
   /** WD-01: the build's steps and sessions, for the place line and the neighbours. Absent: the header has neither. */
   steps?: readonly Step[];
   groups?: readonly SessionGroup[];
@@ -463,7 +461,7 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
   );
 }
 
-function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+function AgentEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard, waiting } = useEditing(handlers, onClose, view);
@@ -479,7 +477,6 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
       open
       onOpenChange={discard}
       nextNumber={Number.parseInt(view.number, 10) || 1}
-      teamsAvailable={teamsAvailable}
       inBuild={inBuild}
       current={current}
       inherited={{ session: view.sessionApproval ?? null, team: view.kind === "agent" ? (view.teamBehaviour ?? null) : null, channels }}
