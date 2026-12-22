@@ -71,7 +71,7 @@ export default function VisionBuildsTable({ viewport = "desktop", state = "popul
       data-design-theme={theme}
       data-design-viewport={viewport}
       data-design-state={state}
-      style={{ width: viewport === "mobile" ? 390 : 1440 }}
+      style={{ width: ask.has("fluid") ? "100%" : viewport === "mobile" ? 390 : 1440 }}
     >
       <SiteFrameView viewport={viewport} fit="board" {...devChrome({ theme, current: "gallery", trail: [{ label: "Home", href: "/" }, ...(topic ? [{ label: "Builds", href: "/builds" }, { label: "Claude Code with Vercel" }] : [{ label: "Builds" }])], dockCurrent: null, search: find ? { onFind: async () => CN08_FOUND } : undefined })}>
         {topic ? (

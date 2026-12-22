@@ -44,3 +44,25 @@ Boards: `builds-filter-*`, `topic-page-*`, `search-*` in `design/reference/conne
 - Part 3 (H28): `topic_follows`, Follow, Following's merge and its reason -> verified by: `topicFollows.test.ts`, `followingFeed.test.ts`.
 - Part 4 (H32): `stepSearch.ts`, the panel's groups, the phone's Steps -> verified by: `stepSearch.test.ts`, `headerSearch.results.test.tsx`, `phoneChrome.test.tsx`.
 - Part 5: dev page states, films, the F table.
+
+## Fit
+
+Pictures and measures: `cn-08/` (`builds-*-before` from main; `arrive`, `topic`, `topic-steps`, `search` after). Sample data, at 1440, 1180, 900 and 390 in both themes. The first "before" set was blank and was taken again; the sample page now follows the window's width.
+
+| Addition | F0 | Host | Spacing token | Type step | Host height before / after (1440) | F0–F8 |
+|---|---|---|---|---|---|---|
+| H16 arriving from a fact | 1, links already there | Builds, unchanged | none added | none added | 60 / 60 | holds |
+| H27 topic's name | 4, the Builds page | `BuildsHead`, where the count is | `20px 20px 8px`, gap 12 (the head's) | 20/600 (the count's) | 60 / 60 | holds; on a phone the head is a new 68 px block, as its heading was only for screen readers |
+| H27 tabs | 4, the lens tabs | the Table's tab row | the row's | the row's | same row | holds |
+| H27 Steps rows | 4, the Table's row | the Table's place | 12 sides, 48 high | 15/600, 13/400 | new tab | holds |
+| H28 Follow | 4, `BuildsControl` | `BuildsHead`'s row | gap 12 | the control's 13 | 60 / 60 | holds; the view switch is centred, as in the picture |
+| H28 topic in Following | 2, the reason line | Home's card | none added | the line's | unchanged | holds |
+| H32 steps, computer | 4, the panel's headings and options | `HeaderJumpSearch` | 12 sides, rows 48 | 15/400, 13/400 | the panel grows with what is found, then scrolls | holds; partly at 900 (below) |
+| H32 steps, phone | 4, `Group` and `PhoneRow` | `PhoneSearchPage` | the row's | the row's | one more group | holds |
+
+What `fit.cjs` flags, and why it stands:
+
+- `moved` on the topic page is the view switch, centred once Follow is at the right, as in the picture. On `arrive` it is one filter chip standing where the sample's five were.
+- `gap` and `type` on `arrive` compare the count with the smaller words beside it. The count is as it was.
+- `overflow` on the Steps tab is the tab row's 4 px bleed for its focus ring, which the Table's row has too. On `arrive` at 390 it is the heading only screen readers get. No page scrolls sideways.
+- `overflow` on search at 1180 and 900 is the focused field, which grows to 460 as it did before. At 900 it covers the bell, the theme control and New build while it is focused. This was so before CN-08 and is left.
