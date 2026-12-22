@@ -4,8 +4,9 @@
 //   * Published work uses the reader's: "Step 3 · Code · Rubric", "Session 2 · Claude Code", "Part B · Support agent".
 //   * Another person's is credited: "@kit · Resume screener".
 
-import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { nestedNumberOf, outputChoiceLabel } from "@/lib/build/stepGroups";
+import { kindOfNode } from "@/lib/build/graph";
+import { LIGHT_COLUMNS, lightNode, rowNumbersOf, type LightFields } from "@/lib/build/lightRows";
+import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
@@ -25,24 +26,16 @@ export interface LabelledWork extends AttachableWork {
   partOf?: string | null;
 }
 
-interface NodeRow {
+interface NodeRow extends LightFields {
   id: string;
   build_id: string;
   parent_id: string | null;
   type: string;
   title: string | null;
   position: number | null;
-  tested: unknown;
-  setup: unknown;
-  step: unknown;
-  session: string | null;
-  /** SW-05: read so that a piece built in a session or a repository placed as setup is not counted among the numbered steps. */
-  made_by?: string | null;
-  usage?: unknown;
-  own_step?: unknown;
 }
 
-const NODE_COLUMNS = "id, build_id, parent_id, type, title, position, tested:payload->tested, setup:payload->setup, step:payload->step, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
+const NODE_COLUMNS = `id, build_id, parent_id, type, title, position, ${LIGHT_COLUMNS}`;
 
 export async function labelAttachable(works: readonly AttachableWork[]): Promise<LabelledWork[]> {
   if (works.length === 0) return [];
@@ -77,6 +70,13 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
     return [work, ...tiles];
   });
 
+  const numbered = new Map<string, ReturnType<typeof rowNumbersOf>>();
+  const numbersOf = (buildId: string) => {
+    const known = numbered.get(buildId) ?? rowNumbersOf(byBuild.get(buildId) ?? []);
+    numbered.set(buildId, known);
+    return known;
+  };
+
   return expanded.map((work) => {
     const credit = work.origin === "others" ? (handleOf.get(work.makerId) ?? null) : null;
     const named = (label: string) => (credit ? `@${credit} · ${label}` : label);
@@ -101,14 +101,12 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
 
     // A step: its place among the build's top-level steps; a tile inside one, its place in that step's group (SW-03a P4).
     const rows = byBuild.get(work.buildId) ?? [];
-    const shaped = rows.map((row) => ({ ...row, payload: { tested: row.tested, setup: row.setup, step: row.step, made_by: row.made_by, usage: row.usage, own_step: row.own_step, session: row.session } }));
-    const tops = numberedSteps(shaped);
-    const at = tops.findIndex((row) => row.id === work.nodeId);
-    const inner = at < 0 && work.nodeId ? nestedNumberOf(rows, tops, work.nodeId) : null;
-    const row = at >= 0 ? tops[at] : inner ? shaped.find((candidate) => candidate.id === work.nodeId) : undefined;
-    const kindKey = row ? kindOfNode(row) : undefined;
+    const place = work.nodeId ? (numbersOf(work.buildId).get(work.nodeId) ?? null) : null;
+    const inner = place?.parent ? place : null;
+    const row = place ? rows.find((candidate) => candidate.id === work.nodeId) : undefined;
+    const kindKey = row ? kindOfNode(lightNode(row)) : undefined;
     const kind = kindKey ? (REF_KIND[kindKey] ?? "Step") : "Step";
-    const number = inner ? inner.number : at >= 0 ? String(at + 1) : null;
+    const number = place?.number ?? null;
     const placed = { number, partOf: inner?.parent ?? null };
     if (work.origin === "draft" && !inner) {
       const session = row?.session ? Object.keys(meta).indexOf(row.session) + 1 : 0;
@@ -116,7 +114,7 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
       return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }
     const head = number === null ? "Step" : `Step ${number} · ${kind}`;
-    // LC-08 (R1): a tile inside a step is named "Step 2.2 · …", indented under Step 2, so its side says the build as a step's does, not "Part of Step 2".
+    // LC-08 (R1): a tile inside a step is named "Step 2.1 · …", indented under Step 2, so its side says the build as a step's does, not "Step 2" again.
     return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
   });
 }
@@ -164,6 +162,6 @@ export const attachableKey = (userId: string, size: WorkSize, query: string) => 
 
 /**
  * SW-03a P4: a row's name. A step's tiles follow it, indented, as the comment's output picker lists them (`outputChoiceLabel`):
- * picking the step attaches the whole group, picking a tile attaches that tile ("Part of Step 2").
+ * picking the step attaches the whole group, picking a tile attaches that tile ("Step 2").
  */
 export const attachRowLabel = (work: LabelledWork): string => outputChoiceLabel({ name: work.label, badge: work.number ?? "", title: null });

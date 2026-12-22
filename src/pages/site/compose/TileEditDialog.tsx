@@ -97,7 +97,7 @@ export interface TileEditDialogProps {
 /** WD-01: what the header needs from the page: its steps and sessions, and how to open a neighbour. */
 const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "onNavigate">>({});
 
-/** WD-01: an edit window's header: the tile's name as its title, "1.2 · Dataset · Part of Step 1" above it, the place line under it,
+/** WD-01: an edit window's header: the tile's name as its title, "1.1 · Dataset · Step 1" above it, the place line under it,
     and the tiles either side in List order. */
 function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: string; place?: string; nav?: WindowNav | null } {
   const { steps, groups, onNavigate } = useContext(EditPlace);
@@ -250,7 +250,7 @@ function CodeInsideEdit({ view, handlers, onClose }: TileEditDialogProps & { vie
       onOpen={onNavigate}
       edit={{
         ...head,
-        eyebrow: [inside.number ? stepLabel(inside.number) : null, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
+        eyebrow: [inside.number ? (inside.placeWords ? inside.number : stepLabel(inside.number)) : null, CODE_INSIDE_COPY.kind, inside.placeWords].filter(Boolean).join(" · "),
         // Made code sits beside its step, not in the List's order: no neighbours.
         nav: inside.role === "made" ? null : head.nav,
         onSave: (input) => {

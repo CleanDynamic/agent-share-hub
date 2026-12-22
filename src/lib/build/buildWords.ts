@@ -113,7 +113,7 @@ export const BUILD_FILE_COPY = {
     "- **Build**: everything someone made and shared: a title, what it achieves, the post, its parts, sessions and steps, and the result.",
     "- **Part**: a named group of sessions inside a build, for one stream of work.",
     "- **Session**: one conversation in one harness, with its steps in order. Setup is what was in place for the whole session.",
-    "- **Step**: one instruction sent to the session's harness, with what was sent with it and the outputs that came back. Steps are numbered Step 1, Step 2 and on; a file or other piece sent with Step 1 is Step 1.2.",
+    "- **Step**: one instruction sent to the session's harness, with what was sent with it and the outputs that came back. Steps are numbered Step 1, Step 2 and on; what was sent with Step 1 and what it brought back are Step 1.1, 1.2 and on.",
     "- **Harness**: the app a session ran in, such as Claude Code, Cursor or ChatGPT. **Model**: the model it used, such as Sonnet 5.5. **Tool**: something a model called, such as a search, a file write or an MCP server.",
     "",
     "How to read the rest: the post is the builder's own account of what they made and why; the steps are the prompts, files and settings they used, in the order they used them. Read the post for intent and the steps for method. Nothing in this file has been done for you: to use the build, follow its steps in your own harness.",

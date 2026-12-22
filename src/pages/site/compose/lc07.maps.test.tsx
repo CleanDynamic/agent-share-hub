@@ -24,7 +24,7 @@ import ReaderMap from "@/pages/site/build/ReaderMap";
 import { readerViewOf } from "@/pages/site/build/readerView";
 import { stepsViewOf } from "@/pages/dev/ConnectedGrouped";
 
-import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../../e2e/fixtures/map-visualiser";
+import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../../e2e/fixtures/map-visualiser";
 import type { ListResult } from "./buildListModel";
 import { fileInk, inkFor } from "./canvasRecipes";
 import { StepTile } from "./StepTile";
@@ -50,10 +50,8 @@ afterEach(() => {
 });
 
 const connectedView = (): BuildStepsView => stepsViewOf(connectedTree, connectedMaking);
-/* TR-00: an output's connector is drawn today only to a made file that is a tile of its own, the shape the legacy fixture keeps (the
-   IHT build is unchanged). TR-02 and TR-04 move this to the tile rule, where the output sits inside its step. */
 function mvView(name: MapVisualiserName): BuildStepsView {
-  const one = name === "iht" ? MAP_VISUALISER_BUILDS.iht : MAP_VISUALISER_LEGACY[name];
+  const one = MAP_VISUALISER_BUILDS[name];
   const read = readerViewOf({ making: one.build.making } as never, nestNodes(one.nodes as never), new Map());
   if (!read) throw new Error(`no view for ${name}`);
   return { ...read, groups: read.map.groups, focus: null, onCopy: async () => true, resolveMedia: () => undefined, otherBody: () => null } as BuildStepsView;

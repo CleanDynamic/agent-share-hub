@@ -110,7 +110,7 @@ export interface FullPromptWindowProps {
   onClose: () => void;
   /** Move to another prompt (← →). Absent, the arrows and the two buttons are left out. */
   onNavigate?: (id: string) => void;
-  /** SW-02 P4: a row of "Sent with it" or "Part of Step 2": open that piece's window, as a link's `to`. Absent: the rows do nothing. */
+  /** SW-02 P4: a row of "Sent with it" or "Step 2": open that piece's window, as a link's `to`. Absent: the rows do nothing. */
   onGo?: (to: string) => void;
   /** The build's sessions, for the "Session {n} · {tool}" chips. */
   groups?: readonly SessionGroup[];
@@ -742,7 +742,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
       </Block>
     ) : null;
   /* WD-04: Inputs and Outputs are the tile's tabs, read by `stepEdgesOf`. A tile sent with the prompt is an input row, so "Sent with
-     it" is not a section of its own; "Part of Step n" stays, because Inputs does not say which step a nested tile belongs to. */
+     it" is not a section of its own; "Step n" stays, because Inputs does not say which step a nested tile belongs to. */
   const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []);
   const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo({ kind: "node", id })) : undefined;
   const editsDetails = maker && step.kind === "prompt" && props.details && props.handlers;

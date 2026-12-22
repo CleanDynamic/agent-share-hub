@@ -101,12 +101,12 @@ export function editName(view: DetailsView): string {
   return name || (number ? `${kind} ${number}` : kind);
 }
 
-/** WD-01: line 1 of its window, "1.2 · Dataset · Part of Step 1". */
+/** WD-01: line 1 of its window, "1.1 · Dataset · Step 1". */
 export function editEyebrow(view: DetailsView): string {
   const { kind, number } = editParts(view);
   const parent = number && number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null;
   if (view.kind === "session") return editTitle(view);
-  return [number ? stepLabel(number) : null, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
+  return [number ? (parent ? number : stepLabel(number)) : null, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
 }
 
 /* ── what each dialog starts with ── */

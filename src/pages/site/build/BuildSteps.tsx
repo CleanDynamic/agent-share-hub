@@ -940,10 +940,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session }];
     return out;
   }, [view.built]);
-  const windowOutputs = view.map ? outputsOfFiles(raw, view.map.files) : undefined;
+  const windowOutputs = view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined;
   const listProps: BuildListProps = {
     reader: true,
-    // SW-02 P2: the files each step made, under it, numbered in its group.
+    // SW-02 P2, TR-02: what each step brought back, inside it, numbered in its group.
     outputs: windowOutputs,
     // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
     built: builtList,

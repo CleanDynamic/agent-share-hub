@@ -17,59 +17,59 @@ const group = (tiles: ReturnType<typeof tile>[], number = "2") => groupSnapshotO
 
 describe("groupSnapshotOf", () => {
   it("keeps the instruction and the tiles sent with it, in order, each with its role and place", () => {
-    const snap = groupSnapshotOf(head, "2", [tile("d", "dataset", "x", "2.2"), tile("c", "code", "y", "2.3")], [{ id: "o", number: "2.4", name: "plan.md" }]);
+    const snap = groupSnapshotOf(head, "2", [tile("d", "dataset", "x", "2.1"), tile("c", "code", "y", "2.2")], [{ id: "o", number: "2.3", name: "plan.md" }]);
     expect(snap.role).toBe("instruction");
     expect(snap.children?.map((child) => [child.id, child.role, child.at, child.number])).toEqual([
-      ["d", "sent", 2, "2.2"],
-      ["c", "sent", 3, "2.3"],
+      ["d", "sent", 2, "2.1"],
+      ["c", "sent", 3, "2.2"],
     ]);
-    expect(snap.outputs).toEqual([{ id: "o", number: "2.4", name: "plan.md" }]);
+    expect(snap.outputs).toEqual([{ id: "o", number: "2.3", name: "plan.md" }]);
   });
 
   it("over the limit keeps the instruction and names the rest", () => {
-    const snap = groupSnapshotOf(head, "2", [tile("d", "dataset", "x".repeat(200), "2.2"), tile("c", "code", "y", "2.3"), tile("e", "code", "z", "2.4")], [], 100);
+    const snap = groupSnapshotOf(head, "2", [tile("d", "dataset", "x".repeat(200), "2.1"), tile("c", "code", "y", "2.2"), tile("e", "code", "z", "2.3")], [], 100);
     expect(snap.children).toBeUndefined();
     expect(snap.more).toBe(3);
     expect(snap.payload.text).toBe("Build it.");
   });
 
   it("reads back through readSnapshot with its group", () => {
-    const snap = readSnapshot(JSON.parse(JSON.stringify(group([tile("d", "dataset", "x", "2.2")]))));
-    expect(snap?.children?.[0]).toMatchObject({ id: "d", role: "sent", at: 2, number: "2.2" });
+    const snap = readSnapshot(JSON.parse(JSON.stringify(group([tile("d", "dataset", "x", "2.1")]))));
+    expect(snap?.children?.[0]).toMatchObject({ id: "d", role: "sent", at: 2, number: "2.1" });
   });
 });
 
 describe("groupChanges", () => {
-  const before = group([tile("d", "dataset", "rows", "2.2"), tile("c", "code", "trace", "2.3")]);
+  const before = group([tile("d", "dataset", "rows", "2.1"), tile("c", "code", "trace", "2.2")]);
 
   it("is empty when nothing changed", () => {
-    expect(groupChanges(before, group([tile("d", "dataset", "rows", "2.2"), tile("c", "code", "trace", "2.3")]))).toEqual([]);
+    expect(groupChanges(before, group([tile("d", "dataset", "rows", "2.1"), tile("c", "code", "trace", "2.2")]))).toEqual([]);
   });
 
   it("names an edited tile by the snapshot's number", () => {
-    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.2"), tile("c", "code", "new trace", "2.3")]));
-    expect(changes).toEqual([{ kind: "edited", id: "c", number: "2.3", role: "sent" }]);
-    expect(groupChangesLine(changes)).toBe("Step 2.3 edited");
+    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.1"), tile("c", "code", "new trace", "2.2")]));
+    expect(changes).toEqual([{ kind: "edited", id: "c", number: "2.2", role: "sent" }]);
+    expect(groupChangesLine(changes)).toBe("Step 2.2 edited");
   });
 
   it("counts an added tile", () => {
-    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.2"), tile("c", "code", "trace", "2.3"), tile("i", "document", "", "2.4")]));
+    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.1"), tile("c", "code", "trace", "2.2"), tile("i", "document", "", "2.3")]));
     expect(groupChangesLine(changes)).toBe("1 tile added");
   });
 
   it("names a tile taken out", () => {
-    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.2")]));
-    expect(groupChangesLine(changes)).toBe("Step 2.3 taken out");
+    const changes = groupChanges(before, group([tile("d", "dataset", "rows", "2.1")]));
+    expect(groupChangesLine(changes)).toBe("Step 2.2 taken out");
   });
 
   it("names a tile moved within the group", () => {
-    const changes = groupChanges(before, group([tile("c", "code", "trace", "2.2"), tile("d", "dataset", "rows", "2.3")]));
+    const changes = groupChanges(before, group([tile("c", "code", "trace", "2.1"), tile("d", "dataset", "rows", "2.2")]));
     expect(changes.map((change) => change.kind)).toEqual(["moved"]);
-    expect(groupChangesLine(changes)).toBe("Step 2.2 moved");
+    expect(groupChangesLine(changes)).toBe("Step 2.1 moved");
   });
 
   it("pairs a tile by kind when its id changed (a rebuild)", () => {
-    expect(groupChanges(before, group([tile("d2", "dataset", "rows", "2.2"), tile("c2", "code", "trace", "2.3")]))).toEqual([]);
+    expect(groupChanges(before, group([tile("d2", "dataset", "rows", "2.1"), tile("c2", "code", "trace", "2.2")]))).toEqual([]);
   });
 
   it("an old one-tile snapshot is compared with the instruction only: what grouping put with it is not a change", () => {
@@ -87,17 +87,17 @@ describe("the directory's snapshots (SW-03 P2)", () => {
   it("a step's snapshot holds what was sent with it and names its output", () => {
     const snap = directory.get({ kind: "step", id: "g1" })?.snapshot;
     expect(snap?.children?.map((child) => [child.number, child.title])).toEqual([
-      ["1.2", "tickets.csv"],
-      ["1.3", "owner/support-bot"],
-      ["1.4", "categories.png"],
+      ["1.1", "tickets.csv"],
+      ["1.2", "owner/support-bot"],
+      ["1.3", "categories.png"],
     ]);
-    expect(snap?.outputs?.map((output) => [output.number, output.name])).toEqual([["1.5", "routing-plan.md"]]);
+    expect(snap?.outputs?.map((output) => [output.number, output.name])).toEqual([["1.4", "routing-plan.md"]]);
   });
 
   it("the output picker lists each step, then its tiles indented under it", () => {
     const labels = directory.steps.map(outputChoiceLabel);
     expect(labels).toContain("Step 1 · Plan the ticket router");
-    expect(labels).toContain("    Step 1.5 · routing-plan.md");
-    expect(directory.get({ kind: "step", id: "g5" })?.name).toBe("Step 1.5");
+    expect(labels).toContain("    Step 1.4 · routing-plan.md");
+    expect(directory.get({ kind: "step", id: "g5" })?.name).toBe("Step 1.4");
   });
 });

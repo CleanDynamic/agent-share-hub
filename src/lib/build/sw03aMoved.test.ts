@@ -1,4 +1,4 @@
-// SW-03a P3: in a rebuild draft, a tile `matchNodes` pairs with a tile in another source group is Moved, "From Step 2.2".
+// SW-03a P3: in a rebuild draft, a tile `matchNodes` pairs with a tile in another source group is Moved, "From Step 2.1".
 //
 // The claims: a tile moved from one step's group to another reads Moved with the number it had in the source; a tile edited where it
 // stands reads Changed, not Moved; a pair made by place alone stays "not sure"; and the composer's mark says the words.
@@ -23,15 +23,15 @@ const fork = (): BuildRecord => {
 const find = (tree: NodeTree[], id: string): NodeTree => tree.flatMap(function walk(node): NodeTree[] { return [node, ...(node.children ?? []).flatMap(walk)]; }).find((node) => node.id === id) as NodeTree;
 
 describe("SW-03a P3: Moved between groups", () => {
-  it("a tile moved from Step 2 to Step 1 is Moved, From Step 2.2", () => {
+  it("a tile moved from Step 2 to Step 1 is Moved, From Step 2.1", () => {
     const draft = fork();
     const step2 = find(draft.tree, "d:g8");
     const trace = step2.children.pop() as NodeTree;
     const step1 = find(draft.tree, "d:g1");
     step1.children.push({ ...trace, parent_id: "d:g1", position: step1.children.length });
     const mark = rebuildMarks(source(), draft).marks.get("d:g9");
-    expect(mark).toEqual({ kind: "moved", from: expect.any(Number), fromStep: "2.2" });
-    expect(treatmentWords(mark as never)).toBe("Moved · From Step 2.2");
+    expect(mark).toEqual({ kind: "moved", from: expect.any(Number), fromStep: "2.1" });
+    expect(treatmentWords(mark as never)).toBe("Moved · From Step 2.1");
   });
 
   it("a tile edited where it stands is Changed, not Moved", () => {

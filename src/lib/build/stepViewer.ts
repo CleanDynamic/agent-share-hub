@@ -83,7 +83,7 @@ function linksOf(tree: readonly NodeTree[], entries: readonly ReaderStep[]): (id
   const add = (id: string, number: string | null, name: string) => {
     if (!links.has(id)) links.set(id, { id, number, name, item: items.has(id) ? id : null });
   };
-  // A made file is a step (3) and an output of its maker (2.2): the step's number is read first, so it is the one shown.
+  // A step's own number is read first. TR-02: what a step made is not a step, so it has one number, inside its maker ("2.1").
   for (const entry of entries) add(entry.step.id, entry.step.number, entry.title);
   for (const [id, place] of groupPlaces(stepGroupsOf(steps, tree))) add(id, shownNumberOf(place), place.piece.name);
   for (const step of windowOrder(steps)) add(step.id, step.number || null, step.title ?? step.defaultTitle);

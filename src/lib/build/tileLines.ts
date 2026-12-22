@@ -61,11 +61,11 @@ export function typeLineOf(step: Step): string {
     case "tool":
       return dotted("Tool", step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null);
     case "code": {
-      // WD-14 (Decision 18): code on its own is a Code prompt; code sent with a step or made by one says where; written by hand is Code.
+      // WD-14 (Decision 18): code on its own is a Code prompt; code inside a step says which (TR-02: "Code · Step 3"); written by hand is Code.
       const role = step.codeView?.role ?? (step.inside ? "sent" : "prompt");
       if (role === "prompt") return dotted(CODE_PROMPT_NAME, step.tool ? (toolName(step.tool) ?? step.tool) : null);
       const owner = role === "made" ? step.codeView?.madeBy?.number : role === "sent" ? step.inside?.label && step.number.includes(".") ? step.number.slice(0, step.number.lastIndexOf(".")) : null : null;
-      return dotted("Code", owner ? (role === "made" ? `Made by Step ${owner}` : `Sent with Step ${owner}`) : null);
+      return dotted("Code", owner ? `Step ${owner}` : null);
     }
     case "check":
       return "Check";

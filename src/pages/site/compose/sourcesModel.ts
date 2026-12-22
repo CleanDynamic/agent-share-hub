@@ -13,7 +13,7 @@
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { sentAgainOf } from "@/lib/build/attachments";
 import { sessionDetailLines, sessionFactsLine, togetherLine } from "@/lib/build/sessionFacts";
-import { attachmentOwners, FILE_TYPE, groupKey, groupKind, madeByOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { attachmentOwners, FILE_TYPE, groupKey, groupKind, makersOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { detectExportSource } from "@/lib/build/lovable";
 import { goalLine, toolLabel } from "@/lib/build/making";
 import type { SessionSummary, UnfinishedSession } from "@/lib/build/sessions";
@@ -352,6 +352,7 @@ export function sourceFiles(tree: readonly BuildNode[], groups: readonly Session
     const later = again.get(id);
     return later?.length ? `${note} · ${SOURCE_FILE_COPY.sentAgain(later)}` : note;
   };
+  const makers = makersOf(tree);
   return tree
     // CA-04 P4: a session's setup is not a file of the build.
     .filter((node) => node.type === FILE_TYPE && node.parent_id === null && !isSetupPayload(node.payload))
@@ -359,7 +360,7 @@ export function sourceFiles(tree: readonly BuildNode[], groups: readonly Session
       const payload = (node.payload ?? {}) as Record<string, unknown>;
       const name = typeof payload.title === "string" && payload.title.trim() ? payload.title : "Untitled file";
       const from = typeof payload.session_id === "string" ? groups.find((group) => group.sessionId === payload.session_id) : undefined;
-      const maker = madeByOf(node);
+      const maker = makers.get(node.id);
       const made = maker ? numbers.get(maker) : undefined;
       if (made) return { id: node.id, name, note: withAgain(node.id, `made in step ${made}`) };
       const sent = numbers.get(sentWith.get(node.id) ?? "");

@@ -666,8 +666,8 @@ export function headOf(tile: DetailsView): TileHead {
     case "manual":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Manual step ${tile.number}`, tile.tool), tool: tile.tool || null, model: null };
     case "code":
-      // WD-14: where it sits, as the window says it ("Code 3.2 · Sent with Step 3"); the language and length are the mono line's.
-      return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, tile.inside?.role === "sent" && tile.inside.ownerNumber ? `Sent with Step ${tile.inside.ownerNumber}` : tile.inside?.role === "made" && tile.inside.ownerNumber ? `Made by Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
+      // WD-14: where it sits, as the window says it ("Code 3.1 · Step 3"); the language and length are the mono line's.
+      return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, (tile.inside?.role === "sent" || tile.inside?.role === "made") && tile.inside.ownerNumber ? `Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
     case "check":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null), tool: null, model: null };
     case "decision":

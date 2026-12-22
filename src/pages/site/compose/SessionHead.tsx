@@ -7,6 +7,7 @@
 
    The head writes nothing. Its callbacks (`ops`) are the maker's; a reader's build page draws its own head. */
 
+import { countsWords } from "@/lib/build/stepAndOutputCounts";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine } from "@/components/build/HelpRequestLine";
 import { useRemovedKeysLine } from "./removedKeys";
@@ -73,7 +74,7 @@ export const SESSION_HEAD_COPY = {
   moveToPart: "Move to part…",
   sameStage: "Same stage as the session above",
   /** TR-01: steps and outputs are counted apart, "3 steps · 7 outputs"; no outputs, no second count. */
-  count: (n: number, outputs = 0) => `${n} ${n === 1 ? "step" : "steps"}${outputs > 0 ? ` · ${outputs} ${outputs === 1 ? "output" : "outputs"}` : ""}`,
+  count: (n: number, outputs = 0) => countsWords({ steps: n, outputs }),
   typedPast: (n: number) => `${n}/${SESSION_TITLE_MAX}`,
 } as const;
 
