@@ -9,7 +9,7 @@ import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
 import { CODE_TYPE, makersOf, MANUAL_STEP_TYPE, usesOf } from "./graph";
 import { diffCounts, lineDiff, patchOf, type DiffLine, type LineDiff } from "./lineDiff";
-import { stepGroups } from "./stepGroups";
+import { stepGroups, type LaterVersion } from "./stepGroups";
 import type { NodeTree } from "./types";
 
 export const CODE_INSIDE_COPY = {
@@ -87,6 +87,8 @@ export interface CodeInside {
   changesOnly: boolean;
   /** The line difference from the earlier version to this one, when there is an earlier version. */
   diff: LineDiff | null;
+  /** TR-04: the newest version made after this one, when it changed later. */
+  later?: LaterVersion;
   /** The steps that take it in (Outputs: "Used in Step 5 · Code"): their ids and numbers. Empty: "Made here". */
   usedIn: { id: string; number: string }[];
 }
@@ -108,6 +110,12 @@ export function codeNumberOf(tree: readonly NodeTree[], id: string): string {
     if (piece) return piece.number;
   }
   return "";
+}
+
+/** TR-04: the newest version made after a piece, read from its group. */
+function laterOf(tree: readonly NodeTree[], id: string): { later?: LaterVersion } {
+  const later = groupsOfTree(tree).flatMap((group) => group.pieces).find((piece) => piece.id === id)?.later;
+  return later ? { later } : {};
 }
 
 /** The shown number of a step (a group's head), or null. */
@@ -148,6 +156,7 @@ export function codeInsideOf(tree: readonly NodeTree[], id: string): CodeInside 
         const number = stepNumberOf(tree, candidate.id);
         return number ? [{ id: candidate.id, number }] : [];
       }),
+    ...laterOf(tree, id),
   };
 }
 

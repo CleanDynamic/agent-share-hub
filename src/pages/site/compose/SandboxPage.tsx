@@ -46,6 +46,7 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
+import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
@@ -653,13 +654,17 @@ function SandboxPageBody() {
     setAddPromptFlash((count) => count + 1);
     return true;
   }, [lens, onLens]);
+  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
+  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const listFacts = useMemo(() => {
-    const names: Record<string, string> = {};
+    // TR-04: a session's branch may be an input, named by the session's own fact.
+    const names: Record<string, string> = branchNamesOf(groups);
     const intoResult = new Set<string>();
     const results: ListResult[] = [];
     const numberOf = new Map(steps.map((step) => [step.id, step.number]));
     // TR-02: a made piece is not a step: a link to it is drawn by its name, and a result from it comes from the step that made it.
     const makers = makersOf(tree);
+    for (const output of Object.values(groupOutputsByStep).flat()) names[output.id] = output.name;
     for (const [id, name] of madeFileNamesOf(tree)) names[id] = name;
     for (const node of tree) {
       const payload = (node.payload ?? {}) as Record<string, unknown>;
@@ -679,7 +684,7 @@ function SandboxPageBody() {
       }
     }
     return { names, intoResult, results };
-  }, [tree, steps]);
+  }, [tree, steps, groups, groupOutputsByStep]);
   const mapPieces = useMemo(() => pieces(tree, []), [tree]);
   const madeFiles = useMemo(() => madeFilesOf(tree), [tree]);
   const madeNames = useMemo(() => madeFileNamesOf(tree), [tree]);
@@ -692,8 +697,6 @@ function SandboxPageBody() {
     }
     return out;
   }, [madeFiles, madeNames]);
-  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
-  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
@@ -3507,7 +3510,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} steps={steps} groups={groups} names={listFacts.names} outputs={groupOutputsByStep} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>

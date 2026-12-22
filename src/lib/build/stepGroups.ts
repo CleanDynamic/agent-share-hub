@@ -11,6 +11,7 @@
  */
 
 import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { laterVersionsOf } from "./codeVersions";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import type { BuildNode, NodeTree } from "./types";
 
@@ -29,6 +30,14 @@ export interface GroupPiece {
   name: string;
   /** TR-02: the line over a piece the step made: "Code · TypeScript · 84 lines". */
   eyebrow?: string;
+  /** TR-04: the newest version made after this one, when the piece changed later: its id and number ("5.2"). */
+  later?: LaterVersion;
+}
+
+/** TR-04: a later version of a piece. */
+export interface LaterVersion {
+  id: string;
+  number: string;
 }
 
 export interface StepGroup {
@@ -87,7 +96,7 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
     if (at) results.set(at, [...(results.get(at) ?? []), node]);
   }
   const byPosition = (list: NodeTree[]) => [...list].sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
-  return steps.map((step) => {
+  const groups = steps.map((step): StepGroup => {
     const rest: Omit<GroupPiece, "number">[] = [];
     // WD-11 (Decision 19): a manual step groups nothing but the code written by hand inside it, "6.1 · Code".
     const manualCode = step.kind === "manual" ? (step.sentWith ?? []).filter((tile) => tile.kind === "code") : [];
@@ -108,6 +117,15 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
       pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, before + i + 1) }))],
     };
   });
+  // TR-04: a piece that changed later says which piece it became.
+  const all = groups.flatMap((group) => group.pieces);
+  const numberOf = new Map(all.map((piece) => [piece.id, piece.number]));
+  const later = laterVersionsOf(tree, all.map((piece) => piece.id));
+  for (const piece of all) {
+    const id = later.get(piece.id);
+    if (id) piece.later = { id, number: numberOf.get(id) as string };
+  }
+  return groups;
 }
 
 /** Every top-level step of the build as a group. */
@@ -158,6 +176,8 @@ export interface GroupOutput {
   name: string;
   /** TR-02: "Code · TypeScript · 84 lines". Absent where only a file's name is known. */
   eyebrow?: string;
+  /** TR-04: the newest version made after this one, when there is one. */
+  later?: LaterVersion;
 }
 
 /** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
@@ -165,7 +185,7 @@ export function groupOutputs(groups: readonly StepGroup[]): Record<string, Group
   const out: Record<string, GroupOutput[]> = {};
   for (const group of groups) {
     const made = group.pieces.filter((piece) => piece.kind === "made");
-    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null) }));
+    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null), ...(piece.later ? { later: piece.later } : null) }));
   }
   return out;
 }

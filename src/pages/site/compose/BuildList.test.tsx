@@ -36,8 +36,8 @@ function noToolFirst(): Partial<BuildListProps> {
 
 /** LC-04 (Decision 4): Step 2 has no title; a tab or a menu names it by its first words in quotes. */
 const P2_NAME = (): string => untitledName(sandboxListProps("bakery").steps.find((step) => step.id === "p2") as Step);
-/** An element by its exact title, which may hold quotes a CSS selector would need escaped. */
-const byTitle = (root: ParentNode | null | undefined, title: string): HTMLElement | null => [...(root?.querySelectorAll<HTMLElement>("[title]") ?? [])].find((element) => element.getAttribute("title") === title) ?? null;
+/** TR-04: what a step takes in, as its inputs row names it: the piece and its number. */
+const inputsOf = (root: ParentNode | null | undefined): string[] => [...(root?.querySelectorAll<HTMLElement>('[data-testid="step-input"]') ?? [])].map((element) => [...element.querySelectorAll(":scope > span:not([aria-hidden])")].map((part) => part.textContent).join(" "));
 
 function list(over: Partial<BuildListProps> = {}) {
   const base = sandboxListProps("bakery");
@@ -111,9 +111,10 @@ describe("step cards", () => {
     const props = list();
     fireEvent.click(screen.getByRole("group", { name: /^Step 3:/ }));
     expect(props.onSelect).toHaveBeenCalledWith("p3");
-    // MV-03: what a step takes in is a tab on its top edge: the name, and the step that made it.
-    expect(screen.getAllByTitle(`${P2_NAME()}, Step 2`).length).toBeGreaterThan(0);
-    expect(screen.getAllByTitle("menu.pdf").length).toBeGreaterThan(0);
+    // TR-04: what a step takes in is a row under its title: the count, then each piece by name; one with no number says its kind.
+    const card = screen.getByRole("group", { name: /^Step 3:/ });
+    expect(inputsOf(card)).toEqual([P2_NAME(), "menu.pdf file"]);
+    expect(within(card).getByRole("group", { name: "2 inputs" })).toBeTruthy();
     expect(screen.getByText(/Step 1 · Homepage copy · 38 words match/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     expect(props.onAccept).toHaveBeenCalledWith(props.suggestions[0]);
@@ -428,7 +429,7 @@ describe("agents and teams (UI-P69)", () => {
     list({ steps: base.steps.map((step) => (step.id === "a5" ? withUses : step)) });
     // CA-15 P10: the type line is "Agent · <model>"; where it was made is its Uses row.
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Agent · Opus 5.5");
-    expect(screen.getByRole("group", { name: /^Step 5:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[data-edge-tabs="top"]')).toBeTruthy();
+    expect(inputsOf(screen.getByRole("group", { name: /^Step 5:/ }))).toHaveLength(2);
   });
 
   it("draws an agent without 'made in' when it uses no step", () => {
@@ -571,14 +572,15 @@ describe("a manual step (UI-P70)", () => {
     const line = within(card()).getByText(/Laid out the hero/);
     expect(line.getAttribute("style")).not.toMatch(/line-clamp/);
     const p2 = sandboxManualFixture().list.steps.find((step) => step.id === "p2") as Step;
-    expect(byTitle(card().closest("[data-uses-tabs-wrap]"), `${untitledName(p2)}, Step 2`)).toBeTruthy();
-    expect(within(card()).getByText("1 screenshot")).toBeTruthy();
+    expect(inputsOf(card())).toContain(untitledName(p2));
+    // TR-04: its result is taken in by Step 4, and it has no Response line to say so, so its foot does.
+    expect(within(card()).getByText(/1 screenshot/).textContent).toContain("Used in 4");
   });
 
   it("has no screenshot line when it has no picture", () => {
     const fixture = sandboxManualFixture().list;
     manualList({ steps: fixture.steps.map((step) => (step.id === "m3" ? { ...step, mediaId: null } : step)) });
-    expect(within(card()).queryByText("1 screenshot")).toBeNull();
+    expect(within(card()).queryByText(/1 screenshot/)).toBeNull();
   });
 
   it("has Rename, Move up, Move down and Remove tile, and no 'Read all'", async () => {
@@ -616,7 +618,7 @@ describe("a manual step (UI-P70)", () => {
   it("takes the next number: the prompt after it shows as 4 and uses its output", () => {
     manualList();
     expect(screen.getByRole("group", { name: /^Step 4:/ })).toBeTruthy();
-    expect(screen.getByRole("group", { name: /^Step 4:/ }).closest("[data-uses-tabs-wrap]")?.querySelector('[title="Step 3 · Manual step 3, Step 3"]')).toBeTruthy();
+    expect(inputsOf(screen.getByRole("group", { name: /^Step 4:/ }))).toContain("Step 3 · Manual step 3");
   });
 });
 
@@ -875,30 +877,41 @@ describe("F15 and F41 · the composer", () => {
   });
 });
 
-describe("file tabs (MV-03)", () => {
-  const wrapOf = (name: RegExp) => screen.getByRole("group", { name }).closest("[data-uses-tabs-wrap]") as HTMLElement;
+describe("inputs and Used in (TR-04)", () => {
+  const cardOf = (name: RegExp) => screen.getByRole("group", { name });
 
-  it("puts a step's output on its bottom edge and on the top edge of the step that takes it in, in one colour", () => {
+  it("names what a step takes in under its title, and draws no tab on an edge", () => {
     list();
-    const made = byTitle(wrapOf(/^Step 2:/).querySelector('[data-edge-tabs="bottom"]'), `${P2_NAME()}, Used in Step 3`) as HTMLElement;
-    const taken = byTitle(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"]'), `${P2_NAME()}, Step 2`) as HTMLElement;
-    expect(made).toBeTruthy();
-    expect(taken).toBeTruthy();
-    expect(made.style.color).toBe(taken.style.color);
+    expect(inputsOf(cardOf(/^Step 3:/))).toContain(P2_NAME());
+    expect(document.querySelector("[data-edge-tabs]")).toBeNull();
   });
 
-  it("selects the step a tab points to", () => {
+  it("selects the step a reference points to", () => {
     const props = list();
-    fireEvent.click(byTitle(wrapOf(/^Step 3:/), `${P2_NAME()}, Step 2`) as HTMLElement);
+    fireEvent.click(within(cardOf(/^Step 3:/)).getAllByTestId("step-input")[0]);
     expect(props.onSelect).toHaveBeenLastCalledWith("p2");
   });
 
-  it("gives an attachment of the step no tab, and draws no Uses chips", () => {
+  it("draws nothing for a step that takes nothing in", () => {
+    list();
+    expect(within(cardOf(/^Step 1:/)).queryByTestId("step-inputs")).toBeNull();
+  });
+
+  it("gives an attachment of the step no reference: it is drawn inside the step", () => {
     const base = list().steps;
     cleanup();
     const p3 = base.find((step) => step.id === "p3") as Step;
     const file = p3.uses.find((use) => use.kind === "file") as Step["uses"][number];
     list({ steps: base.map((step) => (step.id === "p3" ? { ...step, attachments: [{ id: file.node_id, name: "menu.pdf", kind: "file" } as never] } : step)) });
-    expect(wrapOf(/^Step 3:/).querySelector('[data-edge-tabs="top"] [title="menu.pdf"]')).toBeNull();
+    expect(inputsOf(cardOf(/^Step 3:/))).toEqual([P2_NAME()]);
+  });
+
+  it("names a piece by its own number, and its foot says which steps use it", () => {
+    const base = list().steps;
+    cleanup();
+    const uses = [{ kind: "file" as const, node_id: "m1" }];
+    list({ steps: base.map((step) => (step.id === "p3" || step.id === "p4" ? { ...step, uses } : step)), outputs: { p2: [{ id: "m1", number: "2.1", name: "src/menu.ts", eyebrow: "Code · TypeScript · 9 lines" }] } });
+    expect(inputsOf(cardOf(/^Step 3:/))).toEqual(["src/menu.ts 2.1"]);
+    expect(within(cardOf(/^Step 2:/)).getByTestId("output-tile").querySelector("[data-used-in]")?.textContent).toBe("Used in 3 and 4");
   });
 });

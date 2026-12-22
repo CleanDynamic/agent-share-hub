@@ -14,6 +14,7 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
+import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { outputsOfFiles } from "@/lib/build/stepGroups";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
@@ -193,7 +194,8 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   /* `#node-{id}` in the address: `StepsList` reveals the step (BP-06 `revealStep`) and rings its card. */
 
   const raw = useMemo(() => steps.map((entry) => entry.step), [steps]);
-  const names = useMemo(() => namesIn(steps), [steps]);
+  /* TR-04: a session's branch and every made piece is named too: either may be an input. */
+  const names = useMemo(() => ({ ...branchNamesOf(view.groups?.length ? view.groups : (view.map?.groups ?? [])), ...namesIn(steps), ...Object.fromEntries(Object.values(view.map?.outputs ?? {}).flat().map((piece) => [piece.id, piece.name])) }), [steps, view.groups, view.map]);
   const toolOf = useMemo(() => toolLookup(steps), [steps]);
   const flat = useMemo(() => {
     const out = new Map<string, ReaderStep>();

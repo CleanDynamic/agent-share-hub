@@ -90,7 +90,7 @@ import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { InputsSection, OutputsSection, UsedInChips } from "./EdgeSections";
 import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
-import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf } from "@/lib/build/stepEdges";
+import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
@@ -117,7 +117,7 @@ export interface FullPromptWindowProps {
   /** File and tool names, by node id, for the Inputs rows. */
   names?: Readonly<Record<string, string>>;
   /** WD-04: the files each step made, by step id, as the List draws them under it: the window's Outputs say "Made here" or where they are used. */
-  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
+  outputs?: EdgeContext["outputs"];
   /** CA-05 P1, maker mode: save the words a reader changes in a prompt; an empty list takes them off. */
   onChanges?: (id: string, ranges: ChangeRange[]) => void;
   /** CA-12 P12, maker mode: save what came back for a prompt; an empty text takes it off. */
@@ -743,7 +743,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
     ) : null;
   /* WD-04: Inputs and Outputs are the tile's tabs, read by `stepEdgesOf`. A tile sent with the prompt is an input row, so "Sent with
      it" is not a section of its own; "Step n" stays, because Inputs does not say which step a nested tile belongs to. */
-  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []);
+  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []);
   const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo({ kind: "node", id })) : undefined;
   const editsDetails = maker && step.kind === "prompt" && props.details && props.handlers;
   const editView = editsDetails ? props.details?.(step.id) : null;
@@ -859,7 +859,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         {readerKit ? <CreditLine credit={step.credit} /> : null}
         {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
       </WindowHeader>
-      <EditEdges.Provider value={{ steps: props.steps, names: props.names }}>
+      <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <HideScope sections={sectionsDrawn} values={held} scopeKey={step.id} enabled={hideOn}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>

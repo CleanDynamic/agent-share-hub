@@ -46,7 +46,7 @@ import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, 
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { stepEdgesOf } from "@/lib/build/stepEdges";
+import { stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { toolName } from "@/lib/tools/registry";
@@ -97,7 +97,7 @@ export interface PartWindowProps {
   /** File and tool names by node id. */
   names?: Readonly<Record<string, string>>;
   /** WD-04: the files each step made, by step id: Outputs says "Made here" or where they are used. */
-  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
+  outputs?: EdgeContext["outputs"];
   /** The part that is open, as a link's `to`; null keeps the window closed. */
   open: string | null;
   /** Opened from a link in the post: the footer offers Back to the post. */
@@ -762,7 +762,7 @@ function PartWindowBody(props: PartWindowProps) {
           return { previous: side(props.groups[at - 1]), next: side(props.groups[at + 1]) };
         })()
       : null;
-  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []) : null;
+  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []) : null;
   const openPiece = (id: string) => props.onGo(refTo({ kind: "node", id }));
   const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
   /** WD-01 (Decision 4): the footer's one action. */

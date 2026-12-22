@@ -126,9 +126,10 @@ export const CHECK_TYPE = "eval_run";
 /** CA-04 P2: "file" is a file sent with a step; a file at the top level is the build's, not a step. */
 export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval";
 
-export type UseKind = "output" | "file" | "tool";
+/** TR-04: "branch" is a session's branch, taken in by a step that joins sessions; its `node_id` is the session's key. */
+export type UseKind = "output" | "file" | "tool" | "branch";
 
-/** What a step takes in: another step's output, a file, or a tool. */
+/** What a step takes in: another step's output, a file, a tool, or a session's branch. Always by id, never by number. */
 export interface Use {
   kind: UseKind;
   node_id: string;
@@ -501,7 +502,7 @@ const NODE_TYPE_MISSING = "That needs the Deploy queue item from UI-P61.";
 /** CA-13 P1: said when Add › Decision is refused because the `decision` node type is not live yet. */
 export const DECISION_TYPE_MISSING = "Decisions need the CA-13 database change. Ask Lovable to apply it.";
 
-const USE_KINDS: readonly UseKind[] = ["output", "file", "tool"];
+const USE_KINDS: readonly UseKind[] = ["output", "file", "tool", "branch"];
 const RUNS_HOWS: readonly RunsHow[] = ["once", "parallel", "until", "schedule", "event", "goal", "script", "background", "ongoing"];
 
 /** SV-27 P5: the longest a background service's detail and an ongoing goal are. */
@@ -1468,12 +1469,12 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`). TR-02: nor is
   // anything a step made (`outputsInSteps`): it is drawn once, inside that step.
   const top = numberedSteps(tree);
-  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), madeFilesOf(tree)), tree, owners);
+  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), makersOf(tree)), tree, owners);
 }
 
 /**
  * TR-02: a step that takes in a made file as "an earlier step's output" (how a link to a File tile was stored) takes in a file: what it
- * names is a piece inside its step now, not a step. Read here once, so every reader of `uses` finds it; the stored link stays.
+ * names is a piece inside its step now, not a step. TR-04: any made piece, so a command or a text too. Read here once, so every reader of `uses` finds it; the stored link stays.
  */
 function withMadeLinks(steps: Step[], made: ReadonlyMap<string, string>): Step[] {
   if (made.size === 0) return steps;

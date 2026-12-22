@@ -48,14 +48,11 @@ import {
 
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { tabsReach, type EdgeTab } from "@/lib/build/edgeStack";
-import { MOMENT_MAP_COPY } from "@/lib/build/mapMoments";
 import type { ThemeKey } from "@/lib/theme/resolve";
-import { stepEdgesOf, topTabsOf, bottomTabsOf, mentionableOutputs, outputUseOf } from "@/lib/build/stepEdges";
+import { EDGES_COPY, mentionableOutputs, outputUseOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { OutputProse } from "@/components/build/OutputProse";
-import { EdgeTabs } from "@/pages/site/build/EdgeTabs";
-import { MOMENT_MAP } from "@/pages/site/build/momentMapRecipes";
 import { fileInk } from "./canvasRecipes";
+import { StepInputs, StepInputsContext } from "./StepInputs";
 import { drawBranches } from "@/components/build/BranchRows";
 import { LinkLines } from "@/components/build/LinkLines";
 import { ShapeChip } from "@/components/build/RuntimeChips";
@@ -1007,6 +1004,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <div data-item-tail style={{ ...ITEM_BODY, display: "flex", flexDirection: "column", gap: 6 }}>
         <MentionedLine to={refTo({ kind: "node", id: step.id })} phone={props.phone} />
         <SentWithList step={step} props={props} indent={0} />
+        <UsedInFoot id={step.id} props={props} />
         <NestButtons step={step} phone={props.phone} />
       </div>
     </div>
@@ -1153,21 +1151,31 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
       <div style={{ ...ITEM_BODY, display: "flex", alignItems: "center", gap: 12 }}>
         <AttachmentItem attachment={attachment} side={side} />
         {attachment.note ? <span style={{ ...text(textStep.meta, 400, t.text2), overflowWrap: "anywhere" }}>{attachment.note}</span> : null}
+        <UsedInFoot id={attachment.id} props={props} />
       </div>
     </div>
   );
+}
+
+/** What `stepEdges` reads of the List. */
+const edgeContext = (props: BuildListProps): EdgeContext => ({ steps: props.steps, names: props.names ?? {}, outputs: props.outputs });
+
+/** TR-04 (Decision 5): the steps that use a piece, in its foot: "Used in 5 and 7". Nothing when none does. */
+function UsedInFoot({ id, of, props }: { id: string; /** The step the piece is in: its window's Outputs row outlines this line. */ of?: string; props: BuildListProps }) {
+  const users = usersOf(edgeContext(props), id);
+  return users.length > 0 ? <span data-edge-step={of}><span data-used-in="" data-edge-tab={`m-${id}`} style={text(textStep.meta, 400, t.label)}>{EDGES_COPY.usedInNumbers(users)}</span></span> : null;
 }
 
 /** LC-03: the files a step's words may name: those some other step made and a step takes in. A step's own files are not chips in its own words. */
 function mentionedIn(step: Step, props: BuildListProps) {
   const made = props.outputs ?? {};
   const others = Object.fromEntries(Object.entries(made).filter(([id]) => id !== step.id));
-  return mentionableOutputs({ steps: props.steps, names: props.names ?? {} }, others);
+  return mentionableOutputs(edgeContext(props), others);
 }
 
 /** LC-03: when this step's own result is taken in by a later step, its Response label is in the output's colour and says where it is used. */
 function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, headSaysIt = false): { ink?: string; usedIn?: string } {
-  const use = outputUseOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? [], step.id);
+  const use = outputUseOf(step, edgeContext(props), props.outputs?.[step.id] ?? [], step.id);
   if (!use) return {};
   /* LC-07: on the map, "Used in" sits at the top right of the tile (`MapUsedIn`), so the Response line says it no second time (R1). */
   return headSaysIt ? { ink: fileInk(use.order, theme) } : { ink: fileInk(use.order, theme), usedIn: use.line };
@@ -1182,9 +1190,9 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
      "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
   const label = output.eyebrow || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
-  /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
+  /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and (TR-04) says in its foot where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
-  const used = outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
+  const used = outputUseOf(of, edgeContext(props), props.outputs?.[of.id] ?? [], output.id);
   const ink = used ? fileInk(used.order, theme) : null;
   return (
     <div
@@ -1213,13 +1221,12 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
       {output.eyebrow ? <span data-testid="output-eyebrow" style={{ gridColumn: 3, ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{output.eyebrow}</span> : null}
-      {/* On a phone, where it is used goes under the name when both do not fit, so a long file name keeps its line. */}
-      <div style={{ ...ITEM_HEAD, ...(output.eyebrow ? { marginTop: -6 } : null), ...(props.phone ? { flexWrap: "wrap", rowGap: 2 } : null) }}>
+      <div style={{ ...ITEM_HEAD, ...(output.eyebrow ? { marginTop: -6 } : null) }}>
         <span data-output-title="" style={ink ? { ...ITEM_NAME, color: ink } : ITEM_NAME}>{output.name}</span>
-        {used ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), ...(props.phone ? null : { marginLeft: "auto" }), whiteSpace: "nowrap" }}>{used.line}</span> : null}
         {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
       </div>
+      {used ? <div style={ITEM_BODY}><UsedInFoot id={output.id} of={of.id} props={props} /></div> : null}
     </div>
   );
 }
@@ -1519,10 +1526,12 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
         <RebuildMark id={step.id} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
+        <StepInputs stepId={step.id} />
       </div>
     );
   }
   return (
+    <>
     <div style={TILE_HEAD}>
       {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
@@ -1548,6 +1557,8 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
       {onMap ? null : <CardColour step={step} phone={phone} inMenu />}
       {menu}
     </div>
+    <StepInputs stepId={step.id} indent={TILE_INDENT} />
+    </>
   );
 }
 
@@ -1684,12 +1695,14 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
+  /* TR-04: a step whose own result is used says so in its foot, unless its Response line does (`responseOutput`) or the map's head. */
+  const users = onMap || step.reply ? [] : usersOf(edgeContext(props), step.id);
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), [users.length > 0 ? EDGES_COPY.usedInNumbers(users) : null, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -2978,39 +2991,23 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
   /* BP-04: on the build page each step carries its own Show all state to everything inside it. */
   return (
     <TileFullScope id={step.id}>
-      <UsesTabs step={step} props={props}>
+      <WithInputs step={step} props={props}>
         <Card step={step} index={index} last={last} props={props} />
-      </UsesTabs>
+      </WithInputs>
     </TileFullScope>
   );
 }
 
-/* ── MV-03: what a step takes in, on its edges. WD-04: read by `stepEdgesOf`, the one function the windows read too. ── */
+/* ── TR-04: what a step takes in, as a row under its title. WD-04: read by `stepEdgesOf`, the one function the windows read too. ── */
 
-/**
- * A step's inputs as tabs centred on its top edge, each naming the file or the step it came from. A step whose output a later
- * step takes in carries the same tab, in the same colour, on its bottom edge, so the eye can follow it down the List. The
- * map variant draws none: the Map draws its own.
- */
-function UsesTabs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
+/** A step's inputs, given to its head to draw. What was sent with the step is drawn inside it, so only what it takes from elsewhere is here. The Map draws its own tabs. */
+function WithInputs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
   const onMap = useOnMap();
-  const theme = useResolvedTheme();
-  let top: EdgeTab[] = [];
-  let bottom: EdgeTab[] = [];
-  if (!onMap) {
-    const ink = (order: number) => fileInk(order, theme);
-    const edges = stepEdgesOf(step, props);
-    top = topTabsOf(edges.inputs, ink);
-    bottom = bottomTabsOf(edges.outputs, ink);
-  }
-  if (top.length === 0 && bottom.length === 0) return <>{children}</>;
-  return (
-    <div data-uses-tabs-wrap="" data-edge-step={step.id} style={{ position: "relative", marginTop: tabsReach(top.length) + (top.length > 0 ? 2 : 0), marginBottom: tabsReach(bottom.length) + (bottom.length > 0 ? 4 : 0) }}>
-      {top.length > 0 ? <EdgeTabs edge="top" label={MOMENT_MAP_COPY.uses} inset={MOMENT_MAP.tab.listInset} tabs={top} onSelect={props.onSelect} /> : null}
-      {children}
-      {bottom.length > 0 ? <EdgeTabs edge="bottom" label={MOMENT_MAP_COPY.usedIn} inset={MOMENT_MAP.tab.listInset} tabs={bottom} onSelect={props.onSelect} /> : null}
-    </div>
+  const value = useMemo(
+    () => (onMap ? null : { stepId: step.id, rows: stepEdgesOf(step, edgeContext(props)).inputs.filter((row) => row.use), onSelect: props.onSelect, phone: props.phone }),
+    [onMap, step, props],
   );
+  return <StepInputsContext.Provider value={value}>{children}</StepInputsContext.Provider>;
 }
 
 /** MS-05: a Result's card, as the List draws it, for the map. */

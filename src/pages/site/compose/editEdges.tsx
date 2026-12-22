@@ -4,25 +4,27 @@
 
 import { createContext, useContext } from "react";
 
-import { everyStep, stepEdgesOf, type EdgeRow, type MadeFile, type StepEdges } from "@/lib/build/stepEdges";
+import { everyStep, stepEdgesOf, type EdgeContext, type EdgeRow, type MadeFile, type StepEdges } from "@/lib/build/stepEdges";
 import type { Step } from "@/lib/build/graph";
 
 export interface EdgeInputs {
   steps?: readonly Step[];
   names?: Readonly<Record<string, string>>;
+  /** TR-04: what each step made, numbered: an input names a piece by its own number. */
+  outputs?: EdgeContext["outputs"];
 }
 
 export const EditEdges = createContext<EdgeInputs>({});
 
 /** The step's inputs and outputs as its tile reads them; null where the page gave no steps. */
 export function useStepEdges(id: string, made: readonly MadeFile[] = []): StepEdges | null {
-  const { steps, names } = useContext(EditEdges);
+  const { steps, names, outputs } = useContext(EditEdges);
   if (!steps) return null;
   const step = everyStep(steps).find((candidate) => candidate.id === id);
-  return step ? stepEdgesOf(step, { steps, names: names ?? {} }, made) : null;
+  return step ? stepEdgesOf(step, { steps, names: names ?? {}, outputs }, made) : null;
 }
 
 /** A row read from the view alone: its colour is its place in the list. */
 export function rowFromView(id: string, label: string, place: string, at: number, use?: EdgeRow["use"]): EdgeRow {
-  return { key: `u-${id}`, id, name: label, place, note: null, order: at, open: id, sent: false, use, usedIn: [], usedInIds: [] };
+  return { key: `u-${id}`, id, name: label, place, number: null, kind: place, note: null, order: at, open: id, sent: false, use, usedIn: [], usedInIds: [] };
 }
