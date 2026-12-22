@@ -146,6 +146,7 @@ import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
 import { teamConnections, teamLinksOf } from "@/lib/build/teamLinks";
 import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
 import { MAP_EDIT_COPY, mapEditPatch, type MapEdit } from "@/lib/build/mapEdits";
+import { addressedStep, landWhenDrawn, mapTileOf, useSelectionAddress } from "@/pages/site/build/selectionAddress";
 import { MomentMap } from "@/pages/site/build/MomentMap";
 import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
 import { suggestUses } from "@/lib/build/suggest";
@@ -447,6 +448,8 @@ function SandboxPageBody() {
 
   const [lens, setLens] = useState<SandboxLens>("list");
   const onLens = useCallback((next: SandboxLens) => setLens(next), []);
+  /** CN-11: the lens last landed on, for the selected step to come into view on the one switched to. */
+  const lensWas = useRef<SandboxLens>("list");
 
   /* CA-21 P7: the session on its way, for the List to open a lane for and fill; it lets go when its animation is over. */
   const [arriving, setArriving] = useState<Arriving | null>(null);
@@ -666,7 +669,10 @@ function SandboxPageBody() {
   /** "Name a file it makes": the prompt whose Makes field Details opens, and when it was asked. */
   const [focusMakes, setFocusMakes] = useState<{ id: string; at: number } | null>(null);
   const onAddPromptFocus = useCallback((): boolean => {
-    if (lens !== "list") flushSync(() => onLens("list"));
+    if (lens !== "list") {
+      lensWas.current = "list"; // The field comes into view here, not the selected step.
+      flushSync(() => onLens("list"));
+    }
     /* CA-14 P5: the prompt box stands inside the session being added to; it is opened in this tap (flushSync), so the
        field exists to take focus before the tap ends and an iPhone raises its keyboard. */
     flushSync(() => promptOpenRef.current?.());
@@ -784,7 +790,10 @@ function SandboxPageBody() {
   }, []);
   /* CS-04 P2: Edit on a step in the build page's window opens the composer at it (`?step=<node id>`): selected once, then scrolled in. */
   const [composeParams] = useSearchParams();
-  const wantedStep = composeParams.get("step");
+  /* CN-11: or at the step its own address names, which the last selection left there. */
+  const [openedAt] = useState(addressedStep);
+  const wantedStep = openedAt ?? composeParams.get("step");
+  useSelectionAddress(selectedId);
   const wantedDone = useRef(false);
   useEffect(() => {
     if (!wantedStep || wantedDone.current || steps.length === 0) return;
@@ -800,6 +809,14 @@ function SandboxPageBody() {
     tile.scrollIntoView?.({ block: "nearest" });
     setReveal(null);
   }, [reveal, steps, tree]);
+  /* CN-11: switching between List and Map keeps the selected step in view, in the middle on both. */
+  useEffect(() => {
+    if (lensWas.current === lens) return;
+    lensWas.current = lens;
+    if (!selectedId) return;
+    return landWhenDrawn(() => (lens === "list" ? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(selectedId)}"], [data-node-id="${CSS.escape(selectedId)}"]`) : mapTileOf(selectedId)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lens]);
   const onNameMade = useCallback((stepId: string) => {
     select(stepId);
     setFocusMakes({ id: stepId, at: Date.now() });
@@ -2778,12 +2795,14 @@ function SandboxPageBody() {
     },
     [buildId, edits, buildHistory, nodes, queryClient],
   );
+  /* CN-11: the Map selects what the List and Details do. */
+  const mapSelection = useMemo(() => ({ selectedId, select }), [selectedId, select]);
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} /> : null}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} selection={mapSelection} /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),

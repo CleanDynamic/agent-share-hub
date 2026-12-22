@@ -46,6 +46,21 @@ const sessionKey = (name: MapVisualiserName, n: number) => (MAP_VISUALISER_BUILD
 const bar = () => screen.getByTestId("moment-floating-bar");
 
 describe("MV-07 the Map editor", () => {
+  it("CN-11: shares the composer's selection: a step picked elsewhere has the ring and its bar, a click selects it everywhere, Escape lets go", () => {
+    const view = viewOf("iht");
+    const select = vi.fn();
+    const [first, second] = view.steps.map((entry) => entry.step.id);
+    const at = (selectedId: string | null) => <MomentMap view={view} phone={false} onRead={() => undefined} editing selection={{ selectedId, select }} />;
+    const { container, rerender } = render(at(first));
+    expect(bar()).toBeTruthy();
+    expect(select).not.toHaveBeenCalled();
+    fireEvent.click(container.querySelector(`[data-tile-wrap="${second}"] [data-node-id="${second}"]`) as HTMLElement);
+    expect(select).toHaveBeenLastCalledWith(second);
+    rerender(at(second));
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(select).toHaveBeenLastCalledWith(null);
+  });
+
   it("draws the toolbar in place of the bar, at 90%, with the hint while nothing is selected", () => {
     const { container } = edit("iht");
     expect(screen.getByTestId("moment-toolbar")).toBeTruthy();
