@@ -475,6 +475,7 @@ export function parseClaudeExport(
       proposed_title: null,
       proposed_outcome: null,
     },
+    capture: { harness: "claude", kind: "export_file", format, version: null },
     warnings,
   });
 
@@ -667,6 +668,7 @@ export function parseClaudeExport(
       // last thing said would be the reader deciding what the build was.
       proposed_outcome: null,
     },
+    capture: { harness: "claude", kind: "export_file", format: "claude_conversations_export", version: null },
     warnings,
   };
 }

@@ -1,0 +1,262 @@
+{
+  "id": "231",
+  "finished": true,
+  "mode": "webhook",
+  "status": "success",
+  "startedAt": "2026-12-02T09:00:00.000Z",
+  "stoppedAt": "2026-12-02T09:02:00.000Z",
+  "workflowId": "wf1",
+  "workflowData": {
+    "id": "wf1",
+    "name": "Bakery stock assistant",
+    "nodes": [
+      {
+        "id": "1",
+        "name": "When chat message received",
+        "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "2",
+        "name": "Stock agent",
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "3",
+        "name": "Anthropic Chat Model",
+        "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "model": {
+            "__rl": true,
+            "mode": "list",
+            "value": "claude-sonnet-4-6"
+          }
+        },
+        "credentials": {
+          "anthropicApi": {
+            "id": "c1",
+            "name": "Bakery Anthropic"
+          }
+        }
+      },
+      {
+        "id": "4",
+        "name": "Stock sheet",
+        "type": "n8n-nodes-base.googleSheetsTool",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "operation": "read"
+        }
+      },
+      {
+        "id": "5",
+        "name": "Tell the baker",
+        "type": "n8n-nodes-base.slack",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "resource": "message",
+          "operation": "post"
+        }
+      },
+      {
+        "id": "6",
+        "name": "Never ran",
+        "type": "n8n-nodes-base.gmail",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {
+          "operation": "send"
+        }
+      },
+      {
+        "id": "7",
+        "name": "Note",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      }
+    ],
+    "connections": {
+      "When chat message received": {
+        "main": [
+          [
+            {
+              "node": "Stock agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stock agent": {
+        "main": [
+          [
+            {
+              "node": "Tell the baker",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Anthropic Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Stock agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Stock sheet": {
+        "ai_tool": [
+          [
+            {
+              "node": "Stock agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  },
+  "data": {
+    "resultData": {
+      "runData": {
+        "When chat message received": [
+          {
+            "startTime": 1796202000000,
+            "executionTime": 20,
+            "executionIndex": 0,
+            "executionStatus": "success",
+            "source": [],
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "sessionId": "s1",
+                      "action": "sendMessage",
+                      "chatInput": "What is running low?"
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Anthropic Chat Model": [
+          {
+            "startTime": 1796202000000,
+            "executionTime": 20,
+            "executionIndex": 2,
+            "executionStatus": "success",
+            "source": [],
+            "data": {
+              "ai_languageModel": [
+                [
+                  {
+                    "json": {}
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stock sheet": [
+          {
+            "startTime": 1796202060000,
+            "executionTime": 20,
+            "executionIndex": 3,
+            "executionStatus": "success",
+            "source": [],
+            "data": {
+              "ai_tool": [
+                [
+                  {
+                    "json": {}
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Stock agent": [
+          {
+            "startTime": 1796202000000,
+            "executionTime": 20,
+            "executionIndex": 1,
+            "executionStatus": "success",
+            "source": [],
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "output": "Rye flour and butter are low."
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ],
+        "Tell the baker": [
+          {
+            "startTime": 1796202120000,
+            "executionTime": 20,
+            "executionIndex": 4,
+            "executionStatus": "success",
+            "source": [],
+            "data": {
+              "main": [
+                [
+                  {
+                    "json": {
+                      "ok": true
+                    }
+                  }
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "lastNodeExecuted": "Tell the baker"
+    }
+  }
+}

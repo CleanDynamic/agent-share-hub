@@ -182,7 +182,7 @@ export function parseN8n(file: IntakeFile, options: ParseOptions) {
     reading.recognition.push("Not a session: no prompt was asked of anyone, and none is made up.");
     notePlacedByBuilder(reading, nodes.length);
   }
-  return { envelope: sourceEnvelope<DetectedFormat, Source>({ format: "n8n_workflow", options, nodes, text: file.text, reading }), reading, recognised: workflows.length > 0 };
+  return { envelope: sourceEnvelope<DetectedFormat, Source>({ format: "n8n_workflow", options, nodes, text: file.text, reading, harness: "n8n" }), reading, recognised: workflows.length > 0 };
 }
 
 export const n8nReader: IntakeReader<DetectedFormat, Source, "prompt"> = {

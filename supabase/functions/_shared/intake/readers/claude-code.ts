@@ -38,13 +38,15 @@
 // Pure: a bundle in, an envelope out. Nothing here acts on what it reads.
 // =============================================================================
 
-import type { ParseOptions, ParseResult, ParseWarning, ProposedEvent, ProposedItem, SourceRef } from "../envelope.ts";
+import type { ParseOptions, ParseResult, ProposedEvent, ProposedItem, SourceRef } from "../envelope.ts";
 import { entryNamed, entryText } from "../bundle.ts";
 import type { SourceBundle } from "../bundle.ts";
 import { sha256Text } from "../content-hash.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { SessionDraft } from "./pieces.ts";
+import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
 
 export const READER_VERSION = "1.0.0";
@@ -266,6 +268,9 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
   } else if (name !== "Task" && name !== "Agent") {
     ctx.counts.otherTools += 1;
   }
+  // RT-10: every call by its name; an MCP tool with the server its name carries.
+  const mcp = mcpName(name);
+  draft.tool(mcp?.name ?? name, { server: mcp?.server, subagent: sub });
   if (id) ctx.pending.set(id, { localId, name, input, step: draft.openStep });
 }
 
@@ -550,7 +555,7 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
   }
   if (sessionIds.size > 1) reading.grouping_doubts.push(`The log names ${sessionIds.size} session ids; it was read as one session.`);
 
-  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(reading);
   const envelope: ParseResult<DetectedFormat, Source, "prompt"> = {
     events: draft.events,
     nodes: draft.nodes,
@@ -570,6 +575,7 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
       proposed_outcome: null,
     },
     warnings,
+    capture: { harness: "claude-code", kind: "session_log", format, version: version },
     session_events: draft.sessionEvents,
   };
   return {

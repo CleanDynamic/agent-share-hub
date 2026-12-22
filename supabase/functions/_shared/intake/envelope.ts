@@ -82,6 +82,36 @@ export interface ProposedItem {
   hash: string | null;
 }
 
+/**
+ * RT-10: a tool the harness called in answer to a message, by the name the
+ * source wrote. Names only: never an argument, never a result. The site matches
+ * a name to its registry; a reader knows none of it.
+ */
+export interface ProposedToolCall {
+  name: string;
+  calls: number;
+  /** The MCP server (or the harness's own word for one, "extension") it went through, when the source says. */
+  server?: string;
+  /** Not one of the harness's own tools, and the source does not say how it was reached. */
+  outside?: true;
+  /** The subagent that called it, when the step's own harness did not. */
+  subagent?: string;
+}
+
+/**
+ * RT-10: how a session was captured, for the person importing it. Never shown
+ * to a reader and never a grade.
+ */
+export interface ProposedCapture {
+  /** The harness it ran in, by the site's registry id (`_shared/clients.ts`); null when the file does not say. */
+  harness: string | null;
+  kind: "export_file" | "session_log" | "paste" | "share_page";
+  /** The reader's own name for the shape it read. */
+  format: string;
+  /** The version the export was written by, as it says; null when it says none. */
+  version: string | null;
+}
+
 /** Maps to a build_events row. `ordinal` is renumbered against the build on write. */
 export interface ProposedEvent<
   Source extends string = string,
@@ -91,7 +121,7 @@ export interface ProposedEvent<
   kind: Kind;
   visibility: "folded";
   occurred_at: string | null;
-  payload: { text: string; response_summary: string | null; items?: ProposedItem[] };
+  payload: { text: string; response_summary: string | null; items?: ProposedItem[]; tools?: ProposedToolCall[] };
   source_ref: SourceRef<Source>;
   inferred: boolean;
   inferred_reason: string | null;
@@ -159,6 +189,8 @@ export interface ParseResult<
   nodes: ProposedNode<Source>[];
   summary: ParseSummary<Format, Source>;
   warnings: ParseWarning[];
+  /** RT-10: where it came from and which version of the export was read. Absent from readers that do not say. */
+  capture?: ProposedCapture;
   /** MC-11: session changes with their turn, from readers that record them. Absent otherwise. */
   session_events?: SessionEvent[];
   /**
