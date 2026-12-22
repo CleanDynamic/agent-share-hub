@@ -58,8 +58,12 @@ function findStep(steps: readonly Step[], id: string): Step | null {
 }
 
 /** Every step a page of notifications names, in one request: "<build id>:<node id>" to its number, or its name (SW-05). */
-export async function resolveNotificationSteps(rows: readonly NotificationRow[]): Promise<Map<string, string>> {
-  const refs = rows.map((row) => stepRefOf(row)).filter((ref): ref is { buildId: string; nodeId: string } => ref !== null);
+export function resolveNotificationSteps(rows: readonly NotificationRow[]): Promise<Map<string, string>> {
+  return resolveStepNames(rows.map((row) => stepRefOf(row)).filter((ref): ref is { buildId: string; nodeId: string } => ref !== null));
+}
+
+/** CN-10: the same for any steps. */
+export async function resolveStepNames(refs: readonly { buildId: string; nodeId: string }[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (refs.length === 0) return out;
   const builds = [...new Set(refs.map((ref) => ref.buildId))];
