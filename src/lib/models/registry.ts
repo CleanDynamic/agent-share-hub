@@ -618,6 +618,19 @@ export function normaliseModel(raw: string | null | undefined): ModelVersion | n
 }
 
 /**
+ * AG-03: the names a harness's settings use for the newest version of a family ("haiku"). They move, so they are no version's own
+ * `aliases`: an old import that says "sonnet" ran on whatever was newest then, and is shown as it was sent. Read only where a file
+ * read today names one, as the registry's newest current version of that family.
+ */
+export const MOVING_ALIASES: Readonly<Record<string, string>> = { haiku: "haiku-5-5", sonnet: "sonnet-5-5", opus: "opus-5-5", fable: "fable-5-2" };
+
+/** The version a moving alias means now, or null when it isn't one. */
+export const modelOfAlias = (raw: string | null | undefined): ModelVersion | null => {
+  const id = typeof raw === "string" ? MOVING_ALIASES[raw.trim().toLowerCase()] : undefined;
+  return id ? modelById(id) : null;
+};
+
+/**
  * What to show for a stored model: the version's name when known, otherwise
  * the text as sent, trimmed. An unknown model never breaks a page.
  */
