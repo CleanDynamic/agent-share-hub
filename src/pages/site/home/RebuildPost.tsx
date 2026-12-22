@@ -25,7 +25,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 
-import { atHandle, shortAgo, type HomeRebuildPost } from "./homeModel";
+import { answersLine, atHandle, shortAgo, type HomeRebuildPost } from "./homeModel";
 import { useNear } from "./useNear";
 
 const ellipsis: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
@@ -45,7 +45,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
   const m = X_FEED[size];
   const phone = size === "phone";
   const source = atHandle(item.source.handle);
-  const line = [atHandle(item.maker.handle), shortAgo(item.at, now)].filter(Boolean).join(" · ");
+  const line = [atHandle(item.maker.handle), shortAgo(item.at, now), item.reason].filter(Boolean).join(" · ");
 
   /* The rebuild's own thread, when its write-up has more than one post. The note and the Card are its first post's place, so
      the thread opens with the posts after it. */
@@ -64,6 +64,8 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
   const textStyle: CSSProperties = { fontFamily: FIGTREE, fontSize: m.text, lineHeight: `${m.line}px`, color: t.text };
   const start = (
     <>
+      {/* CN-05 H3: posted in answer to a topic. */}
+      {item.answers ? <p data-testid="card-answers" style={{ margin: 0, marginBottom: item.note || firstLine ? 2 : m.gap, ...textStyle, overflowWrap: "anywhere" }}>{answersLine(item.answers)}</p> : null}
       <RebuildNote note={item.note} line={firstLine} noteStyle={textStyle} testId="home-rebuild-note" />
       <div data-testid="rebuilt-from" style={{ marginTop: item.note || firstLine ? m.gap : 0, padding: m.rebuildPad, background: t.module, borderRadius: m.rebuildRadius }}>
         <span style={{ display: "block", ...meta13 }}>Rebuilt from</span>

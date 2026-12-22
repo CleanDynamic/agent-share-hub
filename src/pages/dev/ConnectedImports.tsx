@@ -14,7 +14,7 @@ import { IntakeProposal } from "@/components/compose/IntakeProposal";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { GROUPED_NAMES, groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
 import { groupedImportMaking, groupedImportProposal, groupedImportTree } from "@/dev/fixtures/groupedImport";
-import { buildSteps, nestRefusal, sessionGroups } from "@/lib/build/graph";
+import { buildSteps, madeFileNamesOf, nestRefusal, sessionGroups } from "@/lib/build/graph";
 import { keepEverything } from "@/lib/build/intake";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "@/lib/build/making";
 import { applyWrite } from "@/lib/build/moveMemory";
@@ -77,7 +77,7 @@ function LiveList({ initial, making, phone }: { initial: NodeTree[]; making: Mak
     steps,
     groups,
     dividers: dividers(steps, groups, {}, {}),
-    names: GROUPED_NAMES,
+    names: { ...GROUPED_NAMES, ...Object.fromEntries(madeFileNamesOf(tree)) },
     suggestions: [],
     intoResult: new Set<string>(),
     results: [],
@@ -141,7 +141,7 @@ function Review({ phone }: { phone: boolean }) {
 
 export function ImportsShot({ phone, state }: { phone: boolean; state: string | null }) {
   const after = state !== "before";
-  const tree = useMemo(() => (after ? groupedImportTree() : groupedTree), [after]);
+  const tree = useMemo(() => (after ? groupedImportTree(new URLSearchParams(window.location.search).has("reads")) : groupedTree), [after]);
   const making = after ? groupedImportMaking : groupedMaking;
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
   if (state === "review") {

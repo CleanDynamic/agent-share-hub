@@ -170,7 +170,7 @@ describe("SpaceView", () => {
     const rules = within(about).getByTestId("space-rules");
     expect(rules.textContent).toBe("Be kind.\nShow the build.");
     expect(getComputedStyle(rules).whiteSpace).toBe("pre-wrap");
-    expect(within(screen.getByRole("tablist")).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Posts", "Shared work", "About"]);
+    expect(within(screen.getByRole("tablist")).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Posts", "Work", "About"]);
     expect(within(about).getByText("RAG, MCP")).toBeInTheDocument();
     expect(within(about).getByText("Tool bug reports")).toBeInTheDocument();
     expect(within(about).getByText("Created by @kit on 1 Oct 2026")).toBeInTheDocument();

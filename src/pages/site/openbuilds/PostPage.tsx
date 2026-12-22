@@ -594,6 +594,7 @@ export default function PostPage() {
               }
               crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }, ...(crowd ? [{ label: crowd.space.name, to: `/openbuilds/spaces/${crowd.space.slug}` }] : [])]}
               card={card}
+              answerTo={viewerId ? buildReplyHref(shown.id) : signInTo}
               aiLabel={data.labelled?.has(shown.id) ? aiLabelLine(shown.author?.handle ?? null) : undefined}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
               renderTile={renderTile}

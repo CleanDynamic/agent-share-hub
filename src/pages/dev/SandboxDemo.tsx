@@ -57,6 +57,7 @@ import { SourcesPanel } from "@/pages/site/compose/SourcesPanel";
 import type { ThreadDoc } from "@/lib/build/thread";
 import type { ComposeThread } from "@/pages/site/compose/useComposeThread";
 
+import { ANSWERING_NOTE } from "./frameChrome";
 import type { DesignPageProps } from "./KitPages";
 import LinksDemo from "./LinksDemo";
 import MovingDemo from "./MovingDemo";
@@ -178,6 +179,7 @@ function ShapesDemo({ fit = "board", state = "populated" }: DesignPageProps) {
         fit={fit}
         {...sandboxViewProps(which, state)}
         {...(shape ? { title: SHAPES[shape].title } : null)}
+        answering={params.has("answering") ? ANSWERING_NOTE : null}
         lens={params.get("lens") === "map" ? "map" : "list"}
         mapAvailable={Boolean(team) || params.get("lens") === "map" || sandboxViewProps(which, state).mapAvailable}
         list={<BuildList {...list} phone={phone} onOpenPrompt={setOpen} onSelect={phone ? selection.selectTile : list.onSelect} />}

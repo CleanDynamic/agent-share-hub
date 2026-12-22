@@ -128,6 +128,8 @@ export interface CommentsProps {
   request: CommentRequest | null;
   /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
   onCommentGone?: () => void;
+  /** CN-05 H4: `#comment-<id>` landed in a step's thread, so its read point moves. Called with the step's id. */
+  onStepThreadOpened?: (nodeId: string) => void;
   /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
   id?: string;
 }
@@ -135,7 +137,7 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, id = "comments" }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onStepThreadOpened, id = "comments" }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -246,8 +248,11 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (!wantedComment) return;
     const at = `${location.key}:${wantedComment}`;
     if (landed.current === at || pages.isPending) return;
-    if (rows.some((row) => row.id === wantedComment)) {
+    const found = rows.find((row) => row.id === wantedComment);
+    if (found) {
       landed.current = at;
+      const step = found.nodeId ?? rows.find((row) => row.id === found.parentId)?.nodeId ?? null;
+      if (step) onStepThreadOpened?.(step);
       const frame = window.requestAnimationFrame(() => {
         const row = sectionRef.current?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(wantedComment)}"]`);
         row?.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });

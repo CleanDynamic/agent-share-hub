@@ -124,6 +124,8 @@ export interface ThreadRoot {
   kind: PostKind | null;
   authorId: string;
   createdAt: string;
+  /** CN-05: the first space it is posted in, for Home's row. */
+  space?: string | null;
 }
 
 /** A reply under a followed post: who to and when, never its words. */
@@ -161,7 +163,7 @@ export async function listYourThreads(): Promise<YourThreadsData | null> {
   if (ids.length === 0) return { me, follows, roots: [], replies: [], mentions: new Set() };
 
   const [roots, replies] = await Promise.all([
-    readTitleWith((extra) => db.from("openbuild_posts").select(`id, body, author_id, created_at${extra}`).in("id", ids).is("hidden_by", null).limit(ids.length)),
+    readTitleWith((extra) => db.from("openbuild_posts").select(`id, body, author_id, created_at${extra}, post_spaces(space:spaces(name))`).in("id", ids).is("hidden_by", null).limit(ids.length)),
     db.from("openbuild_posts").select("id, root_id, parent_id, author_id, created_at").in("root_id", ids).not("parent_id", "is", null).is("hidden_by", null).order("created_at", { ascending: false }).limit(THREAD_REPLIES_MAX),
   ]);
   if (roots.error) throw postLayerError("listYourThreads", roots);
@@ -174,13 +176,14 @@ export async function listYourThreads(): Promise<YourThreadsData | null> {
   return {
     me,
     follows,
-    roots: ((roots.data ?? []) as unknown as { id: string; body: string; author_id: string; created_at: string; title?: string | null; kind?: string | null }[]).map((row) => ({
+    roots: ((roots.data ?? []) as unknown as { id: string; body: string; author_id: string; created_at: string; title?: string | null; kind?: string | null; post_spaces?: { space: { name: string } | null }[] }[]).map((row) => ({
       id: row.id,
       title: row.title ?? null,
       body: row.body,
       kind: isPostKind(row.kind) ? row.kind : null,
       authorId: row.author_id,
       createdAt: row.created_at,
+      space: row.post_spaces?.[0]?.space?.name ?? null,
     })),
     replies: replyRows.map((row) => ({ id: row.id, rootId: row.root_id, parentId: row.parent_id, authorId: row.author_id, createdAt: row.created_at })),
     mentions: new Set(((mentioned.data ?? []) as { post_id: string }[]).map((row) => row.post_id)),

@@ -81,7 +81,7 @@ function ReferenceShot({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-export function ConnectedPostShot({ builder, answered, refs = null }: { builder: boolean; answered: boolean; refs?: string | null }) {
+export function ConnectedPostShot({ builder, answered, refs = null, bare = false }: { builder: boolean; answered: boolean; refs?: string | null; /** CN-06: the post attaches nothing. */ bare?: boolean }) {
   const phone = useIsPhone();
   // `refs=twin` attaches the same step to that reply as well, to measure one card against the other.
   const attached = piece({ postId: "r3", text: WAS });
@@ -94,7 +94,8 @@ export function ConnectedPostShot({ builder, answered, refs = null }: { builder:
     <PieceStateProvider value={state}>
         <PostView
           crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }]}
-          card={refs ? linkedCard : card}
+          card={refs ? linkedCard : bare ? { ...card, attachments: [] } : card}
+          answerTo="/compose/new?reply=post-1"
           replyBox={refs ? { at: "foot", node: box } : undefined}
           answered={builder ? { on: answered, onToggle: none } : undefined}
           tab="thread"

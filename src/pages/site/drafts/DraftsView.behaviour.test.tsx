@@ -155,10 +155,10 @@ describe("Drafts, the board's words", () => {
     expect(screen.getByRole("heading", { level: 2, name: /connected tool/ })).toBeInTheDocument();
   });
 
-  it("names a session by its first prompt and details it '<date> · In n drafts', with no tool or model", () => {
+  it("names a session by its first prompt and details it '<harness> · <date> · In n drafts', after its harness (CN-07), with no model", () => {
     const s = { ...sessionsFixture[4], client: "claude-code", draftIds: ["d1", "d2", "d3"] };
-    expect(sessionMeta(s, draftsFixture, now)).toBe("30 Sep · In 3 drafts");
-    expect(sessionMeta({ ...s, draftIds: ["d1"] }, draftsFixture, now)).toBe("30 Sep · In 1 draft");
+    expect(sessionMeta(s, draftsFixture, now)).toBe("Claude Code · 30 Sep · In 3 drafts");
+    expect(sessionMeta({ ...s, draftIds: ["d1"] }, draftsFixture, now)).toBe("Claude Code · 30 Sep · In 1 draft");
   });
 
   it("starts the detail line with the date where the tool is unknown", () => {

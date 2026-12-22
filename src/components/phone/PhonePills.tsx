@@ -27,6 +27,8 @@ export interface PhonePill<V extends string = string> {
   onIntent?: () => void;
   /** An icon at 16 before the label (the editor's List, Map and Sources). */
   icon?: MobileIconName;
+  /** What the pill means, when its label alone does not say: its accessible description (CN-06). */
+  title?: string;
 }
 
 export interface PhonePillsProps<V extends string = string> {
@@ -147,6 +149,7 @@ export function PhonePills<V extends string = string>({ pills, value, onChange, 
               key={pill.value}
               label={pill.label}
               count={pill.count}
+              title={pill.title}
               leading={pill.icon ? <MobileIcon name={pill.icon} size={16} /> : undefined}
               on={pill.value === value}
               onClick={() => onChange(pill.value)}

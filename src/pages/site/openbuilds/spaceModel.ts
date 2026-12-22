@@ -5,12 +5,13 @@ import type { SpaceCrowd } from "@/lib/openbuilds/spacesFeed";
 import type { Space, SpaceView, SpaceWhoCanPost } from "@/lib/openbuilds/types";
 import { postKey } from "@/lib/openbuilds/types";
 
-/** CM-10: Posts, Shared work and About. `?tab=rules`, the old Rules tab, reads as About. CM-11: Settings, a tab only the people who
+/** CM-10: Posts, Work (CN-06; its address stays `?tab=shared`) and About. `?tab=rules`, the old Rules tab, reads as About. CM-11: Settings, a tab only the people who
     run or moderate the space have (the page reads it as Posts for anyone else). */
 export type SpaceTab = "posts" | "shared" | "about" | "settings";
 
 export const spaceCrowdKey = (slug: string, viewerId: string | null) => postKey("getSpaceCrowd", slug, viewerId);
 export const spacePostsKey = (spaceId: string, moderator: boolean) => postKey("listPostCards", "space", spaceId, moderator);
+export const spaceWorkKey = (spaceId: string) => postKey("listSpaceWork", spaceId);
 export const spaceRedirectsKey = (spaceId: string) => postKey("listSpaceRedirects", spaceId);
 export const foundSpacesKey = postKey("listFoundSpaces");
 export const myProposalsKey = (viewerId: string | null) => postKey("listMyProposals", viewerId);
@@ -36,7 +37,7 @@ export const ORDER_LINE = "Newest first, by when posted";
 
 /** CM-10: every word the space page and its windows say. */
 export const SPACE_COPY = {
-  tabs: { posts: "Posts", shared: "Shared work", about: "About", settings: "Settings" } as Record<SpaceTab, string>,
+  tabs: { posts: "Posts", shared: "Work", about: "About", settings: "Settings" } as Record<SpaceTab, string>,
   start: "Start a post",
   join: "Join space",
   joined: "Member",
@@ -44,7 +45,6 @@ export const SPACE_COPY = {
   info: "Space information",
   notificationsOff: "Notifications: off",
   noPosts: "No posts here yet.",
-  noShared: "Nothing shared here yet. A step, session or build in a post shows here.",
   moved: (to: string) => `Moved to ${to}`,
   about: {
     purpose: "What it's for",

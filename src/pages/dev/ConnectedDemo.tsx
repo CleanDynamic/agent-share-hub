@@ -305,7 +305,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "post" && params.get("view") === "openbuilds") {
-    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} />);
+    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} bare={params.get("bare") === "1"} />);
   }
 
   if (shot === "post") {

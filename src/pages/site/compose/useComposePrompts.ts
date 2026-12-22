@@ -43,7 +43,7 @@ import {
   addSentTile,
 } from "@/lib/build/composePrompts";
 import { addAttachmentUses, addFile, addSentAgain, keepAsOwnStep, makeSetupOf, placeFile, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
-import { filesByHash, itemsOfPrompt } from "@/lib/build/importGroups";
+import { filesByHash, itemsOfPrompt, madeFilesNamed, madeNamesOfSession } from "@/lib/build/importGroups";
 import { ATTACHMENTS_MAX, namedFilesOf, sentAgainOf, type SentAgain } from "@/lib/build/attachments";
 import type { GroupPlan } from "@/lib/build/useThis";
 import {
@@ -81,6 +81,8 @@ import {
   type DatasetInput,
   type RepoInput,
   addUse,
+  buildSteps,
+  inputRefusal,
   addRouteTool,
   dropRouteRefs,
   dismissSuggestion,
@@ -653,6 +655,10 @@ export function useComposePrompts({
         // stored before they did reads the names the turn's marker left.
         const items = prompt.items ?? itemsOfPrompt({ text: prompt.text });
         const sent = items.filter((item) => item.role === "sent").slice(0, ATTACHMENTS_MAX);
+        // CN-07 (H34): what an earlier step made and this one reads, by content or by name: an input, as a whole session's import has it.
+        const reads = new Set(madeFilesNamed(namedFilesOf(prompt.text).text, madeNamesOfSession(nodes.current(), sessionId), sent.map((item) => item.name)));
+        const made = madeFilesOf(nodes.current());
+        const takes = (fileId: string) => inputRefusal(node.id, [], { kind: "file", node_id: fileId }, buildSteps(nodes.current()), made) === null;
         if (sent.length > 0) {
           const ids: string[] = [];
           // SW-04a: a file this build already holds (the same content), sent again: a link to it, never a second copy.
@@ -660,6 +666,10 @@ export function useComposePrompts({
           const links: SentAgain[] = [];
           for (const [at, item] of sent.entries()) {
             const first = item.hash ? known.get(item.hash) : undefined;
+            if (first && made.has(first) && takes(first)) {
+              reads.add(first);
+              continue;
+            }
             if (first) {
               links.push({ node_id: first, at });
               continue;
@@ -673,6 +683,10 @@ export function useComposePrompts({
           if (fresh && ids.length > 0) nodes.record(node.id, await addAttachmentUses(rowOf(fresh), ids));
           fresh = findNode(nodes.current(), node.id);
           if (fresh && links.length > 0) nodes.record(node.id, await addSentAgain(rowOf(fresh), links));
+        }
+        for (const id of reads) {
+          const fresh = takes(id) ? findNode(nodes.current(), node.id) : null;
+          if (fresh) nodes.record(node.id, await addUse(rowOf(fresh), { kind: "file", node_id: id }, buildSteps(nodes.current()), made));
         }
         for (const item of items.filter((candidate) => candidate.role === "made")) {
           const file = await writeMadeFile(build, nodes.current(), { stepId: node.id, name: item.name.slice(0, MADE_FILE_NAME_MAX) });

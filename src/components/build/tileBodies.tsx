@@ -32,6 +32,8 @@ import { FindHit } from "./FindHit";
 import { ellipsis, text, tnum } from "@/pages/site/compose/refinedStyles";
 import { DM_MONO, measure, textStep, FIGTREE } from "@/lib/theme/type";
 import { BODY_LINE, DATA_LINE, FOOT_FACTS, FOOT_LINK as FOOT_LINK_STYLE, TEXT_LINK_BOX, LINK_ADDRESS, LINK_CARD, MORE_COUNT, PICTURE, PICTURES, RESPONSE_LINE, RESPONSE_WORD, STEPS, TILE_FOOT, VARIABLE } from "@/pages/site/compose/tileRecipes";
+import { Link } from "react-router-dom";
+import { inOtherBuildsText, useBuildConnections } from "./BuildConnections";
 import { size, space } from "@/lib/theme/space";
 import { EMPTY } from "@/lib/copy/copy";
 import { wholeIf } from "@/lib/theme/truncate";
@@ -529,11 +531,21 @@ export function SystemPromptTileBody({ step, indent = 0, full: whole = false }: 
 /** WD-09: the description on one line, then in mono the structure ("CSV · 240 rows · 4 fields") with the access on the right. */
 export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: number }) {
   const facts = step.dataset;
+  const used = useBuildConnections()?.datasetIn?.get(step.id);
   /* BP-04: a step shown in full has its description and its structure uncut. */
   const full = useTileFull();
   if (!facts) return null;
   const structure = datasetStructureLine(facts);
   const access = datasetAccessLine(facts);
+  /* CN-07: the other builds that hold it, in the same line, to Builds filtered by it. */
+  const elsewhere = used ? (
+    <>
+      {structure ? " · " : ""}
+      <Link to={used.to} data-testid="dataset-in-builds" onClick={(event) => event.stopPropagation()} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>
+        {inOtherBuildsText(used.count)}
+      </Link>
+    </>
+  ) : null;
   return (
     <div data-testid="dataset-tile" style={{ display: "flex", flexDirection: "column", gap: space[1], paddingLeft: indent, minWidth: 0 }}>
       {facts.description ? (
@@ -541,10 +553,12 @@ export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: num
           {facts.description}
         </span>
       ) : null}
-      {structure || access ? (
-        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[2], minWidth: 0 }}>
-          <span data-testid="dataset-structure" style={wholeIf(full, { ...DATA_LINE, minWidth: 0, flex: "1 1 auto" })}>
+      {structure || access || elsewhere ? (
+        /* CN-07: where the line is too narrow for the count, it wraps rather than hide it, and the access goes under it. */
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: space[2], minWidth: 0, ...(elsewhere ? { flexWrap: "wrap", rowGap: 0 } : null) }}>
+          <span data-testid="dataset-structure" style={wholeIf(full || elsewhere !== null, { ...DATA_LINE, minWidth: 0, flex: "1 1 auto" })}>
             {structure}
+            {elsewhere}
           </span>
           {access ? (
             <span data-testid="dataset-access" style={{ ...text(textStep.meta, 400, t.label), flex: "0 0 auto", whiteSpace: "nowrap" }}>

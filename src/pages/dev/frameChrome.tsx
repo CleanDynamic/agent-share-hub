@@ -16,7 +16,7 @@ import { SiteHeaderView } from "@/components/shell/SiteHeader";
 import type { PrimarySection } from "@/components/shell/siteNav";
 import { fixtures } from "@/dev/designFixtures";
 
-import type { Crumb } from "@/components/shell/breadcrumbTrail";
+import type { Crumb, CrumbNote } from "@/components/shell/breadcrumbTrail";
 
 /** The sample viewer, as the chrome takes it. */
 export const FIXTURE_FRAME_VIEWER: FrameViewer = {
@@ -34,6 +34,8 @@ export interface DevChromeOptions {
   /** The breadcrumb trail the board shows. Defaults to Home / Gallery / the sample build. */
   trail?: readonly Crumb[];
   /** Which dock tile has the lamp on the phone boards. */
+  /** CN-07: what stands after the breadcrumb. */
+  note?: CrumbNote | null;
   dockCurrent?: DockViewProps["current"];
 }
 
@@ -47,6 +49,9 @@ export interface DevChrome {
 
 const noop = () => undefined;
 
+/** CN-07: `sandbox?answering=1`: the composer opened from "Answer with a build". */
+export const ANSWERING_NOTE: CrumbNote = { words: "Answering", label: "Keeping layouts consistent", href: "/openbuilds/topics/dev-topic" };
+
 /** The sample build's title, for the trails that end in a record. */
 export const FIXTURE_BUILD_TITLE = fixtures.builds[fixtures.build_page.build - 1].title;
 
@@ -56,7 +61,7 @@ const DEFAULT_TRAIL: Crumb[] = [
   { label: FIXTURE_BUILD_TITLE },
 ];
 
-export function devChrome({ theme, current = "gallery", activityCurrent = false, trail = DEFAULT_TRAIL, dockCurrent = "gallery" }: DevChromeOptions): DevChrome {
+export function devChrome({ theme, current = "gallery", activityCurrent = false, trail = DEFAULT_TRAIL, note = null, dockCurrent = "gallery" }: DevChromeOptions): DevChrome {
   return {
     header: (
       <SiteHeaderView
@@ -75,7 +80,7 @@ export function devChrome({ theme, current = "gallery", activityCurrent = false,
       <PhoneTopBar left="account" centre="logo" viewer={FIXTURE_FRAME_VIEWER} unread={fixtures.viewer.unread > 0} right={{ icon: "search", label: "Search", onClick: noop }} onLeft={noop} />
     ),
     dock: <DockView current={dockCurrent} unread={fixtures.viewer.unread} />,
-    breadcrumb: <BreadcrumbView trail={trail} />,
+    breadcrumb: <BreadcrumbView trail={trail} note={note} />,
     footer: (
       <SiteFooterView
         signedIn

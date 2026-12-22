@@ -3,7 +3,7 @@
    The header carries OpenBuilds as the current item. One panel, 680 wide and centred at every desktop width: a 13 Text 3
    underlined link to OpenBuilds above the h1 (the space's name, 31/36), its purpose 15 Text 2 and "Run by @kit and @maya" 13 Text 3
    (Created by is in About), with Start a post at the right (Join space to a reader outside a space only members post in). Then the
-   Posts, Shared work and About tabs, and Settings for the roles that can change something (CM-11: the settings live on this page, in
+   Posts, Work (CN-06: the pieces its topics and replies attach, as post cards) and About tabs, and Settings for the roles that can change something (CM-11: the settings live on this page, in
    that tab). Under Posts: Space information in the control fill (up to three lines, and "Notifications: off", a link to the
    notification settings: joining doesn't notify), the order line, the space's posts
    newest first by when posted, and the posts moved out of it. About holds the purpose, examples, what doesn't belong, the rules, who
@@ -32,8 +32,8 @@ import type { PostMove, SpaceInfoLine } from "@/lib/openbuilds/spaceRoles";
 import type { SpaceWhoCanPost } from "@/lib/openbuilds/types";
 
 import { PostList, type FeedItem, type FeedStatus } from "./OpenBuildsFeedView";
-import { SpaceSharedWork } from "./SharedWork";
-import type { SharedCard } from "./sharedWork";
+import { SHARED_WORK_COPY } from "./sharedWork";
+import type { PostCardData } from "@/components/post/postCardModel";
 import { SPACE_COPY, primaryFor, type SpaceTab } from "./spaceModel";
 
 export interface SpaceViewProps {
@@ -55,8 +55,8 @@ export interface SpaceViewProps {
   info?: readonly SpaceInfoLine[] | null;
   /** CM-10: About's facts beyond the purpose and rules. */
   about?: { examples: readonly string[]; notFor: string; created: string | null };
-  /** CM-10: the pieces the space's posts share. */
-  shared?: readonly (SharedCard & { postId: string })[];
+  /** CN-06 H9: what its topics and replies attach. `read` is Work's own read; absent, there is none yet. */
+  work?: { read: ReadLike; cards: readonly PostCardData[] };
   /** CM-10: the posts moved out of this space. */
   redirects?: readonly PostMove[];
   tab: SpaceTab;
@@ -210,8 +210,18 @@ function TabPanels({ view, member, phone, settings }: { view: SpaceViewProps; me
     );
   if (view.tab === "shared")
     return (
-      <div role="tabpanel" aria-label={SPACE_COPY.tabs.shared} style={{ padding: 16 }}>
-        <SpaceSharedWork cards={view.shared ?? []} onStart={member ? view.onPost : undefined} />
+      <div role="tabpanel" aria-label={SPACE_COPY.tabs.shared} data-testid="space-work">
+        <p style={{ ...words(13, t.label), padding: phone ? "12px 16px 0" : "12px 16px" }}>{view.orderLine}</p>
+        <PageState
+          read={view.work?.read ?? readOf("ready")}
+          thing="posts"
+          region="Work"
+          skeleton={null}
+          style={{ padding: 16 }}
+          empty={{ when: () => (view.work?.cards ?? []).length === 0, line: SHARED_WORK_COPY.spaceEmpty, action: member ? { label: SPACE_COPY.start, onClick: view.onPost } : { label: SPACE_COPY.join, onClick: view.onJoin } }}
+        >
+          {() => <PostList items={(view.work?.cards ?? []).map((card) => ({ card }))} phone={phone} />}
+        </PageState>
       </div>
     );
   return <PostsPanel view={view} member={member} phone={phone} />;
