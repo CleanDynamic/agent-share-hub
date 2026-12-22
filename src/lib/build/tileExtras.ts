@@ -262,9 +262,14 @@ export const CHECK_METHODS = ["manual", "automated", "suite", "review", "compari
 export type CheckMethod = (typeof CHECK_METHODS)[number];
 export const CHECK_METHOD_LABEL: Record<CheckMethod, string> = { manual: "Manual", automated: "Automated", suite: "Test suite", review: "Peer review", comparison: "Comparison with an earlier version" };
 
-export const CHECK_REVIEWERS = ["you", "user", "client"] as const;
+export const CHECK_REVIEWERS = ["you", "user", "client", "model"] as const;
 export type CheckReviewer = (typeof CHECK_REVIEWERS)[number];
-export const CHECK_REVIEWER_LABEL: Record<CheckReviewer, string> = { you: "Builder", user: "User", client: "Client" };
+export const CHECK_REVIEWER_LABEL: Record<CheckReviewer, string> = { you: "Builder", user: "User", client: "Client", model: "A model" };
+/** AG-05: the model that reviewed the work, for a reviewer of `model`. */
+export const CHECK_REVIEWER_MODEL_MAX = 80;
+/** "Builder", or "A model · Haiku 5.5". */
+export const checkReviewerText = ({ reviewer, reviewerModel }: { reviewer?: CheckReviewer; reviewerModel?: string }): string | null =>
+  reviewer ? [CHECK_REVIEWER_LABEL[reviewer], reviewerModel].filter(Boolean).join(" · ") : null;
 
 export const SCORING_HOWS = ["pass_fail", "metric", "rating", "ab"] as const;
 export type ScoringHow = (typeof SCORING_HOWS)[number];
@@ -300,7 +305,7 @@ export interface CheckEvidence {
 }
 
 /** What a check says beyond what it tested and how it ran; each key only when given. */
-export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: CheckReviewer; scoring?: CheckScoring; modelTested?: CheckModelTested; evidence?: CheckEvidence } {
+export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: CheckReviewer; reviewerModel?: string; scoring?: CheckScoring; modelTested?: CheckModelTested; evidence?: CheckEvidence } {
   const scoring = isRecord(payload.scoring) && SCORING_HOWS.includes(payload.scoring.how as ScoringHow) ? { how: payload.scoring.how as ScoringHow, target: payload.scoring.how === "metric" ? clean(payload.scoring.target, SCORING_TARGET_MAX) : "" } : null;
   const testedEntry = isRecord(payload.model_tested) ? customEntryOf(payload.model_tested.model) : null;
   const tested: CheckModelTested | null = isRecord(payload.model_tested)
@@ -319,6 +324,7 @@ export function checkExtrasOf(payload: Raw): { method?: CheckMethod; reviewer?: 
   return {
     ...(CHECK_METHODS.includes(payload.method as CheckMethod) ? { method: payload.method as CheckMethod } : null),
     ...(CHECK_REVIEWERS.includes(payload.reviewer as CheckReviewer) ? { reviewer: payload.reviewer as CheckReviewer } : null),
+    ...(payload.reviewer === "model" && clean(payload.reviewer_model) ? { reviewerModel: clean(payload.reviewer_model, CHECK_REVIEWER_MODEL_MAX) } : null),
     ...(scoring ? { scoring } : null),
     ...(tested && (tested.model || tested.version) ? { modelTested: tested } : null),
     ...(evidence && (evidence.url || evidence.mediaId || evidence.measurement || evidence.text) ? { evidence } : null),
@@ -406,6 +412,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
   eval_run: {
     method: (value) => (CHECK_METHODS.includes(value as CheckMethod) ? (value as CheckMethod) : null),
     reviewer: (value) => (CHECK_REVIEWERS.includes(value as CheckReviewer) ? (value as CheckReviewer) : null),
+    reviewer_model: (value) => clean(value, CHECK_REVIEWER_MODEL_MAX) || null,
     scoring: (value) => {
       if (!isRecord(value) || !SCORING_HOWS.includes(value.how as ScoringHow)) return null;
       const target = value.how === "metric" ? clean(value.target) : "";

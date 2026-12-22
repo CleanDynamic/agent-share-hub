@@ -606,6 +606,12 @@ function SandboxPageBody() {
   const [addManualOpen, setAddManualOpen] = useState<boolean | "approval">(false);
   /** CA-03 P5: Add › Check. */
   const [addCheckOpen, setAddCheckOpen] = useState(false);
+  /** AG-05: the Check window, opened on an agent whose work a model reviewed. */
+  const [reviewed, setReviewed] = useState<{ id: string; model: string | null } | null>(null);
+  const addReviewer = useCallback((id: string, model: string | null) => {
+    setReviewed({ id, model });
+    setAddCheckOpen(true);
+  }, []);
   /** CA-02 P6: Add › Tool names its tool first. */
   const [addToolOpen, setAddToolOpen] = useState(false);
   /** CA-02 P7: Add › Code, and "Keep it as code" with the text pasted into Typed here, which waits to hear it was saved. */
@@ -3331,10 +3337,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} plan={plan} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3563,7 +3569,7 @@ function SandboxPageBody() {
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
-      <AddCheckDialog open={addCheckOpen} onOpenChange={setAddCheckOpen} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={testedStepOf(steps, afterStep?.id ?? null)} />
+      <AddCheckDialog open={addCheckOpen} onOpenChange={(open) => { setAddCheckOpen(open); if (!open) setReviewed(null); }} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={reviewed?.id ?? testedStepOf(steps, afterStep?.id ?? null)} reviewedBy={reviewed} />
       <AddCodeWhereDialog
         open={addCodeWhereOpen}
         onOpenChange={setAddCodeWhereOpen}

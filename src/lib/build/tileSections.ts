@@ -33,7 +33,7 @@ import { CONNECTION_LABEL, wordCount } from "@/lib/build/graph";
 import {
   AGENT_PATTERN_LABEL,
   CHECK_METHOD_LABEL,
-  CHECK_REVIEWER_LABEL,
+  checkReviewerText,
   EFFORT_LABEL,
   SCORING_LABEL,
   TOOL_PERMISSION_LABEL,
@@ -310,9 +310,9 @@ const CHECK: readonly SectionDef[] = [
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
   }),
-  S("reviewer", "Reviewer", "Builder, user or client", (tile) => {
-    const reviewer = checkExtrasOf(payloadOf(tile)).reviewer;
-    return reviewer ? one("Reviewer", CHECK_REVIEWER_LABEL[reviewer]) : null;
+  S("reviewer", "Reviewer", "Builder, user, client or a model", (tile) => {
+    const reviewer = checkReviewerText(checkExtrasOf(payloadOf(tile)));
+    return reviewer ? one("Reviewer", reviewer) : null;
   }),
   S("scoring", "Scoring method", "Pass or fail, metric vs target, rating, A/B", (tile) => {
     const scoring = checkExtrasOf(payloadOf(tile)).scoring;

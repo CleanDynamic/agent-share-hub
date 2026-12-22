@@ -421,6 +421,8 @@ export interface CheckFacts {
   /** CA-15 P5: how it was tested, who judged it, how it was scored, the model and version tested, and the evidence kept. Each absent when not given. */
   method?: CheckMethod;
   reviewer?: CheckReviewer;
+  /** AG-05: the model, when a model reviewed it. */
+  reviewerModel?: string;
   scoring?: CheckScoring;
   modelTested?: CheckModelTested;
   evidence?: CheckEvidence;

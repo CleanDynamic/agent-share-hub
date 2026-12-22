@@ -1,5 +1,6 @@
 /* SV-28: what Details adds for an agent or a team, in its own chunk (the composer's stays within its budget).
 
+   - Access: what an agent could reach and do, and "Add the reviewer as a Check" when a model reviews its work (AG-05).
    - Hands off to: each rule, "Writer when the draft is complete", with "A person approves first" when it says so (Part 1).
    - Mentions not matched: an "@" name in its instructions (or the team's) that names no agent of the team, or names two (Part 2).
    - Trust boundary: each crossing that starts at this agent, one line each (Part 6). It describes the build; it blocks nothing.
@@ -10,6 +11,8 @@ import { useMemo, useState } from "react";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { readAgentFile } from "@/lib/agents/agentFiles";
 import { AGENT_FILE_COPY, agentFileLabel, agentFileOf } from "@/lib/agents/agentSource";
+import { ACCESS_COPY, accessLinesOf, offersReviewer, type SessionReach } from "@/lib/build/accessLines";
+import { agentFieldsOf } from "@/lib/build/agentFields";
 import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
 import { buildSteps } from "@/lib/build/graph";
 import { mentionsOf, MENTIONS_COPY } from "@/lib/build/mentions";
@@ -40,6 +43,28 @@ function Section({ title, testId, lines }: { title: string; testId: string; line
           {line}
         </p>
       ))}
+    </section>
+  );
+}
+
+/** AG-05: what it could reach and do, one plain line for each answer; the ones nobody gave are muted. */
+function AccessSection({ self, nodes, session, onAddReviewer }: { self: TeamNode; nodes: readonly TeamNode[]; session?: SessionReach | null; onAddReviewer?: (agentId: string, model: string | null) => void }) {
+  const phone = useIsPhone();
+  const lines = accessLinesOf({ payload: self.payload, session, nodes });
+  return (
+    <section data-testid="details-access" aria-label={ACCESS_COPY.heading} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.hairline}` }}>
+      <h3 style={{ ...text(textStep.meta, 500, t.label), margin: 0 }}>{ACCESS_COPY.heading}</h3>
+      {lines.map((line, at) => (
+        <p key={at} data-missing={line.missing} style={{ ...text(textStep.body, 400, line.missing ? t.label : t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" }}>
+          {line.text}
+          {line.how ? <span style={text(textStep.meta, 400, t.label)}>{` · ${line.how}`}</span> : null}
+        </p>
+      ))}
+      {onAddReviewer && offersReviewer(self.id, self.payload, nodes) ? (
+        <TextButton target={phone} underline onClick={() => onAddReviewer(self.id, agentFieldsOf(self.payload).reviewerModel ?? null)} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) }}>
+          {ACCESS_COPY.addReviewer}
+        </TextButton>
+      ) : null}
     </section>
   );
 }
@@ -124,7 +149,7 @@ function PreviousVersions({ payload, tree, onSelect }: { payload: unknown; tree:
   );
 }
 
-export function AgentTeamDetails({ id, kind, tree, onSelect }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; onSelect?: (id: string) => void }) {
+export function AgentTeamDetails({ id, kind, tree, session, onSelect, onAddReviewer }: { id: string; kind: "agent" | "team"; tree: readonly NodeTree[]; session?: SessionReach | null; onAddReviewer?: (agentId: string, model: string | null) => void; onSelect?: (id: string) => void }) {
   const all = flat(tree as readonly TeamNode[]);
   const self = all.find((node) => node.id === id);
   if (!self) return null;
@@ -137,6 +162,7 @@ export function AgentTeamDetails({ id, kind, tree, onSelect }: { id: string; kin
   const crossings = kind === "agent" ? trustBoundaryOf({ tree: tree as readonly TeamNode[] }).filter((crossing) => crossing.from === id).map((crossing) => crossingDetail(crossing, tree as readonly TeamNode[])) : [];
   return (
     <>
+      {kind === "agent" ? <AccessSection self={self} nodes={all} session={session} onAddReviewer={onAddReviewer} /> : null}
       <Section title={HANDOFF_COPY.label} testId="details-handoffs" lines={handoffs} />
       <Section title={MENTIONS_COPY.notMatched} testId="details-mentions" lines={unmatched} />
       <Section title={TRUST_COPY.head} testId="details-trust" lines={crossings} />

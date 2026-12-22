@@ -13,6 +13,7 @@
 
 import type { CodeInside } from "@/lib/build/codeInside";
 import type { AddAgentInput } from "./AddAgentDialog";
+import type { SessionReach } from "@/lib/build/accessLines";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
@@ -274,6 +275,8 @@ export interface AgentView extends InputsView {
   changesEachRound?: string;
   /** SW-07 P2: its session's approvals, which it follows until it changes them: "From Session 2". */
   sessionApproval?: { number: number; mode: ApprovalMode; harness?: string | null } | null;
+  /** AG-05: what its session says it could reach, for the Access lines. */
+  sessionReach?: SessionReach | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
   teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
 }
@@ -512,6 +515,8 @@ export interface DetailsPanelProps extends DetailsHandlers {
   empty?: ReactNode;
   /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
   writtenBy?: { tool: string | null } | null;
+  /** AG-05: open the Check window on an agent, with the model that reviewed it. Absent: not offered. */
+  onAddReviewer?: (agentId: string, model: string | null) => void;
 }
 
 /** CA-18 P4: Details laid out in columns: which section sits in which, how wide each is, and how tall a prose section may be before Read all. */
@@ -876,7 +881,7 @@ export function DetailsLoading() {
 /** SV-28: an agent's or a team's handoffs, unmatched mentions and trust boundary, in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy }: DetailsPanelProps) {
+export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer }: DetailsPanelProps) {
   if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
@@ -887,7 +892,7 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
         <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
         {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
           <Suspense fallback={null}>
-            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} onSelect={onSelect} />
+            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} session={view.sessionReach} onSelect={onSelect} onAddReviewer={onAddReviewer} />
           </Suspense>
         ) : null}
       </div>

@@ -2,8 +2,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanExtras } from "@/lib/build/tileExtras";
+import { ACCESS_COPY } from "@/lib/build/accessLines";
 import { approvalsPatch } from "@/lib/build/agentFields";
+import type { NodeTree } from "@/lib/build/types";
 
+import { AddCheckDialog, CHECK_DIALOG_COPY } from "./AddCheckDialog";
+import { AgentTeamDetails } from "./AgentTeamDetails";
 import { AddAgentDialog, AGENT_DIALOG_COPY, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
 import { next, openQuestion, reviewLines } from "./progressionKit";
 import { saveAgent } from "./tileEdits";
@@ -111,5 +115,34 @@ describe("saving a mode", () => {
   it("the cleaner keeps a named mode and drops half of one", () => {
     expect(cleanExtras("agent_config", approvalsPatch(null, null, { harness: "claude-code", name: "plan" }))).toMatchObject({ own_mode: { harness: "claude-code", name: "plan" } });
     expect(cleanExtras("agent_config", { own_mode: { name: "plan" } })).toEqual({ own_mode: null });
+  });
+});
+
+describe("a model that reviewed the work is a check (Part 3)", () => {
+  const tree = (payload: object) => [{ id: "a1", type: "agent_config", title: "Drafter", parent_id: null, position: 0, payload, children: [] }] as unknown as NodeTree[];
+  it("the panel offers it, with the reviewer model, only for a reviewer mode", () => {
+    const onAddReviewer = vi.fn();
+    const { rerender } = render(<AgentTeamDetails id="a1" kind="agent" tree={tree({ approval_mode: "reviewer", reviewer_model: "Haiku 5.5" })} onAddReviewer={onAddReviewer} />);
+    fireEvent.click(screen.getByRole("button", { name: ACCESS_COPY.addReviewer }));
+    expect(onAddReviewer).toHaveBeenCalledWith("a1", "Haiku 5.5");
+    rerender(<AgentTeamDetails id="a1" kind="agent" tree={tree({ approval_mode: "risky" })} onAddReviewer={onAddReviewer} />);
+    expect(screen.queryByRole("button", { name: ACCESS_COPY.addReviewer })).toBeNull();
+    expect(screen.getByTestId("details-access").textContent).toContain("Network access not recorded");
+  });
+
+  it("the Check window opens on that agent with a model as the reviewer, and saves both", () => {
+    const onAdd = vi.fn();
+    render(<AddCheckDialog open onOpenChange={vi.fn()} onAdd={onAdd} testsChoices={[{ value: "a1", label: "Step 1 · Drafter" }]} testsFirst="a1" reviewedBy={{ model: "Haiku 5.5" }} />);
+    fireEvent.change(screen.getByLabelText(CHECK_DIALOG_COPY.tested), { target: { value: "The letter" } });
+    fireEvent.change(screen.getByLabelText(CHECK_DIALOG_COPY.passing), { target: { value: "No errors" } });
+    next();
+    expect(screen.getByTestId("check-reviewer-model").textContent).toContain("Haiku 5.5");
+    next();
+    fireEvent.change(screen.getByLabelText(CHECK_DIALOG_COPY.passed), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(CHECK_DIALOG_COPY.total), { target: { value: "1" } });
+    for (let i = 0; i < 6 && screen.queryByTestId("progression-next"); i += 1) next();
+    save();
+    expect(onAdd.mock.calls[0][0]).toMatchObject({ tests: "a1", reviewer: "model", extras: { reviewer_model: "Haiku 5.5" } });
+    expect(cleanExtras("eval_run", { reviewer: "model", reviewer_model: "Haiku 5.5" })).toEqual({ reviewer: "model", reviewer_model: "Haiku 5.5" });
   });
 });

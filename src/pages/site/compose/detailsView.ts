@@ -271,6 +271,10 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
 const sessionApprovalOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionApproval"> | null =>
   group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode, harness: group.tool } } : null;
 
+/** AG-05: what its session could reach and where it was kept apart, for the Access lines. */
+const sessionReachOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionReach"> | null =>
+  group && !group.implicit ? { sessionReach: { number: group.number, harness: group.tool, mode: group.extras?.approval_mode ?? null, access: group.extras?.access, isolation: group.extras?.isolation } } : null;
+
 /** SW-07 P3: an agent inside a team follows the team's answers to questions 2 to 4: "From Team 3". */
 function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): Pick<AgentView, "teamBehaviour"> | null {
   if (step.kind !== "agent") return null;
@@ -306,6 +310,7 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
     // SW-07 P2, P3: what it follows until it changes it: its session's approvals, and (inside a team) the team's answers.
     ...sessionApprovalOf(groupOfStep(ctx.groups, step)),
+    ...sessionReachOf(groupOfStep(ctx.groups, step)),
     ...teamBehaviourOf(step, ctx.steps, ctx.tree),
     // SV-28 P1: a team's instructions are its own (`payload.system_prompt`).
     instructions: step.kind === "agent" ? step.text : (step.teamInstructions ?? ""),
