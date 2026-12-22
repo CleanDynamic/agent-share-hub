@@ -120,7 +120,7 @@ import { stepPostsOf } from "@/lib/build/stepReach";
 import { readStepUnseen } from "@/lib/build/stepReachRead";
 import { stepRebuildsOf } from "@/lib/build/stepRebuilds";
 import { readRebuildsOfBuild } from "@/lib/build/stepRebuildsRead";
-import { markThreadRead } from "@/lib/watch/threadReads";
+import { openedThread } from "@/lib/watch/threadOpened";
 import type { CommentRequest } from "@/components/social/pieces";
 import { buildPieceDirectory } from "./commentPieces";
 import { readerViewOf } from "./readerView";
@@ -847,14 +847,12 @@ function BuildPageBody() {
     [build, relations.relations, discussed.data],
   );
   /* Opening a step's thread moves its read point (CN-00): from the step's count row, or from an address naming one of its comments. */
+  const openThread = useCallback((address: string) => void openedThread(queryClient, address).catch(() => undefined), [queryClient]);
   const openStepThread = useCallback(
     (nodeId: string) => {
-      if (!build) return;
-      void markThreadRead(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`)
-        .then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ["build", "readStepUnseen", build.id] }), queryClient.invalidateQueries({ queryKey: ["watch", "listStepThreads"] })]))
-        .catch(() => undefined);
+      if (build) openThread(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`);
     },
-    [build, queryClient],
+    [build, openThread],
   );
   const stepReach = useMemo<StepReachValue | null>(() => {
     if (!build || !published) return null;
@@ -874,7 +872,7 @@ function BuildPageBody() {
         },
       }),
     };
-  }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, queryClient, navigate, isLoggedIn]);
+  }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, openStepThread, navigate, isLoggedIn]);
 
   /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
      page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
@@ -1488,7 +1486,7 @@ function BuildPageBody() {
         {build.status !== "draft" ? (
           <CommentsPanel>
             <PieceActionsProvider value={pieceActions ?? {}}>
-              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} onStepThreadOpened={openStepThread} />
+              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} onThreadOpened={openThread} />
             </PieceActionsProvider>
           </CommentsPanel>
         ) : null}

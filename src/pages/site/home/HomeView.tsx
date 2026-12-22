@@ -22,6 +22,7 @@ import { readOf, type ReadLike } from "@/components/pagestate/pageStateModel";
 import { Button } from "@/components/brand/Button";
 import { FilterChip } from "@/components/brand/FilterChip";
 import { Glyph } from "@/components/brand/Glyph";
+import { NewPill } from "@/components/shell/NewPill";
 import { IconButton } from "@/components/brand/IconButton";
 import { FeedPost } from "@/components/gallery/FeedPost";
 import { X_FEED, xGrid } from "@/components/gallery/xFeed";
@@ -32,7 +33,7 @@ import { ReplyAnatomy } from "@/pages/site/openbuilds/PostReplies";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { TextTabs } from "@/components/vision/TextTabs";
 import { PageLink as Link } from "@/lib/routing/PageLink";
-import { ring, touchArea } from "@/lib/theme/controls";
+import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
@@ -424,40 +425,6 @@ export function FeedHead({ scope, onScopeChange, filter, onFilterChange }: Pick<
           <FilterChip key={item.value} label={item.label} on={item.value === filter} onClick={() => onFilterChange(item.value)} />
         ))}
       </div>
-    </div>
-  );
-}
-
-/** "3 new since you looked": centred, small, Inverse fill with an up arrow. Choosing it adds the items at the top in place. */
-export function NewPill({ count, onShow }: { count: number; onShow: () => void }) {
-  const phone = useIsPhone();
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  if (count <= 0) return null;
-  return (
-    <div style={{ display: "flex", justifyContent: "center", padding: "12px 16px 0" }}>
-      <button
-        type="button"
-        data-testid="home-new-pill"
-        onClick={onShow}
-        {...handlers}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          height: 32,
-          ...touchArea(phone),
-          padding: "0 12px 0 8px",
-          backgroundColor: t.inverse,
-          border: 0,
-          borderRadius: r.full,
-          ...text(13, 500, t.onInverse, { lineHeight: "normal" }),
-          cursor: "pointer",
-          ...ring(state.focusVisible),
-        }}
-      >
-        <Glyph name="up" size={16} />
-        {`${count} new since you looked`}
-      </button>
     </div>
   );
 }

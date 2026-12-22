@@ -67,6 +67,7 @@ const WORK_COPY_SENT = { report: "Reported. The space's moderators will look at 
 import { CompareWindow } from "./CompareWindow";
 import { compareKey, compareOf, parseCompareKey } from "./compareModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
+import { refreshUnseen } from "@/lib/watch/threadOpened";
 import { markPostRead, readPostFollow, setPostFollow, type FollowLevel, type PostFollow } from "@/lib/openbuilds/follows";
 import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
 import { PostNotifications } from "./PostNotifications";
@@ -252,8 +253,9 @@ export default function PostPage() {
   const followRead = useQuery({ queryKey: followKey, queryFn: () => readPostFollow(rootId), enabled: rootId.length > 0 && viewerId !== null && !authLoading, staleTime: 60_000 });
   const followLive = followRead.data?.live === true;
   useEffect(() => {
-    if (followLive && rootId) void markPostRead(rootId).catch((error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
-  }, [followLive, rootId]);
+    // CN-09 H15: and everything that says "new" about this post is read again, so it is new nowhere.
+    if (followLive && rootId) void markPostRead(rootId).then(() => refreshUnseen(qc), (error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
+  }, [followLive, rootId, qc]);
   const fresh = useNewReplies(rootId, viewerId);
   const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);

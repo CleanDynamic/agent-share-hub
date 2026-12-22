@@ -9,7 +9,7 @@
 // is real.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,6 +26,8 @@ const listPartCommentCounts = vi.fn();
 const addComment = vi.fn();
 const editComment = vi.fn();
 const deleteComment = vi.fn();
+const live = vi.hoisted(() => ({ arrive: null as null | ((comment: unknown) => void) }));
+vi.mock("@/hooks/useLiveComments", () => ({ useLiveComments: (_build: string, _viewer: string | null, enabled: boolean, onArrive: (comment: unknown) => void) => { live.arrive = enabled ? onArrive : null; } }));
 vi.mock("@/lib/social", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/social")>()),
   listComments: (...args: unknown[]) => listComments(...args),
@@ -61,7 +63,7 @@ function page(rows: BuildComment[]) {
   return { comments: nestComments(rows), rows, nextAfter: null };
 }
 
-function renderSection(hash = "", onCommentGone?: () => void) {
+function renderSection(hash = "", onCommentGone?: () => void, onThreadOpened?: (address: string) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -70,6 +72,7 @@ function renderSection(hash = "", onCommentGone?: () => void) {
           build={{ id: "b1", slug: "invoice-reader" }}
           request={null}
           onCommentGone={onCommentGone}
+          onThreadOpened={onThreadOpened}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -276,5 +279,56 @@ describe("Comments", () => {
     await waitFor(() => expect(screen.getAllByTestId("comment")).toHaveLength(1));
     expect(addComment).toHaveBeenCalledWith({ buildId: "b1", nodeId: null, body: "  Works on scans too.  " });
     expect(screen.getByTestId("comment-body").textContent).toBe("Works on scans too.");
+  });
+});
+
+describe("Comments: one arrives (CN-09 H30)", () => {
+  const arrives = (id: string, over: Partial<BuildComment> = {}) => act(() => live.arrive?.(comment(id, { createdAt: new Date().toISOString(), ...over })));
+
+  it("appears in place, saying just now, and only once", async () => {
+    listComments.mockResolvedValue(page([comment("c1")]));
+    renderSection();
+    await waitFor(() => expect(items()).toHaveLength(1));
+    arrives("new");
+    arrives("new");
+    await waitFor(() => expect(items()).toHaveLength(2));
+    expect(items()[1].textContent).toContain("just now");
+    expect(screen.queryByTestId("home-new-pill")).toBeNull();
+  });
+
+  it("waits while the reader is writing, and the pill brings it in", async () => {
+    listComments.mockResolvedValue(page([comment("c1")]));
+    renderSection();
+    await waitFor(() => expect(items()).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText("Add a comment"), { target: { value: "I think" } });
+    arrives("new");
+    expect(items()).toHaveLength(1);
+    const pill = screen.getByTestId("home-new-pill");
+    expect(pill.textContent).toContain("1 new since you looked");
+    fireEvent.click(pill);
+    await waitFor(() => expect(items()).toHaveLength(2));
+    expect(screen.queryByTestId("home-new-pill")).toBeNull();
+    expect((screen.getByLabelText("Add a comment") as HTMLTextAreaElement).value).toBe("I think");
+  });
+});
+
+describe("Comments: opening a thread (CN-09 H15)", () => {
+  it("moves the read point of the thread the address opened: a reply's is its comment's", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    listComments.mockResolvedValue(page([comment("c1", { nodeId: "s4" }), comment("r1", { parentId: "c1" })]));
+    const opened = vi.fn();
+    renderSection("#comment-r1", undefined, opened);
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/b2/invoice-reader#node-s4"));
+  });
+
+  it("is the build's comments for #comments, and nothing for a page only scrolled", async () => {
+    listComments.mockResolvedValue(page([comment("c1")]));
+    const opened = vi.fn();
+    renderSection("#comments", undefined, opened);
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("/b2/invoice-reader#comments"));
+    const scrolled = vi.fn();
+    renderSection("", undefined, scrolled);
+    await waitFor(() => expect(items().length).toBeGreaterThan(1));
+    expect(scrolled).not.toHaveBeenCalled();
   });
 });

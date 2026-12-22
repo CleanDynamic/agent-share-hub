@@ -53,6 +53,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { updateEngagement } from "@/hooks/useEngagement";
+import { useLiveComments } from "@/hooks/useLiveComments";
+import { NewPill } from "@/components/shell/NewPill";
+import { commentWatchAddress } from "@/lib/watch/watches";
 import { ReportDialog } from "@/components/moderation/ReportDialog";
 import {
   appendComment,
@@ -128,8 +131,8 @@ export interface CommentsProps {
   request: CommentRequest | null;
   /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
   onCommentGone?: () => void;
-  /** CN-05 H4: `#comment-<id>` landed in a step's thread, so its read point moves. Called with the step's id. */
-  onStepThreadOpened?: (nodeId: string) => void;
+  /** CN-05 H4, CN-09 H15: the address opened a thread (`#comment-<id>` in it, or `#comments`), so its read point moves. Called with the thread's address. */
+  onThreadOpened?: (address: string) => void;
   /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
   id?: string;
 }
@@ -137,7 +140,7 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onStepThreadOpened, id = "comments" }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, id = "comments" }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -200,6 +203,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   useEffect(() => {
     if (!wantsComments) return;
     setNear(true);
+    const thread = commentWatchAddress(build.slug, {});
+    if (thread) onThreadOpened?.(thread);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
     // bringIntoView reads refs only.
@@ -251,8 +256,9 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     const found = rows.find((row) => row.id === wantedComment);
     if (found) {
       landed.current = at;
-      const step = found.nodeId ?? rows.find((row) => row.id === found.parentId)?.nodeId ?? null;
-      if (step) onStepThreadOpened?.(step);
+      // A reply is in its comment's thread.
+      const thread = commentWatchAddress(build.slug, rows.find((row) => row.id === found.parentId) ?? found);
+      if (thread) onThreadOpened?.(thread);
       const frame = window.requestAnimationFrame(() => {
         const row = sectionRef.current?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(wantedComment)}"]`);
         row?.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });
@@ -281,6 +287,21 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
     bumpPartCount(queryClient, build.id, comment, 1);
   };
+
+  /* CN-09 H30: a comment by someone else appears in place ("just now"). While the reader is writing here it waits, and the pill says how
+     many; pressing it, or posting, brings them in. With older pages still to read, the end of the list is not on the page: it comes
+     with Show more comments. */
+  const [waiting, setWaiting] = useState<readonly BuildComment[]>([]);
+  const bringIn = () => {
+    waiting.forEach(posted);
+    setWaiting([]);
+  };
+  useLiveComments(build.id, viewerId, near && pages.data !== undefined, (comment) => {
+    if (pages.hasNextPage || rows.some((row) => row.id === comment.id)) return;
+    const writing = [...(sectionRef.current?.querySelectorAll("textarea") ?? [])].some((box) => box.value.trim().length > 0);
+    if (writing) setWaiting((was) => [...was, comment]);
+    else posted(comment);
+  });
 
   const removed = (gone: BuildComment[]) => {
     const visible = gone.filter((row) => !row.isHidden && !isDeleted(row)).length;
@@ -340,6 +361,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
           build={build}
           onSubmit={async (input) => {
             const comment = await addComment({ buildId: build.id, nodeId: attached, ...input });
+            bringIn();
             posted(comment);
             setAttached(null);
             setWork(null);
@@ -357,6 +379,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         </Link>
       )}
 
+      <NewPill count={waiting.length} onShow={bringIn} />
+
       <CommentList
         loading={!near || pages.isLoading}
         error={pages.isError ? pages.error : null}
@@ -367,7 +391,11 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         viewerId={viewerId}
         onUseThis={viewerId !== null && viewerId === builderId ? (comment) => navigate(`/compose/${build.id}?use=${comment.id}`) : undefined}
         canWrite={isLoggedIn}
-        onReply={async (parent, text) => posted(await addComment({ buildId: build.id, parentId: parent.id, body: text }))}
+        onReply={async (parent, text) => {
+          const reply = await addComment({ buildId: build.id, parentId: parent.id, body: text });
+          bringIn();
+          posted(reply);
+        }}
         onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text))}
         onDelete={(comment) => setConfirming(comment)}
         onReport={(comment) => setReporting({ type: "comment", id: comment.id })}
