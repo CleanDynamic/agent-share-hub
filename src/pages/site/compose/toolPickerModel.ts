@@ -29,7 +29,8 @@ export const PICKER_JOBS = {
   session: [1],
   prompt: [1],
   runsIn: [1],
-  agentTools: [3, 4, 5, 9],
+  // RT-09: a server first: a tool that only connects to servers (3) is the least an agent can be given.
+  agentTools: [4, 5, 9, 3],
   addTool: [4, 5, 6, 9],
   resultApplication: [8, 9],
   decisionProvider: [2],
@@ -127,7 +128,9 @@ const jobRank = (tool: Tool, jobs: readonly JobNumber[]): number => jobs.findInd
 
 /** The old suggested lists, which still lead the tools that do the job. */
 const LEADS: readonly string[] = [...SUGGESTED_TOOLS, ...SUGGESTED_APPS];
-const leadRank = (tool: Tool): number => (LEADS.includes(tool.id) ? LEADS.indexOf(tool.id) : LEADS.length);
+/** RT-09: what a host picker leads with: the ones whose work is serving other makers' models. */
+const HOST_LEADS: readonly string[] = ["openrouter", "amazon-bedrock", "gemini-platform", "microsoft-foundry", "together-ai", "replicate"];
+const leadRank = (tool: Tool, leads: readonly string[]): number => (leads.includes(tool.id) ? leads.indexOf(tool.id) : leads.length);
 
 export interface ToolsForOptions {
   /** The build's tools, offered first. */
@@ -142,10 +145,11 @@ function sections(jobs: readonly JobNumber[], { inBuild = [], runtime = false }:
   const used = buildTools(inBuild).filter((tool) => isPickable(tool) && tool.category !== "runtime");
   const taken = new Set(used.map((tool) => tool.id));
   const left = offered.filter((tool) => !taken.has(tool.id));
+  const leads = jobs[0] === PICKER_JOBS.routeHost[0] ? HOST_LEADS : LEADS;
   const doing = left
     .map((tool, at) => ({ tool, at, rank: jobRank(tool, jobs) }))
     .filter((each) => each.rank >= 0 && isSuggested(each.tool))
-    .sort((a, b) => a.rank - b.rank || leadRank(a.tool) - leadRank(b.tool) || a.at - b.at)
+    .sort((a, b) => a.rank - b.rank || leadRank(a.tool, leads) - leadRank(b.tool, leads) || a.at - b.at)
     .map((each) => each.tool);
   const doingIds = new Set(doing.map((tool) => tool.id));
   return { runtime: runtime ? RUNTIME_TOOLS.filter(isPickable) : [], used, doing, rest: left.filter((tool) => !doingIds.has(tool.id)) };

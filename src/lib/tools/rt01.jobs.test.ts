@@ -1,5 +1,5 @@
-// RT-01: jobs in the registry. Lists and steps are worked out from the jobs and are what they were before (the before picture,
-// `rt01.before.json`, written from main before RT-01 changed the registry); former names match; retired entries are not suggested.
+// RT-01: jobs in the registry. Lists and steps are worked out from the jobs and keep what they were before (the before picture,
+// `rt01.before.json`, written from main before RT-01 changed the registry; RT-09's researched jobs add to it); former names match; retired entries are not suggested.
 import { describe, expect, it } from "vitest";
 import { MODEL_VERSIONS, isSuggestedModel } from "@/lib/models/registry";
 import { PICKER_JOBS, pickerRows } from "@/pages/site/compose/toolPickerModel";
@@ -7,18 +7,7 @@ import { markFor } from "@/lib/models/marks";
 import { AI_TOOLS, APPS, SUGGESTED_TOOLS, TOOLS, isSuggested, listsOf, stepsOf, toolFor } from "./registry";
 import before from "./rt01.before.json";
 
-/** Steps a later prompt gave a tool on purpose: RT-02 gave Higgsfield its job 1 (it holds sessions), from the research. */
-const SINCE: Record<string, readonly string[]> = { higgsfield: ["session"] };
-/** Entries a later prompt added: RT-03 brought Replicate forward from RT-09 (jobs 2 and 9 give both lists). */
-const ADDED: Record<string, { lists: string[]; steps: string[] }> = {
-  replicate: { lists: ["ai", "app"], steps: ["prompt", "tool", "manual", "result"] },
-};
-const BEFORE = {
-  ...Object.fromEntries(
-    Object.entries(before as Record<string, { lists: string[]; steps: string[] }>).map(([id, entry]) => [id, { ...entry, steps: [...entry.steps, ...(SINCE[id] ?? [])] }]),
-  ),
-  ...ADDED,
-};
+const BEFORE = before as Record<string, { lists: string[]; steps: string[] }>;
 
 describe("RT-01 jobs", () => {
   it("every job has a source, or is marked unverified or derived", () => {
@@ -31,32 +20,29 @@ describe("RT-01 jobs", () => {
   });
 
   it("a job worked out from the entry carries the entry's own source and the month it was read", () => {
-    const claudeCode = toolFor("claude-code")!;
-    expect(claudeCode.jobs.map((job) => job.job)).toEqual([1, 2]);
-    expect(claudeCode.jobs[0]).toMatchObject({ derived: true, source: claudeCode.source, checked: "2026-10" });
-    expect(toolFor("openrouter")!.jobs.map((job) => job.job)).toEqual([6]);
-    expect(toolFor("github")!.jobs.map((job) => job.job)).toEqual([9]);
-    expect(toolFor("n8n")!.jobs.every((job) => job.unverified)).toBe(true);
+    // RT-09: only where the research could not confirm it.
+    const figma = toolFor("figma")!;
+    expect(figma.jobs.find((job) => job.job === 2)).toMatchObject({ derived: true, source: figma.source, checked: "2026-10" });
   });
 });
 
 describe("RT-01 lists and steps from the jobs", () => {
-  it("the before picture names every tool, and no other", () => {
-    expect(Object.keys(BEFORE).sort()).toEqual(TOOLS.map((tool) => tool.id).sort());
-  });
-
-  it("every tool gives exactly the lists and steps it had before", () => {
-    for (const tool of TOOLS) {
-      expect([...listsOf(tool)].sort(), `${tool.id} lists`).toEqual([...BEFORE[tool.id].lists].sort());
-      expect([...stepsOf(tool)].sort(), `${tool.id} steps`).toEqual([...BEFORE[tool.id].steps].sort());
-      expect(tool.lists, tool.id).toEqual(listsOf(tool));
-      expect(tool.steps, tool.id).toEqual(stepsOf(tool));
+  it("every tool from before is still here, with every list and step it had: a researched job only adds", () => {
+    for (const [id, had] of Object.entries(BEFORE)) {
+      const tool = toolFor(id)!;
+      expect(tool?.id, id).toBe(id);
+      expect([...tool.lists], `${id} lists`).toEqual(expect.arrayContaining(had.lists));
+      expect([...tool.steps], `${id} steps`).toEqual(expect.arrayContaining(had.steps));
     }
   });
 
-  it("AI_TOOLS and APPS hold what they held before", () => {
-    expect(AI_TOOLS.map((tool) => tool.id)).toEqual(TOOLS.filter((tool) => BEFORE[tool.id].lists.includes("ai")).map((tool) => tool.id));
-    expect(APPS.map((tool) => tool.id)).toEqual(TOOLS.filter((tool) => BEFORE[tool.id].lists.includes("app")).map((tool) => tool.id));
+  it("every tool's lists and steps are the ones its jobs give, and AI_TOOLS and APPS follow the lists", () => {
+    for (const tool of TOOLS) {
+      expect(tool.lists, tool.id).toEqual(listsOf(tool));
+      expect(tool.steps, tool.id).toEqual(stepsOf(tool));
+    }
+    expect(AI_TOOLS).toEqual(TOOLS.filter((tool) => tool.lists.includes("ai")));
+    expect(APPS).toEqual(TOOLS.filter((tool) => tool.lists.includes("app")));
   });
 });
 
@@ -75,7 +61,7 @@ describe("RT-01 surfaces and former names", () => {
     for (const tool of TOOLS) {
       for (const former of tool.formerNames ?? []) {
         expect(tool.aliases.map((alias) => alias.toLowerCase()), tool.id).not.toContain(former.name.toLowerCase());
-        expect(former.until).toMatch(/^\d{4}-\d{2}(-\d{2})?$/);
+        if (former.until !== null) expect(former.until).toMatch(/^\d{4}-\d{2}(-\d{2})?$/);
         expect(former.source).toMatch(/^https:\/\//);
       }
     }
@@ -91,7 +77,8 @@ describe("RT-01 surfaces and former names", () => {
 describe("RT-01 retired with a date", () => {
   it("a retired tool or model has its date, and still matches by name", () => {
     for (const tool of TOOLS.filter((each) => each.status === "retired")) {
-      expect(tool.retired, tool.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      // RT-09: Roo Code Cloud's page gives no date, so none is claimed.
+      if (tool.id !== "roo-code-cloud") expect(tool.retired, tool.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(toolFor(tool.name)?.id).toBe(tool.id);
     }
     for (const version of MODEL_VERSIONS.filter((each) => each.status === "retired")) expect(version.retired, version.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);

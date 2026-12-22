@@ -41,8 +41,8 @@ describe("modelsOnRoute", () => {
   });
 
   it("offers every text model by lab where the registry does not know the harness, and nothing more where it knows one on the route", () => {
-    expect(groupsOf([link("harness", "Goose")]).every((group) => group.kind === "lab")).toBe(true);
-    expect(heads([link("harness", "Goose"), link("harness", "Claude Code")])).toEqual(["runs Claude Code"]);
+    expect(groupsOf([link("harness", "Our bot")]).every((group) => group.kind === "lab")).toBe(true);
+    expect(heads([link("harness", "Our bot"), link("harness", "Claude Code")])).toEqual(["runs Claude Code"]);
   });
 
   it("asks for a tool, keeps a hidden tool's note, and still offers what a tool on its route offers", () => {

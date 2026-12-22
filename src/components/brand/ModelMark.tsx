@@ -76,6 +76,27 @@ import minimaxColor from "@lobehub/icons-static-svg/icons/minimax-color.svg?no-i
 import flux from "@lobehub/icons-static-svg/icons/flux.svg?no-inline";
 import bfl from "@lobehub/icons-static-svg/icons/bfl.svg?no-inline";
 import ideogram from "@lobehub/icons-static-svg/icons/ideogram.svg?no-inline";
+/* RT-09: the pack's files for the new products and model makers. */
+import geminicliColor from "@lobehub/icons-static-svg/icons/geminicli-color.svg?no-inline";
+import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?no-inline";
+import ampColor from "@lobehub/icons-static-svg/icons/amp-color.svg?no-inline";
+import cline from "@lobehub/icons-static-svg/icons/cline.svg?no-inline";
+import kiroColor from "@lobehub/icons-static-svg/icons/kiro-color.svg?no-inline";
+import gooseMark from "@lobehub/icons-static-svg/icons/goose.svg?no-inline";
+import krea from "@lobehub/icons-static-svg/icons/krea.svg?no-inline";
+import meshyColor from "@lobehub/icons-static-svg/icons/meshy-color.svg?no-inline";
+import tripoColor from "@lobehub/icons-static-svg/icons/tripo-color.svg?no-inline";
+import lightricks from "@lobehub/icons-static-svg/icons/lightricks.svg?no-inline";
+import recraft from "@lobehub/icons-static-svg/icons/recraft.svg?no-inline";
+import reka from "@lobehub/icons-static-svg/icons/reka.svg?no-inline";
+import roocode from "@lobehub/icons-static-svg/icons/roocode.svg?no-inline";
+import falColor from "@lobehub/icons-static-svg/icons/fal-color.svg?no-inline";
+import cohereColor from "@lobehub/icons-static-svg/icons/cohere-color.svg?no-inline";
+import novaColor from "@lobehub/icons-static-svg/icons/nova-color.svg?no-inline";
+import lumaColor from "@lobehub/icons-static-svg/icons/luma-color.svg?no-inline";
+import ai21 from "@lobehub/icons-static-svg/icons/ai21.svg?no-inline";
+import wenxinColor from "@lobehub/icons-static-svg/icons/wenxin-color.svg?no-inline";
+import hunyuanColor from "@lobehub/icons-static-svg/icons/hunyuan-color.svg?no-inline";
 import boltColor from "@/assets/tool-logos/bolt-color.svg?no-inline";
 import canvaColor from "@/assets/tool-logos/canva-color.svg?no-inline";
 import higgsfield from "@/assets/tool-logos/higgsfield.svg?no-inline";
@@ -209,6 +230,7 @@ import kimiOne from "@lobehub/icons-static-svg/icons/kimi.svg?no-inline";
 import comfyuiOne from "@lobehub/icons-static-svg/icons/comfyui.svg?no-inline";
 import nanobananaOne from "@lobehub/icons-static-svg/icons/nanobanana.svg?no-inline";
 import openrouterOne from "@lobehub/icons-static-svg/icons/openrouter.svg?no-inline";
+import tripoOne from "@lobehub/icons-static-svg/icons/tripo.svg?no-inline";
 
 import { markFor } from "@/lib/models/marks";
 import type { LogoKey } from "@/lib/tools/registry";
@@ -321,6 +343,26 @@ const FILES: Readonly<Record<Exclude<LogoKey, "mail">, string>> = {
   "together-color": togetherColor,
   "udio-color": udioColor,
   "vertexai-color": vertexaiColor,
+  "geminicli-color": geminicliColor,
+  "opencode": opencode,
+  "amp-color": ampColor,
+  "cline": cline,
+  "kiro-color": kiroColor,
+  "goose": gooseMark,
+  "krea": krea,
+  "meshy-color": meshyColor,
+  "tripo-color": tripoColor,
+  "lightricks": lightricks,
+  "recraft": recraft,
+  "reka": reka,
+  "roocode": roocode,
+  "fal-color": falColor,
+  "cohere-color": cohereColor,
+  "nova-color": novaColor,
+  "luma-color": lumaColor,
+  "ai21": ai21,
+  "wenxin-color": wenxinColor,
+  "hunyuan-color": hunyuanColor,
   "coze": coze,
   "groq": groq,
   "inflection": inflection,
@@ -442,7 +484,7 @@ const DUSK_INK: ReadonlySet<LogoKey> = new Set<LogoKey>([
 /** LG-04: full-colour pack files that cannot be seen in one room, each with the pack's own one-colour file of the same mark.
     In that room the one-colour file draws as a mask over `currentColor`; in the other the full-colour file draws as an image.
     On Dusk: AWS's and Poe's letters are `currentColor`, which is black inside an image; LangGraph's and LangSmith's dark pills and
-    CrewAI's maroon are too dark, and Kimi's K is black. On Noon: LlamaIndex's and LangChain's pale colours, ComfyUI's and Nano
+    CrewAI's maroon are too dark, and Kimi's K and Tripo's V are black. On Noon: LlamaIndex's and LangChain's pale colours, ComfyUI's and Nano
     Banana's yellow and OpenRouter's lime are too light. */
 const ROOM_ONE_COLOUR: Readonly<Record<"noon" | "dusk", Partial<Record<LogoKey, string>>>> = {
   dusk: {
@@ -452,6 +494,7 @@ const ROOM_ONE_COLOUR: Readonly<Record<"noon" | "dusk", Partial<Record<LogoKey, 
     "langsmith-color": langsmithOne,
     "crewai-color": crewaiOne,
     "kimi-color": kimiOne,
+    "tripo-color": tripoOne,
   },
   noon: {
     "llamaindex-color": llamaindexOne,

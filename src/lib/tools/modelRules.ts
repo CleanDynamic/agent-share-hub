@@ -165,7 +165,10 @@ export function startingModel(harness: string | null | undefined, preferred: str
   const menu = modelMenu(tool);
   if (menu.state === "hidden") return hiddenModelName(tool);
   if (menu.state !== "options") return null;
-  if (pairCheck(tool, preferred) === "ok" || pairCheck(tool, preferred) === "unknown") return preferred;
+  // RT-09: a list that also takes your own key (Codex) does not offer every model: it starts on one it lists.
+  const listed = menu.groups.flatMap((group) => group.models);
+  const wanted = normaliseModel(preferred);
+  if (!wanted || toolOf(tool)?.models.mode !== "fixed" || listed.some((version) => version.id === wanted.id)) return preferred;
   // RT-07: a retired model is never the one a new agent starts on.
-  return menu.groups.flatMap((group) => group.models).find(isSuggestedModel)?.name ?? null;
+  return listed.find(isSuggestedModel)?.name ?? null;
 }

@@ -157,7 +157,7 @@ describe("an agent's harness", () => {
   it("starts an agent on the preferred model when the harness offers it, else on its first", () => {
     expect(startingModel(null, "Sonnet 5.5")).toBe("Sonnet 5.5");
     expect(startingModel("hermes-agent", "Sonnet 5.5")).toBe("Sonnet 5.5");
-    expect(startingModel("codex", "Sonnet 5.5")).toBe("GPT-6.1 Sol");
+    expect(startingModel("codex", "Sonnet 5.5")).toBe("GPT-6.3 Astra");
     expect(startingModel("manus", "Sonnet 5.5")).toBe("Manus");
     expect(startingModel("v0", "Sonnet 5.5")).toBeNull();
   });
