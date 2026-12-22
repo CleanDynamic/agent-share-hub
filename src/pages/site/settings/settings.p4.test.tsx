@@ -84,7 +84,7 @@ describe("the container", () => {
     const like = await screen.findByRole("switch", { name: "Someone likes your post or reply" });
     expect(like.getAttribute("aria-checked")).toBe("false");
     expect(screen.getByRole("switch", { name: "Someone mentions you" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getAllByRole("switch").filter((s) => s.getAttribute("aria-checked") === "true")).toHaveLength(PREFERENCE_KEYS.length - 2); // one off, and build_reproduced has no switch (CS-14)
+    expect(screen.getAllByRole("switch").filter((s) => s.getAttribute("aria-checked") === "true")).toHaveLength(PREFERENCE_KEYS.length - 3); // one off, build_reproduced has no switch (CS-14), and the weekly email's is not drawn yet (CN-12)
   });
 
   it("writes the key of the switch pressed, once, and says Saved quietly", async () => {

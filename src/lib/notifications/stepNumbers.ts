@@ -21,7 +21,7 @@ export function stepRefOf(row: Pick<NotificationRow, "notification_type" | "meta
       ? row.metadata?.source_build_id
       : row.metadata?.build_id;
   if (typeof buildId !== "string" || !buildId) return null;
-  if (!["suggestion", "suggestion_used", "piece_used"].includes(row.notification_type)) return null;
+  if (!["suggestion", "suggestion_used", "piece_used", "step_edited"].includes(row.notification_type)) return null;
   return { buildId, nodeId };
 }
 

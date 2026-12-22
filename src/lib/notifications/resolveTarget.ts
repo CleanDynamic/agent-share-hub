@@ -97,6 +97,7 @@ const BUILD_MESSAGES: Record<BuildNotificationKind, string> = {
   suggestion_used: "used your suggestion",
   piece_used: "used a step of your build",
   mentioned: "mentioned you",
+  step_edited: "edited a step after using your suggestion",
 };
 
 export function isBuildNotificationKind(kind: string): kind is BuildNotificationKind {

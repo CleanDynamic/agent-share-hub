@@ -120,7 +120,7 @@ describe("the days", () => {
 describe("the kinds and the filter", () => {
   it("draws the six kinds the database writes other than runs, once each (Synth 12)", () => {
     // CS-11: a suggestion, a used suggestion and a used step are filtered with Comments and Rebuilt.
-    const own = (kind: string) => kind !== "reproduced" && !["suggestion", "suggestion_used", "piece_used", "mentioned"].includes(kind);
+    const own = (kind: string) => kind !== "reproduced" && !["suggestion", "suggestion_used", "piece_used", "mentioned", "step_edited"].includes(kind);
     expect([...ACTIVITY_KINDS].sort()).toEqual([...BUILD_NOTIFICATION_KINDS].filter(own).sort());
     expect(new Set(ACTIVITY_KINDS).size).toBe(6);
   });

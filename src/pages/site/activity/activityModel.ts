@@ -46,7 +46,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
 
 /** CS-11: the three kinds with no switch of their own are filtered with the one they belong to: a suggestion is a comment, and a used
     step is a rebuild. */
-const FILTERED_WITH: Partial<Record<ActivityKind, ActivityKind>> = { mentioned: "comment", suggestion: "comment", suggestion_used: "comment", piece_used: "rebuilt" };
+const FILTERED_WITH: Partial<Record<ActivityKind, ActivityKind>> = { mentioned: "comment", suggestion: "comment", suggestion_used: "comment", step_edited: "comment", piece_used: "rebuilt" };
 export const filterKindOf = (kind: ActivityKind): ActivityKind => FILTERED_WITH[kind] ?? kind;
 
 /** The phone's chips after "All": one kind each, as the mobile board draws them. */
@@ -72,6 +72,7 @@ export const KIND_LABEL: Readonly<Record<ActivityKind, string>> = {
   suggestion_used: "Suggestions used",
   piece_used: "Steps used",
   mentioned: "Mentions",
+  step_edited: "Steps edited",
 };
 
 /** The square on a row's avatar: a kind, or a topic started from your build. */
@@ -185,6 +186,7 @@ const LEAD: Record<ActivityKind, string> = {
   suggestion_used: "used your suggestion in",
   piece_used: "used a step of your build in",
   mentioned: "mentioned you in",
+  step_edited: "edited the step that uses your suggestion in",
 };
 
 /**
@@ -207,6 +209,7 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
   suggestion_used: { "used your suggestion": null },
   piece_used: { "used a step of your build": null },
   mentioned: { "mentioned you": null },
+  step_edited: { "edited a step after using your suggestion": null },
 };
 
 /** CS-11: the words a row says, from CONNECTIVITY.md section 9. A step number is worked out when the row is shown (`n.step`). */
@@ -214,6 +217,8 @@ export const ACTIVITY_COPY = {
   suggestionOn: (step: string | null) => (step ? `suggested an edit to ${stepPhrase(step)} of` : "suggested an edit to"),
   suggestionUsed: "used your suggestion in",
   pieceUsed: (step: string | null) => (step ? `used ${stepPhrase(step)} of your build in` : "used a step of your build in"),
+  /** CN-12: the step your suggestion went into, edited since. */
+  stepEdited: (step: string | null) => (step ? `edited ${stepPhrase(step)}, which uses your suggestion, in` : "edited the step that uses your suggestion in"),
   postReply: "replied to your post",
   /** CN-09: a comment on someone else's build, in a thread or a build the reader watches. */
   commentedOn: "commented on",
@@ -255,6 +260,7 @@ export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { meta
       return ACTIVITY_COPY.whyBuild;
     case "reply":
     case "suggestion_used":
+    case "step_edited":
       return ACTIVITY_COPY.whyCommented;
     case "mentioned":
       return ACTIVITY_COPY.whyMentioned;
@@ -268,7 +274,7 @@ export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { meta
 
 /** Savers hear that a saved build changed, never what was said on it: a saver row of any comment kind is dropped. */
 export function isSaverComment(n: Pick<Notification, "kind" | "target_type">): boolean {
-  return (n.target_type === "node" || n.target_type === "collection") && ["comment", "reply", "suggestion", "suggestion_used"].includes(n.kind);
+  return (n.target_type === "node" || n.target_type === "collection") && ["comment", "reply", "suggestion", "suggestion_used", "step_edited"].includes(n.kind);
 }
 
 /** "@handle", else their name, else null. */
@@ -330,7 +336,7 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     // happened, with nothing to hang a title on.
     who = name ? `${name} ${message}` : capitalise(message);
   } else {
-    const lead = kind === "suggestion" ? ACTIVITY_COPY.suggestionOn(n.step) : kind === "piece_used" ? ACTIVITY_COPY.pieceUsed(n.step) : kind === "comment" && stored === "commented" ? ACTIVITY_COPY.commentedOn : LEAD[kind];
+    const lead = kind === "suggestion" ? ACTIVITY_COPY.suggestionOn(n.step) : kind === "piece_used" ? ACTIVITY_COPY.pieceUsed(n.step) : kind === "step_edited" ? ACTIVITY_COPY.stepEdited(n.step) : kind === "comment" && stored === "commented" ? ACTIVITY_COPY.commentedOn : LEAD[kind];
     who = `${name ?? "Someone"} ${lead}`;
     detail = detailOf(kind, stored);
   }

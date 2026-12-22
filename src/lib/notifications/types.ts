@@ -19,6 +19,8 @@ export const BUILD_NOTIFICATION_KINDS = [
   "piece_used",
   // CN-09 (20270109120000_cn09_attention.sql): named in a comment on a build.
   "mentioned",
+  // CN-12 (20270111120000_cn12_no_dead_ends.sql): a later edit to a step that holds your suggestion.
+  "step_edited",
 ] as const;
 
 export type BuildNotificationKind = (typeof BUILD_NOTIFICATION_KINDS)[number];

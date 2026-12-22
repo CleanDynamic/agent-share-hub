@@ -96,7 +96,8 @@ export function reviewUrl(draftId: string): string {
 export const CREATE_DRAFT_DESCRIPTION =
   `Stores a build you composed in ${SITE_NAME}'s build format as a draft for the builder to review and post. Use it ` +
   "after openbuilds_check_build reports no errors, for a build composed from the work the builder pointed you to. Pass " +
-  "the ids of the sources it came from, when you have them. The server removes secrets from every value, checks the " +
+  "the ids of the sources it came from, when you have them, and as rebuild_of the address of the posted build it was made " +
+  "from, when it was, so the draft is a rebuild that credits it. The server removes secrets from every value, checks the " +
   "document again and stores it unchanged as a draft only the builder can see. It never publishes, never changes a " +
   "published build and never writes prose of its own; the builder presses Post in their browser. The same " +
   "idempotency_key, or the same document, returns the same draft. It returns the draft's id, its revision, the review " +
@@ -124,6 +125,12 @@ export const UPLOAD_FILES_DESCRIPTION =
 // -----------------------------------------------------------------------------
 // The errors
 // -----------------------------------------------------------------------------
+
+/** CN-12: what `rebuild_of` could not be, and what is said when the draft is stored without the credit. */
+export const ERR_REBUILD_OF =
+  `rebuild_of is not the address of a build on ${SITE_NAME}. Pass it as the page shows it, e.g. "${SITE_URL}/b2/invoices-to-sheets", or leave it out. Nothing was stored.`;
+export const REBUILD_NOT_CREDITED =
+  "The draft is stored, but it is not credited as a rebuild: the build named is not one the builder can rebuild, or this is not available yet. Tell the builder.";
 
 export const ERR_COMPOSE_NOT_LIVE =
   `Composing is not available on ${SITE_NAME} yet, so nothing was stored. Give the builder the checked document, and ` +

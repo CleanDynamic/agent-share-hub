@@ -17,8 +17,18 @@ export const PREFERENCE_KEYS = [
   "new_follower",
   "followed_publishes",
   "saved_changed",
+  "weekly_watched",
 ] as const;
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
+
+/**
+ * CN-12: the weekly email of what changed in the builds you watch. Off here until a sender is set up and its migration is applied
+ * (`supabase/functions/weekly-email`): a switch for an email nobody can send would be a promise the site can't keep.
+ */
+export const WEEKLY_EMAIL_ENABLED = false;
+
+/** The keys that are off until someone turns them on: only a stored `true` is on. Every other key is on unless stored as `false`. */
+const OFF_BY_DEFAULT: ReadonlySet<PreferenceKey> = new Set<PreferenceKey>(["weekly_watched"]);
 
 export type NotificationPreferences = Record<PreferenceKey, boolean>;
 
@@ -64,6 +74,9 @@ export const PREFERENCE_GROUPS: readonly PreferenceGroup[] = [
   },
 ];
 
+/** CN-12: its row in Settings, drawn while the email can be sent. */
+export const EMAIL_GROUP: PreferenceGroup = { title: "By email", rows: [{ key: "weekly_watched", label: "Once a week, what changed in the builds you watch" }] };
+
 /** Which switch governs each kind the database writes. The same table as `notification_pref_key` in SQL. */
 export const KIND_TO_KEY: Readonly<Record<string, PreferenceKey>> = {
   rebuilt: "build_rebuilt",
@@ -74,6 +87,8 @@ export const KIND_TO_KEY: Readonly<Record<string, PreferenceKey>> = {
   suggestion_used: "build_comment",
   // CN-09: named in a comment on a build.
   mentioned: "build_comment",
+  // CN-12: a later edit to a step that holds your suggestion.
+  step_edited: "build_comment",
   piece_used: "build_comment",
   like: "build_like",
   follow: "new_follower",
@@ -93,11 +108,11 @@ export const RETIRED_KINDS = ["solution", "solved"] as const;
 
 const isKey = (value: string): value is PreferenceKey => (PREFERENCE_KEYS as readonly string[]).includes(value);
 
-/** Every switch's state from what the profile holds. Anything but a stored `false` is on. */
+/** Every switch's state from what the profile holds. Anything but a stored `false` is on, except a key that starts off. */
 export function parsePreferences(raw: unknown): NotificationPreferences {
   const stored = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const out = {} as NotificationPreferences;
-  for (const key of PREFERENCE_KEYS) out[key] = stored[key] !== false;
+  for (const key of PREFERENCE_KEYS) out[key] = OFF_BY_DEFAULT.has(key) ? stored[key] === true : stored[key] !== false;
   return out;
 }
 

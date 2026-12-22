@@ -116,6 +116,7 @@ export const SQUARE: Record<ActivitySquare, string> = {
   published: t.kindPublished,
   suggestion: t.kindComment,
   suggestion_used: t.kindComment,
+  step_edited: t.kindComment,
   piece_used: t.kindRebuilt,
   mentioned: t.kindComment,
   topic: t.kindTopic,
