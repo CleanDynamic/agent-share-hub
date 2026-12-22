@@ -1,11 +1,13 @@
 // =============================================================================
-// buildgallery — the OpenCode session reader (RT-10)
+// buildgallery — the OpenCode 1.x session reader (RT-10)
 // =============================================================================
 // What `opencode export <session>` writes: { info: Session, messages: [{ info:
 // Message, parts: Part[] }] }. Every message names its model, so a change of
 // model part way is read from the messages. A `task` call or a `subtask` part is
 // a subagent: its own session is a separate export, so its messages are not
 // here, and its model is only when the call records it.
+//
+// OpenCode 2 kept the wrapper and changed the messages: `opencode-2.ts`.
 // =============================================================================
 
 import type { IntakeFile } from "../reader.ts";

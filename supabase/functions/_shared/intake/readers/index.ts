@@ -31,6 +31,7 @@ import { gooseReader } from "./goose.ts";
 import { kiroReader } from "./kiro.ts";
 import { n8nExecutionReader } from "./n8n-execution.ts";
 import { openCodeReader } from "./opencode.ts";
+import { openCode2Reader } from "./opencode-2.ts";
 import { chatgptReader } from "./chatgpt.ts";
 import { claudeCodeReader } from "./claude-code.ts";
 import { codexReader } from "./codex.ts";
@@ -52,6 +53,7 @@ export { gooseReader } from "./goose.ts";
 export { kiroReader } from "./kiro.ts";
 export { n8nExecutionReader } from "./n8n-execution.ts";
 export { openCodeReader } from "./opencode.ts";
+export { openCode2Reader } from "./opencode-2.ts";
 export { chatgptReader } from "./chatgpt.ts";
 export { claudeCodeReader } from "./claude-code.ts";
 export { codexReader } from "./codex.ts";
@@ -73,6 +75,7 @@ export const INTAKE_READERS = [
   // RT-10: what each harness exports.
   atifReader,
   openCodeReader,
+  openCode2Reader,
   ampReader,
   gooseReader,
   kiroReader,
