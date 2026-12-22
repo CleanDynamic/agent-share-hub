@@ -103,8 +103,8 @@ export interface TileEditDialogProps {
   names?: Readonly<Record<string, string>>;
   /** WD-01: previous or next: open that tile's window. Absent: no arrows. */
   onNavigate?: (id: string) => void;
-  /** AG-07: open an agent's or a team's window at the question about its output. */
-  answerOutput?: boolean;
+  /** Open an agent's or a team's window at one question: its output (AG-07), or how a team worked together (AG-08). */
+  openAt?: "output" | "together" | null;
 }
 
 /** WD-01: what the header needs from the page: its steps and sessions, and how to open a neighbour. */
@@ -430,20 +430,20 @@ function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps 
 }
 
 /** SW-08 P1: a team's window is the Team progression; its agents are its first question, what only this window has is under More detail. */
-function TeamEdit({ view, handlers, inBuild, onClose, answerOutput }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+function TeamEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
     <AddTeamDialog
       open
-      start={answerOutput ? "finish" : undefined}
+      start={openAt === "output" ? "finish" : openAt === "together" ? "together" : undefined}
       onOpenChange={discard}
       nextNumber={Number.parseInt(view.number, 10) || 1}
       inBuild={inBuild}
       current={teamCurrent(view)}
       agents={view.insideRows}
-      canAddAgents={Boolean(handlers.onAddTeamAgent)}
+      canAddAgents={Boolean(handlers.onAddTeamAgents)}
       edit={{
         ...head,
         onSave: (input) => {
@@ -467,7 +467,7 @@ function TeamEdit({ view, handlers, inBuild, onClose, answerOutput }: TileEditDi
   );
 }
 
-function AgentEdit({ view, handlers, inBuild, onClose, answerOutput }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+function AgentEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard, waiting } = useEditing(handlers, onClose, view);
@@ -481,7 +481,7 @@ function AgentEdit({ view, handlers, inBuild, onClose, answerOutput }: TileEditD
   return (
     <AddAgentDialog
       open
-      start={answerOutput ? "produced" : undefined}
+      start={openAt === "output" ? "produced" : undefined}
       onOpenChange={discard}
       nextNumber={Number.parseInt(view.number, 10) || 1}
       inBuild={inBuild}

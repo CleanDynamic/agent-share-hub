@@ -61,14 +61,14 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
     expect(promptRows({}, "Hi")[1].summary).toBeNull();
   });
 
-  it("an agent: Limits, Output and destination, Sample transcript; a team: Orchestration pattern", () => {
+  it("an agent: Limits, Output and destination, Sample transcript; a team: How they worked together", () => {
     const agent = agentRows({ limits: ["Never deploys"], output: "Slack" }, false);
     expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample transcript"]);
     expect(agent[0].summary).toBe("Never deploys");
     expect(agent[2].summary).toBeNull();
     expect(agent[0].toPatch({ limits: "A\n\nB" })).toEqual({ limits: ["A", "B"] });
     const team = agentRows({ pattern: "parallel" }, true);
-    expect(team.map((r) => [r.name, r.summary])).toEqual([["Orchestration pattern", "Parallel then merged"]]);
+    expect(team.map((r) => [r.name, r.summary])).toEqual([["How they worked together", "Work in parallel, then combine"]]);
   });
 
   it("a check: Test method, Reviewer, Scoring method, Model tested, Where to see it", () => {
@@ -171,15 +171,17 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     expect(screen.getByRole("textbox", { name: "Target" })).toBeTruthy();
   });
 
-  it("a team has its instructions and Orchestration pattern, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
+  it("a team has its instructions and How they worked together, an agent Limits, Output and destination and Sample transcript (SW-07 P2)", () => {
     windowFor([node("tm", "team", { pattern: "lead" }, { children: [node("tm1", "agent_config", { system_prompt: "Lead", model: "Opus 5.5" }, { parent_id: "tm" })] })], "tm");
-    // SW-08 P1: a team's window is the Team progression: no tools or approvals of its own; its instructions sit under the pattern.
+    // SW-08 P1: a team's window is the Team progression: no tools or approvals of its own; its instructions sit with its agents (AG-08).
     const questions = screen.getAllByTestId("review-row").map((entry) => entry.textContent ?? "");
     expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
-    expect(questions.join(" ")).toMatch(/How do they work together\?.*Lead with delegates/);
-    openQuestion("How do they work together?");
+    expect(questions.join(" ")).toMatch(/How they worked together.*A coordinator assigns the work/);
+    openQuestion("How did they work together?");
+    expect(screen.getByRole("button", { name: "A coordinator assigns the work" }).getAttribute("aria-pressed")).toBe("true");
+    next();
+    openQuestion("Which agents are in it?");
     expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
-    expect((screen.getByRole("radio", { name: /Lead with delegates/ }) as HTMLInputElement).checked).toBe(true);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
     openQuestion("What did it produce?");

@@ -38,10 +38,11 @@ import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
 import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
 import { agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
-import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
+import { agentBehaviourOf, atOnceLimitOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
 import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
-import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
+import { teamWorkOf, workNames, type TeamWork } from "@/lib/build/teamLinks";
+import { outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
 import { TOGETHER_LABEL, patternOf } from "@/lib/build/tileExtras";
 import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
@@ -246,6 +247,7 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
     purpose: purposeOf(payloadOf(view)) ?? "",
     behaviour: behaviour && { starts: hidesValue(states.starts) ? [] : behaviour.starts, finishes: hidesValue(states.finishes) ? null : behaviour.finishes, atOnce: hidesValue(states.at_once) ? null : behaviour.atOnce },
+    counts: { limit: atOnceLimitOf(payloadOf(view).at_once_limit), one: payloadOf(view).at_once === 1 },
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
@@ -488,7 +490,9 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
   if (input.owned) {
     const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
     if (changed) h.onExtras?.(id, changed);
-  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
+  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, { ...behaviourPatch(next ?? none), ...(input.counts?.one ? { at_once: 1 } : null) });
+  else if (Boolean(input.counts?.one) !== Boolean(was.counts?.one)) h.onExtras?.(id, { ...behaviourPatch(next ?? none), at_once: input.counts?.one ? 1 : (next?.atOnce ?? null) });
+  if ((input.counts?.limit ?? null) !== (was.counts?.limit ?? null)) h.onExtras?.(id, { at_once_limit: input.counts?.limit ?? null });
   // AG-05: with the mode's own name; an old agent's one of the four is left alone until it is answered again.
   if ((input.approval ?? null) !== (was.approval ?? null) || !same(input.ownMode ?? null, was.ownMode ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel, input.ownMode ?? null));
   // AG-03: the file it was read from, and its harness's own tools.
@@ -545,7 +549,7 @@ export function teamCurrent(view: V<"agent" | "team">): TeamCurrent {
     pattern: patternOf(payload.pattern),
     workspace: workspaceOf(payload),
     behaviour: hasBehaviourKeys(payload) || payload.runs !== undefined ? agentBehaviourOf(payload) : null,
-    onFinish: onFinishOf(payload),
+    work: teamWorkOf(payload, view.insideRows.map((row) => row.id)),
     from: answerFromsOf(payload),
     states: answerStatesOf(payload),
   };
@@ -559,16 +563,33 @@ export function saveTeam(view: V<"agent" | "team">, input: AddTeamInput, h: H): 
   const patch: Record<string, unknown> = {};
   if ((input.instructions ?? "") !== was.instructions) patch.system_prompt = input.instructions || null;
   if ((input.purpose ?? "") !== was.purpose) patch.purpose = input.purpose || null;
+  const work = input.work ?? was.work;
+  const raw = payloadOf(view);
   if ((input.pattern ?? null) !== was.pattern) patch.pattern = input.pattern ?? null;
+  if (!same(work.links, was.work.links)) patch.links = work.links;
+  if (!same(work.decides, was.work.decides)) patch.decides = work.decides;
+  if (work.lead !== was.work.lead) patch.lead = work.lead;
+  // The new answer stands in place of the earlier one.
+  if (!same(work.output, was.work.output)) Object.assign(patch, { output: work.output, ...(raw.on_finish ? { on_finish: null } : null) });
   if (!same(input.workspace ?? null, was.workspace)) patch.workspace = input.workspace ?? null;
-  if (!same(input.onFinish ?? null, was.onFinish)) patch.on_finish = input.onFinish ?? null;
   const none = { starts: [], finishes: null, atOnce: null };
   if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourPatch(input.behaviour ?? none));
+  // AG-08: an earlier team's pattern becomes its sentences on the first edit, and its lead with them.
+  const edited = Object.keys(patch).length > 0 || input.agents.length > 0 || (input.removed ?? []).length > 0;
+  if (edited && !Array.isArray(raw.links) && work.links.length > 0) Object.assign(patch, { links: work.links, ...(work.lead ? { lead: work.lead } : null) });
+  // What names an agent added here waits for it to be there.
+  const added = input.agents.flatMap((agent) => (agent.key ? [agent.key] : []));
+  const waits: Partial<TeamWork> = {};
+  for (const key of ["links", "decides", "lead", "output"] as const) {
+    if (patch[key] === undefined || patch[key] === null || !workNames({ [key]: patch[key] } as Partial<TeamWork>, added)) continue;
+    Object.assign(waits, { [key]: patch[key] });
+    delete patch[key];
+  }
   if (Object.keys(patch).length > 0) h.onExtras?.(id, patch);
   saveAnswers(view, input, h);
   if (hidesValue(input.states?.starts) && payloadOf(view).runs) h.onRuns(id, null);
   for (const agent of input.removed ?? []) h.onRemoveInside(agent);
-  for (const agent of input.agents) h.onAddTeamAgent?.(id, agent);
+  if (input.agents.length > 0) h.onAddTeamAgents?.(id, input.agents, Object.keys(waits).length > 0 ? waits : null);
 }
 
 export function saveResult(view: V<"result">, input: AddResultInput, h: H): void {

@@ -1,14 +1,15 @@
 /* SW-08 P1: the Team progression (`ProgressionWindow`): one question per screen, then the review.
 
-   1. Which agents are in it? The team's name, then its agents as rows with their numbers (3.1, 3.2), the lead first. Each is
-      added through SW-07's Agent progression, opened from here on the team's answers. Two or more when adding.
-   2. How do they work together? The orchestration pattern (`pattern`), each with one line on what it means, then the team's
-      instructions (`system_prompt`).
-   3. Where do they work? The shared workspace (`workspace.kind`), then how it is merged and, for a team that is there, by whom.
+   1. Which agents are in it? The team's name, then its agents as rows with their numbers (3.1, 3.2), then the team's instructions
+      (`system_prompt`). Each is added through SW-07's Agent progression, opened from here on the team's answers. One is enough to
+      save; a note says so when it is the only one.
+   2. How did they work together? (AG-08, `TeamTogether`): a layout writes sentences (`links`), which the builder edits; the lead
+      and who chooses what happens next are sentences too, both optional.
+   3. Where do they work? The shared workspace (`workspace.kind`).
    4. When does it start, and when does it finish? The Agent progression's two questions on one screen, with the team's keys
       (`starts`, `finishes`); a stored `at_once` is kept as it was.
-   5. What happens when it finishes? `on_finish`: the lead merges the work, each agent's work is kept as it is, or the builder
-      chooses, with one optional line.
+   5. How is the output put together? `output`, with one optional line; merging branches (`workspace.merge`) sits under Combined
+      by code. An earlier `on_finish` shows as the nearest answer and is replaced once this one changes.
 
    AG-04: every answer says where it came from, and every question but which agents are in it can be answered with a state. The
    review lists the answers in four groups.
@@ -21,20 +22,39 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ANSWER_COPY, fromLabel, hidesValue, statedAnswer, type AnswerFrom, type AnswerFroms, type AnswerStates, type TeamAnswer, type TeamStated } from "@/lib/agents/answerSource";
 import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX, startLabel, finishLabel, type AgentBehaviour, type AgentFinish, type StartEntry } from "@/lib/build/agentBehaviour";
-import { foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
+import { foundLines, foundOption, foundOptions, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
 import { TITLE_MAX } from "@/lib/build/graph";
-import { ANSWER_LINE_MAX, ON_FINISHES, ON_FINISH_LABEL, onFinishLabel, type OnFinish, type OnFinishHow } from "@/lib/build/stepAnswers";
 import { MAKER, MERGES, MERGE_LABEL, TEAM_INSTRUCTIONS_COPY, WORKSPACE_COPY, WORKSPACE_KINDS, WORKSPACE_LABEL, WORKSPACE_SHORT, takesMerge, type Merge, type Workspace, type WorkspaceKind } from "@/lib/build/teamFields";
-import { AGENT_PATTERNS, AGENT_PATTERN_LABEL, type AgentPattern } from "@/lib/build/tileExtras";
+import {
+  LINK_WORDS_MAX,
+  OUTPUT_WAYS,
+  TEAM_LAYOUTS,
+  TEAM_WORK_COPY,
+  layoutLinks,
+  layoutStill,
+  linksFromLines,
+  linksIn,
+  outputLine,
+  outputOf,
+  teamSentences,
+  withoutGone,
+  type NamedAgent,
+  type OutputWay,
+  type TeamLayout,
+  type TeamOutput,
+  type TeamWork,
+} from "@/lib/build/teamLinks";
+import { AGENT_PATTERN_LABEL, TOGETHER_LABEL, type AgentPattern } from "@/lib/build/tileExtras";
 
 import { AddAgentDialog, AGENT_DIALOG_COPY, FinishesField, StartsField, finishToSave, type AddAgentDialogProps, type AddAgentInput } from "./AddAgentDialog";
 import { PASTE_FILE_COPY, wordsIn } from "./AgentFileField";
 import { AnswerStateField } from "./AnswerStateField";
 import { ChoiceRows } from "./ChoiceRows";
 import type { EditMode } from "./ModalFrame";
-import { Alert, Block, BlockHead, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
+import { Block, BlockHead, FieldArea, FieldInput, FileLine, Hint, PANEL_LIST, Row, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
 import type { ReviewEntry } from "./progressionModel";
+import { TeamTogether } from "./TeamTogether";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 
 export const TEAM_DIALOG_COPY = {
@@ -42,39 +62,31 @@ export const TEAM_DIALOG_COPY = {
   name: "Name",
   questions: {
     agents: "Which agents are in it?",
-    together: "How do they work together?",
+    together: TEAM_WORK_COPY.question,
     where: "Where do they work?",
     when: "When does it start, and when does it finish?",
-    finish: "What happens when it finishes?",
+    finish: TEAM_WORK_COPY.output,
   },
   agents: "Its agents",
-  leadFirst: "The first is the lead.",
   addAgent: "Add an agent",
-  twoOrMore: "A team has two agents or more.",
+  /** AG-08: a note, never a block. */
+  onlyOne: "Only one agent is recorded. Add the others, or record it as one agent.",
   remove: (label: string) => `Remove ${label}`,
-  pattern: "How they work together",
-  /** One line under each pattern, on what it means. */
-  patternLine: {
-    sequential: "Each agent takes the work in turn",
-    lead: "The lead hands work to the others and collects it",
-    parallel: "They work at the same time, then the work is put together",
-    review: "One writes, another checks and sends it back",
-    handoff: "Each passes the work on when its part is done",
-    group: "They talk it through in one shared chat",
-  } satisfies Record<AgentPattern, string>,
   workspace: WORKSPACE_COPY.label,
   merge: WORKSPACE_COPY.merge,
   mergedBy: WORKSPACE_COPY.mergedBy,
   starts: AGENT_DIALOG_COPY.starts,
   finishes: AGENT_DIALOG_COPY.finishes,
-  onFinish: "When it finishes",
   onFinishLine: "Anything to add",
-  onFinishPlaceholder: "The lead opens one pull request",
+  onFinishPlaceholder: "One letter for each estate",
+  whose: "Whose output",
+  pickAgent: "Select an agent",
   purpose: AGENT_DIALOG_COPY.purpose,
   purposePlaceholder: "Writes and checks the weekly newsletter",
   moreDetail: "More detail",
   /** AG-04: the review's short labels. */
-  rows: { name: "Name", agents: "Agents", instructions: "Instructions", pattern: "Pattern", workspace: "Workspace", starts: "Starts", finishes: "Finishes", onFinish: "At the end" },
+  rows: { name: "Name", agents: "Agents", instructions: "Instructions", pattern: TOGETHER_LABEL, workspace: "Workspace", starts: "Starts", finishes: "Finishes", onFinish: "How it was put together" },
+  sentences: (n: number) => (n === 1 ? "1 sentence" : `${n} sentences`),
   agentsAnswer: (labels: readonly string[]) => labels.join(", "),
 } as const;
 
@@ -84,6 +96,9 @@ export interface TeamAgentRow {
   label: string;
 }
 
+/** An agent added in the Team window, with the key its team's sentences name it by. */
+export type TeamAgentInput = AddAgentInput & { key?: string };
+
 export interface AddTeamInput {
   /** Null when left empty: the default title shows. */
   name: string | null;
@@ -92,14 +107,16 @@ export interface AddTeamInput {
   note?: string;
   /** The team's own instructions (`system_prompt`). */
   instructions?: string;
-  /** Adding: every agent, the lead first. A team that is there: the agents added in this window. */
-  agents: AddAgentInput[];
+  /** Adding: every agent, in order. A team that is there: the agents added in this window. Each has the key its sentences name it by. */
+  agents: TeamAgentInput[];
   /** A team that is there: the agents taken out in this window. */
   removed?: string[];
+  /** The layout the sentences started from. */
   pattern?: AgentPattern | null;
+  /** AG-08: how they worked together. A new agent is named by its `key` until it is added. */
+  work?: TeamWork;
   workspace?: Workspace | null;
   behaviour?: AgentBehaviour | null;
-  onFinish?: OnFinish | null;
   /** AG-04: where each stored answer came from, and the questions answered with a state. */
   from?: AnswerFroms;
   states?: AnswerStates;
@@ -111,9 +128,9 @@ export interface TeamCurrent {
   purpose: string;
   instructions: string;
   pattern: AgentPattern | null;
+  work: TeamWork;
   workspace: Workspace | null;
   behaviour: AgentBehaviour | null;
-  onFinish: OnFinish | null;
   /** AG-04. */
   from?: AnswerFroms;
   states?: AnswerStates;
@@ -126,7 +143,7 @@ export interface AddTeamDialogProps {
   nextNumber: number;
   onAdd?: (input: AddTeamInput) => void;
   current?: TeamCurrent | null;
-  /** A team that is there: its agents as their tile rows, the lead first. */
+  /** A team that is there: its agents as their tile rows, in order. */
   agents?: readonly TeamAgentRow[];
   edit?: EditMode<AddTeamInput>;
   inBuild?: readonly string[];
@@ -142,18 +159,19 @@ interface Held {
   name: string;
   purpose: string;
   instructions: string;
-  added: AddAgentInput[];
+  added: TeamAgentInput[];
   removed: string[];
   pattern: AgentPattern | null;
+  work: TeamWork;
   workspace: Workspace | null;
   starts: StartEntry[];
   finishes: AgentFinish | null;
   atMost: string;
-  onFinish: OnFinish | null;
   states: AnswerStates;
 }
 
 const NOT_SAID = "none";
+const NO_WORK: TeamWork = { links: [], decides: null, lead: null, output: null };
 
 function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = [], edit, inBuild = [], onBack, start, canAddAgents = true }: Omit<AddTeamDialogProps, "open" | "onOpenChange"> & { onClose: () => void; phone: boolean }) {
   const uid = useId();
@@ -161,14 +179,16 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
   const [name, setName] = useState(current?.name ?? "");
   const [purpose, setPurpose] = useState(current?.purpose ?? "");
   const [instructions, setInstructions] = useState(current?.instructions ?? "");
-  const [added, setAdded] = useState<AddAgentInput[]>([]);
+  const [added, setAdded] = useState<TeamAgentInput[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [pattern, setPattern] = useState<AgentPattern | null>(current?.pattern ?? null);
+  const [work, setWork] = useState<TeamWork>(current?.work ?? NO_WORK);
+  /** Each agent added here takes the next key, never used again in this window. */
+  const keys = useRef(0);
   const [workspace, setWorkspace] = useState<Workspace | null>(current?.workspace ?? null);
   const [starts, setStarts] = useState<StartEntry[]>(first?.starts ?? []);
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
   const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
-  const [onFinish, setOnFinish] = useState<OnFinish | null>(current?.onFinish ?? null);
   const [states, setStates] = useState<AnswerStates>(current?.states ?? {});
   const [given, setGiven] = useState<Record<TeamAnswer, string | null> | null>(null);
   const off = (key: TeamStated): boolean => hidesValue(states[key]);
@@ -180,11 +200,31 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
 
   const defaultName = `Team ${nextNumber}`;
   const kept = there.filter((row) => !removed.includes(row.id));
-  const rows = [
-    ...kept.map((row) => ({ key: row.id, label: row.label, remove: () => setRemoved((now) => [...now, row.id]) })),
-    ...added.map((agent, at) => ({ key: `new-${at}`, label: `${nextNumber}.${kept.length + at + 1} · ${agent.name ?? `Agent ${kept.length + at + 1}`}`, remove: () => setAdded((now) => now.filter((_, i) => i !== at)) })),
+  /** Its agents, by the id its sentences name them by. */
+  const members: NamedAgent[] = [
+    ...kept.map((row) => ({ id: row.id, name: row.label.split(" · ").slice(1).join(" · ") || row.label })),
+    ...added.map((agent, at) => ({ id: agent.key ?? `new-${at}`, name: agent.name ?? `Agent ${kept.length + at + 1}` })),
   ];
-  const enough = rows.length >= 2;
+  /** The agents changed: sentences a layout wrote are written again for them; edited ones only lose whoever left. */
+  const agentsBecame = (ids: readonly string[]) => {
+    const was = members.map((member) => member.id);
+    const own = pattern && work.links.length > 0 && JSON.stringify(work.links) === JSON.stringify(layoutLinks(pattern, was));
+    const left = withoutGone({ ...work }, ids) as unknown as Partial<TeamWork>;
+    const links = own && pattern ? layoutLinks(pattern, ids) : (left.links ?? []);
+    setWork({ links, decides: left.decides ?? null, lead: left.lead ?? null, output: left.output ?? null });
+    setPattern(layoutStill(pattern, links));
+    setWorkspace((now) => {
+      if (!now?.merged_by || now.merged_by === MAKER || ids.includes(now.merged_by)) return now;
+      const { merged_by: _gone, ...rest } = now;
+      return rest;
+    });
+  };
+  const without = (id: string) => agentsBecame(members.map((member) => member.id).filter((member) => member !== id));
+  const rows = [
+    ...kept.map((row) => ({ key: row.id, label: row.label, remove: () => (setRemoved((now) => [...now, row.id]), without(row.id)) })),
+    ...added.map((agent, at) => ({ key: agent.key ?? `new-${at}`, label: `${nextNumber}.${kept.length + at + 1} · ${agent.name ?? `Agent ${kept.length + at + 1}`}`, remove: () => (setAdded((now) => now.filter((_, i) => i !== at)), without(agent.key ?? `new-${at}`)) })),
+  ];
+  const enough = rows.length >= 1;
 
   const behaviour = (): AgentBehaviour | null => {
     const said = (off("starts") ? [] : starts).map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
@@ -193,18 +233,20 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     if (said.length === 0 && !finish && atOnce === null) return null;
     return { starts: said, finishes: finish, atOnce };
   };
-  const finishSaid = (): OnFinish | null => (onFinish ? { how: onFinish.how, ...(onFinish.detail?.trim() ? { detail: onFinish.detail.trim() } : null) } : null);
+  const nameOf = (id: string): string | null => members.find((member) => member.id === id)?.name ?? null;
+  /** Sentences left with no words are not kept. */
+  const workSaid = (): TeamWork => ({ links: off("pattern") ? [] : linksIn(work.links), decides: off("pattern") ? null : work.decides, lead: off("pattern") ? null : work.lead, output: off("on_finish") ? null : outputOf(work.output) });
 
   /** What the controls hold for each answer, to tell a changed one from one that was there; null for none. */
   const values = (): Record<TeamAnswer, string | null> => ({
     name: name.trim() || null,
     purpose: purpose.trim() || null,
     instructions: instructions.trim() || null,
-    pattern,
+    pattern: work.links.length > 0 || work.decides || work.lead ? JSON.stringify([work.links, work.decides, work.lead]) : null,
     workspace: workspace ? JSON.stringify(workspace) : null,
     starts: starts.length > 0 ? JSON.stringify(starts) : null,
     finishes: finishes ? JSON.stringify([finishes, atMost]) : null,
-    on_finish: onFinish ? JSON.stringify(onFinish) : null,
+    on_finish: work.output ? JSON.stringify(work.output) : null,
   });
   /** AG-04: a team has no file and no session of its own: an answer is the builder's, or was there before this was recorded. */
   const froms = (): AnswerFroms => {
@@ -231,9 +273,9 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     agents: added,
     ...(removed.length > 0 ? { removed } : null),
     pattern: off("pattern") ? null : pattern,
+    work: workSaid(),
     workspace: off("workspace") ? null : workspace,
     behaviour: behaviour(),
-    onFinish: off("on_finish") ? null : finishSaid(),
     ...(Object.keys(states).length > 0 ? { states } : null),
   });
   const saved = (): AddTeamInput => ({ ...input(), from: froms() });
@@ -247,11 +289,15 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       setName(named.slice(0, TITLE_MAX));
       ids.push("agents");
     }
-    const how = foundOption(found, "pattern", AGENT_PATTERNS);
-    if (how) {
-      setPattern(how);
+    const how = foundOption(found, "pattern", TEAM_LAYOUTS);
+    const happens = linksFromLines(foundLines(found, "happens"), members);
+    const put = foundOption(found, "output", OUTPUT_WAYS);
+    if (how || happens.length > 0) {
+      const links = happens.length > 0 ? happens : layoutLinks(how as TeamLayout, members.map((member) => member.id));
+      setPattern(layoutStill(how, links));
+      setWork((now) => ({ ...now, links, ...(put ? { output: { how: put } } : null) }));
       ids.push("together");
-    }
+    } else if (put) setWork((now) => ({ ...now, output: { how: put } }));
     const place = foundOption(found, "workspace", WORKSPACE_KINDS);
     if (place) {
       setWorkspace({ kind: place });
@@ -262,15 +308,11 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     if (on.length > 0) setStarts(on.map((entry) => ({ on: entry })));
     if (ends) setFinishes({ how: ends });
     if (on.length > 0 || ends) ids.push("when");
-    const then = foundOption(found, "on_finish", ON_FINISHES);
-    if (then) {
-      setOnFinish({ how: then });
-      ids.push("finish");
-    }
+    if (put) ids.push("finish");
     return ids;
   };
 
-  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, workspace, starts, finishes, atMost, onFinish, states });
+  const snapshot = (): Held => ({ name, purpose, instructions, added, removed, pattern, work, workspace, starts, finishes, atMost, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -278,11 +320,11 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
     setAdded(held.added);
     setRemoved(held.removed);
     setPattern(held.pattern);
+    setWork(held.work);
     setWorkspace(held.workspace);
     setStarts(held.starts);
     setFinishes(held.finishes);
     setAtMost(held.atMost);
-    setOnFinish(held.onFinish);
     setStates(held.states);
   };
 
@@ -302,14 +344,21 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
         kindFixed
         inBuild={inBuild}
         inherited={{ team: { label: teamLabel, behaviour: said ?? { starts: [], finishes: null, atOnce: null } } }}
-        onAdd={(agent) => setAdded((now) => [...now, { ...agent, kind: "agent" }])}
+        onAdd={(agent) => {
+          const key = `new-${(keys.current += 1)}`;
+          setAdded((now) => [...now, { ...agent, kind: "agent", key }]);
+          agentsBecame([...members.map((member) => member.id), key]);
+        }}
       />
     );
   }
 
   const whenAnswer = [starts.length > 0 ? starts.map(startLabel).join(", ") : null, said?.finishes ? finishLabel(said.finishes) : null].filter(Boolean).join(" · ");
-  const workspaceAnswer = workspace ? [WORKSPACE_SHORT[workspace.kind], takesMerge(workspace.kind) && workspace.merge ? MERGE_LABEL[workspace.merge] : null].filter(Boolean).join(" · ") : null;
-  const finishAnswer = finishSaid();
+  const workspaceAnswer = workspace ? WORKSPACE_SHORT[workspace.kind] : null;
+  const happened = teamSentences({ ...workSaid(), output: null }, members.map((member) => member.id), nameOf);
+  const togetherAnswer = [pattern ? AGENT_PATTERN_LABEL[pattern] : null, happened.length > 0 ? TEAM_DIALOG_COPY.sentences(happened.length) : null].filter(Boolean).join(" · ") || null;
+  const finishAnswer = work.output ? [outputLine({ output: work.output }, nameOf), takesMerge(workspace?.kind) && workspace?.merge ? MERGE_LABEL[workspace.merge] : null].filter(Boolean).join(" · ") : null;
+  const setOutput = (output: TeamOutput) => setWork((now) => ({ ...now, output }));
 
   const ROWS = TEAM_DIALOG_COPY.rows;
   /** AG-04: a question's controls, with Not shared and the other states under them. */
@@ -342,7 +391,7 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
       required: !edit,
       answered: enough,
       answer: [name.trim() || (edit ? defaultName : null), rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null].filter(Boolean).join(": ") || null,
-      rows: [line("name", "setup", name.trim() || (edit ? defaultName : null), "name"), line("agents", "setup", rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null)],
+      rows: [line("name", "setup", name.trim() || (edit ? defaultName : null), "name"), line("agents", "setup", rows.length > 0 ? TEAM_DIALOG_COPY.agentsAnswer(rows.map((row) => row.label)) : null), line("instructions", "setup", instructions.trim() ? PASTE_FILE_COPY.words(wordsIn(instructions)) : null, "instructions")],
       render: () => (
         <>
           {withState(
@@ -361,7 +410,6 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
                 ))}
               </div>
             ) : null}
-            <Hint>{TEAM_DIALOG_COPY.leadFirst}</Hint>
             {canAddAgents ? (
               <span>
                 <TextLink phone={phone} onClick={() => setAdding(true)}>
@@ -369,34 +417,35 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
                 </TextLink>
               </span>
             ) : null}
-            {!enough && (edit || rows.length > 0) ? <Alert>{TEAM_DIALOG_COPY.twoOrMore}</Alert> : null}
+            {rows.length === 1 ? <Hint testId="team-only-one">{TEAM_DIALOG_COPY.onlyOne}</Hint> : null}
           </Block>
-        </>
-      ),
-    },
-    {
-      id: "together",
-      title: TEAM_DIALOG_COPY.questions.together,
-      answer: pattern ? AGENT_PATTERN_LABEL[pattern] : null,
-      rows: [line("pattern", "work", pattern ? AGENT_PATTERN_LABEL[pattern] : null, "pattern"), line("instructions", "setup", instructions.trim() ? PASTE_FILE_COPY.words(wordsIn(instructions)) : null, "instructions")],
-      render: () => (
-        <>
-          {withState("pattern", ROWS.pattern, <Block noRule testId="team-pattern">
-            <ChoiceRows<AgentPattern>
-              label={TEAM_DIALOG_COPY.pattern}
-              name={`${uid}-pattern`}
-              phone={phone}
-              value={pattern ?? ("" as AgentPattern)}
-              onChange={setPattern}
-              rows={AGENT_PATTERNS.map((value) => ({ value, label: AGENT_PATTERN_LABEL[value], line: TEAM_DIALOG_COPY.patternLine[value] }))}
-            />
-          </Block>)}
           {withState("instructions", ROWS.instructions, <Block label={TEAM_INSTRUCTIONS_COPY.label} testId="team-instructions">
             <BlockHead label={TEAM_INSTRUCTIONS_COPY.label} htmlFor={`${uid}-instructions`} />
             <FieldArea phone={phone} id={`${uid}-instructions`} rows={4} value={instructions} placeholder={TEAM_INSTRUCTIONS_COPY.placeholder} onChange={(event) => setInstructions(event.target.value)} />
           </Block>)}
         </>
       ),
+    },
+    {
+      id: "together",
+      title: TEAM_DIALOG_COPY.questions.together,
+      answer: togetherAnswer,
+      rows: [line("pattern", "work", togetherAnswer, "pattern")],
+      render: () =>
+        withState(
+          "pattern",
+          ROWS.pattern,
+          <TeamTogether
+            work={work}
+            layout={pattern}
+            agents={members}
+            phone={phone}
+            onChange={(next, layout) => {
+              setWork(next);
+              setPattern(layout);
+            }}
+          />,
+        ),
     },
     {
       id: "where",
@@ -413,7 +462,58 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
             onChange={(kind) => setWorkspace((now) => (takesMerge(kind) ? { ...now, kind } : { kind }))}
             rows={WORKSPACE_KINDS.map((kind) => ({ value: kind, label: WORKSPACE_LABEL[kind] }))}
           />
-          {workspace && takesMerge(workspace.kind) ? (
+        </Block>,
+      ),
+    },
+    {
+      id: "when",
+      title: TEAM_DIALOG_COPY.questions.when,
+      answer: whenAnswer || null,
+      rows: [line("starts", "work", starts.length > 0 ? starts.map(startLabel).join(", ") : null, "starts"), line("finishes", "work", said?.finishes ? finishLabel(said.finishes) : null, "finishes")],
+      render: () => (
+        <>
+          {withState("starts", ROWS.starts, <Block label={TEAM_DIALOG_COPY.starts} noRule testId="team-starts">
+            <BlockHead label={TEAM_DIALOG_COPY.starts} />
+            <StartsField starts={starts} onChange={setStarts} phone={phone} />
+          </Block>)}
+          {withState("finishes", ROWS.finishes, <Block label={TEAM_DIALOG_COPY.finishes} testId="team-finishes">
+            <BlockHead label={TEAM_DIALOG_COPY.finishes} />
+            <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
+          </Block>)}
+        </>
+      ),
+    },
+    {
+      id: "finish",
+      title: TEAM_DIALOG_COPY.questions.finish,
+      answer: finishAnswer,
+      rows: [line("onFinish", "output", finishAnswer, "on_finish")],
+      render: () => withState("on_finish", ROWS.onFinish,
+        <Block noRule testId="team-on-finish">
+          <ChoiceRows<OutputWay>
+            label={TEAM_DIALOG_COPY.questions.finish}
+            name={`${uid}-on-finish`}
+            phone={phone}
+            value={work.output?.how ?? ("" as OutputWay)}
+            onChange={(how) => setOutput({ how, ...(work.output?.detail ? { detail: work.output.detail } : null) })}
+            rows={OUTPUT_WAYS.map((how) => ({ value: how, label: TEAM_WORK_COPY.way[how] }))}
+          />
+          {work.output?.how === "agent" && members.length > 0 ? (
+            <Row id={`${uid}-whose`} label={TEAM_DIALOG_COPY.whose} phone={phone} group>
+              <PickMenu<string>
+                id={`${uid}-whose`}
+                label={TEAM_DIALOG_COPY.whose}
+                options={members.map((member) => ({ value: member.id, label: member.name }))}
+                value={work.output.agent ?? null}
+                placeholder={TEAM_DIALOG_COPY.pickAgent}
+                phone={phone}
+                field
+                onChange={(agent) => setOutput({ ...(work.output as TeamOutput), agent })}
+              />
+            </Row>
+          ) : null}
+          {/* AG-08: merging branches is a detail of combining by code; one already recorded stays in sight. */}
+          {workspace && takesMerge(workspace.kind) && (work.output?.how === "code" || workspace.merge) ? (
             <>
               <ChoiceRows<Merge>
                 label={TEAM_DIALOG_COPY.merge}
@@ -445,50 +545,14 @@ function TeamForm({ nextNumber, onAdd, onClose, phone, current, agents: there = 
               ) : null}
             </>
           ) : null}
-        </Block>,
-      ),
-    },
-    {
-      id: "when",
-      title: TEAM_DIALOG_COPY.questions.when,
-      answer: whenAnswer || null,
-      rows: [line("starts", "work", starts.length > 0 ? starts.map(startLabel).join(", ") : null, "starts"), line("finishes", "work", said?.finishes ? finishLabel(said.finishes) : null, "finishes")],
-      render: () => (
-        <>
-          {withState("starts", ROWS.starts, <Block label={TEAM_DIALOG_COPY.starts} noRule testId="team-starts">
-            <BlockHead label={TEAM_DIALOG_COPY.starts} />
-            <StartsField starts={starts} onChange={setStarts} phone={phone} />
-          </Block>)}
-          {withState("finishes", ROWS.finishes, <Block label={TEAM_DIALOG_COPY.finishes} testId="team-finishes">
-            <BlockHead label={TEAM_DIALOG_COPY.finishes} />
-            <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
-          </Block>)}
-        </>
-      ),
-    },
-    {
-      id: "finish",
-      title: TEAM_DIALOG_COPY.questions.finish,
-      answer: finishAnswer ? onFinishLabel(finishAnswer) : null,
-      rows: [line("onFinish", "output", finishAnswer ? onFinishLabel(finishAnswer) : null, "on_finish")],
-      render: () => withState("on_finish", ROWS.onFinish,
-        <Block noRule testId="team-on-finish">
-          <ChoiceRows<OnFinishHow>
-            label={TEAM_DIALOG_COPY.onFinish}
-            name={`${uid}-on-finish`}
-            phone={phone}
-            value={onFinish?.how ?? ("" as OnFinishHow)}
-            onChange={(how) => setOnFinish((now) => ({ how, ...(now?.detail ? { detail: now.detail } : null) }))}
-            rows={ON_FINISHES.map((how) => ({ value: how, label: ON_FINISH_LABEL[how] }))}
-          />
-          {onFinish ? (
+          {work.output ? (
             <FieldInput
               phone={phone}
               aria-label={TEAM_DIALOG_COPY.onFinishLine}
-              value={onFinish.detail ?? ""}
-              maxLength={ANSWER_LINE_MAX}
+              value={work.output.detail ?? ""}
+              maxLength={LINK_WORDS_MAX}
               placeholder={TEAM_DIALOG_COPY.onFinishPlaceholder}
-              onChange={(event) => setOnFinish((now) => (now ? { ...now, detail: event.target.value } : now))}
+              onChange={(event) => setOutput({ ...(work.output as TeamOutput), detail: event.target.value })}
             />
           ) : null}
         </Block>,
