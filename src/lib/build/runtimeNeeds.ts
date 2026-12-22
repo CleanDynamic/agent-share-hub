@@ -13,7 +13,7 @@ export interface RuntimeNeed {
   steps: string[];
 }
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 export const NEEDS = {
   typesafe: "A TypeSafe account and API key (`TYPESAFE_API_KEY`). Jev is in early access.",

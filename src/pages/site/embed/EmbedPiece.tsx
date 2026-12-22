@@ -49,7 +49,7 @@ export function EmbedCard({ slug, hash }: { slug: string; hash: string }) {
 
   const piece = useMemo(() => {
     if (!view || !build || !reading.published) return null;
-    const directory = buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build, files: view.map.files, built: view.built, setup: view.setup });
+    const directory = buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build, built: view.built, setup: view.setup });
     const address = parseAddress(hash);
     const key: PieceKey = !address || address.kind === "comments" || address.kind === "comment" ? { kind: "step", id: view.steps[0].step.id } : address.kind === "node" ? { kind: "step", id: address.id } : { kind: address.kind, key: address.id };
     return directory.get(key);

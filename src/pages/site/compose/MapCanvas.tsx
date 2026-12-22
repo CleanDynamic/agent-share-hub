@@ -29,7 +29,7 @@ import { NOTHING_SAID, SaidAboveProvider, type SaidAbove } from "@/lib/build/sai
 import { createContext, Fragment, forwardRef, memo, useContext, useCallback, useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { groupKey, groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
-import { outputsOfFiles } from "@/lib/build/stepGroups";
+import { outputsOfSteps } from "@/lib/build/stepGroups";
 import { placeBuiltOnMap } from "@/lib/build/mapBuilt";
 import type { BuiltPiece } from "@/lib/build/placement";
 import { LEADER_DROP, MAP_GRID, MAP_WIDTH, geometryOf, type MapGeometry, type Measure, type Rect } from "@/lib/build/mapGeometry";
@@ -230,9 +230,9 @@ const NO_BUILT: readonly BuiltPiece[] = [];
  * LC-02: the map draws a step's made files as tiles of their own beside it, so the tile's foot need not count them. Only when every
  * output is a tile the map holds; otherwise the count stays (R2).
  */
-const outputsDrawnOf = (outputs: ReturnType<typeof outputsOfFiles>, steps: readonly Step[], id: string): SaidAbove => ({ outputsShown: (outputs[id] ?? []).every((output) => steps.some((one) => one.id === output.id)) });
+const outputsDrawnOf = (outputs: ReturnType<typeof outputsOfSteps>, steps: readonly Step[], id: string): SaidAbove => ({ outputsShown: (outputs[id] ?? []).every((output) => steps.some((one) => one.id === output.id)) });
 
-const MapOutputsContext = createContext<ReturnType<typeof outputsOfFiles>>({});
+const MapOutputsContext = createContext<ReturnType<typeof outputsOfSteps>>({});
 
 /** LC-07: what the head over each tile already says, by tile id, and the build's file names (the map's tiles name made files by them). */
 const MapSaidContext = createContext<{ saidOf: (id: string) => SaidAbove; names: Readonly<Record<string, string>> }>({ saidOf: () => NOTHING_SAID, names: {} });
@@ -693,7 +693,7 @@ export function MapCanvas({
     canvasRef.current?.querySelectorAll<HTMLElement>('[data-testid="map-tile"] [tabindex="0"]').forEach((el) => el.setAttribute("tabindex", "-1"));
   });
   const hidden = hiddenCount(lines);
-  const outputs = useMemo(() => outputsOfFiles(steps, files), [steps, files]);
+  const outputs = useMemo(() => outputsOfSteps(steps), [steps]);
   /* LC-07: what each tile's head says, and the file names the tiles and the lines name outputs by. */
   const names = useMemo<Readonly<Record<string, string>>>(() => Object.fromEntries(files.filter((file) => file.name).map((file) => [file.id, file.name])), [files]);
   const saidByTile = useMemo(() => {

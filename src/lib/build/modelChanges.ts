@@ -34,8 +34,9 @@ interface Holder {
   id: string;
   children: readonly Holder[];
   sentWith?: readonly Holder[];
+  made?: readonly Holder[];
 }
-const holds = (step: Holder, id: string): boolean => step.id === id || [...step.children, ...(step.sentWith ?? [])].some((inner) => holds(inner, id));
+const holds = (step: Holder, id: string): boolean => step.id === id || [...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])].some((inner) => holds(inner, id));
 
 /** The model a session changed to at this top-level step (or at a piece inside it), as a label; null when it did not change there. */
 export function changedAt(step: Holder, changes: readonly ModelChange[] | undefined): string | null {

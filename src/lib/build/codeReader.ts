@@ -175,9 +175,10 @@ export function withCodeViews(steps: Step[], tree: readonly NodeTree[]): Step[] 
   const visit = (step: Step): Step => {
     const children = step.children.length > 0 ? step.children.map(visit) : step.children;
     const sentWith = step.sentWith ? step.sentWith.map(visit) : undefined;
+    const made = step.made ? step.made.map(visit) : undefined;
     const view = step.kind === "code" && byId.has(step.id) ? codeViewOf(tree, step.id) : null;
-    if (!view && children === step.children && !sentWith) return step;
-    return { ...step, children, ...(sentWith ? { sentWith } : null), ...(view ? { codeView: view } : null) };
+    if (!view && children === step.children && !sentWith && !made) return step;
+    return { ...step, children, ...(sentWith ? { sentWith } : null), ...(made ? { made } : null), ...(view ? { codeView: view } : null) };
   };
   return steps.map(visit);
 }
@@ -191,6 +192,7 @@ export function sameFileOf(steps: readonly Step[]): (id: string) => string {
       for (const id of chain) if (!root.has(id) || root.get(id) === id) root.set(id, chain[0]);
       walk(step.children);
       if (step.sentWith) walk(step.sentWith);
+      if (step.made) walk(step.made);
     }
   };
   walk(steps);

@@ -506,7 +506,8 @@ function recolour(steps: readonly Step[], colourOf: (id: string) => string | nul
   return steps.map((step) => {
     const children = step.children.length ? recolour(step.children, colourOf) : step.children;
     const sentWith = step.sentWith ? recolour(step.sentWith, colourOf) : step.sentWith;
-    const next: Step = { ...step, children, ...(sentWith ? { sentWith } : null) };
+    const made = step.made ? recolour(step.made, colourOf) : step.made;
+    const next: Step = { ...step, children, ...(sentWith ? { sentWith } : null), ...(made ? { made } : null) };
     const colour = isInstructions(step) ? undefined : colourOf(step.id);
     if (colour) next.colour = colour;
     else if (colour === null) delete next.colour;

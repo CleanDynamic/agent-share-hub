@@ -12,7 +12,7 @@ import { attachBlock } from "./attachments";
 import type { Step } from "./graph";
 import type { ZipEntry } from "./zip";
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 const slug = (name: string): string => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "item";
 const safeFile = (name: string): string => name.replace(/[\\/:*?"<>|]+/g, "-").replace(/^\.+$/, "file").trim() || "file";

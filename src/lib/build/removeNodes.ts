@@ -7,7 +7,7 @@
 // Both read the tree as the composer's node queue holds it, and `dropNodes` is called inside that queue.
 
 import { subtreeIds } from "./buildSnapshot";
-import { TOOL_TYPE, dropRouteRefs, madeFilesOf, removeUse, usesOf, type Use } from "./graph";
+import { TOOL_TYPE, dropRouteRefs, madeFilesOf, outputMakersOf, removeUse, usesOf, type Use } from "./graph";
 import { deleteNode } from "./nodes";
 import { flatRows } from "./sessionEdit";
 import type { BuildNode, NodeTree } from "./types";
@@ -27,9 +27,12 @@ const rowOf = (node: NodeTree): BuildNode => {
 export function goingWith(tree: readonly NodeTree[], ids: readonly string[]): string[] {
   const rows = flatRows(tree);
   const within = new Set(ids.flatMap((id) => subtreeIds(rows, id)));
-  const made = [...madeFilesOf(rows)].filter(([, maker]) => within.has(maker)).flatMap(([file]) => subtreeIds(rows, file));
+  const made = [...madePieces(rows)].filter(([, maker]) => within.has(maker)).flatMap(([file]) => subtreeIds(rows, file));
   return [...new Set([...within, ...made])].filter((id) => rows.some((row) => row.id === id));
 }
+
+/** TR-02: every piece a step made, drawn inside that step, so it goes with it: what is stored (`made_by`), and what the List reads as made. */
+const madePieces = (rows: readonly BuildNode[]): Map<string, string> => new Map([...madeFilesOf(rows), ...outputMakersOf(rows)]);
 
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
   for (const node of tree) {
@@ -44,11 +47,14 @@ const allNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) 
 
 /** A file goes: it comes out of every tile's uses first, then it is deleted. */
 export async function dropFile(nodes: RemovableNodes, fileId: string): Promise<void> {
-  const use: Use = { kind: "file", node_id: fileId };
-  for (const user of allNodes(nodes.current())) {
-    if (!usesOf(user).some((entry) => entry.kind === use.kind && entry.node_id === use.node_id)) continue;
-    const fresh = findNode(nodes.current(), user.id);
-    if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
+  // TR-02: a made piece is taken in as a file or as an output; either way the use goes with it.
+  for (const kind of ["file", "output"] as const) {
+    const use: Use = { kind, node_id: fileId };
+    for (const user of allNodes(nodes.current())) {
+      if (!usesOf(user).some((entry) => entry.kind === use.kind && entry.node_id === use.node_id)) continue;
+      const fresh = findNode(nodes.current(), user.id);
+      if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
+    }
   }
   const file = findNode(nodes.current(), fileId);
   if (!file) return;
@@ -76,7 +82,7 @@ export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): 
     const rows = flatRows(nodes.current());
     if (!rows.some((row) => row.id === id)) continue;
     const within = new Set(subtreeIds(rows, id));
-    for (const [fileId, maker] of madeFilesOf(rows)) if (within.has(maker) && !within.has(fileId)) await dropFile(nodes, fileId);
+    for (const [fileId, maker] of madePieces(rows)) if (within.has(maker) && !within.has(fileId)) await dropFile(nodes, fileId);
     // It may have been a made file of an earlier one, and already gone.
     if (!flatRows(nodes.current()).some((row) => row.id === id)) continue;
     await dropFromRoutes(nodes, [...within]);

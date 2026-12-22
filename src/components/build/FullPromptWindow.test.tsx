@@ -187,7 +187,7 @@ describe("a prompt sent with tiles (SW-02 P4)", () => {
     const onGo = vi.fn();
     open("g1", { steps, mode: "reader", onGo });
     const rows = screen.getByTestId("edge-inputs").querySelectorAll('[data-testid="edge-row"]');
-    expect([...rows].map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
+    expect([...rows].map((row) => row.textContent)).toEqual([expect.stringContaining("1.1"), expect.stringContaining("1.2")]);
     expect(rows[0].textContent).toContain("sent with the prompt");
     fireEvent.click(rows[0]);
     expect(onGo).toHaveBeenCalledWith("node:g2");

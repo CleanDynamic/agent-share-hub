@@ -14,7 +14,7 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
-import { outputsOfFiles } from "@/lib/build/stepGroups";
+import { outputsOfSteps } from "@/lib/build/stepGroups";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
@@ -167,8 +167,8 @@ export function toolLookup(steps: readonly ReaderStep[]): (id: string) => string
 
 /** SW-03 P3: the top-level step a tile sent with a step is part of, by the tile's id; null for a top-level step or none. */
 export function groupOfTile(steps: readonly ReaderStep[], id: string): string | null {
-  const holds = (list: readonly ReaderStep[]): boolean => list.some((entry) => entry.step.id === id || holds(entry.sentWith) || holds(entry.children));
-  return steps.find((entry) => entry.step.id !== id && (holds(entry.sentWith) || holds(entry.children)))?.step.id ?? null;
+  const holds = (list: readonly ReaderStep[]): boolean => list.some((entry) => entry.step.id === id || holds(entry.sentWith) || holds(entry.children) || holds(entry.made));
+  return steps.find((entry) => entry.step.id !== id && (holds(entry.sentWith) || holds(entry.children) || holds(entry.made)))?.step.id ?? null;
 }
 
 export function useStepsList(view: BuildStepsView, phone: boolean) {
@@ -544,7 +544,7 @@ interface ReaderSession {
  */
 function sessionsOf(steps: readonly ReaderStep[], all: readonly SessionGroup[] | undefined): ReaderSession[] {
   const out: ReaderSession[] = [];
-  const ids = (entry: ReaderStep): string[] => [entry.step.id, ...entry.children.flatMap(ids), ...entry.sentWith.flatMap(ids)];
+  const ids = (entry: ReaderStep): string[] => [entry.step.id, ...entry.children.flatMap(ids), ...entry.sentWith.flatMap(ids), ...entry.made.flatMap(ids)];
   for (const entry of steps) {
     const chat = entry.chat?.kind === "new" ? entry.chat : null;
     if (chat) out.push({ key: chat.key, number: chat.number, label: chat.title ?? chat.tool ?? NO_HARNESS, collapsed: Boolean(chat.collapsed), stepIds: [], chat });
@@ -942,7 +942,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     for (const piece of view.changed ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), piece];
     return out;
   }, [view.built, view.changed]);
-  const windowOutputs = view.map ? outputsOfFiles(raw, view.map.files) : undefined;
+  const windowOutputs = outputsOfSteps(raw);
   const listProps: BuildListProps = {
     reader: true,
     // SW-02 P2: the files each step made, under it, numbered in its group.

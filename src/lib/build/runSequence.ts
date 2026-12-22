@@ -35,7 +35,7 @@ export interface RunItemOut extends RunItemIn {
   quiet?: string[];
 }
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /** Whether the run view has anything to say beyond what it always said. */
 export const hasRuntimeFacts = (steps: readonly Step[]): boolean =>

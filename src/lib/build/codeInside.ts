@@ -1,13 +1,13 @@
 // WD-13 (Decisions 18 to 23): what the windows for code inside a step say, worked out from the tree. PURE; nothing here is stored.
 //
-//   sent   "3.2 · Code · Sent with Step 3"
-//   made   "3.3 · Code · Made by Step 3", with Changes and Resulting code when it is based on an earlier version
+//   sent   "3.1 · Code · Step 3"
+//   made   "3.2 · Code · Step 3", with Changes and Resulting code when it is based on an earlier version
 //   manual "6.1 · Code"
 
 import { codeFactsOf } from "./codeFields";
 import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
-import { CODE_TYPE, MANUAL_STEP_TYPE, madeByOf, usesOf } from "./graph";
+import { CODE_TYPE, MANUAL_STEP_TYPE, madeByOf, outputMakersOf, usesOf } from "./graph";
 import { diffCounts, lineDiff, patchOf, type DiffLine, type LineDiff } from "./lineDiff";
 import { stepGroups } from "./stepGroups";
 import type { NodeTree } from "./types";
@@ -121,7 +121,7 @@ export function codeInsideOf(tree: readonly NodeTree[], id: string): CodeInside 
   if (!role) return null;
   const all = flat(tree);
   const node = all.find((candidate) => candidate.id === id) as NodeTree;
-  const ownerId = role === "made" ? madeByOf(node) : role === "prompt" ? null : node.parent_id;
+  const ownerId = role === "made" ? (madeByOf(node) ?? outputMakersOf(tree).get(id) ?? null) : role === "prompt" ? null : node.parent_id;
   const ownerNumber = ownerId ? stepNumberOf(tree, ownerId) : null;
   const placeWords = !ownerNumber ? "" : role === "sent" ? CODE_INSIDE_COPY.sentWith(ownerNumber) : role === "made" ? CODE_INSIDE_COPY.madeBy(ownerNumber) : "";
   const { versions, resolved } = codeVersionsOf(tree, id);

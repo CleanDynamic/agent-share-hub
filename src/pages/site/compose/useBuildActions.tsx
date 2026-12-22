@@ -33,6 +33,7 @@ import type { ReferenceGroup } from "@/lib/build/referenceGroups";
 import { dropFile, dropNodes, goingWith } from "@/lib/build/removeNodes";
 import { flatRows, tilesOfSession } from "@/lib/build/sessionEdit";
 import { orderKeys } from "@/lib/build/sessionLayout";
+import { countsOfSteps } from "@/lib/build/stepGroups";
 import { refTo } from "@/lib/build/thread";
 
 import { ClearBuildDialog } from "./ClearBuildDialog";
@@ -109,7 +110,7 @@ export const BuildActionsContext = createContext<BuildActions | null>(null);
 /** The page's actions, or none outside the composer. */
 export const useBuildActionsContext = (): BuildActions | null => useContext(BuildActionsContext);
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /** "Prompt 3", "Team 11", "Code order-form.tsx": a tile as the screen names it. */
 export const tileName = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle">): string => `${REF_KIND[step.kind] ?? "Prompt"} ${step.number || stepTitle(step)}`;
@@ -117,7 +118,7 @@ export const tileName = (step: Pick<Step, "kind" | "number" | "title" | "default
 /** The tiles inside a step, for "and its 3 agents". */
 function insideOf(step: Step): { count: number; what: "agents" | "tiles" } {
   if (step.kind === "team") return { count: step.children.length, what: "agents" };
-  return { count: flatten([...step.children, ...(step.sentWith ?? [])]).length, what: "tiles" };
+  return { count: flatten([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])]).length, what: "tiles" };
 }
 
 export function useBuildActions({ buildId, made, onCleared, nodes, history, bridge, steps, groups, removeSessions, fold, onGrouped }: BuildActionsInput): { actions: BuildActions; dialogs: ReactNode } {
@@ -141,7 +142,7 @@ export function useBuildActions({ buildId, made, onCleared, nodes, history, brid
         kind: "tile",
         badge: tops.length === 1 ? tops[0].number : String(tops.length),
         name: tops.length === 1 ? tileName(tops[0]) : `${tops.length} steps`,
-        ...(inside && inside.count > 0 ? { detail: `${inside.count} ${inside.what === "agents" ? (inside.count === 1 ? "agent" : "agents") : inside.count === 1 ? "step" : "steps"}` } : null),
+        ...(inside && inside.count > 0 ? { detail: `${inside.count} ${inside.what === "agents" ? (inside.count === 1 ? "agent" : "agents") : inside.count === 1 ? "piece" : "pieces"}` } : null),
       };
       void history
         .track(
@@ -336,7 +337,8 @@ export function useBuildActions({ buildId, made, onCleared, nodes, history, brid
     return {
       parts: storedWorkstreamsOf(made).length,
       sessions: orderKeys(groups).length,
-      tiles: flatten(steps).filter((step) => step.kind !== "file").length,
+      // TR-02: the one count (tile rule, Decision 4): steps, never the pieces inside them.
+      tiles: countsOfSteps(steps).steps,
       files: tree.filter((node) => node.type === FILE_TYPE && node.parent_id === null).length,
     };
   }, [nodes.tree, made, groups, steps]);

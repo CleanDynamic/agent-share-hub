@@ -19,7 +19,7 @@ import { keepEverything } from "@/lib/build/intake";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "@/lib/build/making";
 import { applyWrite } from "@/lib/build/moveMemory";
 import type { LooseChoice, LooseChoices } from "@/lib/build/proposalGroups";
-import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
+import { outputsOfSteps, stepGroupsOf } from "@/lib/build/stepGroups";
 import type { NodeTree } from "@/lib/build/types";
 import { t } from "@/lib/theme/tokens";
 import { StepsList } from "@/pages/site/build/BuildSteps";
@@ -82,7 +82,7 @@ function LiveList({ initial, making, phone }: { initial: NodeTree[]; making: Mak
     intoResult: new Set<string>(),
     results: [],
     selectedId: null,
-    outputs: groupOutputs(stepGroupsOf(steps, tree)),
+    outputs: outputsOfSteps(steps),
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     canNest: (id: string, parent: string) => nestRefusal(tree, id, parent) === null,
     onNest: no,

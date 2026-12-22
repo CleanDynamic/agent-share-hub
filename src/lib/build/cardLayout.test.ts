@@ -83,6 +83,6 @@ describe("the eyebrow and the Open link", () => {
   it("does not say Made by or Sent with on code inside a step", () => {
     const made = stepsOf("cli").filter((entry) => entry.kind === "code" && entry.codeView?.role === "made");
     expect(made.length).toBeGreaterThan(0);
-    for (const entry of made) expect(cardLayoutOf(entry).eyebrow).toBe("Code");
+    for (const entry of made) expect(cardLayoutOf(entry).eyebrow).toMatch(/^Code · TypeScript · \d+ lines$/);
   });
 });

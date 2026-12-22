@@ -1,5 +1,6 @@
 // LC-02: attached items and outputs, told apart and the same size (README R1, R2, R5; Decisions 1 and 3).
 
+import { outputOf } from "@/test/outputOf";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,7 +69,7 @@ describe("LC-02 words", () => {
 });
 
 describe("LC-02 the List (R1, R2, R5)", () => {
-  const outputs = { p1: [{ id: "o1", number: "1.4", name: "routing-plan.md" }] };
+  const outputs = { p1: [outputOf("o1", "1.4", "routing-plan.md")] };
 
   it("heads the attached items by their count and the output by 'Output'", () => {
     list(buildSteps(tree()), { outputs });

@@ -42,7 +42,7 @@ export const ROUTE_COPY = {
 /** The jobs the picker ranks by for each kind of link. */
 const JOBS_OF: Record<RouteRole, readonly JobNumber[]> = { harness: PICKER_JOBS.session, tool: PICKER_JOBS.addTool, host: PICKER_JOBS.routeHost };
 
-const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? [])]);
+const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? []), ...allSteps(step.made ?? [])]);
 
 export interface RouteFieldProps {
   step: Step;

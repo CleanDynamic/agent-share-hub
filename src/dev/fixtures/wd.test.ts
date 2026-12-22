@@ -24,9 +24,9 @@ describe("the WD fixture", () => {
     const step = find(WD_IDS.prompt);
     expect(step?.title).toBe("Plan the ticket router");
     expect(step?.sentWith?.map((tile) => [tile.number, tile.kind, tile.title])).toEqual([
-      ["1.2", "dataset", "tickets.csv"],
-      ["1.3", "repo", "owner/support-bot"],
-      ["1.4", "file", "categories.png"],
+      ["1.1", "dataset", "tickets.csv"],
+      ["1.2", "repo", "owner/support-bot"],
+      ["1.3", "file", "categories.png"],
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("the WD fixture", () => {
 
   it("has a second dataset with a link for its source and a licence, used for retrieval", () => {
     const step = find(WD_IDS.dataset2);
-    expect(step?.number).toBe("5.2");
+    expect(step?.number).toBe("5.1");
     expect(step?.dataset).toMatchObject({ use: "retrieval", source: "https://example.com/help/export.json", licence: "CC BY 4.0" });
     expect(step?.dataset).toMatchObject({ sourceKind: "link", access: "public", terms: "CC BY 4.0", chunkStrategy: "By heading" });
   });

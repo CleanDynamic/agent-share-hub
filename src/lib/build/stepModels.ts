@@ -168,11 +168,12 @@ export interface ModelStep {
   subagent?: SubagentFacts;
   children: readonly ModelStep[];
   sentWith?: readonly ModelStep[];
+  made?: readonly ModelStep[];
 }
 
 /** Every subagent a step started, and every one those started. */
 export function subagentsIn<T extends ModelStep>(step: T): T[] {
-  return ([...step.children, ...(step.sentWith ?? [])] as T[]).flatMap((inner) => [...(inner.subagent ? [inner] : []), ...subagentsIn(inner)]);
+  return ([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])] as T[]).flatMap((inner) => [...(inner.subagent ? [inner] : []), ...subagentsIn(inner)]);
 }
 
 /** A step's models with each subagent's model after them, role `subagent`, once per model. */

@@ -29,7 +29,7 @@ const text = (px: number, weight: 400 | 500 | 600, color: string, extra: CSSProp
 function find(steps: readonly ReaderStep[], id: string): ReaderStep | null {
   for (const entry of steps) {
     if (entry.step.id === id) return entry;
-    const inside = find(entry.children, id) ?? find(entry.sentWith, id);
+    const inside = find(entry.children, id) ?? find(entry.sentWith, id) ?? find(entry.made, id);
     if (inside) return inside;
   }
   return null;

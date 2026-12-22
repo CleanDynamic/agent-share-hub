@@ -206,7 +206,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
 
   it("names every kind of piece with pieceLabel", () => {
     expect(pieceLabel(groupedTree, "g8", numberOf)).toBe("Step 2");
-    expect(pieceLabel(groupedTree, "g9", numberOf)).toBe("Step 2.2");
+    expect(pieceLabel(groupedTree, "g9", numberOf)).toBe("Step 2.1");
     expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Made in Session 2");
     expect(pieceLabel(groupedTree, "g7", numberOf)).toBe("CLAUDE.md · Session 2 setup");
     expect(pieceLabel(groupedTree, "g19", numberOf)).toBe("owner/ticket-tools · Session 2 setup");
@@ -247,7 +247,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
     ];
     const setupRepos = [...setupEntriesOf(tree).values()].flat().filter((entry) => entry.repo).map((entry) => entry.name);
     expect(runtimeNeeds(buildSteps(tree), [], setupRepos)).toEqual([
-      { title: NEEDS.repo("owner/ctxIn"), steps: ["1.2"] },
+      { title: NEEDS.repo("owner/ctxIn"), steps: ["1.1"] },
       { title: NEEDS.repo("owner/dep"), steps: [] },
       { title: NEEDS.repo("owner/tool"), steps: [] },
       { title: NEEDS.repo("owner/docs"), steps: [] },

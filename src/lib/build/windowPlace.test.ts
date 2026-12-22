@@ -27,7 +27,7 @@ describe("windowPlace", () => {
   it("says a step's number and kind on line 1, and the step it is part of for a tile inside it", () => {
     const { find } = setup();
     expect(windowEyebrowOf(find("p2"))).toBe("Step 2 · Prompt");
-    expect(windowEyebrowOf(find("d1"))).toMatch(/^Step 1\.\d · Dataset · Part of Step 1$/);
+    expect(windowEyebrowOf(find("d1"))).toMatch(/^1\.\d · Dataset · Step 1$/);
   });
 
   it("says the session, tool, date and position on line 3, with a tile inside a step at its step's position", () => {

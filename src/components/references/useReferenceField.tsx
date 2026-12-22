@@ -28,6 +28,7 @@ function* everyStep(steps: readonly ReaderStep[]): Generator<ReaderStep> {
     yield entry;
     yield* everyStep(entry.children);
     yield* everyStep(entry.sentWith);
+    yield* everyStep(entry.made);
   }
 }
 

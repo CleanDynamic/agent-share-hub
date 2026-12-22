@@ -69,7 +69,7 @@ export function matchSteps(build: StepBuild, nodes: readonly BuildNode[], query:
   const named: StepHit[] = [];
   const byFile: StepHit[] = [];
   const visit = (step: Step, inside: boolean) => {
-    const inner = [...step.children, ...(step.sentWith ?? [])];
+    const inner = [...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])];
     if (!(inside && files.has(step.id))) {
       if (nameWordsOf(step).toLowerCase().includes(words)) named.push(hitOf(build, step));
       else if (makers.has(step.id) || files.has(step.id) || step.uses.some((use) => files.has(use.node_id)) || (step.attachments ?? []).some((file) => files.has(file.id)) || inner.some((tile) => files.has(tile.id))) byFile.push(hitOf(build, step));

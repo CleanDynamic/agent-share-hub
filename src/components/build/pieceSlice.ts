@@ -2,6 +2,7 @@
    the groups are the sessions the piece holds. Pure. */
 
 import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
+import { countsOfSteps } from "@/lib/build/stepGroups";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import type { PieceKey } from "@/lib/social";
 import type { ListPart } from "@/pages/site/compose/BuildList";
@@ -21,16 +22,17 @@ export interface PieceSlice {
   groups: SessionGroup[];
   /** A part: its outline's entry (from the build's parts, or made for a build with one). */
   part: ListPart | null;
-  /** How many steps the piece holds, nested ones included, for "Show 12 steps". */
+  /** How many steps the piece holds, for "Show 12 steps". */
   count: number;
 }
 
-const countOf = (steps: readonly ReaderStep[]): number => steps.reduce((sum, entry) => sum + 1 + countOf(entry.children) + countOf(entry.sentWith), 0);
+/** TR-02: the one count (tile rule, Decision 4): steps, never the pieces inside them. */
+const countOf = (steps: readonly ReaderStep[]): number => countsOfSteps(steps.map((entry) => entry.step)).steps;
 
 function find(steps: readonly ReaderStep[], id: string): ReaderStep | null {
   for (const entry of steps) {
     if (entry.step.id === id) return entry;
-    const inside = find(entry.children, id) ?? find(entry.sentWith, id);
+    const inside = find(entry.children, id) ?? find(entry.sentWith, id) ?? find(entry.made, id);
     if (inside) return inside;
   }
   return null;

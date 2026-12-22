@@ -4,7 +4,7 @@
  *
  *   Prompt, trigger                                  a step, the group's instruction
  *   File, image, dataset, pasted code, link sent     sent with that step (nested, or a prompt's attachment)
- *   File or image a step made                        an output of that step (`payload.made_by`)
+ *   File, code, command or text a step made          an output of that step (`payload.made_by`, or `outputMakersOf`'s reading)
  *   Repository                                       by its Usage (`isSetupRepoNode`): setup, else a step or sent with one
  *   Agent or team set up and used                    a step, numbered
  *   Agent, team, retrieval, decision with made_by    Made in this session, unnumbered, below the session's steps
@@ -14,7 +14,7 @@
  */
 
 import { VERSION_COPY, agentVersionsOf, isVersioned } from "./agentVersions";
-import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, outputMakersOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
@@ -60,8 +60,9 @@ export const repoName = (node: Pick<NodeTree, "title" | "payload">): string => {
 export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Map<string, Placement> {
   const out = new Map<string, Placement>();
   const owners = attachmentOwners(tree);
+  const makers = outputMakersOf(tree);
   const numbered = new Set<string>();
-  const walk = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), walk(step.children), walk(step.sentWith ?? [])));
+  const walk = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), walk(step.children), walk(step.sentWith ?? []), walk(step.made ?? [])));
   walk(steps);
   for (const node of flat(tree)) {
     if (setupOfNode(node)) {
@@ -87,9 +88,15 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
       out.set(node.id, { sits: "unplaced" });
       continue;
     }
+    // TR-02: what a step made is that step's, wherever the build stored it; the same answer the List, the Map and the counts read.
+    const maker = makers.get(node.id);
+    if (maker) {
+      out.set(node.id, { sits: "output", step: maker });
+      continue;
+    }
     if ((node.type === FILE_TYPE || node.type === CODE_TYPE) && node.parent_id === null) {
       const made = madeByOf(node);
-      if (made) out.set(node.id, { sits: "output", step: made });
+      if (made && !numbered.has(node.id)) out.set(node.id, { sits: "output", step: made });
       else if (owners.has(node.id)) out.set(node.id, { sits: "sent", step: owners.get(node.id) as string });
       else if (numbered.has(node.id)) out.set(node.id, { sits: "step" });
       continue;
@@ -157,7 +164,7 @@ export interface BuiltPiece {
 /** What each session built, by the session's key, in stored order. A piece with no session is listed under "". */
 export function builtBySession(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Map<string, BuiltPiece[]> {
   const numberOf = new Map<string, { number: string; session: string | null }>();
-  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, { number: step.number, session: step.session ?? null }), walk(step.children), walk(step.sentWith ?? [])));
+  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, { number: step.number, session: step.session ?? null }), walk(step.children), walk(step.sentWith ?? []), walk(step.made ?? [])));
   walk(steps);
   const out = new Map<string, BuiltPiece[]>();
   for (const { step, madeBy } of builtSteps(tree)) {
@@ -181,6 +188,7 @@ export function changedBySession(tree: readonly NodeTree[], steps: readonly Step
       places.set(step.id, { step, session: own });
       walk(step.children, own);
       walk(step.sentWith ?? [], own);
+      walk(step.made ?? [], own);
     });
   walk(steps, "");
   const built = new Map(builtSteps(tree).map((entry) => [entry.step.id, entry.step]));
@@ -208,7 +216,7 @@ export function madeInSession(tree: readonly NodeTree[], steps: readonly Step[] 
 /** WD-14: the code each step made, as pieces a window can open. Not built pieces: no List or Map draws them. */
 export function madeCodePieces(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): BuiltPiece[] {
   const numberOf = new Map<string, string>();
-  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, step.number), walk(step.children), walk(step.sentWith ?? [])));
+  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, step.number), walk(step.children), walk(step.sentWith ?? []), walk(step.made ?? [])));
   walk(steps);
   return madeCodeSteps(tree).map(({ step, madeBy }) => ({ step, madeBy: madeBy && numberOf.has(madeBy) ? { id: madeBy, number: numberOf.get(madeBy) as string } : null, session: step.session ?? null }));
 }
@@ -303,7 +311,7 @@ export function testsChoicesOf(tree: readonly NodeTree[], groups: readonly Sessi
     const named = pieceLabel(tree, step.id, numberOf, stepGroups) ?? stepTitle(step);
     return named.startsWith("Step ") ? `${named} · ${stepTitle(step)}` : named;
   };
-  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...parts(step.sentWith ?? [])]);
+  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...parts(step.sentWith ?? []), ...parts(step.made ?? [])]);
   const pieces = [...parts(steps), ...builtSteps(tree).map((entry) => entry.step)].filter((step) => step.kind !== "check");
   const seen = new Set<string>();
   const out: TestsChoice[] = [];
@@ -329,7 +337,7 @@ export function testsLabelIn(tree: readonly NodeTree[], groups: readonly Session
  */
 export function testsLabelOfSteps(tested: Tested | null, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
   const numberOf = numberIn(groups);
-  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children), ...parts(step.sentWith ?? [])]);
+  const parts = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...parts(step.children), ...parts(step.sentWith ?? []), ...parts(step.made ?? [])]);
   const all = parts(steps);
   return testsLabel(
     tested,

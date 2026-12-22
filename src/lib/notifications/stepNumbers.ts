@@ -51,7 +51,7 @@ export function stepNameOf(rows: readonly BuildNode[], nodeId: string, making: u
 function findStep(steps: readonly Step[], id: string): Step | null {
   for (const step of steps) {
     if (step.id === id) return step;
-    const inside = findStep([...step.children, ...(step.sentWith ?? [])], id);
+    const inside = findStep([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])], id);
     if (inside) return inside;
   }
   return null;

@@ -532,6 +532,7 @@ function codePartSections(steps: readonly Step[]): string[] {
       }
       visit(step.children ?? []);
       visit(step.sentWith ?? []);
+      visit(step.made ?? []);
     }
   };
   visit(steps);

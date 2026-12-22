@@ -70,7 +70,7 @@ export interface EdgeContext {
 /* LC-04 (Decision 4): an untitled prompt's result is named by its first words in quotes, `Step 2 · "Build the router…"`. */
 export const outputNameOf = (step: Pick<Step, "kind" | "number" | "title" | "defaultTitle" | "text"> & Partial<Pick<Step, "summary" | "trigger">>): string => untitledName(step);
 
-export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children]);
+export const everyStep = (steps: readonly Step[]): Step[] => steps.flatMap((one) => [one, ...one.children, ...(one.made ?? [])]);
 
 /** The tiles sent with a step, nested to any depth. RT-08: a subagent worked inside it, so it is no input. */
 const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => (tile.subagent ? [] : [tile, ...sentOf(tile)]));

@@ -134,7 +134,24 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
   });
-  test.fixme("TR-02: one home per piece, step and output counts (01, 02)", async () => {});
+  test("TR-02: one home per piece, step and output counts (01, 02)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      await expect(shown.page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
+      await bring(shown.page, STEP_4, phone ? 70 : 150);
+      await expect(shown.page.getByText(/9 sessions · 17 steps/).first()).toBeAttached();
+      await expect(shown.page.getByText("3 steps · 7 outputs").first()).toBeVisible();
+      // The schema is one tile, inside Step 4, numbered 4.2: no code card is a step.
+      const schema = shown.page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" });
+      await expect(schema).toHaveCount(1);
+      await expect(schema).toContainText("4.2");
+      await expect(schema.getByTestId("output-eyebrow")).toHaveText(/^Code · TypeScript · \d+ lines$/);
+      await expect(shown.page.locator('[data-testid="step-card"]').filter({ has: shown.page.getByRole("heading", { name: "src/config/schema.ts" }) }).filter({ hasNot: shown.page.getByTestId("output-tile") })).toHaveCount(0);
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
   test.fixme("TR-03: pieces inside a step are full pieces (02, 03)", async () => {});
   test.fixme("TR-04: links by id and version (09-panel-workflow, 11-composer-moved-piece)", async () => {});
   test.fixme("TR-05: Command (03-commands-in-a-step, 05-window-command)", async () => {});

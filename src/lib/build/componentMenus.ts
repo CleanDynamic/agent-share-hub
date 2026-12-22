@@ -95,7 +95,7 @@ const noun = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : m
 export const REMOVE_COPY = {
   /** The notice after a tile goes: "Removed Prompt 3", "Removed Team 11 and its 3 agents". */
   tile: (name: string, inside?: { count: number; what: "agents" | "tiles" }) =>
-    inside && inside.count > 0 ? `Removed ${name} and its ${inside.what === "agents" ? noun(inside.count, "agent", "agents") : noun(inside.count, "step", "steps")}` : `Removed ${name}`,
+    inside && inside.count > 0 ? `Removed ${name} and its ${inside.what === "agents" ? noun(inside.count, "agent", "agents") : noun(inside.count, "piece", "pieces")}` : `Removed ${name}`,
   /** "Removed Session 2", "Removed Session 2 and its 3 tiles". */
   session: (number: number, tiles: number) => (tiles > 0 ? `Removed Session ${number} and its ${noun(tiles, "step", "steps")}` : `Removed Session ${number}`),
   /** "Removed Session 2. Its tiles moved to Session 1". */

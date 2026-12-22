@@ -5,12 +5,13 @@
 //   * Another person's is credited: "@kit · Resume screener".
 
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { nestedNumberOf, outputChoiceLabel } from "@/lib/build/stepGroups";
+import { outputChoiceLabel, piecePlacesOfRows } from "@/lib/build/stepGroups";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
 
 import type { AttachableWork } from "./attachable";
+import { placedNode, PLACE_COLUMNS, type PlaceRow } from "./nodeRows";
 import { db, postKey, postLayerError, unique, type WorkSize } from "./types";
 
 export interface LabelledWork extends AttachableWork {
@@ -25,24 +26,11 @@ export interface LabelledWork extends AttachableWork {
   partOf?: string | null;
 }
 
-interface NodeRow {
-  id: string;
+interface NodeRow extends PlaceRow {
   build_id: string;
-  parent_id: string | null;
-  type: string;
-  title: string | null;
-  position: number | null;
-  tested: unknown;
-  setup: unknown;
-  step: unknown;
-  session: string | null;
-  /** SW-05: read so that a piece built in a session or a repository placed as setup is not counted among the numbered steps. */
-  made_by?: string | null;
-  usage?: unknown;
-  own_step?: unknown;
 }
 
-const NODE_COLUMNS = "id, build_id, parent_id, type, title, position, tested:payload->tested, setup:payload->setup, step:payload->step, session:payload->>session, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
+const NODE_COLUMNS = `id, build_id, parent_id, type, title, position, ${PLACE_COLUMNS}`;
 
 export async function labelAttachable(works: readonly AttachableWork[]): Promise<LabelledWork[]> {
   if (works.length === 0) return [];
@@ -67,7 +55,12 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
   const seen = new Set(works.map((work) => `${work.buildId}|${work.nodeId}`));
   const expanded = works.flatMap((work) => {
     if (work.size !== "step" || !work.nodeId) return [work];
-    const inside = (byBuild.get(work.buildId) ?? []).filter((row) => row.parent_id === work.nodeId).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    // TR-02: what was sent with the step, then what it made, each by its number in it ("4.2").
+    const rows = byBuild.get(work.buildId) ?? [];
+    const places = piecePlacesOfRows(rows.map(placedNode));
+    const own = places.get(work.nodeId)?.number;
+    const last = (id: string) => Number((places.get(id)?.number ?? "").split(".").pop());
+    const inside = own ? rows.filter((row) => places.get(row.id)?.parent === own).sort((a, b) => last(a.id) - last(b.id)) : [];
     const tiles = inside.flatMap((row) => {
       const key = `${work.buildId}|${row.id}`;
       if (seen.has(key)) return [];
@@ -101,17 +94,17 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
 
     // A step: its place among the build's top-level steps; a tile inside one, its place in that step's group (SW-03a P4).
     const rows = byBuild.get(work.buildId) ?? [];
-    const shaped = rows.map((row) => ({ ...row, payload: { tested: row.tested, setup: row.setup, step: row.step, made_by: row.made_by, usage: row.usage, own_step: row.own_step, session: row.session } }));
+    const shaped = rows.map(placedNode);
     const tops = numberedSteps(shaped);
     const at = tops.findIndex((row) => row.id === work.nodeId);
-    const inner = at < 0 && work.nodeId ? nestedNumberOf(rows, tops, work.nodeId) : null;
+    const inner = at < 0 && work.nodeId ? (piecePlacesOfRows(shaped).get(work.nodeId) ?? null) : null;
     const row = at >= 0 ? tops[at] : inner ? shaped.find((candidate) => candidate.id === work.nodeId) : undefined;
     const kindKey = row ? kindOfNode(row) : undefined;
     const kind = kindKey ? (REF_KIND[kindKey] ?? "Step") : "Step";
     const number = inner ? inner.number : at >= 0 ? String(at + 1) : null;
     const placed = { number, partOf: inner?.parent ?? null };
     if (work.origin === "draft" && !inner) {
-      const session = row?.session ? Object.keys(meta).indexOf(row.session) + 1 : 0;
+      const session = typeof row?.payload.session === "string" ? Object.keys(meta).indexOf(row.payload.session) + 1 : 0;
       const head = number === null ? "Step" : [`Step ${number}`, kind, session ? `Session ${session}` : null].filter(Boolean).join(" · ");
       return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }

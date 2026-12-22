@@ -45,8 +45,8 @@ describe("SW-03a P4: the picker's rows", () => {
     const labelled = await labelAttachable([work({})]);
     expect(labelled.map((one) => [one.label, one.context, one.number, one.partOf])).toEqual([
       ["Step 2 · Prompt · Sort the tickets", "Ticket router", "2", null],
-      ["Step 2.2 · Dataset · tickets.csv", "Ticket router", "2.2", "2"],
-      ["Step 2.3 · Code · rules.py", "Ticket router", "2.3", "2"],
+      ["Step 2.1 · Dataset · tickets.csv", "Ticket router", "2.1", "2"],
+      ["Step 2.2 · Code · rules.py", "Ticket router", "2.2", "2"],
     ]);
     // LC-08 (R1): a row whose own name says its step never says the step again beside it; it stays part of it (`partOf`).
     for (const one of labelled) expect(one.context).not.toMatch(/Part of Step/);
@@ -55,19 +55,19 @@ describe("SW-03a P4: the picker's rows", () => {
   it("lists each step, then its tiles indented, with the output picker's own function", async () => {
     const found = await labelAttachable([work({ nodeId: "c1", title: "rules.py" }), work({ nodeId: "p1", title: "Read the inbox" }), work({})]);
     const ordered = stepsThenTiles(found);
-    expect(ordered.map((one) => one.number)).toEqual(["1", "2", "2.2", "2.3"]);
+    expect(ordered.map((one) => one.number)).toEqual(["1", "2", "2.1", "2.2"]);
     expect(ordered.map(attachRowLabel)).toEqual([
       "Step 1 · Prompt · Read the inbox",
       "Step 2 · Prompt · Sort the tickets",
       "    Step 2.2 · Dataset · tickets.csv",
       "    Step 2.3 · Code · rules.py",
     ]);
-    expect(attachRowLabel(ordered[2])).toBe(outputChoiceLabel({ name: "Step 2.2 · Dataset · tickets.csv", badge: "2.2", title: null }));
+    expect(attachRowLabel(ordered[2])).toBe(outputChoiceLabel({ name: "Step 2.1 · Dataset · tickets.csv", badge: "2.1", title: null }));
   });
 
   it("a tile found without its step stays where it was found", async () => {
     const found = await labelAttachable([work({ nodeId: "d1", title: "tickets.csv" })]);
-    expect(stepsThenTiles(found).map((one) => one.number)).toEqual(["2.2"]);
+    expect(stepsThenTiles(found).map((one) => one.number)).toEqual(["2.1"]);
   });
 });
 
@@ -79,11 +79,11 @@ describe("SW-03a P4: what a draft's attachment copies", () => {
     const copy = groupStepSnapshot(tree(), tree()[0], BUILD) as Record<string, unknown> & { children: { id: string; number: string; role: string }[]; outputs: { id: string; number: string }[] };
     expect(copy).toMatchObject({ role: "instruction", at: 1, number: "1" });
     expect(copy.children.map((tile) => [tile.id, tile.number, tile.role])).toEqual([
-      ["g2", "1.2", "sent"],
-      ["g3", "1.3", "sent"],
-      ["g4", "1.4", "sent"],
+      ["g2", "1.1", "sent"],
+      ["g3", "1.2", "sent"],
+      ["g4", "1.3", "sent"],
     ]);
-    expect(copy.outputs.map((output) => [output.id, output.number])).toEqual([["g5", "1.5"]]);
+    expect(copy.outputs.map((output) => [output.id, output.number])).toEqual([["g5", "1.4"]]);
   });
 
   it("a group over the size limit keeps the instruction and counts the rest", () => {
@@ -94,26 +94,26 @@ describe("SW-03a P4: what a draft's attachment copies", () => {
     expect(copy.more).toBeGreaterThan(0);
   });
 
-  it("attaching a tile copies the tile alone, with its number and Part of Step 1", () => {
+  it("attaching a tile copies the tile alone, with its number and the step it sits in", () => {
     const g2 = tree()[0].children.find((child) => child.id === "g2") as NodeTree;
     const copy = groupStepSnapshot(tree(), g2, BUILD);
-    expect(copy).toMatchObject({ type: "dataset", note: "Part of Step 1", number: "1.2" });
+    expect(copy).toMatchObject({ type: "dataset", note: "Step 1", number: "1.1" });
     expect(copy.children).toBeUndefined();
   });
 });
 
 describe("SW-03a P4: how the post draws them", () => {
-  const card = (id: string, parent: string | null, position: number, type: string, title: string): CardNode => ({ id, build_id: "b1", parent_id: parent, type, title, position, is_gap: false, tested: null, setup: null, step: null, text: "", session: null }) as CardNode;
+  const card = (id: string, parent: string | null, position: number, type: string, title: string): CardNode => ({ id, build_id: "b1", parent_id: parent, type, title, position, is_gap: false, tested: null, setup: null, step: type === "dataset" ? true : null, text: "", session: null }) as CardNode;
   const nodes = [card("p1", null, 0, "prompt", "Read the inbox"), card("p2", null, 1, "prompt", "Sort the tickets"), card("d1", "p2", 0, "dataset", "tickets.csv")];
   const cardWork: CardWork = { builds: new Map([["b1", { id: "b1", slug: "ticket-router", title: "Ticket router", made_with: null, status: "published", published_at: null, madeWith: null, builderId: "me", builder: "kit" }]]) as CardWork["builds"], nodes: new Map([["b1", nodes]]) };
   const attach = (nodeId: string | null, snapshot: Record<string, unknown> | null = null) => cardAttachment({ id: "post", stillOpen: false, aboutNodeId: null }, { position: 0, kind: "step", buildId: nodeId ? "b1" : null, nodeId, partKey: null, sessionKey: null, mediaPath: null, mediaKind: null, snapshot }, cardWork, new Map());
 
-  it("a tile inside a step is Step 2.2, Part of Step 2", () => {
+  it("a tile inside a step is Step 2.1, in Step 2", () => {
     const drawn = attach("d1");
     if (drawn?.kind !== "step") throw new Error("not a step");
-    expect(drawn.piece.badge).toBe("2.2");
-    expect(drawn.head).toMatch(/^Step 2\.2 · /);
-    expect(drawn.piece.snapshot.note).toBe("Part of Step 2");
+    expect(drawn.piece.badge).toBe("2.1");
+    expect(drawn.head).toMatch(/^Step 2\.1 · /);
+    expect(drawn.piece.snapshot.note).toBe("Step 2");
   });
 
   it("a step is its own number, and a draft's copy keeps the number it was copied with", () => {

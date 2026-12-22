@@ -6,7 +6,7 @@ import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tilesOf } from "@/components/post/postCardModel";
 import { groupedBuild, GROUPED_NAMES } from "@/dev/fixtures/grouped";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
-import { groupOutputs, groupCountsOfRows, stepGroupsOf } from "@/lib/build/stepGroups";
+import { outputsOfSteps, groupCountsOfRows, stepGroupsOf } from "@/lib/build/stepGroups";
 
 import { StepTile } from "./StepTile";
 import { drawsGroup, GROUP_VARIANT_RULE, groupCounts } from "./tileRecipes";
@@ -30,7 +30,7 @@ describe("SW-03 P1: the variant rule", () => {
 
 describe("SW-03 P1: the map's tile", () => {
   const { steps, tree } = groupedBuild();
-  const outputs = groupOutputs(stepGroupsOf(steps, tree));
+  const outputs = outputsOfSteps(steps);
 
   it("draws Step 1's instruction only and counts what was sent with it and what came back", () => {
     render(<StepTile tile={{ step: steps[0] }} steps={steps} names={GROUPED_NAMES} variant="map" badge="1" outputs={outputs} />);

@@ -6,7 +6,7 @@ import { helperSavingsLine } from "./helpers";
 import type { SessionGroup, Step } from "./graph";
 import { shownGroups } from "./graph";
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /** Whether readers see money: the maker ticked Show readers on at least one session. Time and tokens show whenever they are given. */
 export const showsCost = (groups: readonly SessionGroup[]): boolean => groups.some((group) => group.extras?.showCost === true);

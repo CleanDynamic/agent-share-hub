@@ -1,5 +1,6 @@
 // TR-01 Parts 1 and 2 on the List: a one-line prompt says its text once, the session head counts steps and outputs apart, and the
 // session's length is a section of its window, not a line under its head.
+import { outputOf } from "@/test/outputOf";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +58,7 @@ describe("the session head (TR-01 Part 2)", () => {
     const base = sandboxListProps("bakery");
     const first = [...base.dividers.values()][0].key;
     const firstStep = base.steps[0];
-    list(() => ({ onToggleCollapsed: vi.fn(), sessionOps: { onTitle: vi.fn(), onMove: vi.fn(), onRemove: vi.fn() }, collapsed: new Set([first]), outputs: { [firstStep.id]: [{ id: "o1", number: "1.1", name: "a.md" }, { id: "o2", number: "1.2", name: "b.md" }] } }));
+    list(() => ({ onToggleCollapsed: vi.fn(), sessionOps: { onTitle: vi.fn(), onMove: vi.fn(), onRemove: vi.fn() }, collapsed: new Set([first]), outputs: { [firstStep.id]: [outputOf("o1", "1.1", "a.md"), outputOf("o2", "1.2", "b.md")] } }));
     expect(within(screen.getAllByTestId("session-head")[0]).getByTestId("session-count").textContent).toBe("2 steps · 2 outputs");
   });
 

@@ -1,6 +1,7 @@
 // SV-23 P1: the counts a build stores for the Builds table and its filters. PURE: the composer works them out from the same steps,
 // sessions and parts it draws, so a stored count is the number it shows.
 
+import { countsOfSteps } from "./stepGroups";
 import { shownGroups, type SessionGroup, type Step } from "./graph";
 
 export interface StoredBuildCounts {
@@ -10,7 +11,7 @@ export interface StoredBuildCounts {
   session_count: number;
 }
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /**
  * `steps` is `buildSteps(tree)`, `groups` is `sessionGroups(...)`, `parts` the build's stored parts (`storedWorkstreamsOf`).
@@ -19,7 +20,8 @@ const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [ste
  */
 export function storedCountsOf(steps: readonly Step[], groups: readonly SessionGroup[], parts: readonly unknown[]): StoredBuildCounts {
   return {
-    step_count: steps.length,
+    // TR-02: the one count (`countsOfSteps`): what a step made is never a step.
+    step_count: countsOfSteps(steps).steps,
     part_count: parts.length,
     agent_count: flatten(steps).filter((step) => step.kind === "agent").length,
     session_count: shownGroups(groups).length,

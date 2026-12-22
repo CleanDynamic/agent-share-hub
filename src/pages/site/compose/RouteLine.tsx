@@ -163,7 +163,7 @@ export function SubagentEyebrow({ step }: { step: Step }) {
 export function TeammateOf({ session }: { session: string }) {
   const build = useContext(RouteBuildContext);
   const numbers = useMemo(() => {
-    const visit = (list: readonly Step[]): string[] => list.flatMap((step) => [...(step.subagent?.teammate === session && step.number ? [step.number] : []), ...visit(step.children), ...visit(step.sentWith ?? [])]);
+    const visit = (list: readonly Step[]): string[] => list.flatMap((step) => [...(step.subagent?.teammate === session && step.number ? [step.number] : []), ...visit(step.children), ...visit(step.sentWith ?? []), ...visit(step.made ?? [])]);
     return visit(build?.steps ?? []);
   }, [build, session]);
   if (numbers.length === 0) return null;

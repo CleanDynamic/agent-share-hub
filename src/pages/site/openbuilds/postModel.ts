@@ -10,7 +10,8 @@ import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
 import { cardAttachment, headingOf, splitPost, withLinks, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, numberedSteps } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { nestedNumberOf } from "@/lib/build/stepGroups";
+import { piecePlacesOfRows } from "@/lib/build/stepGroups";
+import { placedNode } from "@/lib/openbuilds/nodeRows";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { isChecking } from "@/lib/openbuilds/pending";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
@@ -68,14 +69,7 @@ export function postSearch(params: URLSearchParams, change: Partial<PostAddress>
 
 /* ── steps ── */
 
-const nodeLike = (node: Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step"> & Partial<Pick<CardNode, "made_by" | "usage" | "own_step" | "session">>) => ({
-  id: node.id,
-  parent_id: node.parent_id,
-  position: node.position,
-  type: node.type,
-  title: node.title,
-  payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, own_step: node.own_step, session: node.session },
-});
+const nodeLike = placedNode;
 
 const kindWord = (node: { type: string; payload?: unknown }): string => {
   const kind = kindOfNode(node);
@@ -105,11 +99,11 @@ export function stepsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "pos
  * reads "On Step 2.4" and the Thread narrowed to it "Replies on Step 2.4".
  */
 export function tileLabelsOf(nodes: readonly Pick<CardNode, "id" | "parent_id" | "position" | "type" | "title" | "tested" | "setup" | "step">[]): Map<string, string> {
-  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const places = piecePlacesOfRows(nodes.map(nodeLike));
   const out = new Map<string, string>();
   for (const node of nodes) {
-    const inner = node.parent_id ? nestedNumberOf(nodes, tops, node.id) : null;
-    if (inner) out.set(node.id, `Step ${inner.number} · ${kindWord(nodeLike(node))}`);
+    const inner = places.get(node.id);
+    if (inner?.parent) out.set(node.id, `Step ${inner.number} · ${kindWord(nodeLike(node))}`);
   }
   return out;
 }

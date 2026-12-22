@@ -16,6 +16,7 @@ import { sessionModelsOf } from "@/lib/build/sessionFacts";
 import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
+import { COMMAND_COPY, commandFooterOf } from "@/lib/build/commandFacts";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
@@ -152,7 +153,7 @@ const partBody = (phone: boolean): CSSProperties => ({
 
 /** Every part of the build, inside agents, teams and steps too, but never an agent's instructions. */
 export function allParts(steps: readonly Step[]): Step[] {
-  return steps.flatMap((step) => [step, ...allParts([...step.children.filter((child) => !child.id.endsWith(":instructions")), ...(step.sentWith ?? [])])]);
+  return steps.flatMap((step) => [step, ...allParts([...step.children.filter((child) => !child.id.endsWith(":instructions")), ...(step.sentWith ?? []), ...(step.made ?? [])])]);
 }
 
 const WELL: CSSProperties = { background: t.well, border: `1px solid ${t.wellBorder}`, boxShadow: t.wellShadow, borderRadius: 6, boxSizing: "border-box" };
@@ -366,8 +367,8 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
       return (
         <>
           {/* CA-12 P8: its type, name and size, and a preview; a file sent with a step reads as before. */}
-          {step.fileFacts && !step.inside ? <FileTileBody step={step} /> : <Facts facts={[step.filename, step.rows ? `${step.rows} cases` : null].filter((fact): fact is string => Boolean(fact))} />}
-          {step.text && step.inside ? <TextWell label="About the file">{step.text}</TextWell> : null}
+          {step.fileFacts && (!step.inside || step.isOutput) ? <FileTileBody step={step} /> : <Facts facts={[step.filename, step.rows ? `${step.rows} cases` : null].filter((fact): fact is string => Boolean(fact))} />}
+          {step.text && step.inside && !step.isOutput ? <TextWell label="About the file">{step.text}</TextWell> : null}
           {props.onDownload ? (
             <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => props.onDownload?.(step.id)}>
@@ -380,6 +381,17 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
     case "manual":
       // CA-12 P10: where it was done, then its steps, then its picture.
       return <ManualTileBody step={step} />;
+    case "command":
+      // TR-02: enough to read a command where it sits. TR-05 gives it its own window.
+      return (
+        <>
+          <Facts facts={step.command ? [...commandFooterOf(step.command), step.command.where ? COMMAND_COPY.ranIn(step.command.where) : null].filter((fact): fact is string => Boolean(fact)) : []} />
+          <CodeLines text={step.text} testId="part-text" label={COMMAND_COPY.command} empty={PART_WINDOW_COPY.nothing} />
+          <Section label={COMMAND_COPY.output}>
+            <CodeLines text={step.command?.output ?? ""} testId="command-output" label={COMMAND_COPY.output} empty={COMMAND_COPY.noOutput} />
+          </Section>
+        </>
+      );
     case "system_prompt":
       return <SystemPromptTileBody step={step} full />;
     case "dataset":

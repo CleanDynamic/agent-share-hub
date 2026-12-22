@@ -37,7 +37,7 @@ const attachOpen = (): boolean => typeof window === "undefined" || new URLSearch
 /** Step 1, the screenshot taken out and a dataset added, as Kofi posted it. */
 function useSuggestion(tree: NodeTree[], making: Making) {
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
-  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? [], making, build: GROUPED_BUILD, files: view.map.files }), [view, making]);
+  const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? [], making, build: GROUPED_BUILD }), [view, making]);
   const live = directory.get({ kind: "step", id: "g1" });
   const snapshot = live
     ? suggestionSnapshot(live.snapshot, { kind: "suggestion", piece: { kind: "step", id: "g1" }, text: `${live.snapshot.payload.text ?? ""} Say which team each ticket goes to first.`, model: "", tool: "", added: [{ key: "dataset", type: "dataset", name: "labels.csv", text: "One team per ticket, from last month" }], takenOut: ["g4"] })

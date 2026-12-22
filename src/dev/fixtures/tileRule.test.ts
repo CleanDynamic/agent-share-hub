@@ -51,9 +51,9 @@ describe("the fixture under the tile rule (TR-00 Part 1)", () => {
     });
   }
 
-  it("counts 17 steps in the CLI build and 23 in its legacy copy, where each made file is a step", () => {
+  it("counts 17 steps in the CLI build and in its legacy copy, where each made file is an output of the step it names (TR-02)", () => {
     expect(buildSteps(nestNodes(MAP_VISUALISER_BUILDS.cli.nodes as never))).toHaveLength(17);
-    expect(buildSteps(nestNodes(MAP_VISUALISER_LEGACY.cli.nodes as never))).toHaveLength(23);
+    expect(buildSteps(nestNodes(MAP_VISUALISER_LEGACY.cli.nodes as never))).toHaveLength(17);
     expect(MAP_VISUALISER_BUILDS.cli.build.making.session_order).toHaveLength(9);
   });
 

@@ -16,7 +16,7 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
 /** A session marked background whose facts show it ran over an hour. */
 export const LONG_SESSION_MS = 3_600_000;
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children.filter((child) => !child.id.endsWith(":instructions"))), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /**
  * `router`: a Decision with at least one step that runs when it went a certain way. `long-running`: an agent with at least one

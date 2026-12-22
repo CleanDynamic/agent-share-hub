@@ -94,7 +94,7 @@ describe("SW-03a P5: replies on a step and on a tile", () => {
     expect(groupIdsOf(NODES, "g3")).toEqual(["g3"]);
     expect(threadItems(THREAD, context, "g1", groupIdsOf(NODES, "g1")).map((item) => [item.id, item.about])).toEqual([
       ["r1", "Step 1 · Prompt"],
-      ["r22", "Step 1.3 · GitHub repository"],
+      ["r22", "Step 1.2 · GitHub repository"],
     ]);
     expect(threadItems(THREAD, context, "g3", groupIdsOf(NODES, "g3")).map((item) => item.id)).toEqual(["r22"]);
     expect(threadItems(THREAD, context, "g1").map((item) => item.id)).toEqual(["r1"]);

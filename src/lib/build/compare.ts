@@ -5,6 +5,7 @@ import { setupDifference } from "./deploymentCost";
 import { buildPartsOf, runTilesOf, showsCost } from "./costView";
 import { buildTotals, duration, money, runTotals, tokensWords, type BuildTotals, type RunTotals } from "./cost";
 import type { SessionGroup, Step } from "./graph";
+import { countsOfSteps } from "./stepGroups";
 import { buildPatterns, PATTERN_LABEL, type Pattern } from "./patterns";
 
 export interface CompareSide {
@@ -59,7 +60,7 @@ export function totalsOf(side: CompareSide): SideTotals {
   return {
     build: buildTotals(buildPartsOf(side.steps, side.groups)),
     run: runTotals(runTilesOf(side.steps)),
-    steps: side.steps.length,
+    steps: countsOfSteps(side.steps).steps,
     models: [...new Set(side.models)],
     patterns: buildPatterns(side.steps, side.groups),
     money: showsCost(side.groups),

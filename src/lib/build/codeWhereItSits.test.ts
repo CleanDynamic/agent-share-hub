@@ -10,7 +10,7 @@ import { codeVersionsOf } from "./codeVersions";
 import { codeRoleOf } from "./codeRole";
 import { buildSteps, madeFilesOf, nestRefusal, NEST_COPY, numberedSteps } from "./graph";
 import { diffCounts, lineDiff, patchOf } from "./lineDiff";
-import { groupOutputs, groupCountsOfRows, stepGroups } from "./stepGroups";
+import { outputsOfSteps, groupCountsOfRows, stepGroups } from "./stepGroups";
 import { placementOf } from "./placement";
 import { cleanExtras } from "./tileExtras";
 import type { NodeTree } from "./types";
@@ -64,10 +64,10 @@ describe("made code is an output (Decision 20)", () => {
     expect([...madeFilesOf(tree)]).toEqual([[C.searchV1, C.step1], [C.searchV2, C.step3]]);
     expect(placementOf(tree).get(C.searchV2)).toEqual({ sits: "output", step: C.step3 });
   });
-  it("numbers after what was sent with its step: router.ts is 3.2, Search.tsx is 3.3", () => {
-    const outputs = groupOutputs(stepGroups(tree));
-    expect(outputs[C.step3]).toEqual([{ id: C.searchV2, number: "3.3", name: "Search.tsx" }]);
-    expect(outputs[C.step1]).toEqual([{ id: C.searchV1, number: "1.2", name: "Search.tsx" }]);
+  it("numbers after what was sent with its step: router.ts is 3.1, Search.tsx is 3.2", () => {
+    const outputs = outputsOfSteps(buildSteps(tree));
+    expect(outputs[C.step3]).toMatchObject([{ id: C.searchV2, number: "3.2", name: "Search.tsx" }]);
+    expect(outputs[C.step1]).toMatchObject([{ id: C.searchV1, number: "1.1", name: "Search.tsx" }]);
   });
 });
 

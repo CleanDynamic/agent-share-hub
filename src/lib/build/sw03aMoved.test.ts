@@ -30,8 +30,8 @@ describe("SW-03a P3: Moved between groups", () => {
     const step1 = find(draft.tree, "d:g1");
     step1.children.push({ ...trace, parent_id: "d:g1", position: step1.children.length });
     const mark = rebuildMarks(source(), draft).marks.get("d:g9");
-    expect(mark).toEqual({ kind: "moved", from: expect.any(Number), fromStep: "2.2" });
-    expect(treatmentWords(mark as never)).toBe("Moved · From Step 2.2");
+    expect(mark).toEqual({ kind: "moved", from: expect.any(Number), fromStep: "2.1" });
+    expect(treatmentWords(mark as never)).toBe("Moved · From Step 2.1");
   });
 
   it("a tile edited where it stands is Changed, not Moved", () => {

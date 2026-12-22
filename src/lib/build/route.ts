@@ -34,7 +34,7 @@ export interface RouteStop extends RouteLink {
   parts?: ConnectionParts;
 }
 
-const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? [])]);
+const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? []), ...allSteps(step.made ?? [])]);
 
 const tilesOf = (build: RouteBuild): Map<string, Step> => new Map(allSteps(build.steps).filter((candidate) => candidate.kind === "tool").map((tile) => [tile.id, tile]));
 

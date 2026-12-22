@@ -82,7 +82,7 @@ export interface MapPieceLike {
   madeBy?: string | null;
 }
 
-const flat = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...flat(step.children), ...flat(step.sentWith ?? [])]);
+const flat = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...flat(step.children), ...flat(step.sentWith ?? []), ...flat(step.made ?? [])]);
 
 const kindWord = (step: Pick<Step, "kind">): string => REF_KIND[step.kind] ?? "Step";
 /** "Agent 9". A tile with no number ("File order-form.tsx") is named by its title. */
@@ -135,7 +135,7 @@ export function sessionOfTiles(steps: readonly Step[], sessionOfTop: (top: Step)
   const note = (step: Step, session: string) => {
     out.set(step.id, session);
     step.children.forEach((child) => note(child, session));
-    (step.sentWith ?? []).forEach((tile) => note(tile, session));
+    [...(step.sentWith ?? []), ...(step.made ?? [])].forEach((tile) => note(tile, session));
   };
   for (const top of steps) {
     const session = sessionOfTop(top);

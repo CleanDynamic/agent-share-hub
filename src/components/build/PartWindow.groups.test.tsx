@@ -42,7 +42,7 @@ describe("the windows of a group (SW-02 P4)", () => {
   it("lists the tiles sent with a step, each opening its own window", () => {
     const onGo = open("c1");
     const rows = within(screen.getByTestId("edge-inputs")).getAllByTestId("edge-row");
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("1.2"), expect.stringContaining("1.3")]);
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining("1.1"), expect.stringContaining("1.2")]);
     expect(screen.queryByText("Sent with it")).toBeNull();
     fireEvent.click(rows[1]);
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "r1" }));
@@ -50,7 +50,7 @@ describe("the windows of a group (SW-02 P4)", () => {
 
   it("names a tile inside a step by its number and the step it is part of, with a row that opens that step", () => {
     const onGo = open("d1");
-    expect(screen.getByRole("dialog").textContent).toContain("Step 1.2 · Dataset · Part of Step 1");
+    expect(screen.getByRole("dialog").textContent).toContain("1.1 · Dataset · Step 1");
     fireEvent.click(within(screen.getByTestId("part-of-row")).getByTestId("part-row"));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "c1" }));
   });
@@ -59,6 +59,6 @@ describe("the windows of a group (SW-02 P4)", () => {
     open("k1", [node("k1", "eval_run", { tested: "Routes right", passing: "38 of 40" }, 1, null, [node("f1", "document", { step: true, title: "cases.csv" }, 1, "k1")], "Accuracy")]);
     expect(within(screen.getByTestId("edge-inputs")).getByTestId("edge-row").textContent).toContain("test case");
     expect(screen.queryByText("Sent with it")).toBeNull();
-    expect(within(screen.getByTestId("edge-inputs")).getByTestId("edge-row").textContent).toContain("1.2");
+    expect(within(screen.getByTestId("edge-inputs")).getByTestId("edge-row").textContent).toContain("1.1");
   });
 });

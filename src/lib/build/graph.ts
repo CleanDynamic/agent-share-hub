@@ -40,6 +40,7 @@ import {
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
+import { commandFactsOf, type CommandFacts } from "./commandFacts";
 import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
@@ -129,7 +130,7 @@ export const CODE_TYPE = "code";
 export const CHECK_TYPE = "eval_run";
 
 /** CA-04 P2: "file" is a file sent with a step; a file at the top level is the build's, not a step. */
-export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval";
+export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval" | "command" | "text";
 
 export type UseKind = "output" | "file" | "tool";
 
@@ -252,6 +253,15 @@ export interface Step {
    * Absent when it holds none.
    */
   sentWith?: Step[];
+  /**
+   * TR-02 (tile rule, Decisions 2 and 3): what this step made (code, files, commands, texts), each a full piece with its own number,
+   * after what was sent with it, in recorded order. A top-level step only. Absent when it made none.
+   */
+  made?: Step[];
+  /** TR-02: this piece was made by the step it is in, rather than sent with it. */
+  isOutput?: true;
+  /** TR-02: a Command's end, time and output (`commandFacts.ts`). */
+  command?: CommandFacts;
   /** CA-04 P2, a tile inside another: the step it is sent with, as its eyebrow names it ("prompt 2", "order-form.tsx"). */
   inside?: { id: string; label: string };
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
@@ -740,6 +750,10 @@ export function stepRunsLabel(step: Pick<Step, "runs" | "changesEachRound" | "be
   return base && step.runs?.how === "until" && step.changesEachRound ? `${base} · ${changesEachRoundClause(step.changesEachRound)}` : base;
 }
 
+/** TR-02: a command the harness ran and a text that came back. Their windows are TR-05's and TR-06's; here they are pieces of their step. */
+export const COMMAND_TYPE = "command";
+export const TEXT_TYPE = "text";
+
 const KIND_OF_TYPE: Record<string, StepKind> = {
   [PROMPT_TYPE]: "prompt",
   [AGENT_TYPE]: "agent",
@@ -750,7 +764,12 @@ const KIND_OF_TYPE: Record<string, StepKind> = {
   [DECISION_TYPE]: "decision",
   /* SV-29 P2: a Retrieval tile; a configuration saved before has no `step: true` and is not a step (`isStepNode`). */
   [RETRIEVAL_TYPE]: "retrieval",
+  [COMMAND_TYPE]: "command",
+  [TEXT_TYPE]: "text",
 };
+
+/** TR-02 (the tile rule, question 3): the kinds a step can hold as something it made. */
+const MADE_TYPES: ReadonlySet<string> = new Set([FILE_TYPE, CODE_TYPE, COMMAND_TYPE, TEXT_TYPE]);
 
 /** The word for each kind of step: "Prompt", "Dataset". SW-02: the place line reads it after the number. */
 export const KIND_NAME: Record<StepKind, string> = {
@@ -767,6 +786,8 @@ export const KIND_NAME: Record<StepKind, string> = {
   dataset: "Dataset",
   repo: "GitHub repository",
   retrieval: "Retrieval",
+  command: "Command",
+  text: "Text",
 };
 
 /** CA-03 P5: an eval run is a check, and a step, only when it says what it tested. */
@@ -791,7 +812,7 @@ export const kindOfNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }
   node.type === TOOL_TYPE && isStepTile(node) ? "tool" : node.type === FILE_TYPE ? "file" : node.type in SOURCE_KIND && isStepTile(node) ? SOURCE_KIND[node.type] : KIND_OF_TYPE[node.type];
 
 const isStepNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): boolean =>
-  (node.type in KIND_OF_TYPE && (node.type !== CHECK_TYPE || isCheckPayload(node.payload)) && (node.type !== RETRIEVAL_TYPE || isRetrievalTile(node.payload)) && !isSetupNode(node.payload)) || isStepTile(node);
+  (node.type in KIND_OF_TYPE && node.type !== COMMAND_TYPE && node.type !== TEXT_TYPE && (node.type !== CHECK_TYPE || isCheckPayload(node.payload)) && (node.type !== RETRIEVAL_TYPE || isRetrievalTile(node.payload)) && !isSetupNode(node.payload)) || isStepTile(node);
 
 /**
  * SW-05 (README Decisions 3, 13, 16): the kinds a session can make as its output. One the builder set up and used is a step; one whose
@@ -840,6 +861,57 @@ export const isContextRepoNode = (node: Pick<BuildNode, "type" | "parent_id"> & 
   if (node.payload.own_step === true || typeof node.payload.session !== "string" || !node.payload.session) return false;
   return repoUsagesOf(node).includes(REPO_CONTEXT_USAGE);
 };
+
+/**
+ * TR-02 Part 1: what each step made, as the piece's id to the step's. The one place that says a piece is an output, so no piece is both
+ * a step and an output.
+ *
+ *  - Said: `payload.made_by` names a step at the top of the build. A File saved with both `made_by` and `step: true` is its step's
+ *    output, never a second card.
+ *  - Read, for a build saved before `made_by`: code straight after a prompt in the same session (only that prompt's other outputs may
+ *    stand between), when its payload answers "Changed after the AI wrote it?". Anything else stays where it was. Never across
+ *    another step. Everything this reads is in the rows a feed card or a label loads, so every place gives the same numbers.
+ *
+ * `made_by` that names nothing at the top of the build gives no place, so the piece is not listed here.
+ */
+export function outputMakersOf<T extends Pick<BuildNode, "id" | "type" | "parent_id" | "position"> & { payload?: unknown }>(tree: readonly T[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const tops = byPosition(tree.filter((node) => node.parent_id === null));
+  const said = (node: T): string | null => (MADE_TYPES.has(node.type) && !isSetupNode(node.payload) ? madeByOf(node as unknown as Pick<BuildNode, "payload">) : null);
+  const steps = new Set(tops.filter((node) => isStepNode(node) && !said(node) && !isBuiltNode(node)).map((node) => node.id));
+  const sessionOf = (node: T): string | null => (isRecord(node.payload) && typeof node.payload.session === "string" && node.payload.session ? node.payload.session : null);
+  let prompt: T | null = null;
+  for (const node of tops) {
+    const maker = said(node);
+    if (maker) {
+      if (steps.has(maker)) out.set(node.id, maker);
+      if (maker !== prompt?.id) prompt = null;
+      continue;
+    }
+    if (node.type === PROMPT_TYPE) {
+      prompt = node;
+      continue;
+    }
+    if (prompt && node.type === CODE_TYPE && isStepNode(node) && sessionOf(node) === sessionOf(prompt) && saysPromptWrote(node, prompt)) out.set(node.id, prompt.id);
+    else if (isStepNode(node)) prompt = null;
+  }
+  return out;
+}
+
+/** The stored answer that says the prompt before it wrote this code: "Changed after the AI wrote it?", which is only asked of code a step made. */
+function saysPromptWrote(code: { id: string; payload?: unknown }, prompt: { payload?: unknown }): boolean {
+  const own = isRecord(code.payload) ? code.payload : {};
+  // Code the prompt takes in was sent with it, not written by it.
+  if (usesOf({ payload: ((prompt.payload ?? null) as Json) }).some((use) => use.node_id === code.id)) return false;
+  return typeof own.changed_after === "string" && own.changed_after.trim() !== "" && own.changed_after !== "unsure";
+}
+
+/** TR-02: a step's outputs in the order the session recorded (`payload.order`), when every one of them says it; else as they stand in the build. */
+export function inRecordedOrder<T extends Pick<BuildNode, "position"> & { payload?: unknown }>(nodes: readonly T[]): T[] {
+  const placed = byPosition(nodes);
+  const orderOf = (node: T): number | null => (isRecord(node.payload) && typeof node.payload.order === "number" && Number.isFinite(node.payload.order) ? node.payload.order : null);
+  return placed.every((node) => orderOf(node) !== null) ? [...placed].sort((a, b) => (orderOf(a) as number) - (orderOf(b) as number)) : placed;
+}
 
 /** SW-05: a top-level node that is drawn somewhere other than among the numbered steps: built in a session, or setup. */
 export const sitsOffSteps = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean =>
@@ -1021,6 +1093,10 @@ export function defaultTitleFor(kind: StepKind, payload: Payload): string {
       return named(labelOf(payload.service)?.trim() ?? "");
     case "file":
       return named(str("title"));
+    case "command":
+      return named(firstLineOf(str("command")));
+    case "text":
+      return named(str("heading") || firstLineOf(str("text")));
     case "check":
       return named(firstLineOf(str("tested")));
     case "system_prompt":
@@ -1205,15 +1281,17 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
         ? (stringOf(payload.source) ?? "")
         : kind === "check"
           ? (stringOf(payload.tested) ?? "")
-          : kind === "file"
-            ? (stringOf(payload.summary) ?? "")
-            : kind === "tool"
-              ? (stringOf(payload.scopes) ?? "")
-              : kind === "decision"
-                ? (stringOf(payload.state_sample) ?? "")
-                : kind === "dataset" || kind === "repo"
-                  ? (stringOf(payload.description) ?? "")
-                  : (stringOf(payload.text) ?? "");
+          : kind === "command"
+            ? (stringOf(payload.command) ?? "")
+            : kind === "file"
+              ? (stringOf(payload.summary) ?? "")
+              : kind === "tool"
+                ? (stringOf(payload.scopes) ?? "")
+                : kind === "decision"
+                  ? (stringOf(payload.state_sample) ?? "")
+                  : kind === "dataset" || kind === "repo"
+                    ? (stringOf(payload.description) ?? "")
+                    : (stringOf(payload.text) ?? "");
   // CA-12 P6: named from what it holds, never by repeating its number.
   // F42: a prompt is called by its first eight words until its maker names it (its place is the number badge, its session is
   // not repeated). SV-07 P7: Claude Code's summary of an earlier session is a Summary tile, "Summary of an earlier chat".
@@ -1261,6 +1339,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
+    ...(kind === "command" ? { command: commandFactsOf(payload) } : null),
     ...(kind === "check" && cases.length > 0 ? { cases } : null),
     ...(kind === "prompt" && stringOf(payload.reply)?.trim() ? { reply: (stringOf(payload.reply) as string).trim().slice(0, REPLY_MAX) } : null),
     ...(kind === "prompt" && replyKindOf(payload.reply_kind) ? { replyKind: replyKindOf(payload.reply_kind) as ReplyKind } : null),
@@ -1423,7 +1502,7 @@ export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "fi
  * One node read as a step, with what it holds. An agent's children are its instructions then its prompts; a team's
  * are its agents (an agent in a team has children only when it has prompts of its own, numbered one level further,
  * "3.1.2"). Any other step's children are the tiles sent with it (CA-04 P2), read the same way, to `NEST_DEPTH_MAX` levels.
- * SW-02: a step is a group, so a tile sent with Step 3 is Step 3.2, 3.3 and on (3.1 is the instruction itself).
+ * TR-02: a tile sent with Step 3 is Step 3.1, 3.2 and on.
  */
 function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, team?: Payload): Step {
   // RT-06: a subagent is read like any step that holds others, not as an agent with prompts of its own.
@@ -1442,12 +1521,10 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
   const step: Step = subagent ? { ...base, defaultTitle: SUBAGENT_COPY.title, subagent: subagentFactsOf(payloadOf(node)) } : base;
   if (depth >= NEST_DEPTH_MAX) return step;
   const label = sentWithLabel(step);
-  // SW-02 (README Decisions 2, 15): the step is n, its instruction n.1, and each tile sent with it n.2, n.3 in its stored order.
-  // WD-11 (Decision 19): a manual step has no instruction of its own to number, so the code it holds starts at n.1 ("6.1 · Code").
-  // RT-06: nor has a subagent, so one it started is 6.3.1. A step's subagents are numbered after its other parts.
-  const first = kind === "manual" || subagent ? 1 : 2;
+  // TR-02 (tile rule, Decision 2; replaces SW Decision 2): the step is n, and its pieces are n.1, n.2 from the first thing sent with it.
+  // The instruction is the step and has no second number. RT-06: a step's subagents are numbered after its other parts.
   const sent = nestOrder(byPosition((node.children ?? []).filter(isSentWithNode))).map((child, i) => ({
-    ...readStep(child, sub(number, i + first), kindOfNode(child) as StepKind, depth + 1),
+    ...readStep(child, sub(number, i + 1), kindOfNode(child) as StepKind, depth + 1),
     inside: { id: step.id, label },
   }));
   if (sent.length === 0) return step;
@@ -1463,7 +1540,7 @@ function readStep(node: NodeTree, number: string, kind: StepKind, depth: number,
  * agents. An agent in a team has children only when it has prompts of its own
  * (its instructions, then those prompts, numbered one level further, "3.1.2"),
  * which show when it is opened. CA-04 P2: any other step carries the tiles sent
- * with it in `sentWith`, recursively, numbered inside its step (SW-02: "1.2").
+ * with it in `sentWith`, recursively, numbered inside its step ("1.1"), and what it made in `made`, numbered after them (TR-02).
  */
 export function buildSteps(tree: readonly NodeTree[]): Step[] {
   return withCodeViews(buildStepsBare(tree), tree);
@@ -1496,8 +1573,30 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   // A File tile that is one prompt's attachment is drawn inside that prompt, not as a step of its own.
   const owners = attachmentOwners(tree);
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
-  const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node)));
-  return withAttachments(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), tree, owners);
+  const makers = outputMakersOf(tree);
+  const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node) && !makers.has(node.id)));
+  return withMade(withAttachments(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), tree, owners), tree, makers);
+}
+
+/** TR-02: how many of a step's pieces are numbered before what it made: an agent's or a team's own, the tiles sent with it, its attachments. */
+export const piecesBeforeMade = (step: Pick<Step, "children" | "sentWith" | "attachments">): number => step.children.length + (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0);
+
+/** TR-02: each step with what it made, numbered after what was sent with it (its nested tiles, then its attachments). */
+function withMade(steps: Step[], tree: readonly NodeTree[], makers: ReadonlyMap<string, string>): Step[] {
+  if (makers.size === 0) return steps;
+  const byMaker = new Map<string, NodeTree[]>();
+  for (const node of tree) {
+    const maker = makers.get(node.id);
+    if (maker) byMaker.set(maker, [...(byMaker.get(maker) ?? []), node]);
+  }
+  return steps.map((step) => {
+    const nodes = inRecordedOrder(byMaker.get(step.id) ?? []);
+    if (nodes.length === 0) return step;
+    const before = piecesBeforeMade(step);
+    const label = sentWithLabel(step);
+    // A piece sits in its step's session, whatever its own payload says or leaves out.
+    return { ...step, made: nodes.map((node, i) => ({ ...readStep(node, sub(step.number, before + i + 1), kindOfNode(node) as StepKind, 1), inside: { id: step.id, label }, isOutput: true as const, sessionId: step.sessionId, session: step.session })) };
+  });
 }
 
 /**
@@ -1508,7 +1607,7 @@ export function builtSteps(tree: readonly NodeTree[]): { step: Step; madeBy: str
   const steps = buildStepsBare(tree);
   const ids = new Set(treeNodes(tree).map((node) => node.id));
   const numbered = new Set<string>();
-  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
+  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? []), visit(step.made ?? [])));
   visit(steps);
   return byPosition(tree.filter(isBuiltNode)).map((node) => {
     const made = madeByOf(node);
@@ -1524,7 +1623,7 @@ export function madeCodeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: 
   const steps = buildStepsBare(tree);
   const ids = new Set(treeNodes(tree).map((node) => node.id));
   const numbered = new Set<string>();
-  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
+  const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? []), visit(step.made ?? [])));
   visit(steps);
   return byPosition(treeNodes(tree).filter(isMadeCodeNode)).map((node) => {
     const made = madeByOf(node);
@@ -1762,9 +1861,9 @@ function withReach(steps: Step[]): Step[] {
   return steps.map(apply);
 }
 
-/** CA-04 P2: a step and every tile sent with it, depth first, in order. */
+/** CA-04 P2: a step, every tile sent with it and (TR-02) everything it made, depth first, in order. */
 export function withSentWith(step: Step): Step[] {
-  return [step, ...(step.sentWith ?? []).flatMap(withSentWith)];
+  return [step, ...[...(step.sentWith ?? []), ...(step.made ?? [])].flatMap(withSentWith)];
 }
 
 /** The title the maker typed, else the default. */
@@ -1951,7 +2050,7 @@ export function sessionGroups(
 
 /** CA-05 P2: the words a step and everything inside it hold. */
 function sessionWords(step: Step): number {
-  return step.words + step.children.reduce((sum, child) => sum + sessionWords(child), 0) + (step.sentWith ?? []).reduce((sum, tile) => sum + sessionWords(tile), 0);
+  return step.words + step.children.reduce((sum, child) => sum + sessionWords(child), 0) + [...(step.sentWith ?? []), ...(step.made ?? [])].reduce((sum, tile) => sum + sessionWords(tile), 0);
 }
 
 /** CA-04 P1: a group's key: its own, else the import's id, else "typed-{n}" as before. */
@@ -3139,8 +3238,12 @@ export function topSteps<T extends Pick<BuildNode, "parent_id" | "position" | "t
  * SW-05: the top-level steps that take a number, in order: `topSteps` without what sits off the steps (built in a session, a repository
  * placed as setup). What reads flat rows (a feed card, a post, a comment's label) numbers through this, as `buildSteps` does.
  */
-export function numberedSteps<T extends Pick<BuildNode, "parent_id" | "position" | "type"> & { payload?: unknown }>(tree: readonly T[]): T[] {
-  return topSteps(tree).filter((node) => !sitsOffSteps(node));
+export function numberedSteps<T extends Pick<BuildNode, "id" | "parent_id" | "position" | "type"> & { payload?: unknown }>(tree: readonly T[]): T[] {
+  // TR-02: nor what a step made, which is that step's piece.
+  const makers = outputMakersOf(tree);
+  // Nor a file attached to a prompt, when the rows carry what the prompt takes in.
+  const owners = attachmentOwners(tree as unknown as readonly NodeTree[]);
+  return topSteps(tree).filter((node) => !sitsOffSteps(node) && !makers.has(node.id) && !owners.has(node.id));
 }
 
 /**

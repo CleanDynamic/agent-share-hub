@@ -74,7 +74,7 @@ describe("subagents", () => {
   it("are numbered after the step's other parts, and one they started a level deeper", () => {
     const tree = [prompt("p1", 1, {}, [subagent("s1", 1, {}, [subagent("s2", 1, {}, [], "s1")]), code("c1", 2), subagent("s3", 3)])];
     const read = build(tree);
-    expect(["c1", "s1", "s2", "s3"].map((id) => read.step(id).number)).toEqual(["1.2", "1.3", "1.3.1", "1.4"]);
+    expect(["c1", "s1", "s2", "s3"].map((id) => read.step(id).number)).toEqual(["1.1", "1.2", "1.2.1", "1.3"]);
     expect(read.step("s1")).toMatchObject({ kind: "agent", defaultTitle: "Subagent", children: [], subagent: {} });
   });
 

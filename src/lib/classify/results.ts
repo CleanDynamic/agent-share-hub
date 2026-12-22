@@ -240,6 +240,7 @@ const flattenSteps = (steps: readonly Step[], out: Step[] = []): Step[] => {
     out.push(step);
     flattenSteps(step.children, out);
     flattenSteps(step.sentWith ?? [], out);
+    flattenSteps(step.made ?? [], out);
   }
   return out;
 };

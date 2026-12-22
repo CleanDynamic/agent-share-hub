@@ -65,7 +65,7 @@ function locate(steps: readonly Step[], id: string): { step: Step; top: Step; pa
   const walk = (list: readonly Step[], path: Step[]): { step: Step; path: Step[] } | null => {
     for (const step of list) {
       if (step.id === id) return { step, path };
-      const inner = walk([...step.children, ...(step.sentWith ?? [])], [...path, step]);
+      const inner = walk([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])], [...path, step]);
       if (inner) return inner;
     }
     return null;
@@ -176,7 +176,7 @@ export function modelsRunOn(source: SettingsSource, excluded: readonly string[] 
         // RT-06: and a prompt's other models. (An agent's others were never counted here.)
         if (step.kind === "prompt") for (const row of step.models ?? []) add(modelLabel(row.model) || row.model);
       }
-      walk([...step.children, ...(step.sentWith ?? [])]);
+      walk([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])]);
     }
   };
   walk(source.steps);

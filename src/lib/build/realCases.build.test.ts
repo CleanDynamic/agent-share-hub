@@ -106,7 +106,7 @@ const RECIPES: Record<string, () => Promise<Reads[]>> = {
     const step = await prompt("Plan the change, then have two subagents read the code");
     await addSubagent(DRAFT, await treeNow(), step, { title: "Read the routes", model: "Haiku 5.5", returned: "Twelve routes", messages: 9 });
     await addSubagent(DRAFT, await treeNow(), step, { title: "Read the tests", model: "Haiku 5.5" });
-    return [{ step, line: "Claude Code › Opus 5.5", models: ["main: Opus 5.5", "subagent: Haiku 5.5"], subagents: ["1.2 Read the routes: Haiku 5.5", "1.3 Read the tests: Haiku 5.5"] }];
+    return [{ step, line: "Claude Code › Opus 5.5", models: ["main: Opus 5.5", "subagent: Haiku 5.5"], subagents: ["1.1 Read the routes: Haiku 5.5", "1.2 Read the tests: Haiku 5.5"] }];
   },
 
   "antigravity-planner-executor": async () => {

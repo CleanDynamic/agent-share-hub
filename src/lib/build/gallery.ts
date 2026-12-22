@@ -184,7 +184,8 @@ const GALLERY_MEDIA_KINDS = ["image", "video"] as const;
 export const GALLERY_BUILD_COLUMNS =
   "id, creator_id, slug, title, outcome, shape, status, made_for, made_with, live_url, repo_url, hero_node_id, cover_media_id, published_at, parent_build_id, rebuild_count, rebuild_note, source_title_at_fork, source_handle_at_fork, post_doc";
 
-const GALLERY_NODE_COLUMNS = "id, type, title, payload, position, is_gap";
+/* TR-02: `parent_id`, so a card counts the build's steps and not every node in it. */
+const GALLERY_NODE_COLUMNS = "id, parent_id, type, title, payload, position, is_gap";
 
 /**
  * poster_path is on this list because a card renders a VIDEO from its poster
@@ -274,7 +275,8 @@ function withFeedEmbeds<Q>(query: Q): Q {
 export type GalleryNode = Pick<
   BuildNode,
   "id" | "type" | "title" | "payload" | "position" | "is_gap"
->;
+> &
+  Partial<Pick<BuildNode, "parent_id">>;
 
 /**
  * A card's media row. Satisfies MediaRef, so mediaUrl takes it as it stands —

@@ -83,7 +83,7 @@ function linksOf(tree: readonly NodeTree[], entries: readonly ReaderStep[]): (id
   const add = (id: string, number: string | null, name: string) => {
     if (!links.has(id)) links.set(id, { id, number, name, item: items.has(id) ? id : null });
   };
-  // A made file is a step (3) and an output of its maker (2.2): the step's number is read first, so it is the one shown.
+  // TR-02: a made piece has one number, in its step (2.2).
   for (const entry of entries) add(entry.step.id, entry.step.number, entry.title);
   for (const [id, place] of groupPlaces(stepGroupsOf(steps, tree))) add(id, shownNumberOf(place), place.piece.name);
   for (const step of windowOrder(steps)) add(step.id, step.number || null, step.title ?? step.defaultTitle);
@@ -105,8 +105,9 @@ export function stepViewerItemsOf(
   const linksTo = (ids: readonly string[]) => [...new Set(ids)].map(linkOf).filter(present);
   const nestedIn = new Map(stepGroupsOf(entries.map((entry) => entry.step), tree).map((group) => [group.id, group.pieces.filter((piece) => piece.role === "sent").map((piece) => piece.id)]));
 
+  // TR-02: the pieces a step made are in it; `madeFilesOf` still finds a file a tile inside a step made.
   const makerOf = madeFilesOf(tree);
-  const madeOf = (id: string) => [...makerOf].filter(([, maker]) => maker === id).map(([output]) => output);
+  const madeOf = (step: Step) => [...new Set([...(step.made ?? []).map((piece) => piece.id), ...[...makerOf].filter(([, maker]) => maker === step.id).map(([output]) => output)])];
   const uses = (step: Step, ids: ReadonlySet<string>) => step.uses.some((use) => ids.has(use.node_id));
 
   const shown = comments.filter((comment) => !comment.isHidden && !comment.deletedAt);
@@ -117,7 +118,7 @@ export function stepViewerItemsOf(
     const group = groupOfStep(groups, step);
     const dated = group && groupKind(group) !== "legacy" ? group : null;
     const harness = group?.tool ?? step.tool ?? null;
-    const made = madeOf(step.id);
+    const made = madeOf(step);
     const passedOn = new Set([step.id, ...made]);
     const maker = makerOf.get(step.id);
     return {

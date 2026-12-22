@@ -247,6 +247,8 @@ export interface ReaderStep {
   children: ReaderStep[];
   /** CA-04 P2: the tiles sent with this step, in order, each as a step a reader reads; a file tile carries its file. */
   sentWith: ReaderStep[];
+  /** TR-02: what this step made, each a full piece with its own number. Empty when it made none. */
+  made: ReaderStep[];
   /** CA-04 P2, a file tile: the file to attach. */
   file?: ReaderFile | null;
   /** CA-15 P12: the optional details the maker gave, as label and value (`readerFacts`). Absent when there are none: a reader never meets an empty row. Only these are read from the node, never its whole payload. */
@@ -418,6 +420,7 @@ const walk = (steps: readonly Step[], out: Step[] = []): Step[] => {
   for (const step of steps) {
     out.push(step);
     walk(step.children, out);
+    walk(step.made ?? [], out);
   }
   return out;
 };
@@ -691,7 +694,7 @@ function runsWhenOf(setup: readonly ReaderSetupItem[]): { runsWhen?: string } {
 /** The step as readers get it: a suggestion the maker dismissed is the maker's, never published. */
 function publicStep(step: Step): Step {
   const { dismissed: _dismissed, ...rest } = step;
-  return { ...rest, children: step.children.map(publicStep), ...(step.sentWith ? { sentWith: step.sentWith.map(publicStep) } : null) };
+  return { ...rest, children: step.children.map(publicStep), ...(step.sentWith ? { sentWith: step.sentWith.map(publicStep) } : null), ...(step.made ? { made: step.made.map(publicStep) } : null) };
 }
 
 /** CA-12 P10: "By hand in Figma", "By hand in a terminal", "By hand on a phone", "By hand, offline, in person". */
@@ -802,6 +805,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     goesInto: loop,
     children: step.children.map((child) => readerStep(child, context, container)),
     sentWith: (step.sentWith ?? []).map((tile) => readerStep(tile, context, container)),
+    made: (step.made ?? []).map((tile) => readerStep(tile, context, container)),
     ...(step.kind === "file" ? { file: context.files.get(step.id) ?? null } : null),
     ...(facts.length > 0 ? { facts } : null),
   };
@@ -953,7 +957,7 @@ export function whatYouNeed(
   const groups: NeedGroup[] = [];
   /* BP-06 Part 1: a row's steps as ids, each numbered step with the tiles of its group (sent with it, and an agent's or a team's own). */
   const byNumber = new Map(context.all.filter((step) => step.number).map((step) => [step.number, step] as const));
-  const withTiles = (step: Step): string[] => [step.id, ...(step.sentWith ?? []).flatMap(withTiles), ...step.children.flatMap(withTiles)];
+  const withTiles = (step: Step): string[] => [step.id, ...(step.sentWith ?? []).flatMap(withTiles), ...(step.made ?? []).flatMap(withTiles), ...step.children.flatMap(withTiles)];
   const idsOf = (numbers: readonly string[]): string[] => [...new Set(numbers.flatMap((number) => { const step = byNumber.get(number); return step ? withTiles(step) : []; }))];
 
   /* Tools and models */
@@ -1108,7 +1112,8 @@ export function whatYouNeed(
   /* Other parts */
   const handled = new Set<string>([PROMPT_TYPE, AGENT_TYPE, TEAM_TYPE, MANUAL_STEP_TYPE, FILE_TYPE, TOOL_TYPE, RESULT_TYPE, PREREQUISITE_TYPE, DECISION_TYPE]);
   const other: NeedRow[] = tree
-    .filter((node) => node.parent_id === null && !handled.has(node.type) && !EVIDENCE_NODE_TYPES.has(node.type) && !isSetupPayload(node.payload))
+    // TR-02: what a step made is in that step, so it is no other part.
+    .filter((node) => node.parent_id === null && !context.byId.has(node.id) && !handled.has(node.type) && !EVIDENCE_NODE_TYPES.has(node.type) && !isSetupPayload(node.payload))
     .map((node) => ({ id: node.id, title: (node.title ?? "").trim() || node.type, detail: node.type }));
   if (other.length > 0) groups.push({ key: "other", label: "Other parts", rows: other });
 

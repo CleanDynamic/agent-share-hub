@@ -64,8 +64,8 @@ describe("groupPlacesOf", () => {
     draft.find((node) => node.id === "g1")!.children.push({ ...trace, parent_id: "g1", position: 3 });
     const same = new Map(groupedTree.flatMap(function ids(node: NodeTree): [string, string][] { return [[node.id, node.id], ...node.children.flatMap(ids)]; }));
     const places = groupPlacesOf(groupedTree, draft, same);
-    expect(places.source.g9).toBe("2.2");
-    expect(places.draft.g9).toBe("1.4");
-    expect(places.moved).toEqual([{ node_id: "g9", from: "2.2", to: "1" }]);
+    expect(places.source.g9).toBe("2.1");
+    expect(places.draft.g9).toBe("1.3");
+    expect(places.moved).toEqual([{ node_id: "g9", from: "2.1", to: "1" }]);
   });
 });

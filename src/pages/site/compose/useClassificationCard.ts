@@ -28,7 +28,7 @@ export const DERIVED_WRITE_MS = 1500;
 
 export const classificationKey = (buildId: string | undefined) => ["build", "getClassification", buildId] as const;
 
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 export interface UseClassificationCardInput {
   buildId: string | undefined;

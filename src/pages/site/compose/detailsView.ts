@@ -86,7 +86,7 @@ export interface ViewContext {
 
 /** Every step, and (CA-04 P2) every tile sent with one, parents first. */
 const noteOf = (tree: readonly NodeTree[], id: string): string | null => findNode(tree, id)?.note?.trim() || null;
-const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
+const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? []), ...flatten(step.made ?? [])]);
 
 /** CA-04 P2: what a tile inside another says in its eyebrow. */
 // SW-02: a tile inside a step is part of it: "Part of Step 2".
@@ -560,7 +560,13 @@ function resolveBase(ctx: ViewContext): DetailsView | null {
     if (step.kind === "system_prompt" || step.kind === "dataset" || step.kind === "repo" || step.kind === "retrieval") return sourceView(step, ctx, all);
     if (step.kind === "prompt") return promptView(step, ctx, all);
     if (step.kind === "agent" || step.kind === "team") return agentView(step, ctx, all);
-    if (step.kind === "code") return codeView(step, ctx, all);
+    if (step.kind === "code") {
+      // TR-02: code a step made is a piece of that step; it opens as the code it is.
+      const made = step.isOutput ? findNode(ctx.tree, id) : null;
+      return made ? { ...(madeCodeView(made, ctx) ?? codeView(step, ctx, all)), number: step.number } : codeView(step, ctx, all);
+    }
+    // TR-05 and TR-06 give a Command and a Text their windows; until then the composer reads them on the card and offers no window.
+    if (step.kind === "command" || step.kind === "text") return null;
     if (step.kind === "check") return checkView(step, ctx, all);
     return manualView(step, ctx, all);
   }
@@ -589,6 +595,8 @@ const KIND_WORD: Record<string, string> = {
   repo: "GitHub repository",
   file: "File",
   tool: "Tool",
+  command: "Command",
+  text: "Text",
 };
 
 /** CA-18: how Details names the other tiles a section points at: their number, kind and session. */

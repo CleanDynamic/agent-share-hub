@@ -276,7 +276,7 @@ export function liveGroupOf(node: NodeTree, tree: readonly NodeTree[], number: s
   const attached = usesOf(node).flatMap((use) => (use.kind === "file" ? files.filter((file) => file.id === use.node_id) : []));
   const tiles = [...nested, ...attached].map((tile, i) => {
     const own = snapshotOfNode(tile);
-    return { id: tile.id, type: tile.type, title: own.title, note: null, payload: own.payload, number: `${number}.${i + 2}` };
+    return { id: tile.id, type: tile.type, title: own.title, note: null, payload: own.payload, number: `${number}.${i + 1}` };
   });
   return groupSnapshotOf(head, number, tiles);
 }

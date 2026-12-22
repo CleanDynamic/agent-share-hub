@@ -34,7 +34,7 @@ import { groupKey } from "@/lib/build/graph";
 import { madeCodePieces } from "@/lib/build/placement";
 import type { NodeTree } from "@/lib/build/types";
 import { readerResults } from "@/lib/build/readerSteps";
-import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
+import { outputsOfSteps, stepGroupsOf } from "@/lib/build/stepGroups";
 import { refTo } from "@/lib/build/thread";
 import { AddDatasetDialog } from "@/pages/site/compose/AddDatasetDialog";
 import type { DetailsHandlers } from "@/pages/site/compose/DetailsPanel";
@@ -128,7 +128,7 @@ export function WdWindow({ state }: { state: string }) {
   const codeNode = CODE_STATE_NODE[state];
   const readerNode = CODE_READER_NODE[state];
   const { tree, steps, groups, making } = useMemo(() => wdBuild(readerNode || state === "code-list" || state === "code-map" ? (state === "code-reader-private" ? privateStep4(wdCodeTree()) : wdCodeTree()) : codeNode ? wdCodeTree() : old ? beforeWd06(wdTree()) : wdTree({ long })), [long, old, codeNode, readerNode, state]);
-  const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  const outputs = useMemo(() => outputsOfSteps(steps), [steps]);
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const session = groupKey(groups[0]);
   const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];

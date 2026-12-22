@@ -6,6 +6,7 @@
 //   * readReplyDigests: the replies of all the page's roots in one request, folded to a strip per root.
 // Work copied from a draft carries its own snapshot and needs no read.
 
+import { PLACE_COLUMNS } from "./nodeRows";
 import { toolName } from "@/lib/tools/registry";
 
 import { signEntryMedia } from "./media";
@@ -55,6 +56,12 @@ export interface CardNode {
   usage?: unknown;
   /** SW-05a: a repository Provided as model context the builder left as its own step. */
   own_step?: unknown;
+  /** TR-02: what the numbering reads besides (`nodeRows.ts`). */
+  changed_after?: unknown;
+  order?: unknown;
+  uses?: unknown;
+  attached?: unknown;
+  sent_again?: unknown;
   /** CS-16: a step attached on its own is read whole, as the build page reads it (a code step's lines are in `payload.source`). */
   payload?: Record<string, unknown> | null;
 }
@@ -67,8 +74,7 @@ export interface CardWork {
 export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
 
 const BUILD_FACTS = "id, slug, title, made_with, status, published_at, creator_id, creator:profiles!builds_creator_id_fkey(username)";
-const NODE_COLUMNS =
-  "id, build_id, parent_id, type, title, position, is_gap, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, model:payload->>model, tool:payload->>tool, made_by:payload->>made_by, usage:payload->usage, own_step:payload->own_step";
+const NODE_COLUMNS = `id, build_id, parent_id, type, title, position, is_gap, text:payload->>text, model:payload->>model, tool:payload->>tool, ${PLACE_COLUMNS}`;
 
 interface BuildRow {
   id: string;

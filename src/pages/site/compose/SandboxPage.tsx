@@ -47,7 +47,7 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
-import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { countsOfSteps, nextSentNumberOf, outputsOfSteps, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
@@ -250,7 +250,7 @@ const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [ste
 const findStepIn = (steps: readonly Step[], id: string): Step | null => {
   for (const step of steps) {
     if (step.id === id) return step;
-    const inner = findStepIn([...(step.children ?? []), ...(step.sentWith ?? [])], id);
+    const inner = findStepIn([...(step.children ?? []), ...(step.sentWith ?? []), ...(step.made ?? [])], id);
     if (inner) return inner;
   }
   return null;
@@ -470,7 +470,7 @@ function SandboxPageBody() {
     const next: SandboxCounts = {
       sessions: shownGroups(groups).length,
       // SW-02 (README Decision 10): the Build line counts steps, as the windows' "2 of 6" does. This supersedes F57's prompt count.
-      steps: steps.length,
+      steps: countsOfSteps(steps).steps,
       files: tree.filter((node) => node.type === FILE_TYPE && !isSetupPayload(node.payload)).length,
     };
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
@@ -712,7 +712,7 @@ function SandboxPageBody() {
     return out;
   }, [madeFiles, madeNames]);
   /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
-  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  const groupOutputsByStep = useMemo(() => outputsOfSteps(steps), [steps]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
     () =>
@@ -2054,7 +2054,7 @@ function SandboxPageBody() {
   }, [unsent.version, unsent.entries, sourceSessionRows, steps, groups]);
   /** The pictures attached to prompts, for the publish check. */
   const attachedPictures = useMemo(() => {
-    const visit = (list: readonly Step[]): Attachment[] => list.flatMap((step) => [...(step.attachments ?? []).filter((attachment) => attachment.kind === "picture" && attachment.mediaId), ...visit([...step.children, ...(step.sentWith ?? [])])]);
+    const visit = (list: readonly Step[]): Attachment[] => list.flatMap((step) => [...(step.attachments ?? []).filter((attachment) => attachment.kind === "picture" && attachment.mediaId), ...visit([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])])]);
     return visit(steps);
   }, [steps]);
   /* CS-12: a key in any step, the title, the description, the post or a session stops Publish, with the same masked line as the sheet. */
@@ -2346,7 +2346,7 @@ function SandboxPageBody() {
   const attach = useCallback(
     (stepId: string, files: File[]) => {
       // At most 20 on one prompt: the files past that are not uploaded, and the maker is told.
-      const find = (list: readonly Step[]): Step | undefined => list.reduce<Step | undefined>((found, step) => found ?? (step.id === stepId ? step : find([...step.children, ...(step.sentWith ?? [])])), undefined);
+      const find = (list: readonly Step[]): Step | undefined => list.reduce<Step | undefined>((found, step) => found ?? (step.id === stepId ? step : find([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])])), undefined);
       const held = find(steps)?.attachments ?? [];
       let waiting = held.filter((attachment) => !attachment.mediaId);
       const filling = files.filter((file) => placeholderFor(waiting, file.name)).length;
@@ -3573,7 +3573,7 @@ function SandboxPageBody() {
       <AddCodeWhereDialog
         open={addCodeWhereOpen}
         onOpenChange={setAddCodeWhereOpen}
-        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => `${step.number}.${(steps.find((candidate) => candidate.id === step.id)?.children.length ?? 0) + 2}`)}
+        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => nextSentNumberOf(steps.find((candidate) => candidate.id === step.id) ?? { number: step.number }))}
         place={CODE_PLACES_COPY.after(null, afterStep?.number ?? null)}
         onContinue={(place) => {
           setCodePlace(place);

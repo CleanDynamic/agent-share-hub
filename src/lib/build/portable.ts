@@ -371,7 +371,7 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
         const read = effectiveSettings({ steps, groups }, step.id);
         if (read?.session) ranWith.set(step.id, { model: read.model, effort: read.effort ? EFFORT_LABEL[read.effort] : null });
       }
-      walk([...step.children, ...(step.sentWith ?? [])]);
+      walk([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])]);
     }
   };
   walk(steps);
@@ -390,7 +390,7 @@ function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): M
   const walk = (list: readonly Step[]) => {
     for (const one of list) {
       defaults.set(one.id, stepTitle(one));
-      walk([...one.children, ...(one.sentWith ?? [])]);
+      walk([...one.children, ...(one.sentWith ?? []), ...(one.made ?? [])]);
     }
   };
   walk(steps);
@@ -425,7 +425,7 @@ export function toPortable(record: BuildRecord, options: PortableOptions = {}): 
   const walkNumbers = (list: readonly Step[]) => {
     for (const one of list) {
       if (!stepById.has(one.id) && one.number && /^\d+(\.\d+)*$/.test(one.number) && one.id) stepById.set(one.id, stepLabel(one.number));
-      walkNumbers([...one.children, ...(one.sentWith ?? [])]);
+      walkNumbers([...one.children, ...(one.sentWith ?? []), ...(one.made ?? [])]);
     }
   };
   walkNumbers(buildSteps(record.tree));

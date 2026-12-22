@@ -432,7 +432,7 @@ export default function PostPage() {
         const number = /^Step (\d+)$/.exec(about.label)?.[1];
         const inside = (data.work.nodes.get(about.buildId) ?? []).filter((candidate) => candidate.parent_id === node.id).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
         if (!number || inside.length === 0) return head;
-        return groupSnapshotOf(head, number, inside.map((tile, i) => ({ id: tile.id, type: tile.type, title: tile.title, note: null, payload: { ...(tile.text ? { text: tile.text } : null) }, number: `${number}.${i + 2}` })));
+        return groupSnapshotOf(head, number, inside.map((tile, i) => ({ id: tile.id, type: tile.type, title: tile.title, note: null, payload: { ...(tile.text ? { text: tile.text } : null) }, number: `${number}.${i + 1}` })));
       })(),
     };
   })();

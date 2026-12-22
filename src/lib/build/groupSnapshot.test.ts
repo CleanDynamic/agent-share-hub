@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { groupedMaking, groupedTree } from "@/dev/fixtures/grouped";
-import { readerSteps, readerMap } from "@/lib/build/readerSteps";
+import { readerSteps } from "@/lib/build/readerSteps";
 import { changedSince, readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { buildPieceDirectory } from "@/pages/site/build/commentPieces";
 import { outputChoiceLabel } from "@/components/social/CommentWork";
@@ -81,23 +81,22 @@ describe("groupChanges", () => {
 
 describe("the directory's snapshots (SW-03 P2)", () => {
   const steps = readerSteps(groupedTree, groupedMaking);
-  const files = readerMap(groupedTree, groupedMaking).files;
-  const directory = buildPieceDirectory({ steps, groups: [], making: groupedMaking, build: { id: "b", title: "Router", slug: null }, files });
+  const directory = buildPieceDirectory({ steps, groups: [], making: groupedMaking, build: { id: "b", title: "Router", slug: null } });
 
   it("a step's snapshot holds what was sent with it and names its output", () => {
     const snap = directory.get({ kind: "step", id: "g1" })?.snapshot;
     expect(snap?.children?.map((child) => [child.number, child.title])).toEqual([
-      ["1.2", "tickets.csv"],
-      ["1.3", "owner/support-bot"],
-      ["1.4", "categories.png"],
+      ["1.1", "tickets.csv"],
+      ["1.2", "owner/support-bot"],
+      ["1.3", "categories.png"],
     ]);
-    expect(snap?.outputs?.map((output) => [output.number, output.name])).toEqual([["1.5", "routing-plan.md"]]);
+    expect(snap?.outputs?.map((output) => [output.number, output.name])).toEqual([["1.4", "routing-plan.md"]]);
   });
 
   it("the output picker lists each step, then its tiles indented under it", () => {
     const labels = directory.steps.map(outputChoiceLabel);
     expect(labels).toContain("Step 1 · Plan the ticket router");
-    expect(labels).toContain("    Step 1.5 · routing-plan.md");
-    expect(directory.get({ kind: "step", id: "g5" })?.name).toBe("Step 1.5");
+    expect(labels).toContain("    Step 1.4 · routing-plan.md");
+    expect(directory.get({ kind: "step", id: "g5" })?.name).toBe("Step 1.4");
   });
 });

@@ -43,12 +43,11 @@ export const parentNumberOf = (step: Pick<Step, "number" | "inside">): string | 
 export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView">>): string =>
   step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
 
-/** Line 1: "1.2 · Dataset · Part of Step 1". */
+/** Line 1: "4.2 · Code · Step 4" for a piece inside a step, "Step 4 · Prompt" for a step. */
 export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion">>): string {
   const parent = parentNumberOf(step);
-  // WD-14 (Decision 18): code says where it sits: "3.2 · Code · Sent with Step 3", "3.3 · Code · Made by Step 3", "6.1 · Code" in a manual step.
-  const where = step.kind === "code" && step.codeView ? (step.codeView.role === "sent" && parent ? CODE_INSIDE_COPY.sentWith(parent) : step.codeView.role === "made" && step.codeView.madeBy ? CODE_INSIDE_COPY.madeBy(step.codeView.madeBy.number) : null) : parent ? STEP_GROUP_COPY.partOf(parent) : null;
-  return [step.number ? stepLabel(step.number) : null, isInstructions(step) ? null : windowKindOf(step), step.kind === "code" && step.codeView?.role === "manual" ? null : where, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
+  // TR-02 Part 2: a piece says its own number, its kind and the step it is in: "4.2 · Code · Step 4". A step is "Step 4 · Prompt".
+  return [step.number ? (parent ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), parent ? STEP_GROUP_COPY.partOf(parent) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
 /** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */
@@ -105,7 +104,7 @@ export function windowPlaceOf(step: Step, groups: readonly SessionGroup[], tool?
 
 /** Every step a window can show, in List order: each step, then what is inside it and what was sent with it. */
 export function windowOrder(steps: readonly Step[]): Step[] {
-  return steps.flatMap((step) => [step, ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])])]);
+  return steps.flatMap((step) => [step, ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? []), ...(step.made ?? [])])]);
 }
 
 /** The steps either side of `id` in List order; null at either end, both null when `id` is not a step. */

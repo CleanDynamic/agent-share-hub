@@ -28,6 +28,7 @@ import { AddressGone } from "./AddressGone";
 import { useReaderPostLinks, type ReaderFocus } from "./useReaderPostLinks";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { STEP_COUNT_COPY, stepAndOutputCountsOfRows } from "@/lib/build/stepGroups";
 
 import { SeoHead } from "@/components/SeoHead";
 import { Button } from "@/components/brand/Button";
@@ -751,8 +752,8 @@ function BuildPageBody() {
       const id = address.id;
       if (reader) {
         // SW-03 P3: a tile inside a step (Step 2.3) is found in its group, which `StepsList` scrolls to.
-        const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[]; sentWith?: readonly unknown[] }[]): boolean =>
-          list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list) || inSteps((entry.sentWith ?? []) as typeof list));
+        const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[]; sentWith?: readonly unknown[]; made?: readonly unknown[] }[]): boolean =>
+          list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list) || inSteps((entry.sentWith ?? []) as typeof list) || inSteps((entry.made ?? []) as typeof list));
         const inNeed = reader.need.some((group) => group.rows.some((row) => row.id === id));
         if (inSteps(reader.steps) || inNeed) {
           setTab("anatomy");
@@ -804,7 +805,7 @@ function BuildPageBody() {
      for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
      section is near). */
   const pieceDirectory = useMemo(
-    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, built: reader.built, setup: reader.setup }) : null),
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
   /* CN-04: a piece's own address shares as that piece: its name, its words and its picture, else the build's cover. */
@@ -1195,14 +1196,15 @@ function BuildPageBody() {
               cards: (rebuildCards.data ?? []).map((card) => {
                 const made = madeInReply.data?.get(card.id);
                 const handle = (rebuildMakers.data?.get(card.creator_id) ?? "").trim();
-                const parts = card.nodes.length;
+                // TR-02: its steps, through the one count, not every node in it.
+                const { steps: parts } = stepAndOutputCountsOfRows(card.nodes);
                 return {
                   ...cardOf(card, "rebuild"),
                   madeInReply: made ? { handle: made.handle, to: replyHref(made.rootId, made.replyId) } : undefined,
                   summary: {
                     title: (card.title ?? "").trim() || "Untitled build",
                     to: `/b2/${card.slug}`,
-                    meta: [handle ? `@${handle}` : null, parts > 0 ? `${parts.toLocaleString("en-GB")} ${parts === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · "),
+                    meta: [handle ? `@${handle}` : null, parts > 0 ? STEP_COUNT_COPY.steps(parts) : null].filter(Boolean).join(" · "),
                   },
                 };
               }),

@@ -3,10 +3,11 @@
 import { outsideReference, plainWords, unfold } from "@/lib/references/references";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { groupCountsOfRows, nestedNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { groupCountsOfRows, piecePlacesOfRows, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
+import { placedNode } from "@/lib/openbuilds/nodeRows";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
@@ -144,7 +145,7 @@ const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string 
   const kind = kindOfNode(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
-const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, own_step: node.own_step, session: node.session } });
+const nodeLike = (node: CardNode) => placedNode(node);
 
 /** A build's top-level steps as tiles, five at most centred on the open one; `openId` marks the step still open. */
 export function tilesOf(nodes: readonly CardNode[], openId: string | null): { tiles: StripTileData[]; count: number } {
@@ -208,7 +209,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const tops = numberedSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
     const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
     /* SW-03a P4: a tile inside a step is "Step 2.3", "Part of Step 2"; a draft's copy keeps the number it was copied with. */
-    const inner = node && place < 0 ? nestedNumberOf(nodes, tops, node.id) : null;
+    const inner = node && place < 0 ? (piecePlacesOfRows(nodes.map(nodeLike)).get(node.id) ?? null) : null;
     const copiedNumber = !node && typeof snapshot.number === "string" && snapshot.number ? snapshot.number : null;
     const number = inner ? inner.number : place >= 0 ? String(place + 1) : copiedNumber;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;

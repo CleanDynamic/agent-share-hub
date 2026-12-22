@@ -200,7 +200,7 @@ export function setMapBox(making: MakingLike, sessionKey: string, patch: Readonl
 /* ---------------------------------------------------------------- placement */
 
 /** What placement reads of a step: `buildSteps`' top-level steps fit it. */
-export type MapStepIn = Pick<Step, "id" | "kind" | "uses" | "title" | "defaultTitle"> & { session?: string | null; sessionId?: string | null };
+export type MapStepIn = Pick<Step, "id" | "kind" | "uses" | "title" | "defaultTitle"> & { session?: string | null; sessionId?: string | null; made?: Step["made"] };
 
 export type FloorWhy = "session" | "input" | "box";
 
@@ -283,10 +283,14 @@ export function placeSteps<S extends MapStepIn>(steps: readonly S[], making: unk
  * `named` is output id to name for an output that is not a step: WD-11 (Decision 20) made code a step made is its maker's output like a
  * file, so `buildSteps` no longer lists it, and the Map draws it on its maker's tile by the name given here.
  */
-function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeByIn: ReadonlyMap<string, string>, moments: Readonly<Record<string, number>>, named: ReadonlyMap<string, string> = new Map()): MapPlacement<S> {
+function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeByGiven: ReadonlyMap<string, string>, moments: Readonly<Record<string, number>>, namedGiven: ReadonlyMap<string, string> = new Map()): MapPlacement<S> {
   const list = Array.isArray(steps) ? steps.filter((s): s is S => Boolean(s) && typeof s.id === "string") : [];
   const byStep = new Map(list.map((s) => [s.id, s]));
   const withMap = mapWithOf(making);
+  /* TR-02: a step holds the pieces it made (`step.made`), in the order the session recorded: they are its outputs here too, first and in that order. */
+  const made = list.flatMap((s) => (s.made ?? []).map((piece) => ({ id: piece.id, by: s.id, name: namedGiven.get(piece.id) || nameOf(piece) })));
+  const madeByIn = new Map([...made.map((piece) => [piece.id, piece.by] as const), ...madeByGiven]);
+  const named = new Map([...made.map((piece) => [piece.id, piece.name] as const), ...namedGiven]);
   const madeBy = new Map([...madeByIn].filter(([out, by]) => (byStep.has(out) || named.has(out)) && byStep.has(by) && out !== by && !madeByIn.has(by)));
   const sentWith = new Map(Object.entries(withMap).filter(([id, host]) => byStep.has(id) && byStep.has(host) && !madeBy.has(host) && !withMap[host]));
   const isTile = (s: S) => !madeBy.has(s.id) && !sentWith.has(s.id) && s.kind !== "repo";
@@ -357,7 +361,7 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
     const holder = f?.step ? placedById.get(f.step) : undefined;
     p.floor = f?.why && holder ? { ...f, at: holder.moment + 1, stepNumber: holder.moment } : { at: 1, why: null, stepNumber: 0 };
   }
-  return { list: out, byId: placedById, madeBy, order, sessionNumbers: sessionNumbersOf(list, making), from: { steps: list, making, madeBy: madeByIn, named } };
+  return { list: out, byId: placedById, madeBy, order, sessionNumbers: sessionNumbersOf(list, making), from: { steps: list, making, madeBy: madeByGiven, named: namedGiven } };
 }
 
 /**

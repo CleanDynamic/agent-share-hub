@@ -33,7 +33,7 @@ export function ranAsShown(asked: string | null, stored: string | undefined, dat
 
 const findStep = (steps: readonly Step[], id: string): Step | null => {
   for (const step of steps) {
-    const found = step.id === id ? step : findStep([...step.children, ...(step.sentWith ?? [])], id);
+    const found = step.id === id ? step : findStep([...step.children, ...(step.sentWith ?? []), ...(step.made ?? [])], id);
     if (found) return found;
   }
   return null;

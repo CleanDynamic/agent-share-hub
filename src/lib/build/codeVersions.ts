@@ -1,6 +1,6 @@
 // WD-11 Part 3: the versions of a piece of code, followed through `based_on` back to the first.
 
-import { CODE_TYPE, FILE_TYPE, madeByOf } from "./graph";
+import { CODE_TYPE, FILE_TYPE, madeByOf, outputMakersOf } from "./graph";
 import type { NodeTree } from "./types";
 
 export interface CodeVersion {
@@ -42,8 +42,9 @@ export function codeVersionsOf(tree: readonly NodeTree[], node: string | Pick<No
     chain.unshift(next);
     at = next;
   }
+  const makers = outputMakersOf(tree);
   return {
-    versions: chain.map((found, i) => ({ id: found.id, version: i + 1, step: madeByOf(found) ?? found.parent_id ?? null, source: typeof payloadOf(found).source === "string" ? (payloadOf(found).source as string) : "" })),
+    versions: chain.map((found, i) => ({ id: found.id, version: i + 1, step: madeByOf(found) ?? makers.get(found.id) ?? found.parent_id ?? null, source: typeof payloadOf(found).source === "string" ? (payloadOf(found).source as string) : "" })),
     resolved,
   };
 }

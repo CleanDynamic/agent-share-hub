@@ -20,7 +20,7 @@ const isInstructions = (step: Pick<Step, "id">) => step.id.endsWith(":instructio
 
 /** A step and everything inside it that is a part: an agent's prompts, a team's agents, the tiles sent with it. */
 function everyTile(step: Step): Step[] {
-  return [step, ...[...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])].flatMap(everyTile)];
+  return [step, ...[...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? []), ...(step.made ?? [])].flatMap(everyTile)];
 }
 
 /** The ids of a session's tiles, and of every tile inside them, that have no colour of their own. */
@@ -36,7 +36,8 @@ function recolour(steps: readonly Step[], ids: ReadonlySet<string>, colour: stri
   return steps.map((step) => {
     const children = step.children.length ? recolour(step.children, ids, colour) : step.children;
     const sentWith = step.sentWith ? recolour(step.sentWith, ids, colour) : step.sentWith;
-    const next: Step = { ...step, children, ...(sentWith ? { sentWith } : null) };
+    const made = step.made ? recolour(step.made, ids, colour) : step.made;
+    const next: Step = { ...step, children, ...(sentWith ? { sentWith } : null), ...(made ? { made } : null) };
     if (ids.has(step.id)) {
       if (colour) next.colour = colour;
       else delete next.colour;

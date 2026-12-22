@@ -8,12 +8,15 @@
 import { KIND_NAME, plainPreview, stepTitle, type Step } from "./graph";
 import { footerFactsOf, typeLineOf } from "./tileLines";
 import type { SaidAbove } from "./saidAbove";
+import { COMMAND_OUTPUT_LINES, commandFooterOf } from "./commandFacts";
+import { LANGUAGE_LABEL } from "./codeReader";
 
 export const CARD_LAYOUT_COPY = {
   /** "Open code", "Open check", "Open manual step": the kind's name, lower case after the first word; "GitHub" keeps its capital. */
   open: (kind: string) => `Open ${/^GitHub/.test(kind) ? kind : kind.charAt(0).toLowerCase() + kind.slice(1)}`,
   /** The eyebrow of code that sits inside a step: its place says where it came from, so no "Made by" or "Sent with". */
   codeInside: "Code",
+  lines: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "line" : "lines"}`,
 } as const;
 
 /** How many facts an eyebrow may hold after the kind. */
@@ -26,7 +29,7 @@ export interface CardLayout {
   eyebrow: string;
   /** The name, or a prompt's first line when it has no title. */
   title: string;
-  /** A short sample of the content, never the title again. Empty: no body box. Filled for prompts; other kinds keep their own body. */
+  /** A short sample of the content, never the title again. Empty: no body box. Filled for prompts and for code, texts and commands inside a step; other kinds keep their own body. */
   body: string[];
   /** One line of facts. */
   footer: string[];
@@ -96,9 +99,40 @@ function openKind(step: Step): string | null {
 function eyebrowLine(step: Step): string {
   if (step.kind === "code") {
     const role = step.codeView?.role ?? (step.inside ? "sent" : "prompt");
-    if (role === "made" || role === "sent") return CARD_LAYOUT_COPY.codeInside;
+    // TR-02 (the card table): "Code · TypeScript · 84 lines". Code that is not shared has no length to give.
+    if (role === "made" || role === "sent") {
+      const lines = step.codeView?.notShared ? 0 : codeLinesOf(step.text).length;
+      return [CARD_LAYOUT_COPY.codeInside, step.language && step.language !== "other" ? (LANGUAGE_LABEL[step.language] ?? step.language) : null, lines > 0 ? CARD_LAYOUT_COPY.lines(lines) : null].filter(Boolean).join(" · ");
+    }
   }
+  if (step.kind === "command") return [KIND_NAME.command, step.command?.harness].filter(Boolean).join(" · ");
+  if (step.kind === "text") return KIND_NAME.text;
   return typeLineOf(step);
+}
+
+/** The lines of a piece of code, its last empty ones left out; none for code with no text. */
+const codeLinesOf = (value: string): string[] => (value.trim() ? value.replace(/(\r?\n)+$/, "").split(/\r?\n/) : []);
+
+/** TR-02: how many lines of code a piece inside a step shows. */
+export const CODE_BODY_LINES = 3;
+
+/**
+ * The sample a piece inside a step shows, never its title again: three lines of code, a text's first two lines after its heading, two
+ * lines of a command's output when it printed something. A command's body is TR-05's to choose better; here it is the end of the output,
+ * where a run says how it went.
+ */
+function insideBodyOf(step: Step, all: boolean): string[] {
+  if (step.kind === "code") return step.codeView?.notShared ? [] : codeLinesOf(step.text).slice(0, all ? undefined : CODE_BODY_LINES);
+  if (step.kind === "text") {
+    const lines = promptLinesOf(step.text);
+    const rest = lines.length > 0 && same(lines[0], stepTitle(step)) ? lines.slice(1) : lines;
+    return all ? rest : rest.slice(0, PROMPT_BODY_LINES);
+  }
+  if (step.kind === "command") {
+    const lines = (step.command?.output ?? "").split(/\r?\n/).filter((line) => line.trim() !== "");
+    return all ? lines : lines.slice(-COMMAND_OUTPUT_LINES);
+  }
+  return [];
 }
 
 /** The five parts of a tile, for any step. `numberOf` and `said` are `footerFactsOf`'s. */
@@ -108,8 +142,8 @@ export function cardLayoutOf(step: Step, options: { numberOf?: (id: string) => n
   return {
     eyebrow: eyebrowOf(eyebrowLine(step)),
     title: prompt ? prompt.title : stepTitle(step),
-    body: prompt ? prompt.body : [],
-    footer: footerFactsOf(step, options.numberOf, { words: options.words, said: options.said }),
+    body: prompt ? prompt.body : step.inside ? insideBodyOf(step, options.all === true) : [],
+    footer: step.command ? commandFooterOf(step.command) : footerFactsOf(step, options.numberOf, { words: options.words, said: options.said }),
     open: kind ? CARD_LAYOUT_COPY.open(kind) : null,
   };
 }

@@ -9,6 +9,7 @@ import { groupKey, groupKind, groupOfStep, shownGroups, stepLabel, stepTitle, ty
 import { partLabelsOf } from "./making";
 import { dayRange } from "./stages";
 import { GROUP_MIN_MEMBERS, groupTo, type ReferenceGroup } from "./referenceGroups";
+import { countsOfSteps, STEP_COUNT_COPY } from "./stepGroups";
 import { refTo } from "./thread";
 import { workstreamLabel, workstreamMark, workstreamTitle, workstreamsOf } from "./workstreams";
 
@@ -80,7 +81,7 @@ function shortDay(iso: string | null): string {
 const isInstructions = (step: Pick<Step, "id">) => step.id.endsWith(":instructions");
 
 /** What a step holds that a link can point at: an agent's prompts, a team's agents, the tiles sent with it. */
-const insideOf = (step: Step): Step[] => [...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])];
+const insideOf = (step: Step): Step[] => [...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? []), ...(step.made ?? [])];
 
 /** Three lines of a part's own words, at most. */
 const threeLines = (text: string): string =>
@@ -105,10 +106,6 @@ function sessionLabel(group: SessionGroup): string {
   return `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}`;
 }
 
-function countTiles(steps: readonly Step[]): number {
-  return steps.reduce((sum, step) => sum + 1 + countTiles(insideOf(step)), 0);
-}
-
 /** The picker's groups, in the build's order: each session's own row, then its tiles, nested tiles under their parent. */
 export function refGroups({ steps, groups, making }: RefInput): RefGroup[] {
   const shown = shownGroups(groups);
@@ -122,7 +119,7 @@ export function refGroups({ steps, groups, making }: RefInput): RefGroup[] {
     const entry: RefGroup = { key, label, entries: [] };
     if (linkable(group)) {
       const mine = steps.filter((step) => group.stepNumbers.includes(step.number));
-      const facts = [group.tool, group.model, shortDay(group.startedAt), `${countTiles(mine)} ${countTiles(mine) === 1 ? "step" : "steps"}`].filter(Boolean);
+      const facts = [group.tool, group.model, shortDay(group.startedAt), STEP_COUNT_COPY.steps(countsOfSteps(mine).steps)].filter(Boolean);
       entry.entries.push({
         to: refTo({ kind: "session", id: key }),
         number: `S${group.number}`,

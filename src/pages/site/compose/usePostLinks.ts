@@ -28,7 +28,7 @@ import { goToIt } from "./buildMotion";
 export function pathTo(steps: readonly Step[], id: string): Step[] {
   for (const step of steps) {
     if (step.id === id) return [step];
-    const inner = pathTo([...step.children.filter((child) => !child.id.endsWith(":instructions")), ...(step.sentWith ?? [])], id);
+    const inner = pathTo([...step.children.filter((child) => !child.id.endsWith(":instructions")), ...(step.sentWith ?? []), ...(step.made ?? [])], id);
     if (inner.length) return [step, ...inner];
   }
   return [];

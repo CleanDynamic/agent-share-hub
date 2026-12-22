@@ -1,5 +1,6 @@
 // CA-04 P2 — tiles inside tiles in the List, the Map and on the build page.
 
+import { outputOf } from "@/test/outputOf";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -116,7 +117,7 @@ describe("the List (CA-04 P2)", () => {
   });
 
   it("SW-02 P2, LC-02: draws what a step made after what was attached to it, each headed once", () => {
-    list(buildSteps(tree()), { outputs: { p2: [{ id: "o1", number: "2.3", name: "form.png" }], p1: [{ id: "o2", number: "1.2", name: "plan.md" }] } });
+    list(buildSteps(tree()), { outputs: { p2: [outputOf("o1", "2.3", "form.png")], p1: [outputOf("o2", "1.2", "plan.md")] } });
     const second = screen.getByRole("group", { name: /^Step 2:/ });
     // The code tile sent with it holds a file of its own, headed by its own count; the step's comes first.
     expect(within(second).getAllByTestId("group-label-sent").map((label) => label.textContent)).toEqual(["1 attached", "1 attached"]);

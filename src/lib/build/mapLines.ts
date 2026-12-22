@@ -81,7 +81,7 @@ export function mapLinks(steps: readonly Step[], files: readonly MapPieceLike[],
   const note = (step: Step, top: string) => {
     topOf.set(step.id, top);
     step.children.forEach((child) => note(child, top));
-    (step.sentWith ?? []).forEach((sent) => note(sent, top));
+    [...(step.sentWith ?? []), ...(step.made ?? [])].forEach((sent) => note(sent, top));
   };
   steps.forEach((step) => note(step, step.id));
   const boxOf = new Map<string, MapBox>();
