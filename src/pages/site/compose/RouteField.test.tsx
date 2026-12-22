@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Json } from "@/integrations/supabase/types";
+import * as customEntries from "@/lib/build/customEntries";
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
@@ -44,6 +45,18 @@ describe("the Route row", () => {
     fireEvent.click(screen.getByRole("button", { name: ROUTE_COPY.add }));
     pick(ROUTE_COPY.pick.tool, "GitHub");
     expect(onChange).toHaveBeenLastCalledWith([{ role: "harness", ref: "claude-code" }, { role: "tool", ref: "gh" }]);
+  });
+
+  // RT-11: a server the registry doesn't list reaches the row as an entry, not a name; the build's tile for it still wins.
+  it("adds a custom server the build has a tile for as that tile", () => {
+    const blender = { custom: true, kind: "server", name: "Blender MCP" } as const;
+    vi.spyOn(customEntries, "useOwnEntries").mockReturnValue([blender]);
+    const steps = buildSteps([node("p1", "prompt", 1, { text: "Build it", tool: "Claude Code" }), node("bl", "integration", 2, { step: true, service: blender, connection: "mcp", runs_at: "local" })]);
+    const onChange = vi.fn();
+    render(<RouteField step={steps[0]} build={{ steps, groups: sessionGroups(steps, [], {}) }} phone={false} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: ROUTE_COPY.add }));
+    pick(ROUTE_COPY.pick.tool, "Blender MCP");
+    expect(onChange).toHaveBeenLastCalledWith([{ role: "harness", ref: "claude-code" }, { role: "tool", ref: "bl" }]);
   });
 
   it("puts a harness outside another: added, then moved up", () => {

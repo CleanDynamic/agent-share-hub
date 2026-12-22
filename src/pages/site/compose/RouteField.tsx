@@ -128,7 +128,7 @@ export function RouteField({ step, build, phone, onChange }: RouteFieldProps) {
             placeholder={ROUTE_COPY.pick[adding]}
             value={null}
             onChange={(name) => picked(adding, name)}
-            onEntry={(entry: CustomEntry) => add(adding, entry)}
+            onEntry={(entry: CustomEntry) => add(adding, (adding === "tool" ? tileFor(entry.name) : null) ?? entry)}
             inBuild={inBuild}
             phone={phone}
             jobs={JOBS_OF[adding]}

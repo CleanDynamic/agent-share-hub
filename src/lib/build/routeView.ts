@@ -72,7 +72,8 @@ export function routeAdds(facts: RouteFacts, step: Step, build: RouteBuild): boo
   if (!group || group.implicit) return false;
   if (harnesses.length === 1 && !same(harnesses[0].name, group.tool)) return true;
   const model = effectiveSettings(build, step.id)?.sessionModel ?? group.model;
-  return Boolean(facts.model && model && !same(facts.model, modelLabel(model) || model));
+  // RT-11: a session that names no model has a head that says none, so the step's own is said here.
+  return Boolean(facts.model && !same(facts.model, model ? modelLabel(model) || model : null));
 }
 
 /** The route a tile draws under its title; null when it says nothing more, and for a step that has no route of its own. */
