@@ -70,7 +70,7 @@ test("What are you recording? picks the questions, and each path saves where it 
   await page.screenshot({ path: test.info().outputPath("change-review.png") });
   // What was asked is above More detail.
   const top = async (id: string, text: string) => (await page.getByTestId(id).filter({ hasText: text }).boundingBox())?.y ?? NaN;
-  expect(await top("review-row", "What changed?")).toBeLessThan(await top("aside-row", "Which step changed it?"));
+  expect(await top("review-row", "Changed")).toBeLessThan(await top("aside-row", "Changed in"));
   await page.getByTestId("progression-save").click();
   const agent = page.getByTestId("step-card").filter({ hasText: "Estate letter drafter" }).first();
   await expect(agent.getByTestId("container-eyebrow")).toHaveText("Agent · v2 · Haiku 5.5");

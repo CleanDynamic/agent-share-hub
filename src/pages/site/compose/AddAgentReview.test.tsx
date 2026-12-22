@@ -214,6 +214,42 @@ describe("the answers that are no value (AG-04 Part 2)", () => {
   });
 });
 
+describe("an agent picked on a path (AG-04)", () => {
+  const paths = (current: AgentCurrent) => ({ agents: [{ id: "a1", label: "2 · Letter drafter", current: () => current }], steps: [], onChangeAgent: vi.fn(), onAddInside: vi.fn() });
+  const open = (current: AgentCurrent, path: "change" | "ownRun") => {
+    const held = paths(current);
+    render(<AddAgentDialog open onOpenChange={vi.fn()} nextNumber={4} onAdd={vi.fn()} paths={held} />);
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${RECORDING_COPY.paths[path].label}`) }));
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "2 · Letter drafter" }));
+    next();
+    return held;
+  };
+
+  it("a change can take Not shared off, and the new answer is saved", () => {
+    const held = open({ ...THERE, instructions: "", states: { instructions: "not_shared" } }, "change");
+    fireEvent.click(screen.getByRole("checkbox", { name: RECORDING_COPY.changes.instructions }));
+    say("not_shared");
+    fireEvent.change(screen.getByRole("textbox", { name: AGENT_DIALOG_COPY.instructions }), { target: { value: "Draft one page" } });
+    toReview();
+    save();
+    expect(held.onChangeAgent.mock.calls[0][1]).toMatchObject({ instructions: "Draft one page", from: { instructions: { from: "you" } } });
+    expect(held.onChangeAgent.mock.calls[0][1].states).toBeUndefined();
+  });
+
+  it("one run's Not shared leaves when the agent starts as it says", () => {
+    const held = open({ ...THERE, from: { starts: { from: "file" } } }, "ownRun");
+    expect(questionTitle()).toBe(R.ownStarts);
+    say("not_shared");
+    toReview();
+    save();
+    const input = held.onChangeAgent.mock.calls[0][1];
+    expect(input.behaviour.starts).toEqual([{ on: "asked" }]);
+    expect(input.states).toEqual({});
+    expect(input.from.starts).toEqual({ from: "file" });
+  });
+});
+
 describe("saving an agent that is there (AG-04)", () => {
   const payload = {
     system_prompt: "Draft a letter",

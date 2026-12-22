@@ -1164,6 +1164,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const changed = was
     ? AGENT_CHANGES.filter((change) => {
+        // AG-04: a state put on or taken off is a change too.
+        const stated: readonly AgentStated[] = change === "behaviour" ? ["starts", "finishes"] : [change];
+        if (stated.some((key) => states[key] !== was.states?.[key])) return true;
         if (change === "instructions") return instructions !== was.instructions;
         if (change === "where") return !same([setup.harness, setup.builtInCode === true, setup.models], [was.setup.harness, was.setup.builtInCode === true, was.setup.models]);
         if (change === "tools") return !same([setup.tools, builtInTools], [was.setup.tools, was.builtInTools ?? []]);
@@ -1255,7 +1258,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         <ChangedField
           open={AGENT_CHANGES.filter((change) => changing.includes(change) || changed.includes(change))}
           onOpen={setChanging}
-          fields={{ instructions: instructionsBlock, where: whereBlocks, tools: toolsBlock, approvals: asked("approvals").render, behaviour: () => <>{asked("starts").render()}{asked("finishes").render()}</> }}
+          fields={{ instructions: () => withState("instructions", ROWS.instructions, instructionsBlock()), where: () => withState("where", ROWS.model, whereBlocks()), tools: () => withState("tools", ROWS.tools, toolsBlock()), approvals: asked("approvals").render, behaviour: () => <>{asked("starts").render()}{asked("finishes").render()}</> }}
         />
       ),
     },
@@ -1472,9 +1475,18 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
             const changes = run.differs.length > 0 && agentChanged === "agent";
             // An answer the run did not give leaves the agent's as it is, whichever was said.
             const kept = changes ? { ...run.behaviour, ...(run.differs.includes("starts") ? { starts: said.starts } : null), ...(run.differs.includes("finishes") ? { finishes: said.finishes } : null) } : run.behaviour;
-            // AG-04: an answer this run did not change on the agent keeps where it was from.
-            const from = { ...froms(), ...(changes ? null : Object.fromEntries(run.differs.map((key) => [key, was?.from?.[key]]))) };
-            paths?.onChangeAgent(loaded.id, { ...input(), from: Object.fromEntries(Object.entries(from).filter(([, entry]) => entry)), behaviour: kept }, changedIn, { filled: run.filled, words: changes ? null : thisTimeLine(said, run.differs) || null });
+            // AG-04: an answer this run did not give the agent keeps the agent's own state and where it was from.
+            const from = froms();
+            const stated = { ...states };
+            for (const key of ["starts", "finishes"] as const) {
+              const empty = key === "starts" ? run.behaviour.starts.length === 0 : !run.behaviour.finishes;
+              if (run.filled.includes(key) || (changes && run.differs.includes(key)) || (empty && !was?.states?.[key])) continue;
+              delete from[key];
+              delete stated[key];
+              if (was?.from?.[key]) from[key] = was.from[key];
+              if (was?.states?.[key]) stated[key] = was.states[key];
+            }
+            paths?.onChangeAgent(loaded.id, { ...input(), from, states: stated, behaviour: kept }, changedIn, { filled: run.filled, words: changes ? null : thisTimeLine(said, run.differs) || null });
           }
           onClose();
           return;
