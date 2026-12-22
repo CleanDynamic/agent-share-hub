@@ -20,7 +20,7 @@ import { modelLabel } from "@/lib/models/registry";
 import { APPROVAL_MODES, agentFieldsOf, type ApprovalMode, type Sandbox } from "./agentFields";
 import { deploymentTilesOf, providerName, type DeploymentTile } from "./deployment";
 import { buildSteps, type Step, wordCount } from "./graph";
-import { FIELD_WORDS, harnessEntry, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
+import { FIELD_WORDS, agentApprovalText, harnessEntry, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
 import { precisionWord } from "./modelRun";
 import { hasPipelineSetup, pipelineSections } from "./pipelineSetup";
 import { PART_INSTRUCTION } from "./codePart";
@@ -365,7 +365,12 @@ function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, 
   const own = agentFieldsOf(payload);
   const fields = approvals && approvals !== own.approvalMode ? { ...own, approvalMode: approvals, reviewerModel: approvals === "reviewer" ? own.reviewerModel : undefined } : own;
   const out: string[] = [];
-  if (fields.approvalMode) {
+  // AG-05: the agent's own mode, in its harness's word, unless its session says another; in another harness the four's words stand in for it.
+  if (fields === own && own.ownMode && (!entry || toolFor(own.ownMode.harness)?.id === entry.harness)) {
+    out.push(`Approvals in ${toolName(own.ownMode.harness) ?? own.ownMode.harness}: ${agentApprovalText(own)}`.replace(/\.?$/, "."));
+  } else if (fields === own && own.ownMode && !own.approvalMode && entry) {
+    into.notCarried.push(notCarriedLine("approvalModes", entry));
+  } else if (fields.approvalMode) {
     const own = entry?.approvalModes?.[fields.approvalMode];
     const note = entry?.approvalNotes?.[fields.approvalMode];
     // A reviewer model the harness's own reviewer cannot use does not carry over; said under Doesn't carry over, not in the text.

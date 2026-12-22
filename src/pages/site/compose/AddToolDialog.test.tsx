@@ -66,14 +66,15 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("offers the six most used ways first and Show all 9 for the rest; the stored keys are unchanged", () => {
+  it("offers the six most used ways first and Show all 8 for the rest; the stored keys are unchanged", () => {
     expect(CONNECTION_CHOICES.map((choice) => choice.value)).toEqual(["mcp", "app", "code", "extension", "api_key", "automation", "plugin", "cli", "manual"]);
     open({ start: "connection" });
     const grid = () => within(screen.getByRole("group", { name: "Connection method" })).getAllByRole("button");
     expect(grid()).toHaveLength(6);
-    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
-    expect(grid()).toHaveLength(9);
-    expect(screen.queryByRole("button", { name: "Show all 9" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
+    // AG-06: copying by hand is a Manual step, so it is not among them.
+    expect(grid()).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: "Show all 8" })).toBeNull();
   });
 
   it("asks where an MCP server ran on the same screen, Local (stdio) or Remote (HTTP)", () => {

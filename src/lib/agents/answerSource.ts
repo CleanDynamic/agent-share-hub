@@ -85,7 +85,7 @@ const STORED_UNDER: Record<AgentStated, readonly string[]> = {
   instructions: ["system_prompt"],
   where: ["harness", "built_in_code", "model", "models", "modelRun", "model_routing", "compatible_models", "framework", "route"],
   tools: ["tools", "built_in_tools", "tool_permissions"],
-  approvals: ["approval_mode", "reviewer_model"],
+  approvals: ["approval_mode", "own_mode", "reviewer_model"],
   starts: ["starts", "runs"],
   finishes: ["finishes"],
   at_once: ["at_once"],

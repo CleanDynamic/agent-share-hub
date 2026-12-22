@@ -13,11 +13,12 @@
 
 import type { CodeInside } from "@/lib/build/codeInside";
 import type { AddAgentInput } from "./AddAgentDialog";
+import type { SessionReach } from "@/lib/build/accessLines";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
 import { Copy } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 import { ColourDot } from "@/components/brand/ColourButton";
 import { MemberLabel, useGroupOf } from "./groupLabels";
@@ -79,8 +80,9 @@ import type { ModelRun } from "@/lib/build/modelRun";
 import type { RouteRow } from "@/lib/build/routeView";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
-import { ConnectionMark, ROUTE } from "./tileRecipes";
+import { ROUTE } from "./tileRecipes";
 import type { RunHostChoice } from "./ModelRunFields";
+import type { ConnectionParts } from "@/lib/build/connectionParts";
 import type { CheckCase, CheckFacts, CheckRun, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
 import type { Gate } from "@/lib/build/teamFields";
 import type { AgentSetupValue } from "./AgentSetupFields";
@@ -273,7 +275,9 @@ export interface AgentView extends InputsView {
   memoryTidy?: string;
   changesEachRound?: string;
   /** SW-07 P2: its session's approvals, which it follows until it changes them: "From Session 2". */
-  sessionApproval?: { number: number; mode: ApprovalMode } | null;
+  sessionApproval?: { number: number; mode: ApprovalMode; harness?: string | null } | null;
+  /** AG-05: what its session says it could reach, for the Access lines. */
+  sessionReach?: SessionReach | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
   teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
 }
@@ -467,7 +471,7 @@ export interface DetailsHandlers {
   /** CA-05 P5: the sessions this one ran at the same time as; the pairing is written both ways. Absent: the menu is not shown. */
   onSessionTogether?: (key: string, keys: string[]) => void;
   /** CA-04 P5: say how a tool was connected and where an MCP server ran. Absent: the choice rows are not shown. */
-  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) => void;
+  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null, parts?: ConnectionParts) => void;
   /** CA-04 P4: "Add to setup" opens the file picker for this session's setup. Absent: the button is not shown. */
   onAddToSetup?: (sessionKey: string) => void;
   /** SV-30 P5: add a plugin (its install line, never its files) to this session's setup. Absent: the form is not shown. */
@@ -512,6 +516,8 @@ export interface DetailsPanelProps extends DetailsHandlers {
   empty?: ReactNode;
   /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
   writtenBy?: { tool: string | null } | null;
+  /** AG-05: open the Check window on an agent, with the model that reviewed it. Absent: not offered. */
+  onAddReviewer?: (agentId: string, model: string | null) => void;
 }
 
 /** CA-18 P4: Details laid out in columns: which section sits in which, how wide each is, and how tall a prose section may be before Read all. */
@@ -615,7 +621,6 @@ function RouteRows({ rows }: { rows: readonly RouteRow[] }) {
           <span style={{ ...ROW_VALUE, display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: ROUTE.line.gap }}>
             {row.mark ? <ModelMark {...row.mark} size={ROUTE.line.logo} /> : null}
             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{row.name}</span>
-            <ConnectionMark connection={row.connection} />
             {row.note ? <span style={{ color: t.text2 }}>{row.note}</span> : null}
           </span>
         </div>
@@ -806,7 +811,7 @@ function AddDetails({ onEdit }: { onEdit: () => void }) {
 
 /* ── the panel ── */
 
-function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { view: DetailsView; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
+function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, foot = null }: { view: DetailsView; foot?: ReactNode; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
   const { sections, notSet } = detailsOf(view, build);
   /* F71: Add details stands in the head, beside Edit; nothing closes the panel under the sections. */
   const addDetails = notSet.length > 0 && onEdit ? onEdit : undefined;
@@ -823,6 +828,7 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
       <div style={COLUMN}>
         <DetailsHead view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />
         {sections.map((section) => one(section, false))}
+        {foot}
         {references(false)}
       </div>
     );
@@ -834,11 +840,14 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
         {sections.map((section) => (
           <div key={section.key} data-measure={section.key} style={FLOW}>{one(section, true)}</div>
         ))}
+        {foot ? <div data-measure="foot" style={FLOW}>{foot}</div> : null}
         {refs ? <div data-measure="references" data-trailing="true" style={FLOW}>{references(true)}</div> : null}
       </div>
     );
   }
-  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />]]);
+  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />], ["foot", <Fragment key="foot">{foot}</Fragment>]]);
+  /* AG-05: what an agent adds arrives in its own chunk, so it is drawn before it could be measured; the aside then measures again. */
+  const footPlaced = plan.columns.some((keys) => keys.includes("foot"));
   return (
     <div data-testid="details-columns" style={{ display: "flex", alignItems: "flex-start", gap: 48 }}>
       {plan.columns.map((keys, at) => (
@@ -849,6 +858,7 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
             if (key === "references") return references(false);
             return byKey.get(key) ?? null;
           })}
+          {foot && !footPlaced && at === plan.columns.length - 1 ? foot : null}
         </div>
       ))}
     </div>
@@ -876,7 +886,7 @@ export function DetailsLoading() {
 /** SV-28: an agent's or a team's handoffs, unmatched mentions and trust boundary, in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy }: DetailsPanelProps) {
+export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer }: DetailsPanelProps) {
   if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
@@ -884,12 +894,22 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
     <DetailsFade view={view}>
       <div data-testid="details-panel" data-kind={view.kind} style={{ ...COLUMN, fontSize: textStep.body }}>
         {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
-        <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
-        {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
-          <Suspense fallback={null}>
-            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} onSelect={onSelect} />
-          </Suspense>
-        ) : null}
+        <Body
+          view={view}
+          plan={plan}
+          colour={colour}
+          build={build}
+          onSelect={onSelect}
+          onEdit={onEdit}
+          onOpenPrompt={onOpenPrompt}
+          foot={
+            (view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
+              <Suspense fallback={<span data-part-loading="" hidden />}>
+                <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} session={view.sessionReach} onSelect={onSelect} onAddReviewer={onAddReviewer} />
+              </Suspense>
+            ) : null
+          }
+        />
       </div>
     </DetailsFade>
   );

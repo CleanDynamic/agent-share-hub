@@ -100,6 +100,9 @@ import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
+import { PART_KEYS, connectionOfParts, partsOfConnection, runsAtOfParts, storedPartsOf, type ConnectionParts } from "./connectionParts";
+import { redactEntry } from "./mcpConfig";
+import { toolUsesOf, type ToolUse } from "./toolsUsed";
 import { modelsAcross, switchesOf } from "./modelChanges";
 import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
@@ -339,6 +342,8 @@ export interface Step {
   /** RT-05: who served the model (`payload.served_by`), and the model that answered (`payload.ran_as`), when the maker said. */
   servedBy?: RouteRef;
   ranAs?: string;
+  /** AG-06: the harness's own tools it used (`payload.tools_used`), by their native names. */
+  toolsUsed?: ToolUse[];
 }
 
 /** CA-12 P7: a tool tile's facts. */
@@ -359,6 +364,8 @@ export interface ToolTileFacts {
   /** RT-04: which MCP server it went through, and the models it ran. Absent when not said. */
   server?: ToolServer;
   models?: (string | CustomEntry)[];
+  /** AG-06: the connection's four parts, when they were stored; else they are read from `connection` (`partsOf`). */
+  parts?: ConnectionParts;
 }
 
 /** CA-12 P8: the kinds of file a tile draws a mark for. */
@@ -421,6 +428,8 @@ export interface CheckFacts {
   /** CA-15 P5: how it was tested, who judged it, how it was scored, the model and version tested, and the evidence kept. Each absent when not given. */
   method?: CheckMethod;
   reviewer?: CheckReviewer;
+  /** AG-05: the model, when a model reviewed it. */
+  reviewerModel?: string;
   scoring?: CheckScoring;
   modelTested?: CheckModelTested;
   evidence?: CheckEvidence;
@@ -1264,7 +1273,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),
-    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null), ...(serverOf(payload.server) ? { server: serverOf(payload.server) as ToolServer } : null), ...(toolModelsOf(payload.models).length > 0 ? { models: toolModelsOf(payload.models) } : null) } } : null),
+    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), ...(Object.keys(storedPartsOf(payload)).length > 0 ? { parts: storedPartsOf(payload) } : null), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null), ...(serverOf(payload.server) ? { server: serverOf(payload.server) as ToolServer } : null), ...(toolModelsOf(payload.models).length > 0 ? { models: toolModelsOf(payload.models) } : null) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
     ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
@@ -1283,11 +1292,12 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
 }
 
 /** RT-05: a step's own route, who served its model and which model answered, each only when stored. */
-function routeFactsOf(payload: Payload): Pick<Step, "route" | "servedBy" | "ranAs"> {
+function routeFactsOf(payload: Payload): Pick<Step, "route" | "servedBy" | "ranAs" | "toolsUsed"> {
+  const toolsUsed = toolUsesOf(payload.tools_used);
   const route = routeLinksOf(payload.route);
   const servedBy = servedByOf(payload.served_by);
   const ranAs = ranAsOf(payload.ran_as);
-  return { ...(route.length > 0 ? { route } : null), ...(servedBy ? { servedBy } : null), ...(ranAs ? { ranAs } : null) };
+  return { ...(route.length > 0 ? { route } : null), ...(servedBy ? { servedBy } : null), ...(ranAs ? { ranAs } : null), ...(toolsUsed.length > 0 ? { toolsUsed } : null) };
 }
 
 /** SV-28: a team's instructions, workspace and example run; an agent's handoffs, output rules and rules followed. Each only when said. */
@@ -3434,9 +3444,11 @@ export interface ToolTileInput {
   /** RT-04: which MCP server it went through, and the models it ran (`toolServer.ts`). */
   server?: ToolServer | null;
   models?: readonly (string | CustomEntry)[];
+  /** AG-06: the connection's four parts, when More detail said other than the choice fills. */
+  parts?: ConnectionParts;
 }
 
-export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom, server, models }: ToolTileInput): Promise<BuildNode> {
+export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom, server, models, parts }: ToolTileInput): Promise<BuildNode> {
   const entry = customEntryOf(custom);
   const name = entry ? entry.name : service.trim();
   if (!name) throw refuse("addToolTile", "A tool needs its application.");
@@ -3446,6 +3458,7 @@ export async function addToolTile(buildId: string, tree: readonly NodeTree[], { 
   const payload: Payload = { service: entry ? (entry as unknown as Json) : name, step: true };
   if (connection) payload.connection = connection;
   if (connection === "mcp" && runsAt && TOOL_RUNS_AT.includes(runsAt)) payload.runs_at = runsAt;
+  putParts(payload, parts ?? partsOfConnection(connection, runsAt, name));
   if (did) payload.scopes = did;
   if (session) payload.session = session;
   let extras: Record<string, Json | null>;
@@ -3971,9 +3984,20 @@ export const TOOL_RUNS_AT: readonly ToolRunsAt[] = ["web", "local"];
 /** How a tool was connected, and where an MCP server ran, as saved; null for what was never said. */
 export function toolConnectionOf(node: Pick<BuildNode, "payload">): { connection: ToolConnection | null; runsAt: ToolRunsAt | null } {
   const payload = payloadOf(node);
-  const connection = TOOL_CONNECTIONS.includes(payload.connection as ToolConnection) ? (payload.connection as ToolConnection) : null;
-  const runsAt = connection === "mcp" && TOOL_RUNS_AT.includes(payload.runs_at as ToolRunsAt) ? (payload.runs_at as ToolRunsAt) : null;
+  // AG-06: worked out from the four parts when only they were stored.
+  const connection = TOOL_CONNECTIONS.includes(payload.connection as ToolConnection) ? (payload.connection as ToolConnection) : connectionOfParts(storedPartsOf(payload));
+  const runsAt = connection === "mcp" ? (TOOL_RUNS_AT.includes(payload.runs_at as ToolRunsAt) ? (payload.runs_at as ToolRunsAt) : runsAtOfParts(storedPartsOf(payload))) : null;
   return { connection, runsAt };
+}
+
+/** AG-06: the four parts on an integration's payload, in place of any there. */
+function putParts(payload: Payload, parts: ConnectionParts): void {
+  const kept = storedPartsOf(parts as Record<string, unknown>);
+  for (const key of PART_KEYS) {
+    const value = kept[key];
+    if (value) payload[key] = (typeof value === "string" ? value : redactEntry(value).entry) as unknown as Json;
+    else delete payload[key];
+  }
 }
 
 /** The tools an MCP server's tool was seen calling, with how many times (`payload.tools_used`), most used first. Never typed. */
@@ -3989,9 +4013,10 @@ export function toolsUsedOf(node: Pick<BuildNode, "payload">): { name: string; c
 /**
  * Say how a tool was connected: built into the app, an MCP server, or the maker's own code (`payload.connection`), and
  * for an MCP server whether it ran at a web address or on the maker's computer (`payload.runs_at`). Null takes the
- * answer off; `runs_at` goes when the tool is not an MCP server.
+ * answer off; `runs_at` goes when the tool is not an MCP server. AG-06: the connection's four parts are stored beside it, as
+ * `parts` says them, else as the choice fills them.
  */
-export async function setToolConnection(node: BuildNode, connection: ToolConnection | null, runsAt: ToolRunsAt | null = null): Promise<BuildNode> {
+export async function setToolConnection(node: BuildNode, connection: ToolConnection | null, runsAt: ToolRunsAt | null = null, parts?: ConnectionParts): Promise<BuildNode> {
   if (node.type !== TOOL_TYPE) throw refuse("setToolConnection", "Only a tool is connected.");
   if (connection !== null && !TOOL_CONNECTIONS.includes(connection)) throw refuse("setToolConnection", "That is not a way to connect a tool.");
   if (runsAt !== null && !TOOL_RUNS_AT.includes(runsAt)) throw refuse("setToolConnection", "That is not where a server is hosted.");
@@ -4002,6 +4027,7 @@ export async function setToolConnection(node: BuildNode, connection: ToolConnect
   else delete payload.runs_at;
   // RT-04: only an MCP connection goes through a server.
   if (connection !== "mcp") delete payload.server;
+  putParts(payload, parts ?? partsOfConnection(connection, runsAt, stringOf(payload.service)));
   return upsertNode(withPayload(node, payload));
 }
 

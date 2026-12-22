@@ -34,6 +34,8 @@ import { SITE_URL } from "@/lib/site";
 import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
 import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
+import { PARTS_COPY, connectionLine, storedPartsOf } from "./connectionParts";
+import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
 import { effectiveSettings } from "./effectiveSettings";
 import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel, stepTitle, type Step } from "./graph";
 import { pieceLabel, sessionNumbersOf } from "./placement";
@@ -567,7 +569,18 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     const said = outcomeOf(payload);
     return said ? [`- ${STEP_ANSWERS_COPY.outcome}: ${inline(outcomeLabel(said))}`] : [];
   }
+  // AG-06: the harness's own tools a step used, by name with how many calls each.
+  if (key === "tools_used" && Array.isArray(value)) {
+    const uses = toolUsesOf(value);
+    return uses.length > 0 ? [`- ${TOOLS_USED_COPY.label}: ${inline(uses.map((use) => (use.calls ? `${use.name} (${use.calls})` : use.name)).join(", "))}`] : [];
+  }
   if (node.type === "integration") {
+    // AG-06: the connection's four parts, each under its label.
+    if (key === "called_as" || key === "through" || key === "ran_at" || key === "signed_in_with") {
+      const parts = storedPartsOf({ [key]: value });
+      const words = connectionLine(parts);
+      return words ? [`- ${PARTS_COPY[key]}: ${inline(words)}`] : [];
+    }
     if (key === "permissions" || key === "account") {
       // Both answers are written once, at the first of the two keys.
       const first = Object.keys(payload).find((name) => name === "permissions" || name === "account");

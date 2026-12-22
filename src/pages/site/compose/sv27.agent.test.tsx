@@ -120,15 +120,15 @@ describe("How did it run?", () => {
 
 describe("Approvals", () => {
   it("saves each mode; reviewer asks for a model; Not said stores nothing", () => {
-    for (const mode of ["full", "risky", "every", "reviewer"] as const) expect(cleanExtras("agent_config", approvalsPatch(mode, "haiku-5-5"))).toEqual({ approval_mode: mode, reviewer_model: mode === "reviewer" ? "haiku-5-5" : null });
-    expect(cleanExtras("agent_config", approvalsPatch(null))).toEqual({ approval_mode: null, reviewer_model: null });
+    for (const mode of ["full", "risky", "every", "reviewer"] as const) expect(cleanExtras("agent_config", approvalsPatch(mode, "haiku-5-5"))).toEqual({ approval_mode: mode, reviewer_model: mode === "reviewer" ? "haiku-5-5" : null, own_mode: null });
+    expect(cleanExtras("agent_config", approvalsPatch(null))).toEqual({ approval_mode: null, reviewer_model: null, own_mode: null });
     const onExtras = fields();
     choose("Approvals", "AI reviewer, then asks you when unsure");
     expect(screen.getByRole("textbox", { name: "Reviewer model" })).toBeTruthy();
     type("Reviewer model", "Haiku 5.5");
     expect(onExtras).toHaveBeenLastCalledWith("a1", { reviewer_model: "Haiku 5.5" });
     choose("Approvals", "Not said");
-    expect(onExtras).toHaveBeenLastCalledWith("a1", { approval_mode: null, reviewer_model: null });
+    expect(onExtras).toHaveBeenLastCalledWith("a1", { approval_mode: null, reviewer_model: null, own_mode: null });
   });
 });
 

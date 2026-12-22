@@ -5,11 +5,13 @@
 
 import { modelLabel } from "@/lib/models/registry";
 
+import { connectionLine } from "./connectionParts";
 import { effectiveSettings, modelsOnStep } from "./effectiveSettings";
 import { groupOfStep, type AgentModel, type Step } from "./graph";
 import { ranAsShown, servedByName } from "./ranAs";
 import { routeOf, type RouteBuild, type RouteStop } from "./route";
 import { SUBAGENT_ROLE, stepRoleLabel, subagentsIn } from "./stepModels";
+import { TOOLS_USED_COPY, toolsUsedFacts, type ToolsUsedFacts } from "./toolsUsed";
 
 export interface RouteFacts {
   /** Every link, outermost first. */
@@ -22,6 +24,8 @@ export interface RouteFacts {
   /** The model that answered, when it was not the one asked for, and who served it. */
   ranAs: string | null;
   servedBy: string | null;
+  /** AG-06: the harness's own tools it used, and the agents it started; null when none were recorded. */
+  used: ToolsUsedFacts | null;
 }
 
 export const ROUTE_VIEW_COPY = {
@@ -52,13 +56,16 @@ export function routeFactsOf(step: Step, build: RouteBuild): RouteFacts {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const model = main ? modelLabel(main.model) || main.model : null;
+  const stops = routeOf(step, build);
+  const harness = stops.filter((stop) => stop.role === "harness").pop()?.toolId ?? null;
   return {
-    stops: routeOf(step, build),
+    stops,
     model,
     others: rest.filter((row) => row.role !== SUBAGENT_ROLE).map((row) => ({ model: modelLabel(row.model) || row.model, role: row.role })),
     subagents: [...counts].map(([name, count]) => ({ model: name, count })),
     ranAs: ranAsShown(model, step.ranAs, settings?.session?.startedAt ?? null)?.model ?? null,
     servedBy: servedByName(step.servedBy, build),
+    used: toolsUsedFacts(step.toolsUsed, harness, subagentsIn(step).length),
   };
 }
 
@@ -76,18 +83,25 @@ export function routeAdds(facts: RouteFacts, step: Step, build: RouteBuild): boo
   return Boolean(facts.model && !same(facts.model, model ? modelLabel(model) || model : null));
 }
 
-/** The route a tile draws under its title; null when it says nothing more, and for a step that has no route of its own. */
+/**
+ * The route a tile draws under its title; null when it says nothing more, and for a step that has no route of its own. AG-06: a step
+ * that recorded the tools it used always says them; with nothing more to say of a prompt's route, `stops` and `model` are empty.
+ */
 export function routeLineOf(step: Step, build: RouteBuild): RouteFacts | null {
-  const draws = (step.kind === "prompt" && !step.summary) || (step.kind === "agent" && (step.route?.length ?? 0) > 0);
+  const draws = (step.kind === "prompt" && !step.summary) || (step.kind === "agent" && ((step.route?.length ?? 0) > 0 || Boolean(step.toolsUsed?.length)));
   if (!draws || step.id.endsWith(":instructions")) return null;
   const facts = routeFactsOf(step, build);
-  return routeAdds(facts, step, build) ? facts : null;
+  if (routeAdds(facts, step, build) || (facts.used && step.kind === "agent")) return facts;
+  return facts.used ? { ...facts, stops: [], model: null } : null;
 }
 
-/** The line's last links: "+ Sonnet 5.5 · Reviews", "+ Haiku 5.5 · 2 subagents". */
-export const moreModelsOf = (facts: Pick<RouteFacts, "others" | "subagents">): string[] => [
+/** The line's last links: "+ Sonnet 5.5 · Reviews", "+ Haiku 5.5 · 2 subagents". AG-06: "2 delegated agents" already counts them, so then only their model is said. */
+export const moreModelsOf = (facts: Pick<RouteFacts, "others" | "subagents"> & { used?: RouteFacts["used"] }): string[] => [
   ...facts.others.map((row) => `+ ${row.model} · ${stepRoleLabel(row.role)}`),
-  ...facts.subagents.map(({ model, count }) => `+ ${[model, ROUTE_VIEW_COPY.count(count)].filter(Boolean).join(" · ")}`),
+  ...facts.subagents.flatMap(({ model, count }) => {
+    if (facts.used) return model ? [`+ ${model} · ${stepRoleLabel(SUBAGENT_ROLE)}`] : [];
+    return [`+ ${[model, ROUTE_VIEW_COPY.count(count)].filter(Boolean).join(" · ")}`];
+  }),
 ];
 
 /** One row of the panel's Route section. */
@@ -96,8 +110,7 @@ export interface RouteRow {
   name: string;
   /** What its logo is looked up by; absent for an entry the registry does not list. */
   mark?: { tool: string } | { model: string };
-  connection?: RouteStop["connection"];
-  /** Where a tool ran, or what a model did. */
+  /** How a tool was connected, in one line ("MCP · Remote · OAuth"), or what a model did. */
   note?: string;
 }
 
@@ -107,13 +120,13 @@ export function routeRowsOf(facts: RouteFacts): RouteRow[] {
     label,
     name: link.name,
     ...(link.toolId ? { mark: { tool: link.name } } : null),
-    ...(link.connection ? { connection: link.connection } : null),
-    ...(link.runs_at ? { note: link.runs_at === "web" ? ROUTE_VIEW_COPY.remote : ROUTE_VIEW_COPY.local } : null),
+    ...(link.parts && connectionLine(link.parts) ? { note: connectionLine(link.parts) as string } : null),
   });
   const model = (label: string, name: string, note?: string): RouteRow => ({ label, name, mark: { model: name }, ...(note ? { note } : null) });
   return [
     ...facts.stops.filter((link) => link.role === "harness").map((link) => stop(ROUTE_VIEW_COPY.harness, link)),
     ...facts.stops.filter((link) => link.role !== "harness").map((link) => stop(ROUTE_VIEW_COPY.through, link)),
+    ...(facts.used?.categories.length ? [{ label: TOOLS_USED_COPY.tools, name: facts.used.categories.join(", "), note: TOOLS_USED_COPY.builtIn }] : []),
     ...(facts.model ? [model(ROUTE_VIEW_COPY.model, facts.model)] : []),
     ...facts.others.map((row) => model(ROUTE_VIEW_COPY.model, row.model, stepRoleLabel(row.role))),
     ...(facts.ranAs ? [model(ROUTE_VIEW_COPY.ranAs, facts.ranAs)] : []),

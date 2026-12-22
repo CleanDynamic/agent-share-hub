@@ -60,11 +60,11 @@ describe("the panel's rows", () => {
   it("are Harness, Through, Model and Subagents, with the connection and where it ran", () => {
     const { step, build } = read({ route: ROUTE }, [subagent("s1", "Haiku 5.5"), subagent("s2", "Haiku 5.5")]);
     const facts = routeFactsOf(step, build);
-    expect(routeRowsOf(facts).map(({ label, name, connection, note }) => [label, name, connection, note])).toEqual([
-      ["Harness", "Claude Code", undefined, undefined],
-      ["Through", "GitHub", "mcp", ROUTE_VIEW_COPY.remote],
-      ["Model", "Opus 5.5", undefined, undefined],
-      ["Subagents", "Haiku 5.5 × 2", undefined, undefined],
+    expect(routeRowsOf(facts).map(({ label, name, note }) => [label, name, note])).toEqual([
+      ["Harness", "Claude Code", undefined],
+      ["Through", "GitHub", "MCP · Remote"],
+      ["Model", "Opus 5.5", undefined],
+      ["Subagents", "Haiku 5.5 × 2", undefined],
     ]);
     expect(modelsLineOf(facts, "Opus 5.5")).toBe("Opus 5.5 and Haiku 5.5");
   });

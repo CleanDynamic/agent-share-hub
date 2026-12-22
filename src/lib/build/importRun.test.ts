@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readIntakeFile } from "../../../supabase/functions/_shared/intake/read-file.ts";
 import { promptGroups, promptsOfProposal } from "./addSession";
 import { groupBatches, rowsOfGroups } from "./importGroups";
-import { landsAsSession, modelNameOf, routeOfCalls, runMeta, runOfProposal, runTiles, sessionProposal, withRun } from "./importRun";
+import { landsAsSession, modelNameOf, ownCallsOf, routeOfCalls, runMeta, runOfProposal, runTiles, sessionProposal, withRun } from "./importRun";
 import type { TranscriptProposal } from "./intake";
 import { sessionsMetaOf } from "./making";
 
@@ -52,6 +52,19 @@ describe("RT-10: a session's run", () => {
     expect(groups).toHaveLength(2);
     expect(meta).toMatchObject({ model: "Opus 4.7", model_changes: [{ from_node_id: groups[1].prompt.id, model: "Sonnet 4.6" }] });
     expect(groups.map((group) => payload(group.prompt).ran_as)).toEqual([undefined, "Haiku 4.5"]);
+  });
+
+  it("AG-06: a step keeps the names of the harness's own tools and how many calls each, never what they were given", () => {
+    const proposal = fixture("rt-10/opencode-1.19.6.json");
+    const { groups } = land(proposal);
+    const used = groups.flatMap((group) => (payload(group.prompt).tools_used as { name: string; calls: number; from: string }[] | undefined) ?? []);
+    expect(used.length).toBeGreaterThan(0);
+    for (const tool of used) expect(Object.keys(tool).sort()).toEqual(["calls", "from", "name"]);
+    // What went outside the harness is on the route, not here.
+    expect(used.some((tool) => /github/i.test(tool.name))).toBe(false);
+    expect(ownCallsOf([{ name: "Read", calls: 2 }, { name: "Read", calls: 1, subagent: "a1" }, { name: "create_issue", calls: 1, server: "github" }])).toEqual({ tools_used: [{ name: "Read", calls: 2, from: "import" }] });
+    expect(ownCallsOf([{ name: "Read", calls: 1, subagent: "a1" }], "a1")).toEqual({ tools_used: [{ name: "Read", calls: 1, from: "import" }] });
+    expect(ownCallsOf([])).toEqual({});
   });
 
   it("an MCP server is said to be one", () => {

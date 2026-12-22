@@ -8,7 +8,6 @@ import { ModelMark } from "@/components/brand/ModelMark";
 import { redactAgentFile, removedFrom } from "@/lib/agents/agentFileRedact";
 import { FILE_HARNESS, contextFileName, type AgentFileRead, type AgentFileResult } from "@/lib/agents/agentFiles";
 import { AGENT_FILE_COPY, AGENT_FILE_FORMATS, AGENT_FILE_MAX, type AgentFileFormat } from "@/lib/agents/agentSource";
-import { approvalLabel } from "@/lib/build/harnessMap";
 import { toolName } from "@/lib/tools/registry";
 
 import { Alert, BODY_TEXT, Block, BlockHead, FactList, FactRow, FieldArea, FileButton, GROW, Hint, Inline, REVIEW_NOTE, Row, Spread, TextLink } from "./modalRecipes";
@@ -165,7 +164,7 @@ function ReadRows({ read }: { read: AgentFileRead }) {
           </>
         ) : null,
     },
-    { label: PASTE_FILE_COPY.approval, value: read.approval ? approvalLabel(read.approval, read.harness) : null },
+    { label: PASTE_FILE_COPY.approval, value: read.mode },
     { label: PASTE_FILE_COPY.instructions, value: read.instructions ? PASTE_FILE_COPY.words(wordsIn(read.instructions)) : null },
     { label: PASTE_FILE_COPY.skills, value: names(read.skills) },
     { label: PASTE_FILE_COPY.hooks, value: names(read.hooks) },

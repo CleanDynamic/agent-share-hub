@@ -7,7 +7,7 @@ import { PART_OF_LABEL } from "@/lib/build/codePart";
 import type { Step } from "@/lib/build/graph";
 import { MERGE_LABEL, WORKSPACE_COPY } from "@/lib/build/teamFields";
 import { modelRunLine } from "@/lib/build/modelRun";
-import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, SCORING_LABEL } from "@/lib/build/tileExtras";
+import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, SCORING_LABEL, checkReviewerText } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 import { atOnceLabel, finishLabel, startLabel } from "@/lib/build/agentBehaviour";
 import { TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, accessOfPermission } from "@/lib/build/toolAccess";
@@ -112,7 +112,7 @@ export function partFieldsOf(step: Step, names: Readonly<Record<string, string>>
     case "check": {
       const check = step.check;
       add("method", PART_FIELD_COPY.method, check?.method ? CHECK_METHOD_LABEL[check.method] : null);
-      add("reviewer", PART_FIELD_COPY.reviewer, check?.reviewer ? CHECK_REVIEWER_LABEL[check.reviewer] : null);
+      add("reviewer", PART_FIELD_COPY.reviewer, check ? checkReviewerText(check) : null);
       add("scoring", PART_FIELD_COPY.scoring, check?.scoring ? [SCORING_LABEL[check.scoring.how], check.scoring.target].filter(Boolean).join(" · ") : null);
       add("model", PART_FIELD_COPY.modelTested, check?.modelTested ? [modelLabel(check.modelTested.model) || check.modelTested.model, check.modelTested.version].filter(Boolean).join(" · ") : null);
       add("evidence", PART_FIELD_COPY.evidence, check?.evidence ? [check.evidence.name, check.evidence.url].filter(Boolean).join(" · ") : null);

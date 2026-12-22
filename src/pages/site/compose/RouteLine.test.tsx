@@ -1,6 +1,6 @@
 // RT-08: the route's line, a session's tools and a subagent's card as drawn: the connection mark stands with the logo, never instead of it.
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Json } from "@/integrations/supabase/types";
@@ -39,6 +39,40 @@ describe("RouteLine", () => {
     expect(container).toBeEmptyDOMElement();
     cleanup();
     expect(render(<RouteLine step={buildOf({ route: ROUTE }).steps[0]} />).container).toBeEmptyDOMElement();
+  });
+});
+
+describe("AG-06: the harness's own tools", () => {
+  const draw = (payload: Record<string, unknown>, children: NodeTree[] = []) => {
+    const build = buildOf(payload, children);
+    render(<RouteBuildContext.Provider value={build}><RouteLine step={build.steps[0]} /></RouteBuildContext.Provider>);
+  };
+  const USED = [{ name: "Read", calls: 2, from: "import" }, { name: "Write", calls: 2, targets: ["letters/C-0147.md"], from: "import" }];
+
+  it("end the line in plain categories, and Show calls opens the calls the import kept", () => {
+    draw({ route: ROUTE, tools_used: USED });
+    expect(screen.getByTestId("tools-used")).toHaveTextContent("· Used tools: Read files, Write files");
+    expect(screen.queryByTestId("calls")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show calls" }));
+    expect(screen.getAllByTestId("call-row").map((row) => row.textContent)).toEqual(["Read2 calls", "Writeletters/C-0147.md", "Write1 call"]);
+    expect(screen.getByTestId("calls")).toHaveTextContent("4 calls, from the imported session");
+    fireEvent.click(screen.getByRole("button", { name: "Hide calls" }));
+    expect(screen.queryByTestId("calls")).toBeNull();
+  });
+
+  it("have no Show calls when no calls were kept, and stand alone when the route adds nothing", () => {
+    draw({ tools_used: [{ name: "Read" }] });
+    expect(screen.getByRole("group", { name: "Used tools: Read files" })).toHaveTextContent("Used tools: Read files");
+    expect(screen.queryByTestId("route-stop")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("count the agents it started once, with the model they used", () => {
+    draw({ tools_used: [...USED, { name: "Agent", calls: 1, from: "import" }] }, [node("s1", "agent_config", "Read it", { subagent: true, model: "Haiku 5.5" }, [], "p1")]);
+    const line = screen.getByTestId("route-line");
+    expect(line).toHaveTextContent("+ Haiku 5.5 · Subagent");
+    expect(line).toHaveTextContent("Used tools: Read files, Write files, 1 delegated agent");
+    expect(line).not.toHaveTextContent("1 subagent");
   });
 });
 

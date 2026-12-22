@@ -28,6 +28,7 @@ import { MODEL_CHANGES_MAX, type ModelChange } from "./modelChanges";
 import { ROUTE_MAX, refKey, toolRefOf, type RouteLink, type RouteRef } from "./routeShape";
 import type { Captured } from "./sessionFacts";
 import { subagentFactsOf, STEP_MODELS_MAX } from "./stepModels";
+import { toolUsesOf } from "./toolsUsed";
 import type { BuildNodeInsert } from "./types";
 
 const TITLE_MAX = 120;
@@ -94,6 +95,16 @@ export function routeOfCalls(harness: string | null, calls: readonly ProposedToo
   return [...(own ? [{ role: "harness", ref: own } as RouteLink] : []), ...links].slice(0, ROUTE_MAX);
 }
 
+/**
+ * AG-06: the harness's own tools one step called, or one of its subagents (`agent`), with how many calls each. Names and counts are
+ * all a reader keeps. What it called outside itself is on its route.
+ */
+export function ownCallsOf(calls: readonly ProposedToolCall[] | undefined, agent: string | null = null): Record<string, Json> {
+  const own = (calls ?? []).filter((call) => (call.subagent ?? null) === agent && !call.server && !call.outside);
+  const uses = toolUsesOf(own.map((call) => ({ name: call.name, calls: call.calls, from: "import" })));
+  return uses.length > 0 ? { tools_used: uses as unknown as Json } : {};
+}
+
 /** A subagent, before it has an id. `inside` is the subagent that started it, by its place in the list; null for the step itself. */
 interface RunSubagent {
   localId: string;
@@ -125,7 +136,7 @@ export interface ImportRun {
   tiles: readonly { type: string; title: string | null; payload: Record<string, Json>; sourceRef: ProposedNode["source_ref"] }[];
 }
 
-function subagentOf(node: ProposedNode, known: ReadonlySet<string>): RunSubagent {
+function subagentOf(node: ProposedNode, known: ReadonlySet<string>, calls: readonly ProposedToolCall[] | undefined): RunSubagent {
   const raw = node.payload as Raw;
   const model = said(raw.model);
   const by = said(raw.started_by);
@@ -134,7 +145,7 @@ function subagentOf(node: ProposedNode, known: ReadonlySet<string>): RunSubagent
     localId: said(raw.agent_id) || node.local_id,
     inside: by && known.has(by) ? by : null,
     title: said(node.title).slice(0, TITLE_MAX) || null,
-    payload: { subagent: true, system_prompt: "", ...(model ? { model: modelNameOf(model) } : null), ...facts } as Record<string, Json>,
+    payload: { subagent: true, system_prompt: "", ...(model ? { model: modelNameOf(model) } : null), ...facts, ...ownCallsOf(calls, said(raw.agent_id) || node.local_id) } as Record<string, Json>,
   };
 }
 
@@ -207,10 +218,11 @@ export function runOfProposal(proposal: TranscriptProposal, harness: string | nu
     steps.set(turn, {
       payload: {
         ...(route.length > 0 ? { route: route as unknown as Json } : null),
+        ...ownCallsOf(event.payload.tools),
         ...(others.length > 0 ? { models: others.map((model) => ({ model, role: "other" })) as unknown as Json } : null),
         ...(answered && answered !== started ? { ran_as: answered } : null),
       },
-      subagents: mine.map((node) => subagentOf(node, known)),
+      subagents: mine.map((node) => subagentOf(node, known, event.payload.tools)),
       changedTo: started && started !== now ? started : null,
     });
     now = started ?? now;

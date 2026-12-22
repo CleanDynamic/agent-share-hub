@@ -22,9 +22,10 @@
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolName } from "@/lib/tools/registry";
 
-import { agentFieldsOf, APPROVAL_LABEL } from "./agentFields";
+import { agentFieldsOf } from "./agentFields";
 import { buildSteps, type Step } from "./graph";
 import { deploymentName, deploymentTilesOf, idOfRef, providerName, VOICE_MODE_LABEL, type DeploymentTile } from "./deployment";
+import { agentApprovalText } from "./harnessMap";
 import { gpusWord, modelRunOf } from "./modelRun";
 import { agentSetupItemsOf } from "./setup";
 import { mentionsOf } from "./mentions";
@@ -111,7 +112,9 @@ function agentDraft(node: Node): Draft {
   const runsIn = harness ? (toolName(harness) ?? harness) : fields.framework ? (toolName(fields.framework) ?? fields.framework) : "";
   if (runsIn) lines.push(runsIn);
   if (str(payload.model)) lines.push(str(payload.model));
-  if (fields.approvalMode) lines.push(APPROVAL_LABEL[fields.approvalMode]);
+  // AG-05: its harness's own word, short enough for a map.
+  const approvals = fields.ownMode?.name ?? agentApprovalText(fields);
+  if (approvals) lines.push(approvals);
   if (node.type === "team") {
     const pattern = patternOf(payload.pattern);
     if (pattern) lines.push(AGENT_PATTERN_LABEL[pattern]);

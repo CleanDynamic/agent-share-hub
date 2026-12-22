@@ -22,6 +22,7 @@ import { retrievalOf } from "@/lib/build/retrieval";
 import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
 import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromptDialog";
 import { modelDraftOf } from "@/lib/build/customEntry";
+import { partsOf, partsOfConnection, sameParts } from "@/lib/build/connectionParts";
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
 import type { CodeInsideInput, CodeInsideSeed } from "./CodeInsideDialog";
@@ -117,6 +118,9 @@ export function editEyebrow(view: DetailsView): string {
 
 /* ── what each dialog starts with ── */
 
+/** A tool's four parts, stored or read from its choice. */
+const partsOfView = (view: V<"tool">) => partsOf({ service: view.service, connection: view.connection, runs_at: view.runsAt, ...payloadOf(view) });
+
 export function toolCurrent(view: V<"tool">): AddToolInput {
   const rows = toolRows(payloadOf(view));
   const value = (name: string, key: string): string => rows.find((row) => row.name === name)?.values[key] ?? "";
@@ -134,6 +138,8 @@ export function toolCurrent(view: V<"tool">): AddToolInput {
     // RT-04: its server and the models it ran.
     server: view.connection === "mcp" ? serverOf(payloadOf(view).server) : null,
     models: toolModelsOf(payloadOf(view).models),
+    // AG-06: its four parts, when they say other than its choice fills.
+    ...(sameParts(partsOfView(view), partsOfConnection(view.connection, view.runsAt, view.service)) ? null : { parts: partsOfView(view) }),
   };
 }
 
@@ -216,7 +222,7 @@ export function checkCurrent(view: V<"check">): CheckSeed {
 }
 
 /** SV-29: the Check's comparison and eval harness keys, as stored; the window edits these and Save writes what changed. */
-const EVAL_KEYS = ["test_set", "metric", "rows", "design", "failure_types", "graders", "judge_model", "framework", "runs_per_case", "gate"] as const;
+const EVAL_KEYS = ["test_set", "metric", "rows", "design", "failure_types", "graders", "judge_model", "framework", "runs_per_case", "gate", "reviewer_model"] as const;
 const extrasOf = (payload: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(EVAL_KEYS.flatMap((key) => (payload[key] !== undefined && payload[key] !== null ? [[key, payload[key]]] : [])));
 
 export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
@@ -243,6 +249,7 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
+    ownMode: agentFieldsOf(payloadOf(view)).ownMode ?? null,
     channels: view.runs?.channels ?? [],
     builtInTools: builtInToolsOf(payloadOf(view)),
     file: agentFileOf(payloadOf(view)),
@@ -342,7 +349,12 @@ export function saveTool(view: V<"tool">, input: AddToolInput, h: H): void {
   if (input.service !== view.service) h.onFields(id, { service: input.service });
   if (input.scopes !== view.scopes) h.onFields(id, { scopes: input.scopes });
   const at = input.connection === "mcp" ? (input.runsAt ?? null) : null;
-  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null)) h.onToolConnection?.(id, input.connection, at);
+  // AG-06: the four parts go with it only when they say other than the choice fills; else it is filled where it is written.
+  const parts = input.parts ?? partsOfConnection(input.connection, at, view.service);
+  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null) || !sameParts(parts, partsOfView(view))) {
+    if (input.parts) h.onToolConnection?.(id, input.connection, at, input.parts);
+    else h.onToolConnection?.(id, input.connection, at);
+  }
   // SW-07 P1: only what changed; a `delegated` tool saved unchanged keeps `delegated`.
   const access = accessPatch(payloadOf(view), { access: input.permissions === "delegated" ? "write" : (input.permissions ?? null), account: input.account ?? null });
   if (Object.keys(access).length > 0) h.onExtras?.(id, access);
@@ -477,7 +489,8 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
     if (changed) h.onExtras?.(id, changed);
   } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
-  if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
+  // AG-05: with the mode's own name; an old agent's one of the four is left alone until it is answered again.
+  if ((input.approval ?? null) !== (was.approval ?? null) || !same(input.ownMode ?? null, was.ownMode ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel, input.ownMode ?? null));
   // AG-03: the file it was read from, and its harness's own tools.
   if (view.kind === "agent") {
     const kept = { ...(!same(input.file ?? null, was.file ?? null) ? { agent_file: input.file ?? null } : null), ...(!same(input.builtInTools ?? [], was.builtInTools ?? []) ? { built_in_tools: input.builtInTools ?? null } : null) };

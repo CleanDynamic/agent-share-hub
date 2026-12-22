@@ -12,7 +12,8 @@
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
 import { ANSWER_COPY, answerStatesOf, hidesValue, type AgentStated, type TeamStated } from "@/lib/agents/answerSource";
-import { AGENT_FILE_COPY, builtInToolsOf } from "@/lib/agents/agentSource";
+import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
+import { TOOL_OF_FORMAT } from "@/lib/agents/builtInTools";
 import { VERSION_COPY } from "./agentVersions";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
@@ -28,12 +29,15 @@ import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
 import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
 import { modelLabel } from "@/lib/models/registry";
-import { toolName } from "@/lib/tools/registry";
+import { categoriesOf } from "@/lib/tools/builtInTools";
+import { toolFor, toolName } from "@/lib/tools/registry";
+import { CALLED_AS_LABEL, PARTS_COPY, RAN_AT_LABEL, SIGNED_IN_LABEL, partsOf, storedPartsOf, throughLabel, type PART_KEYS } from "./connectionParts";
+import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
 import { CONNECTION_LABEL, wordCount } from "@/lib/build/graph";
 import {
   AGENT_PATTERN_LABEL,
   CHECK_METHOD_LABEL,
-  CHECK_REVIEWER_LABEL,
+  checkReviewerText,
   EFFORT_LABEL,
   SCORING_LABEL,
   TOOL_PERMISSION_LABEL,
@@ -310,9 +314,9 @@ const CHECK: readonly SectionDef[] = [
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
   }),
-  S("reviewer", "Reviewer", "Builder, user or client", (tile) => {
-    const reviewer = checkExtrasOf(payloadOf(tile)).reviewer;
-    return reviewer ? one("Reviewer", CHECK_REVIEWER_LABEL[reviewer]) : null;
+  S("reviewer", "Reviewer", "Builder, user, client or a model", (tile) => {
+    const reviewer = checkReviewerText(checkExtrasOf(payloadOf(tile)));
+    return reviewer ? one("Reviewer", reviewer) : null;
   }),
   S("scoring", "Scoring method", "Pass or fail, metric vs target, rating, A/B", (tile) => {
     const scoring = checkExtrasOf(payloadOf(tile)).scoring;
@@ -379,6 +383,19 @@ const FILE: readonly SectionDef[] = [
   S("outputs", "Outputs", "The steps that take it in", outputsOf),
 ];
 
+/** AG-06: the parts of a connection its choice does not already say. */
+function partRows(payload: Record<string, unknown>): [string, string | null][] {
+  const parts = storedPartsOf(payload);
+  const fills = partsOf({ ...payload, called_as: null, through: null, ran_at: null, signed_in_with: null });
+  const more = (key: (typeof PART_KEYS)[number]) => JSON.stringify(parts[key]) !== JSON.stringify(fills[key]);
+  return [
+    [PARTS_COPY.called_as, parts.called_as && more("called_as") ? CALLED_AS_LABEL[parts.called_as] : null],
+    [PARTS_COPY.through, parts.through && more("through") ? throughLabel(parts.through) : null],
+    [PARTS_COPY.ran_at, parts.ran_at && more("ran_at") ? RAN_AT_LABEL[parts.ran_at] : null],
+    [PARTS_COPY.signed_in_with, parts.signed_in_with && more("signed_in_with") ? SIGNED_IN_LABEL[parts.signed_in_with] : null],
+  ];
+}
+
 const TOOL: readonly SectionDef[] = [
   S("tool", "Tool", "External app the model used", (tile) => {
     if (tile.kind !== "tool") return null;
@@ -387,9 +404,9 @@ const TOOL: readonly SectionDef[] = [
     if (!custom?.link && !custom?.made_by) return one("Tool", tile.service);
     return rows([["Tool", tile.service], ["Link", custom.link ?? null], ["Made by", custom.made_by === "maker" ? "The app's maker" : custom.made_by === "other" ? "Someone else" : null]]);
   }, true),
-  S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
+  S("connected", "Connection method", "MCP server, native integration, custom code and 5 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
-    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
+    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null], ...partRows(payloadOf(tile))]);
   }),
   S("did", "Actions performed", "", (tile) => (tile.kind === "tool" ? prose(tile.scopes) : null)),
   S("permissions", "Permissions", "Read only or read and write, and whose account", (tile) => {
@@ -422,9 +439,13 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("tools", "Available tools", "Apps the agent can call", (tile) => {
     if (tile.kind !== "agent") return null;
     // AG-03: its harness's own tools first; they are no app of the build.
-    const own = builtInToolsOf(payloadOf(tile));
+    // AG-06: said by their plain categories, with what it was recorded using; the native names stay in its window and its calls.
+    const payload = payloadOf(tile);
+    const file = agentFileOf(payload);
+    const harness = toolFor(tile.setup?.harness)?.id ?? (file ? TOOL_OF_FORMAT[file.format] : null) ?? null;
+    const own = categoriesOf(harness, [...builtInToolsOf(payload), ...toolUsesOf(payload.tools_used).map((use) => use.name)]);
     const apps = tile.setup?.tools ?? [];
-    return chips([...own, ...apps], [own.length > 0 ? `${own.length} ${AGENT_FILE_COPY.builtIn}` : null, apps.length > 0 || own.length === 0 ? noun(apps.length, "app") : null].filter(Boolean).join(" · "));
+    return chips([...own, ...apps], [own.length > 0 ? TOOLS_USED_COPY.builtIn : null, apps.length > 0 || own.length === 0 ? noun(apps.length, "app") : null].filter(Boolean).join(" · "));
   }),
   // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
   S("starts", "When it starts", "", (tile) => {
