@@ -26,7 +26,6 @@ export const COMPARE_COPY = {
   originalRow: (step: string, name: string) => `${step} as ${name} posted it`,
   suggestedRow: (handle: string) => `${handle}'s edit`,
   changed: "Changed",
-  nowRow: (step: string) => `${step} as it is now`,
   changedSince: "The original changed after this edit was suggested, so all three are shown.",
   gone: "This step has since been removed",
   nothing: "Nothing changed",

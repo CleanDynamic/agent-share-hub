@@ -53,7 +53,6 @@ export const WORK_COPY = {
   deleted: "Comment deleted",
   /** The box. */
   quoteRemove: "Take the quote off",
-  quoting: "Quoting",
   suggestingNote: "Your changes are marked against the original. Add a note for the builder.",
   suggestingNoChange: "Change the text, model or tool to suggest an edit.",
   spansMore: "This edit covers more than one part.",
@@ -62,7 +61,6 @@ export const WORK_COPY = {
   suggestModel: "Model",
   suggestTool: "Tool",
   /** Output. */
-  attachOutput: "Attach an output",
   attachImage: "Image",
   attachFile: "File",
   attachText: "Text",

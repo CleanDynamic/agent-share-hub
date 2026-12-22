@@ -88,9 +88,7 @@ export const CHECK_DIALOG_COPY = {
   /** SW-08: where it can be seen; the stored key is `evidence`, a word that never shows. */
   evidence: "Where to see it",
   evidenceLine: "Log, screenshot or link",
-  evidenceUrl: "Output URL",
   evidenceFile: "Upload a file",
-  evidenceBad: "Format: example.com/results",
   remove: "Remove",
   add: "Add",
   cancel: "Cancel",

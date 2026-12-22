@@ -54,5 +54,21 @@ Extend these; never build them twice.
 - **`VIEWS=./views3.js`:** the opened states.
 - **`lib.js`:** the helpers.
 - **Running it:** run from the repo root with a dev server on port 8080.
-- **`source/ScratchOpenBuilds.tsx.txt`:** the scratch page that drew OpenBuilds and the space for these pictures, kept as a record. CN-00 replaced it with the fixture page `vision-openbuilds` (`src/pages/dev/VisionOpenBuilds.tsx`, `?view=space` for the space), which `views2.js` now opens.
 - **`HYPOTHESIS.md`:** every addition, with what main showed.
+
+## As built
+
+CN-00 to CN-13 are in the code. These differences from the pictures and the prompts were accepted. The reasons are in each `design/audits/cn/cn-nn-before.md`; the page by page check is `design/audits/cn/cn-13-pages.md`.
+
+- **OpenBuilds is drawn by `vision-openbuilds`** (`?view=space` for a space). The scratch page is gone.
+- **Links before the migration (H2, H26).** `useRelations` answers nothing until CN-00's view is applied, so the byline and the step's count row fall back to what the build page already reads. Those reads feed the page's own panels too, so they stay.
+- **Source changed (H22)** compares with the step as it was when it was copied. A rebuild made before CN-02 kept no copy, so its own step stands for it.
+- **Work in a space (H9)** reads attachments by space, not `useRelations`, which is read by build.
+- **A dataset's line (CN-07)** wraps on a phone once it says how many other builds use it.
+- **Where the reason for a notification is said (L2):** in the row's menu, not on the row.
+- **The bell (H13)** is private, off by default, and pressing it on someone you don't follow follows them.
+- **The profile (H31)** says "Step n used in n builds" for one step, once its migration is applied. Nothing is ranked.
+- **The same selection (H33)** is written to the address from the List as well as the Map. A reload opens the List.
+- **A removed step (CN-12)** shows a copy only where another posted build still has one. What a builder took out is not kept.
+- **The weekly email (CN-12)** is written and off: the site has no email sender.
+- **Share previews (H20):** a crawler that runs no scripts sees the site's own title, because the part of an address after # never reaches a server.

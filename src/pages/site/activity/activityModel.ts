@@ -215,7 +215,6 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
 /** CS-11: the words a row says, from CONNECTIVITY.md section 9. A step number is worked out when the row is shown (`n.step`). */
 export const ACTIVITY_COPY = {
   suggestionOn: (step: string | null) => (step ? `suggested an edit to ${stepPhrase(step)} of` : "suggested an edit to"),
-  suggestionUsed: "used your suggestion in",
   pieceUsed: (step: string | null) => (step ? `used ${stepPhrase(step)} of your build in` : "used a step of your build in"),
   /** CN-12: the step your suggestion went into, edited since. */
   stepEdited: (step: string | null) => (step ? `edited ${stepPhrase(step)}, which uses your suggestion, in` : "edited the step that uses your suggestion in"),

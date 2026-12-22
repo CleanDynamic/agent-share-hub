@@ -37,8 +37,6 @@ export const PICTURE_COPY = {
   changeHeader: "Change header",
   removePicture: "Remove picture",
   removeHeader: "Remove header",
-  cropPicture: "Crop picture",
-  cropHeader: "Crop header",
   uploading: (percent: number) => `Uploading ${percent}%`,
   failed: "Couldn't save the picture. Try again.",
 } as const;

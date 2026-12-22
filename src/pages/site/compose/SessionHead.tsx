@@ -64,8 +64,6 @@ export const SESSION_HEAD_COPY = {
   /** SV-05 P3: an import that wrote fewer tiles than its session has prompts. */
   imported: (have: number, of: number) => `${have} of ${of} prompts imported`,
   retry: "Retry",
-  /** F55: the word is "step"; the icon shows the plus. */
-  addToThis: "Add step",
   /** F48: a session with no harness: a button that opens the harness choice. */
   chooseHarness: "Choose harness",
   moveUp: "Move up",

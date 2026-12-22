@@ -53,7 +53,6 @@ export const RUNS_COPY = {
   atMost: "At most",
   times: "times",
   time: "Time",
-  timeHint: "HH:MM",
   presets: "Repeats",
 } as const;
 
