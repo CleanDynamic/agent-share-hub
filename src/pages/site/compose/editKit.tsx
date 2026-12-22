@@ -118,7 +118,8 @@ export function MakesBlock({ id, rows: initial, phone, handlers, empty }: { id: 
   return (
     <Block label={EDIT_COPY.makes} testId="edit-makes">
       {edges && edges.outputs.length > 0 ? <OutputsSection stepId={id} rows={edges.outputs} phone={phone} /> : <BlockHead label={EDIT_COPY.makes} count={String(rows.length)} heading />}
-      {empty ? <Hint testId="edit-goes-into-empty">{empty}</Hint> : null}
+      {/* TR-04: a piece of this step that a step takes in says so on its row, so nothing says otherwise under it. */}
+      {empty && !edges?.outputs.some((row) => row.usedIn.length > 0) ? <Hint testId="edit-goes-into-empty">{empty}</Hint> : null}
       <div style={PANEL_LIST}>
         {rows.map((row) =>
           row.isNew ? (

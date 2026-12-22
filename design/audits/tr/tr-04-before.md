@@ -26,9 +26,9 @@ A session's branch is a new kind of input. It is stored as the others are, `{ ki
 
 ## Plan
 
-- Part 1: `stepGroups.ts` (a later version by `based_on`), `graph.ts` (made commands and text as inputs), `stepEdges.ts` (names and numbers from the groups), the List's inputs row, the windows' line -> verified by: `stepEdges.test.ts`, `stepGroups.test.ts`, `BuildList.inputs.test.tsx`.
-- Part 1b: `inputPicker.ts` and `InputPicker.tsx`, used by a step's window and the composer -> verified by: `inputPicker.test.ts`, `InputPicker.test.tsx`.
-- Part 2: "Used in 5 and 7" in a piece's footer -> verified by: `BuildList.inputs.test.tsx`.
+- Part 1: `stepGroups.ts` (a later version by `based_on`), `graph.ts` (made commands and text as inputs), `stepEdges.ts` (names and numbers from the groups), the List's inputs row, the windows' line -> verified by: `stepEdges.test.ts`, `BuildList.test.tsx`, `EdgeSections.test.tsx`.
+- Part 1b: `inputPickerModel.ts` and `InputPicker.tsx`, used by a step's window and the composer -> verified by: `InputPicker.test.tsx`, the walk.
+- Part 2: "Used in 5 and 7" in a piece's footer -> verified by: `stepEdges.test.ts`, `BuildList.test.tsx`.
 - Part 3: `BeforeYouSend.tsx`, one row per piece -> verified by: `BeforeYouSend.test.tsx`.
-- Part 4: the map's lines and boxes -> verified by: `sessionMap.test.ts`.
-- Part 5: a step added before Step 5 -> verified by: `linksById.test.ts`, `work.test.ts`, the walk in `e2e/tile-rule/walk.spec.ts`.
+- Part 4: the map's lines and boxes -> verified by: `linksById.test.ts`.
+- Part 5: a step added before Step 5 -> verified by: `linksById.test.ts`, the walk in `e2e/tile-rule/walk.spec.ts`.

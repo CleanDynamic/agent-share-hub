@@ -46,10 +46,10 @@ const STEP_5 = idOf(cli, "Add the migration from v1 files");
 const CHECK = idOf(cli, "Every v1 fixture loads");
 const SEND = idOf(newsletter, "Send the approved issue with its cover");
 
-async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage();
-  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), theme);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
   await installFakeDb(page, seed);
@@ -177,7 +177,110 @@ test.describe("the tile rule walk", () => {
     await legacy.close();
   });
   test.fixme("TR-03: pieces inside a step are full pieces (02, 03)", async () => {});
-  test.fixme("TR-04: links by id and version (09-panel-workflow, 11-composer-moved-piece)", async () => {});
+  test("TR-04: links by id and version (02, 09-panel-workflow, 10)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const stepOf = (page: Page, name: string) => page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name }) }).first();
+    /** What a step takes in, as its row says it: "config-by-command.md 2.1". */
+    const inputsOf = (page: Page, name: string) => stepOf(page, name).getByTestId("step-input").evaluateAll((all) => all.map((one) => [...one.querySelectorAll(":scope > span:not([aria-hidden])")].map((part) => part.textContent).join(" ")));
+
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const { page } = shown;
+      await expect(page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
+      // Part 1: two inputs, each by the piece's own number.
+      expect(await inputsOf(page, "Write the schema from the audit")).toEqual(["config-by-command.md 2.1", "config-issues.md 3.1"]);
+      expect(await inputsOf(page, "Add the migration from v1 files")).toEqual(["src/config/schema.ts 4.2"]);
+      // Part 2: the piece says which steps use it.
+      const schema = page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" });
+      await expect(schema.locator("[data-used-in]")).toHaveText(/^Used in 5\b/);
+      // Part 3: one row per piece, which opens the piece.
+      const before = page.getByTestId("build-before-you-send");
+      const row = before.getByRole("link", { name: /^Paste config-by-command\.md Before Step 4 2\.1$/ });
+      await expect(row).toBeVisible();
+      if (!phone) {
+        await before.scrollIntoViewIfNeeded();
+        await frame(page, "tr-04-before-you-send");
+      }
+      await row.click();
+      const piece = page.getByTestId("output-tile").filter({ hasText: "config-by-command.md" }).first();
+      await expect(piece).toBeInViewport();
+      await expect(piece).toHaveAttribute("data-selected", "true");
+      await frame(page, phone ? "tr-04-piece-390" : "tr-04-piece");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+
+    const letter = await open(browser, seedFor("newsletter"), `/b2/${newsletter.build.slug}`);
+    await letter.page.getByTestId("build-before-you-send").scrollIntoViewIfNeeded({ timeout: 60_000 });
+    await frame(letter.page, "09-panel-workflow");
+    expect(letter.errors).toEqual([]);
+    await letter.close();
+  });
+
+  test("TR-04: an input picked by hand, from any session (Part 1b)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const PHONE = 390;
+    for (const [width, theme] of [1440, 1180, 900, PHONE].flatMap((size) => (["dusk", "exhibition"] as const).map((one) => [size, one] as const))) {
+      const shown = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`, width === PHONE, theme);
+      const { page } = shown;
+      if (width !== PHONE) await page.setViewportSize({ width, height: 900 });
+      await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+      const step = page.locator(`[data-node-id="${STEP_5}"]`).first();
+      // A phone opens with every session but the first folded.
+      if (width === PHONE) await page.getByRole("button", { name: "Expand Session 3" }).click();
+      await step.scrollIntoViewIfNeeded();
+      await step.getByRole("button", { name: /options/i }).first().click();
+      await page.getByRole("menuitem", { name: /^Edit/ }).first().click();
+      const window = page.getByRole("dialog").first();
+      await window.getByRole("button", { name: "Add an input" }).click();
+      const list = page.getByRole("listbox");
+      // Each session is a group, in order; the pieces of the sessions before this step are in it by their numbers.
+      await expect(list.getByRole("group").first()).toBeVisible();
+      await expect(list.getByRole("group", { name: /^Session 1/ })).toBeVisible();
+      await page.getByRole("combobox", { name: "Find a piece or branch" }).or(page.getByRole("searchbox", { name: "Find a piece or branch" })).or(page.getByRole("textbox", { name: "Find a piece or branch" })).fill("audit");
+      await expect(list.getByRole("option", { name: /config-audit\.md/ })).toBeVisible();
+      await frame(page, `tr-04-picker-${theme}-${width}`);
+      await list.getByRole("option", { name: /config-audit\.md/ }).click();
+      await expect(window.getByText("config-audit.md").first()).toBeVisible();
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
+
+  test("TR-04: a step added before Step 5 renumbers every link and moves none (10)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    /** Every link on the List by the ids at its ends, with the numbers it is read by. */
+    const links = () =>
+      page.evaluate(() => {
+        const numbers = (text: string | null | undefined) => text ?? "";
+        const out: Record<string, string> = {};
+        for (const one of document.querySelectorAll('[data-testid="step-input"]')) out[`${one.closest("[data-edge-step]")?.getAttribute("data-edge-step")} takes ${one.getAttribute("data-edge-tab")}`] = numbers(one.textContent?.replace(/\s+/g, " "));
+        for (const one of document.querySelectorAll("[data-used-in]")) out[`used ${one.getAttribute("data-edge-tab")}`] = numbers(one.textContent);
+        return out;
+      });
+    await bring(page, STEP_5, 250);
+    const was = await links();
+    expect(Object.keys(was).length).toBeGreaterThan(20);
+    // A prompt typed at the end of Session 2 is the new Step 4, so Step 5 is Step 6.
+    await page.getByRole("button", { name: "Add step" }).nth(1).click();
+    await page.getByRole("menu", { name: "Add step" }).getByRole("menuitem", { name: /^Prompt/ }).first().click();
+    const box = page.getByPlaceholder("Add a prompt to this session").first();
+    await box.fill("Read the v1 fixtures before migrating");
+    await box.press("Enter");
+    await expect(page.locator(`[data-node-id="${STEP_5}"]`).first()).toHaveAttribute("aria-label", /^Step 6:/);
+    const now = await links();
+    /** 4 and up are one more: "5.4" is "6.4"; the pieces before the new step keep their numbers. */
+    const shifted = (line: string, used: boolean) => (used ? line.replace(/\d+/g, (n) => String(Number(n) >= 4 ? Number(n) + 1 : Number(n))) : line.replace(/(\d+)\.(\d+)$/, (_, n: string, k: string) => `${Number(n) >= 4 ? Number(n) + 1 : n}.${k}`));
+    expect(Object.keys(now).sort()).toEqual(Object.keys(was).sort());
+    for (const [key, line] of Object.entries(was)) expect(now[key], key).toBe(shifted(line, key.startsWith("used ")));
+    await bring(page, STEP_5, 420);
+    await frame(page, "10-composer-added-step");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-05: Command (03-commands-in-a-step, 05-window-command)", async () => {});
   test.fixme("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async () => {});
   test.fixme("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async () => {});

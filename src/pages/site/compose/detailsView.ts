@@ -10,7 +10,7 @@ import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { codeVersionsOf } from "@/lib/build/codeVersions";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
-import { EDGES_COPY } from "@/lib/build/stepEdges";
+import { EDGES_COPY, kindOfPiece, type EdgeContext } from "@/lib/build/stepEdges";
 import { groupOutputs, parentNumberOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
   CODE_TYPE,
@@ -594,8 +594,9 @@ const KIND_WORD: Record<string, string> = {
 };
 
 /** CA-18: how Details names the other tiles a section points at: their number, kind and session. */
-export function buildFactsOf({ steps, groups, names, results = [] }: { steps: readonly Step[]; groups: readonly SessionGroup[]; names: Readonly<Record<string, string>>; results?: readonly { id: string; title: string }[] }): BuildFacts {
+export function buildFactsOf({ steps, groups, names, outputs = {}, results = [] }: { steps: readonly Step[]; groups: readonly SessionGroup[]; names: Readonly<Record<string, string>>; /** TR-04: every piece a step made, so an input is named by its own number. */ outputs?: EdgeContext["outputs"]; results?: readonly { id: string; title: string }[] }): BuildFacts {
   const all = flatten(steps);
+  const pieces = new Map(Object.values(outputs).flat().map((piece) => [piece.id, piece]));
   return {
     ref: (id) => {
       const step = all.find((candidate) => candidate.id === id);
@@ -607,6 +608,8 @@ export function buildFactsOf({ steps, groups, names, results = [] }: { steps: re
       }
       const result = results.find((candidate) => candidate.id === id);
       if (result) return { id, number: null, name: result.title, kind: "Result", session: null };
+      const piece = pieces.get(id);
+      if (piece) return { id, number: piece.number, name: piece.name, kind: kindOfPiece(piece), session: null };
       return names[id] ? { id, number: null, name: names[id], kind: null, session: null } : null;
     },
   };

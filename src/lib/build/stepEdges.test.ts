@@ -10,15 +10,15 @@ import type { NodeTree } from "./types";
 const node = (id: string, type: string, payload: Record<string, unknown>, position: number, parent: string | null = null, children: NodeTree[] = []): NodeTree =>
   ({ id, build_id: "b", parent_id: parent, type, title: null, note: null, payload, position, source_ref: null, event_id: null, children }) as unknown as NodeTree;
 
-const use = (id: string, kind = "file") => ({ kind, node_id: id });
+const takes = (id: string, kind = "file") => ({ kind, node_id: id });
 
 /** Step 1 writes a schema and runs a command; step 2 changes the schema; step 3 uses the first version, the command and a branch. */
 const tree: NodeTree[] = [
   node("p1", "prompt", { text: "Write the schema" }, 1, null, [node("k1", "command", { command: "npx vitest run" }, 1, "p1")]),
   node("c1", "code", { filename: "src/schema.ts", language: "typescript", source: "a", made_by: "p1" }, 2),
-  node("p2", "prompt", { text: "Change it", uses: [use("c1")] }, 3),
+  node("p2", "prompt", { text: "Change it", uses: [takes("c1")] }, 3),
   node("c2", "code", { filename: "src/schema.ts", language: "typescript", source: "b", made_by: "p2", based_on: "c1" }, 4),
-  node("p3", "prompt", { text: "Use it", uses: [use("c1"), use("k1", "output"), use("s2", "branch"), use("gone")] }, 5),
+  node("p3", "prompt", { text: "Use it", uses: [takes("c1"), takes("k1", "output"), takes("s2", "branch"), takes("gone")] }, 5),
 ];
 
 const contextOf = (of: NodeTree[]): EdgeContext => {
@@ -46,7 +46,7 @@ describe("inputs by piece (TR-04 Part 1)", () => {
   });
 
   it("keeps the stored link as it was", () => {
-    expect(usesOf(tree[4])).toEqual([use("c1"), use("k1", "output"), use("s2", "branch"), use("gone")]);
+    expect(usesOf(tree[4])).toEqual([takes("c1"), takes("k1", "output"), takes("s2", "branch"), takes("gone")]);
   });
 
   it("a branch whose session has none is not drawn", () => {

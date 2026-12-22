@@ -1465,7 +1465,7 @@ function SandboxPageBody() {
     return { seed, expand: editBox, commit: (titles: Record<string, string>) => void (editId ? prompts.setBoxTitles(editId, titles) : undefined) };
   }, [editId, editBox, steps, prompts]);
   /** CA-18: how Details names the other tiles a section points at. */
-  const buildFacts = useMemo(() => buildFactsOf({ steps, groups, names: listFacts.names, results: listFacts.results }), [steps, groups, listFacts.names, listFacts.results]);
+  const buildFacts = useMemo(() => buildFactsOf({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, results: listFacts.results }), [steps, groups, groupOutputsByStep, listFacts.names, listFacts.results]);
   /** CA-18: a prompt as Details reads it, for the prompt window's Model, Uses and Makes. */
   const promptDetails = useCallback(
     (id: string) => {

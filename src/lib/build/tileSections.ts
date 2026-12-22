@@ -139,13 +139,11 @@ const refItem = (build: BuildFacts, id: string, fallback: string): ListItem => {
   return { id, badge: ref.number, name: ref.name, kind: ref.kind, value: ref.session, ...(ref.kind === "Tool" ? { tool: ref.name, kind: null } : null) };
 };
 
-const tiles = (n: number) => noun(n, "step");
-
 /** The "Uses" rows: what the tile takes in. */
 function usesOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   if (!("uses" in tile) || tile.uses.length === 0) return null;
   const items = tile.uses.map((row) => ({ ...refItem(build, row.use.node_id, row.label), ...(build.ref(row.use.node_id) ? null : { detail: row.sub }) }));
-  return { type: "links", items, count: tiles(items.length) };
+  return { type: "links", items, count: noun(items.length, "input") };
 }
 
 function outputsOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
@@ -154,7 +152,7 @@ function outputsOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   if (makes.length === 0 && rows.length === 0) return null;
   const goes = rows.map((row) => (row.id === "result" ? { badge: null, name: "Result" } : refItem(build, row.id, row.label)));
   // A file it makes has no tile behind it: its row is plain, as the Result's is.
-  const made = makes.map((row, at) => ({ badge: String(at + 1), name: row.name, kind: "File" }));
+  const made = makes.map((row, at) => ({ badge: build.ref(row.id)?.number ?? String(at + 1), name: row.name, kind: build.ref(row.id)?.kind ?? "File" }));
   return { type: "links", items: [...made, ...goes], count: noun(made.length + goes.length, "output") };
 }
 

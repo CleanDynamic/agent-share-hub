@@ -120,7 +120,7 @@ describe("the sections", () => {
     panel();
     const sections = screen.getAllByTestId("details-section");
     expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Model", "Model settings", "Variables"]);
-    expect(within(sections[0]).getByTestId("details-count").textContent).toBe("2 steps");
+    expect(within(sections[0]).getByTestId("details-count").textContent).toBe("2 inputs");
     expect(within(sections[1]).getByTestId("details-count").textContent).toBe("19 words");
     expect(within(sections[3]).getByTestId("details-count").textContent).toBe("3 outputs");
     expect(within(sections[6]).getByTestId("details-count").textContent).toBe("1 word a copier replaces");

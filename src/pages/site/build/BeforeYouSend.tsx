@@ -84,11 +84,11 @@ export function bringRows(steps: readonly ReaderStep[]): BringRow[] {
   return steps.flatMap((entry) => [...entry.bring.map((piece) => ({ ...piece, stepNumber: entry.step.number, key: `${entry.step.id}:${piece.id}` })), ...bringRows(entry.children)]);
 }
 
-function PieceRow({ piece, first, onSelect }: { piece: BringRow; first: boolean; onSelect: (id: string) => void }) {
+function PieceRow({ piece, ruled, onSelect }: { piece: BringRow; /** A hairline over it. */ ruled: boolean; onSelect: (id: string) => void }) {
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
   const hash = pieceHash({ kind: "node", id: piece.id });
   return (
-    <li style={{ borderTop: first ? undefined : `1px solid ${t.hairlineModule}` }}>
+    <li style={{ borderTop: ruled ? `1px solid ${t.hairlineModule}` : undefined }}>
       <a
         href={hash}
         data-testid="before-row"
@@ -104,7 +104,7 @@ function PieceRow({ piece, first, onSelect }: { piece: BringRow; first: boolean;
           <span style={{ ...text(13, 400, t.label), lineHeight: "18px" }}>{READER_USES_COPY.before(piece.stepNumber)}</span>
         </span>
         {piece.number ? (
-          <span data-testid="before-number" style={{ flexShrink: 0, alignSelf: "flex-start", padding: "2px 6px", borderRadius: r.chip, background: t.tile, fontFamily: DM_MONO, fontSize: 13, lineHeight: "18px", color: t.text2 }}>{piece.number}</span>
+          <span data-testid="before-number" style={{ flexShrink: 0, alignSelf: "flex-start", padding: "2px 6px", borderRadius: r.control, background: t.control, fontFamily: DM_MONO, fontSize: 13, lineHeight: "18px", color: t.text2 }}>{piece.number}</span>
         ) : null}
       </a>
     </li>
@@ -118,7 +118,7 @@ export function BeforeYouSendPanel({ steps, onSelect, phone = false }: { steps: 
   const list = (
     <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", minWidth: 0 }}>
       {rows.map((piece, i) => (
-        <PieceRow key={piece.key} piece={piece} first={i === 0} onSelect={onSelect} />
+        <PieceRow key={piece.key} piece={piece} ruled={!phone || i > 0} onSelect={onSelect} />
       ))}
     </ul>
   );

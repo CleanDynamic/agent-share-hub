@@ -96,7 +96,7 @@ export function pieceOf(ctx: Pick<EdgeContext, "outputs">, id: string): { piece:
 }
 
 /** "Code" of "Code · TypeScript · 84 lines"; a piece that says no kind is a file. */
-const kindOfPiece = (piece: GroupOutput): string => piece.eyebrow?.split(" · ")[0] || KIND_NAME.file;
+export const kindOfPiece = (piece: GroupOutput): string => piece.eyebrow?.split(" · ")[0] || KIND_NAME.file;
 
 /** LC-03 (R3, Decision 2): a step's own output, named by its step: "Step 2 · Homepage copy". A file it makes is named by its file. */
 /* LC-04 (Decision 4): an untitled prompt's result is named by its first words in quotes, `Step 2 · "Build the router…"`. */

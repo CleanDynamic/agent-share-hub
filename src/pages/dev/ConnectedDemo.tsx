@@ -369,11 +369,11 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "editor") {
-    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={groupOutputs(stepGroupsOf(steps, build.tree))} openId={open ?? kit.step} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   }
 
   if (shot === "prompt") {
-    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
+    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={groupOutputs(stepGroupsOf(steps, build.tree))} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
   }
 
   return (
