@@ -84,6 +84,15 @@ export interface MapPieceLike {
   number?: string | null;
 }
 
+/**
+ * TR-04: every piece the Map can join: the build's files, then every other piece a step made (`groupOutputs`: code, a command, a
+ * text), each with the step whose box it sits in. A line runs from that step to each step that takes the piece in.
+ */
+export function mapPiecesOf(files: readonly MapPieceLike[], outputs: Readonly<Record<string, readonly { id: string; name: string; number: string }[]>>): MapPieceLike[] {
+  const known = new Set(files.map((file) => file.id));
+  return [...files, ...Object.entries(outputs).flatMap(([stepId, pieces]) => pieces.filter((piece) => !known.has(piece.id)).map((piece) => ({ id: piece.id, name: piece.name, madeBy: stepId, number: piece.number })))];
+}
+
 const flat = (list: readonly Step[]): Step[] => list.flatMap((step) => [step, ...flat(step.children), ...flat(step.sentWith ?? [])]);
 
 const kindWord = (step: Pick<Step, "kind">): string => REF_KIND[step.kind] ?? "Step";
@@ -117,7 +126,11 @@ export function tileLinksOf(steps: readonly Step[], files: readonly MapPieceLike
         const maker = makerOf.get(use.node_id);
         if (maker) add(step, maker, "reads", nameOfFile.get(use.node_id), use.node_id);
         else if (byId.has(use.node_id)) add(step, use.node_id, "reads", undefined, use.node_id);
-      } else if (use.kind === "output") add(step, use.node_id, step.kind === "check" ? "tests" : "uses", undefined, use.node_id);
+      } else if (use.kind === "output") {
+        // TR-04: an output is a step's own result, or a piece a step made (a command, a text), which its maker's box holds.
+        const maker = byId.has(use.node_id) ? undefined : makerOf.get(use.node_id);
+        add(step, maker ?? use.node_id, step.kind === "check" ? "tests" : "uses", maker ? nameOfFile.get(use.node_id) : undefined, use.node_id);
+      }
       else if (byId.has(use.node_id)) add(step, use.node_id, "uses", undefined, use.node_id);
     }
     // A Code tile's call to the Decision it calls: the code is the one that uses the decision.

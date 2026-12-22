@@ -49,7 +49,7 @@ import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { NEED_TILE_PHONE, NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
-import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId, toolLookup } from "./BuildSteps";
+import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId } from "./BuildSteps";
 import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
 /* ── type ── */
@@ -323,7 +323,7 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
               const pickable = Boolean(shared && needRow.ids && needRow.ids.length > 0);
               const download = file && needRow.download ? <SmallDownload href={needRow.download} name={needRow.title} /> : null;
               return (
-                <div key={key} data-testid="need-row" data-lit={lit || undefined} style={{ display: "flex", alignItems: "center", minWidth: 0, margin: `0 ${PICK_ROW_PAD}px`, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) }}>
+                <div key={key} id={needRow.pieceId ? needDomId(needRow.pieceId) : undefined} data-testid="need-row" data-lit={lit || undefined} style={{ display: "flex", alignItems: "center", minWidth: 0, margin: `0 ${PICK_ROW_PAD}px`, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) }}>
                   <div style={{ flexGrow: 1, minWidth: 0, marginLeft: -PICK_ROW_PAD, marginRight: download ? 0 : -PICK_ROW_PAD }}>
                     <PhoneRow
                       title={needRow.title}
@@ -441,12 +441,10 @@ export function PhoneBuild(props: BuildViewProps) {
 }
 
 function PhoneBeforeYouSend({ steps }: { steps: BuildStepsView }) {
-  const toolOf = toolLookup(steps.steps);
   return (
     <BeforeYouSendPanel
       phone
       steps={steps.steps}
-      toolOf={toolOf}
       onSelect={(id) => document.getElementById(stepDomId(id))?.scrollIntoView?.({ behavior: scrollBehavior(), block: "start" })}
     />
   );

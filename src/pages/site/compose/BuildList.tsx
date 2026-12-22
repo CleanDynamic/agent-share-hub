@@ -1187,6 +1187,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   const said = useSaidAbove();
   const focus = useItemRing(output.id);
   const full = useTileFull();
+  const { reader } = useReader();
   /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
      "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
   const label = output.eyebrow || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
@@ -1199,6 +1200,8 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
       role="group"
       aria-label={`${output.number} · ${output.eyebrow ?? STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
       data-testid="output-tile"
+      /* TR-04: `#node-<id>` of a piece scrolls to it (CS-02's address of a tile). */
+      id={reader ? `step-${output.id}` : undefined}
       data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
       data-skel-id={output.id}

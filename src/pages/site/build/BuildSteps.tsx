@@ -155,17 +155,6 @@ export interface StepsListProps {
  * What The build keeps between renders, shared by this view and its refined fork (UI-P90): the lens, the step that is
  * ringed, the step open in the full prompt window, where the Map starts, and the lookups the window reads.
  */
-/** The tool a step's chat was in, by step id: a new chat names its tool and the steps after it carry on in it. */
-export function toolLookup(steps: readonly ReaderStep[]): (id: string) => string | null {
-  const tools = new Map<string, string | null>();
-  let current: string | null = null;
-  for (const entry of steps) {
-    if (entry.chat?.kind === "new") current = entry.chat.tool;
-    if (entry.chat) tools.set(entry.step.id, current);
-  }
-  return (id: string) => tools.get(id) ?? null;
-}
-
 /** SW-03 P3: the top-level step a tile sent with a step is part of, by the tile's id; null for a top-level step or none. */
 export function groupOfTile(steps: readonly ReaderStep[], id: string): string | null {
   const holds = (list: readonly ReaderStep[]): boolean => list.some((entry) => entry.step.id === id || holds(entry.sentWith) || holds(entry.children));
@@ -196,7 +185,6 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   const raw = useMemo(() => steps.map((entry) => entry.step), [steps]);
   /* TR-04: a session's branch and every made piece is named too: either may be an input. */
   const names = useMemo(() => ({ ...branchNamesOf(view.groups?.length ? view.groups : (view.map?.groups ?? [])), ...namesIn(steps), ...Object.fromEntries(Object.values(view.map?.outputs ?? {}).flat().map((piece) => [piece.id, piece.name])) }), [steps, view.groups, view.map]);
-  const toolOf = useMemo(() => toolLookup(steps), [steps]);
   const flat = useMemo(() => {
     const out = new Map<string, ReaderStep>();
     const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (out.set(entry.step.id, entry), visit(entry.children)));
@@ -209,7 +197,7 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   }, [steps, view.built, view.madeCode]);
   /* Prompt 22: the Map is offered on a phone too, read only, in a well that pans and zooms. */
   const map = lens === "map" && view.mapAvailable;
-  return { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map };
+  return { lens, setLens, ringed, open, setOpen, go, raw, names, flat, map };
 }
 
 /** The column to the right of The build: tools and models, files, how it runs, time and other parts. */
@@ -594,7 +582,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
   const { steps } = view;
   const local = useStepsList(view, phone);
-  const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;
+  const { lens, setLens, ringed, open, setOpen, go, raw, names, flat, map } = local;
 
   /* CS-02 (README Decision 7): 1024 and up, Details stands beside the List and a click selects; below that, and on a phone,
      a click or tap opens the step's window at once. BP-07: the Map does the same. */
@@ -615,6 +603,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** The session that holds a step, a tile inside one, or a piece a session built. */
   const topIds = useMemo(() => new Set(steps.map((entry) => entry.step.id)), [steps]);
+  /** TR-04: the step holding a tile: the step it was sent with, or the step that made it. */
+  const holderOf = (id: string) => groupOfTile(steps, id) ?? Object.entries(view.map?.outputs ?? {}).find(([, pieces]) => pieces.some((piece) => piece.id === id))?.[0] ?? null;
   const sessionHolding = (id: string) => sessions.find((session) => session.stepIds.includes(id))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
@@ -678,7 +668,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* A tile a link, an address or a window names is never left inside a folded session. */
   const targetId = open ?? ringed ?? (part ? (parseRefTo(part)?.kind === "node" ? (parseRefTo(part)?.id ?? null) : null) : null);
   useEffect(() => {
-    if (targetId) unfold(sessionHolding(targetId));
+    if (targetId) unfold(sessionHolding(targetId) ?? sessionHolding(holderOf(targetId) ?? ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
   /* BP-06 Part 4: a step picked while it is hidden opens its part and its session, through the same state a click on their heads
@@ -688,7 +678,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   useEffect(() => () => window.cancelAnimationFrame(revealFrame.current), []);
   /** The part and the session holding a step, opened if they are folded. */
   const openHolders = (id: string) => {
-    const key = sessionHolding(id);
+    const key = sessionHolding(id) ?? sessionHolding(holderOf(id) ?? "");
     const partKey = key ? partsModel?.partOf.get(key) : undefined;
     if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
     unfold(key);
@@ -696,13 +686,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const revealStep = (id: string) => {
     openHolders(id);
     // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
-    const group = groupOfTile(steps, id);
+    const group = holderOf(id);
     // BP-03's look for the card until it is drawn: a part or a session that opens draws its tiles a frame or two later.
     window.cancelAnimationFrame(revealFrame.current);
     let tries = 0;
     const land = () => {
       if (document.getElementById(stepDomId(id))) go(id);
       else if (group && document.getElementById(stepDomId(group))) go(group);
+      // TR-04: a tool or a file no step made has no tile: its row in What you need is what a link to it lands on.
+      else if (!group && !sessionHolding(id) && document.getElementById(needDomId(id))) document.getElementById(needDomId(id))?.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });
       else if (++tries < 30) revealFrame.current = window.requestAnimationFrame(land);
     };
     land();
@@ -793,9 +785,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   useEffect(() => {
     const at = view.focus;
     if (!tileFocusKey || !at) return;
-    const group = groupOfTile(steps, at.id);
+    const group = holderOf(at.id);
     if (!group) return;
-    if (detailsShown) {
+    // TR-04: a piece a step made is selected where it stands: the List shows it in its step at every width.
+    if (detailsShown || !groupOfTile(steps, at.id)) {
       select(at.id);
       return;
     }
@@ -1086,7 +1079,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         outputs={windowOutputs}
         renderBefore={(step) => {
           const entry = flat.get(step.id);
-          return entry && hasBeforeYouSend(entry, true) ? <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={setOpen} bare inWindow /> : null;
+          return entry && hasBeforeYouSend(entry) ? <BeforeYouSend entry={entry} /> : null;
         }}
         onClose={() => {
           setOpen(null);
@@ -1213,7 +1206,7 @@ function ListRow({ row }: { row: NeedRow }) {
   const frame: CSSProperties = { display: "flex", alignItems: "center", gap: 12, minWidth: 0, color: "inherit", textDecoration: "none" };
   const pickFrame: CSSProperties = { ...frame, flexGrow: 1, padding: PICK_ROW_PAD, margin: -PICK_ROW_PAD, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) };
   return (
-    <div data-testid="need-row" data-lit={lit || undefined} style={frame}>
+    <div id={row.pieceId ? needDomId(row.pieceId) : undefined} data-testid="need-row" data-lit={lit || undefined} style={frame}>
       {pickable ? (
         <button type="button" aria-pressed={shared?.pick === key} onClick={() => shared?.setPick(shared.pick === key ? null : key)} style={{ ...bareButton, ...pickFrame, cursor: "pointer" }}>
           <NeedIcon row={row} />

@@ -9,6 +9,7 @@
 // suggest.ts. Only the uses the maker accepted are published.
 
 import { countsOfSteps } from "./stepAndOutputCounts";
+import { OUTPUT_KIND_COPY } from "./outputKind";
 import { groupOutputs, stepGroupsOf, type GroupOutput } from "./stepGroups";
 import { labelOf } from "@/lib/build/customEntry";
 import { readerFacts, repoRetrievedLines, type ReaderFact } from "./readerFacts";
@@ -61,7 +62,7 @@ import { outputRow } from "./sessionOutputs";
 import { settingLines } from "./startedWith";
 import { mediaUrl, type MediaRef } from "./media";
 import { PROMPT_TYPE } from "./composePrompts";
-import type { MapPieceLike } from "./sessionMap";
+import { mapPiecesOf, type MapPieceLike } from "./sessionMap";
 import type { BuildMedia, NodeTree } from "./types";
 
 /* ── shapes ── */
@@ -166,6 +167,10 @@ export const READER_USES_COPY = {
   /** The side panel's row: "Paste Step 2 · Homepage copy", as "Attach CLAUDE.md". */
   paste: (name: string) => `Paste ${name}`,
   attach: (name: string) => `Attach ${name}`,
+  /** TR-04: a tool a step uses is connected before it is sent. */
+  connect: (name: string) => `Connect ${name}`,
+  /** TR-04: under a row of Before you send it: the step it is for. */
+  before: (number: string) => `Before Step ${number}`,
   open: "Open",
   goTo: (number: string) => `Go to Step ${number}`,
   download: "Download",
@@ -173,6 +178,18 @@ export const READER_USES_COPY = {
   uses: "Uses",
   file: "File",
 } as const;
+
+/** TR-04: what a reader does with a piece before a step is sent. */
+export type BringVerb = "paste" | "attach" | "connect";
+
+/** TR-04: one piece a reader must bring to a step, by its id: "Paste config-audit.md", "Before Step 2", 1.1. */
+export interface ReaderBring {
+  id: string;
+  verb: BringVerb;
+  name: string;
+  /** The piece's own number, or the number of the step whose result it is; null for a file or a tool of the build. */
+  number: string | null;
+}
 
 export interface ReaderPasteIn {
   /** The step it came from. */
@@ -218,6 +235,8 @@ export interface ReaderStep {
   isDefaultTitle: boolean;
   /** Set on a top-level prompt only. */
   chat: ReaderChat | null;
+  /** TR-04: every piece to bring before the step is sent, in the order the step takes them in (Before you send it). */
+  bring: ReaderBring[];
   /** What a prompt takes in. Read as "Paste in", "Attach {name}" and the tool, outside an agent or a team. */
   pasteIns: ReaderPasteIn[];
   attach: ReaderFile[];
@@ -256,6 +275,8 @@ export interface NeedRow {
   mcp?: true;
   /** A file's download. */
   download?: string | null;
+  /** TR-04: a tool's or a file's node, so a link to a piece no step made lands on its row. */
+  pieceId?: string;
   /** An "Other parts" row's node, so the page can open it. */
   id?: string;
   /** UX-03 follow-up P16: what a Tools and models or Files row is, for its chip. Absent: a row with no chip. */
@@ -395,6 +416,8 @@ interface Context {
   groups: SessionGroup[];
   sessions: Map<string, { startedAt: string | null }>;
   topSteps: Step[];
+  /** TR-04: every piece a step made, by its id, with the step that made it. */
+  pieces: ReadonlyMap<string, { piece: GroupOutput; stepId: string }>;
   resultFrom: Set<string>;
   /** The registry ids of the tools the build uses: its sessions, its hand-typed and manual steps, and its tools. */
   toolIds: string[];
@@ -511,6 +534,7 @@ function contextFor(tree: readonly NodeTree[], making: Making | null | undefined
     groups,
     sessions: new Map(sessions.filter((s) => s.id).map((s) => [s.id as string, { startedAt: s.started_at ?? null }])),
     topSteps,
+    pieces: new Map(Object.entries(groupOutputs(stepGroupsOf(topSteps, tree))).flatMap(([stepId, list]) => list.map((piece) => [piece.id, { piece, stepId }] as const))),
     resultFrom,
     toolIds,
     tree,
@@ -698,6 +722,13 @@ function payloadAt(tree: readonly NodeTree[], id: string): Record<string, unknow
   return undefined;
 }
 
+/** TR-04: words are pasted (a text, a command, a Markdown or plain text file); code and any other file is attached. */
+export const verbOfPiece = (piece: Pick<GroupOutput, "name" | "eyebrow">): BringVerb => {
+  const kind = piece.eyebrow?.split(" · ")[0] ?? OUTPUT_KIND_COPY.file;
+  if (kind === OUTPUT_KIND_COPY.file) return /\.(md|markdown|txt)$/i.test(piece.name) ? "paste" : "attach";
+  return kind === OUTPUT_KIND_COPY.command || kind === OUTPUT_KIND_COPY.text || kind === OUTPUT_KIND_COPY.plan ? "paste" : "attach";
+};
+
 function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
   const container = inside || step.kind === "agent" || step.kind === "team";
   const here = context.index.get(step.id) ?? -1;
@@ -706,6 +737,10 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
   const tools: ReaderTool[] = [];
   const uses: string[] = [];
   const madeIn: string[] = [];
+  const bring: ReaderBring[] = [];
+  const own = context.topSteps.find((top) => top.id === step.id || walk(top.children).some((child) => child.id === step.id));
+  /** Nothing to bring from a step that runs later, or from inside the same agent or team: it is handed over there. */
+  const fromEarlier = (id: string) => (context.index.get(id) ?? -1) < here && !(own && own.id !== step.id && walk([own]).some((inner) => inner.id === id));
 
   for (const use of step.uses) {
     if (use.kind === "output") {
@@ -714,20 +749,25 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
       const name = READER_USES_COPY.name(from.number, nameWordsOf(from));
       pasteIns.push({ stepId: from.id, number: from.number, title: stepTitle(from), text: name });
       if (isTop(from)) madeIn.push(from.number);
+      if (fromEarlier(from.id)) bring.push({ id: from.id, verb: "paste", name: nameWordsOf(from), number: from.number });
       const later = (context.index.get(from.id) ?? -1) > here;
       const times = from.runs?.how === "parallel" && typeof from.runs.count === "number" ? from.runs.count : null;
       uses.push(later ? READER_USES_COPY.sentBack(name) : READER_USES_COPY.taken(name, times));
     } else if (use.kind === "file") {
-      const file = context.files.get(use.node_id);
-      if (!file) continue;
       // An attachment is part of the prompt's message: its copy lists it, in order, so it is not said twice.
       if (step.attachments?.some((attachment) => attachment.id === use.node_id)) continue;
-      attach.push(file);
-      uses.push(file.name);
+      const file = context.files.get(use.node_id);
+      const made = context.pieces.get(use.node_id);
+      if (!file && !made) continue;
+      const name = made?.piece.name ?? (file as ReaderFile).name;
+      if (!made || fromEarlier(made.stepId)) bring.push({ id: use.node_id, verb: made ? verbOfPiece(made.piece) : "attach", name, number: made?.piece.number ?? null });
+      if (file) attach.push(file);
+      uses.push(name);
     } else {
       const tool = context.tools.get(use.node_id);
       if (!tool) continue;
       tools.push(tool);
+      bring.push({ id: use.node_id, verb: "connect", name: tool.name, number: null });
       uses.push(`${tool.name} · tool`);
     }
   }
@@ -764,6 +804,7 @@ function readerStep(step: Step, context: Context, inside: boolean): ReaderStep {
     chat: chatFor(step, context),
     ...(ranWithOf(step, context) ? { ranWith: ranWithOf(step, context) as string } : null),
     ...(ranOnOf(step, context) ? { model: ranOnOf(step, context) as string } : null),
+    bring,
     pasteIns,
     attach: attached,
     makes: [...context.files.values()].filter((file) => file.madeIn?.stepId === step.id),
@@ -873,7 +914,7 @@ export function readerMap(tree: readonly NodeTree[], making: Making | null | und
   const numbers = new Map(Object.values(outputs).flatMap((list) => list.map((one): [string, string] => [one.id, one.number])));
   return {
     groups: context.groups,
-    files: [...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy, ...(numbers.has(file.id) ? { number: numbers.get(file.id) } : null) })),
+    files: mapPiecesOf([...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy, ...(numbers.has(file.id) ? { number: numbers.get(file.id) } : null) })), outputs),
     outputs,
   };
 }
@@ -977,7 +1018,7 @@ export function whatYouNeed(
     const numbers = used.get(tool.id) ?? [];
     // BP-06: a tool that is a step of its own (a connection tile) lights that step too.
     const own = context.byId.get(tool.id)?.number;
-    const row: NeedRow = { title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)), ids: idsOf([...(own ? [own] : []), ...numbers]) };
+    const row: NeedRow = { pieceId: tool.id, title: tool.name, detail: numbers.length > 0 ? `tool · ${stepList(numbers)}` : "tool", kind: "tool", where: capital(stepList(numbers)), ids: idsOf([...(own ? [own] : []), ...numbers]) };
     if (tool.mcp) {
       const where = tool.mcp.runsAt === "web" ? "at a web address" : tool.mcp.runsAt === "local" ? "on your computer" : null;
       row.mcp = true;
@@ -1020,14 +1061,14 @@ export function whatYouNeed(
       // BP-06: the file's own tile, when it is a step, lights with the step that made it.
       const ownNumber = context.byId.get(file.id)?.number;
       const detail = [`Made in ${stepList([file.madeIn.number], false)}`, numbers.length > 0 ? `used in ${stepList(numbers)}` : null];
-      return { title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf([file.madeIn.number, ...(ownNumber ? [ownNumber] : []), ...numbers]) };
+      return { pieceId: file.id, title: file.name, detail: detail.filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf([file.madeIn.number, ...(ownNumber ? [ownNumber] : []), ...numbers]) };
     }
     // UX-03 P3: the list is a summary; each file links to its step. A File step tile is its own step; any other file, the steps that use it.
     const tile = context.byId.get(file.id);
     const own = tile?.number ? tile : context.all.find((step) => step.number && carries(step, file.id));
     const links = (own ? [{ id: own.id, number: own.number }] : (users.get(file.id) ?? [])).map((step) => ({ ...step, label: stepList([step.number], false) }));
-    if (links.length === 0) return { title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf(numbers) };
-    return { title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const, ids: idsOf([...links.map((link) => link.number), ...numbers]) };
+    if (links.length === 0) return { pieceId: file.id, title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf(numbers) };
+    return { pieceId: file.id, title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const, ids: idsOf([...links.map((link) => link.number), ...numbers]) };
   });
   if (files.length > 0) groups.push({ key: "files", label: "Files", rows: files });
 
