@@ -422,10 +422,17 @@ describe("the thread editor", () => {
     expect(preview).toBeInTheDocument();
     // The card is a link to the build. Clicking the preview must not leave the
     // workspace mid-draft, so the capture-phase default is prevented.
-    const link = preview.querySelector("a");
-    expect(link).not.toBeNull();
+    // The card is loaded on demand, so it arrives after its frame.
+    const link = await waitFor(
+      () => {
+        const found = preview.querySelector("a");
+        expect(found).not.toBeNull();
+        return found;
+      },
+      { timeout: 10_000 }
+    );
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
     link?.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
-  });
+  }, 15_000);
 });
