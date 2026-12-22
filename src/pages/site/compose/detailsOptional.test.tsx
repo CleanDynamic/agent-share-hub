@@ -176,7 +176,7 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     // SW-08 P1: a team's window is the Team progression: no tools or approvals of its own; its instructions sit under the pattern.
     const questions = screen.getAllByTestId("review-row").map((entry) => entry.textContent ?? "");
     expect(questions.join(" ")).not.toMatch(/What can it use\?|What could it do without asking\?/);
-    expect(questions.join(" ")).toMatch(/How do they work together\?.*Lead with delegates/);
+    expect(questions.join(" ")).toMatch(/Pattern ?Lead with delegates/);
     openQuestion("How do they work together?");
     expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
     expect((screen.getByRole("radio", { name: /Lead with delegates/ }) as HTMLInputElement).checked).toBe(true);

@@ -190,7 +190,7 @@ export const AGENT_DIALOG_COPY = {
     agent: "Agent",
     changed: "Changed",
     changedIn: "Changed in",
-    whose: "This run",
+    whose: "This time",
     step: "Step",
     asked: "Asked",
     returned: "Returned",

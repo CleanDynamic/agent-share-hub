@@ -49,6 +49,8 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "Read, never run.",
   "Did the agent change, or just this run?",
   "Just this run",
+  /* AG-04's state for an answer nobody set, in the words its prompt gives. */
+  "Chosen during the run",
   // ModelPicker.tsx: RT-07's group heading, in the words its prompt and its picture give ("Claude Code runs"), as the scan says it.
   "Claude Code runs",
   "Name runs",

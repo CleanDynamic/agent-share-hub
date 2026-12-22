@@ -68,7 +68,7 @@ const DATASET_WINDOW_AS: Record<string, string> = {
 
 /** SW-07: Details' section, and the question of a progression that asks it. */
 /** SW-08 P1: the Team progression: a team's agents are its first question (an agent's Inside is its prompts, under More detail). */
-const TEAM_REVIEW_AS: Record<string, string> = { Inside: "Which agents are in it?" };
+const TEAM_REVIEW_AS: Record<string, string> = { Inside: "Agents" };
 const PROGRESSION_REVIEW_AS: Record<string, string> = {
   Tool: "Which tool?",
   "Connection method": "How was it connected?",
@@ -93,20 +93,16 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Date tested": "What happened?",
   "Where to see it": "Where can it be seen?",
   "Model tested": "Which model and version?",
-  // SW-07 P2: the Agent progression.
-  "System instructions": "What is it called, and what is it for?",
-  "Team instructions": "How do they work together?",
-  "When it starts": "When does it start?",
-  Models: "What can it use?",
-  Harness: "What can it use?",
-  "Available tools": "What can it use?",
-  Memory: "What can it use?",
-  Helpers: "What can it use?",
-  Approvals: "What could it do without asking?",
-  Limits: "What did it produce?",
-  "Output and destination": "What did it produce?",
-  "Sample transcript": "What did it produce?",
-  "Orchestration pattern": "How do they work together?",
+  // SW-07 P2, in AG-04's short labels: the Agent and Team progressions.
+  "System instructions": "Instructions",
+  "Team instructions": "Instructions",
+  "When it starts": "Starts",
+  Models: "Model",
+  "Available tools": "Tools",
+  Approvals: "Without asking",
+  "Output and destination": "Made",
+  "Sample transcript": "Transcript",
+  "Orchestration pattern": "Pattern",
 };
 
 /** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */
