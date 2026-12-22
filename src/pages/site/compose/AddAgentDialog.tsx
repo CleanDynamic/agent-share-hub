@@ -1539,6 +1539,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   /** AG-03: what the file leaves to answer, in the order it is asked. */
   const unanswered = (screen: ProgressionScreen<Answers>): boolean => !(screen.answered ?? screen.answer !== null);
   const left = asks.map(screenOf).filter(unanswered);
+  /** AG-09: those that wait for what starts it, while that is still to answer. */
+  const waiting = left.some((screen) => screen.id === "starts") ? canAsk.filter(waits).map(screenOf).filter(unanswered).length : 0;
   const paste: ProgressionScreen<Answers> = {
     id: "recording",
     title: PASTE_FILE_COPY.title,
@@ -1548,7 +1550,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     answer: null,
     back: closePaste,
     primary: { label: PROGRESSION_COPY.next, disabled: !file, queue: canAsk.map(screenOf).filter(unanswered).map((screen) => screen.id) },
-    render: () => <AgentFileField file={pasted} result={readAgentFile(pasted.text, pasted)} left={file ? left.map((screen) => screen.title) : []} onChange={applyFile} onAddFile={paths?.onAddFile ? (picked) => { paths.onAddFile?.(picked); onClose(); } : undefined} phone={phone} />,
+    render: () => <AgentFileField file={pasted} result={readAgentFile(pasted.text, pasted)} left={file ? left.map((screen) => screen.title) : []} waiting={waiting} onChange={applyFile} onAddFile={paths?.onAddFile ? (picked) => { paths.onAddFile?.(picked); onClose(); } : undefined} phone={phone} />,
   };
   const recording: ProgressionScreen<Answers> = {
     id: "recording",

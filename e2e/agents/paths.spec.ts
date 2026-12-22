@@ -86,8 +86,11 @@ test("What are you recording? picks the questions, and each path saves where it 
   await next(page);
   await page.getByRole("checkbox", { name: "On a schedule" }).check({ force: true });
   await next(page);
-  await next(page);
-  await next(page);
+  // AG-09: only a schedule is asked when it ends.
+  for (const question of ["When does the schedule end?", "What ends each run?", "What does it remember between sessions?", "What did it produce?"]) {
+    await expect(title(page)).toHaveText(question);
+    await next(page);
+  }
   await page.getByTestId("progression-save").click();
   await expect(page.getByTestId("step-card").filter({ hasText: "Night watch" }).first().getByTestId("container-eyebrow")).toHaveText("Agent");
 
@@ -99,13 +102,11 @@ test("What are you recording? picks the questions, and each path saves where it 
   await next(page);
   await page.getByRole("checkbox", { name: "When something happened" }).uncheck({ force: true });
   await page.getByRole("checkbox", { name: "On a schedule" }).check({ force: true });
-  await next(page);
-  await next(page);
+  for (let i = 0; i < 4 && (await title(page).textContent()) !== "Did the agent change, or just this run?"; i++) await next(page);
   await expect(title(page)).toHaveText("Did the agent change, or just this run?");
   await answer(page, /^Just this run/);
   await page.screenshot({ path: test.info().outputPath("whose.png") });
-  await next(page);
-  await next(page);
+  for (let i = 0; i < 4 && !(await page.getByTestId("progression-save").isVisible()); i++) await next(page);
   await page.getByTestId("progression-save").click();
   const panel = page.getByTestId("details-panel");
   // AG-07: its note stands behind the panel's last link.

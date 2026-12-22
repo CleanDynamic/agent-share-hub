@@ -44,7 +44,7 @@ describe("Paste its file (AG-03 Part 2)", () => {
     expect(primary().disabled).toBe(true);
     paste(FILE);
     expect(readRows()).toEqual(["Estate letter drafter", "Haiku 5.5", "Read, Write · built in", "9 words"]);
-    expect(screen.getByText("2 left to answer")).toBeTruthy();
+    expect(screen.getByText("2 to 4 left to answer")).toBeTruthy();
     expect(left()).toEqual(["What starts it?", "What did it produce?"]);
   });
 
@@ -111,7 +111,7 @@ describe("Paste its file (AG-03 Part 2)", () => {
     open({ inherited: null });
     paste("---\nname: helper\nmodel: inherit\ncolor: red\n---\n");
     expect(left()).toEqual(["What are its instructions?", "Where did it work, and on which model?", "Which tools could it use?", "What could it do without asking?", "What starts it?", "What did it produce?"]);
-    expect(screen.getByText(PASTE_FILE_COPY.left(6))).toBeTruthy();
+    expect(screen.getByText(PASTE_FILE_COPY.left(6, 8))).toBeTruthy();
   });
 
   it("one that names no model ran on its session's", () => {
