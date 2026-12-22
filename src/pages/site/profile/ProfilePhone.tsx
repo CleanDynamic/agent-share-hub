@@ -11,7 +11,8 @@
 
    The top bar (back, More) is the frame's; `ProfileHead` registers More's rows. */
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { BellRing } from "lucide-react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
@@ -57,19 +58,38 @@ const line = (color: string, extra: CSSProperties = {}): CSSProperties => ({ mar
 
 /* ── the head ── */
 
-/** The 44 round secondary icon button for Message. */
-function MessageButton({ onClick }: { onClick: () => void }) {
+/** The 44 round secondary icon button: Message, and the bell. */
+function RoundButton({ label, pressed, disabled, onClick, children }: { label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <button
       type="button"
-      aria-label={HEAD_COPY.message}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
       onClick={onClick}
       {...handlers}
       style={{ boxSizing: "border-box", width: TOUCH_MIN, height: TOUCH_MIN, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: 0, borderRadius: r.full, background: t.control, color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
     >
-      <MobileIcon name="msg" size={20} />
+      {children}
     </button>
+  );
+}
+
+function MessageButton({ onClick }: { onClick: () => void }) {
+  return (
+    <RoundButton label={HEAD_COPY.message} onClick={onClick}>
+      <MobileIcon name="msg" size={20} />
+    </RoundButton>
+  );
+}
+
+/** CN-09 H13: the bell, in Message's button. */
+function NotifyButton({ notices }: { notices: NonNullable<ProfileHeadProps["notices"]> }) {
+  return (
+    <RoundButton label={HEAD_COPY.notify} pressed={notices.on} disabled={notices.busy} onClick={() => notices.onChange(!notices.on)}>
+      {notices.on ? <BellRing size={20} strokeWidth={1.5} aria-hidden /> : <MobileIcon name="bell" size={20} />}
+    </RoundButton>
   );
 }
 
@@ -101,6 +121,7 @@ export function ProfileHeadPhone(props: ProfileHeadProps) {
       </Button>
     ) : (
       <>
+        {props.notices && !props.privateLine ? <NotifyButton notices={props.notices} /> : null}
         {following ? (
           <Button variant="secondary" size={28} aria-pressed onClick={props.onUnfollow} disabled={props.followBusy}>
             {HEAD_COPY.following}

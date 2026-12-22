@@ -37,6 +37,7 @@ import { getCollections, type CollectionPreview } from "@/lib/library";
 import { createDirectThread, sendTextMessage } from "@/lib/messaging";
 import { listPins, pinToProfile, saveProfile, setBuildDisplay, unpinFromProfile, type ProfileDraft } from "@/lib/profile/customise";
 import { followMaker, unfollowMaker } from "@/lib/profile/follow";
+import { readNewBuildNotice, setNewBuildNotice } from "@/lib/profile/newBuildNotices";
 import { getProfileFeed, PROFILE_FEED_PAGE, type ProfileFeedPage } from "@/lib/profile/getProfileFeed";
 import { getProfileSide } from "@/lib/profile/profileSide";
 import { getProfileSummary } from "@/lib/profile/getProfileSummary";
@@ -53,7 +54,7 @@ import { entryOf } from "./profileEntries";
 import { emptyFeed, feedOptions, joinedLabel, metaParts, oneLineOf, othersLines, privateLine, recordParts, shownFilter, STANDING_LABEL } from "./profileFeedModel";
 import { useProfilePictures } from "./useProfilePictures";
 import { screenError } from "@/lib/auth/authMessages";
-import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED, COPY_LINK_FAILED, DONE } from "@/lib/copy/copy";
+import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED, COPY_LINK_FAILED, DONE, SAVE_FAILED } from "@/lib/copy/copy";
 
 /** A profile does not change while somebody is looking at it. */
 const STALE_MS = 60_000;
@@ -204,12 +205,12 @@ export function ProfilePage() {
   };
   const pictures = useProfilePictures({ onSaved: refreshProfile });
 
-  /* ── follow ── */
+  /* ── follow: true when it was written ── */
 
   const writeFollow = async (following: boolean) => {
     if (!summary || !viewerId) {
       navigate("/login");
-      return;
+      return false;
     }
     setFollowBusy(true);
     qc.setQueryData(summaryKey, (prev: typeof summary) =>
@@ -217,13 +218,39 @@ export function ProfilePage() {
     );
     try {
       await (following ? followMaker(viewerId, summary.id) : unfollowMaker(viewerId, summary.id));
+      // CN-09: unfollowing takes the bell with it, in the database and here.
+      if (!following) qc.setQueryData(["profile", "readNewBuildNotice", summary.id, viewerId], (on: boolean | null | undefined) => (on ? false : on));
       // A private profile opens once followed.
       if (summary.isPrivate) refreshProfile();
+      return true;
     } catch {
       void qc.invalidateQueries({ queryKey: summaryKey });
       toast({ title: following ? FOLLOW_PERSON_FAILED : UNFOLLOW_PERSON_FAILED, variant: "destructive" });
+      return false;
     } finally {
       setFollowBusy(false);
+    }
+  };
+
+  /* CN-09 H13: the bell. New builds are told only to a follower who asked; pressing it on someone not followed yet follows them too. */
+  const noticeKey = ["profile", "readNewBuildNotice", makerId, viewerId] as const;
+  const noticeQuery = useQuery({ queryKey: noticeKey, enabled: Boolean(makerId) && Boolean(viewerId) && !isOwn, queryFn: () => readNewBuildNotice(makerId as string), staleTime: STALE_MS, refetchOnWindowFocus: false, retry: false });
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const writeNotice = async (on: boolean) => {
+    if (!summary || !viewerId) return;
+    setNoticeBusy(true);
+    qc.setQueryData(noticeKey, on);
+    try {
+      if (on && !summary.isFollowing && !(await writeFollow(true))) {
+        qc.setQueryData(noticeKey, false);
+        return;
+      }
+      await setNewBuildNotice(summary.id, on);
+    } catch (error) {
+      qc.setQueryData(noticeKey, !on);
+      toast({ title: screenError(error, SAVE_FAILED, { source: "profile", context: "setNewBuildNotice" }), variant: "destructive" });
+    } finally {
+      setNoticeBusy(false);
     }
   };
 
@@ -331,6 +358,7 @@ export function ProfilePage() {
     followBusy,
     onFollow: () => void writeFollow(true),
     onUnfollow: () => void writeFollow(false),
+    notices: !isOwn && !blocked && typeof noticeQuery.data === "boolean" ? { on: noticeQuery.data, busy: noticeBusy, onChange: (on: boolean) => void writeNotice(on) } : undefined,
     onMessage: () => (isLoggedIn ? setComposeOpen(true) : navigate("/login")),
     onEdit: () => setEditOpen(true),
     onCopyLink: () => {

@@ -106,6 +106,7 @@ export function profileFixture(state: DesignState = "populated", own = false): P
       record: recordParts("maya", { ...side, builds: side.counts.builds, topicsAndReplies: side.counts.topics + side.counts.replies }),
       isOwn: own,
       following: false,
+      notices: own ? undefined : { on: false, onChange: noop },
       onFollow: noop,
       onUnfollow: noop,
       onMessage: noop,
