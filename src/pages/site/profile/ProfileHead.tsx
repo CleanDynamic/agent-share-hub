@@ -8,7 +8,7 @@
    picture on the pictures.
 
    Then the name as the page's h1 (31/36 Geist 600), the meta line (15 Text 3; the follower counts underlined links), the
-   one line (15), and the record line ("12 builds"). A PRIVATE profile you don't follow: the head and one sentence. */
+   one line (15), and the record line ("rebuilt from 6 times"), only where the owner hides "What others did with it". A PRIVATE profile you don't follow: the head and one sentence. */
 
 import type { CSSProperties, ReactNode } from "react";
 

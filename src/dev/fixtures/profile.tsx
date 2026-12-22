@@ -14,7 +14,7 @@ import type { ProfileFeedItem } from "@/lib/profile/getProfileFeed";
 import type { FeedEntry } from "@/pages/site/profile/ProfileFeed";
 import type { ProfileViewProps } from "@/pages/site/profile/ProfileView";
 import { entryOf } from "@/pages/site/profile/profileEntries";
-import { emptyFeed, feedOptions, metaParts, othersLines, recordParts, WHERE_COPY } from "@/pages/site/profile/profileFeedModel";
+import { emptyFeed, feedOptions, metaParts, othersLines, WHERE_COPY } from "@/pages/site/profile/profileFeedModel";
 
 const noop = () => undefined;
 export const PROFILE_NOW = VISION_HOME_NOW;
@@ -113,7 +113,7 @@ export function profileFixture(state: DesignState = "populated", own = false, { 
       meta: metaParts({ handle: "maya", place: "Leeds", joined: "Feb 2026", followers: 412, following: 180 }),
       oneLine: "Builds finance agents a person can check",
       links: ["https://maya.dev", "https://github.com/maya"],
-      record: recordParts("maya", { ...side, builds: side.counts.builds, topicsAndReplies: side.counts.topics + side.counts.replies }),
+      record: [],
       isOwn: own,
       following: false,
       notices: own ? undefined : { on: false, onChange: noop },

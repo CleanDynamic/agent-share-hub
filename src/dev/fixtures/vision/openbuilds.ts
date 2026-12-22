@@ -86,7 +86,7 @@ export function visionSpaceProps(tab: "posts" | "shared" = "posts", empty = fals
     onTab: noop,
     onJoin: noop,
     onPost: noop,
-    posts: { status: "ready", onRetry: noop, read: readOf("ready"), items: OPENBUILDS_POSTS.filter((item) => item.card.spaces.some((space) => space.slug === "design-systems")).concat(OPENBUILDS_POSTS.slice(2)) },
+    posts: { status: "ready", onRetry: noop, read: readOf("ready"), items: OPENBUILDS_POSTS.filter((item) => item.card.spaces.some((space) => space.slug === "design-systems")).concat(OPENBUILDS_POSTS.slice(2)).map((item) => ({ ...item, card: { ...item.card, spaces: [] } })) },
   };
 }
 

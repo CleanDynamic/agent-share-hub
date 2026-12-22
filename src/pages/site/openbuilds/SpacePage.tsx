@@ -163,7 +163,9 @@ export default function SpacePage() {
   });
   const engagement = useEngagement(buildIds);
   const items: FeedItem[] = posts.map(({ post, extras }) => {
-    const card = toCardData(post, contextFor(extras));
+    const drawn = toCardData(post, contextFor(extras));
+    /* CN-13: the page says this space; a card names only the others it is in (F6). */
+    const card = { ...drawn, spaces: drawn.spaces.filter((entry) => entry.slug !== space?.slug) };
     return {
       card,
       engagement: card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined,

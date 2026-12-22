@@ -361,7 +361,8 @@ export function ProfilePage() {
     meta: metaParts({ handle: summary.handle, place: summary.location, joined: joinedLabel(summary.joinedAt), followers: summary.counts.followers, following: summary.counts.following }),
     oneLine: oneLineOf(summary.customBio),
     links,
-    record: side
+    /* CN-13: "What others did with it" says how often; the head says it only where the owner hides that section (F6). */
+    record: side && settings.sideSections.some((section) => section.key === "others" && section.hidden)
       ? recordParts(summary.handle, {
           builds: side.counts.builds,
           rebuiltFrom: side.rebuiltFrom,
