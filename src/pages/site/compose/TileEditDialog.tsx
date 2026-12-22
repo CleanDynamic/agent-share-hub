@@ -7,9 +7,12 @@
 
    A prompt opens in `FullPromptWindow`; a session is `SessionDialog`; this takes every other kind that has a window. */
 
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { VERSION_COPY, agentVersionsOf } from "@/lib/build/agentVersions";
+import { subagentPatch } from "@/lib/build/stepModels";
+import { teammateSessions } from "@/lib/build/teammates";
 import { asksHowRun } from "@/lib/build/modelRun";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
@@ -44,10 +47,12 @@ import { EditEdges } from "./editEdges";
 import { EDGES_COPY } from "@/lib/build/stepEdges";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
-import { Block, type WindowNav } from "./modalRecipes";
+import { PickMenu } from "./PickMenu";
+import { Block, FileLine, PANEL_LIST, Row, type WindowNav } from "./modalRecipes";
 import { SessionDialog } from "./SessionDialog";
 import { TeamWorkFields } from "./TeamWorkFields";
 import {
+  payloadOf,
   agentCurrent,
   checkCurrent,
   codeCurrent,
@@ -134,10 +139,46 @@ function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtr
 
 /** RT-06: what a subagent returned and its own messages, in its edit window. */
 function SubagentEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
-  const { steps } = useContext(EditPlace);
+  const { steps, groups } = useContext(EditPlace);
   const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
   if (!step?.subagent || !onExtras) return null;
-  return <SubagentFields facts={step.subagent} phone={phone} onChange={(facts) => onExtras(id, { ...facts })} />;
+  return <SubagentFields facts={step.subagent} sessions={teammateSessions(groups ?? [])} phone={phone} onChange={(facts) => onExtras(id, subagentPatch(facts))} />;
+}
+
+/** AG-01: the step a change to this agent happened in, asked beside the change, and the versions kept, each of which can be taken out. */
+function VersionEdit({ view, phone, changedIn, onChangedIn, onExtras }: { view: V<"agent" | "team">; phone: boolean; changedIn: string | null; onChangedIn: (id: string) => void; onExtras: DetailsHandlers["onExtras"] }) {
+  const uid = useId();
+  const { steps } = useContext(EditPlace);
+  const [kept, setKept] = useState(() => agentVersionsOf(payloadOf(view)).previous);
+  const choices = steps ? windowOrder(steps).filter((step) => step.number && step.id !== view.id) : [];
+  return (
+    <>
+      {choices.length > 0 ? (
+        <Row id={`${uid}-changed`} label={VERSION_COPY.changedField} hint={VERSION_COPY.changedHint} group phone={phone}>
+          <PickMenu<string> id={`${uid}-changed`} label={VERSION_COPY.changedField} options={choices.map((step) => ({ value: step.id, label: `${stepLabel(step.number)} · ${stepTitle(step)}` }))} value={changedIn} onChange={onChangedIn} placeholder={VERSION_COPY.noStep} phone={phone} field />
+        </Row>
+      ) : null}
+      {onExtras && kept.length > 0 ? (
+        <Row id={`${uid}-versions`} label={VERSION_COPY.heading} group top phone={phone}>
+          <div data-testid="edit-versions" style={PANEL_LIST}>
+            {kept.map((entry) => (
+              <FileLine
+                key={entry.version}
+                name={VERSION_COPY.short(entry.version)}
+                removeLabel={VERSION_COPY.removeLabel(entry.version)}
+                phone={phone}
+                onRemove={() => {
+                  const next = kept.filter((row) => row.version !== entry.version);
+                  setKept(next);
+                  onExtras(view.id, { previous: next.map((row) => ({ version: row.version, changed_in: row.changedIn, setup: row.setup })) });
+                }}
+              />
+            ))}
+          </div>
+        </Row>
+      ) : null}
+    </>
+  );
 }
 
 /** The kinds this window takes. */
@@ -152,6 +193,8 @@ interface Session {
   h: DetailsHandlers;
   /** Run the queued writes. */
   flush: () => void;
+  /** AG-01: whether a write is waiting. */
+  waiting: () => boolean;
   /** Close, dropping what is queued. */
   discard: (open: boolean) => void;
 }
@@ -184,6 +227,7 @@ function useEditing(handlers: DetailsHandlers, onClose: () => void, view?: Detai
         for (const run of writes) run();
       });
     },
+    waiting: () => buffer.size > 0,
     discard: (open) => {
       if (open) return;
       buffer.clear();
@@ -422,8 +466,11 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
-  const { h, flush, discard } = useEditing(handlers, onClose, view);
+  const { h, flush, discard, waiting } = useEditing(handlers, onClose, view);
   const current = agentCurrent(view);
+  // AG-01: a change to the setup makes a new version, once the save's own writes are in; a subagent is one run and has none.
+  const versioned = view.kind === "agent" && view.version !== undefined;
+  const [changedIn, setChangedIn] = useState<string | null>(null);
   // SW-07 P2: the Agent progression. When it starts and finishes, how many at once and its approvals are questions of their own;
   // what only this window has is under More detail on the review.
   const channels = view.deploymentTree ? runChannelsOf(deploymentTilesOf(view.deploymentTree)).map((channel) => ({ id: channel.id, name: channel.name })) : [];
@@ -444,6 +491,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
         },
         onSave: (input) => {
           saveAgent(view, input, h);
+          if (versioned && waiting()) h.onAgentVersion?.(view.id, payloadOf(view), changedIn);
           flush();
         },
         after: (input) => (
@@ -473,6 +521,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
               {/* SV-28 P5: a team's shared workspace and example run. */}
               {view.kind === "team" ? <TeamWorkFields id={view.id} tree={view.deploymentTree ?? []} phone={phone} onExtras={h.onExtras} /> : null}
             </Block>
+            {versioned && h.onAgentVersion ? <VersionEdit view={view} phone={phone} changedIn={changedIn} onChangedIn={setChangedIn} onExtras={h.onExtras} /> : null}
             <InsideBlock label={view.inside} rows={view.insideRows} phone={phone} handlers={h} />
             {inputs(view, h, phone, false)}
             <RuntimeBlocks view={view} phone={phone} handlers={h} />

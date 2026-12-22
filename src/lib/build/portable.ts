@@ -27,6 +27,7 @@
 // open product question, and publishing it now would foreclose the versioning
 // choices before the first fork has ever been exported.
 
+import { VERSION_COPY, agentVersionsOf } from "./agentVersions";
 import { lineDiff, patchOf } from "./lineDiff";
 import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
@@ -135,7 +136,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Keys that hold a node reference even when the registry does not say so. */
 function isNodeRefKey(key: string): boolean {
   // SW-08 P4: what a check tests and the session step that made a piece are node references too.
-  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by";
+  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by" || key === "changed_in";
 }
 
 /** Keys that hold a media reference even when the registry does not say so. */
@@ -377,7 +378,7 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
 
 /**
  * BP-02: what the page calls each piece its title does not name. A piece with no number is named by `pieceLabel`
- * ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
+ * ("Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
  * title, as the List draws it ("iht-rules-2026-27.md").
  */
 function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): Map<string, string> {
@@ -581,6 +582,15 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     return null;
   }
   if (node.type !== "agent_config" && node.type !== "team") return null;
+  // AG-01: an agent's version, and each earlier one with the step that changed it. The earlier setups themselves are in the JSON.
+  if (key === "version" && typeof value === "number") return [`- Version: ${value}`];
+  if (key === "previous" && Array.isArray(value)) {
+    return agentVersionsOf(payload).previous.map((entry) => {
+      const place = entry.changedIn ? placeOf(entry.changedIn, places) : null;
+      return `  - ${VERSION_COPY.short(entry.version)}, ${place ? `until ${place}` : VERSION_COPY.noStep.toLowerCase()}`;
+    });
+  }
+  if (key === "previous_more" && typeof value === "number") return [`  - ${VERSION_COPY.older(value)}`];
   if (key === "purpose") return purposeOf(payload) ? [`- ${BEHAVIOUR_COPY.purpose}: ${inline(purposeOf(payload) as string)}`] : [];
   if (key === "starts") {
     const starts = startsOf(value);

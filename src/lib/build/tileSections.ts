@@ -11,6 +11,7 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { VERSION_COPY } from "./agentVersions";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
@@ -689,7 +690,7 @@ export function headOf(tile: DetailsView): TileHead {
       return { title: tile.service, untitled: false, line: join(tile.number ? `Tool ${tile.number}` : "Tool", tile.connection ? CONNECTION_LABEL[tile.connection] : null), tool: tile.service, model: null };
     case "agent":
     case "team":
-      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.parent ?? tile.model), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
+      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.version ? VERSION_COPY.short(tile.version) : null, tile.parent ?? tile.model), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
     case "result":
       return { title: tile.summary || tile.url || "Result", untitled: !(tile.summary || tile.url), line: join(tile.number ? `Result ${tile.number}` : "Result"), tool: null, model: null };
     case "system_prompt":

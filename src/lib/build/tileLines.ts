@@ -26,6 +26,7 @@ import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTi
 import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
+import { VERSION_COPY } from "./agentVersions";
 import { repeats, type SaidAbove } from "./saidAbove";
 
 /** "3 test cases", "1 variable": a count with its noun, or nothing at all for none. */
@@ -55,7 +56,8 @@ export function typeLineOf(step: Step): string {
       // SW-05 Part 4: Prompt for every harness, Trigger for an event with no words (`STEP_KIND_COPY`).
       return step.summary ? dotted(SUMMARY_COPY.kind, counted(step.words, "word")) : instructionWord(step);
     case "agent":
-      return dotted("Agent", step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
+      // AG-01: its version, when its setup has had more than one.
+      return dotted("Agent", step.version ? VERSION_COPY.short(step.version) : null, step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
     case "team":
       return dotted("Multi-agent team", step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null);
     case "tool":

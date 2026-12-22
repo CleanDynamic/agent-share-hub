@@ -43,7 +43,7 @@ import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
-const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
+export const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** A list as the Optional rows hold it: one entry a line. */

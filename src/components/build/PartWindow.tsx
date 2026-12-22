@@ -663,7 +663,7 @@ function SetupItemBody({ item }: { item: SetupItemView }) {
   );
 }
 
-/** WD-00 follow-up: where a built piece was built: "Built in Session 2 setup", or "Built in this session" when its session has no number. */
+/** WD-00 follow-up: where a built piece was built: "Made in Session 2 setup", or "Made in this session" when its session has no number. */
 function builtPlace(piece: BuiltPiece, groups: readonly SessionGroup[]): string {
   const number = piece.session ? groups.find((group) => groupKey(group) === piece.session)?.number : undefined;
   return number ? PLACEMENT_COPY.builtInSetup(number) : PLACEMENT_COPY.builtHeading;
@@ -741,7 +741,7 @@ function PartWindowBody(props: PartWindowProps) {
           ? resultTypeLine(result.facts)
           : (setupItem?.place ?? "");
   const place = built
-    ? // WD-00 follow-up: "Built in Session 2 setup · Made by Step 2".
+    ? // WD-00 follow-up: "Made in Session 2 setup · Made by Step 2".
       [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
     : step
       ? windowPlaceLineOf(step, props.groups)

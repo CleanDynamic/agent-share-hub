@@ -287,6 +287,7 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     name: step.title,
     defaultName: step.defaultTitle,
     model: step.model ? modelLabel(step.model) : null,
+    ...(step.kind === "agent" && !step.subagent ? { version: step.version ?? 1 } : null),
     ...(step.subagent || (step.kind === "agent" && step.route?.length) ? { route: routeRowsOf(routeFactsOf(step, routeBuildOf(ctx, all))) } : null),
     ...(step.modelRun ? { modelRun: step.modelRun } : null),
     ...(runHostsOf(ctx.tree).length > 0 ? { runHosts: runHostsOf(ctx.tree) } : null),

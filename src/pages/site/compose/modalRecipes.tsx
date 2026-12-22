@@ -947,7 +947,7 @@ export interface PickerFieldButtonProps extends Omit<ButtonHTMLAttributes<HTMLBu
 
 /** The picker field as a button that opens a menu: the value or the placeholder, then the chevron. */
 export function PickerFieldButton({ value, placeholder, phone, open, style, ...rest }: PickerFieldButtonProps) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled: rest.disabled });
+  const { state, handlers } = useInteractive<HTMLButtonElement>(rest, { disabled: rest.disabled }); // its own handlers run too: a menu opens on the press
   return (
     <button type="button" aria-haspopup="menu" aria-expanded={open} {...rest} {...handlers} style={{ ...pickerFieldStyle(phone, state, !value), ...ring(state.focusVisible), ...style }}>
       <span style={ELLIPSIS}>{value || placeholder}</span>

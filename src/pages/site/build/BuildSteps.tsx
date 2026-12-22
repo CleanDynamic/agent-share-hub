@@ -937,9 +937,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [steps, flat, view, announce]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
-    for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session }];
+    for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];
+    // AG-01: then the agents the session changed.
+    for (const piece of view.changed ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), piece];
     return out;
-  }, [view.built]);
+  }, [view.built, view.changed]);
   const windowOutputs = view.map ? outputsOfFiles(raw, view.map.files) : undefined;
   const listProps: BuildListProps = {
     reader: true,

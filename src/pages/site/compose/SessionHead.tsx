@@ -54,6 +54,7 @@ import { FAST, STANDARD, prefersReducedMotion } from "@/lib/theme/motion";
 import { EMPTY } from "@/lib/copy/copy";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { PLACEMENT_COPY, SETUP_ROW_NAMES, type SetupEntry } from "@/lib/build/placement";
+import { TeammateOf } from "./RouteLine";
 import { DotLine } from "./refinedPieces";
 import { BuildsLink } from "@/components/build/BuildsLink";
 import { harnessHref } from "@/lib/build/buildsLinks";
@@ -397,6 +398,7 @@ export function SessionHead({ session, tools, phone, tiles, outputs = 0, collaps
         ) : null}
         {/* CA-19 P5: a member of a named group says so, just before the session's menu. */}
         <MemberLabel to={refTo({ kind: "session", id: session.key })} />
+        <TeammateOf session={session.key} />
         {session.colour && onColour && editable ? (
           <ColourButton what={`Session ${session.number}`} colour={session.colour} size={phone ? 30 : 22} onPick={(anchor) => onColour(anchor)} />
         ) : null}
@@ -473,6 +475,7 @@ export function SessionHead({ session, tools, phone, tiles, outputs = 0, collaps
         ) : null}
         {readerExtra}
         <MemberLabel to={refTo({ kind: "session", id: session.key })} />
+        <TeammateOf session={session.key} />
         {phone && collapsed ? null : readerMenu}
         <IconButton
           style={{ ...iconButtonSide(phone), transform: open ? "rotate(180deg)" : "none", transition: prefersReducedMotion() ? "none" : `transform ${FAST}ms ${STANDARD}` }}

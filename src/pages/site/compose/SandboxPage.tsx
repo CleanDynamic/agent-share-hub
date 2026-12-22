@@ -129,7 +129,8 @@ import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
-import { builtBySession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { teammateSessions } from "@/lib/build/teammates";
+import { madeInSession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -710,7 +711,7 @@ function SandboxPageBody() {
     [steps, groupOutputsByStep],
   );
   /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
-  const builtBySessionKey = useMemo(() => Object.fromEntries(builtBySession(tree, steps)), [tree, steps]);
+  const builtBySessionKey = useMemo(() => Object.fromEntries(madeInSession(tree, steps)), [tree, steps]);
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
   const [setupOpen, setSetupOpen] = useState<string | null>(null);
   const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
@@ -2883,6 +2884,7 @@ function SandboxPageBody() {
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
     onAgentNotes: prompts.setAgentNotes,
+    onAgentVersion: prompts.keepVersion,
     onSessionTogether: (key, keys) => void onSessionTogether(key, keys),
     onDownload: (id) => void download(id),
     onFields: prompts.setFields,
@@ -3562,6 +3564,7 @@ function SandboxPageBody() {
       </BoxTitleSinkContext.Provider>
       <AddSubagentDialog
         into={subagentStep}
+        sessions={teammateSessions(groups)}
         onClose={() => {
           if (subagentIn?.from === "window") openPrompt(subagentIn.id);
           setSubagentIn(null);

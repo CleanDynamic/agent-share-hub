@@ -58,7 +58,7 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const madeBy = new Map<string, NodeTree[]>();
   const results = new Map<string, NodeTree[]>();
   for (const node of nodes) {
-    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Built in this session, not an output: only a File is.
+    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Made in this session, not an output: only a File is.
     // WD-11 (Decision 20): code a step made is its output like a file, numbered after what was sent with it.
     const maker = node.parent_id === null && (node.type === FILE_TYPE || node.type === CODE_TYPE) ? madeByOf(node) : null;
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);

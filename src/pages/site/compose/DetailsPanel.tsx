@@ -240,6 +240,8 @@ export interface AgentView extends InputsView {
   name: string | null;
   defaultName: string;
   model: string | null;
+  /** AG-01, an agent only: the version its setup is at. Absent for a subagent, which is one run. */
+  version?: number;
   runs: Runs | null;
   /** "Inside 2 prompts". */
   inside: string;
@@ -443,6 +445,8 @@ export interface DetailsHandlers {
   /** CA-05 P10: the file a trained model was trained on: sent with its result. Absent: the picker is not shown. */
   onTrainedOn?: (resultId: string, file: File) => void;
   /** CA-05 P9: how an agent tidies its notes and what it changes each round; an empty string takes a line off. Absent: the wells are not shown. */
+  /** AG-01: after a save's other writes: the agent's payload as the save found it, and the step that changed it, when said. */
+  onAgentVersion?: (id: string, before: unknown, changedIn: string | null) => void;
   onAgentNotes?: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
   /** CA-05 P8: say how a model was run (null takes it off). Absent: How it was run and Where are not shown. */
   onModelRun?: (id: string, run: ModelRun | null) => void;
@@ -879,7 +883,7 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
         <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
         {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
           <Suspense fallback={null}>
-            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} />
+            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} onSelect={onSelect} />
           </Suspense>
         ) : null}
       </div>
