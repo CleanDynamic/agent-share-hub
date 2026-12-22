@@ -180,15 +180,13 @@ test("five real cases, built by clicking, posted, and drawn on the build page", 
   await page.getByRole("option", { name: "Another model" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Workshop style");
   await page.getByRole("radio", { name: "LoRA" }).click();
-  // "Built on" lists text models only, so an image model is typed: "Another model", then its name.
-  await page.getByRole("button", { name: "Built on" }).click();
-  await page.getByRole("option", { name: "Another model" }).click();
-  await page.getByLabel("Name", { exact: true }).last().fill("FLUX.2 [klein] 9B");
-  await page.getByTestId("progression-primary").last().click();
-  await expect(page.getByTestId("another-model-dialog")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /^Built on/ })).toContainText("FLUX.2 [klein] 9B");
   await page.getByRole("button", { name: /(^|, )Ran in$/ }).click();
   await type(page, "ComfyUI");
+  // ComfyUI runs image models, so "Built on" lists those first.
+  await page.getByRole("button", { name: "Built on" }).click();
+  await expect(page.getByTestId("model-group").first()).toHaveText("Image models");
+  await page.getByRole("option", { name: "FLUX.2 [klein] 9B" }).click();
+  await expect(page.getByRole("button", { name: /^Built on/ })).toContainText("FLUX.2 [klein] 9B");
   await page.getByTestId("progression-primary").click();
   await expect(page.getByTestId("another-model-dialog")).toHaveCount(0);
   await expect(window.getByTestId("session-settings-value")).toContainText("Workshop style");

@@ -5,7 +5,7 @@
    - pick-tool: the button, disabled, reading `model`, named "Select a tool first".
    - options: a popover drawn as `ToolPicker`'s: a field, "Search models", that takes focus, then the rows as a listbox. One group
      per link that offers models ("Claude Code runs", "Through Higgsfield"), or the labs where the harness is not one the registry
-     knows. Each row is the model's mark at 16, its name, and at the right what it did on this step ("main", "subagents") or, for a
+     knows ("Built on" lists every model by kind: "Image models"). Each row is the model's mark at 16, its name, and at the right what it did on this step ("main", "subagents") or, for a
      retired model, which is muted and last in its group, "Retired 24 Sep 2026".
    - hidden: no picker; the tool's note in quiet text ("Manus picks its own model").
    - none: nothing.
@@ -32,7 +32,7 @@ import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import type { AgentModel } from "@/lib/build/graph";
 import { isSuggestedModel, modelLabel, type ModelVersion } from "@/lib/models/registry";
 import { SELECTED, hoverFill } from "@/lib/theme/refinedControl";
-import { linksFor, modelsOnRoute, type ModelLink, type OfferedGroup } from "@/lib/tools/routeModels";
+import { linksFor, modelsByKind, modelsOnRoute, type ModelLink, type OfferedGroup, type RouteModels } from "@/lib/tools/routeModels";
 import { t } from "@/lib/theme/tokens";
 
 import { FLOATING_Z } from "./ToolPicker";
@@ -76,7 +76,7 @@ export const MODEL_PICKER_COPY = {
   search: "Search models",
   noMatch: "No models match.",
   /** RT-07: a group's heading: the harness's own models, or the ones reached through a tool on the route. */
-  heads: { runs: (harness: string) => `${harness} runs`, through: (tool: string) => `Through ${tool}`, lab: (lab: string) => lab } satisfies Record<OfferedGroup["kind"], (name: string) => string>,
+  heads: { runs: (harness: string) => `${harness} runs`, through: (tool: string) => `Through ${tool}`, lab: (lab: string) => lab, modality: (kind: string) => `${kind[0].toUpperCase()}${kind.slice(1)} models` } satisfies Record<OfferedGroup["kind"], (name: string) => string>,
   /** RT-07: what a model did on this step, at the right of its row. */
   role: (role: string) => (role === "subagent" ? "subagents" : role.toLowerCase()),
   retired: (date: string | undefined) => ["Retired", dayWords(date)].filter(Boolean).join(" "),
@@ -106,6 +106,8 @@ export interface ModelPickerProps {
   openSignal?: number;
   /** With no tool, offer every current text model and a typed one instead of asking for a tool (Details, where the tool cannot be picked). */
   anyWithoutTool?: boolean;
+  /** RT-11: offer every kind of model, by kind, and those the tool it ran in runs first ("Built on"). */
+  everyKind?: { ranIn: string | null };
   /** CA-03: what the button shows while no model is chosen, where no field label names it. Default "Select a model". */
   placeholder?: string;
   /** CA-03: the button fills its column, its chevron at the end, so a list of rows lines up. */
@@ -139,9 +141,9 @@ interface RowGroup {
   rows: ModelRow[];
 }
 
-export function ModelPicker({ tool, route: given, roles, value: stored, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false, onEntry }: ModelPickerProps) {
+export function ModelPicker({ tool, route: given, roles, value: stored, onChange, phone, allowNone = true, name, openSignal, anyWithoutTool = false, everyKind, placeholder = MODEL_PICKER_COPY.choose, block = false, field = false, onEntry }: ModelPickerProps) {
   const around = useContext(ModelRoute);
-  const menu = modelsOnRoute(linksFor(tool, given ?? (tool ? around : undefined)), anyWithoutTool);
+  const menu: RouteModels = everyKind ? { state: "options", groups: modelsByKind(everyKind.ranIn) } : modelsOnRoute(linksFor(tool, given ?? (tool ? around : undefined)), anyWithoutTool);
   /* RT-03: a custom entry shows by its name, and "Another model" opens on it. */
   const value = labelOf(stored);
   const entryNow = isCustomEntry(stored) ? stored : null;
