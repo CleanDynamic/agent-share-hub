@@ -41,10 +41,10 @@ describe("the saved keys", () => {
   it("saves connection and runs_at on the integration payload, and drops runs_at for anything but an MCP server", async () => {
     const tool = node("t", "integration", { service: "GitHub", scopes: "read" }, 1);
     const mcp = (await setToolConnection(row(tool), "mcp", "web")) as BuildNode;
-    expect(mcp.payload).toEqual({ service: "GitHub", scopes: "read", connection: "mcp", runs_at: "web" });
+    expect(mcp.payload).toEqual({ service: "GitHub", scopes: "read", connection: "mcp", runs_at: "web", called_as: "mcp", ran_at: "remote" });
     expect(toolConnectionOf(mcp)).toEqual({ connection: "mcp", runsAt: "web" });
     const app = (await setToolConnection(mcp, "app", "web")) as BuildNode;
-    expect(app.payload).toEqual({ service: "GitHub", scopes: "read", connection: "app" });
+    expect(app.payload).toEqual({ service: "GitHub", scopes: "read", connection: "app", through: "native" });
     const none = (await setToolConnection(app, null)) as BuildNode;
     expect(none.payload).toEqual({ service: "GitHub", scopes: "read" });
     await expect(setToolConnection(row(node("p", "prompt", { text: "x" }, 2)), "mcp")).rejects.toThrow(/Only a tool/);
@@ -60,13 +60,13 @@ describe("Tool window (CA-18: the connection is chosen there, and Details only r
   };
   const save = () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
 
-  it("offers the nine connection methods, and where an MCP server ran, saving them through onToolConnection", () => {
-    // SW-07 P1: the six most used first, Show all 9 for the rest; an MCP server's place on the same screen.
+  it("offers the eight connection methods (AG-06: a copy by hand is a Manual step), and where an MCP server ran, saving them through onToolConnection", () => {
+    // SW-07 P1: the six most used first, Show all 8 for the rest; an MCP server's place on the same screen.
     const onToolConnection = mount(view());
     openQuestion("How was it connected?");
-    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
     const group = screen.getByRole("group", { name: "Connection method" });
-    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["MCP server", "Native integration", "Custom code", "Browser extension", "API key", "Zapier, Make or n8n", "Plugin or skill", "Command-line interface", "Manual copy and paste"]);
+    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["MCP server", "Native integration", "Custom code", "Browser extension", "API key", "Zapier, Make or n8n", "Plugin or skill", "Command-line interface"]);
     expect(screen.queryByRole("group", { name: "Where the server ran" })).toBeNull();
     fireEvent.click(within(group).getByRole("button", { name: "MCP server" }));
     expect(onToolConnection).not.toHaveBeenCalled();

@@ -16,6 +16,7 @@
 import type { AgentFile } from "@/lib/agents/agentSource";
 import type { AnswerFroms, AnswerStates } from "@/lib/agents/answerSource";
 import type { ReplyKind } from "@/lib/build/replyKind";
+import type { ConnectionParts } from "@/lib/build/connectionParts";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1224,8 +1225,8 @@ export function useComposePrompts({
       return created.id;
     }, null);
 
-  const setConnection = (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) =>
-    void writeStep(id, "Couldn't save the connection. Try again.", (node) => setToolConnection(node, connection, runsAt));
+  const setConnection = (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null, parts?: ConnectionParts) =>
+    void writeStep(id, "Couldn't save the connection. Try again.", (node) => setToolConnection(node, connection, runsAt, parts));
 
   const setManual = (id: string, fields: { tool?: string; text?: string; media_id?: string | null; where?: ManualWhere | null; lines?: readonly string[] }) =>
     void writeStep(id, "Couldn't save the manual step. Try again.", async (node) => {

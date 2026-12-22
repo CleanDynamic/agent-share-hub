@@ -1108,10 +1108,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       render: () =>
         withState("approvals", ROWS.approvals, modes.length > 0 && setup.harness ? (
           <Block noRule testId="agent-own-modes">
-            <span style={{ ...HINT, display: "flex", alignItems: "center", gap: 6 }}>
+            <Inline>
               <ToolMark tool={setup.harness} size={16} />
-              <span>{[AGENT_DIALOG_COPY.ownModes(toolName(setup.harness) ?? setup.harness), session && sessionMode ? AGENT_DIALOG_COPY.sessionUsed(session.number, sessionMode) : null].filter(Boolean).join(" ")}</span>
-            </span>
+              <span style={HINT}>{[AGENT_DIALOG_COPY.ownModes(toolName(setup.harness) ?? setup.harness), session && sessionMode ? AGENT_DIALOG_COPY.sessionUsed(session.number, sessionMode) : null].filter(Boolean).join(" ")}</span>
+            </Inline>
             {!followSession && approvalHere && !ownHere ? <span style={HINT}>{APPROVALS_COPY.recordedAs(APPROVAL_LABEL[approvalHere])}</span> : null}
             <ChoiceRows ruled label={AGENT_DIALOG_COPY.approvals} name={`${uid}-approvals`} phone={phone} value={(followSession ? sessionMode : ownHere?.name) ?? ""} onChange={pickMode} rows={modes.map((entry) => ({ value: entry.name, label: entry.name, line: entry.line, mono: true }))} />
           </Block>

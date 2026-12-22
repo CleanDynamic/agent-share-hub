@@ -12,6 +12,7 @@ import { toolFor } from "@/lib/tools/registry";
 import type { CustomEntry } from "./customEntry";
 import { effectiveSettings } from "./effectiveSettings";
 import { CONNECTION_MARK_COPY, type SessionGroup, type Step, type ToolConnection } from "./graph";
+import { partsOfConnection, type ConnectionParts } from "./connectionParts";
 import { refKey, toolRefOf, type RouteLink, type RouteRef } from "./routeShape";
 
 /** What a route is read against: the build's steps and sessions, and the names of the pieces that are not steps. */
@@ -29,6 +30,8 @@ export interface RouteStop extends RouteLink {
   /** The Tool tile it names; null for a tool named without one. */
   nodeId: string | null;
   custom: CustomEntry | null;
+  /** AG-06: how it was connected, in four parts. */
+  parts?: ConnectionParts;
 }
 
 const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? [])]);
@@ -37,7 +40,8 @@ const tilesOf = (build: RouteBuild): Map<string, Step> => new Map(allSteps(build
 
 /** A link worked out against the build; null when the tile it names has gone. What the link itself says wins over its tile. */
 function stopOf(link: RouteLink, tiles: ReadonlyMap<string, Step>, names: Readonly<Record<string, string>>): RouteStop | null {
-  if (typeof link.ref !== "string") return { ...link, name: link.ref.name, toolId: null, nodeId: null, custom: link.ref };
+  const said = link.connection ? { parts: partsOfConnection(link.connection, link.runs_at) } : null;
+  if (typeof link.ref !== "string") return { ...link, ...said, name: link.ref.name, toolId: null, nodeId: null, custom: link.ref };
   const tile = tiles.get(link.ref);
   if (tile || names[link.ref]) {
     const name = tile?.tool ?? names[link.ref] ?? tile?.title ?? tile?.defaultTitle ?? "";
@@ -47,10 +51,11 @@ function stopOf(link: RouteLink, tiles: ReadonlyMap<string, Step>, names: Readon
     const connection = link.connection ?? app?.connection ?? undefined;
     const runsAt = link.runs_at ?? (same ? app?.runsAt : null) ?? undefined;
     const server = link.server ?? (same ? app?.server : undefined);
-    return { ...link, ...(connection ? { connection } : null), ...(runsAt ? { runs_at: runsAt } : null), ...(server ? { server } : null), name, toolId: toolFor(name)?.id ?? null, nodeId: link.ref, custom: app?.custom ?? null };
+    const parts = same && app?.parts ? app.parts : partsOfConnection(connection, runsAt, name);
+    return { ...link, ...(Object.keys(parts).length > 0 ? { parts } : null), ...(connection ? { connection } : null), ...(runsAt ? { runs_at: runsAt } : null), ...(server ? { server } : null), name, toolId: toolFor(name)?.id ?? null, nodeId: link.ref, custom: app?.custom ?? null };
   }
   const tool = toolFor(link.ref);
-  return tool ? { ...link, name: tool.name, toolId: tool.id, nodeId: null, custom: null } : null;
+  return tool ? { ...link, ...said, name: tool.name, toolId: tool.id, nodeId: null, custom: null } : null;
 }
 
 /** The Tool tiles a step uses, each once: its inputs, then the tiles sent with it, then what an agent could call. */

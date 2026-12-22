@@ -26,6 +26,7 @@ import { MODEL_VERSIONS, type Modality } from "@/lib/models/registry";
 
 import { RESEARCHED_ENTRIES, RESEARCHED_JOBS } from "./research";
 import type { JobNumber } from "./jobs";
+import { BUILT_IN_TOOLS, type BuiltInTool } from "./builtInTools";
 import { HARNESS_MODES, type ToolMode } from "./modes";
 
 export const LOGO_KEYS = [
@@ -265,6 +266,8 @@ export interface Tool {
   facts?: ToolFacts;
   /** AG-05: a harness's own approval modes, by its names, each from its own documentation (`modes.ts`). Absent: none could be read. */
   modes?: readonly ToolMode[];
+  /** AG-06: the tools it has of its own, by their native names, each with a plain category (`builtInTools.ts`). Absent: its list isn't known here. */
+  builtInTools?: readonly BuiltInTool[];
   /**
    * SV-27 P8: the deployment kinds the tool is offered on (a Channel's provider, a Memory's, an inference server ...), the model
    * run's engine, or a model router.
@@ -985,7 +988,7 @@ function jobsOf(entry: ToolEntry): ToolJob[] {
 
 /** Every entry, AI tool or app, for looking a name up. */
 const finish = (entry: ToolEntry, category: ToolCategory): Tool => {
-  const withJobs = { ...withDeploys(entry), category, jobs: jobsOf(withDeploys(entry)), ...(HARNESS_MODES[entry.id] ? { modes: HARNESS_MODES[entry.id] } : null) };
+  const withJobs = { ...withDeploys(entry), category, jobs: jobsOf(withDeploys(entry)), ...(HARNESS_MODES[entry.id] ? { modes: HARNESS_MODES[entry.id] } : null), ...(BUILT_IN_TOOLS[entry.id] ? { builtInTools: BUILT_IN_TOOLS[entry.id] } : null) };
   return withJobs;
 };
 

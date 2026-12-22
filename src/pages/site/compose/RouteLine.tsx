@@ -3,21 +3,26 @@
    The words come from `routeView.ts`. The build they are read against comes from the List (`RouteBuildContext`), so nothing is drawn
    where a tile stands on its own, and nothing on the map, whose tiles hold counts only. */
 
-import { createContext, useContext, useMemo, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { groupKey, stepTitle, type Step } from "@/lib/build/graph";
 import { connectionMarkOf, routeLabel, type RouteBuild, type RouteStop } from "@/lib/build/route";
+import { TOOLS_USED_COPY, toolsUsedLine, type ToolsUsedFacts } from "@/lib/build/toolsUsed";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
 import { ROUTE_VIEW_COPY, moreModelsOf, routeLineOf } from "@/lib/build/routeView";
 import { markFor } from "@/lib/models/marks";
 import { modelLabel } from "@/lib/models/registry";
+import { r } from "@/lib/theme/radius";
+import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { PREVIEW, TITLE_LINE } from "@/lib/theme/truncate";
-import { textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
 
+import { TextButton } from "./composeControls";
 import { text } from "./refinedStyles";
-import { ConnectionMark, ROUTE } from "./tileRecipes";
+import { ConnectionMark, ROUTE, textLinkBox } from "./tileRecipes";
 
 export const RouteBuildContext = createContext<RouteBuild | null>(null);
 
@@ -42,15 +47,40 @@ function Link({ first, children }: { first: boolean; children: ReactNode }) {
   );
 }
 
-/** The route under a step's title; nothing when its session's head already says it. */
+/** AG-06: the calls an import kept: each tool by its own name and what it acted on, then where they came from. */
+function CallsBox({ id, used }: { id: string; used: ToolsUsedFacts }) {
+  const row: CSSProperties = { display: "flex", gap: space[3], padding: `${ROUTE.line.gap}px 0`, borderBottom: `1px solid ${t.controlBorder}`, minWidth: 0 };
+  return (
+    <div id={id} data-testid="calls" style={{ ...LINE_TEXT, marginTop: space[2], padding: `${space[1]}px ${space[3]}px`, border: `1px solid ${t.controlBorder}`, borderRadius: r.control, minWidth: 0 }}>
+      <div role="list" aria-label={TOOLS_USED_COPY.label}>
+        {used.calls.map((call, at) => (
+          <div key={at} role="listitem" data-testid="call-row" style={row}>
+            <span style={{ fontFamily: DM_MONO, color: t.text, flex: "0 1 auto", minWidth: ROUTE.call, overflowWrap: "anywhere" }}>{call.name}</span>
+            <span style={{ ...TITLE_LINE, flex: "1 1 0" }} title={call.target}>{call.target}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ padding: `${ROUTE.line.gap}px 0`, color: t.label }}>{TOOLS_USED_COPY.fromImport(TOOLS_USED_COPY.calls(used.total))}</div>
+    </div>
+  );
+}
+
+/** The route under a step's title; nothing when its session's head already says it. AG-06: then the harness's own tools it used. */
 export function RouteLine({ step }: { step: Step }) {
   const build = useContext(RouteBuildContext);
   const facts = useMemo(() => (build ? routeLineOf(step, build) : null), [build, step]);
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const phone = useIsPhone();
   if (!facts) return null;
+  const used = facts.used;
+  const usedWords = used && used.categories.length + used.delegated > 0 ? toolsUsedLine(used) : null;
   const more = moreModelsOf(facts);
-  const said = [routeLabel(facts.stops, facts.model), ...more].filter(Boolean).join(" ");
+  const said = [routeLabel(facts.stops, facts.model), ...more, usedWords].filter(Boolean).join(" ");
+  const routed = facts.stops.length > 0 || Boolean(facts.model) || more.length > 0;
   return (
-    <span data-testid="route-line" role="group" aria-label={`${ROUTE_VIEW_COPY.label}: ${said}`} style={{ ...LINE_TEXT, display: "flex", flexWrap: "wrap", alignItems: "center", gap: ROUTE.line.gap, marginTop: ROUTE.line.above, minWidth: 0 }}>
+    <>
+    <span data-testid="route-line" role="group" aria-label={routed ? `${ROUTE_VIEW_COPY.label}: ${said}` : said} style={{ ...LINE_TEXT, display: "flex", flexWrap: "wrap", alignItems: "center", gap: ROUTE.line.gap, marginTop: ROUTE.line.above, minWidth: 0 }}>
       {facts.stops.map((stop, at) => (
         <Link key={`${at}:${stop.name}`} first={at === 0}>
           {stop.toolId ? <ModelMark tool={stop.name} size={ROUTE.line.logo} /> : null}
@@ -69,7 +99,30 @@ export function RouteLine({ step }: { step: Step }) {
           <span style={TITLE_LINE}>{words}</span>
         </Link>
       ))}
+      {usedWords ? (
+        <span data-testid="tools-used" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+          {routed ? "· " : ""}
+          {usedWords}
+        </span>
+      ) : null}
+      {used && used.calls.length > 0 ? (
+        <TextButton
+          target={phone}
+          underline
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text) }}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen((now) => !now);
+          }}
+        >
+          {open ? TOOLS_USED_COPY.hide : TOOLS_USED_COPY.show}
+        </TextButton>
+      ) : null}
     </span>
+    {used && open && used.calls.length > 0 ? <CallsBox id={id} used={used} /> : null}
+    </>
   );
 }
 

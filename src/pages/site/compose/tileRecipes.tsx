@@ -258,6 +258,8 @@ export const ROUTE = {
   modelList: 320,
   /** RT-08: a tile's route line: 13/18, 16 logos, 6 apart, 6 under the title. The session head's tools and a subagent's model: 14 logos. */
   line: { height: 18, logo: size.icon, gap: 6, above: 6, small: 14 },
+  /** AG-06: the tool names' column in the opened calls. */
+  call: 56,
 } as const;
 
 /** RT-03, RT-08: how a tool was connected, after its name, never in place of its logo: "MCP", "API", "CLI", "Plugin". Nothing for the other ways. */

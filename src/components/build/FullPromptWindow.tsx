@@ -77,6 +77,7 @@ import { ModelPicker } from "@/pages/site/compose/ModelPicker";
 import { PromptModelsField, listsModels } from "@/pages/site/compose/PromptModelsField";
 import { RanAsFields } from "@/pages/site/compose/RanAsFields";
 import { RouteField } from "@/pages/site/compose/RouteField";
+import { ToolsUsedField } from "@/pages/site/compose/ToolsUsedField";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
@@ -984,6 +985,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           {hideOn && drawn.facts && props.onExtras ? <RanAsFields key={`ran-as-${step.id}`} step={step} build={routeBuild} model={model} tool={tool} route={route} date={group?.startedAt ?? null} phone={phone} onChange={(patch) => props.onExtras?.(step.id, patch)} /> : null}
           {/* RT-05: the route, under the model. */}
           {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={routeBuild} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}
+          {/* AG-06: the harness's own tools it used. */}
+          {hideOn && drawn.facts && props.onExtras ? <ToolsUsedField key={`tools-${step.id}`} step={step} build={routeBuild} phone={phone} onChange={(uses) => props.onExtras?.(step.id, { tools_used: uses })} /> : null}
           </Sec>
           {extras ? (
             <HideSection id="extras">

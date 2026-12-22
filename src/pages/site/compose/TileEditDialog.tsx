@@ -85,6 +85,7 @@ import {
 import { ModelRoute } from "./ModelPicker";
 import { RanAsFields } from "./RanAsFields";
 import { RouteField } from "./RouteField";
+import { ToolsUsedField } from "./ToolsUsedField";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
@@ -132,6 +133,7 @@ function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtr
     <>
       <RanAsFields step={step} build={build} model={step.model ?? settings?.model ?? null} tool={step.harness ?? settings?.tool ?? null} route={routeOf(step, build)} date={settings?.session?.startedAt ?? null} phone={phone} onChange={(patch) => onExtras(id, patch)} />
       <RouteField step={step} build={build} phone={phone} onChange={(route) => onExtras(id, { route })} />
+      <ToolsUsedField step={step} build={build} phone={phone} onChange={(uses) => onExtras(id, { tools_used: uses })} />
     </>
   );
 }

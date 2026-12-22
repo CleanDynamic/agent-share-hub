@@ -80,8 +80,9 @@ import type { ModelRun } from "@/lib/build/modelRun";
 import type { RouteRow } from "@/lib/build/routeView";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
-import { ConnectionMark, ROUTE } from "./tileRecipes";
+import { ROUTE } from "./tileRecipes";
 import type { RunHostChoice } from "./ModelRunFields";
+import type { ConnectionParts } from "@/lib/build/connectionParts";
 import type { CheckCase, CheckFacts, CheckRun, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
 import type { Gate } from "@/lib/build/teamFields";
 import type { AgentSetupValue } from "./AgentSetupFields";
@@ -470,7 +471,7 @@ export interface DetailsHandlers {
   /** CA-05 P5: the sessions this one ran at the same time as; the pairing is written both ways. Absent: the menu is not shown. */
   onSessionTogether?: (key: string, keys: string[]) => void;
   /** CA-04 P5: say how a tool was connected and where an MCP server ran. Absent: the choice rows are not shown. */
-  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) => void;
+  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null, parts?: ConnectionParts) => void;
   /** CA-04 P4: "Add to setup" opens the file picker for this session's setup. Absent: the button is not shown. */
   onAddToSetup?: (sessionKey: string) => void;
   /** SV-30 P5: add a plugin (its install line, never its files) to this session's setup. Absent: the form is not shown. */
@@ -620,7 +621,6 @@ function RouteRows({ rows }: { rows: readonly RouteRow[] }) {
           <span style={{ ...ROW_VALUE, display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: ROUTE.line.gap }}>
             {row.mark ? <ModelMark {...row.mark} size={ROUTE.line.logo} /> : null}
             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{row.name}</span>
-            <ConnectionMark connection={row.connection} />
             {row.note ? <span style={{ color: t.text2 }}>{row.note}</span> : null}
           </span>
         </div>

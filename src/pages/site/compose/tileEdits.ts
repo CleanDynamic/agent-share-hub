@@ -22,6 +22,7 @@ import { retrievalOf } from "@/lib/build/retrieval";
 import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
 import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromptDialog";
 import { modelDraftOf } from "@/lib/build/customEntry";
+import { partsOf, partsOfConnection, sameParts } from "@/lib/build/connectionParts";
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
 import type { CodeInsideInput, CodeInsideSeed } from "./CodeInsideDialog";
@@ -117,6 +118,9 @@ export function editEyebrow(view: DetailsView): string {
 
 /* ── what each dialog starts with ── */
 
+/** A tool's four parts, stored or read from its choice. */
+const partsOfView = (view: V<"tool">) => partsOf({ service: view.service, connection: view.connection, runs_at: view.runsAt, ...payloadOf(view) });
+
 export function toolCurrent(view: V<"tool">): AddToolInput {
   const rows = toolRows(payloadOf(view));
   const value = (name: string, key: string): string => rows.find((row) => row.name === name)?.values[key] ?? "";
@@ -134,6 +138,8 @@ export function toolCurrent(view: V<"tool">): AddToolInput {
     // RT-04: its server and the models it ran.
     server: view.connection === "mcp" ? serverOf(payloadOf(view).server) : null,
     models: toolModelsOf(payloadOf(view).models),
+    // AG-06: its four parts, when they say other than its choice fills.
+    ...(sameParts(partsOfView(view), partsOfConnection(view.connection, view.runsAt, view.service)) ? null : { parts: partsOfView(view) }),
   };
 }
 
@@ -343,7 +349,12 @@ export function saveTool(view: V<"tool">, input: AddToolInput, h: H): void {
   if (input.service !== view.service) h.onFields(id, { service: input.service });
   if (input.scopes !== view.scopes) h.onFields(id, { scopes: input.scopes });
   const at = input.connection === "mcp" ? (input.runsAt ?? null) : null;
-  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null)) h.onToolConnection?.(id, input.connection, at);
+  // AG-06: the four parts go with it only when they say other than the choice fills; else it is filled where it is written.
+  const parts = input.parts ?? partsOfConnection(input.connection, at, view.service);
+  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null) || !sameParts(parts, partsOfView(view))) {
+    if (input.parts) h.onToolConnection?.(id, input.connection, at, input.parts);
+    else h.onToolConnection?.(id, input.connection, at);
+  }
   // SW-07 P1: only what changed; a `delegated` tool saved unchanged keeps `delegated`.
   const access = accessPatch(payloadOf(view), { access: input.permissions === "delegated" ? "write" : (input.permissions ?? null), account: input.account ?? null });
   if (Object.keys(access).length > 0) h.onExtras?.(id, access);
