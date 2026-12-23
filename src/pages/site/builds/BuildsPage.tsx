@@ -86,10 +86,11 @@ import {
   tableFooter,
   tableRow,
   toggled,
+  toggledKeys,
   toggledColumns,
   withRange,
+  withRole,
   withoutChip,
-  type PanelOrder,
 } from "./buildsModel";
 import { BuildsClassificationView, BuildsMapsPane, prefetchView } from "./buildsViews";
 import { EXTRA_COLUMNS, type ColumnId, type ExtraColumnId } from "./BuildsTableView";
@@ -168,8 +169,6 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
   const go = (next: GalleryParams) => navigate(hrefOf(next), { preventScrollReset: true });
   const hrefFor = (next: GalleryViewMode) => hrefOf({ ...params, view: next === "table" ? undefined : next });
 
-  /* The panel's own, for the visit: how every checklist is ordered (BF-07: one order for all, most builds first). */
-  const [order, setOrder] = useState<PanelOrder>("count");
   /* BF-08 (A2): the dialog's choices, a draft until Apply; null while nothing is chosen. The panel draws `shown`. */
   const [draft, setDraft] = useState<GalleryParams | null>(null);
   const shown = draft ?? params;
@@ -292,14 +291,15 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
 
   const classified = classification.data?.live === true;
   const patternsLive = facets.data?.patternsLive === true;
+  const counts = classified ? (classification.data?.counts ?? {}) : null;
   const sections = panelSections({
     facets: shown.facets ?? [],
+    toolsAll: shown.toolsAll,
     shapes: shown.shapes ?? [],
     pattern: shown.pattern,
     open: shown.open === true,
-    counts: classified ? (classification.data?.counts ?? {}) : null,
+    counts,
     patterns: patternsLive ? (facets.data?.patterns ?? []) : null,
-    order,
     ranges: shown.ranges,
     spread: countsLive ? (spread.data ?? null) : null,
     model: shown.model,
@@ -427,13 +427,18 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
 
   const filters: BuildsFiltersViewProps = {
       activeCount: activeCount(shown),
+      ...(topic || !stats.data ? null : { total: stats.data.inGallery }),
+      counts,
+      chosen: shown.facets ?? [],
       savedSets,
       sections,
       onRange: (sectionId, value) => {
         if ((RANGE_KEYS as readonly string[]).includes(sectionId)) setDraft(withRange(shown, sectionId as RangeKey, value));
       },
       onToggleOption: (sectionId, key) => setDraft(toggled(shown, sectionId, key)),
-      onToggleSegment: (sectionId, key) => setDraft(toggled(shown, sectionId, key)),
+      onToggleKeys: (keys) => setDraft(toggledKeys(shown, keys)),
+      onToolsAll: (all) => setDraft({ ...shown, toolsAll: all ? true : undefined }),
+      onRole: (role) => setDraft(withRole(shown, role)),
       dirty,
       matchCount: dirty ? (draftMatch !== null ? draftMatchCount : (draftCount.data ?? null)) : total,
       match:
@@ -462,8 +467,6 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
         if (draft) go({ ...draft, view: params.view, sort: params.sort, set: undefined });
         setDraft(null);
       },
-      order,
-      onOrder: setOrder,
       addColumns: layout.filterColumns,
       onAddColumns: (on) => update((current) => withFilterColumns(current, on)),
   };

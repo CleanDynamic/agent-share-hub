@@ -21,7 +21,7 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, textStep } from "@/lib/theme/type";
-import { CUSTOM_MAX_LENGTH, findValues, isTechnicalField, pathOf, valueOf, valueByLabel, type Facet, type TaxonomyValue } from "@/lib/classify/taxonomy";
+import { CUSTOM_MAX_LENGTH, findValues, isTechnicalField, pathOf, valueOf, valueByLabel, type List, type TaxonomyValue } from "@/lib/classify/taxonomy";
 import { isCustomEntry, type Entry } from "@/lib/classify/types";
 
 import { bareButton, ellipsis, menuItem, menuSurface, text, wellField } from "./refinedStyles";
@@ -37,7 +37,7 @@ export const MAX_RESULTS = 8;
 export interface ClassificationPickerProps {
   /** A stable id, the prefix of every element id in the picker. */
   id: string;
-  facet: Facet;
+  facet: List;
   /** The accessible name of the input: "Field", "Task". */
   label: string;
   entries: readonly Entry[];
@@ -48,6 +48,8 @@ export interface ClassificationPickerProps {
   suggestions?: readonly TaxonomyValue[];
   phone: boolean;
   placeholder?: string;
+  /** CL-07: the search alone: the chosen values and the suggestions are already drawn above it. */
+  searchOnly?: boolean;
   /** Task: the first chosen is Primary, and a chip menu changes it. */
   primary?: boolean;
 }
@@ -61,11 +63,11 @@ export function withPrimary(entries: readonly Entry[]): Entry[] {
   });
 }
 
-const labelOfEntry = (facet: Facet, entry: Entry): string => (isCustomEntry(entry) ? entry.custom : (valueOf(facet, entry.id)?.label ?? entry.id));
-const chipText = (facet: Facet, entry: Entry): string => (isCustomEntry(entry) ? entry.custom : facet === "field" ? pathOf(entry.id, facet) : labelOfEntry(facet, entry));
+const labelOfEntry = (facet: List, entry: Entry): string => (isCustomEntry(entry) ? entry.custom : (valueOf(facet, entry.id)?.label ?? entry.id));
+const chipText = (facet: List, entry: Entry): string => (isCustomEntry(entry) ? entry.custom : facet === "field" ? pathOf(entry.id, facet) : labelOfEntry(facet, entry));
 
 /** The grey line at the right of a result: its path (a technical Field says so), or, for a synonym match, the root it sits under. */
-export function resultNote(facet: Facet, value: TaxonomyValue, query: string): string {
+export function resultNote(facet: List, value: TaxonomyValue, query: string): string {
   const q = query.trim().toLowerCase();
   const byLabel = value.label.toLowerCase().includes(q);
   if (!byLabel) {
@@ -104,7 +106,7 @@ function TaskMenu({ label, phone, onMakePrimary }: { label: string; phone: boole
   );
 }
 
-export function ClassificationPicker({ id, facet, label, entries, onChange, max, suggestions = [], phone, placeholder, primary = false }: ClassificationPickerProps) {
+export function ClassificationPicker({ id, facet, label, entries, onChange, max, suggestions = [], phone, placeholder, primary = false, searchOnly = false }: ClassificationPickerProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -165,7 +167,7 @@ export function ClassificationPicker({ id, facet, label, entries, onChange, max,
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-      {entries.length > 0 ? (
+      {entries.length > 0 && !searchOnly ? (
         <ul aria-label={`${label}, chosen`} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexWrap: "wrap", gap: 6 }}>
           {entries.map((entry, index) => {
             const name = chipText(facet, entry);

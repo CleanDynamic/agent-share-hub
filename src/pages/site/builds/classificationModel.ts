@@ -12,6 +12,7 @@
    `localStorage` under a versioned key holding only the facet ids (`client-localstorage-schema`); every read and write
    is in try/catch, and a choice that cannot be read is the default eight. */
 
+import type { ClassificationWindowBuild } from "@/components/build/ClassificationWindow";
 import type { BuildsTableBuild } from "@/lib/build/gallery";
 import { shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
@@ -47,6 +48,8 @@ export interface ClassCardView {
   /** "@maya · Workflow". */
   subtitle: string;
   rows: ClassRowView[];
+  /** CL-07: the build as the classification window opens it; absent when it has no classification. */
+  window?: ClassificationWindowBuild;
 }
 
 const tiles = (n: number): string => `from ${n} ${n === 1 ? "tile" : "tiles"}`;
@@ -107,6 +110,7 @@ export function cardOf(build: BuildsTableBuild, facets: readonly Facet[], hrefOf
     title: build.title || "Untitled",
     subtitle: parts.join(" · "),
     rows: ALL_FACETS.filter((facet) => facets.includes(facet)).map((facet) => rowOf(c, facet, hrefOf)),
+    ...(c ? { window: { title: build.title || "Untitled", slug: build.slug, handle: build.maker?.handle ?? null, sessions: build.sessionCount, steps: build.stepCount, classification: c } } : null),
   };
 }
 

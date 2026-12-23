@@ -109,25 +109,25 @@ describe("the Table on a phone", () => {
 });
 
 describe("the Filters sheet", () => {
-  it("opens as a sheet with the find field and Order values, and Done applies the draft", () => {
+  it("opens as a sheet with the find field and the window's own order, and Done applies the draft", () => {
     const onApply = vi.fn();
     draw((p) => ({ ...p, filters: { ...p.filters, onApply } }));
     fireEvent.click(within(screen.getByTestId("more-probe")).getByRole("button", { name: /^Filters/ }));
     const sheet = screen.getByRole("dialog", { name: "Filters" });
     expect(within(sheet).getByRole("searchbox", { name: "Find a filter" })).toBeTruthy();
-    expect(within(sheet).getByRole("button", { name: /^Order values/ })).toBeTruthy();
+    expect(within(sheet).getAllByRole("heading", { level: 3 }).slice(0, 6).map((node) => node.textContent?.split("·")[0].trim())).toEqual(["Result", "Subject", "Tools", "To rebuild", "Actions without approval", "AI when used"]);
     fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
     expect(onApply).toHaveBeenCalledTimes(1);
   });
 
-  it("a row opens in place into its choices, and a choice reports its toggle", () => {
+  it("a name behind More opens its list in place, and a choice reports its toggle", () => {
     const onToggleOption = vi.fn();
     draw((p) => ({ ...p, filters: { ...p.filters, onToggleOption } }));
     fireEvent.click(within(screen.getByTestId("more-probe")).getByRole("button", { name: /^Filters/ }));
     const sheet = screen.getByRole("dialog", { name: "Filters" });
-    fireEvent.click(within(sheet).getByRole("button", { name: /^Field/ }));
-    fireEvent.click(within(sheet).getByRole("checkbox", { name: /Education/ }));
-    expect(onToggleOption).toHaveBeenCalledWith("field", "education");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Techniques" }));
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /Tool connections with MCP/ }));
+    expect(onToggleOption).toHaveBeenCalledWith("technique", "technique:mcp");
   });
 
   it("finding a filter lists the ones whose name holds the words", () => {

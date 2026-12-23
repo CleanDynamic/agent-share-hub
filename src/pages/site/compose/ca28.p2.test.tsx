@@ -43,17 +43,17 @@ describe("CA-28 P2 · Classification", () => {
     expect(CLEAR_COPY.body({ parts: 0, sessions: 3, tiles: 8, files: 1 })).toBe("Removes 3 sessions, 8 steps and 1 file, with their colours, groups and links. The title, the post's words and the Classification stay.");
   });
 
-  it("the title row button reads Classification, is named Classification, opens a window titled Classification, and its Save is the step 'Saved the Classification'", async () => {
+  it("the title row button reads Classification, opens the window named by the build, and an answer in it is the step 'Saved the Classification'", async () => {
     mountComposer();
     const button = await screen.findByRole("button", { name: "Classification" }, { timeout: 10_000 });
     expect(button.textContent).toBe("Classification");
-    expect(button.getAttribute("aria-label")).toBe("Classification");
     fireEvent.click(button);
-    const dialog = await screen.findByRole("dialog", { name: "Classification" });
-    expect(within(dialog).getByRole("heading", { name: "Classification" })).toBeTruthy();
+    const dialog = await screen.findByTestId("sandbox-card");
+    expect(within(dialog).getByTestId("modal-eyebrow").textContent).toMatch(/^Classification · (Draft|Build)$/);
     expect(document.body.textContent).not.toMatch(/Classification Card/);
-    fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "A new title" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Work" }));
+    await waitFor(() => expect(within(dialog).getByTestId("card-status").textContent).toBe("Saved · just now"), { timeout: 15_000 });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByTestId("sandbox-card")).toBeNull(), { timeout: 5_000 });
     await waitFor(() => expect(screen.getByTestId("title-undo").getAttribute("title")).toMatch(/^Undo: Saved the Classification\b/), { timeout: 15_000 });
   });

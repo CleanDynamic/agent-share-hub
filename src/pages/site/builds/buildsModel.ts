@@ -6,12 +6,13 @@ import { RANGE_FILTERS, RANGE_KEYS, rangeWords, type NumberRange, type RangeKey 
 import { PATTERN_LABEL, type Pattern } from "@/lib/build/patterns";
 import { shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
-import { FACET_LABEL, TAXONOMY, valueOf, type Facet } from "@/lib/classify/taxonomy";
+import { TAXONOMY, type Facet } from "@/lib/classify/taxonomy";
 import { modelById, modelLabel, normaliseModel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 import { shortAgo } from "@/pages/site/home/homeModel";
 
-import { FILTER_GROUPS, type FilterGroup, type FilterSection, type RangeSection, type WordOption, type WordOrder } from "./BuildsFiltersView";
+import { FILTER_GROUPS, type FilterGroup, type FilterSection, type RangeSection, type WordOption } from "./BuildsFiltersView";
+import { FILTER_COPY, aboutSections, filterLabelOf, filterNameOf } from "./filterLists";
 import { CALC_KINDS, type CalcKind, type Calculation } from "@/lib/build/buildsLayout";
 
 import { ALL_COLUMNS, COLUMN_NAME, type CalculationOption, type ColumnId, type ColumnsMenu, type ExtraColumnId, type TableCalculation, type TableChip, type TableFooterView, type TableRowView, type TableTool } from "./BuildsTableView";
@@ -21,6 +22,7 @@ export function listParamsOf(params: GalleryParams): BuildsTableOptions {
   return {
     lens: params.lens,
     facets: params.facets ?? [],
+    ...(params.toolsAll ? { toolsAll: true } : null),
     tool: params.tool,
     shapes: params.shapes ?? [],
     pattern: params.pattern,
@@ -53,53 +55,18 @@ export function nextTableOffset(last: BuildsTablePage, pages: readonly BuildsTab
 /** Facets whose values are a scale: kept in the taxonomy's order, "Scale order". */
 export const SCALE_FACETS: readonly Facet[] = ["autonomy", "age", "skill", "cost"];
 
-/** CS-13: the filter on `made_with`, whose values are harness names ("Claude Code"), is called Harness on every surface of Builds. */
-export const HARNESS_LABEL = "Harness";
-
-/** The facets drawn as filters, in the board's order. Tools and stack is its own filter. */
-const PANEL_FACETS: readonly Facet[] = ["field", "task", "setting", "built", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "cost"];
-
-/** A facet's values in the panel: the top level, or the tools under their groups for Tools and stack. A value kept only to label old builds is never offered (CL-03). */
-function panelValues(facet: Facet) {
-  return TAXONOMY[facet].filter((value) => !value.legacy && (facet === "stack" ? value.depth === 1 : value.depth === 0));
-}
-
-export type PanelOrder = "az" | "count";
-
-/** A checklist's values in the chosen order: most builds first (then by name), or by name. */
-function inOrder(options: WordOption[], order: PanelOrder): WordOption[] {
-  return order === "count" ? options.sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label)) : options.sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/** One facet's checklist: every value with a build or chosen, in the chosen order (scales keep theirs). */
-export function facetOptions(facet: Facet, counts: Record<string, number>, chosen: readonly string[], order: PanelOrder): WordOption[] {
-  const options = panelValues(facet)
-    .map((value) => ({ key: `${facet}:${value.id}`, label: value.label, count: counts[`${facet}:${value.id}`] ?? 0, ...(facet === "stack" ? { stack: value.id } : null) }))
-    .filter((option) => option.count > 0 || chosen.includes(option.key))
-    .map((option) => ({ ...option, checked: chosen.includes(option.key) }));
-  if (SCALE_FACETS.includes(facet)) return options;
-  return inOrder(options, order);
-}
-
-const keysOf = (facets: readonly string[], facet: Facet) => facets.filter((key) => key.startsWith(`${facet}:`));
-
-/** What a filter says it holds: "Any", the one value, or "n chosen". */
-export function heldValue(facet: Facet, facets: readonly string[]): string {
-  const keys = keysOf(facets, facet);
-  if (keys.length === 0) return "Any";
-  if (keys.length > 1) return `${keys.length} chosen`;
-  return valueOf(facet, keys[0].slice(facet.length + 1))?.label ?? "Any";
-}
+/** Most builds first, then by name. */
+const mostUsed = (options: WordOption[]): WordOption[] => options.sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label));
 
 export interface PanelState {
   facets: readonly string[];
+  /** CL-08: Tools' "All selected". */
+  toolsAll?: boolean;
   shapes: readonly string[];
   pattern?: Pattern;
   open: boolean;
   counts: Record<string, number> | null;
   patterns: readonly { value: Pattern; count: number }[] | null;
-  /** BF-07 (A7): one order for every checklist that is not a scale. */
-  order: PanelOrder;
   /** SV-23: the number filters, drawn once their spread has answered (the stored counts are live). */
   ranges?: Partial<Record<RangeKey, NumberRange>>;
   spread?: CountSpread | null;
@@ -154,54 +121,36 @@ export function withRange(params: GalleryParams, key: RangeKey, value: readonly 
 }
 
 /**
- * The live panel, every filter drawn in its group: the classification filters once their counts have answered, the proof (the
- * number filters once their spread has answered, Model once its counts have), Shape, Steps and Sessions, Patterns once
- * the column is live, and Still open.
+ * The live panel, every filter in its group: About the build (`filterLists.ts`) once the counts have answered, with Model under
+ * More once its own have; Rebuilds and likes with Requests for help; Shape, Steps and Sessions; and Patterns once the column is
+ * live. The number filters wait for their spread.
  */
 export function panelSections(state: PanelState): FilterSection[] {
-  const sections: FilterSection[] = [];
-  if (state.counts) {
-    const counts = state.counts;
-    for (const facet of [...PANEL_FACETS.slice(0, 9), "stack" as Facet, ...PANEL_FACETS.slice(9)]) {
-      const name = facet === "stack" ? HARNESS_LABEL : FACET_LABEL[facet];
-      if (facet === "autonomy") {
-        const chosen = keysOf(state.facets, facet);
-        sections.push({
-          kind: "scale",
-          id: facet,
-          name,
-          group: "Classification",
-          segments: panelValues(facet).map((value) => ({ key: `${facet}:${value.id}`, label: value.label, on: chosen.includes(`${facet}:${value.id}`) })),
-        });
-        continue;
-      }
-      const order: WordOrder = SCALE_FACETS.includes(facet) ? "scale" : state.order;
-      sections.push({ kind: "word", id: facet, name, group: "Classification", order, value: heldValue(facet, state.facets), options: facetOptions(facet, counts, state.facets, order === "scale" ? "az" : order) });
-    }
-  }
+  const sections: FilterSection[] = state.counts ? aboutSections(state.counts, state.facets, state.toolsAll === true) : [];
   const rangeSections = (keys: readonly RangeKey[], group: FilterGroup) => {
     if (!state.spread) return;
     for (const key of keys) sections.push(rangeSection(key, state.spread, state.ranges?.[key], group));
   };
-  /* SV-23 P2, the proof, now Rebuilds and Likes; CS-13: Model is a classification, read from the models the steps used. */
+  /* CS-13: Model is read from the models the steps used. */
   if (state.worksOn) {
     const chosen = state.model ? modelById(state.model) : null;
     const options = state.worksOn.map((entry) => ({ key: entry.model.id, label: entry.model.name, count: entry.builds, checked: entry.model.id === state.model }));
     if (chosen && !options.some((option) => option.checked)) options.push({ key: chosen.id, label: chosen.name, count: 0, checked: true });
-    sections.push({ kind: "word", id: "model", name: "Model", group: "Classification", order: state.order, value: chosen?.name ?? "Any", options: inOrder(options, state.order) });
+    if (options.length > 0) {
+      const ml = sections.findIndex((section) => section.kind === "word" && section.place === "ml");
+      sections.splice(ml < 0 ? sections.length : ml, 0, { kind: "word", id: "model", name: FILTER_COPY.model, group: FILTER_COPY.about, place: "more", options: mostUsed(options) });
+    }
   }
   rangeSections(["rebuilds", "likes"], "Rebuilds and likes");
-  const shapeValue = state.shapes.length === 1 ? shapeWord(state.shapes[0]) : state.shapes.length > 1 ? `${state.shapes.length} chosen` : "Any";
-  sections.push({ kind: "word", id: "shape", name: "Shape", group: "Structure", order: state.order, value: shapeValue, options: inOrder(GALLERY_SHAPES.map((shape) => ({ key: shape, label: shapeWord(shape), count: 0, checked: state.shapes.includes(shape) })), state.order) });
+  sections.push({ kind: "word", id: "open", name: "Requests for help", group: "Rebuilds and likes", options: [{ key: "open", label: "Has a request for help", checked: state.open }] });
+  sections.push({ kind: "word", id: "shape", name: "Shape", group: "Structure", options: GALLERY_SHAPES.map((shape) => ({ key: shape, label: shapeWord(shape), checked: state.shapes.includes(shape) })).sort((a, b) => a.label.localeCompare(b.label)) });
   rangeSections(["steps", "sessions"], "Structure");
   if (state.patterns) {
     const options = state.patterns.map((entry) => ({ key: entry.value, label: PATTERN_LABEL[entry.value], count: entry.count, checked: state.pattern === entry.value }));
-    sections.push({ kind: "word", id: "pattern", name: "Patterns", group: "Structure", order: state.order, value: state.pattern ? PATTERN_LABEL[state.pattern] : "Any", options: inOrder(options, state.order) });
+    sections.push({ kind: "word", id: "pattern", name: "Patterns", group: "Structure", options: mostUsed(options) });
   }
-  sections.push({ kind: "word", id: "open", name: "Requests for help", group: "OpenBuilds", order: "az", value: state.open ? "Has one" : "Any", options: [{ key: "open", label: "Has a request for help", count: 0, checked: state.open }] });
-  /* BF-07 (A4, A5): within each group a checklist with nothing to choose follows the rest. Nothing else reorders, and nothing a
-     reader does moves a filter: holding a value is not a place. */
-  const empty = (section: FilterSection) => (section.kind === "word" && section.options.length === 0 ? 1 : 0);
+  /* BF-07 (A4, A5): within Structure a checklist with nothing to choose follows the rest. Nothing a reader does moves a filter. */
+  const empty = (section: FilterSection) => (section.group === "Structure" && section.kind === "word" && section.options.length === 0 ? 1 : 0);
   return sections.sort((a, b) => FILTER_GROUPS.indexOf(a.group) - FILTER_GROUPS.indexOf(b.group) || empty(a) - empty(b));
 }
 
@@ -215,15 +164,18 @@ export function shapeWord(shape: string): string {
 /** CN-07: what the Dataset chip says until the dataset's name is read, or when it can't be. */
 const DATASET_CHOSEN = "One";
 
+/** CL-08: how the chosen tools are matched. */
+export const TOOLS_MATCH = { any: "Any selected", all: "All selected" } as const;
+
+/** "All selected" changes the answer only with two tools or more. */
+const needsEveryTool = (params: GalleryParams): boolean => params.toolsAll === true && (params.facets ?? []).filter((key) => key.startsWith("stack:")).length > 1;
+
 /** One chip per chosen value: its filter's name and the value. The key is what removing it takes away. */
 export function activeChips(params: GalleryParams, datasetName: string | null = null): TableChip[] {
   const chips: TableChip[] = [];
-  for (const key of params.facets ?? []) {
-    const at = key.indexOf(":");
-    const facet = key.slice(0, at) as Facet;
-    chips.push({ key: `f:${key}`, name: facet === "stack" ? HARNESS_LABEL : FACET_LABEL[facet], value: valueOf(facet, key.slice(at + 1))?.label ?? key });
-  }
-  if (params.tool) chips.push({ key: "tool", name: HARNESS_LABEL, value: toolFor(params.tool)?.name ?? params.tool });
+  for (const key of params.facets ?? []) chips.push({ key: `f:${key}`, name: filterNameOf(key), value: filterLabelOf(key) });
+  if (needsEveryTool(params)) chips.push({ key: "toolsAll", name: FILTER_COPY.tools, value: TOOLS_MATCH.all });
+  if (params.tool) chips.push({ key: "tool", name: FILTER_COPY.tools, value: toolFor(params.tool)?.name ?? params.tool });
   for (const shape of params.shapes ?? []) chips.push({ key: `shape:${shape}`, name: "Shape", value: shapeWord(shape) });
   if (params.pattern) chips.push({ key: "pattern", name: "Patterns", value: PATTERN_LABEL[params.pattern] });
   if (params.dataset) chips.push({ key: "dataset", name: "Dataset", value: datasetName ?? DATASET_CHOSEN });
@@ -362,6 +314,7 @@ export function requiredOnly(params: GalleryParams): GalleryParams {
 export function withoutChip(params: GalleryParams, key: string): GalleryParams {
   if (key.startsWith("f:")) return { ...params, facets: (params.facets ?? []).filter((entry) => entry !== key.slice(2)) };
   if (key.startsWith("shape:")) return { ...params, shapes: (params.shapes ?? []).filter((entry) => entry !== key.slice(6)) };
+  if (key === "toolsAll") return { ...params, toolsAll: undefined };
   if (key === "tool") return { ...params, tool: undefined };
   if (key === "pattern") return { ...params, pattern: undefined };
   if (key === "dataset") return { ...params, dataset: undefined };
@@ -384,11 +337,24 @@ export function toggled(params: GalleryParams, sectionId: string, key: string): 
   if (sectionId === "open") return { ...params, open: params.open ? undefined : true };
   // SV-23 P2: Model is a choice of one: choosing the one held clears it.
   if (sectionId === "model") return { ...params, model: params.model === key ? undefined : key };
-  return { ...params, facets: flip(params.facets ?? []) };
+  return toggledKeys(params, [key]);
 }
 
+/** CL-08: every key set, or all of them taken off when they all are on. A tool has one role to filter by, so a role replaces the last. */
+export function toggledKeys(params: GalleryParams, keys: readonly string[]): GalleryParams {
+  const held = params.facets ?? [];
+  if (keys.every((key) => held.includes(key))) return { ...params, facets: held.filter((key) => !keys.includes(key)) };
+  const kept = keys.some(isRole) ? held.filter((key) => !isRole(key)) : held;
+  return { ...params, facets: [...new Set([...kept, ...keys])] };
+}
+
+const isRole = (key: string): boolean => key.startsWith("tool-role:");
+
+/** CL-08: "Used for": one role, ANDed with the tools, or none. */
+export const withRole = (params: GalleryParams, role: string | null): GalleryParams => ({ ...params, facets: [...(params.facets ?? []).filter((key) => !isRole(key)), ...(role ? [role] : [])] });
+
 /** How many values the filters hold, for "n active". */
-export const activeCount = (params: GalleryParams): number => activeChips(params).filter((chip) => chip.key !== "q" && chip.key !== "match").length;
+export const activeCount = (params: GalleryParams): number => activeChips(params).filter((chip) => chip.key !== "q" && chip.key !== "match" && chip.key !== "toolsAll").length;
 
 /** BF-02 (X2): what Clear all leaves: the lens, the view and the sort. Every filter, the query and the open set go. */
 export function clearedFilters(params: GalleryParams): GalleryParams {

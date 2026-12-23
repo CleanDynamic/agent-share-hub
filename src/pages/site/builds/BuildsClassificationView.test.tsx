@@ -154,7 +154,7 @@ describe("BF-04 the chip row", () => {
     const onClearAll = vi.fn();
     draw((p) => ({ ...p, onClearAll }));
     const row = screen.getByRole("group", { name: "Active filters" });
-    expect(within(row).getAllByRole("button", { name: /^Remove filter/ })).toHaveLength(5);
+    expect(within(row).getAllByRole("button", { name: /^Remove filter/ })).toHaveLength(6);
     expect(screen.getByRole("button", { name: /Facets shown/ }).parentElement?.nextElementSibling).toBe(row);
     fireEvent.click(within(row).getByRole("button", { name: "Clear all" }));
     expect(onClearAll).toHaveBeenCalledTimes(1);
@@ -163,8 +163,8 @@ describe("BF-04 the chip row", () => {
   it("removing a chip calls onRemoveChip with its key", () => {
     const onRemoveChip = vi.fn();
     draw((p) => ({ ...p, onRemoveChip }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Field" }));
-    expect(onRemoveChip).toHaveBeenCalledWith("Field");
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Subject" }));
+    expect(onRemoveChip).toHaveBeenCalledWith("Subject");
   });
 
   it("no active filter draws no chip row", () => {

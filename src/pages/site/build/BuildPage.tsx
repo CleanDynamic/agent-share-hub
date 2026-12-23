@@ -708,6 +708,18 @@ function BuildPageBody() {
     return readerViewOf(build, tree, files);
   }, [build, tree, media.data]);
   const stepsOn = reader !== null;
+  /* CL-07: each step by its id, for the steps an answer in the classification window came from. */
+  const stepLinks = useMemo(() => {
+    const out = new Map<string, { label: string; to: string }>();
+    const add = (entries: readonly ReaderStep[]) => {
+      for (const entry of entries) {
+        out.set(entry.step.id, { label: `Step ${entry.step.number} · ${entry.title}`, to: `/b2/${build?.slug}${pieceHash({ kind: "node", id: entry.step.id })}` });
+        add(entry.children);
+      }
+    };
+    add(reader?.steps ?? []);
+    return out;
+  }, [reader, build?.slug]);
   const hasRuntime = hasRuntimeFacts((reader?.steps ?? []).map((entry) => entry.step));
   /* CA-04 P4: every session's setup, from the chats that start them. */
   const setupItems = useMemo(
@@ -1417,6 +1429,7 @@ function BuildPageBody() {
             classification={classification.data?.live ? classification.data.classification : null}
             // UX-03 P4: on their own build the maker sees what they left Not stated, and the way to fill it in.
             maker={viewerIsCreator ? { editHref: `/compose/${build.id}` } : undefined}
+            window={{ title: build.title, slug: build.slug, handle: (record.maker?.username ?? "").trim() || null, stepOf: (id) => stepLinks.get(id) ?? null }}
           />
         }
         bar={{

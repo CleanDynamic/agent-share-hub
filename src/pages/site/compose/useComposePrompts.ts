@@ -99,6 +99,8 @@ import {
   removeUse,
   setExtras,
   setNodeColour,
+  setNodeResultMarks,
+  type ResultMarksPatch,
   setNodeBoxTitles,
   setNodeFields,
   setInstructions,
@@ -336,6 +338,8 @@ export interface ComposePrompts {
   takeSourceChange: (id: string, words: { text?: string; model?: string | null; tool?: string | null } | null, answer: Record<string, unknown>) => Promise<void>;
   /** UI-P66: change the text fields of a file, a tool or a result. */
   setFields: (id: string, fields: Record<string, string | null>) => void;
+  /** CL-07: whether results count, which is the main one, and their kinds. */
+  setResultMarks: (patches: readonly { id: string; patch: ResultMarksPatch }[]) => Promise<void>;
   /** CA-06 P4: a tile's colour, "#RRGGBB", or null to take it off. */
   setColour: (id: string, colour: string | null) => void;
   /** Synth 09: the titles of a tile's text boxes, by box name, merged over what it had; a blank title takes one off. */
@@ -856,6 +860,18 @@ export function useComposePrompts({
     }, undefined);
   const setFields = (id: string, fields: Record<string, string | null>) =>
     void writeStep(id, "Couldn't save the fields. Try again.", (node) => setNodeFields(node, fields));
+  /** CL-07: the Classification window's Results rows. One change may touch two results (the main one moves), as one step to undo. */
+  const setResultMarks = (patches: readonly { id: string; patch: ResultMarksPatch }[]): Promise<void> =>
+    attempt(
+      "Couldn't save the results. Try again.",
+      async () => {
+        for (const { id, patch } of patches) {
+          const node = findNode(nodes.current(), id);
+          if (node) nodes.record(node.id, await setNodeResultMarks(rowOf(node), patch));
+        }
+      },
+      undefined,
+    );
   const setColour = (id: string, colour: string | null) => void writeStep(id, "Couldn't save the colour. Try again.", (node) => setNodeColour(node, colour));
   const setBoxTitles = (id: string, titles: Record<string, string>) => writeStep(id, "Couldn't save the box titles. Try again.", (node) => setNodeBoxTitles(node, titles));
 
@@ -1288,5 +1304,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

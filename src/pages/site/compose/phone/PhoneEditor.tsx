@@ -39,6 +39,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, SENTIENT, textStep } from "@/lib/theme/type";
 
+import { TitleField } from "../TitleField";
 import { ClickToEdit } from "../DetailsOverlay";
 import { NO_DRAG } from "../listNest";
 import { PUBLISHED_COPY } from "../PublishedMenu";
@@ -83,6 +84,8 @@ export interface PhoneEditorExtras {
 export interface PhoneEditorProps {
   title: string;
   onTitle: (title: string) => void;
+  /** The build is live, so its title can't be emptied. */
+  titleLive?: boolean;
   save: SaveState;
   lastSavedAt?: Date | null;
   pendingWrites?: number;
@@ -163,68 +166,10 @@ export function PhoneNumberBox({ children }: { children: ReactNode }) {
 
 /* ── the title row ── */
 
-function TitleRow({ title, onTitle, meta }: { title: string; onTitle: (title: string) => void; meta: ReactNode }) {
-  const untitled = isUntitled(title);
-  const [draft, setDraft] = useState(untitled ? "" : title.trim());
-  const editing = useRef(false);
-  useEffect(() => {
-    if (!editing.current) setDraft(isUntitled(title) ? "" : title.trim());
-  }, [title]);
-  const { state, handlers } = useInteractive<HTMLInputElement>();
-  const commit = () => {
-    editing.current = false;
-    const next = draft.trim();
-    if (next !== (untitled ? "" : title.trim())) onTitle(next);
-  };
+function TitleRow({ title, onTitle, live, meta }: { title: string; onTitle: (title: string) => void; live?: boolean; meta: ReactNode }) {
   return (
     <div data-testid="phone-title-row" style={{ padding: `0 ${PHONE_MARGIN}px 4px`, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      {/* The page's heading, for the arrival focus and screen readers; the field below is what is seen. */}
-      <h1 data-testid="sandbox-heading" className="sr-only">
-        {untitled ? UNTITLED : title.trim()}
-      </h1>
-      <input
-        aria-label="Title"
-        data-testid="phone-title"
-        /* The global field rule's opt-out: the title sits on the page, with no field edge or well. */
-        data-notepad-field=""
-        value={draft}
-        placeholder={UNTITLED}
-        enterKeyHint="done"
-        onFocus={(event) => {
-          editing.current = true;
-          handlers.onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          commit();
-          handlers.onBlur?.(event);
-        }}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") {
-            setDraft(untitled ? "" : title.trim());
-            editing.current = false;
-            event.currentTarget.blur();
-          }
-        }}
-        style={{
-          boxSizing: "border-box",
-          width: "100%",
-          minHeight: 44,
-          margin: 0,
-          padding: 0,
-          border: 0,
-          borderRadius: 6,
-          background: "transparent",
-          color: t.text,
-          fontFamily: SENTIENT,
-          fontSize: 24,
-          lineHeight: "30px",
-          fontWeight: 400,
-          outline: "none",
-          ...ring(state.focusVisible),
-        }}
-      />
+      <TitleField title={title} onTitle={onTitle} live={live} testId="phone-title" style={{ minHeight: 44, fontFamily: SENTIENT, fontSize: 24, lineHeight: "30px", fontWeight: 400 }} />
       {meta}
     </div>
   );
@@ -435,7 +380,7 @@ export function PhoneEditor(props: PhoneEditorProps) {
   return (
     <div data-testid="phone-editor" style={{ display: "flex", flexDirection: "column", minWidth: 0, margin: `0 -${PHONE_MARGIN}px`, paddingBottom: `calc(${PHONE_EDITOR_FOOTER + 56 + 32}px + env(safe-area-inset-bottom))` }}>
       {find?.open ? <PhoneFindBar find={find} /> : null}
-      <TitleRow title={props.title} onTitle={props.onTitle} meta={meta} />
+      <TitleRow title={props.title} onTitle={props.onTitle} live={props.titleLive} meta={meta} />
       {/* The build's head on a phone: the views. The page's tests read it as the sign the editor has loaded. */}
       <div data-testid="sandbox-build-head-row" style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
         <div style={{ flex: "1 1 auto", minWidth: 0 }}>{pills}</div>

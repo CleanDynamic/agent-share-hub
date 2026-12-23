@@ -39,7 +39,7 @@ import { MODEL_VERSIONS } from "@/lib/models/registry";
 import { GALLERY_LENSES, GALLERY_SHAPES, type GalleryFeedSort, type GalleryLens } from "./gallery";
 import { toolFor } from "@/lib/tools/registry";
 import { isPattern, type Pattern } from "./patterns";
-import { isKnown, type Facet } from "@/lib/classify/taxonomy";
+import { isFacetKey } from "@/lib/classify/facets";
 
 import { RANGE_KEYS, formatRange, parseRange, type NumberRange, type RangeKey } from "./galleryRanges";
 import { normaliseQuery } from "./search";
@@ -80,6 +80,8 @@ export interface GalleryParams {
   pattern?: Pattern;
   /** CA-16 P6. Classification facet keys (`field:ai-ml`); present only when at least one is set. An OR within a facet, an AND across facets. */
   facets?: string[];
+  /** CL-08. Tools' "All selected" (`tools=all`): a build has every chosen tool. Absent is "Any selected". */
+  toolsAll?: true;
   /** SV-11. Only builds with an open request. */
   open?: true;
   /** SV-23. Number filters (`steps=5-30`); present only when at least one is set. */
@@ -117,10 +119,7 @@ function cleanValues(values: readonly string[] | undefined): string[] {
 
 /** CA-16 P6: keys of the form `<facet>:<id>` the lists know, first occurrence kept. */
 export function cleanFacetKeys(values: readonly string[] | undefined): string[] {
-  return cleanValues(values).filter((key) => {
-    const at = key.indexOf(":");
-    return at > 0 && isKnown(key.slice(0, at) as Facet, key.slice(at + 1));
-  });
+  return cleanValues(values).filter(isFacetKey);
 }
 
 /** Only shapes the gallery knows. */
@@ -171,6 +170,7 @@ export function parseGalleryParams(search: URLSearchParams): GalleryParams {
     ...(tool ? { tool } : {}),
     ...(isPattern(pattern) ? { pattern } : {}),
     ...(facets.length > 0 ? { facets } : {}),
+    ...(search.get("tools") === "all" ? { toolsAll: true as const } : {}),
     ...(search.get("open") === "1" ? { open: true as const } : {}),
     ...(Object.keys(ranges).length > 0 ? { ranges } : {}),
     ...(isSort(sort) && sort !== DEFAULT_GALLERY_SORT ? { sort } : {}),
@@ -186,7 +186,7 @@ export function parseGalleryParams(search: URLSearchParams): GalleryParams {
 
 /**
  * The address of a gallery view: only the values that differ from the
- * default, keys in the order view, lens, for, with, shape, model, tool, pattern, f (CA-16, repeatable), dataset (CN-07), open, the number filters (SV-23: steps, sessions, rebuilds, likes), sort, dir, by, by2, dir2 (BF-12), match (BF-14), q, set (SV-24: the open filter set).
+ * default, keys in the order view, lens, for, with, shape, model, tool, pattern, f (CA-16, repeatable), tools (CL-08), dataset (CN-07), open, the number filters (SV-23: steps, sessions, rebuilds, likes), sort, dir, by, by2, dir2 (BF-12), match (BF-14), q, set (SV-24: the open filter set).
  * CN-08: `path` is a topic's page, which reads the same parameters.
  */
 export function galleryHref(params: Partial<GalleryParams> = {}, path: string = GALLERY_PATH): string {
@@ -202,6 +202,7 @@ export function galleryHref(params: Partial<GalleryParams> = {}, path: string = 
   if (tool) out.set("tool", tool);
   if (isPattern(params.pattern)) out.set("pattern", params.pattern);
   for (const key of cleanFacetKeys(params.facets)) out.append("f", key);
+  if (params.toolsAll) out.set("tools", "all");
   const dataset = cleanSet(params.dataset);
   if (dataset) out.set("dataset", dataset);
   if (params.open === true) out.set("open", "1");

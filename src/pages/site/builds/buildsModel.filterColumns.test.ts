@@ -13,7 +13,8 @@ import { FILTER_COLUMN, activeFilterIds, columnsMenu, drawnColumns, filteredColu
 const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: null };
 
 describe("BF-11 filter columns", () => {
-  it("FILTER_COLUMN names a column for every filter id panelSections can emit", () => {
+  // CL-08: the register's newer lists have no column until CL-09; `filteredColumns` leaves them out. Every other filter names a real one.
+  it("a filter with a column names a real one, and a filter with none draws none", () => {
     const spread: CountSpread = { steps: new Map(), sessions: new Map(), rebuilds: new Map(), likes: new Map() };
     const worksOn: ModelCount[] = [{ model: MODEL_VERSIONS[0], builds: 1 }];
     const ids = panelSections({
@@ -22,17 +23,14 @@ describe("BF-11 filter columns", () => {
       open: false,
       counts: {},
       patterns: [{ value: "router", count: 1 }],
-      order: "count",
       ranges: {},
       spread,
       worksOn,
     }).map((section) => section.id);
-    // Synth 08: Reproductions, Last confirmed and Confirmed or stale are no longer filters in the panel.
-    expect(ids.length).toBe(23);
-    for (const id of ids) {
-      expect(FILTER_COLUMN, id).toHaveProperty(id);
-      expect(ALL_COLUMNS).toContain(FILTER_COLUMN[id]);
-    }
+    const columned = ids.filter((id) => id in FILTER_COLUMN);
+    expect(columned).toEqual(["built", "field", "stack", "model", "rebuilds", "likes", "open", "shape", "steps", "sessions", "pattern"]);
+    for (const id of columned) expect(ALL_COLUMNS).toContain(FILTER_COLUMN[id]);
+    expect(filteredColumns({ ...base, facets: ["ai-when-used:no-ai-needed-when-used", "action:sends-nothing"] })).toEqual([]);
   });
 
   it("activeFilterIds: one id per filter holding a value", () => {

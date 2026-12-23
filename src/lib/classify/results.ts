@@ -17,6 +17,8 @@ import { valueOf } from "./taxonomy";
 /** The words the window puts under a result (the Results section of `01-proposed-editor.jpg`). */
 export const RESULT_MARK_COPY = {
   main: "Main result",
+  showsTheBuild: "Shows the build",
+  alongTheWay: "Made along the way",
 } as const;
 
 export interface ResultMarks {
@@ -283,4 +285,60 @@ export function suggestedCounts(
   }
   for (const { ids } of last.values()) for (const id of ids) out.set(id, true);
   return out;
+}
+
+/* ── CL-07: the window's Results rows ── */
+
+export interface ResultRow {
+  id: string;
+  /** The file's name, its link's host, its first words, or "From Step 7". */
+  name: string;
+  kind: string | null;
+  counts: boolean | null;
+  /** What CL-05 suggests while no result is answered; null: nothing. Never an answer. */
+  suggested: boolean | null;
+  main: boolean;
+  /** Why it is not a result ("Shows the build"), for one that does not count. */
+  why: string | null;
+}
+
+/** How much of a result's own words names it. */
+const NAME_MAX = 80;
+
+/** Every result of a build, in order, as the window lists it. */
+export function resultRowsOf(tree: readonly NodeTree[], steps: readonly Step[], making: Partial<Making> | null = null, mediaKind?: (id: string) => MediaKind): ResultRow[] {
+  const nodes = resultNodesOf(tree);
+  const suggested = suggestedCounts(tree, steps, making, mediaKind);
+  const main = mainResultOf(nodes);
+  const numberOf = new Map(flattenSteps(steps).map((step) => [step.id, step.number]));
+  return nodes.map((node) => {
+    const facts = resultFactsOf({ payload: payloadOf(node) as never });
+    const words = str(payloadOf(node).summary).trim().split("\n")[0].slice(0, NAME_MAX);
+    const from = numberOf.get(usesOf(node).find((use) => use.kind === "output")?.node_id ?? "");
+    const link = facts.detail?.kind === "deployed" ? facts.detail.link : facts.link;
+    const { counts } = resultMarksOf(node);
+    const shows = showsTheBuild(node, mediaKind);
+    const says = counts ?? suggested.get(node.id) ?? null;
+    return {
+      id: node.id,
+      name: facts.file?.name ?? link?.host ?? (words || (from ? `From Step ${from}` : "Result")),
+      kind: resultKindOf(node, mediaKind),
+      counts,
+      suggested: counts === null ? (suggested.get(node.id) ?? null) : null,
+      main: node.id === main,
+      why: says === false ? (shows ? RESULT_MARK_COPY.showsTheBuild : RESULT_MARK_COPY.alongTheWay) : null,
+    };
+  });
+}
+
+/** What ticking or unticking a result changes: the first one ticked is the main result, and an unticked one stops being it. */
+export function markCounts(tree: readonly NodeTree[], id: string, counts: boolean): { id: string; patch: { counts?: boolean; main?: boolean } }[] {
+  const nodes = resultNodesOf(tree);
+  if (!counts) return [{ id, patch: { counts: false, ...(mainResultOf(nodes) === id ? { main: false } : null) } }];
+  return mainResultOf(nodes) === null ? markMain(nodes, id) : [{ id, patch: { counts: true } }];
+}
+
+/** The main result's kind, for the card's first line; null: no main result. */
+export function mainKindOf(rows: readonly ResultRow[]): string | null {
+  return rows.find((row) => row.main)?.kind ?? null;
 }

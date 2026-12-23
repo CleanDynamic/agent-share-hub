@@ -4248,6 +4248,25 @@ export async function setNodeBoxTitles(node: BuildNode, titles: Record<string, s
   return upsertNode(withPayload(node, withBoxTitles(payloadOf(node), titles) as Payload));
 }
 
+/** CL-07: the builder's answers about a result: whether it counts, whether it is the main one, and its kind. Null takes an answer off. */
+export interface ResultMarksPatch {
+  counts?: boolean | null;
+  main?: boolean | null;
+  built?: string | null;
+}
+
+export async function setNodeResultMarks(node: BuildNode, patch: ResultMarksPatch): Promise<BuildNode> {
+  if (node.type !== RESULT_TYPE) throw refuse("setNodeResultMarks", "Only a result can count.");
+  const payload = { ...payloadOf(node) };
+  for (const key of ["counts", "main", "built"] as const) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    if (value === null || value === "") delete payload[key];
+    else payload[key] = value;
+  }
+  return upsertNode(withPayload(node, payload));
+}
+
 /**
  * CA-06 P4: give a tile its colour ("#RRGGBB", any case or the short form, as `normaliseHex` reads it), or take it
  * off (null). Only `payload.colour` changes; the rest of the payload is written back as it was read.

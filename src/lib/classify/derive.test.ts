@@ -170,19 +170,13 @@ describe("deriveClassification: Role of AI and Autonomy", () => {
     expect(values([p, decision(), result({ uses: [{ kind: "output", node_id: p.id }] })], "role")).toEqual(["made-with-ai"]);
   });
 
-  it("has no autonomy values with nothing built, You do each step with no agents", () => {
+  // CL-06: was "You do each step with no agents" and "reads agents by trigger and guard". Agents that only made the build, and
+  // agents whose tools nobody recorded, say nothing; `actions.test.ts` holds the rules.
+  it("has no Actions without approval value until the result's tools and approvals are recorded", () => {
     expect(values([], "autonomy")).toEqual([]);
-    expect(values([prompt()], "autonomy")).toEqual(["you-do-each-step"]);
-  });
-
-  it("reads agents by trigger and guard", () => {
-    expect(values([agent()], "autonomy")).toEqual(["ai-suggests-and-you-approve"]);
-    // SV-27 P8: a step cap is not an approval gate; a Limits line that names approvals is.
-    // CL-02: an ungated scheduled agent no longer makes the build Fully autonomous; it gives no value.
-    expect(values([agent({ runs: { how: "schedule" }, limits: { steps: 5 } })], "autonomy")).toEqual([]);
-    expect(values([agent({ runs: { how: "schedule" }, limits: ["Ask before sending"] })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
-    expect(values([agent({ runs: { how: "schedule" }, approvals: true })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
-    expect(values([agent({ runs: { how: "event" } })], "autonomy")).toEqual([]);
+    expect(values([prompt()], "autonomy")).toEqual([]);
+    expect(values([agent()], "autonomy")).toEqual([]);
+    expect(values([agent({ runs: { how: "schedule" }, limits: ["Ask before sending"] })], "autonomy")).toEqual([]);
     expect(values([agent({ approval_mode: "full" })], "autonomy")).toEqual([]);
   });
 });
@@ -229,10 +223,14 @@ describe("deriveClassification: Techniques", () => {
     expect(tech([agent()])).not.toContain("multi-agent-orchestration");
   });
 
-  it("finds Human approval steps from approvals or a manual trigger", () => {
-    expect(tech([agent({ approvals: true, runs: { how: "schedule" } })])).toContain("human-approval-steps");
-    expect(tech([agent()])).toContain("human-approval-steps");
-    expect(tech([agent({ runs: { how: "schedule" } })])).not.toContain("human-approval-steps");
+  // CL-06: was also given for an agent started by hand, which approves nothing it does.
+  it("finds Human approval gates from a person approving a step that waits", () => {
+    const sender = agent({ runs: { how: "schedule" } });
+    const gate = (by: string, blocks: string[]) => node("manual_step", { gate: { approves: "The email", by, blocks } });
+    expect(tech([gate("client", [sender.id]), sender])).toContain("human-approval-steps");
+    expect(tech([gate("reviewer", [sender.id]), sender])).not.toContain("human-approval-steps");
+    expect(tech([gate("client", []), sender])).not.toContain("human-approval-steps");
+    expect(tech([agent()])).not.toContain("human-approval-steps");
   });
 
   it("finds Structured output, Classification and Extraction from Decisions and shapes", () => {
@@ -301,21 +299,13 @@ describe("deriveClassification: Build method", () => {
   });
 });
 
-describe("deriveClassification: Human oversight", () => {
-  it("is Every output reviewed when you do each step or approve", () => {
-    expect(values([prompt()], "oversight")).toEqual(["every-output-reviewed"]);
-    expect(values([agent()], "oversight")).toEqual(["every-output-reviewed"]);
-  });
-
-  it("is Spot checks when Check tiles exist and the AI acts", () => {
-    expect(values([agent({ runs: { how: "schedule" }, limits: { a: 1 } }), check()], "oversight")).toEqual(["spot-checks"]);
-  });
-
-  // CL-02: was "is No review for Fully autonomous with no checks". No review is only the builder's answer.
-  it("never says No review, and nothing for gated agents with no checks", () => {
-    expect(values([agent({ runs: { how: "event" } })], "oversight")).toEqual([]);
-    expect(values([agent({ approval_mode: "full" })], "oversight")).toEqual([]);
-    expect(values([agent({ runs: { how: "schedule" }, approvals: true })], "oversight")).toEqual([]);
+// CL-06: Review replaces Human oversight; `review.test.ts` holds its rules.
+describe("deriveClassification: Review", () => {
+  it("never writes Human oversight, and never reads a review from a prompt, an agent or a Check", () => {
+    for (const tree of [[prompt()], [agent()], [agent({ approval_mode: "every" })], [agent({ approval_mode: "reviewer" }), check()]]) {
+      expect(values(tree, "oversight")).toEqual([]);
+      expect(run(tree).derived.review).toBeUndefined();
+    }
   });
 });
 
@@ -487,17 +477,13 @@ describe("deriveClassification: nothing built", () => {
 });
 
 describe("deriveClassification: SV-28 P4, an Approval step", () => {
-  it("is an approval gate for Autonomy and says Approved before continuing, with the step as the source", () => {
-    const gate = node("manual_step", { gate: { approves: "The client email draft", by: "maker", blocks: [] } });
-    const scheduled = agent({ runs: { how: "schedule", detail: "Mondays" } });
-    const got = run([scheduled, gate]).derived;
-    expect(got.autonomy?.values).toEqual(["ai-acts-with-approval-gates"]);
-    expect(got.autonomy?.from).toEqual([gate.id]);
-    expect(got.oversight?.values).toContain("approved-before-continuing");
-    expect(got.oversight?.from).toContain(gate.id);
-    // CL-02: without the gate the same build was Fully autonomous; now it gives no value.
-    expect(values([agent({ runs: { how: "schedule", detail: "Mondays" } })], "autonomy")).toEqual([]);
-    const full = agent({ approval_mode: "full" });
-    expect(values([full, node("manual_step", { gate: { approves: "x", by: "client", blocks: [] } })], "autonomy")).toEqual(["ai-acts-with-approval-gates"]);
+  it("covers the agent it blocks, and says Human approval before continuing, with the step as the source", () => {
+    const scheduled = agent({ runs: { how: "schedule", detail: "Mondays" }, tool_permissions: { gmail: "write" } });
+    const gate = node("manual_step", { gate: { approves: "The client email draft", by: "maker", blocks: [scheduled.id] } });
+    const got = run([gate, scheduled]).derived;
+    expect(got.autonomy?.values).toEqual(["ai-suggests-and-you-approve"]);
+    expect(got.autonomy?.from).toContain(gate.id);
+    expect(got.review?.values).toEqual(["human-approval-before-continuing"]);
+    expect(got.review?.from).toEqual([gate.id]);
   });
 });

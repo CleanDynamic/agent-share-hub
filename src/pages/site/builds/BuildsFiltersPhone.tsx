@@ -1,7 +1,6 @@
-/* Prompt 21: the Filters dialog and the saved filter sets on a phone, as sheets from the bottom. The behaviour is the dialog's: the
-   choices are a draft, Done applies it once, and closing drops it. What changes is the shape. A full sheet holds the "Find a filter"
-   field and "Order values", then the groups (Classification, Rebuilds and likes, Structure, OpenBuilds) with each filter a 52-tall row; a row opens
-   in place into its choices or its two fields. The saved sets are a content sheet of their own, reached from the footer. Pure. */
+/* Prompt 21: the Filters window and the saved filter sets on a phone, as sheets from the bottom. The behaviour is the window's: the
+   choices are a draft, Done applies it once, and closing drops it. CL-08: the full sheet holds the window's own body, in the same
+   order (`BuildsFiltersView`). The saved sets are a content sheet of their own, reached from the footer. Pure. */
 
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -18,13 +17,11 @@ import { ring } from "@/lib/theme/controls";
 import { TOUCH_MIN } from "@/lib/theme/density";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { DM_MONO } from "@/lib/theme/type";
 
-import { PhoneCheckRow, PhoneGroupLabel, phoneText } from "./BuildsPhone";
+import { phoneText } from "./BuildsPhone";
 import { SET_NAME_MAX } from "./SetDialogs";
-import { FILTER_GROUPS, type BuildsFiltersViewProps, type FilterSection, type OpenSetView, type RangeSection, type SavedSetRow, type SavedSetsProps, type ScaleSection, type WordSection } from "./BuildsFiltersView";
-
-const clampTo = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
+import { type BuildsFiltersViewProps, type OpenSetView, type SavedSetRow, type SavedSetsProps } from "./BuildsFiltersView";
 
 /** A footer button that is words only: no fill. */
 function Ghost({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
@@ -39,128 +36,6 @@ function Ghost({ children, onClick, disabled }: { children: ReactNode; onClick: 
 /** The footer's buttons are 48 tall with a little less padding than the big button's, so three fit a 360 screen. */
 const FOOT_BUTTON = { padding: "0 14px" } as const;
 
-/* ── a filter's choices ── */
-
-/** One end of a range, typed. It holds its own text while focused and commits on Enter and on leaving; empty is no limit. */
-function RangeInput({ label, value, min, max, onCommit }: { label: string; value: string; min: number; max: number; onCommit: (typed: number | null) => void }) {
-  const [typing, setTyping] = useState<string | null>(null);
-  const commit = () => {
-    if (typing === null) return;
-    const parsed = Number.parseInt(typing.trim(), 10);
-    setTyping(null);
-    onCommit(typing.trim() === "" || Number.isNaN(parsed) ? null : parsed);
-  };
-  return (
-    <div onFocus={() => setTyping((current) => current ?? value)} onBlur={commit} style={{ flex: 1, minWidth: 0 }}>
-      <PhoneField
-        label={label}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        step={1}
-        value={typing ?? value}
-        onChange={(event) => setTyping(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
-        }}
-      />
-    </div>
-  );
-}
-
-function RangeChoices({ section, onChange }: { section: RangeSection; onChange?: (value: readonly [number, number]) => void }) {
-  const [low, high] = section.value;
-  return (
-    <div role="group" aria-label={`${section.name}, ${section.valueText}`} style={{ display: "flex", gap: 12, padding: `4px ${PHONE_MARGIN}px 12px` }}>
-      <RangeInput label="At least" value={low === section.min ? "" : String(low)} min={section.min} max={section.max} onCommit={(typed) => onChange?.([typed === null ? section.min : Math.min(clampTo(typed, section.min, section.max), high), high])} />
-      <RangeInput label="At most" value={high === section.max ? "" : String(high)} min={section.min} max={section.max} onCommit={(typed) => onChange?.([low, typed === null ? section.max : Math.max(clampTo(typed, section.min, section.max), low)])} />
-    </div>
-  );
-}
-
-function WordChoices({ section, onToggle }: { section: WordSection; onToggle: (key: string) => void }) {
-  if (section.options.length === 0) return <p style={{ margin: 0, padding: `4px ${PHONE_MARGIN}px 12px`, ...phoneText(13, 400, t.label) }}>No builds have a value yet.</p>;
-  return (
-    <div role="group" aria-label={`${section.name} values`}>
-      {section.options.map((option) => (
-        <PhoneCheckRow key={option.key} label={option.label} stack={option.stack} checked={option.checked} count={option.count} onChange={() => onToggle(option.key)} />
-      ))}
-    </div>
-  );
-}
-
-function ScaleChoices({ section, onToggle }: { section: ScaleSection; onToggle?: (key: string) => void }) {
-  const chosen = section.segments.filter((segment) => segment.on).map((segment) => segment.label).join(", ");
-  return (
-    <div role="group" aria-label={`${section.name}: ${chosen || "any"}`}>
-      {section.segments.map((segment) => (
-        <PhoneCheckRow key={segment.key} label={segment.label} checked={segment.on} onChange={() => onToggle?.(segment.key)} />
-      ))}
-    </div>
-  );
-}
-
-/** What a filter holds, for the right of its row: "Any", the one value, "2 chosen". */
-function heldOf(section: FilterSection): string {
-  if (section.kind === "word") return section.value;
-  if (section.kind === "range") return section.valueText;
-  return section.segments.filter((segment) => segment.on).map((segment) => segment.label).join(", ") || "Any";
-}
-
-function FilterRow({ section, open, onPress, children }: { section: FilterSection; open: boolean; onPress: () => void; children: ReactNode }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <section aria-label={section.name}>
-      <button type="button" aria-expanded={open} onClick={onPress} {...handlers} style={{ boxSizing: "border-box", width: "100%", minHeight: 52, display: "flex", alignItems: "center", gap: 12, padding: `0 ${PHONE_MARGIN}px`, border: 0, background: "none", textAlign: "left", cursor: "pointer", ...phoneText(15, 400, t.text), ...ring(state.focusVisible) }}>
-        <span style={{ flex: 1, minWidth: 0 }}>{section.name}</span>
-        <span style={{ maxWidth: "50%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...phoneText(13, 400, t.text2) }}>{heldOf(section)}</span>
-        <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, transform: open ? "rotate(90deg)" : undefined }}>
-          <MobileIcon name="chevr" size={20} />
-        </span>
-      </button>
-      {open ? children : null}
-    </section>
-  );
-}
-
-/* ── the two fields at the top ── */
-
-function FindFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const { state, handlers } = useInteractive<HTMLInputElement>();
-  return (
-    <div style={{ position: "relative" }}>
-      <span aria-hidden="true" style={{ position: "absolute", left: 14, top: 13, color: t.label, display: "inline-flex" }}>
-        <MobileIcon name="search" size={18} />
-      </span>
-      <input
-        type="search"
-        aria-label="Find a filter"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        {...handlers}
-        style={{ boxSizing: "border-box", width: "100%", height: 44, padding: "0 12px 0 42px", border: 0, borderRadius: 12, background: t.surface, color: t.text, fontFamily: FIGTREE, fontSize: 16, outline: "none", boxShadow: state.focusVisible ? `inset 0 0 0 2px ${t.focusRing}` : `inset 0 0 0 1px ${t.fieldEdge}` }}
-      />
-    </div>
-  );
-}
-
-/** Order values: a 44 control on Raised that shows the order every checklist has now; pressing it switches to the other. */
-function OrderValues({ order, onOrder }: { order: "az" | "count"; onOrder: (order: "az" | "count") => void }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const word = order === "count" ? "Most builds" : "A to Z";
-  return (
-    <button type="button" aria-label={`Order values: ${word}`} onClick={() => onOrder(order === "count" ? "az" : "count")} {...handlers} style={{ boxSizing: "border-box", width: "100%", height: 44, display: "flex", alignItems: "center", gap: 8, padding: "0 12px", border: 0, borderRadius: 12, background: t.inset, cursor: "pointer", ...phoneText(15, 400, t.text), ...ring(state.focusVisible) }}>
-      <MobileIcon name="sort" size={18} />
-      <span style={{ flex: 1, textAlign: "left", color: t.text2 }}>Order values</span>
-      <span>{word}</span>
-    </button>
-  );
-}
-
 /* ── the sheet ── */
 
 export interface PhoneFiltersSheetProps {
@@ -170,40 +45,19 @@ export interface PhoneFiltersSheetProps {
   onClose: () => void;
   /** Done: the draft is applied. */
   onDone: () => void;
-  /** The match control, drawn by the filters module (it is a menu of its own). */
-  match?: ReactNode;
+  children: ReactNode;
 }
 
-export function PhoneFiltersSheet({ props, open, onClose, onDone, match }: PhoneFiltersSheetProps) {
-  const { sections, savedSets, onToggleOption, onRange, onToggleSegment, order, onOrder, matchCount, dirty, onClear, addColumns, onAddColumns } = props;
-  const [search, setSearch] = useState("");
-  const [chosen, setChosen] = useState<string | null>(null);
+export function PhoneFiltersSheet({ props, open, onClose, onDone, children }: PhoneFiltersSheetProps) {
+  const { savedSets, matchCount, dirty, onClear, activeCount } = props;
   const [saving, setSaving] = useState(false);
-  const query = search.trim().toLowerCase();
-  const groups = FILTER_GROUPS.filter((group) => sections.some((section) => section.group === group));
-  const shown = query ? sections.filter((section) => section.name.toLowerCase().includes(query)) : sections;
-
-  const row = (section: FilterSection) => (
-    <FilterRow key={section.id} section={section} open={chosen === section.id} onPress={() => setChosen((current) => (current === section.id ? null : section.id))}>
-      {section.kind === "word" ? <WordChoices section={section} onToggle={(key) => onToggleOption(section.id, key)} /> : null}
-      {section.kind === "range" ? <RangeChoices section={section} onChange={onRange ? (value) => onRange(section.id, value) : undefined} /> : null}
-      {section.kind === "scale" ? <ScaleChoices section={section} onToggle={onToggleSegment ? (key) => onToggleSegment(section.id, key) : undefined} /> : null}
-    </FilterRow>
-  );
-
-  const finish = (apply: boolean) => {
-    setSearch("");
-    setChosen(null);
-    if (apply) onDone();
-    else onClose();
-  };
-
   return (
     <>
       <PhoneBottomSheet
         open={open}
-        onOpenChange={(next) => (next ? undefined : finish(false))}
+        onOpenChange={(next) => (next ? undefined : onClose())}
         title="Filters"
+        line={`${activeCount} on`}
         height="full"
         dirty={dirty}
         data-testid="builds-filters-dialog"
@@ -216,44 +70,19 @@ export function PhoneFiltersSheet({ props, open, onClose, onDone, match }: Phone
                   Save these filters
                 </BigButton>
               ) : null}
-              <BigButton main style={FOOT_BUTTON} onClick={() => finish(true)}>
+              <BigButton main style={FOOT_BUTTON} onClick={onDone}>
                 Done
               </BigButton>
             </>
           ),
         }}
       >
-        <div data-testid="builds-filters" style={{ paddingBottom: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: `4px ${PHONE_MARGIN}px 0` }}>
-            <FindFilter value={search} onChange={setSearch} />
-            <OrderValues order={order} onOrder={onOrder} />
-          </div>
-          <p role="status" style={{ margin: 0, padding: `12px ${PHONE_MARGIN}px 0`, ...phoneText(13, 400, t.text2) }}>
-            {matchCount === null ? "" : `${matchCount} ${matchCount === 1 ? "build matches" : "builds match"}`}
-          </p>
-          {query && shown.length === 0 ? <p style={{ margin: 0, padding: `12px ${PHONE_MARGIN}px`, ...phoneText(13, 400, t.text2) }}>No filter has that name.</p> : null}
-          {query
-            ? shown.map((section) => (
-                <div key={section.id}>
-                  <PhoneGroupLabel>{section.group}</PhoneGroupLabel>
-                  {row(section)}
-                </div>
-              ))
-            : groups.map((group) => (
-                <div key={group} role="group" aria-label={group}>
-                  <PhoneGroupLabel>{group}</PhoneGroupLabel>
-                  {sections.filter((section) => section.group === group).map(row)}
-                </div>
-              ))}
-          {match || (addColumns !== undefined && onAddColumns) ? (
-            <div style={{ paddingTop: 8 }}>
-              {match ? <div style={{ padding: `8px ${PHONE_MARGIN}px` }}>{match}</div> : null}
-              {addColumns !== undefined && onAddColumns ? <PhoneCheckRow label="Add a column for each filter" checked={addColumns} onChange={() => onAddColumns(!addColumns)} /> : null}
-            </div>
-          ) : null}
-        </div>
+        <p role="status" style={{ margin: 0, padding: `0 ${PHONE_MARGIN}px 8px`, ...phoneText(13, 400, t.text2) }}>
+          {matchCount === null ? "" : `${matchCount} ${matchCount === 1 ? "build matches" : "builds match"}`}
+        </p>
+        {children}
       </PhoneBottomSheet>
-      {savedSets ? <PhoneSavedSets savedSets={savedSets} open={saving} onOpenChange={setSaving} onNavigate={() => { setSaving(false); finish(false); }} /> : null}
+      {savedSets ? <PhoneSavedSets savedSets={savedSets} open={saving} onOpenChange={setSaving} onNavigate={() => { setSaving(false); onClose(); }} /> : null}
     </>
   );
 }

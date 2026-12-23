@@ -96,7 +96,7 @@ for (const width of [390, 768, 1440]) {
           sessions: fields('[data-testid="session-title"]'),
           parts: fields('[data-testid="workstream-name"]'),
           details: check('[data-testid="details-head"] h3'),
-          heading: check('[data-testid="sandbox-heading"]'),
+          heading: check('[data-testid="sandbox-title"]'),
         };
         // A tile's title: the h3 of a card with a title of its own.
         const tileTitles = [...document.querySelectorAll<HTMLElement>('[data-testid="step-card"] h3')];

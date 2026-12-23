@@ -89,11 +89,11 @@ describe("the page", () => {
     expect(skipped(cards()[0])).toBeUndefined();
   });
 
-  it("five active filters draw five chips and Clear all, and no \"+ n more\"", () => {
+  it("six active filters draw six chips and Clear all, and no \"+ n more\"", () => {
     const onClearAll = vi.fn();
     draw({ onClearAll });
     const row = screen.getByRole("group", { name: "Active filters" });
-    expect(within(row).getAllByRole("button", { name: /^Remove filter/ })).toHaveLength(5);
+    expect(within(row).getAllByRole("button", { name: /^Remove filter/ })).toHaveLength(6);
     expect(screen.queryByText(/\+ \d+ more/)).toBeNull();
     fireEvent.click(within(row).getByRole("button", { name: "Clear all" }));
     expect(onClearAll).toHaveBeenCalledTimes(1);
@@ -109,8 +109,8 @@ describe("the page", () => {
     const onRemoveChip = vi.fn();
     const onDirection = vi.fn();
     draw({ onRemoveChip, onDirection });
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Field" }));
-    expect(onRemoveChip).toHaveBeenCalledWith("Field");
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Subject" }));
+    expect(onRemoveChip).toHaveBeenCalledWith("Subject");
     fireEvent.click(screen.getByRole("button", { name: "Vertical" }));
     expect(onDirection).toHaveBeenCalledWith("vertical");
     expect(screen.getByRole("button", { name: "Horizontal" }).getAttribute("aria-pressed")).toBe("true");
