@@ -98,7 +98,14 @@ describe("a piece's address (TR-04)", () => {
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled(this.id);
     };
+    /* From 1024 up, where Details stands beside the List. TR-03: below that the piece's own window opens (`tr03.test.tsx`). */
+    vi.stubGlobal("matchMedia", (query: string) => {
+      const min = /min-width:\s*(\d+)px/.exec(query);
+      const max = /max-width:\s*(\d+)px/.exec(query);
+      return { matches: (!min || 1280 >= Number(min[1])) && (!max || 1280 <= Number(max[1])), media: query, onchange: null, addListener: () => undefined, removeListener: () => undefined, addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => false };
+    });
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it("scrolls to the piece in its step, and selects it", async () => {
     const view = { ...viewOf(tree), focus: { id: "f1", n: 1 } };
