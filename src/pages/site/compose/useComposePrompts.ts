@@ -28,6 +28,7 @@ import { toolName } from "@/lib/tools/registry";
 import { deleteMedia, MEDIA_MAX_BYTES, mediaKindFor, uploadMedia } from "@/lib/build/media";
 import { composeBuildQueryKey, SAVE_DEBOUNCE_MS } from "@/hooks/useComposeBuild";
 import { deleteNode, type BuildNode, type NodeTree } from "@/lib/build";
+import type { TextInput } from "@/lib/build/textFacts";
 import {
   addSessionPrompt,
   addWrittenPrompt,
@@ -70,6 +71,8 @@ import {
   addResult,
   addTeam,
   addMadeFile as writeMadeFile,
+  addText as writeText,
+  setText as setNodeText,
   addTool,
   addToolTile as addToolStep,
   addDeploymentTile as addDeploymentStep,
@@ -354,6 +357,10 @@ export interface ComposePrompts {
   replaceAttachmentMedia: (fileId: string, media: { id: string; size?: number | null; mime?: string | null }) => Promise<boolean>;
   /** TF-08: name a file a step makes; resolves its id, or null if it failed. */
   addMadeFile: (stepId: string, name: string) => Promise<string | null>;
+  /** TR-06 Part 5: a text or a plan a step came back with. Resolves the new text's id, or null if it failed. */
+  addText: (stepId: string, input: TextInput) => Promise<string | null>;
+  /** TR-06 Part 4: the words, items and links of a text that is there. */
+  setWritten: (id: string, input: TextInput) => void;
   /** TF-08: take a made file out of the build and out of the steps that use it. */
   removeMadeFile: (fileId: string) => void;
   /** UI-P66: add a tool or a result, then say which node it is (null if it failed). CA-02 P6: a tool comes named. */
@@ -923,6 +930,15 @@ export function useComposePrompts({
       return created.id;
     }, null);
 
+  const addText = (stepId: string, input: TextInput) =>
+    attempt("Couldn't add the text. Try again.", async () => {
+      const build = await latest.current.ensureBuild();
+      const created = await writeText(build, nodes.current(), { stepId, ...input });
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
+  const setWritten = (id: string, input: TextInput) => void writeStep(id, "Couldn't save the text. Try again.", (node) => setNodeText(node, input));
+
   /** TF-08: take a made file out of the build, and out of the steps that use it. Anything that is not a made file is left alone. */
   const removeMadeFile = (fileId: string) =>
     void attempt("Couldn't remove the file. Try again.", async () => {
@@ -1303,5 +1319,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { addText, setWritten, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

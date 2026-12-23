@@ -83,6 +83,7 @@ import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
 import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { COMMAND_COPY, commandRunsOf, commandSampleOf, RUN_OPEN_MAX, type CommandFacts } from "@/lib/build/commandFacts";
+import { planSampleOf } from "@/lib/build/textFacts";
 import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
@@ -1292,6 +1293,23 @@ const NO_NEST = () => undefined;
 /** TR-03: the kinds a made piece has a window of its own to edit in, in the composer. A command and a text open read only (`SandboxPage`). */
 const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file"]);
 
+/** The kinds whose foot says facts: a command's end and time (TR-05), a plan's items and revisions (TR-06). A file's body has said its own. */
+const SAYS_FACTS: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["command", "text"]);
+
+/** TR-06: a plan's first two items, each with its number. */
+function PlanSample({ items }: { items: readonly string[] }) {
+  return (
+    <ol data-testid="plan-sample" style={{ listStyle: "none", margin: 0, padding: 0, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
+      {items.map((item, at) => (
+        <li key={at} style={{ display: "flex", gap: 6, minWidth: 0 }}>
+          <span style={tnum}>{at + 1}</span>
+          <span style={{ minWidth: 0, overflowWrap: "anywhere", ...clamp2 }}>{item}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** TR-03: a made piece's menu. A reader has the piece menu every step has (CS-05); the builder has Edit, its step, and Remove. */
 function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
   const { phone } = props;
@@ -1329,6 +1347,11 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
   }
   if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
   if (piece.kind === "command") return piece.command && commandSampleOf(piece.command).length > 0 ? <CommandSample facts={piece.command} /> : null;
+  /* TR-06: a plan shows its first two items; a revision shows none, because its line and its foot say what it changes. */
+  if (piece.written?.plan) {
+    const items = planSampleOf(piece.written, piece.planLinks);
+    return items.length > 0 ? <PlanSample items={items} /> : null;
+  }
   /* A text whose first line is its name does not say it twice. */
   const words = piece.text.trim();
   const title = stepTitle(piece);
@@ -1416,7 +1439,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
             <LinkLines lines={[...callsOf(piece.id, props.steps), ...definesOf(piece.id, props.steps)]} onOpen={props.onSelect} indent={0} />
             <MentionedLine to={refTo({ kind: "node", id: piece.id })} phone={phone} />
             <TileIndentContext.Provider value={0}>
-              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={piece.kind === "command" ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
+              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={SAYS_FACTS.has(piece.kind) ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
             </TileIndentContext.Provider>
           </>
         ) : usedFoot}
@@ -1913,7 +1936,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command)} />
+      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}

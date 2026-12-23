@@ -43,3 +43,17 @@ export function completenessOf(payload: unknown): Completeness {
 
 /** "OpenAI key · 2", one for each kind; empty when none was removed. */
 export const secretLines = (missing: Completeness): string[] => missing.secrets.map((one) => COMPLETENESS_COPY.secret(secretKindLabel(one.kind), one.count));
+
+/* ── "I pasted only part of it" (TR-06 Part 5, TR-09 Part 4) ── */
+
+/** What the builder says is missing from a paste: nothing, or a part, with how many lines when they know. */
+export type PastedPart = { lines: number | null } | null;
+
+/** The payload with the builder's answer in it. What else the record says is missing, such as removed secrets, is kept. */
+export function withPart<P extends Record<string, unknown>>(payload: P, part: PastedPart): P {
+  const { cut_by_source: was, ...rest } = isRecord(payload.completeness) ? payload.completeness : {};
+  if (part) return { ...payload, completeness: { ...rest, cut_by_source: { ...(isRecord(was) && count(was.lines) === part.lines ? was : null), ...(part.lines ? { lines: part.lines } : null) } } };
+  if (!was) return payload;
+  const { completeness: _was, ...others } = payload;
+  return (Object.keys(rest).length > 0 ? { ...payload, completeness: rest } : others) as P;
+}

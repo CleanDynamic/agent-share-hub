@@ -110,6 +110,7 @@ import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, sub
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
+import { textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { ShownError } from "@/lib/auth/authMessages";
 
@@ -269,6 +270,10 @@ export interface Step {
   kept?: Record<string, unknown>;
   /** TR-03, TR-05: how a command ran and what it printed (`commandFactsOf`): a command's own (its `text` is the command), or that of a manual step whose person ran one. */
   command?: CommandFacts;
+  /** TR-06, a text only: its words, and for a plan its items and their recorded states. */
+  written?: TextFacts;
+  /** TR-06, a plan in a build: the plan it revises and the plans that revise it, by their numbers (`madePieces`). */
+  planLinks?: PlanLinks;
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
   colour?: string;
   /** Synth 09: the tile's titled text boxes (`payload.box_titles`), in the order they were saved. Absent when none has a title. */
@@ -1348,6 +1353,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
     ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
+    ...(kind === "text" ? { written: textFactsOf(payload, node.source_ref) } : null),
     // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
     ...(kind === "manual" && manualCommandOf(payload) ? { command: manualCommandOf(payload) as CommandFacts } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
@@ -3528,6 +3534,36 @@ export async function addMadeFile(
   );
   if (taken) throw refuse("addMadeFile", "That step already makes a file with that name.");
   return placeTopNode(buildId, tree, { type: FILE_TYPE, title: null, payload: compact({ title, made_by: stepId, summary }) });
+}
+
+/** The step a piece is put in by hand, checked. */
+function holderOf(caller: string, tree: readonly NodeTree[], stepId: string): string {
+  if (!flattenSteps(buildSteps(tree)).some((step) => step.id === stepId && !step.id.endsWith(":instructions"))) throw refuse(caller, "That is not a step of this build.");
+  return stepId;
+}
+
+/** The place after the last piece of a step, when every piece it has says its own; else none, so the pieces keep the order they are stored in. */
+function nextOrderIn(tree: readonly NodeTree[], stepId: string): number | undefined {
+  const makers = makersOf(tree);
+  const orders = flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => payloadOf(node).order);
+  return orders.every((order): order is number => typeof order === "number") ? Math.max(0, ...orders) + 1 : undefined;
+}
+
+/** TR-06 Part 5: a text, or a plan, that a step came back with, put in by hand. */
+export async function addText(buildId: string, tree: readonly NodeTree[], { stepId, ...input }: TextInput & { stepId: string }): Promise<BuildNode> {
+  const why = textRefusal(input, CODE_MAX);
+  if (why) throw refuse("addText", why);
+  const holder = holderOf("addText", tree, stepId);
+  const order = nextOrderIn(tree, holder);
+  return placeTopNode(buildId, tree, { type: TEXT_TYPE, title: null, payload: { ...textPayloadOf(input), made_by: holder, ...(order === undefined ? null : { order }) } as Json });
+}
+
+/** TR-06 Part 4: the words, the items and the links of a text that is there. What its source recorded stays (`textPayloadOf`). */
+export async function setText(node: BuildNode, input: TextInput): Promise<BuildNode> {
+  if (node.type !== TEXT_TYPE) throw refuse("setText", "Only a text has words to change here.");
+  const why = textRefusal(input, CODE_MAX);
+  if (why) throw refuse("setText", why);
+  return upsertNode(withPayload(node, textPayloadOf(input, payloadOf(node)) as Payload));
 }
 
 /** An app or connector the AI used. */

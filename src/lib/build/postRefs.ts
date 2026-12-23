@@ -10,6 +10,7 @@ import { groupKey, groupKind, groupOfStep, shownGroups, stepLabel, stepTitle, ty
 import { partLabelsOf } from "./making";
 import { dayRange } from "./stages";
 import { GROUP_MIN_MEMBERS, groupTo, type ReferenceGroup } from "./referenceGroups";
+import { shortDay } from "./shortDay";
 import { refTo } from "./thread";
 import { workstreamLabel, workstreamMark, workstreamTitle, workstreamsOf } from "./workstreams";
 
@@ -74,13 +75,7 @@ export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside"
   // TR-05: a manual step whose person ran a command is read as a command.
   step.madeLine ? step.madeLine.split(" · ")[0] : step.command ? REF_KIND.command : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-export function shortDay(iso: string | null): string {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
-  const at = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]}`;
-}
+export { shortDay };
 
 const isInstructions = (step: Pick<Step, "id">) => step.id.endsWith(":instructions");
 

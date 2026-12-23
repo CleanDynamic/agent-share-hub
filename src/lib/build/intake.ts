@@ -25,7 +25,7 @@ import { importedDatasetPayload } from "./sourceTiles";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { updateBuild } from "./builds";
-import { commandCleaned } from "./nodes";
+import { pieceCleaned } from "./nodes";
 import {
   buildLayerError,
   type BuildEventInsert,
@@ -475,7 +475,7 @@ export async function materialiseProposal(
       event_id: coveringEventId(node.source_ref.index),
     }));
 
-    const { error } = await supabase.from("build_nodes").insert(rows.map(commandCleaned));
+    const { error } = await supabase.from("build_nodes").insert(rows.map(pieceCleaned));
     if (error) throw buildLayerError("materialiseProposal (nodes)", error);
   }
 

@@ -31,6 +31,7 @@
 import { redactSecrets } from "../redact/index.ts";
 import type { RedactFinding } from "../redact/index.ts";
 import { commandForStorage, commandPayloadOf } from "./command.ts";
+import { textForStorage } from "./text.ts";
 import type { Json } from "./validate.ts";
 
 type Obj = Record<string, Json>;
@@ -316,6 +317,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     const order = typeof piece.order === "number" ? piece.order : null;
     // TR-05: a command's folder is a label and its secrets are counted, whichever way it came.
     if (kind === "command") Object.assign(payload, commandForStorage(payload));
+    // TR-06: so are a text's.
+    if (kind === "text") Object.assign(payload, textForStorage(payload));
     if (step !== null) payload.order = order;
     const title = str(name?.value) ?? (kind === "code" ? str(payload.filename) : null);
     node({

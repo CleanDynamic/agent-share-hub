@@ -248,11 +248,11 @@ const cliSessions: SessionSpec[] = [
     // TR-00: the tile rule's sample data. Step 4 holds 4.1 the plan and 4.2 the schema; Step 5 holds 5.1 the plan's revision,
     // 5.2 the migration and 5.3 to 5.5 three commands; the Check, Step 6, was tried with 5.4 and 5.5.
     { kind: "prompt", title: "Write the schema from the audit", moment: 3, uses: ["config-by-command.md", "config-issues.md"], makes: [
-      ["text", "One typed schema, then the commands", { variant: "plan", text: PLAN_TEXT, plan: { kind: "proposed_approach", items: PLAN_ITEMS, states_from: "Claude Code's to-do list", states_at: "end of Session 3" } }],
+      ["text", "One typed schema, then the commands", { log_line: 171, variant: "plan", text: PLAN_TEXT, plan: { kind: "proposed_approach", items: PLAN_ITEMS, states_from: "Claude Code's to-do list", states_at: "end of Session 3" } }],
       ["code", "src/config/schema.ts"],
     ] },
     { kind: "prompt", title: "Add the migration from v1 files", moment: 4, uses: ["src/config/schema.ts"], makes: [
-      ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
+      ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", log_line: 196, variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
       ["code", "src/config/migrate.ts"],
       ["command", "npx tsc --noEmit", { as: "tsc", ran_against: ["src/config/migrate.ts"], log_line: 214, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
       ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],

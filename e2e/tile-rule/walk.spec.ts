@@ -50,6 +50,8 @@ const COMMAND_54 = ((): string => {
   if (!row) throw new Error("no command that ended with exit code 1");
   return row.id as string;
 })();
+/** 4.1, the plan Step 4 came back with, and 5.1, its revision. */
+const [PLAN, REVISION] = cli.nodes.filter((node) => node.type === "text").map((node) => node.id as string);
 const SEND = idOf(newsletter, "Send the approved issue with its cover");
 
 async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
@@ -388,7 +390,53 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
   });
-  test.fixme("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async () => {});
+  test("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const { page } = shown;
+      const plan = page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`);
+      await expect(plan.getByTestId("output-eyebrow")).toHaveText("Plan · Proposed approach", { timeout: 60_000 });
+      await expect(plan.getByTestId("plan-sample").locator("li")).toHaveText(["1Write the schema from config-by-command.md", "2Add a migration for v1 files"]);
+      await expect(plan.getByTestId("tile-footer-facts")).toHaveText("4 items · revised in 5.1");
+      const revision = page.locator(`[data-testid="output-tile"][data-skel-id="${REVISION}"]`);
+      await expect(revision.getByTestId("output-eyebrow")).toHaveText("Plan · Revision of 4.1");
+      await expect(revision.getByTestId("tile-footer-facts")).toHaveText("1 item changed");
+      await bring(page, STEP_4, phone ? 70 : 165);
+      await frame(page, phone ? "tr-06-plan-390" : "02-step-with-pieces");
+
+      if (phone) await plan.click();
+      else await plan.getByRole("button", { name: "Open plan" }).click();
+      const dialog = page.getByRole("dialog").first();
+      await expect(dialog.getByTestId("plan-items").locator("li")).toHaveCount(4);
+      await expect(dialog.getByTestId("plan-states-source")).toHaveText("Claude Code's to-do list at the end of Session 3. Not checked by OpenBuilds.");
+      await expect(dialog.getByTestId("text-source")).toContainText("From the session log, 4 Nov");
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1900 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-06-window-390" : "06-window-plan");
+      // The revision, and back to the plan it revises.
+      await dialog.getByTestId("plan-revision").click();
+      await expect(page.getByRole("dialog").first().getByTestId("plan-revision")).toContainText("Step 4 · the earlier plan; this one changes item 2");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a word of an item is changed, and its recorded state stays.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(draft.page, STEP_4, 150);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`).getByRole("button", { name: "Open plan" }).click();
+    await draft.page.getByTestId("part-window").getByTestId("window-edit").click();
+    const edit = draft.page.getByTestId("edit-text-dialog");
+    await expect(edit.getByTestId("text-items")).toContainText("completed, as recorded");
+    await frame(draft.page, "tr-06-edit");
+    await edit.getByLabel("Item 1", { exact: true }).fill("Write one schema");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`).getByTestId("plan-sample")).toContainText("1Write one schema");
+    await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${REVISION}"]`).getByTestId("tile-footer-facts")).toHaveText("2 items changed");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async () => {});
   test.fixme("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async () => {});
   test.fixme("TR-09: what is missing and where it came from", async () => {});

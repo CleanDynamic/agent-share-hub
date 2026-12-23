@@ -27,6 +27,7 @@ import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
 import { commandFooterOf } from "./commandFacts";
+import { TEXT_COPY, textFooterOf } from "./textFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
@@ -99,7 +100,7 @@ export function typeLineOf(step: Step): string {
     case "command":
       return dotted("Command", step.command?.harness);
     case "text":
-      return "Text";
+      return step.written?.plan ? dotted("Plan", step.written.plan.kind ? TEXT_COPY.kinds[step.written.plan.kind] : null) : "Text";
     default:
       return "Step";
   }
@@ -162,6 +163,10 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
     }
     case "command":
       facts.push(...(step.command ? commandFooterOf(step.command) : []));
+      break;
+    case "text":
+      // TR-06: a plan's items, and where it was revised or what it changes.
+      facts.push(...(step.written ? textFooterOf(step.written, step.planLinks) : []));
       break;
     case "file":
       facts.push(step.rows ? counted(step.rows, "row") : null);

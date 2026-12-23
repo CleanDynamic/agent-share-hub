@@ -133,6 +133,7 @@ import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
+import { EditTextDialog } from "./EditTextDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
 import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
@@ -744,6 +745,8 @@ function SandboxPageBody() {
   const builtBySessionKey = useMemo(() => Object.fromEntries(madeInSession(tree, steps)), [tree, steps]);
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
   const [setupOpen, setSetupOpen] = useState<string | null>(null);
+  /** TR-06 Part 4: the text whose words, items and links are being changed. */
+  const [writtenEdit, setWrittenEdit] = useState<string | null>(null);
   const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
   /** SW-05a Part 1: how a tile can be setup, for the drop menu's "Add to Session 2 setup". */
   const setupChoiceById = useCallback(
@@ -1529,7 +1532,7 @@ function SandboxPageBody() {
       const part = allParts(steps).find((candidate) => candidate.id === id);
       const type = part ? null : nodeIn(tree, id)?.type;
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
-      /* TR-03: a command and a text that came back open read only, in the window a reader has. */
+      /* TR-03: a command and a text that came back open in the window a reader has; a text's has Edit (TR-06). */
       else if (type === COMMAND_TYPE || type === TEXT_TYPE) setSetupOpen(id);
       else setEditId(id);
     },
@@ -3725,6 +3728,7 @@ function SandboxPageBody() {
       {actionDialogs}
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
+      <EditTextDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setWritten(id, input); afterWrite(); }} />
       <PartWindow
         tree={nodes.tree}
         steps={steps}
@@ -3740,6 +3744,7 @@ function SandboxPageBody() {
         setupItems={setupItemsShown}
         onEditSetup={(key) => (setSetupOpen(null), onOpenSetup(key))}
         onDownload={(id) => void download(id)}
+        onEditPiece={(id) => (setSetupOpen(null), links.closeWindows(), setWrittenEdit(id))}
         audience="maker"
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}

@@ -30,6 +30,7 @@ import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
+import { TextActions, TextReader } from "@/components/build/TextWindow";
 import { groupKey, groupKind, KIND_NAME, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
@@ -124,6 +125,8 @@ export interface PartWindowProps {
   onGo: (to: string) => void;
   /** A file's Download. Absent: no button. */
   onDownload?: (id: string) => void;
+  /** TR-06 Part 4: the composer's Edit on a text a step came back with. Absent: the window only reads. */
+  onEditPiece?: (id: string) => void;
   /** How many items a session's setup holds, by its key. */
   setupCounts?: Readonly<Record<string, number>>;
   /** Called as the window closes, instead of putting focus back where it was. */
@@ -362,8 +365,8 @@ export function TileBody({ step, props, say }: { step: Step; props: PartWindowPr
     case "command":
       return step.command ? <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : null;
     case "text":
-      // TR-03: text that came back: its words, as they are.
-      return <TextWell label={kind}>{step.text}</TextWell>;
+      // TR-06: text that came back, or a plan: its words, its items, its states and its revisions.
+      return step.written ? <TextReader step={step} facts={step.written} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : <TextWell label={kind}>{step.text}</TextWell>;
     case "manual":
       // TR-05: one that ran a command reads as a command; its window says it was run by hand.
       if (step.command) return <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
@@ -814,17 +817,29 @@ function PartWindowBody(props: PartWindowProps) {
   const around: { name: string; node: ReactNode }[] = !step
     ? []
     : [
-        // TR-05: a command's own window says what it ran against, and which version of it.
-        ...(edges && edges.inputs.length > 0 && !step.command ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
+        // TR-05, TR-06: a command's and a text's own windows say what they had, by number.
+        ...(edges && edges.inputs.length > 0 && !step.command && !step.written ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
         ...(step.runsWhen ? [{ name: "Only when", node: <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} /> }] : []),
         ...(cost && (cost.build || cost.run || cost.daily) ? [{ name: PART_WINDOW_COPY.costs, node: <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> }] : []),
         ...(edges && edges.outputs.length > 0 ? [{ name: PART_WINDOW_COPY.outputs, node: <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> }] : []),
       ];
   const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
+  /** The builder's own pieces are edited in the composer; on the build page Edit goes there. */
+  const editPiece = props.onEditPiece ?? (readerKit?.builder ? readerKit.onEdit : undefined);
+  const copyAndSay = (words: string, done: string) => void copyText(words).then((ok) => say(ok ? done : COMMAND_COPY.copyFailed));
   /** WD-01 (Decision 4): the footer's one action. */
   const action = step?.command ? (
     /* TR-05: a command is copied, not edited. */
-    <CommandActions facts={step.command} phone={phone} copy={(words, done) => void copyText(words).then((ok) => say(ok ? done : COMMAND_COPY.copyFailed))} />
+    <CommandActions facts={step.command} phone={phone} copy={copyAndSay} />
+  ) : step?.written ? (
+    <>
+      {editPiece ? (
+        <RecipeButton phone={phone} data-testid="window-edit" onClick={() => { leave(); editPiece(step.id); }}>
+          {STEP_WINDOW_COPY.edit}
+        </RecipeButton>
+      ) : null}
+      <TextActions facts={step.written} copy={copyAndSay} />
+    </>
   ) : readerKit && (step || result) ? (
     <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
   ) : readerKit && group && readerKit.onRebuild ? (

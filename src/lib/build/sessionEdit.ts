@@ -11,7 +11,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buildSteps, groupKey, sessionGroups, type SessionGroup, type Step } from "./graph";
 import { sessionToolsOf, sessionsMetaOf, type MakingSession, type SessionMeta } from "./making";
-import { NODE_COLUMNS, commandCleaned, deleteNode, readNodeRows, type NodeMove } from "./nodes";
+import { NODE_COLUMNS, pieceCleaned, deleteNode, readNodeRows, type NodeMove } from "./nodes";
 import { orderKeys, stackBySessionMoves } from "./sessionLayout";
 import { checkRows, noteNodes } from "./staleWrites";
 import { buildLayerError, type BuildNode, type NodeTree } from "./types";
@@ -104,7 +104,7 @@ export async function writeNodeRows(rows: readonly BuildNode[]): Promise<BuildNo
 async function writeRowsPlain(rows: readonly BuildNode[]): Promise<BuildNode[]> {
   const out: BuildNode[] = [];
   for (let at = 0; at < rows.length; at += BATCH) {
-    const { data, error } = await supabase.from("build_nodes").upsert(rows.slice(at, at + BATCH).map(commandCleaned) as never[], { onConflict: "id" }).select(NODE_COLUMNS);
+    const { data, error } = await supabase.from("build_nodes").upsert(rows.slice(at, at + BATCH).map(pieceCleaned) as never[], { onConflict: "id" }).select(NODE_COLUMNS);
     if (error) throw buildLayerError("writeNodeRows", error);
     out.push(...((data ?? []) as unknown as BuildNode[]));
   }

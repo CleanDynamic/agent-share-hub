@@ -3,91 +3,19 @@
    facts. Every string it shows from the record is text; none is read as HTML. An exit code has no colour: it says how the process ended
    and nothing about the work. */
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState } from "react";
 
-import { Glyph } from "@/components/brand/Glyph";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COMMAND_COPY, commandPlaceOf, foldedOutputOf, listedInIds, outputLinesOf, type CommandFacts } from "@/lib/build/commandFacts";
-import { COMPLETENESS_COPY, secretLines } from "@/lib/build/completeness";
-import { groupOfStep, stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
-import { refKindOf, shortDay } from "@/lib/build/postRefs";
+import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { refKindOf } from "@/lib/build/postRefs";
 import { kindOfPiece, pieceOf, type EdgeContext } from "@/lib/build/stepEdges";
 import type { NodeTree } from "@/lib/build/types";
-import { ring } from "@/lib/theme/controls";
-import { useInteractive } from "@/lib/theme/interactive";
-import { WELL } from "@/lib/theme/refinedControl";
-import { r } from "@/lib/theme/radius";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, textStep } from "@/lib/theme/type";
-import { FactRow, RecipeButton, SECTION_TITLE, TextLink } from "@/pages/site/compose/modalRecipes";
-import { text, tnum } from "@/pages/site/compose/refinedStyles";
+import { FactRow, RecipeButton, TextLink } from "@/pages/site/compose/modalRecipes";
 
-/** A value and, when it goes somewhere, the arrow that says so: "Claude Code · Step 5 ›". */
-function Goes({ children, label, onOpen, testId }: { children: ReactNode; label: string; onOpen: () => void; testId: string }) {
-  const phone = useIsPhone();
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      aria-label={label}
-      onClick={onOpen}
-      {...handlers}
-      style={{ display: "flex", alignItems: "center", gap: space[2], width: "100%", minHeight: phone ? 44 : 24, padding: 0, border: 0, background: "none", textAlign: "left", cursor: "pointer", borderRadius: r.control, ...text(textStep.body, 400, t.text), textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, ...ring(state.focusVisible) }}
-    >
-      <span style={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
-      <Glyph name="chev" size={16} color={t.label} />
-    </button>
-  );
-}
-
-function Head({ title, count, action }: { title: string; count?: string | null; action?: ReactNode }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: space[3], minWidth: 0 }}>
-      <h3 data-section-head="" style={{ ...SECTION_TITLE, flexGrow: 1, minWidth: 0 }}>
-        {title}
-        {count ? <span style={{ ...text(textStep.body, 400, t.label), ...tnum, marginLeft: space[2] }}>{`· ${count}`}</span> : null}
-      </h3>
-      {action}
-    </div>
-  );
-}
-
-const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: space[3], minWidth: 0 };
-const QUIET: CSSProperties = { ...text(textStep.meta, 400, t.label), lineHeight: "20px", margin: 0, overflowWrap: "anywhere" };
-const OUTPUT_LINE = 20;
-/** The well every code block has: its edge is drawn, so it stands out from a white window. */
-const BOX: CSSProperties = { ...WELL, borderRadius: r.card, boxSizing: "border-box", minWidth: 0 };
-const PRE: CSSProperties = { margin: 0, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: `${OUTPUT_LINE}px`, color: t.text, tabSize: 2 };
-
-/** One thing the command ran against: its number, its name, and which version of it. */
-function InputRow({ input, onOpen }: { input: CommandInput; onOpen: (id: string) => void }) {
-  const phone = useIsPhone();
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      data-testid="command-input"
-      onClick={() => onOpen(input.id)}
-      {...handlers}
-      style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: space[3], alignItems: "start", width: "100%", minHeight: phone ? 48 : 44, padding: `${space[2]}px 0`, border: 0, borderTop: `1px solid ${t.hairline}`, background: "none", textAlign: "left", cursor: "pointer", ...ring(state.focusVisible) }}
-    >
-      <span style={{ ...tnum, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", color: t.text2, background: t.control, borderRadius: r.control, padding: `0 ${space[2]}px` }}>{input.number}</span>
-      <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-        <span style={{ ...text(textStep.body, 400, t.text), lineHeight: "20px", overflowWrap: "anywhere", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3 }}>{input.name}</span>
-        <span style={QUIET}>{input.detail}</span>
-      </span>
-    </button>
-  );
-}
-
-interface CommandInput {
-  id: string;
-  number: string;
-  name: string;
-  detail: string;
-}
+import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, flatNodes, logLineRows, sessionDayOf, type PieceRef } from "./windowParts";
 
 export interface CommandReaderProps {
   step: Step;
@@ -101,8 +29,8 @@ export interface CommandReaderProps {
 }
 
 /** What it ran against: each piece it uses, as the version its step wrote. */
-function inputsOf({ step, parts, outputs }: CommandReaderProps): CommandInput[] {
-  return step.uses.flatMap((use): CommandInput[] => {
+function inputsOf({ step, parts, outputs }: CommandReaderProps): PieceRef[] {
+  return step.uses.flatMap((use): PieceRef[] => {
     const made = pieceOf({ outputs }, use.node_id);
     if (made) {
       const maker = parts.find((part) => part.id === made.stepId);
@@ -125,43 +53,26 @@ export function CommandReader(props: CommandReaderProps) {
   const { step, facts, parts, groups, tree, onOpen } = props;
   const phone = useIsPhone();
   const [all, setAll] = useState(false);
-  const [more, setMore] = useState(false);
   const inputs = inputsOf(props);
   const place = placeLine(props);
   const total = facts.output ? outputLinesOf(facts.output).length : 0;
   const recorded = Math.max(total, facts.outputLines ?? 0);
   const output = facts.output ? foldedOutputOf(facts.output) : null;
   const folded = output && !all ? output.folded : 0;
-  const secrets = secretLines(facts.missing);
-  const cut = facts.missing.cut;
+  const { cut, secrets } = facts.missing;
   const holder = step.madeIn ?? null;
-  const group = groupOfStep(groups, holder ? { number: holder.number, sessionId: step.sessionId } : step);
-  const checks = listedInIds(tree ? flat(tree) : [], step.id).flatMap((id) => parts.filter((part) => part.id === id));
+  const checks = listedInIds(tree ? flatNodes(tree) : [], step.id).flatMap((id) => parts.filter((part) => part.id === id));
   const by = facts.byHand ? COMMAND_COPY.builder : facts.harness;
-  const day = group ? shortDay(group.startedAt) : "";
-  const details: { label: string; value: string }[] = [
-    ...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []),
-    ...(facts.logLine !== null ? [{ label: COMMAND_COPY.logLine, value: facts.logLine.toLocaleString("en-GB") }] : []),
-  ];
   return (
     <>
-      {inputs.length > 0 ? (
-        <section data-testid="command-inputs" style={SECTION}>
-          <Head title={COMMAND_COPY.inputs} count={String(inputs.length)} />
-          <div>
-            {inputs.map((input) => (
-              <InputRow key={input.id} input={input} onOpen={onOpen} />
-            ))}
-          </div>
-        </section>
-      ) : null}
+      <InputRows testId="command-input" inputs={inputs} onOpen={onOpen} />
       <section data-testid="command-section" style={SECTION}>
         <Head title={COMMAND_COPY.command} />
         <pre data-testid="part-text" tabIndex={0} aria-label={COMMAND_COPY.command} style={{ ...BOX, ...PRE, padding: `${space[3]}px ${space[4]}px`, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
           {facts.line}
         </pre>
         {place ? <p data-testid="command-place" style={QUIET}>{place}</p> : null}
-        {facts.byHand && step.kind === "manual" && step.text.trim() && step.text.trim() !== facts.line ? <p data-testid="command-note" style={{ ...text(textStep.body, 400, t.text), lineHeight: "23px", margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{step.text.trim()}</p> : null}
+        {facts.byHand && step.kind === "manual" && step.text.trim() && step.text.trim() !== facts.line ? <p data-testid="command-note" style={WORDS}>{step.text.trim()}</p> : null}
       </section>
       <section data-testid="command-output-section" style={SECTION}>
         <Head
@@ -180,25 +91,11 @@ export function CommandReader(props: CommandReaderProps) {
         ) : (
           <p style={QUIET}>{COMMAND_COPY.noOutput}</p>
         )}
-        {output || cut || secrets.length > 0 ? (
-          <dl data-testid="command-missing" style={{ margin: 0, borderTop: `1px solid ${t.hairline}` }}>
-            <FactRow first label={COMPLETENESS_COPY.folded} testId="missing-folded">
-              {folded > 0 ? COMPLETENESS_COPY.lines(folded) : COMPLETENESS_COPY.none}
-              {/* A record may say more lines than its text holds: then only what is here is said to be kept. */}
-              {total > 0 ? <span style={{ ...QUIET, display: "block" }}>{recorded > total ? COMPLETENESS_COPY.someKept(total, recorded) : COMPLETENESS_COPY.allKept(total)}</span> : null}
-            </FactRow>
-            <FactRow label={COMPLETENESS_COPY.cut} testId="missing-cut">
-              {cut ? (cut.lines === null ? COMPLETENESS_COPY.howMuchNotKnown : COMPLETENESS_COPY.lines(cut.lines)) : facts.missing.unknown ? COMPLETENESS_COPY.notRecorded : COMPLETENESS_COPY.none}
-            </FactRow>
-            <FactRow label={COMPLETENESS_COPY.secrets} testId="missing-secrets">
-              {secrets.length > 0 ? secrets.map((line) => <span key={line} style={{ display: "block" }}>{line}</span>) : COMPLETENESS_COPY.noneFound}
-            </FactRow>
-          </dl>
-        ) : null}
+        {output || cut || secrets.length > 0 ? <MissingRows missing={facts.missing} folded={folded} kept={{ here: total, recorded }} /> : null}
       </section>
       <section data-testid="command-facts" style={SECTION}>
         <Head title={COMMAND_COPY.facts} />
-        <dl style={{ margin: 0, borderTop: `1px solid ${t.hairline}` }}>
+        <dl style={RULED}>
           {by || holder ? (
             <FactRow first label={COMMAND_COPY.requestedBy} testId="command-requested-by">
               {holder && !facts.byHand ? (
@@ -223,27 +120,9 @@ export function CommandReader(props: CommandReaderProps) {
               </Goes>
             </FactRow>
           ))}
-          {facts.imported ? (
-            <FactRow label={COMMAND_COPY.source} testId="command-source">
-              {COMMAND_COPY.imported}
-              <span style={{ ...QUIET, display: "block" }}>{COMMAND_COPY.sessionLog(day)}</span>
-            </FactRow>
-          ) : null}
+          {facts.imported ? <SourceRow day={sessionDayOf(step, groups)} testId="command-source" /> : null}
         </dl>
-        {details.length > 0 ? (
-          <>
-            <div>
-              <TextLink phone={phone} aria-expanded={more} onClick={() => setMore((was) => !was)}>{more ? COMMAND_COPY.hideDetails : COMMAND_COPY.moreDetails}</TextLink>
-            </div>
-            {more ? (
-              <dl data-testid="command-details" style={{ margin: 0 }}>
-                {details.map((row) => (
-                  <FactRow key={row.label} label={row.label}>{row.value}</FactRow>
-                ))}
-              </dl>
-            ) : null}
-          </>
-        ) : null}
+        <MoreDetails testId="command-details" rows={[...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []), ...logLineRows(facts.logLine)]} />
       </section>
     </>
   );
@@ -264,5 +143,3 @@ export function CommandActions({ facts, phone, copy }: { facts: CommandFacts; ph
     </>
   );
 }
-
-const flat = (nodes: readonly NodeTree[]): NodeTree[] => nodes.flatMap((node) => [node, ...flat(node.children ?? [])]);
