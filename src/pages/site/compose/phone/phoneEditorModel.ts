@@ -38,8 +38,6 @@ export const PHONE_EDITOR_COPY = {
   mapHint: "Pinch to zoom, drag to move around. Reorder steps in List.",
   zoomIn: "Zoom in",
   fit: "Fit the map",
-  /** Recently removed keeps what went for this visit only. */
-  keptUntil: "Kept until you leave this page",
   /** The confirmation. */
   publishAsk: (title: string): string => `Post ${title}?`,
   publishLine: "Visible to anyone with the link.",

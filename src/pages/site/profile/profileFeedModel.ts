@@ -86,11 +86,15 @@ export const privateLine = (handle: string): string => `@${handle}'s profile is 
 
 /* ── the feed ── */
 
-export const FEED_OPTIONS: readonly { value: FeedFilter; label: string }[] = [
+/** CN-10 H18: the page's filters: the owner can open on any of `FeedFilter`; Suggestions is only ever chosen. */
+export type ShownFilter = FeedFilter | "suggestions";
+
+export const FEED_OPTIONS: readonly { value: ShownFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "builds", label: "Builds" },
   { value: "topics", label: "Posts" },
   { value: "replies", label: "Replies" },
+  { value: "suggestions", label: "Suggestions" },
 ];
 
 export interface KindCounts {
@@ -98,17 +102,19 @@ export interface KindCounts {
   topics: number;
   replies: number;
   notes: number;
+  /** CN-10: theirs that a builder used. Absent: not known, so not offered. */
+  suggestions?: number;
 }
 
-/** The filter's options: an option with no items is hidden, All never is. Unknown counts hide nothing. Synth 12: no Notes. */
-export function feedOptions(counts: KindCounts | null): { value: FeedFilter; label: string }[] {
-  return FEED_OPTIONS.filter((option) => option.value === "all" || !counts || counts[option.value as keyof KindCounts] > 0);
+/** The filter's options: an option with no items is hidden, All never is. Unknown counts hide nothing but Suggestions. Synth 12: no Notes. */
+export function feedOptions(counts: KindCounts | null): { value: ShownFilter; label: string }[] {
+  return FEED_OPTIONS.filter((option) => option.value === "all" || (option.value === "suggestions" ? (counts?.suggestions ?? 0) > 0 : !counts || counts[option.value as keyof KindCounts] > 0));
 }
 
 /** The filter the feed opens on: `?show=` wins, then the owner's, then All; an option that is hidden falls back to All. */
-export function shownFilter(param: string | null, ownerDefault: FeedFilter, counts: KindCounts | null): FeedFilter {
+export function shownFilter(param: string | null, ownerDefault: FeedFilter, counts: KindCounts | null): ShownFilter {
   const options = feedOptions(counts).map((option) => option.value);
-  const asked = FEED_OPTIONS.some((option) => option.value === param) ? (param as FeedFilter) : ownerDefault;
+  const asked = FEED_OPTIONS.some((option) => option.value === param) ? (param as ShownFilter) : ownerDefault;
   return options.includes(asked) ? asked : "all";
 }
 
@@ -125,7 +131,7 @@ export interface EmptyFeed {
 }
 
 /** An empty filter: one sentence and, on your own profile, one action. */
-export function emptyFeed(filter: FeedFilter, own: boolean): EmptyFeed {
+export function emptyFeed(filter: ShownFilter, own: boolean): EmptyFeed {
   switch (filter) {
     case "builds":
       return { line: "No builds yet.", action: own ? { label: "New build", to: "/compose/new" } : null };
@@ -158,15 +164,27 @@ export function rebuiltFromLine(handle: string | null, title: string | null): st
 export const STANDING_LABEL = { runner: "Runs this space", created: "Created", moderator: "Moderator", member: "Member" } as const;
 
 export interface OthersLine {
-  key: "rebuilt";
+  key: "rebuilt" | "step" | "suggestions";
   text: string;
   to: string;
 }
 
-/** What others did with it: the rebuilds, dropping out at zero. CS-13: the counts of steps added and topics started are not social counts. */
-export function othersLines(handle: string, figures: { rebuiltFrom: number; firstRebuildSlug: string | null; stepsAdded: number; topicsStarted: number }): OthersLine[] {
+/** CN-10: the words of the two lines after the rebuilds, and a used suggestion's second line. */
+export const WHERE_COPY = {
+  stepUsed: (step: string, builds: number) => `${step} used in ${plural(builds, "build")}`,
+  suggestionsUsed: (n: number) => `${plural(n, "suggestion")} used`,
+  suggestionLine: (build: string, builder: string | null, date: string) => [build, builder ? `@${builder}` : null, date].filter(Boolean).join(" · "),
+} as const;
+
+/** "12 Oct 2026": the date a suggestion was used. */
+export const usedOn = (iso: string): string => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** What others did with it: the rebuilds, the most reused step and the suggestions used, each dropping out at zero. CS-13: the counts of steps added and topics started are not social counts. */
+export function othersLines(handle: string, figures: { rebuiltFrom: number; firstRebuildSlug: string | null; stepsAdded: number; topicsStarted: number; reusedStep?: { step: string; builds: number; to: string } | null; suggestionsUsed?: number }): OthersLine[] {
   const lines: OthersLine[] = [];
   if (figures.rebuiltFrom > 0) lines.push({ key: "rebuilt", text: `Rebuilt from here ${plural(figures.rebuiltFrom, "time")}`, to: figures.firstRebuildSlug ? `/b2/${figures.firstRebuildSlug}` : `/profile/${handle}?show=builds` });
+  if (figures.reusedStep && figures.reusedStep.builds > 0) lines.push({ key: "step", text: WHERE_COPY.stepUsed(figures.reusedStep.step, figures.reusedStep.builds), to: figures.reusedStep.to });
+  if ((figures.suggestionsUsed ?? 0) > 0) lines.push({ key: "suggestions", text: WHERE_COPY.suggestionsUsed(figures.suggestionsUsed as number), to: `/profile/${handle}?show=suggestions` });
   return lines;
 }
 

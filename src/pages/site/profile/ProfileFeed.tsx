@@ -38,7 +38,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ProfileFeedPhone } from "./ProfilePhone";
 import type { EmptyFeed } from "./profileFeedModel";
 
-export type FeedFilterValue = "all" | "builds" | "topics" | "replies" | "notes";
+export type FeedFilterValue = "all" | "builds" | "topics" | "replies" | "notes" | "suggestions";
 export type BuildDisplayValue = "first_post" | "map";
 
 interface EntryBase {
@@ -72,7 +72,14 @@ export interface ReplyEntry extends EntryBase {
   repliedTo: { text: string; to: string };
 }
 
-export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry;
+/** CN-10 H18: a suggestion of theirs a builder used: the step, then its build, builder and the date. It is not a card, and cannot be pinned. */
+export interface SuggestionEntry extends EntryBase {
+  kind: "suggestion";
+  to: string;
+  line: string;
+}
+
+export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry | SuggestionEntry;
 
 export interface ProfileFeedProps {
   filter: FeedFilterValue;
@@ -165,6 +172,20 @@ export function ProfileRebuildNote({ entry }: { entry: BuildEntry }) {
   );
 }
 
+/** CN-10 H18: "Step 4 · Build the homepage", a link in a post's heading step, over "<build> · @<builder> · <date>". */
+export function UsedSuggestionRow({ entry, phone = false }: { entry: SuggestionEntry; phone?: boolean }) {
+  return (
+    <div data-testid="profile-suggestion" style={{ padding: phone ? 0 : "12px 0", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+      <h2 style={{ margin: 0, fontFamily: FIGTREE, fontSize: 15, fontWeight: 600, lineHeight: "20px", overflowWrap: "anywhere" }}>
+        <Link to={entry.to} style={{ color: t.text, textDecoration: "none" }}>
+          {entry.heading}
+        </Link>
+      </h2>
+      <span style={{ ...LINE, overflowWrap: "anywhere" }}>{entry.line}</span>
+    </div>
+  );
+}
+
 function Card({ entry, now }: { entry: FeedEntry; now: number }) {
   switch (entry.kind) {
     case "build":
@@ -182,6 +203,8 @@ function Card({ entry, now }: { entry: FeedEntry; now: number }) {
     case "reply":
       // G12: the feed sits right under the profile's h1, so a post's heading is an h2.
       return <PostCard card={entry.card} headingLevel={2} />;
+    case "suggestion":
+      return <UsedSuggestionRow entry={entry} />;
   }
 }
 
@@ -220,7 +243,7 @@ export function ProfileFeed(props: ProfileFeedProps) {
               <TopLine
                 entry={entry}
                 menu={
-                  isOwn ? (
+                  isOwn && entry.kind !== "suggestion" ? (
                     <ItemMenu
                       entry={entry}
                       canPin={props.canPin}

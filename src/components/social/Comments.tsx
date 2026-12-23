@@ -43,7 +43,7 @@
 // this section says only "Something went wrong." or "You don't have access to
 // this." (row 21) — and keeps what the reader typed in its box.
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -53,6 +53,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { updateEngagement } from "@/hooks/useEngagement";
+import { useLiveComments } from "@/hooks/useLiveComments";
+import { NewPill } from "@/components/shell/NewPill";
+import { commentWatchAddress } from "@/lib/watch/watches";
 import { ReportDialog } from "@/components/moderation/ReportDialog";
 import {
   appendComment,
@@ -90,8 +93,9 @@ import { r } from "@/lib/theme/radius";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { body, data as dataText, measure, FIGTREE } from "@/lib/theme/type";
+import { body, data as dataText, measure, FIGTREE, textStep } from "@/lib/theme/type";
 import { signInButton } from "@/lib/copy/copy";
+import { finishAfterSignIn } from "@/lib/auth/finishAction";
 import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
 import { USE_THIS_COPY } from "@/lib/build/useThis";
@@ -128,8 +132,10 @@ export interface CommentsProps {
   request: CommentRequest | null;
   /** CS-06: `#comment-<id>` named a comment that is not in this build's comments (any more). */
   onCommentGone?: () => void;
-  /** CN-05 H4: `#comment-<id>` landed in a step's thread, so its read point moves. Called with the step's id. */
-  onStepThreadOpened?: (nodeId: string) => void;
+  /** CN-05 H4, CN-09 H15: the address opened a thread (`#comment-<id>` in it, or `#comments`), so its read point moves. Called with the thread's address. */
+  onThreadOpened?: (address: string) => void;
+  /** CN-12: the posts and rebuilds about the piece ("2 posts", "3 rebuilds"), offered while there are no comments. */
+  elsewhere?: readonly { words: string; to: string }[];
   /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
   id?: string;
 }
@@ -137,7 +143,7 @@ export interface CommentsProps {
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onStepThreadOpened, id = "comments" }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments" }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -200,6 +206,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   useEffect(() => {
     if (!wantsComments) return;
     setNear(true);
+    const thread = commentWatchAddress(build.slug, {});
+    if (thread) onThreadOpened?.(thread);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
     // bringIntoView reads refs only.
@@ -223,7 +231,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (pages.isPending && !pages.isError) return;
     handled.current = request.at;
     const view = workOn ? pieces?.get(request.piece) ?? null : null;
-    if (view) setWork(draftFor(request.mode, view));
+    if (view) setWork(request.mode === "output" ? { ...emptyOutput("text"), from: request.piece.kind === "step" ? request.piece.id : "" } : draftFor(request.mode, view));
     else setAttached(request.piece.kind === "step" ? request.piece.id : request.firstStep ?? null);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
@@ -251,8 +259,9 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     const found = rows.find((row) => row.id === wantedComment);
     if (found) {
       landed.current = at;
-      const step = found.nodeId ?? rows.find((row) => row.id === found.parentId)?.nodeId ?? null;
-      if (step) onStepThreadOpened?.(step);
+      // A reply is in its comment's thread.
+      const thread = commentWatchAddress(build.slug, rows.find((row) => row.id === found.parentId) ?? found);
+      if (thread) onThreadOpened?.(thread);
       const frame = window.requestAnimationFrame(() => {
         const row = sectionRef.current?.querySelector<HTMLElement>(`[data-comment-id="${CSS.escape(wantedComment)}"]`);
         row?.scrollIntoView?.({ behavior: scrollBehavior(), block: "center" });
@@ -281,6 +290,21 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
     bumpPartCount(queryClient, build.id, comment, 1);
   };
+
+  /* CN-09 H30: a comment by someone else appears in place ("just now"). While the reader is writing here it waits, and the pill says how
+     many; pressing it, or posting, brings them in. With older pages still to read, the end of the list is not on the page: it comes
+     with Show more comments. */
+  const [waiting, setWaiting] = useState<readonly BuildComment[]>([]);
+  const bringIn = () => {
+    waiting.forEach(posted);
+    setWaiting([]);
+  };
+  useLiveComments(build.id, viewerId, near && pages.data !== undefined, (comment) => {
+    if (pages.hasNextPage || rows.some((row) => row.id === comment.id)) return;
+    const writing = [...(sectionRef.current?.querySelectorAll("textarea") ?? [])].some((box) => box.value.trim().length > 0);
+    if (writing) setWaiting((was) => [...was, comment]);
+    else posted(comment);
+  });
 
   const removed = (gone: BuildComment[]) => {
     const visible = gone.filter((row) => !row.isHidden && !isDeleted(row)).length;
@@ -328,6 +352,18 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         {pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments"}
       </h2>
 
+      {/* CN-12: with no comments, where the piece is talked about and rebuilt instead, then the box. */}
+      {pages.data && shown === 0 && elsewhere && elsewhere.length > 0 ? (
+        <p data-testid="comments-elsewhere" style={{ ...body, fontSize: textStep.meta, color: t.text2, margin: 0 }}>
+          {elsewhere.map((way, at) => (
+            <Fragment key={way.to}>
+              {at > 0 ? " · " : null}
+              <Link to={way.to} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>{way.words}</Link>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+
       {isLoggedIn ? (
         <Composer
           boxRef={composerRef}
@@ -340,6 +376,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
           build={build}
           onSubmit={async (input) => {
             const comment = await addComment({ buildId: build.id, nodeId: attached, ...input });
+            bringIn();
             posted(comment);
             setAttached(null);
             setWork(null);
@@ -350,12 +387,16 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         <Link
           ref={signInRef}
           to={signInHref}
+          // CN-12: a comment or a suggestion begun on a piece opens on that piece after signing in.
+          onClick={() => request && finishAfterSignIn("comment", build.id, request)}
           data-testid="comments-sign-in"
           style={{ ...buttonStyle("link"), ...body, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone) }}
         >
           {signInButton("comment")}
         </Link>
       )}
+
+      <NewPill count={waiting.length} onShow={bringIn} />
 
       <CommentList
         loading={!near || pages.isLoading}
@@ -367,7 +408,11 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         viewerId={viewerId}
         onUseThis={viewerId !== null && viewerId === builderId ? (comment) => navigate(`/compose/${build.id}?use=${comment.id}`) : undefined}
         canWrite={isLoggedIn}
-        onReply={async (parent, text) => posted(await addComment({ buildId: build.id, parentId: parent.id, body: text }))}
+        onReply={async (parent, text) => {
+          const reply = await addComment({ buildId: build.id, parentId: parent.id, body: text });
+          bringIn();
+          posted(reply);
+        }}
         onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text))}
         onDelete={(comment) => setConfirming(comment)}
         onReport={(comment) => setReporting({ type: "comment", id: comment.id })}
@@ -634,12 +679,8 @@ function CommentList(props: ListProps) {
   }
 
   if (threads.length === 0) {
-    // STATES.md row 19: the composer above is the one action.
-    return (
-      <p data-testid="comments-empty" style={{ ...body, color: t.text2, margin: 0 }}>
-        No comments yet.
-      </p>
-    );
+    // STATES.md row 19: the composer above is the one action, and the heading has said there are none (CN-12: said once).
+    return null;
   }
 
   return (

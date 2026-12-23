@@ -11,7 +11,7 @@ import { buildLayerError } from "./types";
 const DRAFTS_LIMIT = 50;
 
 /** What a draft row on the list needs, and no more. */
-export const DRAFT_LIST_COLUMNS = "id, title, updated_at, session_count";
+export const DRAFT_LIST_COLUMNS = "id, title, updated_at, session_count, source_title_at_fork";
 
 export interface DraftListItem {
   id: string;
@@ -22,6 +22,8 @@ export interface DraftListItem {
   firstPrompt?: string | null;
   /** UX-09 P3: the topic a draft made in a reply was made for, and its author's handle (`listDraftTopics`). */
   madeFor?: DraftTopic | null;
+  /** CN-12: the title of the build it is a rebuild of, as it was when the draft was made. */
+  rebuildOf?: string | null;
 }
 
 export interface DraftTopic {
@@ -35,6 +37,7 @@ interface DraftRow {
   title: string;
   updated_at: string;
   session_count: number | null;
+  source_title_at_fork?: string | null;
 }
 
 interface DraftQuery extends PromiseLike<{ data: DraftRow[] | null; error: unknown }> {
@@ -65,6 +68,7 @@ export async function listDraftsWithSessions(creatorId: string | null | undefine
     title: draft.title,
     updatedAt: draft.updated_at,
     sessionCount: typeof draft.session_count === "number" ? Math.max(0, draft.session_count) : 0,
+    ...(draft.source_title_at_fork?.trim() ? { rebuildOf: draft.source_title_at_fork.trim() } : {}),
   }));
 }
 

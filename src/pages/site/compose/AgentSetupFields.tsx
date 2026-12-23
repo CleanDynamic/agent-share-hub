@@ -53,7 +53,6 @@ import { textStep } from "@/lib/theme/type";
 export const AGENT_SETUP_COPY = {
   /** SV-27 P1: was Host platform; `payload.harness` is unchanged. */
   runsIn: HARNESS_COPY.label,
-  runsInLine: "Tool or framework",
   ownCode: HARNESS_COPY.builtInCode,
   /** SV-27: the none row, and what it reads as once chosen. */
   notSure: HARNESS_COPY.notSure,

@@ -19,7 +19,6 @@ export const BLOCK_COPY = {
   /** The same sentence for any reason you cannot see their work: it says nothing of why. */
   cannotSee: (handle: string) => `You can't see @${handle}'s builds or posts.`,
   collapsedReply: "A reply from someone you blocked",
-  showReply: "Show reply",
   none: "You haven't blocked anyone.",
   how: "When you block someone, you stop following each other. They can't follow you, message you, reply to you, mention you or like your work, and you won't see each other's builds, posts or replies in your feeds. They aren't told. Your public builds stay public.",
 } as const;

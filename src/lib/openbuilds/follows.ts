@@ -91,6 +91,15 @@ export async function readPostFollow(rootId: string): Promise<{ live: boolean; f
   return { live: true, follow: data[0] ? toFollow(data[0]) : null };
 }
 
+/** CN-09: the reader's rows on these posts, by post. Null while the migration is not applied, signed out, or the read failed. */
+export async function readPostLevels(rootIds: readonly string[]): Promise<Map<string, PostFollow> | null> {
+  if (rootIds.length === 0) return new Map();
+  const me = await currentUserId();
+  if (!me) return null;
+  const data = await readFollows<FollowRow[]>("readPostLevels", () => db.from("post_follows").select(FOLLOW_COLUMNS).eq("user_id", me).in("post_id", rootIds).limit(rootIds.length)).catch(() => null);
+  return data ? new Map(data.map((row) => [row.post_id, toFollow(row)])) : null;
+}
+
 /**
  * Change the reader's level or Suggestions for my work on one post. A row that is there keeps its reason; with none, one is written
  * as "followed". The database refuses anyone else's row.

@@ -14,6 +14,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "get_build_feed",
   "get_profile_feed",
   "get_profile_side",
+  "get_most_used_step",
   "is_admin",
   "is_blocked_between",
   "list_filter_set_groups",

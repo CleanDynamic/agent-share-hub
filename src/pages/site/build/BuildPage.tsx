@@ -19,12 +19,14 @@
      under it         the comments and where next, each a glass panel (UI-P30);
                       where next asks for nothing until the reader nears it */
 
+import { JustCopiedProvider } from "@/components/build/justCopied";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 
-import { AddressGone } from "./AddressGone";
+import { AddressGone, type GoneStepView } from "./AddressGone";
+import { copiesOf, pairedCopies, readGoneStep } from "@/lib/build/goneStep";
 import { useReaderPostLinks, type ReaderFocus } from "./useReaderPostLinks";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -99,6 +101,7 @@ import { hasRuntimeFacts } from "@/lib/build/runSequence";
 import { type Step } from "@/lib/build/graph";
 import { sessionContributorIds, tallyContributors } from "@/lib/build/contributors";
 import { parseAddress, pieceHash, type AddressKind } from "@/lib/build/addresses";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { untitledName } from "@/lib/build/graph";
 import { pieceShare } from "@/lib/build/pieceShare";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
@@ -116,14 +119,15 @@ import type { PieceKey } from "@/lib/social";
 import { usePartCommentCounts } from "@/hooks/useBuildComments";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import { StepReachProvider, type StepReachValue } from "@/components/build/StepReach";
-import { stepPostsOf } from "@/lib/build/stepReach";
+import { STEP_REACH_COPY, stepPostsOf } from "@/lib/build/stepReach";
 import { readStepUnseen } from "@/lib/build/stepReachRead";
 import { stepRebuildsOf } from "@/lib/build/stepRebuilds";
 import { readRebuildsOfBuild } from "@/lib/build/stepRebuildsRead";
-import { markThreadRead } from "@/lib/watch/threadReads";
+import { openedThread } from "@/lib/watch/threadOpened";
 import type { CommentRequest } from "@/components/social/pieces";
 import { buildPieceDirectory } from "./commentPieces";
 import { readerViewOf } from "./readerView";
+import type { ReaderStep } from "@/lib/build/readerSteps";
 import { viewerMapOf } from "@/lib/post/viewerItems";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
@@ -200,6 +204,16 @@ function indexTree(tree: readonly NodeTree[]): Map<string, BuildNode> {
 }
 
 /** The creator's own words for the picture, else the node's title, else the build's. */
+/** A step's number in the reader's steps ("4", "4.2"), or null. */
+function placeOf(steps: readonly ReaderStep[], id: string): string | null {
+  for (const entry of steps) {
+    if (entry.step.id === id) return String(entry.step.number);
+    const inner = placeOf(entry.children, id);
+    if (inner) return inner;
+  }
+  return null;
+}
+
 function coverAlt(build: Build, media: BuildMedia | null, nodes: Map<string, BuildNode>): string {
   const node = media?.node_id ? nodes.get(media.node_id) : undefined;
   const payload = node?.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>) : null;
@@ -723,6 +737,7 @@ function BuildPageBody() {
   /* `postLinks` is a new object every render; its `firstStep` changes only with the build, so the effect below reads that. */
   const firstStep = postLinks?.firstStep;
   const [gone, setGone] = useState<AddressKind | null>(null);
+  const goneStepId = gone === "node" && address?.kind === "node" ? address.id : null;
   // A new address starts clear; a comment is found (or not) by the comments, which say so through `commentGone`.
   useEffect(() => setGone(null), [hash]);
   useEffect(() => {
@@ -795,6 +810,7 @@ function BuildPageBody() {
       builder: viewerIsCreator,
       onComment: (target) => ask(target.kind === "step" ? { kind: "step", id: target.id } : { kind: "session", key: target.key }, "quote", target.kind === "session" ? target.firstStep : null),
       onSuggest: (id) => ask({ kind: "step", id }, "suggest"),
+      onShareOutput: published ? (id) => ask({ kind: "step", id }, "output") : undefined,
       onEdit: viewerIsCreator ? (id) => navigate(`/compose/${build.id}?step=${encodeURIComponent(id)}`) : undefined,
       onRebuild: (key) => navigate(`/rebuild/${build.slug}${key ? pieceHash({ kind: "session", id: key }) : ""}`),
     };
@@ -842,19 +858,48 @@ function BuildPageBody() {
     retry: false,
   });
   const stepRebuilds = useMemo(() => (record && rebuildSteps.data ? stepRebuildsOf(record, rebuildSteps.data) : undefined), [record, rebuildSteps.data]);
+  /* CN-12: what is left of a removed step: the copies posted builds hold, and the step nearest to where it was. */
+  const goneStep = useQuery({
+    queryKey: ["build", "readGoneStep", buildId, goneStepId],
+    queryFn: () => readGoneStep(buildId as string, goneStepId as string, new Set(nodesById.keys())),
+    enabled: Boolean(buildId && goneStepId && published),
+    staleTime: STALE_TIME,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const goneView = useMemo<GoneStepView | null>(() => {
+    if (!goneStepId || !build) return null;
+    const near = goneStep.data?.nearest ?? null;
+    const number = near && reader ? placeOf(reader.steps, near) : null;
+    return {
+      nearest: near && number ? { place: `Step ${number}`, to: `/b2/${build.slug}${pieceHash({ kind: "node", id: near })}` } : null,
+      copies: copiesOf(pairedCopies(goneStepId, rebuildSteps.data ?? []), goneStep.data?.copies ?? []),
+    };
+  }, [goneStepId, build, goneStep.data, reader, rebuildSteps.data]);
   const stepPosts = useMemo(
     () => (build && relations.relations.length > 0 ? stepPostsOf(relations.relations, build.slug) : new Map([...(discussed.data?.stepPosts ?? [])].map(([node, roots]) => [node, roots.map((root) => topicHref(root))]))),
     [build, relations.relations, discussed.data],
   );
+  /* CN-12: with no comments, the posts and rebuilds about the piece being commented on (a step), or about the build, whose own panels
+     are under the comments. */
+  const askedStep = commentRequest?.piece.kind === "step" ? commentRequest.piece.id : null;
+  const elsewhere = useMemo(() => {
+    const posts = askedStep ? (stepPosts.get(askedStep) ?? []) : discussedPosts.map((post) => post.to);
+    const about = askedStep ? (stepRebuilds?.get(askedStep) ?? []) : [];
+    const n = askedStep ? about.length : (rebuilds.data ?? []).length;
+    const newest = about[about.length - 1];
+    return [
+      ...(posts.length > 0 ? [{ words: STEP_REACH_COPY.posts(posts.length), to: askedStep || posts.length === 1 ? posts[0] : "#build-discussed-posts-heading" }] : []),
+      ...(n > 0 ? [{ words: STEP_REACH_COPY.rebuilds(n), to: newest ? `/b2/${newest.slug}${pieceHash({ kind: "node", id: newest.nodeId })}` : "#build-rebuilds-heading" }] : []),
+    ];
+  }, [askedStep, stepPosts, discussedPosts, stepRebuilds, rebuilds.data]);
   /* Opening a step's thread moves its read point (CN-00): from the step's count row, or from an address naming one of its comments. */
+  const openThread = useCallback((address: string) => void openedThread(queryClient, address).catch(() => undefined), [queryClient]);
   const openStepThread = useCallback(
     (nodeId: string) => {
-      if (!build) return;
-      void markThreadRead(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`)
-        .then(() => Promise.all([queryClient.invalidateQueries({ queryKey: ["build", "readStepUnseen", build.id] }), queryClient.invalidateQueries({ queryKey: ["watch", "listStepThreads"] })]))
-        .catch(() => undefined);
+      if (build) openThread(`/b2/${build.slug}${pieceHash({ kind: "node", id: nodeId })}`);
     },
-    [build, queryClient],
+    [build, openThread],
   );
   const stepReach = useMemo<StepReachValue | null>(() => {
     if (!build || !published) return null;
@@ -874,7 +919,7 @@ function BuildPageBody() {
         },
       }),
     };
-  }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, queryClient, navigate, isLoggedIn]);
+  }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, openStepThread, navigate, isLoggedIn]);
 
   /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
      page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
@@ -908,7 +953,8 @@ function BuildPageBody() {
         ? (size, piece) => {
             if (size !== "step" || !piece.id) return;
             if (!isLoggedIn) {
-              navigate(loginBack(`${location.pathname}${location.search}`));
+              finishAfterSignIn("discuss", build.id, piece.id);
+              navigate(loginBack(`/b2/${build.slug}${pieceHash({ kind: "node", id: piece.id })}`));
               return;
             }
             setStartingTopic(discussDraftFor({ buildId: build.id, piece: { size: "step", nodeId: piece.id } }));
@@ -922,7 +968,14 @@ function BuildPageBody() {
         published && connections.save
           ? { isSaved: (size, piece) => (size === "step" || size === "session") && connections.save!.isSaved(size, (size === "step" ? piece.id : piece.key) ?? ""), toggle: (size, piece) => (size === "step" || size === "session") && connections.save!.toggle(size, (size === "step" ? piece.id : piece.key) ?? "") }
           : null,
-      signIn: isLoggedIn ? undefined : () => navigate(loginBack(`${location.pathname}${location.search}`)),
+      // CN-12: Save on a piece, signed out: back to the piece, saved.
+      signIn: isLoggedIn
+        ? undefined
+        : (size, piece) => {
+            const ref = size === "step" ? piece?.id : piece?.key;
+            if (ref && (size === "step" || size === "session")) finishAfterSignIn("savePiece", build.id, { kind: size, ref });
+            navigate(loginBack(`/b2/${build.slug}${ref ? pieceHash({ kind: size === "step" ? "node" : "session", id: ref }) : ""}`));
+          },
       /* CN-02 H29: a signed-in reader watches a build from its menu (a rebuild's in a comment, here). H24's Edits waits on EDIT_LOG_ENABLED. */
       watch: isLoggedIn,
       draft: (size, piece) => {
@@ -1043,7 +1096,8 @@ function BuildPageBody() {
   const writeFollow = useCallback(
     async (next: boolean) => {
       if (!viewerId || !makerId) {
-        navigate(`/login?redirect=${encodeURIComponent(location.pathname)}`);
+        if (makerId) finishAfterSignIn("follow", makerId);
+        navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}${window.location.hash}`)}`);
         return;
       }
       setFollowBusy(true);
@@ -1061,6 +1115,19 @@ function BuildPageBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [viewerId, makerId, navigate, location.pathname, queryClient, toast],
   );
+
+  /* CN-12: what a reader pressed before signing in is finished here, on the piece they came back to. */
+  useFinishAction("follow", makerId, Boolean(viewerId) && viewerId !== makerId, () => void writeFollow(true));
+  useFinishAction("savePiece", build?.id, Boolean(published && connections.save), (what) => {
+    const { kind, ref } = (what ?? {}) as { kind?: "step" | "session"; ref?: string };
+    if ((kind === "step" || kind === "session") && typeof ref === "string" && !connections.save?.isSaved(kind, ref)) connections.save?.toggle(kind, ref);
+  });
+  useFinishAction("discuss", build?.id, isLoggedIn && published, (nodeId) => {
+    if (build && typeof nodeId === "string") setStartingTopic(discussDraftFor({ buildId: build.id, piece: { size: "step", nodeId } }));
+  });
+  useFinishAction("comment", build?.id, isLoggedIn, (request) => {
+    if (request && typeof request === "object") setCommentRequest({ ...(request as CommentRequest), at: Date.now() });
+  });
 
   /* ── the states ── */
 
@@ -1290,7 +1357,7 @@ function BuildPageBody() {
         image={addressedSrc ?? coverSrc ?? undefined}
         noIndex={build.status === "draft"}
       />
-      {gone ? <AddressGone kind={gone} /> : null}
+      {gone ? <AddressGone kind={gone} step={goneView} phone={phone} /> : null}
       {hidden.data ? (
         <div
           role="status"
@@ -1312,6 +1379,7 @@ function BuildPageBody() {
         />
       ) : null}
       <StepWindowKitProvider kit={windowKit}>
+      <JustCopiedProvider>
       <PieceCountsProvider counts={pieceCounts.data}>
       <StepReachProvider value={stepReach}>
       <HelpRequestsProvider requests={discussed.data?.helpRequests}>
@@ -1473,6 +1541,7 @@ function BuildPageBody() {
       </HelpRequestsProvider>
       </StepReachProvider>
       </PieceCountsProvider>
+      </JustCopiedProvider>
       </StepWindowKitProvider>
 
       {/* UI-P30 — under the first screen, in the order they always came: the
@@ -1488,7 +1557,7 @@ function BuildPageBody() {
         {build.status !== "draft" ? (
           <CommentsPanel>
             <PieceActionsProvider value={pieceActions ?? {}}>
-              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} onStepThreadOpened={openStepThread} />
+              <Comments build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={commentRequest} onCommentGone={commentGone} onThreadOpened={openThread} elsewhere={elsewhere} />
             </PieceActionsProvider>
           </CommentsPanel>
         ) : null}

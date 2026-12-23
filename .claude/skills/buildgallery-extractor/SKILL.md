@@ -603,7 +603,9 @@ builder points it to, checks it with `check_build`, and sends it with
 `create_draft` or `update_draft`. Those call constrained database functions
 that create or change an unpublished build owned by the caller, linked to its
 sources (decision 2). The builder opens it on the composer, sees where every
-value came from, and presses Post.
+value came from, and presses Post. `create_draft` takes `rebuild_of`, the
+address of a posted build, and the draft is then a rebuild that credits it
+(CN-12, `credit_composed_rebuild`).
 
 ### Reading
 

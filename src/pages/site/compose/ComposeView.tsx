@@ -75,6 +75,8 @@ export interface ComposeCover {
 
 export interface ComposePublished {
   slug: string;
+  /** CN-12: the handle of the builder told that their build was rebuilt; null when nobody was. */
+  told?: string | null;
 }
 
 export interface ComposeViewProps {

@@ -3,21 +3,25 @@
    The last line says where notifications go. */
 
 import { Switch } from "@/components/ui/switch";
-import { PREFERENCE_GROUPS, type NotificationPreferences, type PreferenceKey } from "@/lib/settings/notificationPrefs";
+import { EMAIL_GROUP, PREFERENCE_GROUPS, WEEKLY_EMAIL_ENABLED, type NotificationPreferences, type PreferenceKey } from "@/lib/settings/notificationPrefs";
 
 import { Group, Note, SectionPage, SettingRow } from "./SettingParts";
 
 export const NOTIFICATIONS_NOTE = "Notifications appear on your Notifications page. No notification is sent by email.";
+/** CN-12: with the weekly email. */
+export const NOTIFICATIONS_EMAIL_NOTE = "Notifications appear on your Notifications page. The only email is the weekly one, when you turn it on.";
 
 export interface NotificationsViewProps {
   prefs: NotificationPreferences;
   onToggle: (key: PreferenceKey, on: boolean) => void;
+  /** CN-12: draw the weekly email's switch (a test and the dev page; the app's own flag otherwise). */
+  email?: boolean;
 }
 
-export function NotificationsView({ prefs, onToggle }: NotificationsViewProps) {
+export function NotificationsView({ prefs, onToggle, email = WEEKLY_EMAIL_ENABLED }: NotificationsViewProps) {
   return (
     <SectionPage title="Notifications">
-      {PREFERENCE_GROUPS.map((group) => (
+      {(email ? [...PREFERENCE_GROUPS, EMAIL_GROUP] : PREFERENCE_GROUPS).map((group) => (
         <Group key={group.title} title={group.title}>
           {group.rows.map((row, index) => {
             const id = `pref-${row.key}`;
@@ -33,7 +37,7 @@ export function NotificationsView({ prefs, onToggle }: NotificationsViewProps) {
           })}
         </Group>
       ))}
-      <Note>{NOTIFICATIONS_NOTE}</Note>
+      <Note>{email ? NOTIFICATIONS_EMAIL_NOTE : NOTIFICATIONS_NOTE}</Note>
     </SectionPage>
   );
 }

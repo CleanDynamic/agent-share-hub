@@ -44,6 +44,15 @@ const HUE: Record<string, number> = { AD: 3, KO: 0, TO: 2, IN: 4, LE: 5, SA: 1, 
 /** Each row's cover sky on this board, in the sample's order; null where the row is about no build. */
 const SKY: ReadonlyArray<number | null> = [0, 4, 1, 3, 3, null, 0];
 
+/** CN-09 H14: why each kind is there, and the thread its menu mutes. */
+const REASON: Record<string, Pick<ActivityRow, "why" | "buildId" | "thread" | "muted">> = {
+  rebuilt: { why: "Your build", buildId: "b1" },
+  comment: { why: "Your build", buildId: "b1", thread: { kind: "build", key: "/b2/sample#comments", muted: false } },
+  reply: { why: "You commented here", buildId: "b2", thread: { kind: "build", key: "/b2/sample#node-1", muted: false } },
+  like: { why: "Your build", buildId: "b1" },
+  published: { why: "You asked for new builds", buildId: "b3" },
+};
+
 export function activityGroups(): ActivityGroup[] {
   let index = 0;
   return Object.entries(sample.groups).map(([day, rows]) => ({
@@ -63,6 +72,7 @@ export function activityGroups(): ActivityGroup[] {
         cover: sky === null ? null : { src: null, seed: id, sky },
         unread,
         href: "#",
+        ...REASON[kind],
       }];
     }),
   }));
@@ -110,5 +120,7 @@ export function activityFixture(state: DesignState = "populated"): Omit<Activity
     kindCounts: Object.fromEntries(Object.entries(sample.kind_counts).filter(([kind]) => !RETIRED.has(kind))) as unknown as KindCounts,
     onOpen: noop,
     onMarkAllRead: noop,
+    onMute: noop,
+    onMuteThread: noop,
   }, state);
 }

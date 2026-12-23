@@ -5,16 +5,18 @@
    the Main button "Go to Home", "Browse builds" and "OpenBuilds" as underlined 15 links, and the address once in mono 13 in
    Text 3. A band of Deep dots runs along the panel's bottom edge. No picture, no joke, no big number. */
 
-import { useEffect, useId, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/brand/Button";
+import { SearchField } from "@/components/brand/SearchField";
+import { INPUT_CLASS } from "@/components/shell/HeaderSearch";
 import { ReadingPanel } from "@/components/shell/ReadingPanel";
 import { SITE_NAV } from "@/components/shell/siteNav";
 import { PageLink } from "@/lib/routing/PageLink";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, hero, textStep } from "@/lib/theme/type";
 
-import { hintFor, NOT_FOUND_LINE, NOT_FOUND_TITLE, shownPath } from "./notFoundModel";
+import { hintFor, NOT_FOUND_LINE, NOT_FOUND_TITLE, shownPath, wordsOf } from "./notFoundModel";
 
 export interface NotFoundViewProps {
   /** The address that was not found. */
@@ -23,6 +25,8 @@ export interface NotFoundViewProps {
   onHome: () => void;
   /** A page that draws its own not-found state says what it could not find here, in place of the address-based sentence. */
   sentence?: string;
+  /** CN-12: search Builds for these words. Absent: no field. */
+  onSearch?: (words: string) => void;
 }
 
 /** The dot band's height and the lattice's pitch. */
@@ -60,7 +64,8 @@ function DotBand() {
   );
 }
 
-export function NotFoundView({ path, onHome, sentence }: NotFoundViewProps) {
+export function NotFoundView({ path, onHome, sentence, onSearch }: NotFoundViewProps) {
+  const [words, setWords] = useState(() => wordsOf(path));
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -76,6 +81,20 @@ export function NotFoundView({ path, onHome, sentence }: NotFoundViewProps) {
           <p style={text}>{NOT_FOUND_LINE}</p>
           {extra ? <p style={text} data-testid="not-found-hint">{extra}</p> : null}
         </div>
+        {/* CN-12: the address's own words, ready to look for. */}
+        {onSearch ? (
+          <form
+            role="search"
+            aria-label="Search builds"
+            onSubmit={(event) => {
+              event.preventDefault();
+              onSearch(words);
+            }}
+            style={{ margin: 0, width: "100%", maxWidth: 320 }}
+          >
+            <SearchField className={INPUT_CLASS} label="Search builds" width="100%" placeholder="Search builds" value={words} onChange={(event) => setWords(event.target.value)} />
+          </form>
+        ) : null}
         <Button variant="primary" size={36} onClick={onHome}>
           Go to Home
         </Button>

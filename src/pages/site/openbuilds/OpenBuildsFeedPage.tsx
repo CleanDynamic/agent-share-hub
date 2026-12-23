@@ -33,6 +33,7 @@ import { waitingRowsOf, yourThreadsOf } from "./yourThreads";
 import { FEED_PAGE, feedKey, feedSearch, freshCount, mySpacesKey, openSpaceRows, openSpacesKey, readFeedAddress, readSeen, recentTimesKey, waitingKey, yourThreadsKey } from "./openBuildsFeedModel";
 import { toast } from "sonner";
 import { screenError } from "@/lib/auth/authMessages";
+import { finishAfterSignIn, takeFinish } from "@/lib/auth/finishAction";
 import { JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 import { reportError } from "@/lib/errors/report";
 import type { PostingWindow } from "./PostingWindows";
@@ -89,9 +90,18 @@ export default function OpenBuildsFeedPage() {
 
   const [win, setWin] = useState<PostingWindow | null>(null);
   const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
-  const onPost = () => (viewerId ? setWin({ kind: "post" }) : signIn());
+  const onPost = () => {
+    if (viewerId) return setWin({ kind: "post" });
+    // CN-12: back to the same feed, with the window open.
+    const back = new URLSearchParams(location.search);
+    back.set("new", "1");
+    navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}?${back}`)}`);
+  };
   const onJoin = async (spaceId: string) => {
-    if (!viewerId) return signIn();
+    if (!viewerId) {
+      finishAfterSignIn("join", spaceId);
+      return navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+    }
     try {
       await joinSpace(spaceId);
       void qc.invalidateQueries({ queryKey: mySpacesKey(viewerId) });
@@ -100,6 +110,19 @@ export default function OpenBuildsFeedPage() {
       toast.error(screenError(error, JOIN_SPACE_FAILED, false));
     }
   };
+  /* CN-12: a Join pressed signed out is finished here, and `?new=1` (New post on your own profile, or Start a post before signing in)
+     opens Start a post. */
+  const wantsNew = params.get("new") === "1";
+  useEffect(() => {
+    if (!viewerId) return;
+    if (wantsNew) {
+      setWin({ kind: "post" });
+      setParams((before) => { const next = new URLSearchParams(before); next.delete("new"); return next; }, { replace: true });
+    }
+    for (const space of open.data ?? []) if (takeFinish("join", space.id)) void onJoin(space.id);
+    // onJoin is rebuilt each render; the space it is asked for is what this depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerId, wantsNew, open.data]);
   const onFindSpaces = () => setWin({ kind: "find-spaces" });
 
   /* ── the view's props ── */

@@ -20,7 +20,6 @@ export const THREADS_COPY = {
   fresh: (n: number) => `${n} new ${n === 1 ? "reply" : "replies"}`,
   continue: "Continue reading",
   none: "Posts you start, reply to or follow show here.",
-  nobodyWaiting: "Every request in your spaces has a reply.",
 } as const;
 
 export interface ThreadRow {

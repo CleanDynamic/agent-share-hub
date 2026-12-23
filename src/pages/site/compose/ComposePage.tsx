@@ -32,7 +32,8 @@ import { SeoHead } from "@/components/SeoHead";
 import { useMediaSrc } from "@/components/build/MediaFigure";
 import { useCrumbNote, useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useComposeBuild, composeBuildQueryKey } from "@/hooks/useComposeBuild";
-import { createBuild, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
+import { listHandles } from "@/lib/profile/handles";
+import { createBuild, getBuildHeader, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
 import type { BuildMedia, BuildPatch } from "@/lib/build";
 import {
   addComposerCover,
@@ -362,10 +363,22 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   };
 
   const live = build !== null && build.status !== "draft";
+  /* CN-12: who posting it told: the builder it was rebuilt from (`rc_notify_build_visible`), unless that is you. */
+  const parentId = live ? (build?.parent_build_id ?? null) : null;
+  const told = useQuery({
+    queryKey: ["build", "readToldOfRebuild", parentId],
+    queryFn: async () => {
+      const source = await getBuildHeader(parentId as string);
+      return source && source.creator_id !== build?.creator_id ? ((await listHandles([source.creator_id])).get(source.creator_id) ?? null) : null;
+    },
+    enabled: parentId !== null,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
+  });
   const published = useMemo(() => {
     if (!build || !live) return null;
-    return { slug: build.slug };
-  }, [build, live]);
+    return { slug: build.slug, told: told.data ?? null };
+  }, [build, live, told.data]);
 
   /* ── the audiences the Gallery already knows ── */
 

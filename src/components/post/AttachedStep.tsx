@@ -11,6 +11,7 @@ import { useMemo, type ReactNode } from "react";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PostControl } from "@/components/post/postControls";
 import { PieceView } from "@/components/build/PieceView";
+import { ChangedSince } from "@/components/build/pieceParts";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PieceRef } from "@/components/build/pieceActions";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
@@ -129,6 +130,8 @@ export function AttachedStep({ attachment, phone = false, after }: { attachment:
         marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
         after={after}
+        /* CN-09 H23: the tile is drawn as it is now and "Open in" leads to it, so the line carries no link of its own. */
+        note={piece.changed ? <ChangedSince words={WORK_COPY.changedSincePost} name={piece.place} to={null} /> : undefined}
         /* A plain step keeps the menu of its own tile; the head's menu is for a session, a part and a suggestion. */
         menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />

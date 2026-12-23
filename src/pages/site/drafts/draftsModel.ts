@@ -53,9 +53,10 @@ export function withTopics(drafts: readonly DraftListItem[], topics: ReadonlyMap
   return topics ? drafts.map((draft) => ({ ...draft, madeFor: topics.get(draft.id) ?? null })) : [...drafts];
 }
 
-/** UX-09 P3: "For @maya's topic", under a draft made in a reply. */
-export function draftForLine(draft: Pick<DraftListItem, "madeFor">): string | null {
-  return draft.madeFor ? `For @${draft.madeFor.handle}'s post` : null;
+/** UX-09 P3: "For @maya's topic", under a draft made in a reply; CN-12: "Rebuild of Invoice reader", under one made from a posted build. */
+export function draftForLine(draft: Pick<DraftListItem, "madeFor" | "rebuildOf">): string | null {
+  if (draft.madeFor) return `For @${draft.madeFor.handle}'s post`;
+  return draft.rebuildOf ? `Rebuild of ${draft.rebuildOf}` : null;
 }
 
 export function draftRowTitle(draft: Pick<DraftListItem, "title" | "firstPrompt">): string {
