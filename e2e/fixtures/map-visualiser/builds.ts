@@ -11,6 +11,7 @@ type Kind = "prompt" | "document" | "code" | "dataset" | "eval_run" | "manual_st
 /**
  * One piece a step made: its kind, its name, and payload keys of its own. In `extra`, `as` names the piece for `uses`, `revision_of`
  * and `tried_with` when its name is not unique (two runs of one command), and `revision_of` names an earlier plan. Neither is stored.
+ * TR-05: `ran_against` names the pieces a command ran against (stored as `uses`) and `log_line` its line in the session's log (`source_ref`).
  */
 type Made = [Kind, string, Record<string, unknown>?];
 /** One step: its kind, title, words, moment, what it made (outputs, no moment of their own) and which earlier outputs it uses. `tried_with` names commands, for a Check. */
@@ -69,18 +70,18 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
       let order = 0;
       for (const [kind, name, own = {}] of st.makes ?? []) {
         if (!rule && (RULE_ONLY.has(kind) || own.workflow)) continue;
-        const { as, revision_of: revisionOf, ...keys } = own as { as?: string; revision_of?: string } & Record<string, unknown>;
+        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number } & Record<string, unknown>;
         const oid = RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
         named.set((as as string | undefined) ?? name, oid);
         const op: Record<string, unknown> = { session: k, made_by: id, ...(rule ? { order: ++order } : null) };
         if (kind === "code") Object.assign(op, { filename: name, language: "ts", source: `// ${name}\nexport {};\n`, tool: s.tool });
-        else if (kind === "command") Object.assign(op, { command: name, requested_by: "harness", harness: s.tool, ...keys });
+        else if (kind === "command") Object.assign(op, { command: name, requested_by: "harness", harness: s.tool, ...keys, ...(ranAgainst ? { uses: ranAgainst.map((used) => named.get(used)).filter(Boolean).map((node_id) => ({ kind: "output", node_id })) } : null) });
         else if (kind === "text") {
           const plan = keys.plan as Record<string, unknown> | undefined;
           Object.assign(op, { heading: name, ...keys, ...(plan && revisionOf ? { plan: { ...plan, revision_of: named.get(revisionOf) } } : null) });
         } else Object.assign(op, { ...(rule ? null : { step: true }), title: name, size: 24_000, summary: `Made by ${st.title}`, ...keys });
         const title = kind === "code" ? name : null;
-        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note: null, payload: op, source_ref: null, event_id: null, is_gap: false, created_at: T });
+        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note: null, payload: op, source_ref: logLine ? { source: s.tool, session_id: k, index: st.moment, record_index: logLine } : null, event_id: null, is_gap: false, created_at: T });
       }
     }
   });
@@ -112,8 +113,71 @@ const PLAN_ITEMS = [
   { text: "Move build, serve, deploy and init to the schema", recorded_state: "pending" },
   { text: "Turn schema errors into messages that name the file and line", recorded_state: "pending" },
 ];
-const VITEST_FAILED = " × keeps comments in a v1 YAML file\n     Tests  1 failed | 5 passed (6)";
-const VITEST_PASSED = " ✓ test/migrate.test.ts (6 tests)\n     Tests  6 passed (6)";
+/* TR-05: the two test runs, whole as the session kept them: 31 lines and 29. */
+const VITEST_FAILED = [
+  " RUN  v3.2.4 /work/cli",
+  "",
+  " ❯ test/migrate.test.ts (6 tests | 1 failed) 41ms",
+  "   ✓ loads a v1 file with no keys",
+  "   ✓ renames output to outDir",
+  "   ✓ keeps unknown keys under legacy",
+  "   × keeps comments in a v1 YAML file",
+  "   ✓ reads JSON and YAML alike",
+  "   ✓ writes nothing to disk",
+  "",
+  " Failed Tests 1",
+  "",
+  "   expected:",
+  "     # build output",
+  "     outDir: dist",
+  "   received:",
+  "     outDir: dist",
+  "",
+  " ❯ test/migrate.test.ts:58:22",
+  "     56|   const out = toYaml(migrate(v1));",
+  "     57|   expect(out).toContain(\"outDir: dist\");",
+  "     58|   expect(out).toContain(\"# build output\");",
+  "       |               ^",
+  "     59| });",
+  "",
+  " FAIL  test/migrate.test.ts > keeps comments",
+  "AssertionError: expected 'outDir: dist' to",
+  "  contain '# build output'",
+  " Test Files  1 failed (1)",
+  "      Tests  1 failed | 5 passed (6)",
+  "   Duration  1.80s",
+].join("\n");
+const VITEST_PASSED = [
+  " RUN  v3.2.4 /work/cli",
+  "",
+  " ✓ test/migrate.test.ts (6 tests) 38ms",
+  "   ✓ loads a v1 file with no keys",
+  "   ✓ renames output to outDir",
+  "   ✓ keeps unknown keys under legacy",
+  "   ✓ keeps comments in a v1 YAML file",
+  "   ✓ reads JSON and YAML alike",
+  "   ✓ writes nothing to disk",
+  "",
+  " stdout | test/migrate.test.ts > loads a v1 file with no keys",
+  " migrated 0 keys",
+  "",
+  " stdout | test/migrate.test.ts > renames output to outDir",
+  " migrated 1 key: output to outDir",
+  "",
+  " stdout | test/migrate.test.ts > keeps unknown keys under legacy",
+  " migrated 2 keys, 1 kept under legacy",
+  "",
+  " stdout | test/migrate.test.ts > keeps comments in a v1 YAML file",
+  " migrated 1 key, 3 comments kept",
+  "",
+  " stdout | test/migrate.test.ts > reads JSON and YAML alike",
+  " migrated 4 keys",
+  "",
+  " Test Files  1 passed (1)",
+  "      Tests  6 passed (6)",
+  "   Start at  14:22:07",
+  "   Duration  1.70s",
+].join("\n");
 
 /* TR-00: the newsletter's n8n workflow, credential names only, the auth header removed on import. */
 const SEND_WORKFLOW = {
@@ -190,9 +254,9 @@ const cliSessions: SessionSpec[] = [
     { kind: "prompt", title: "Add the migration from v1 files", moment: 4, uses: ["src/config/schema.ts"], makes: [
       ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
       ["code", "src/config/migrate.ts"],
-      ["command", "npx tsc --noEmit", { as: "tsc", shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
+      ["command", "npx tsc --noEmit", { as: "tsc", ran_against: ["src/config/migrate.ts"], log_line: 214, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", ran_against: ["src/config/migrate.ts"], log_line: 231, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
     ] },
     { kind: "eval_run", title: "Every v1 fixture loads", moment: 5, uses: ["src/config/migrate.ts"], tried_with: ["vitest-first", "vitest-second"] },
   ] },

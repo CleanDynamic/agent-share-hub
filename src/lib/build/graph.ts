@@ -109,7 +109,7 @@ import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, wi
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
-import { commandFactsOf, type CommandFacts } from "./commandFacts";
+import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { ShownError } from "@/lib/auth/authMessages";
 
@@ -267,7 +267,7 @@ export interface Step {
   madeLine?: string;
   /** TR-03, a command or a text that came back: what its node stores, less where it sits, so a copy of it draws the same tile. */
   kept?: Record<string, unknown>;
-  /** TR-03, a command only: how it ran and what it printed (`commandFactsOf`). Its `text` is the command. */
+  /** TR-03, TR-05: how a command ran and what it printed (`commandFactsOf`): a command's own (its `text` is the command), or that of a manual step whose person ran one. */
   command?: CommandFacts;
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
   colour?: string;
@@ -1095,6 +1095,8 @@ export function defaultTitleFor(kind: StepKind, payload: Payload): string {
       return named(str("filename") || firstLineOf(str("source")));
     case "manual":
       if (gateOf(payload)) return GATE_COPY.title;
+      // TR-05: one that ran a command is called by it, as a command is.
+      if (manualCommandOf(payload)) return firstLineOf(manualCommandOf(payload)?.line ?? "");
       return named(firstLineOf(Array.isArray(payload.lines) ? String(payload.lines.find((l) => typeof l === "string" && l.trim()) ?? "") : str("text")));
     case "agent":
       return named(firstLineOf(str("system_prompt")));
@@ -1345,7 +1347,9 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
-    ...(kind === "command" ? { command: commandFactsOf(payload) } : null),
+    ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
+    // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
+    ...(kind === "manual" && manualCommandOf(payload) ? { command: manualCommandOf(payload) as CommandFacts } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
     ...(kind === "check" && cases.length > 0 ? { cases } : null),
     ...(kind === "prompt" && stringOf(payload.reply)?.trim() ? { reply: (stringOf(payload.reply) as string).trim().slice(0, REPLY_MAX) } : null),

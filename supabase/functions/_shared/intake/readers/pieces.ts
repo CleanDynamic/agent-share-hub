@@ -31,6 +31,9 @@ import type { ParseWarning, ProposedEvent, ProposedNode, SessionEvent, SourceRef
 import { createLocalIdMinter } from "../local-id.ts";
 import { noteLoss } from "../reader.ts";
 import type { ReaderReading } from "../reader.ts";
+import { secretsIn, whereOf } from "./said.ts";
+
+export { secretsIn, whereOf };
 
 /** As the transcript and Lovable readers cut a reply. */
 export const RESPONSE_SUMMARY_CHARS = 240;
@@ -110,18 +113,6 @@ export interface CodePiece {
 // Small readers of the source's own values
 // -----------------------------------------------------------------------------
 
-const REDACTED = /\[REDACTED:([a-z_]+)\]/g;
-
-/** Secrets removed from these strings, by kind: the markers `redactSecrets` left. */
-export function secretsIn(...texts: (string | null | undefined)[]): { kind: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const text of texts) {
-    if (!text) continue;
-    for (const m of text.matchAll(REDACTED)) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
-  }
-  return [...counts].map(([kind, count]) => ({ kind, count }));
-}
-
 /** Lines the source says it left out of an output, read from the harnesses' own markers. */
 export function cutLinesIn(text: string | null | undefined): number | null {
   if (!text) return null;
@@ -148,23 +139,6 @@ export function languageOf(path: string): string {
     sh: "bash", bash: "bash", zsh: "bash", html: "html", htm: "html", css: "css",
   };
   return map[ext] ?? "other";
-}
-
-/**
- * Where a command ran, without a full path: "project root" when it is the
- * session's folder, the path below it when inside, else the folder's own name.
- */
-export function whereOf(workdir: string | null | undefined, sessionCwd: string | null): string | null {
-  if (!workdir) return null;
-  const clean = (p: string) => p.replace(/\/+$/, "");
-  const w = clean(workdir);
-  if (sessionCwd) {
-    const c = clean(sessionCwd);
-    if (w === c) return "project root";
-    if (w.startsWith(`${c}/`)) return w.slice(c.length + 1);
-  }
-  if (!w.startsWith("/") && !/^[A-Za-z]:/.test(w) && !w.startsWith("~")) return w;
-  return w.split(/[\\/]/).filter(Boolean).pop() ?? null;
 }
 
 /** A file path shown inside the project: relative to the session's folder when under it, else its name. */

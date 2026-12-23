@@ -4,6 +4,7 @@
 // in the tree, it renders publicly, it counts towards completeness. A node with
 // position IS NULL is sitting in the compose tray and is none of those things.
 
+import { commandForStorage } from "../../../supabase/functions/_shared/format/command.ts";
 import { supabase } from "@/integrations/supabase/client";
 import { noteMissingContributorColumn, withContributorColumn } from "./contributors";
 import { checkRows, noteNodes } from "./staleWrites";
@@ -41,6 +42,8 @@ export async function upsertNode(node: BuildNodeInsert): Promise<BuildNode> {
     const { write } = await checkRows(node.build_id, [node as unknown as BuildNode], readNodeRows, async (rows) => (await upsertRows(rows)) as BuildNode[]);
     toWrite = write[0] as unknown as BuildNodeInsert;
   }
+  // TR-05: a command's folder is a label and its secrets are out before it is stored, however it was made.
+  if (typeof (toWrite.payload as { command?: unknown } | null | undefined)?.command === "string") toWrite = { ...toWrite, payload: commandForStorage(toWrite.payload as Record<string, unknown>) as typeof toWrite.payload };
   const { data, error } = await supabase
     .from("build_nodes")
     .upsert(toWrite, { onConflict: "id" })

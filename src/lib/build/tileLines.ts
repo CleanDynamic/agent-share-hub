@@ -78,6 +78,8 @@ export function typeLineOf(step: Step): string {
     case "manual":
       // SV-28 P4: an Approval step says where nothing was done; its gate line says who approves what.
       if (step.gate) return "Manual step · Approval";
+      // TR-05: one that ran a command reads as a command; its footer says it was run by hand.
+      if (step.command) return dotted("Command", step.command.shell);
       return dotted("Manual step", manualWhereLabel(step.where ?? (step.tool ? { kind: "app", name: step.tool, url: null } : null)));
     case "decision": {
       const facts = step.decision;
@@ -135,7 +137,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(toolAccessLine(accessOfPermission(step.app?.permissions, step.app?.account)) || null, planFact(step.app?.plan));
       break;
     case "manual":
-      facts.push(counted(step.lines?.length && step.lines.length > 1 ? step.lines.length : 0, "step"), step.mediaId ? "1 screenshot" : null);
+      if (step.command) facts.push(...commandFooterOf(step.command));
+      else facts.push(counted(step.lines?.length && step.lines.length > 1 ? step.lines.length : 0, "step"), step.mediaId ? "1 screenshot" : null);
       break;
     case "decision": {
       const facts_ = step.decision;

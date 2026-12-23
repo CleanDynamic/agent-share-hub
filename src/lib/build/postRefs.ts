@@ -70,12 +70,13 @@ export const REF_KIND: Record<Step["kind"], string> = {
 } as Record<Step["kind"], string>;
 
 /** WD-14 (Decision 18): what a quote, a link or a row calls a step: code on its own is a "Code prompt", code inside a step is "Code". */
-export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine">>): string =>
-  step.madeLine ? step.madeLine.split(" · ")[0] : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
+export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine" | "command">>): string =>
+  // TR-05: a manual step whose person ran a command is read as a command.
+  step.madeLine ? step.madeLine.split(" · ")[0] : step.command ? REF_KIND.command : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function shortDay(iso: string | null): string {
+export function shortDay(iso: string | null): string {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return "";
   const at = new Date(`${iso.slice(0, 10)}T12:00:00`);
   return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]}`;

@@ -72,7 +72,7 @@ import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
 import { repeats, SaidAboveProvider, saidProps, useSaidAbove, type SaidAbove } from "@/lib/build/saidAbove";
-import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
+import { FOUND_RING, FindHit, FindProvider, NO_FIND, useFindView, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
 import { CodeMonoLine, CodePartLine } from "./CodePartLine";
@@ -82,7 +82,7 @@ import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
 import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
-import { COMMAND_COPY, commandSampleOf } from "@/lib/build/commandFacts";
+import { COMMAND_COPY, commandRunsOf, commandSampleOf, RUN_OPEN_MAX, type CommandFacts } from "@/lib/build/commandFacts";
 import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
@@ -1129,12 +1129,74 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
         <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
       ))}
       {headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
-      {outputs.map((output) => (
-        <OutputTile key={output.id} output={output} of={step} props={props} />
-      ))}
+      {commandRunsOf(outputs, (output) => output.step?.kind === "command").map((run) =>
+        run.kind === "one" ? (
+          <OutputTile key={run.piece.id} output={run.piece} of={step} props={props} />
+        ) : (
+          <CommandsRun key={run.pieces[0].id} pieces={run.pieces} of={step} props={props} />
+        ),
+      )}
     </div>
     </SaidAboveProvider>
   );
+}
+
+/**
+ * TR-05 (tile rule Decision 10): two or more commands next to each other, under "3 commands". Each keeps its number, its menu and its
+ * address; the fold is only how they are drawn, and is never saved. Up to three stay open. A link to one inside, or a find that lands
+ * on one, opens it; a step shown in full has no fold.
+ */
+function CommandsRun({ pieces, of, props }: { pieces: readonly GroupOutput[]; of: Step; props: BuildListProps }) {
+  const full = useTileFull();
+  const { current } = useFindView();
+  const { phone } = props;
+  const wanted = pieces.find((piece) => piece.id === current || piece.id === props.selectedId || piece.id === props.ringedId)?.id ?? null;
+  const [open, setOpen] = useState(pieces.length <= RUN_OPEN_MAX || wanted !== null);
+  useEffect(() => {
+    if (wanted) setOpen(true);
+  }, [wanted]);
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  const id = `commands-${pieces[0].id}`;
+  const shown = open || full;
+  return (
+    <div data-testid="commands-run" data-open={shown ? "true" : "false"} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      {full ? null : (
+        <button
+          type="button"
+          data-testid="commands-toggle"
+          aria-expanded={shown}
+          aria-controls={shown ? id : undefined}
+          {...handlers}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpen((was) => !was);
+          }}
+          onKeyDown={(event) => event.stopPropagation()}
+          style={{ display: "inline-flex", alignItems: "center", gap: space[2], alignSelf: "flex-start", minHeight: phone ? 44 : 24, padding: `0 ${space[2]}px 0 0`, border: 0, background: "none", cursor: "pointer", borderRadius: r.control, ...text(textStep.meta, 500, state.hovered ? t.text : t.text2), ...tnum, ...ring(state.focusVisible) }}
+        >
+          <Glyph name={shown ? "chevd" : "chev"} size={16} color={t.label} />
+          {COMMAND_COPY.run(pieces.length)}
+        </button>
+      )}
+      {shown ? (
+        <div id={id} role="group" aria-label={COMMAND_COPY.run(pieces.length)} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+          {pieces.map((piece) => (
+            <OutputTile key={piece.id} output={piece} of={of} props={props} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The two lines of a command's output its tile shows, as they were printed; nothing when its footer says all there is. */
+function CommandSample({ facts }: { facts: CommandFacts }) {
+  const sample = commandSampleOf(facts);
+  return sample.length > 0 ? (
+    <pre data-testid="command-output-sample" aria-label={COMMAND_COPY.output} style={{ margin: 0, padding: `${space[2]}px ${space[3]}px`, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: r.card, boxShadow: t.wellShadow, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, overflowX: "auto" }}>
+      <FindHit text={sample.join("\n")} />
+    </pre>
+  ) : null;
 }
 
 /** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Step 1", the picture or file chip, its name and note. */
@@ -1252,14 +1314,7 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
     );
   }
   if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
-  if (piece.kind === "command") {
-    const sample = piece.command ? commandSampleOf(piece.command) : [];
-    return sample.length > 0 ? (
-      <pre data-testid="command-output-sample" aria-label={COMMAND_COPY.output} style={{ margin: 0, padding: `${space[2]}px ${space[3]}px`, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: r.card, boxShadow: t.wellShadow, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, overflowX: "auto" }}>
-        <FindHit text={sample.join("\n")} />
-      </pre>
-    ) : null;
-  }
+  if (piece.kind === "command") return piece.command && commandSampleOf(piece.command).length > 0 ? <CommandSample facts={piece.command} /> : null;
   /* A text whose first line is its name does not say it twice. */
   const words = piece.text.trim();
   const title = stepTitle(piece);
@@ -1722,7 +1777,7 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
   return rename.renaming ? (
     <RenameField label={`Title of step ${step.number}`} draft={rename.draft} placeholder={step.defaultTitle} phone={phone} onDraft={rename.setDraft} onFinish={rename.finish} />
   ) : (
-    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
+    <h3 data-default-title={isDefault ? "true" : undefined} title={stepTitle(step)} style={wholeIf(full, { ...titleStyle, ...(isDefault && step.command ? { fontFamily: DM_MONO, fontWeight: 400 } : isDefault ? { color: t.text2 } : null) })}>
       {/* Prompt 23: no app or harness mark beside a name on a phone; the name stays as plain text. */}
       {(step.kind === "tool" || step.kind === "repo") && !phone ? (
         <MarkedName name={step.kind === "tool" ? (step.tool ?? stepTitle(step)) : "github"} after={customMark(step)}>
@@ -2550,6 +2605,8 @@ function openLink(step: Step, noun: string, props: BuildListProps): ReactNode {
 }
 
 function ManualCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const command = step.command;
+  if (command) return <PlainCard step={step} index={index} last={last} props={props} noun={KIND_NAME.command} body={(indent) => <ManualCommandBody step={step} facts={command} indent={indent} />} />;
   /* TR-01: the footer has one job: its facts ("4 steps · 1 screenshot"), then "Open manual step". Every step and the screenshot are in the window. */
   return (
     <PlainCard
@@ -2560,6 +2617,19 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       noun="Manual step"
       body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean /></KeyText>}
     />
+  );
+}
+
+/** TR-05: a command the builder ran by hand: the command where the title is their own words, what they wrote of it, and two lines of what it printed. */
+function ManualCommandBody({ step, facts, indent }: { step: Step; facts: CommandFacts; indent: number }) {
+  const full = useTileFull();
+  const note = step.text.trim();
+  return (
+    <div data-testid="manual-command" style={{ display: "flex", flexDirection: "column", gap: space[2], paddingLeft: indent, minWidth: 0 }}>
+      {step.title ? <span data-testid="manual-command-line" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", color: t.text, overflowWrap: "anywhere" }}><FindHit text={facts.line} /></span> : null}
+      {note && note !== facts.line ? <p style={wholeIf(full, { ...text(textStep.body, 400, t.text2), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 })}><FindHit text={note} /></p> : null}
+      <CommandSample facts={facts} />
+    </div>
   );
 }
 

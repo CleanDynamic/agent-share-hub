@@ -91,6 +91,8 @@ function openKind(step: Step): string | null {
   // TR-03: a piece a step brought back is called what its line calls it: "Open plan", "Open command", "Open code".
   if (step.madeLine) return step.madeLine.split(" · ")[0];
   if (step.kind === "prompt") return step.summary ? KIND_NAME.prompt : null;
+  // TR-05: a manual step whose person ran a command opens as a command does.
+  if (step.command) return KIND_NAME.command;
   return KIND_NAME[step.kind] ?? null;
 }
 

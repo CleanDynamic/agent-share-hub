@@ -39,14 +39,14 @@ export const parentNumberOf = (step: Pick<Step, "number" | "inside">): string | 
   step.inside && step.number.includes(".") ? step.number.slice(0, step.number.lastIndexOf(".")) : null;
 
 /** The kind word a window says: "Prompt" or "Trigger" for a prompt, else the kind's own word. */
-export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine">>): string =>
-  step.madeLine ? refKindOf(step) : step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
+export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine" | "command">>): string =>
+  step.madeLine || step.command ? refKindOf(step) : step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
 
 /** The step a piece is inside: by its nesting, or the step that made it. Null for a step of its own. */
 const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView" | "madeIn">>): string | null => step.madeIn?.number ?? step.codeView?.madeBy?.number ?? parentNumberOf(step);
 
 /** Line 1: "Step 4 · Prompt"; TR-02: "4.2 · Code · Step 4" for a piece inside a step. */
-export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion" | "madeIn" | "madeLine">>): string {
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion" | "madeIn" | "madeLine" | "command">>): string {
   const inside = insideStepOf(step);
   return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }

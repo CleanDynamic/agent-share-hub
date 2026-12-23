@@ -1336,7 +1336,7 @@ export const BUTTON_PAD: CSSProperties = { padding: `0 ${space[3]}px` };
 export const BUTTON_PAD_SMALL_TEXT: CSSProperties = { ...BUTTON_PAD, fontSize: textStep.meta };
 
 /** A text link: 12.5 `--text2`, underlined 3 below in `--label` at half strength. */
-export function TextLink({ children, onClick, phone = false, disabled, ...aria }: { children: ReactNode; onClick: () => void; phone?: boolean; disabled?: boolean; "aria-label"?: string }) {
+export function TextLink({ children, onClick, phone = false, disabled, ...aria }: { children: ReactNode; onClick: () => void; phone?: boolean; disabled?: boolean; "aria-label"?: string; "aria-expanded"?: boolean }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled });
   return (
     <button
