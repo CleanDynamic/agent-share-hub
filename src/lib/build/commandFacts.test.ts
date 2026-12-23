@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { commandForStorage, commandPayloadOf } from "../../../supabase/functions/_shared/format/command.ts";
+import { draftOf } from "../../../supabase/functions/_shared/format/draft.ts";
 
 import { commandFactsOf, commandFooterOf, commandRunsOf, commandSampleOf, foldedOutputOf, manualCommandOf } from "./commandFacts";
 import { completenessOf, secretLines } from "./completeness";
@@ -23,6 +24,18 @@ describe("what is stored of a command", () => {
   it("keeps a folder's name and never a path that says whose computer it was", () => {
     for (const [said, kept] of [["/Users/sam/code/cli", "cli"], ["/home/sam/cli/", "cli"], ["~/work/cli", "cli"], ["C:\\Users\\sam\\cli", "cli"], ["project root", "project root"], ["packages/core", "packages/core"]] as const) {
       expect(commandForStorage({ command: "ls", where: said }).where, said).toBe(kept);
+    }
+  });
+
+  it("does both for a composed draft: a command inside a step, and one run by hand", () => {
+    const command = { text: "deploy", where: "/Users/sam/code/cli", output: { text: `token ${FAKE_KEY}`, lines: 1 } };
+    const doc = { sessions: [{ key: "s1", steps: [{ key: "a", kind: "prompt", text: "Deploy it", pieces: [{ key: "a-1", kind: "command", role: "made", order: 1, command }] }, { key: "b", kind: "manual", text: "By hand", command }] }] };
+    const rows = draftOf(doc).nodes.filter((node) => typeof node.payload.command === "string");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.payload).toMatchObject({ command: "deploy", where: "cli" });
+      expect(JSON.stringify(row)).not.toContain(FAKE_KEY);
+      expect(completenessOf(row.payload).secrets).toHaveLength(1);
     }
   });
 

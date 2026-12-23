@@ -470,7 +470,7 @@ export function ResultTileBody({ facts, indent = 0, titled = false }: { facts: R
  * One mono line (11.5, `--label`) of at most three facts, and at most one text link on its right. Nothing at all when it has
  * neither: a fact that does not exist is left out by its caller, and this draws no empty row.
  */
-export function TileFooter({ facts, first, link, extra, indent = 0, last }: { /** TR-04: drawn before the facts, on the same line: "Used in 5 and 7". */ first?: ReactNode; facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode }) {
+export function TileFooter({ facts, first, link, extra, indent = 0, last, plain = false }: { /** TR-04: drawn before the facts, on the same line: "Used in 5 and 7". */ first?: ReactNode; facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode; /** TR-05: a command's facts are read as words, not as data: in the text face, on a second line where a phone has no room. */ plain?: boolean }) {
   /* BP-04: a step shown in full has every fact, on as many lines as they take. */
   const full = useTileFull();
   const every = facts.filter((fact): fact is string => Boolean(fact));
@@ -484,7 +484,7 @@ export function TileFooter({ facts, first, link, extra, indent = 0, last }: { /*
       {shown.length > 0 || first ? (
         /* CN-03: a row with the count row's links is never cut, or a link would be cut with it: where it does not fit (a phone) it
            takes a second line of the same height, as a step shown in full does. */
-        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full || Boolean(last), FOOT_FACTS)}>
+        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full || Boolean(last) || plain, plain ? { ...FOOT_FACTS, fontFamily: FIGTREE, ...tnum } : FOOT_FACTS)}>
           {first}
           {first && shown.length > 0 ? " · " : null}
           {last ? (

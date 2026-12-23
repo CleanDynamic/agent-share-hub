@@ -338,7 +338,56 @@ test.describe("the tile rule walk", () => {
     expect(draft.errors).toEqual([]);
     await draft.close();
   });
-  test.fixme("TR-05: Command (03-commands-in-a-step, 05-window-command)", async () => {});
+  test("TR-05: Command (03-commands-in-a-step, 05-window-command)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_5}`, phone);
+      const { page } = shown;
+      // Three commands in a row, in the order the session recorded, under one fold that starts open.
+      const run = page.getByTestId("commands-run");
+      const toggle = run.getByTestId("commands-toggle");
+      await expect(toggle).toHaveText("3 commands", { timeout: 60_000 });
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const labels = [/^5\.3 · Command · Step 5: npx tsc --noEmit$/, /^5\.4 · Command · Step 5: npx vitest run/, /^5\.5 · Command · Step 5: npx vitest run/];
+      const tiles = run.getByTestId("output-tile");
+      await expect(tiles).toHaveCount(3);
+      for (const [at, label] of labels.entries()) await expect(tiles.nth(at)).toHaveAttribute("aria-label", label);
+      await expect(tiles.nth(0)).toContainText("Exit code 0 · 3.2 s");
+      await expect(tiles.nth(1)).toContainText("Exit code 1 · 1.8 s · 31 lines");
+      await expect(tiles.nth(1).getByTestId("command-output-sample")).toHaveText(/× keeps comments in a v1 YAML file\s+Tests\s+1 failed \| 5 passed \(6\)/);
+      await expect(tiles.nth(2)).toContainText("Exit code 0 · 1.7 s · 29 lines");
+      await expect(tiles.nth(2).getByTestId("command-output-sample")).toHaveCount(0);
+      await bring(page, STEP_5, phone ? 70 : 90);
+      if (phone) await run.scrollIntoViewIfNeeded();
+      await frame(page, phone ? "tr-05-commands-390" : "03-commands-in-a-step");
+      // Folding hides the tiles and changes no number.
+      await toggle.click();
+      await expect(tiles).toHaveCount(0);
+      await frame(page, phone ? "tr-05-folded-390" : "tr-05-folded");
+      await toggle.click();
+      await expect(tiles.nth(2)).toHaveAttribute("aria-label", labels[2]);
+
+      // The window of 5.4.
+      if (phone) await tiles.nth(1).click();
+      else await tiles.nth(1).getByRole("button", { name: "Open command" }).click();
+      const dialog = page.getByRole("dialog").first();
+      await expect(dialog.getByTestId("command-place")).toHaveText("Run in the project root. Second of 3 commands in Step 5, in the order the session recorded.");
+      await expect(dialog.getByTestId("command-input")).toContainText("src/config/migrate.ts");
+      await expect(dialog.getByTestId("command-folded")).toHaveText("15 lines folded here · Show all reveals them");
+      await expect(dialog.getByTestId("command-listed-in")).toHaveText("Step 6 · Check");
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1900 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-05-window-390" : "05-window-command");
+      await dialog.getByRole("button", { name: "Show all" }).click();
+      await expect(dialog.getByTestId("command-output")).toContainText("migrate.test.ts:58:22");
+      await expect(dialog.getByTestId("command-folded")).toHaveCount(0);
+      // The check it is listed in, and back out.
+      await dialog.getByTestId("command-listed-open").click();
+      await expect(page.getByRole("dialog").first()).toContainText("Every v1 fixture loads");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
   test.fixme("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async () => {});
   test.fixme("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async () => {});
   test.fixme("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async () => {});

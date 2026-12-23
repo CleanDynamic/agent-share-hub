@@ -43,7 +43,7 @@ function Goes({ children, label, onOpen, testId }: { children: ReactNode; label:
 
 function Head({ title, count, action }: { title: string; count?: string | null; action?: ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "baseline", gap: space[3], minWidth: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: space[3], minWidth: 0 }}>
       <h3 data-section-head="" style={{ ...SECTION_TITLE, flexGrow: 1, minWidth: 0 }}>
         {title}
         {count ? <span style={{ ...text(textStep.body, 400, t.label), ...tnum, marginLeft: space[2] }}>{`· ${count}`}</span> : null}
@@ -71,7 +71,7 @@ function InputRow({ input, onOpen }: { input: CommandInput; onOpen: (id: string)
       {...handlers}
       style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: space[3], alignItems: "start", width: "100%", minHeight: phone ? 48 : 44, padding: `${space[2]}px 0`, border: 0, borderTop: `1px solid ${t.hairline}`, background: "none", textAlign: "left", cursor: "pointer", ...ring(state.focusVisible) }}
     >
-      <span style={{ ...tnum, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", color: t.text2, background: t.module, borderRadius: r.chip, padding: `0 ${space[2]}px` }}>{input.number}</span>
+      <span style={{ ...tnum, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", color: t.text2, background: t.control, borderRadius: r.control, padding: `0 ${space[2]}px` }}>{input.number}</span>
       <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
         <span style={{ ...text(textStep.body, 400, t.text), lineHeight: "20px", overflowWrap: "anywhere", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3 }}>{input.name}</span>
         <span style={QUIET}>{input.detail}</span>
@@ -171,7 +171,7 @@ export function CommandReader(props: CommandReaderProps) {
           <div data-testid="command-output" role="region" tabIndex={0} aria-label={COMMAND_COPY.output} style={{ ...WELL, padding: `${space[3]}px ${space[4]}px`, overflowX: "auto" }}>
             <pre style={PRE}>{(all ? outputLinesOf(facts.output ?? "") : output.head).join("\n")}</pre>
             {folded > 0 ? (
-              <p data-testid="command-folded" style={{ ...QUIET, padding: `${space[1]}px 0`, margin: `${space[1]}px 0`, borderTop: `1px dashed ${t.line}`, borderBottom: `1px dashed ${t.line}` }}>{COMMAND_COPY.folded(folded)}</p>
+              <p data-testid="command-folded" style={{ ...QUIET, padding: `${space[1]}px 0`, margin: `${space[1]}px 0`, borderTop: `1px dashed ${t.segOnBorder}`, borderBottom: `1px dashed ${t.segOnBorder}` }}>{COMMAND_COPY.folded(folded)}</p>
             ) : null}
             {folded > 0 ? <pre style={PRE}>{output.tail.join("\n")}</pre> : null}
           </div>
