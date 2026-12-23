@@ -88,12 +88,16 @@ export function fullBodyOf(textValue: string, titleIsFirst: boolean): string[] {
 
 /** The kind's name as its Open link says it: null for a prompt, which has no footer link (F17, D8); a Summary keeps "Open prompt". */
 function openKind(step: Step): string | null {
+  // TR-03: a piece a step brought back is called what its line calls it: "Open plan", "Open command", "Open code".
+  if (step.madeLine) return step.madeLine.split(" · ")[0];
   if (step.kind === "prompt") return step.summary ? KIND_NAME.prompt : null;
   return KIND_NAME[step.kind] ?? null;
 }
 
 /** The eyebrow, before the cap: the type line, except that code inside a step does not say where it came from (its place says it). */
 function eyebrowLine(step: Step, routed: boolean): string {
+  // TR-03: its own line says its kind and two facts; a file's says what sort of file it is, when that is known.
+  if (step.madeLine && !(step.kind === "file" && step.madeLine === KIND_NAME.file)) return step.madeLine;
   // AG-07: the line under the title says what an agent ran in and on, and how a team worked together.
   if (routed && step.kind === "agent") return typeLineOf({ ...step, model: null });
   if (routed && step.kind === "team") return typeLineOf({ ...step, pattern: undefined });

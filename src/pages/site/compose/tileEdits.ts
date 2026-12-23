@@ -7,7 +7,7 @@
 
 import { answerFromsOf, answerStatesOf, hidesValue, withoutNotShared } from "@/lib/agents/answerSource";
 import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
-import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { placeNameOf } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
 import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
@@ -40,7 +40,7 @@ import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
 import { agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
 import { agentBehaviourOf, atOnceLimitOf, atOnceOf, behaviourChanges, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, scheduleEndOf, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
-import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
+import { runsTakeChannels } from "@/lib/build/graph";
 import { teamWorkOf, workNames, type TeamWork } from "@/lib/build/teamLinks";
 import { outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
@@ -112,9 +112,8 @@ export function editName(view: DetailsView): string {
 /** WD-01: line 1 of its window, "1.1 · Dataset · Step 1". */
 export function editEyebrow(view: DetailsView): string {
   const { kind, number } = editParts(view);
-  const parent = number && number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null;
   if (view.kind === "session") return editTitle(view);
-  return [number ? (parent ? number : stepLabel(number)) : null, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
+  return number ? placeNameOf(number, kind) : kind;
 }
 
 /* ── what each dialog starts with ── */

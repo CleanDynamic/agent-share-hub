@@ -8,7 +8,10 @@
 import { labelOf } from "@/lib/build/customEntry";
 import { sessionReachOf, teamBehaviourOf } from "@/lib/build/agentPanel";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
-import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { codeVersionsOf } from "@/lib/build/codeVersions";
+import { branchNamesOf } from "@/lib/build/sessionBranches";
+import { EDGES_COPY, kindOfPiece, type EdgeContext } from "@/lib/build/stepEdges";
+import { groupOutputs, parentNumberOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
   CODE_TYPE,
   FILE_TYPE,
@@ -18,7 +21,6 @@ import {
   isCountedPrompt,
   shownGroups,
   makersOf,
-  madeFilesOf,
   RESULT_TYPE,
   stepLabel,
   stepTitle,
@@ -49,6 +51,7 @@ import {
   inputRows,
   usedBy,
   type ChecklistRow,
+  type InputPieces,
   type NamedPiece,
 } from "./detailsModel";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
@@ -108,7 +111,7 @@ const payloadOf = (node: Pick<NodeTree, "payload">): Record<string, unknown> =>
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 /** The build's files and tools as the pieces a step may use. */
-export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[]): { files: NamedPiece[]; tools: NamedPiece[]; byId: Record<string, NamedPiece> } {
+export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[], more: readonly NamedPiece[] = []): { files: NamedPiece[]; tools: NamedPiece[]; byId: Record<string, NamedPiece> } {
   const notes = new Map(files.map((file) => [file.id, file.note]));
   const fileRows: NamedPiece[] = [];
   const toolRows: NamedPiece[] = [];
@@ -120,8 +123,25 @@ export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[]):
     if (node.type === TOOL_TYPE) toolRows.push({ id: node.id, name: text(labelOf(payload.service)) || "Untitled tool", note: "Tool" });
   }
   const byId: Record<string, NamedPiece> = {};
-  for (const piece of [...fileRows, ...toolRows]) byId[piece.id] = piece;
+  for (const piece of [...fileRows, ...toolRows, ...more]) byId[piece.id] = piece;
   return { files: fileRows, tools: toolRows, byId };
+}
+
+/** TR-04: what an input may name: the build's files and tools, every piece a step made, and each session's branch. */
+function piecesOf(ctx: ViewContext): ReturnType<typeof pieces> {
+  const made = Object.values(heldBy(ctx).outputs).flat().map((piece): NamedPiece => ({ id: piece.id, name: piece.name, note: [piece.number, piece.eyebrow?.split(" · ")[0]].filter(Boolean).join(" · ") }));
+  const branches = Object.entries(branchNamesOf(ctx.groups)).map(([id, name]): NamedPiece => ({ id, name, note: EDGES_COPY.branch }));
+  return pieces(ctx.tree, ctx.sourceFiles as SourceFile[], [...made, ...branches]);
+}
+
+const held = new WeakMap<readonly NodeTree[], InputPieces>();
+/** TR-04: every piece the build's steps made, numbered, and which are versions of one file. Read once per tree. */
+function heldBy(ctx: ViewContext): InputPieces {
+  const known = held.get(ctx.tree);
+  if (known) return known;
+  const read: InputPieces = { outputs: groupOutputs(stepGroupsOf(ctx.steps, ctx.tree)), firstVersionOf: (id) => codeVersionsOf(ctx.tree, id).versions[0]?.id ?? id };
+  held.set(ctx.tree, read);
+  return read;
 }
 
 const routeBuildOf = (ctx: ViewContext, all: ReturnType<typeof pieces>): RouteBuild => ({ steps: ctx.steps, groups: ctx.groups, names: Object.fromEntries(Object.values(all.byId).map((piece) => [piece.id, piece.name])) });
@@ -164,7 +184,7 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     // CA-05 P8: asked of a prompt whose model runs on the maker's computer or has open weights.
     ...(!instructions && asksHowRun(tool, step.model) ? { modelRun: { run: step.modelRun ?? null, ...(hosts.length > 0 ? { hosts } : null) } } : null),
     uses: instructions ? [] : inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: instructions ? [] : inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: instructions ? [] : inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: instructions ? [] : goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: instructions ? [] : makesRows(step.id, ctx.tree),
   };
@@ -191,7 +211,7 @@ function manualView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     picture: step.mediaId ? { id: step.mediaId, name: facts?.name ?? "Picture" } : null,
     ...(step.gate ? { gate: step.gate, steps: ctx.steps } : null),
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
     ...(step.kind === "manual" && manualCodeOf(ctx.tree, step.id).length > 0 ? { code: manualCodeOf(ctx.tree, step.id) } : null),
@@ -213,7 +233,7 @@ function codeView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>):
     tool: step.tool,
     model: step.model ? modelLabel(step.model) : null,
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     makes: makesRows(step.id, ctx.tree),
     ...(codeInsideOf(ctx.tree, step.id) ? { inside: codeInsideOf(ctx.tree, step.id) as NonNullable<ReturnType<typeof codeInsideOf>>, earlierChoices: earlierChoicesOf(ctx.tree, step.id) } : null),
@@ -262,7 +282,7 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     // SW-08 P3: what it can say it tested, with the build's numbers; never itself.
     testsChoices: testsChoicesOf(ctx.tree, ctx.groups, ctx.steps).filter((choice) => choice.value !== step.id),
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
   };
 }
@@ -294,7 +314,7 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(step.kind === "agent" && step.changesEachRound ? { changesEachRound: step.changesEachRound } : null),
     runs: step.runs,
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
     inside: insideCounts(step),
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
@@ -502,7 +522,7 @@ function sourceView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     defaultTitle: step.defaultTitle,
     payload: payloadOf(node),
     uses: inputRows(step, ctx.steps, ctx.groups, all.byId),
-    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, madeFilesOf(ctx.tree)),
+    options: inputOptions(step, ctx.steps, ctx.groups, all.files, all.tools, makersOf(ctx.tree), heldBy(ctx)),
     goesInto: goesIntoRows(ctx.steps, step.id, ctx.intoResult),
   };
   if (step.kind === "system_prompt") {
@@ -521,7 +541,7 @@ export function resolveView(ctx: ViewContext): DetailsView | null {
   const view = node && found.kind !== "session" ? { ...found, payload: payloadOf(node) } : found;
   // CA-13: a runtime tile also carries when it runs.
   const step = flatten(ctx.steps).find((candidate) => candidate.id === ctx.selectedId);
-  const all = pieces(ctx.tree, ctx.sourceFiles as SourceFile[]);
+  const all = piecesOf(ctx);
   const runtime = step && step.kind !== "file" && step.kind !== "tool" && step.kind !== "system_prompt" && step.kind !== "dataset" && step.kind !== "repo" ? runtimeViewOf(step, ctx.steps, Object.fromEntries(Object.entries(all.byId).map(([id, piece]) => [id, piece.name])), all.files.map((file) => file.name)) : undefined;
   return runtime ? { ...view, runtime } : view;
 }
@@ -529,7 +549,7 @@ export function resolveView(ctx: ViewContext): DetailsView | null {
 function resolveBase(ctx: ViewContext): DetailsView | null {
   const id = ctx.selectedId;
   if (!id) return null;
-  const all = pieces(ctx.tree, ctx.sourceFiles as SourceFile[]);
+  const all = piecesOf(ctx);
 
   // CA-04 P4: a setup item opens as a file, a tool or its rule does.
   const setupNode = ctx.tree.find((candidate) => candidate.id === id && candidate.parent_id === null && setupOfNode(candidate));
@@ -582,8 +602,9 @@ const KIND_WORD: Record<string, string> = {
 };
 
 /** CA-18: how Details names the other tiles a section points at: their number, kind and session. */
-export function buildFactsOf({ steps, groups, names, results = [] }: { steps: readonly Step[]; groups: readonly SessionGroup[]; names: Readonly<Record<string, string>>; results?: readonly { id: string; title: string }[] }): BuildFacts {
+export function buildFactsOf({ steps, groups, names, outputs = {}, results = [] }: { steps: readonly Step[]; groups: readonly SessionGroup[]; names: Readonly<Record<string, string>>; /** TR-04: every piece a step made, so an input is named by its own number. */ outputs?: EdgeContext["outputs"]; results?: readonly { id: string; title: string }[] }): BuildFacts {
   const all = flatten(steps);
+  const pieces = new Map(Object.values(outputs).flat().map((piece) => [piece.id, piece]));
   return {
     ref: (id) => {
       const step = all.find((candidate) => candidate.id === id);
@@ -595,6 +616,8 @@ export function buildFactsOf({ steps, groups, names, results = [] }: { steps: re
       }
       const result = results.find((candidate) => candidate.id === id);
       if (result) return { id, number: null, name: result.title, kind: "Result", session: null };
+      const piece = pieces.get(id);
+      if (piece) return { id, number: piece.number, name: piece.name, kind: kindOfPiece(piece), session: null };
       return names[id] ? { id, number: null, name: names[id], kind: null, session: null } : null;
     },
   };

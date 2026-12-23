@@ -43,7 +43,7 @@ import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
-import { EditEdges } from "./editEdges";
+import { EditEdges, type EdgeInputs } from "./editEdges";
 import { EDGES_COPY } from "@/lib/build/stepEdges";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
@@ -101,6 +101,8 @@ export interface TileEditDialogProps {
   groups?: readonly SessionGroup[];
   /** WD-04: file and tool names by node id, so Inputs and Outputs read the pieces as the tile's tabs do. */
   names?: Readonly<Record<string, string>>;
+  /** TR-04: what each step made, numbered, by step id. */
+  outputs?: EdgeInputs["outputs"];
   /** WD-01: previous or next: open that tile's window. Absent: no arrows. */
   onNavigate?: (id: string) => void;
   /** Open an agent's or a team's window at one question: its output (AG-07), or how a team worked together (AG-08). */
@@ -667,9 +669,9 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 
 /** The window for the selected tile, in edit mode. */
 export function TileEditDialog(props: TileEditDialogProps) {
-  const { view, steps, groups, names, onNavigate } = props;
+  const { view, steps, groups, names, outputs, onNavigate } = props;
   const place = useMemo(() => ({ steps, groups, names, onNavigate }), [steps, groups, names, onNavigate]);
-  const edges = useMemo(() => ({ steps, names }), [steps, names]);
+  const edges = useMemo(() => ({ steps, names, outputs }), [steps, names, outputs]);
   const id = view && "id" in view ? view.id : null;
   /** RT-07: the step's route, for the model fields inside the forms. */
   const route = useMemo(() => {

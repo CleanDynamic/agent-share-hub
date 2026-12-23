@@ -15,6 +15,8 @@ export interface CopyNode {
   note: string | null;
   payload: Record<string, unknown>;
   children: CopyNode[];
+  /** TR-03: a piece a step brought back, copied on its own. */
+  made?: true;
 }
 
 export interface CopySession {
@@ -47,7 +49,9 @@ function nodeOf(value: unknown, at: string): CopyNode | null {
   const payload = isRecord(value.payload) ? { ...value.payload } : {};
   if (typeof value.text === "string" && payload.text === undefined) payload.text = value.text;
   const children = (Array.isArray(value.children) ? value.children : []).map((child, index) => nodeOf(child, `${at}.${index}`)).filter((child): child is CopyNode => child !== null);
-  return { id: str(value.id) ?? at, type: str(value.type) ?? "prompt", title: str(value.title), note: str(value.note), payload, children };
+  const type = str(value.type) ?? "prompt";
+  // TR-03: a copy names a made file by its kind; the build stores it as a document.
+  return { id: str(value.id) ?? at, type: type === "file" && (value.made === true || str(payload.made_by)) ? "document" : type, title: str(value.title), note: str(value.note), payload, children, ...(value.made === true ? { made: true as const } : null) };
 }
 
 const nodesOf = (list: unknown, at: string): CopyNode[] => (Array.isArray(list) ? list : []).map((entry, index) => nodeOf(entry, `${at}-${index}`)).filter((node): node is CopyNode => node !== null);
@@ -120,7 +124,13 @@ const treeNode = (node: CopyNode, at: number, parent: string | null, session: st
 
 /** The nodes and `making` a copy reads as, in the form `readerViewOf` takes. */
 export function treeOf(copy: SavedCopy): { tree: NodeTree[]; making: Record<string, unknown> } {
-  if (copy.step) return { tree: [treeNode(copy.step, 0, null, null)], making: {} };
+  if (copy.step) {
+    const node = treeNode(copy.step, 0, null, null);
+    if (!copy.step.made) return { tree: [node], making: {} };
+    // TR-03: a piece a step brought back is drawn as one. It is given a step to sit in, which is not drawn; the copy's own number is put on it.
+    const maker = treeNode({ id: `${node.id}-maker`, type: "prompt", title: null, note: null, payload: { text: "" }, children: [] }, 0, null, null);
+    return { tree: [maker, { ...node, position: 2, payload: { ...(node.payload as Record<string, unknown>), made_by: maker.id } as unknown as NodeTree["payload"] }], making: {} };
+  }
   const meta: Record<string, unknown> = {};
   const tree: NodeTree[] = [];
   copy.sessions.forEach((session, index) => {

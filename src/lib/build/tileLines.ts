@@ -26,6 +26,7 @@ import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTi
 import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
+import { commandFooterOf } from "./commandFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
@@ -93,6 +94,10 @@ export function typeLineOf(step: Step): string {
       return dotted("GitHub repository", step.repo?.ownership ? REPO_OWNERSHIP_WORD[step.repo.ownership] : null);
     case "dataset":
       return dotted("Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null);
+    case "command":
+      return dotted("Command", step.command?.harness);
+    case "text":
+      return "Text";
     default:
       return "Step";
   }
@@ -152,6 +157,9 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(fetched?.language ?? null, licence, repo?.ownership === "third_party" && repo.author ? `Author ${repo.author}` : null);
       break;
     }
+    case "command":
+      facts.push(...(step.command ? commandFooterOf(step.command) : []));
+      break;
     case "file":
       facts.push(step.rows ? counted(step.rows, "row") : null);
       break;

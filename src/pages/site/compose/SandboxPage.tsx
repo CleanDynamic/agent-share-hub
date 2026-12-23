@@ -48,8 +48,9 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
-import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { branchNamesOf } from "@/lib/build/sessionBranches";
+import { sentTogetherOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, COMMAND_TYPE, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TEXT_TYPE, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -133,13 +134,13 @@ import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
-import { madeInSession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
 import { opensEditDialog } from "./TileEditDialog";
 import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
-import { sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
+import { mapPiecesOf, sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
@@ -684,13 +685,17 @@ function SandboxPageBody() {
     setAddPromptFlash((count) => count + 1);
     return true;
   }, [lens, onLens]);
+  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
+  const groupOutputsByStep = useMemo(() => madeOutputs(tree, steps), [steps, tree]);
   const listFacts = useMemo(() => {
-    const names: Record<string, string> = {};
+    // TR-04: a session's branch may be an input, named by the session's own fact.
+    const names: Record<string, string> = branchNamesOf(groups);
     const intoResult = new Set<string>();
     const results: ListResult[] = [];
     const numberOf = new Map(steps.map((step) => [step.id, step.number]));
     // TR-02: a made piece is not a step: a link to it is drawn by its name, and a result from it comes from the step that made it.
     const makers = makersOf(tree);
+    for (const output of Object.values(groupOutputsByStep).flat()) names[output.id] = output.name;
     for (const [id, name] of madeFileNamesOf(tree)) names[id] = name;
     for (const node of tree) {
       const payload = (node.payload ?? {}) as Record<string, unknown>;
@@ -710,7 +715,7 @@ function SandboxPageBody() {
       }
     }
     return { names, intoResult, results };
-  }, [tree, steps]);
+  }, [tree, steps, groups, groupOutputsByStep]);
   const mapPieces = useMemo(() => pieces(tree, []), [tree]);
   const madeFiles = useMemo(() => madeFilesOf(tree), [tree]);
   const madeNames = useMemo(() => madeFileNamesOf(tree), [tree]);
@@ -723,8 +728,8 @@ function SandboxPageBody() {
     }
     return out;
   }, [madeFiles, madeNames]);
-  /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
-  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  /** TR-03: every piece a step brought back, read as a step is, for its own window. */
+  const madeAsBuilt = useMemo(() => madePieces(tree, steps), [steps, tree]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
@@ -754,8 +759,8 @@ function SandboxPageBody() {
     for (const step of contextRepoSteps(tree)) if (step.session) out[step.session] = [...(out[step.session] ?? []), step];
     return out;
   }, [tree]);
-  /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
-  const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null, number: outputNumbers.get(file.id) ?? null })), [mapPieces.files, madeFiles, outputNumbers]);
+  /** The files and every other piece a step made (TR-04), each with the step that makes it: a tile that reads one reads from that step's session. */
+  const mapFiles = useMemo<MapPieceLike[]>(() => mapPiecesOf(mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null, number: outputNumbers.get(file.id) ?? null })), groupOutputsByStep), [mapPieces.files, madeFiles, outputNumbers, groupOutputsByStep]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
   const suggestions: ListSuggestion[] = useMemo(
     () =>
@@ -1506,7 +1511,7 @@ function SandboxPageBody() {
     return { seed, expand: editBox, commit: (titles: Record<string, string>) => void (editId ? prompts.setBoxTitles(editId, titles) : undefined) };
   }, [editId, editBox, steps, prompts]);
   /** CA-18: how Details names the other tiles a section points at. */
-  const buildFacts = useMemo(() => buildFactsOf({ steps, groups, names: listFacts.names, results: listFacts.results }), [steps, groups, listFacts.names, listFacts.results]);
+  const buildFacts = useMemo(() => buildFactsOf({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, results: listFacts.results }), [steps, groups, groupOutputsByStep, listFacts.names, listFacts.results]);
   /** CA-18: a prompt as Details reads it, for the prompt window's Model, Uses and Makes. */
   const promptDetails = useCallback(
     (id: string) => {
@@ -1521,10 +1526,13 @@ function SandboxPageBody() {
       select(id);
       setOpenAt(null);
       const part = allParts(steps).find((candidate) => candidate.id === id);
+      const type = part ? null : nodeIn(tree, id)?.type;
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
+      /* TR-03: a command and a text that came back open read only, in the window a reader has. */
+      else if (type === COMMAND_TYPE || type === TEXT_TYPE) setSetupOpen(id);
       else setEditId(id);
     },
-    [steps, select],
+    [steps, select, tree],
   );
   const editTogether = useCallback((id: string) => { openTile(id); setOpenAt("together"); }, [openTile]);
   const answerOutput = useMemo(() => (selectedId ? () => { openTile(selectedId); setOpenAt("output"); } : undefined), [selectedId, openTile]);
@@ -3128,7 +3136,7 @@ function SandboxPageBody() {
   );
 
   /* CA-27 P1: Find in build: what it reads is what the List is drawn from. */
-  const findTargets = useMemo(() => findTargetsOf({ steps, dividers: dividerRows, emptySessions, parts: partsModel ? { parts: partsModel.list } : undefined }), [steps, dividerRows, emptySessions, partsModel]);
+  const findTargets = useMemo(() => findTargetsOf({ steps, dividers: dividerRows, emptySessions, outputs: groupOutputsByStep, parts: partsModel ? { parts: partsModel.list } : undefined }), [steps, dividerRows, emptySessions, partsModel, groupOutputsByStep]);
   const isFolded = useCallback((key: string) => collapsedKeys.has(key) || Boolean(partsModel?.list.find((part) => part.view.key === key)?.view.collapsed), [collapsedKeys, partsModel]);
   /* Prompt 23: a phone finds too, from More (its List is always the list). */
   const find = useBuildFind({ targets: findTargets, isFolded, enabled: phone || lens === "list" });
@@ -3632,7 +3640,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} openAt={openAt} onClose={() => { setEditId(null); setEditBox(null); setOpenAt(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} outputs={groupOutputsByStep} onNavigate={openTile} openAt={openAt} onClose={() => { setEditId(null); setEditBox(null); setOpenAt(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>
@@ -3718,6 +3726,7 @@ function SandboxPageBody() {
         groups={groups}
         names={listFacts.names}
         outputs={groupOutputsByStep}
+        built={madeAsBuilt}
         open={links.openPart ?? (setupOpen ? `node:${setupOpen}` : null)}
         fromPost={links.fromPost}
         onBackToPost={links.backToPost}

@@ -1,4 +1,4 @@
-// WD-04: a window's Inputs and Outputs are the tabs on its tile's edges, in order and colour (README Decisions 6 and 7), and no
+// WD-04, TR-04: a window's Inputs are the inputs row of its tile, in order (WD README Decisions 6 and 7), and no
 // window says "Output of".
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
@@ -23,8 +23,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const tabsOf = (root: ParentNode, id: string, edge: "top" | "bottom") =>
-  [...root.querySelectorAll(`[data-edge-step="${id}"] [data-edge-tabs="${edge}"] [data-edge-tab]`)].map((tab) => ({ key: tab.getAttribute("data-edge-tab"), name: tab.querySelector("span")?.textContent, colour: (tab as HTMLElement).style.color }));
+/** TR-04: what a tile says it takes in: its inputs row, one reference each. */
+const inputsOf = (root: ParentNode, id: string) => [...root.querySelectorAll(`[data-testid="step-inputs"][data-edge-step="${id}"] [data-edge-tab]`)].map((one) => ({ key: one.getAttribute("data-edge-tab"), name: one.querySelector("span:not([aria-hidden])")?.textContent }));
 
 const rowsOf = (section: string) =>
   [...screen.getByTestId(section).querySelectorAll('[data-testid="edge-row"]')].map((row) => {
@@ -46,25 +46,24 @@ function openWindow(step: Step, steps: readonly Step[], names: Record<string, st
     );
 }
 
-describe("a window carries its tile's tabs", () => {
-  it("bakery: for every step the window's Inputs are the tile's top tabs and its Outputs are the bottom tabs, in order and colour", () => {
+describe("a window carries its tile's inputs", () => {
+  it("bakery: for every step the window's Inputs are the tile's inputs row, in order, and nothing is drawn on a tile's edge", () => {
     const props = sandboxListProps("bakery");
     render(
       <MemoryRouter>
         <BuildList {...props} onSelect={vi.fn()} />
       </MemoryRouter>,
     );
-    const tiles = new Map(everyStep(props.steps).map((step) => [step.id, { top: tabsOf(document, step.id, "top"), bottom: tabsOf(document, step.id, "bottom") }]));
+    const tiles = new Map(everyStep(props.steps).map((step) => [step.id, inputsOf(document, step.id)]));
+    expect(document.querySelector("[data-edge-tabs]")).toBeNull();
     cleanup();
     let checked = 0;
     for (const step of everyStep(props.steps)) {
-      const tile = tiles.get(step.id) as { top: ReturnType<typeof tabsOf>; bottom: ReturnType<typeof tabsOf> };
+      const tile = tiles.get(step.id) ?? [];
       openWindow(step, props.steps, props.names);
       const inputs = screen.queryByTestId("edge-inputs") ? rowsOf("edge-inputs") : [];
-      expect(inputs.map(({ key, name, colour }) => ({ key, name, colour })), `${step.number} Inputs`).toEqual(tile.top);
-      const outputs = (screen.queryByTestId("edge-outputs") ? rowsOf("edge-outputs") : []).filter((row) => !row.text.includes("Made here"));
-      expect(outputs.map(({ key, name, colour }) => ({ key, name, colour })), `${step.number} Outputs`).toEqual(tile.bottom);
-      if (tile.top.length > 0 || tile.bottom.length > 0) checked += 1;
+      expect(inputs.map(({ key, name }) => ({ key, name })), `${step.number} Inputs`).toEqual(tile);
+      if (tile.length > 0) checked += 1;
       cleanup();
     }
     expect(checked).toBeGreaterThan(0);
@@ -99,7 +98,7 @@ describe("a window carries its tile's tabs", () => {
     }
   });
 
-  it("pointing at a row outlines its tab on the tile behind, and pointing at the tab outlines its row", () => {
+  it("pointing at a row outlines its reference on the tile behind, and pointing at the reference outlines its row", () => {
     const props = sandboxListProps("bakery");
     render(
       <MemoryRouter>
@@ -124,7 +123,7 @@ describe("a window carries its tile's tabs", () => {
 });
 
 describe("LC-08 (R1): an output row in its own step's window", () => {
-  const row = (id: string, place: string, usedIn: string[]): EdgeRow => ({ key: `m-${id}`, id, name: id === "s1" ? "Step 1 · Homepage copy" : "routing-plan.md", place, note: null, order: 0, open: "s2", sent: false, usedIn, usedInIds: usedIn });
+  const row = (id: string, place: string, usedIn: string[]): EdgeRow => ({ key: `m-${id}`, id, name: id === "s1" ? "Step 1 · Homepage copy" : "routing-plan.md", place, number: null, kind: "File", note: null, order: 0, open: "s2", sent: false, usedIn, usedInIds: usedIn });
 
   it("says only where the step's own result is used: the header and the row's name already say Step 1", () => {
     expect(outputLine("s1", row("s1", "1 · Prompt", ["2"]))).toMatch(/^Used in Step 2/);
