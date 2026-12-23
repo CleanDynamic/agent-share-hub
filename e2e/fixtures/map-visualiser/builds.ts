@@ -14,10 +14,19 @@ type Kind = "prompt" | "document" | "code" | "dataset" | "eval_run" | "manual_st
  * TR-05: `ran_against` names the pieces a command ran against (stored as `uses`) and `log_line` its line in the session's log (`source_ref`).
  */
 type Made = [Kind, string, Record<string, unknown>?];
-/** One step: its kind, title, words, moment, what it made (outputs, no moment of their own) and which earlier outputs it uses. `tried_with` names commands, for a Check. */
-interface StepSpec { kind: Kind; title: string; text?: string; moment: number; makes?: Made[]; uses?: string[]; tried_with?: string[]; extra?: Record<string, unknown> }
-interface SessionSpec { tool: string; model: string; date: string; title: string; part: string; withAbove?: boolean; description?: string; picture?: string; layout?: "stack" | "centre" | "picture" | "picture-left"; align?: "left" | "centre" | "right" | "full"; fill?: string; steps: StepSpec[] }
-interface BuildSpec { n: number; slug: string; title: string; outcome: string; parts: [string, string][]; canvas: string; sessions: SessionSpec[] }
+/** LP-00: a tile inside a step: a subagent it started or a Check in it, or (`setups`) an agent it set up, with its payload. `as` names it for a link. */
+interface Inner { kind: "agent_config" | "eval_run"; title: string; as?: string; payload: Record<string, unknown>; /** The setup it was started from, by name, with the version it used. */ from?: [string, number] }
+/**
+ * One step: its kind, title, words, moment, what it made (outputs, no moment of their own) and which earlier outputs it uses. `tried_with` names commands, for a Check.
+ * LP-00: `later` is a step the LP series added, `inside` the tiles inside it, `setups` the agents it set up, `branches` the sessions
+ * (1-based) whose branch it takes in.
+ */
+export interface StepSpec { kind: Kind; title: string; text?: string; moment: number; makes?: Made[]; uses?: string[]; tried_with?: string[]; extra?: Record<string, unknown>; later?: true; inside?: Inner[]; setups?: Inner[]; branches?: number[] }
+/** LP-00: `beside` is the sessions (1-based) it ran at the same time as, `facts` what else `sessions_meta` holds of it. */
+export interface SessionSpec { tool: string; model: string; date: string; title: string; part: string; withAbove?: boolean; description?: string; picture?: string; layout?: "stack" | "centre" | "picture" | "picture-left"; align?: "left" | "centre" | "right" | "full"; fill?: string; beside?: number[]; facts?: Record<string, unknown>; steps: StepSpec[] }
+/** LP-00: what a link names: a step or a piece by its name, a session by its number. */
+export interface LinkNames { node: (name: string) => string; session: (n: number) => string }
+export interface BuildSpec { n: number; slug: string; title: string; outcome: string; parts: [string, string][]; canvas: string; sessions: SessionSpec[]; /** LP-00: `making.links`, in the shape of design/reference/loops/README.md. */ links?: (names: LinkNames) => Record<string, unknown>[] }
 
 /**
  * `rule`: the shape the tile rule reads. `legacy`: the shape these builds had on main before TR-00 (made files are tiles, `step: true`,
@@ -41,6 +50,9 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
   // The pieces the tile rule adds take ids from 501 up, so every id main had stays the id of the same node.
   let added = 500;
   const addedId = () => `3000000${n}-0000-4000-8000-${pad(++added)}`;
+  // LP-00: what the LP series adds takes ids from 601 up, for the same reason.
+  let later = 600;
+  const laterId = () => `3000000${n}-0000-4000-8000-${pad(++later)}`;
   const nodes: Record<string, unknown>[] = [];
   const named = new Map<string, string>(); // output title -> node id
   const moments: Record<string, number> = {};
@@ -48,12 +60,16 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
   const meta: Record<string, unknown> = {};
   spec.sessions.forEach((s, i) => {
     const k = key(i);
-    meta[k] = { tool: s.tool, model: s.model, date: s.date, title: s.title, workstream: s.part, ...(s.withAbove ? { withAbove: true } : null), messages: 6 + i };
+    meta[k] = { tool: s.tool, model: s.model, date: s.date, title: s.title, workstream: s.part, ...(s.withAbove ? { withAbove: true } : null), messages: 6 + i, ...(s.beside ? { parallelWith: s.beside.map((other) => key(other - 1)) } : null), ...s.facts };
     boxes[k] = { description: s.description, picture: s.picture, layout: s.layout, align: s.align, fill: s.fill };
     for (const st of s.steps) {
-      const id = nid();
+      const id = st.later ? laterId() : nid();
       moments[id] = st.moment;
-      const uses = (st.uses ?? []).map((name) => named.get(name)).filter(Boolean).map((node_id) => ({ kind: "output", node_id }));
+      if (!named.has(st.title)) named.set(st.title, id);
+      const uses = [
+        ...(st.uses ?? []).map((name) => named.get(name)).filter(Boolean).map((node_id) => ({ kind: "output", node_id })),
+        ...(st.branches ?? []).map((other) => ({ kind: "branch", node_id: key(other - 1) })),
+      ];
       const payload: Record<string, unknown> = { session: k, ...(st.extra ?? {}) };
       // TR-00 (reference README, Decision 9): a Check names the commands it was tried with, by node id.
       if (rule && st.tried_with) payload.tried_with = st.tried_with.map((name) => named.get(name)).filter(Boolean);
@@ -62,19 +78,29 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
       // even in a session that holds nothing else (the newsletter's House style).
       if (st.kind === "system_prompt") payload.step = true;
       if (st.kind === "eval_run") Object.assign(payload, { tested: st.text ?? st.title, passing: "Every case passes", status: "pass", uses });
-      if (st.kind === "manual_step") Object.assign(payload, { text: st.text ?? st.title, tool: s.tool });
+      if (st.kind === "manual_step") Object.assign(payload, { text: st.text ?? st.title, tool: s.tool, ...(uses.length > 0 ? { uses } : null) });
       if (st.kind === "dataset") Object.assign(payload, { step: true, description: st.text ?? st.title, format: "csv", columns: ["id", "value"] });
       if (st.kind === "integration") Object.assign(payload, { step: true, service: st.title, connection: "mcp", scopes: st.text ?? "" });
       if (st.kind === "agent_config") Object.assign(payload, { model: s.model, system_prompt: st.text ?? st.title, uses, trigger: { kind: "event", detail: "a new item arrives" } });
       nodes.push({ id, build_id: buildId, parent_id: null, position: nodes.length, type: st.kind, title: st.title, note: null, payload, source_ref: null, event_id: null, is_gap: false, created_at: T });
+      const from = (inner: Inner) => (inner.from ? { uses: [{ kind: "output", node_id: named.get(inner.from[0]), agent_version: inner.from[1] }] } : null);
+      const innerRow = (inner: Inner, parent: string | null, position: number, payload: Record<string, unknown>) => {
+        const innerId = laterId();
+        named.set(inner.as ?? inner.title, innerId);
+        nodes.push({ id: innerId, build_id: buildId, parent_id: parent, position, type: inner.kind, title: inner.title, note: null, payload: { session: k, ...inner.payload, ...from(inner), ...payload }, source_ref: null, event_id: null, is_gap: false, created_at: T });
+      };
+      for (const setup of st.setups ?? []) innerRow(setup, null, nodes.length, { made_by: id });
+      (st.inside ?? []).forEach((inner, at) => innerRow(inner, id, at + 1, inner.kind === "agent_config" ? { subagent: true } : {}));
       let order = 0;
       for (const [kind, name, own = {}] of st.makes ?? []) {
         if (!rule && (RULE_ONLY.has(kind) || own.workflow)) continue;
-        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, note = null, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number; note?: string } & Record<string, unknown>;
-        const oid = RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
+        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, note = null, later: isLater = st.later, version_of: versionOf, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number; note?: string; later?: true; version_of?: string } & Record<string, unknown>;
+        // `version_of` names the piece of code this one is a later version of (stored as `based_on`).
+        const basedOn = versionOf ? { based_on: named.get(versionOf) } : null;
+        const oid = isLater ? laterId() : RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
         named.set((as as string | undefined) ?? name, oid);
         const op: Record<string, unknown> = { session: k, made_by: id, ...(rule ? { order: ++order } : null) };
-        if (kind === "code") Object.assign(op, { filename: name, language: "ts", source: `// ${name}\nexport {};\n`, tool: s.tool });
+        if (kind === "code") Object.assign(op, { filename: name, language: "ts", source: `// ${name}\nexport {};\n`, tool: s.tool, ...keys, ...basedOn });
         else if (kind === "command") Object.assign(op, { command: name, requested_by: "harness", harness: s.tool, ...keys, ...(ranAgainst ? { uses: ranAgainst.map((used) => named.get(used)).filter(Boolean).map((node_id) => ({ kind: "output", node_id })) } : null) });
         else if (kind === "text") {
           const plan = keys.plan as Record<string, unknown> | undefined;
@@ -86,6 +112,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
     }
   });
   const order = spec.sessions.map((_, i) => key(i));
+  const links = spec.links?.({ node: (name) => named.get(name) ?? "", session: (n) => key(n - 1) });
   const making = {
     sessions: [],
     workstreams: spec.parts.map(([k, name]) => ({ key: k, name })),
@@ -95,6 +122,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
     map_moments: moments,
     map_boxes: boxes,
     map_canvas: spec.canvas,
+    ...(links ? { links } : null),
   };
   const build = {
     id: buildId, creator_id: ME, slug: rule ? spec.slug : `${spec.slug}-legacy`, title: spec.title, outcome: spec.outcome, shape: "app", status: "published", completeness: 0,
@@ -237,8 +265,8 @@ const newsletterSpec: BuildSpec = {
 };
 export const newsletter = makeBuild(newsletterSpec);
 
-/* A long coding build: a CLI moved to typed config. Slate canvas, blue boxes. */
-const cliSessions: SessionSpec[] = [
+/* A long coding build: a CLI moved to typed config. Slate canvas, blue boxes. LP-00: as it was before the LP series (`cli-plain`); `./loops.ts` adds the rest. */
+export const cliPlainSessions: SessionSpec[] = [
   { tool: "claude-code", model: "Opus 5.5", date: "2026-11-03", title: "Read the codebase", part: "a", fill: "blue", description: "Map every place config is read today.", steps: [
     { kind: "prompt", title: "List every config read and its default", moment: 1, makes: [["document", "config-audit.md"]] },
     { kind: "prompt", title: "Group the reads by command", moment: 2, uses: ["config-audit.md"], makes: [["document", "config-by-command.md"]] },
@@ -286,13 +314,14 @@ const cliSessions: SessionSpec[] = [
     { kind: "manual_step", title: "Tag and publish to npm", text: "git tag v3.0.0\nnpm publish", moment: 14 },
   ] },
 ];
-const cliSpec: BuildSpec = {
+export const cliSpec: BuildSpec = {
   n: 3, slug: "cli-typed-config", title: "Typed config for an open-source CLI", canvas: "slate",
   outcome: "A CLI's 60 loose config reads replaced by one typed schema, with a migration, readable errors and generated docs.",
   parts: [["a", "Understand"], ["b", "Schema and commands"], ["c", "Errors and docs"], ["d", "Release"]],
-  sessions: cliSessions,
+  sessions: cliPlainSessions,
 };
-export const cli = makeBuild(cliSpec);
+/** LP-00: the CLI build with no subagents, fan-out, loop, join or links, under ids of its own. */
+export const cliPlain = makeBuild({ ...cliSpec, n: 5, slug: "cli-typed-config-plain", title: `${cliSpec.title}, plain` });
 
 /* Launch visuals for a coffee roaster: images in parallel, a plum canvas in violet. */
 const launchSpec: BuildSpec = {
@@ -324,8 +353,6 @@ const launchSpec: BuildSpec = {
   ],
 };
 export const launch = makeBuild(launchSpec);
-
-export const extraBuilds = [newsletter, cli, launch];
 
 /** TR-00: the three builds as main stored them before the tile rule, for TR-02's proof that old builds still read. */
 export const legacyBuilds = { newsletter: makeBuild(newsletterSpec, "legacy"), cli: makeBuild(cliSpec, "legacy"), launch: makeBuild(launchSpec, "legacy") };

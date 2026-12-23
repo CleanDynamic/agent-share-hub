@@ -19,8 +19,8 @@ import { canMovePiece, movedTo, numbersById, pieceRowOf } from "./pieceOrder";
 import { madeOutputs } from "./placement";
 import type { BuildNode, NodeTree } from "./types";
 
-const BUILD = MAP_VISUALISER_BUILDS.cli.build.id as string;
-const NODES = MAP_VISUALISER_BUILDS.cli.nodes as unknown as BuildNode[];
+const BUILD = MAP_VISUALISER_BUILDS["cli-plain"].build.id as string;
+const NODES = MAP_VISUALISER_BUILDS["cli-plain"].nodes as unknown as BuildNode[];
 const TREE = nestNodes(NODES);
 const read = (tree: readonly NodeTree[]) => {
   const steps = buildSteps(tree);

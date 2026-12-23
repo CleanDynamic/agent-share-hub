@@ -36,6 +36,10 @@
      visualiser fixture under the rule), in every shot drawn from the build here. The CLI build opens on Session 3 with Step 4 selected,
      the newsletter on Session 7 with Step 7 selected: `page` is the build page, `list` the composer's List and `editor` its window.
 
+   - LP-00 `&build=cli&group=planner|fan-out|parallel|join|loop`: the CLI build with the LP series' sample data, opened on the step each
+     group is about, in `page` (the build page) and `list` (the composer's List). `&build=cli-plain` is the build without that data,
+     and the same `&group=` opens it on the step the group's making flow starts from.
+
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
@@ -101,7 +105,7 @@ import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/de
 import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
-import { isTileRuleName, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
+import { isTileRuleName, loopGroupOf, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
 const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "embed", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
@@ -134,7 +138,7 @@ const BUILDS = {
 
 /** TR-00: what changes with `&build=cli` or `&build=newsletter`. Neither build has a Result or pictures. */
 const tileRuleKit = (one: TileRuleBuild) => ({ names: one.names, results: [] as ListResult[], media: one.media, src: new Map<string, string>() as ReadonlyMap<string, string>, step: one.step, session: one.session, build: one.ref, line: one.line });
-const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter), missing: tileRuleKit(TILE_RULE_BUILDS.missing) };
+const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), "cli-plain": tileRuleKit(TILE_RULE_BUILDS["cli-plain"]), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter), missing: tileRuleKit(TILE_RULE_BUILDS.missing) };
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
 const DEMO_BUILD = "connected-bakery";
@@ -183,7 +187,10 @@ function ConnectedShots(_: DesignPageProps) {
   /* TR-00: `&build=cli`, `&build=newsletter`, the tile rule's example builds. */
   const named = params.get("build");
   const rule = isTileRuleName(named) ? TILE_RULE_BUILDS[named] : null;
-  const kit = isTileRuleName(named) ? TILE_RULE_KITS[named] : iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery;
+  /* LP-00: `&group=`, the step a group is about. */
+  const askedGroup = params.get("group");
+  const at = useMemo(() => loopGroupOf(named, askedGroup), [named, askedGroup]);
+  const kit = useMemo(() => (isTileRuleName(named) ? { ...TILE_RULE_KITS[named], ...at } : iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery), [named, at, iht, grouped]);
   // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
   const extra = params.get("extra") === "sw05a";
   const build = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
@@ -198,9 +205,9 @@ function ConnectedShots(_: DesignPageProps) {
   const links = useReaderPostLinks({ tree: build.tree, making, enabled: true, onFocus: setFocus });
   /** CN-11: an address that names a step opens at it, as `BuildPage` opens. */
   useEffect(() => {
-    const id = addressedStep();
+    const id = addressedStep() ?? at?.step;
     if (id) setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
-  }, []);
+  }, [at]);
   /** CS-03: the bakery's post as the build page reads it, for the post group. */
   const pageThread = useMemo<BuildThreadView>(
     () => ({

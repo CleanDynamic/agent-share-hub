@@ -106,7 +106,7 @@ describe("a producing step that was not recorded (Part 3)", () => {
     expect(Object.keys(unplaced)).toEqual([MISSING_IDS.session]);
     expect(unplaced[MISSING_IDS.session].map((piece) => [piece.id, piece.number])).toEqual([[loose.id, ""]]);
     const numbers = (of: readonly NodeTree[]) => buildSteps(of).map((step) => [step.id, step.number]);
-    expect(numbers(tree)).toEqual(numbers(nestNodes(MAP_VISUALISER_BUILDS.cli.nodes as unknown as BuildNode[])));
+    expect(numbers(tree)).toEqual(numbers(nestNodes(MAP_VISUALISER_BUILDS["cli-plain"].nodes as unknown as BuildNode[])));
   });
 
   it("moves into a step last, with the same id and the same source", async () => {

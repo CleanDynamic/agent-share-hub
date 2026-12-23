@@ -19,7 +19,7 @@ import { StepsList } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
 import { readerViewOf } from "./readerView";
 
-const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
+const { build, nodes } = MAP_VISUALISER_BUILDS["cli-plain"];
 const rows = nodes as unknown as BuildNode[];
 const idOf = (title: string) => rows.find((row) => row.title === title)?.id as string;
 const step5 = idOf("Add the migration from v1 files");

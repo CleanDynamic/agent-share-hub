@@ -187,7 +187,7 @@ describe("MV-07 the Map editor", () => {
   });
 
   it("a step held by the steps whose files it takes in is refused Earlier, with the reason", () => {
-    const { container } = edit("cli");
+    const { container } = edit("cli-plain");
     clickTile(container, "Write the schema from the audit");
     // Not on the top row: earlier is held by the audit's steps.
     expect((screen.getByTestId("moment-earlier") as HTMLButtonElement).disabled).toBe(true);

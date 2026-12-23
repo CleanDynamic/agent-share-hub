@@ -1,8 +1,8 @@
-/* MV-00 — /dev/map-visualiser: the Map visualiser's four example builds (e2e/fixtures/map-visualiser/), drawn through the build
+/* MV-00 — /dev/map-visualiser: the Map visualiser's example builds (e2e/fixtures/map-visualiser/), drawn through the build
    page's Map as main has it today (`ReaderMap`, the stack on a phone), from the build page's own view of a build
    (`readerViewOf`). MV-02 to MV-07 screenshot this page as the Map changes.
 
-   DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. `?build=iht|newsletter|cli|launch` picks the build (the IHT
+   DEV ONLY: registered behind `import.meta.env.DEV` in App.tsx. `?build=iht|newsletter|cli|launch|cli-plain` picks the build (the IHT
    desk calculator when absent or unknown), `?theme=noon|dusk` the theme. `?shot=` is carried on the page as `data-shot`;
    MV-02: `?shot=map` draws the series' Map (`MomentMap`) in place of `ReaderMap`. MV-03: `?shot=list` draws the build page's
    List (`StepsList`), for its file tabs. Nothing is written. */

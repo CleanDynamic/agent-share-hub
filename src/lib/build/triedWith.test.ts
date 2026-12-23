@@ -14,7 +14,7 @@ import { dropFile, dropNodes } from "./removeNodes";
 import { TRIED_COPY, checksToAdd, commandsOf, listedIn, triedViewOf, triedWithOf, withTried, withoutTried } from "./triedWith";
 import type { BuildNode, NodeTree } from "./types";
 
-const rows = MAP_VISUALISER_BUILDS.cli.nodes as unknown as BuildNode[];
+const rows = MAP_VISUALISER_BUILDS["cli-plain"].nodes as unknown as BuildNode[];
 const check = rows.find((row) => triedWithOf(row.payload)) as BuildNode;
 const other = rows.find((row) => row.type === "eval_run" && row.id !== check.id) as BuildNode;
 const [first, second] = triedWithOf(check.payload)?.ids as string[];

@@ -21,7 +21,7 @@ const rowsOf = (nodes: readonly unknown[]) => nodes as (BuildNode & { payload: R
 /** The rows as a feed card reads them: a few columns, no tree. */
 const cardRows = (nodes: readonly unknown[]) => rowsOf(nodes).map((row) => ({ ...lightFieldsOf(row.payload), id: row.id, build_id: row.build_id, parent_id: row.parent_id, type: row.type, title: row.title, position: row.position, is_gap: false, source_ref: row.source_ref }) as CardNode);
 
-const CLI = MAP_VISUALISER_BUILDS.cli;
+const CLI = MAP_VISUALISER_BUILDS["cli-plain"];
 const tree = nestNodes(rowsOf(CLI.nodes) as BuildNode[]);
 const making = CLI.build.making as unknown as Record<string, never>;
 
@@ -41,7 +41,7 @@ describe("stepAndOutputCounts (TR-02)", () => {
     expect(countsWords({ steps: 2, outputs: 0 })).toBe("2 steps");
   });
 
-  for (const [name, build] of [["the CLI build", MAP_VISUALISER_BUILDS.cli], ["its legacy copy", MAP_VISUALISER_LEGACY.cli], ["the newsletter build", MAP_VISUALISER_BUILDS.newsletter]] as const) {
+  for (const [name, build] of [["the CLI build", MAP_VISUALISER_BUILDS["cli-plain"]], ["its legacy copy", MAP_VISUALISER_LEGACY.cli], ["the newsletter build", MAP_VISUALISER_BUILDS.newsletter]] as const) {
     it(`is the same everywhere for ${name}`, () => {
       const nested = nestNodes(rowsOf(build.nodes) as BuildNode[]);
       const { steps } = stepAndOutputCounts(nested);

@@ -114,6 +114,22 @@ These replace the older words in the last column. AG-00 changed the words here; 
 | How they worked together | Who sent what to whom in a team, who took over, and what repeated or waited | Orchestration pattern |
 | At most 3 times | A limit that says what it counts: times, tool calls, minutes, spend; review cycles only where a reviewer sends work back | At most n rounds |
 
+### Loops, parallel sessions and fan-out (LP series)
+
+How pieces relate across a build. None of these is a new kind of piece: a group holds references to steps and sessions that keep their own home. LP-00 added the words; each screen changes in the LP prompt that draws it.
+
+| Word | Means | Not |
+| --- | --- | --- |
+| Ran beside | Sessions that ran at the same time ("3 sessions ran beside each other") | Swarm |
+| Repeats | A design that ran turns ("Reviews repeat") | Loop, as a kind |
+| Turn | One go round a loop | Run, Iteration |
+| Starts one for each | One setup applied to every item in a list | |
+| Agents this step started | A fan-out's counts, setups and tasks | Swarm, Workers |
+| Came together in | The step that used the earlier work as its inputs | Synthesiser |
+| Set up to, Recorded | The design, and what happened | |
+| Included | How many of the reported pieces were supplied ("6 conversations included") | |
+| Tasks chosen during the work | The roles or tasks were not fixed beforehand | |
+
 ### Step windows (WD series)
 
 | Word | Means | Not |
@@ -247,6 +263,8 @@ MC series (`design/prompts/mc-series/`, `design/reference/connector/README.md`):
 ### Words that are out
 
 proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
+
+From the LP series: swarm (as a kind or a heading), synthesiser (as a kind), orchestrator, run, trace, span, worker (on screen), strong, cheap, saving.
 
 `t.evidence` is a colour token name in the theme. It can stay in code; it never becomes a word on screen.
 
