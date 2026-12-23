@@ -170,7 +170,7 @@ describe("everything at once, in the composer", () => {
   it("reads the check's runs, the agent's way it ran and its notes, and the result as a trained model", async () => {
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-chk"))));
-    expect(within(screen.getByRole("region", { name: "Passed and total" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(screen.getByRole("region", { name: "Met and total" })).getAllByRole("listitem")).toHaveLength(3);
     cleanup();
     render(createElement(MemoryRouter, null, createElement(DetailsPanel, shapeDetailsProps("everything", "e-a1"))));
     // AG-07: what is not in the four blocks is behind one link.

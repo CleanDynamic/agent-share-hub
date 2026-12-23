@@ -172,8 +172,8 @@ describe("the windows", () => {
 
   it("draws a check's three answers and its runs", () => {
     open("node:o-k1");
-    for (const label of ["Test description", "Pass criteria", "Failure notes", "Passed and total"]) expect(screen.getByRole("heading", { name: label })).toBeTruthy();
-    expect(screen.getByText("14 Oct · 40 of 40 passed")).toBeTruthy();
+    for (const label of ["Pass criteria", "Failure notes", "Met and total"]) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByText("14 Oct · 40 of 40 met")).toBeTruthy();
   });
 
   it("draws a file with Download", () => {

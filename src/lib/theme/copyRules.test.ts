@@ -274,6 +274,7 @@ export const ALLOW: Record<string, Record<string, string>> = {
     "src/pages/site/notfound/notFoundModel.ts|If you were looking for a project, it may have been removed.": "Synth 15: the 404's line for an old /project/ address, the same words ProjectDetail's own state says; not a build",
   },
   workflow: {
+    "src/pages/site/compose/EditFileDialog.tsx|This file is a workflow": "TR-07: a file from n8n or another automation platform is a Workflow piece; not a build",
     "src/pages/site/compose/detailsModel.ts|The command or workflow": "a tool's command or CI workflow file; not a build",
   },
 };

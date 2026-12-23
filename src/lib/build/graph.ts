@@ -112,6 +112,7 @@ import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOr
 import { filePayloadOf, fileRefusal, workflowFactsOf, type FileInput, type WorkflowFacts } from "./workflowFacts";
 import type { ReadWorkflow } from "./workflowFile";
 import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
+import { triedWithOf, withTried, withoutTried, type Tried } from "./triedWith";
 import { textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -472,6 +473,8 @@ export interface CheckFacts {
   fromOriginal?: true;
   /** SW-08: what it tested (`tests`), else the step whose output it uses, as older checks said it. */
   tests?: Tested;
+  /** TR-08: the commands it was tried with. Absent when it says none. */
+  tried?: Tried;
 }
 
 /** CA-05 P7: one run of a check: the day and how many passed of how many. */
@@ -992,6 +995,7 @@ function checkFacts(payload: Payload, cases: readonly CheckCase[] = []): CheckFa
     ...(hasComparison(payload) ? { comparison: comparisonOf(payload) } : null),
     ...(payload.from_original === true ? { fromOriginal: true as const } : null),
     ...(testedByCheck(payload) ? { tests: testedByCheck(payload) as Tested } : null),
+    ...(triedWithOf(payload) ? { tried: triedWithOf(payload) as Tried } : null),
   };
 }
 
@@ -1357,7 +1361,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
-    ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
+    ...(kind === "command" ? { command: { ...commandFactsOf(payload, node.source_ref), note: stringOf(node.note)?.trim() || null } } : null),
     ...(kind === "text" ? { written: textFactsOf(payload, node.source_ref) } : null),
     ...(kind === "file" && workflow ? { workflow } : null),
     // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
@@ -2269,6 +2273,21 @@ export async function addRouteTool(node: BuildNode, toolId: string): Promise<Bui
   return next === payload ? node : upsertNode(withPayload(node, next));
 }
 
+/** TR-08: the commands a Check was tried with, as the builder lists them (`payload.tried_with`). */
+export async function setTriedWith(node: BuildNode, ids: readonly string[], tree: readonly NodeTree[]): Promise<BuildNode> {
+  if (node.type !== CHECK_TYPE) throw refuse("setTriedWith", "Only a check lists commands.");
+  const commands = new Set(treeNodes(tree).filter((one) => one.type === COMMAND_TYPE || (one.type === MANUAL_STEP_TYPE && manualCommandOf(one.payload))).map((one) => one.id));
+  if (ids.some((id) => !commands.has(id))) throw refuse("setTriedWith", "That command is not in this build.");
+  return upsertNode(withPayload(node, withTried(payloadOf(node), ids)));
+}
+
+/** TR-08: these nodes have gone: a Check that lists one lets go of it, and keeps count. Nothing is written when none did. */
+export async function dropTried(node: BuildNode, ids: ReadonlySet<string>): Promise<BuildNode> {
+  const payload = payloadOf(node);
+  const next = withoutTried(payload, ids);
+  return next === payload ? node : upsertNode(withPayload(node, next));
+}
+
 /** Keep a suggestion from being offered again. `key` is "<kind>:<node_id>". */
 export async function dismissSuggestion(node: BuildNode, key: string): Promise<BuildNode> {
   const [kind, ...rest] = key.split(":");
@@ -3077,7 +3096,7 @@ export function checkRefusal(input: Omit<CheckInput, "testedStep">): string | nu
   for (const n of input.cases?.length ? [] : [input.passed, input.total]) {
     if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
   }
-  if (!input.cases?.length && input.passed > input.total) return "Passed: no more than total";
+  if (!input.cases?.length && input.passed > input.total) return "Met: no more than total";
   const day = (input.runAt ?? "").trim();
   if (day && !isIsoDay(day)) return "Format: 2026-10-12";
   return null;
@@ -3091,7 +3110,7 @@ export function checkRunsRefusal(runs: readonly CheckRun[], context?: { cases: n
     for (const n of [run.passed, run.total]) {
       if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
     }
-    if (run.passed > run.total) return "Passed: no more than total";
+    if (run.passed > run.total) return "Met: no more than total";
   }
   // SV-29 P4: ids are named once, a comparison names an earlier run, and with cases and runs per case the total is cases × runs.
   const newestFirst = [...runs].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
@@ -3189,16 +3208,19 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const checkDay = (day: string): string => (isIsoDay(day) ? `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}` : day);
 
 /**
- * CA-03 P5: a check's one status line, "Passed 14 of 14 runs · since 12 Oct", and whether every run passed (the dot is
- * `--evidence` then, `--cat-breakage` otherwise). Null when it has no runs to count.
+ * CA-03 P5: a check's one status line, "Met 14 of 14 · since 12 Oct", and whether every run met its criteria. Null when it has no runs to count.
  */
 export function checkStatus(check: Pick<CheckFacts, "passed" | "total" | "runAt"> & Partial<Pick<CheckFacts, "casesPerRun" | "runsPerCase">>): { allPassed: boolean; line: string } | null {
   if (check.passed === null || check.total === null) return null;
   const since = check.runAt ? ` · since ${checkDay(check.runAt)}` : "";
-  // SV-29 P4: "Passed 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
-  if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Passed ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
-  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total}${since}` };
+  // TR-08 (tile rule Decision 14): "Met", as its pass criteria say it; a count is a fact, and says nothing is proved.
+  // SV-29 P4: "Met 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
+  if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Met ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
+  return { allPassed: check.passed === check.total, line: `Met ${check.passed} of ${check.total}${since}` };
 }
+
+/** TR-08: a round of a check, or its newest counts: "40 of 40 met". */
+export const metLine = (met: number, total: number): string => `${met} of ${total} met`;
 
 /** CA-12 P12: what a check can test: any step but another check. It no longer needs an agent or code. */
 const CHECKABLE: ReadonlySet<StepKind> = new Set(["prompt", "agent", "team", "manual", "code", "file", "tool"]);

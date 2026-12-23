@@ -139,8 +139,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Keys that hold a node reference even when the registry does not say so. */
 function isNodeRefKey(key: string): boolean {
-  // SW-08 P4: what a check tests and the session step that made a piece are node references too.
-  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by" || key === "changed_in";
+  // SW-08 P4: what a check tests and the session step that made a piece are node references too; TR-06, TR-08: an earlier plan, a check's commands.
+  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by" || key === "changed_in" || key === "revision_of" || key === "tried_with";
 }
 
 /** Keys that hold a media reference even when the registry does not say so. */

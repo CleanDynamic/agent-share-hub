@@ -36,7 +36,7 @@ function fill() {
   type("Pass criteria", "The total shows £9.00");
   next();
   next();
-  type("Passed", "14");
+  type("Met", "14");
   type("Total", "14");
   next();
   next();
@@ -53,7 +53,7 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     for (let i = 0; i < 4; i += 1) {
       next();
       if (questionTitle() === "What happened?") {
-        type("Passed", "3");
+        type("Met", "3");
         type("Total", "4");
       }
       titles.push(questionTitle());
@@ -74,14 +74,14 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     next();
     expect(questionTitle()).toBe("What happened?");
     expect(nextButton().disabled).toBe(true);
-    type("Passed", "14");
+    type("Met", "14");
     type("Total", "14");
     expect(nextButton().disabled).toBe(false);
   });
 
   it("draws passed and total side by side as '38 of 40', with no rate, percentage or bar in either place", () => {
     open({ start: "happened" });
-    type("Passed", "38");
+    type("Met", "38");
     type("Total", "40");
     const block = screen.getByTestId("check-runs");
     expect(within(block).getByText("of")).toBeTruthy();
@@ -111,7 +111,7 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     type("Pass criteria", "The total shows £9.00");
     next();
     next();
-    type("Passed", "14");
+    type("Met", "14");
     type("Total", "14");
     type("Date tested", "2026-10-12");
     next();
@@ -131,7 +131,7 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a test case" }));
     fireEvent.change(screen.getByLabelText("In of case 1"), { target: { value: "2 loaves" } });
     fireEvent.change(screen.getByLabelText("Expected of case 1"), { target: { value: "£9.00" } });
-    expect((screen.getByLabelText("Passed") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByLabelText("Met") as HTMLInputElement).value).toBe("1");
     expect((screen.getByLabelText("Total") as HTMLInputElement).value).toBe("1");
     expect(screen.getByText(CHECK_DIALOG_COPY.fromCases)).toBeTruthy();
     next();
@@ -152,7 +152,7 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Metric against a target" }));
     type("Target", "95% correct");
     next();
-    type("Passed", "14");
+    type("Met", "14");
     type("Total", "14");
     type("Failure notes", " It showed £8.99. ");
     next();
@@ -186,7 +186,7 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     for (let i = 0; i < 5; i += 1) {
       seen.push(screen.getByRole("dialog").textContent ?? "");
       if (questionTitle() === "What happened?") {
-        type("Passed", "1");
+        type("Met", "1");
         type("Total", "1");
       }
       next();
@@ -214,9 +214,9 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
     const props = open();
     fill();
     openQuestion("What happened?");
-    type("Passed", "15");
-    expect(screen.getByRole("alert").textContent).toBe("Passed: no more than total");
-    type("Passed", "14");
+    type("Met", "15");
+    expect(screen.getByRole("alert").textContent).toBe("Met: no more than total");
+    type("Met", "14");
     type("Date tested", "2026-13-01");
     expect(screen.getByRole("alert").textContent).toBe("Format: 2026-10-12");
     next();
@@ -226,8 +226,8 @@ describe("Add › Check, the Check progression (SW-08 P3)", () => {
 
   it("takes only digits in the counts", () => {
     open({ start: "happened" });
-    type("Passed", "1a4");
-    expect((screen.getByLabelText("Passed") as HTMLInputElement).value).toBe("14");
+    type("Met", "1a4");
+    expect((screen.getByLabelText("Met") as HTMLInputElement).value).toBe("14");
   });
 
   it("keeps the comparison and eval harness fields under More detail on the review", () => {

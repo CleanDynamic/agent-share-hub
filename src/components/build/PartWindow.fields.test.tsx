@@ -52,7 +52,7 @@ describe("the fields each kind's window shows", () => {
     expect(rows.map((row) => row.label)).toEqual(["How it was tested", "Who judged it", "Scored by", "Model tested"]);
     expect(rows.find((row) => row.key === "scoring")?.value).toBe("Metric against a target · 90 or more");
     open([check], "c", null);
-    expect(screen.getByText("Test description")).toBeTruthy();
+    expect(screen.getAllByText("It loads").length).toBeTruthy();
     expect(screen.getAllByTestId("part-field")).toHaveLength(4);
   });
 

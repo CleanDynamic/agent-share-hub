@@ -136,7 +136,7 @@ test("a check, added by keyboard only, says passed and total and never a rate", 
   await next(page);
 
   await expect(title(page)).toHaveText("What happened?");
-  await tabTo(page, page.getByRole("textbox", { name: "Passed" }));
+  await tabTo(page, page.getByRole("textbox", { name: "Met" }));
   await page.keyboard.type("38");
   await tabTo(page, page.getByRole("textbox", { name: "Total" }));
   await page.keyboard.type("40");

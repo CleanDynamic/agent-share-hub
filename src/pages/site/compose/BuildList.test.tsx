@@ -775,21 +775,21 @@ describe("a check in the List (CA-03 P5)", () => {
       ),
     )?.[1];
 
-  it("reads 'Check', its pass criteria, and a passing status with an --evidence dot (CA-15 P10)", () => {
+  it("reads 'Check', its pass criteria, and its status with a neutral dot (CA-15 P10, TR-08)", () => {
     list(withCheck(checkStep(14, 14, "2026-10-12")));
     const card = screen.getByRole("group", { name: /^Step 9:/ });
     expect(within(card).getByTestId("check-eyebrow").textContent).toBe("Check");
     expect(within(card).getByTestId("check-criteria").textContent).toBe("Pass criteria: The total shows £9.00");
     const status = within(card).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 14 of 14 · since 12 Oct");
-    expect(dotOf(checkStep(14, 14, "2026-10-12"))).toBe("evidence");
+    expect(status.textContent).toBe("Met 14 of 14 · since 12 Oct");
+    expect(dotOf(checkStep(14, 14, "2026-10-12"))).toBe("label");
   });
 
-  it("marks a failing run with a --cat-breakage dot, and leaves out since without a last run", () => {
+  it("says a short run the same way (TR-08: no colour for a result), and leaves out since without a last run", () => {
     list(withCheck(checkStep(13, 14, null)));
     const status = within(screen.getByRole("group", { name: /^Step 9:/ })).getByTestId("check-status");
-    expect(status.textContent).toBe("Passed 13 of 14");
-    expect(dotOf(checkStep(13, 14, null))).toBe("cat-breakage");
+    expect(status.textContent).toBe("Met 13 of 14");
+    expect(dotOf(checkStep(13, 14, null))).toBe("label");
   });
 });
 

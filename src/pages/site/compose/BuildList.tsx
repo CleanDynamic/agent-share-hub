@@ -49,7 +49,7 @@ type MouseEvent as ReactMouseEvent } from "react";
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { ThemeKey } from "@/lib/theme/resolve";
-import { EDGES_COPY, mentionableOutputs, outputUseOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
@@ -1944,7 +1944,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   const routed = useContext(RouteBuildContext) !== null;
   /* CN-12: "1 variable" says what rebuilds put there, once one has; and just after Copy, "Share what you got" stands in the foot. */
   const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
-  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed });
+  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id) ?? pieceOf({ outputs: props.outputs }, id)?.piece.number, { words: false, said, routed });
   const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
   const canShare = useCanShare(step.id);
   const foot = canShare ? (
@@ -2871,7 +2871,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         </KeyText>
       ) : null}
       {showText && status ? (
-        <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
+        <DotLine testId="check-status" dot={t.label} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
           <span style={tnum}>{status.line}</span>
         </DotLine>
       ) : null}

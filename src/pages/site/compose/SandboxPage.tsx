@@ -993,6 +993,7 @@ function SandboxPageBody() {
     bridge,
     steps,
     groups,
+    outputs: groupOutputsByStep,
     removeSessions: edits.onRemoveSessions,
     onGrouped: (group) => referenceActions.setGroupWindow({ draft: { ...group, members: [...group.members] }, isNew: false }),
   });
@@ -1480,11 +1481,15 @@ function SandboxPageBody() {
     },
     [buildId, queryClient],
   );
+  /* TR-08: a Check whose commands a tool linked opens on them. */
+  const openLinked = (id: string) => (select(id), setEditId(id));
   const composedPanel = composed ? (
     <ComposedPanel
       draft={composed}
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
+      links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
+      onOpen={openLinked}
     />
   ) : undefined;
   const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) ? { tool: composed.composedBy } : null;
@@ -2953,6 +2958,8 @@ function SandboxPageBody() {
     onCheckRuns: prompts.setCheckRuns,
     onCheckCases: prompts.setCheckCases,
     onCheckText: prompts.setCheckText,
+    onTried: prompts.setTried,
+    onCommandNote: (id, note) => void prompts.setNote(id, note),
     onCodeSource: prompts.setCodeSource,
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
@@ -3751,6 +3758,7 @@ function SandboxPageBody() {
         onEditSetup={(key) => (setSetupOpen(null), onOpenSetup(key))}
         onDownload={(id) => void download(id)}
         onEditPiece={(id) => (setSetupOpen(null), links.closeWindows(), setWrittenEdit(id))}
+        onTried={prompts.setTried}
         audience="maker"
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}

@@ -87,7 +87,7 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Test method": "How was it tested?",
   Reviewer: "How was it tested?",
   "Scoring method": "How was it tested?",
-  "Passed and total": "What happened?",
+  "Met and total": "What happened?",
   "Test cases": "What happened?",
   "Failure notes": "What happened?",
   "Date tested": "What happened?",

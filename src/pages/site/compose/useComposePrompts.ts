@@ -130,6 +130,7 @@ import {
   type AgentModel,
   setCheckCases,
   setCheckText,
+  setTriedWith,
   setCodeSource,
   type CheckTextPatch,
   addResultTile,
@@ -144,7 +145,7 @@ import {
 import { keptCases } from "@/pages/site/compose/CheckCasesField";
 import type { SessionPrompt, SessionSummary } from "@/lib/build/sessions";
 import { codeWriteFor } from "@/lib/build/codePlaces";
-import { dropFromRoutes } from "@/lib/build/removeNodes";
+import { dropFromChecks, dropFromRoutes } from "@/lib/build/removeNodes";
 import type { CodeSuggestion } from "@/lib/build/sentWithSuggest";
 
 import { addedToast, importNumbers, parsePromptDragData, promptSourceLine } from "./composeModel";
@@ -365,6 +366,8 @@ export interface ComposePrompts {
   setWritten: (id: string, input: TextInput) => void;
   /** TR-07: a file's name, what it is, and its To use it rows when it is a workflow. */
   setFileOf: (id: string, input: FileInput) => void;
+  /** TR-08: the commands a Check was tried with, whole. */
+  setTried: (id: string, ids: readonly string[]) => void;
   /** TF-08: take a made file out of the build and out of the steps that use it. */
   removeMadeFile: (fileId: string) => void;
   /** UI-P66: add a tool or a result, then say which node it is (null if it failed). CA-02 P6: a tool comes named. */
@@ -618,6 +621,7 @@ export function useComposePrompts({
       const fresh = findNode(nodes.current(), user.id);
       if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
     }
+    await dropFromChecks(nodes, [fileId]);
     await deleteNode(fileId);
     nodes.record(fileId, null);
   };
@@ -626,6 +630,7 @@ export function useComposePrompts({
   const dropMadeFiles = async (stepId: string) => {
     const within = new Set(idsWithin(findNode(nodes.current(), stepId)));
     await dropFromRoutes(nodes, [...within]);
+    await dropFromChecks(nodes, [...within]);
     for (const [fileId, maker] of makersOf(nodes.current())) {
       if (within.has(maker) && !within.has(fileId)) await dropFile(fileId);
     }
@@ -819,6 +824,8 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the test cases. Try again.", (node) => setCheckCases(node, keptCases(cases)));
   const setCheckTextOf = (id: string, patch: CheckTextPatch) =>
     void writeStep(id, "Couldn't save the check. Try again.", (node) => setCheckText(node, patch));
+  const setTriedOf = (id: string, ids: readonly string[]) =>
+    void writeStep(id, "Couldn't link the command. Try again.", (node) => setTriedWith(node, ids, nodes.current()));
   const setCodeSourceOf = (id: string, patch: { source?: string; language?: string }) =>
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
@@ -1324,5 +1331,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { addText, setWritten, setFileOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { addText, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

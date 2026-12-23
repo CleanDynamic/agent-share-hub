@@ -42,6 +42,9 @@ export const COMPOSED_COPY = {
   noGaps: "Nothing the sources left out",
   rebuiltTitle: (name: string | null) => (name ? `${name} prompt was rebuilt` : "A prompt was rebuilt"),
   rebuiltWhy: (tool: string | null) => `Not in any source. ${tool ?? "The tool"} wrote it from memory.`,
+  /** TR-08: Checks whose commands the tool linked and the builder has not kept. */
+  links: (n: number) => `${plural(n, "Check has", "Checks have")} commands linked by the tool`,
+  linksWhy: "Readers see them once you keep them. Open the Check to keep or change them.",
   keep: "Keep, marked rebuilt",
   remove: "Remove",
   kept: "Kept, marked rebuilt",
@@ -84,10 +87,13 @@ export interface ComposedPanelProps {
   stepName?: (nodeId: string) => string | null;
   /** The builder's choice for a rebuilt prompt. */
   onSettle?: (nodeId: string, choice: "kept" | "removed") => Promise<void>;
+  /** TR-08: the Checks with links to keep, and how one is opened. */
+  links?: readonly { id: string; name: string }[];
+  onOpen?: (id: string) => void;
   now?: Date;
 }
 
-export function ComposedPanel({ draft, stepName, onSettle, now }: ComposedPanelProps) {
+export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, now }: ComposedPanelProps) {
   const total = VALUE_SOURCES.reduce((sum, s) => sum + draft.values[s], 0);
   const secrets = draft.secrets.reduce((sum, s) => sum + s.count, 0);
   const open = draft.rebuilt.filter((r) => r.settled !== "removed");
@@ -121,6 +127,20 @@ export function ComposedPanel({ draft, stepName, onSettle, now }: ComposedPanelP
           <RebuiltCard key={r.nodeId} nodeId={r.nodeId} settled={r.settled} name={stepName?.(r.nodeId) ?? null} tool={draft.composedBy} onSettle={onSettle} />
         ))}
       </section>
+
+      {links.length > 0 ? (
+        <section data-testid="composed-links" style={SECTION_BREAK}>
+          <h4 style={SECTION_LABEL}>{COMPOSED_COPY.links(links.length)}</h4>
+          <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{COMPOSED_COPY.linksWhy}</p>
+          <div style={{ ...VALUE, ...CHIPS }}>
+            {links.map((link) => (
+              <Button key={link.id} style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => onOpen?.(link.id)}>
+                {link.name}
+              </Button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section data-testid="composed-secrets" style={SECTION_BREAK}>
         <h4 style={SECTION_LABEL}>{COMPOSED_COPY.secrets(secrets)}</h4>

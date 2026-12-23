@@ -53,6 +53,8 @@ export function bufferedHandlers(h: DetailsHandlers, buffer: WriteBuffer): Detai
     onModelRun: later("modelRun", h.onModelRun),
     onCheckRuns: later("checkRuns", h.onCheckRuns),
     onCheckCases: later("checkCases", h.onCheckCases),
+    onTried: later("tried", h.onTried),
+    onCommandNote: later("commandNote", h.onCommandNote),
     onCheckText: h.onCheckText ? (id, patch) => buffer.set(`checkText:${id}:${keysOf(patch)}`, () => h.onCheckText?.(id, patch)) : undefined,
     onCodeSource: h.onCodeSource ? (id, patch) => buffer.set(`codeSource:${id}:${keysOf(patch)}`, () => h.onCodeSource?.(id, patch)) : undefined,
     onToolConnection: later("connection", h.onToolConnection),

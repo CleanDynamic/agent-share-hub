@@ -7,7 +7,7 @@
 // Both read the tree as the composer's node queue holds it, and `dropNodes` is called inside that queue.
 
 import { subtreeIds } from "./buildSnapshot";
-import { TOOL_TYPE, dropRouteRefs, makersOf, removeUse, usesOf, type Use } from "./graph";
+import { CHECK_TYPE, TOOL_TYPE, dropRouteRefs, dropTried, makersOf, removeUse, usesOf, type Use } from "./graph";
 import { deleteNode } from "./nodes";
 import { flatRows } from "./sessionEdit";
 import type { BuildNode, NodeTree } from "./types";
@@ -53,6 +53,7 @@ export async function dropFile(nodes: RemovableNodes, fileId: string): Promise<v
   const file = findNode(nodes.current(), fileId);
   if (!file) return;
   const inside = flatRows([file]).map((row) => row.id);
+  await dropFromChecks(nodes, inside);
   for (const inner of [...inside].reverse()) await deleteNode(inner);
   for (const gone of inside) nodes.record(gone, null);
 }
@@ -70,6 +71,17 @@ export async function dropFromRoutes(nodes: RemovableNodes, ids: readonly string
   }
 }
 
+/** TR-08: these nodes are going: every Check that lists one of them as a command it was tried with lets go of it first. */
+export async function dropFromChecks(nodes: RemovableNodes, ids: readonly string[]): Promise<void> {
+  const going = new Set(ids);
+  for (const node of allNodes(nodes.current())) {
+    if (node.type !== CHECK_TYPE || going.has(node.id)) continue;
+    const fresh = rowOf(node);
+    const saved = await dropTried(fresh, going);
+    if (saved !== fresh) nodes.record(node.id, saved);
+  }
+}
+
 /** These nodes go with what is inside them and the files their tiles make. Call inside the node queue. */
 export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
@@ -80,6 +92,7 @@ export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): 
     // It may have been a made file of an earlier one, and already gone.
     if (!flatRows(nodes.current()).some((row) => row.id === id)) continue;
     await dropFromRoutes(nodes, [...within]);
+    await dropFromChecks(nodes, [...within]);
     // What is inside goes first, deepest last to first: the foreign key would take it with its parent, and this does not depend on it.
     for (const inner of [...within].reverse()) await deleteNode(inner);
     for (const gone of within) nodes.record(gone, null);

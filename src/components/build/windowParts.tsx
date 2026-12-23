@@ -10,7 +10,6 @@ import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { COMPLETENESS_COPY, secretLines, type Completeness } from "@/lib/build/completeness";
 import { groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { shortDay } from "@/lib/build/postRefs";
-import type { NodeTree } from "@/lib/build/types";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { WELL } from "@/lib/theme/refinedControl";
@@ -180,5 +179,3 @@ export function MoreDetails({ rows, testId }: { rows: readonly { label: string; 
 
 /** "Session log line · 218", when the record says it. */
 export const logLineRows = (logLine: number | null): { label: string; value: string }[] => (logLine === null ? [] : [{ label: COMMAND_COPY.logLine, value: logLine.toLocaleString("en-GB") }]);
-
-export const flatNodes = (nodes: readonly NodeTree[]): NodeTree[] => nodes.flatMap((node) => [node, ...flatNodes(node.children ?? [])]);

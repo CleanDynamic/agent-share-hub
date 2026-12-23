@@ -29,10 +29,11 @@ import type { ReaderResult } from "@/lib/build/readerSteps";
 import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
+import { CheckActions, CheckReader, checkWordsOf } from "@/components/build/CheckWindow";
 import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
 import { TextActions, TextReader } from "@/components/build/TextWindow";
 import { WorkflowActions, WorkflowReader, workflowFileLine } from "@/components/build/WorkflowWindow";
-import { groupKey, groupKind, KIND_NAME, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKey, groupKind, KIND_NAME, metLine, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
@@ -91,7 +92,7 @@ export const PART_WINDOW_COPY = {
   passing: "Pass criteria",
   onFail: "Failure notes",
   /** SW-08: as the Check progression asks it. */
-  runs: "Passed and total",
+  runs: "Met and total",
   starts: "Trigger",
   tiles: "Its steps",
   setup: (n: number) => `Setup · ${n} ${n === 1 ? "item" : "items"}`,
@@ -128,6 +129,8 @@ export interface PartWindowProps {
   onDownload?: (id: string) => void;
   /** TR-06 Part 4: the composer's Edit on a text a step came back with. Absent: the window only reads. */
   onEditPiece?: (id: string) => void;
+  /** TR-08: the composer links commands to a Check, from either window: the Check's id and its whole list. Absent: the window only reads. */
+  onTried?: (checkId: string, ids: string[]) => void;
   /** How many items a session's setup holds, by its key. */
   setupCounts?: Readonly<Record<string, number>>;
   /** Called as the window closes, instead of putting focus back where it was. */
@@ -301,7 +304,7 @@ function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionG
 }
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
-export function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
+export function TileBody({ step, props, say, onAddCommand }: { step: Step; props: PartWindowProps; say: (words: string) => void; /** TR-08: the builder on the build page links a command in the composer. */ onAddCommand?: () => void }) {
   /* LC-05 (R1): the place line under the title already names the harness, so a prompt's facts do not say it again. */
   const said = useSaidAbove();
   const names = props.names ?? {};
@@ -321,28 +324,20 @@ export function TileBody({ step, props, say }: { step: Step; props: PartWindowPr
           </div>
         </>
       );
-    case "check": {
-      const check = step.check;
-      const runs = check?.runs?.length ? check.runs : check && check.total !== null && check.passed !== null ? [{ at: check.runAt ?? "", passed: check.passed, total: check.total }] : [];
+    case "check":
       return (
-        <>
-          <Section label={PART_WINDOW_COPY.tested}>
-            <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px" }}>{check?.tested || PART_WINDOW_COPY.nothing}</p>
-          </Section>
-          <Section label={PART_WINDOW_COPY.passing}>
-            <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px" }}>{check?.passing || PART_WINDOW_COPY.nothing}</p>
-          </Section>
-          <Section label={PART_WINDOW_COPY.onFail}>
-            <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px" }}>{check?.onFail || PART_WINDOW_COPY.nothing}</p>
-          </Section>
-          {runs.length ? (
-            <Section label={PART_WINDOW_COPY.runs}>
-              <Facts facts={runs.map((run) => [shortDay(run.at), `${run.passed} of ${run.total} passed`].filter(Boolean).join(" · "))} />
-            </Section>
-          ) : null}
-        </>
+        <CheckReader
+          key={step.id}
+          step={step}
+          steps={props.steps}
+          groups={props.groups}
+          outputs={props.outputs}
+          maker={props.audience === "maker"}
+          onOpen={(id) => props.onGo(refTo({ kind: "node", id }))}
+          onTried={props.onTried && ((ids) => props.onTried?.(step.id, ids))}
+          onElsewhere={onAddCommand}
+        />
       );
-    }
     case "decision":
       return <DecisionBody step={step} props={props} say={say} />;
     case "tool":
@@ -366,13 +361,13 @@ export function TileBody({ step, props, say }: { step: Step; props: PartWindowPr
         </>
       );
     case "command":
-      return step.command ? <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : null;
+      return step.command ? <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} steps={props.steps} maker={props.audience === "maker"} onTried={props.onTried} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : null;
     case "text":
       // TR-06: text that came back, or a plan: its words, its items, its states and its revisions.
       return step.written ? <TextReader step={step} facts={step.written} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : <TextWell label={kind}>{step.text}</TextWell>;
     case "manual":
       // TR-05: one that ran a command reads as a command; its window says it was run by hand.
-      if (step.command) return <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.command) return <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} steps={props.steps} maker={props.audience === "maker"} onTried={props.onTried} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       // CA-12 P10: where it was done, then its steps, then its picture.
       return <ManualTileBody step={step} />;
     case "system_prompt":
@@ -844,7 +839,12 @@ function PartWindowBody(props: PartWindowProps) {
       {step.written ? <TextActions facts={step.written} copy={copyAndSay} /> : step.workflow ? <WorkflowActions facts={step.workflow} onDownload={props.onDownload && (() => props.onDownload?.(step.id))} /> : null}
     </>
   ) : readerKit && (step || result) ? (
-    <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
+    <>
+      <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
+      {step?.kind === "check" ? <CheckActions step={step} phone={phone} copy={copyAndSay} /> : null}
+    </>
+  ) : step?.kind === "check" && checkWordsOf(step.check) ? (
+    <CheckActions step={step} phone={phone} copy={copyAndSay} />
   ) : readerKit && group && readerKit.onRebuild ? (
     <RecipeButton phone={phone} data-testid="window-rebuild" onClick={() => { leave(); readerKit.onRebuild?.(groupKey(group)); }}>
       {STEP_WINDOW_COPY.rebuild}
@@ -917,7 +917,7 @@ function PartWindowBody(props: PartWindowProps) {
                 <>
                   {/* WD-04: Inputs first, as the tile's top tabs read; Outputs after the content, as its bottom tabs read. */}
                   {around.filter((part) => part.name !== PART_WINDOW_COPY.outputs).map((part) => <Fragment key={part.name}>{part.node}</Fragment>)}
-                  {step ? <TileBody step={step} props={props} say={say} /> : null}
+                  {step ? <TileBody step={step} props={props} say={say} onAddCommand={step.kind === "check" && readerKit?.builder && readerKit.onEdit ? () => { leave(); readerKit.onEdit?.(step.id); } : undefined} /> : null}
                   {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
                   {around.find((part) => part.name === PART_WINDOW_COPY.outputs)?.node}
                 </>

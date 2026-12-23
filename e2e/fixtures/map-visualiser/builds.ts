@@ -70,7 +70,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
       let order = 0;
       for (const [kind, name, own = {}] of st.makes ?? []) {
         if (!rule && (RULE_ONLY.has(kind) || own.workflow)) continue;
-        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number } & Record<string, unknown>;
+        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, note = null, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number; note?: string } & Record<string, unknown>;
         const oid = RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
         named.set((as as string | undefined) ?? name, oid);
         const op: Record<string, unknown> = { session: k, made_by: id, ...(rule ? { order: ++order } : null) };
@@ -81,7 +81,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
           Object.assign(op, { heading: name, ...keys, ...(plan && revisionOf ? { plan: { ...plan, revision_of: named.get(revisionOf) } } : null) });
         } else Object.assign(op, { ...(rule ? null : { step: true }), title: name, size: 24_000, summary: `Made by ${st.title}`, ...keys });
         const title = kind === "code" ? name : null;
-        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note: null, payload: op, source_ref: logLine ? { source: s.tool, session_id: k, index: st.moment, record_index: logLine } : null, event_id: null, is_gap: false, created_at: T });
+        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note, payload: op, source_ref: logLine ? { source: s.tool, session_id: k, index: st.moment, record_index: logLine } : null, event_id: null, is_gap: false, created_at: T });
       }
     }
   });
@@ -257,8 +257,8 @@ const cliSessions: SessionSpec[] = [
       ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", log_line: 196, variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
       ["code", "src/config/migrate.ts"],
       ["command", "npx tsc --noEmit", { as: "tsc", ran_against: ["src/config/migrate.ts"], log_line: 214, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", ran_against: ["src/config/migrate.ts"], log_line: 231, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", note: "before the fix", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", note: "after the fix", ran_against: ["src/config/migrate.ts"], log_line: 231, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
     ] },
     { kind: "eval_run", title: "Every v1 fixture loads", moment: 5, uses: ["src/config/migrate.ts"], tried_with: ["vitest-first", "vitest-second"] },
   ] },

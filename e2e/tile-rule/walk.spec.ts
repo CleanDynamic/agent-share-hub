@@ -505,7 +505,80 @@ test.describe("the tile rule walk", () => {
     expect(draft.errors).toEqual([]);
     await draft.close();
   });
-  test.fixme("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async () => {});
+  test("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${CHECK}`, phone);
+      const { page } = shown;
+      const card = page.locator('[data-testid="step-card"][data-kind="check"]', { hasText: "Every v1 fixture loads" }).first();
+      await expect(card.getByTestId("tile-footer-facts")).toHaveText("Tried with 5.4 and 5.5", { timeout: 60_000 });
+      await bring(page, CHECK, phone ? 70 : 220);
+      await frame(page, phone ? "14-phone-check" : "tr-08-tile");
+
+      if (phone) {
+        await card.focus();
+        await card.press("Enter");
+      } else await card.getByRole("button", { name: "Open check" }).click();
+      const dialog = page.getByRole("dialog").first();
+      const tried = dialog.getByTestId("tried-row");
+      await expect(tried).toHaveText([/^5\.4npx vitest run test\/migrate\.test\.tsExit code 1 · before the fix$/, /^5\.5npx vitest run test\/migrate\.test\.tsExit code 0 · after the fix$/]);
+      await expect(dialog.getByTestId("tried-linked")).toHaveText("Linked by the builder. Each command shows this Check under Listed in.");
+      await expect(dialog).not.toContainText(/passed|proves/i);
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1300 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-08-viewer-390" : "tr-08-viewer");
+      // To a command, which says the same from its side, and back to the Check.
+      await tried.nth(0).click();
+      const back = page.getByTestId("part-window");
+      await expect(back.getByTestId("command-listed-in")).toHaveText("Step 6 · Check");
+      await back.getByTestId("command-listed-open").click();
+      await expect(back).toHaveCount(0);
+      await expect(tried).toHaveCount(2);
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a command is linked from the Check, another Check from the command, and a deleted command is said.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(page, CHECK, 220);
+    const card = page.locator('[data-testid="step-card"][data-kind="check"]', { hasText: "Every v1 fixture loads" }).first();
+    await card.getByRole("button", { name: "Open check" }).click();
+    const edit = page.getByRole("dialog").first();
+    await expect(edit.getByTestId("tried-row")).toHaveCount(2);
+    await edit.getByRole("button", { name: "Add a command" }).click();
+    await page.getByTestId("input-picker").waitFor();
+    await frame(page, "tr-08-picker");
+    await page.getByRole("combobox", { name: "Find a command" }).press("Enter");
+    await expect(edit.getByTestId("tried-row")).toHaveCount(3);
+    await edit.getByLabel("Note on 5.3").fill("types only");
+    await frame(page, "tr-08-edit");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByTestId("tile-footer-facts")).toHaveText("Tried with 5.4, 5.5 and 5.3");
+    const command = page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`);
+    await command.getByRole("button", { name: "Open command" }).click();
+    const win = page.getByTestId("part-window");
+    await win.getByRole("button", { name: "Add to a Check" }).click();
+    await page.getByRole("combobox", { name: "Find a Check" }).press("Enter");
+    await expect(win.getByTestId("command-listed-in")).toHaveCount(2);
+    await frame(page, "tr-08-listed-in");
+    // The Check's own window, from the command: the builder adds and removes there too.
+    await win.getByTestId("command-listed-open").first().click();
+    await expect(win.getByTestId("tried-row")).toHaveCount(3);
+    await expect(win.getByRole("button", { name: "Remove 5.3 from this Check" })).toBeVisible();
+    await win.getByRole("button", { name: "Remove 5.3 from this Check" }).click();
+    await expect(win.getByTestId("tried-row")).toHaveCount(2);
+    await frame(page, "04-window-check");
+    await win.getByRole("button", { name: "Close" }).click();
+    await command.getByRole("button", { name: /options/i }).first().click();
+    await page.getByRole("menuitem", { name: /^(Delete|Remove)/ }).click();
+    await expect(command).toHaveCount(0);
+    await card.getByRole("button", { name: "Open check" }).click();
+    await expect(page.getByRole("dialog").first().getByTestId("tried-removed")).toHaveText("A command linked here was deleted from the build.");
+    await frame(page, "tr-08-deleted");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-09: what is missing and where it came from", async () => {});
   test.fixme("TR-10: the composer (10-composer-added-step, 11-composer-moved-piece, 12-composer-add)", async () => {});
   test.fixme("TR-11: phone and every width (13-phone-step, 14-phone-check)", async () => {});

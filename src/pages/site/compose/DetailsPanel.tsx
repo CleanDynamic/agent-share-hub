@@ -471,6 +471,9 @@ export interface DetailsHandlers {
   onModelRun?: (id: string, run: ModelRun | null) => void;
   /** CA-05 P7: the runs of a check, newest first. Absent: Runs is not shown. */
   onCheckRuns?: (id: string, runs: CheckRun[]) => void;
+  /** TR-08: the commands a check was tried with, whole, and the builder's note on one of them. Absent: How it was tried is not shown. */
+  onTried?: (id: string, ids: string[]) => void;
+  onCommandNote?: (commandId: string, note: string) => void;
   /** CA-12 P12: a check's cases, saved when the field loses focus or a case is ticked or removed. */
   onCheckCases?: (id: string, cases: CheckCase[]) => void;
   /** CA-18: a check's test description, pass criteria, failure notes and last run date, written for what changed. Absent: they are shown and not changed. */

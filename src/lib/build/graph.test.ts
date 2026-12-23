@@ -951,7 +951,7 @@ describe("a check is a step (CA-03 P5)", () => {
 
   it("refuses in plain words, before anything is written", async () => {
     const base = { tested: "It loads", passing: "No errors", passed: 1, total: 2 };
-    await expect(addCheck(BUILD, [], { ...base, passed: 3 })).rejects.toThrow("Passed: no more than total");
+    await expect(addCheck(BUILD, [], { ...base, passed: 3 })).rejects.toThrow("Met: no more than total");
     await expect(addCheck(BUILD, [], { ...base, tested: " " })).rejects.toThrow("Test description: required");
     await expect(addCheck(BUILD, [], { ...base, passing: "" })).rejects.toThrow("Pass criteria: required");
     await expect(addCheck(BUILD, [], { ...base, tested: "x".repeat(281) })).rejects.toThrow("Test description: 280 characters max");
@@ -998,8 +998,8 @@ describe("a check is a step (CA-03 P5)", () => {
   });
 
   it("says its status: every run passed or not, and since when", () => {
-    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Passed 14 of 14 · since 12 Oct" });
-    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Passed 13 of 14" });
+    expect(checkStatus({ passed: 14, total: 14, runAt: "2026-10-12" })).toEqual({ allPassed: true, line: "Met 14 of 14 · since 12 Oct" });
+    expect(checkStatus({ passed: 13, total: 14, runAt: null })).toEqual({ allPassed: false, line: "Met 13 of 14" });
     expect(checkStatus({ passed: null, total: 14, runAt: null })).toBeNull();
   });
 

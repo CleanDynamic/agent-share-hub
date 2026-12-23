@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 
-import { CASE_RULE_MAX, CASE_TEXT_MAX, CASES_MAX, casesRefusal, casesTotals, type CheckCase } from "@/lib/build/graph";
+import { CASE_RULE_MAX, CASE_TEXT_MAX, CASES_MAX, casesRefusal, casesTotals, metLine, type CheckCase } from "@/lib/build/graph";
 import { FLAKY_CAUSES, FLAKY_CAUSE_LABEL, STABILITIES, STABILITY_LABEL, type FlakyCause, type Stability } from "@/lib/build/evalHarness";
 import { t } from "@/lib/theme/tokens";
 
@@ -22,8 +22,8 @@ export const CASES_COPY = {
   input: "In",
   expected: "Expected",
   actual: "Got",
-  passed: "Passed",
-  failed: "Failed",
+  passed: "Met",
+  failed: "Not met",
   /* SV-29 P4: under More. */
   more: "More",
   fewer: "Fewer",
@@ -133,7 +133,7 @@ export function CheckCasesField({ id, cases, phone, onChange, onBlurOnly = false
           <TextButton target={phone} disabled={rows.length >= CASES_MAX} onClick={() => set([...rows, blank()], false)} style={text(textStep.meta, 500, t.text2)}>
             {CASES_COPY.add}
           </TextButton>
-          {totals.total > 0 ? <span style={{ ...text(textStep.meta, 400, t.text2), ...tnum }}>{`${totals.passed} passed out of ${totals.total}`}</span> : null}
+          {totals.total > 0 ? <span style={{ ...text(textStep.meta, 400, t.text2), ...tnum }}>{metLine(totals.passed, totals.total)}</span> : null}
         </div>
         {why ? (
           <span role="alert" style={text(textStep.meta, 400, t.text2)}>

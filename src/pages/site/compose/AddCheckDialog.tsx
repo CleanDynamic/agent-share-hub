@@ -5,12 +5,12 @@
    1. What did it test? The step, session or part of this build it tested, picked from the build's pieces with their numbers
       (`tests`); then the test description and the pass criteria, both required.
    2. How was it tested? Test method, reviewer, scoring method and target.
-   3. What happened? Passed and total ("38 of 40"), or worked out from the test cases (`CheckCasesField`). No rate or percentage
+   3. What happened? Met and total ("38 of 40"), or worked out from the test cases (`CheckCasesField`). No rate or percentage
       is ever drawn: readers see every filled detail, and CONNECTIVITY.md keeps scores off the page. Then failure notes and the date.
    4. Where can it be seen? A log, a screenshot or a link (the stored `evidence`; the word never shows).
    5. Which model and version? Optional.
 
-   A field it refuses says why in plain words ("Passed can't be more than the total."), with the words `addCheck` refuses with.
+   A field it refuses says why in plain words ("Met: no more than total"), with the words `addCheck` refuses with.
    Opened on a check that is there (`edit`), it opens on the review; its title, its rounds, the comparison and eval harness fields
    and what it uses are under More detail. A check stays a step of its own (README Decision 3). */
 
@@ -60,8 +60,8 @@ export const CHECK_DIALOG_COPY = {
   passing: "Pass criteria",
   passingPlaceholder: "The total shows £9.00",
   /** SW-08: "Runs" took CS-15's out word. */
-  runs: "Passed and total",
-  passed: "Passed",
+  runs: "Met and total",
+  passed: "Met",
   total: "Total",
   passedOf: "of",
   fromCases: "From test cases",

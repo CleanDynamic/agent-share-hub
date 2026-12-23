@@ -6,16 +6,17 @@
 import { useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { COMMAND_COPY, commandPlaceOf, foldedOutputOf, listedInIds, outputLinesOf, type CommandFacts } from "@/lib/build/commandFacts";
+import { COMMAND_COPY, commandPlaceOf, foldedOutputOf, outputLinesOf, type CommandFacts } from "@/lib/build/commandFacts";
 import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { refKindOf } from "@/lib/build/postRefs";
 import { kindOfPiece, pieceOf, type EdgeContext } from "@/lib/build/stepEdges";
-import type { NodeTree } from "@/lib/build/types";
+import { TRIED_COPY, checksToAdd, listedIn } from "@/lib/build/triedWith";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FactRow, RecipeButton, TextLink } from "@/pages/site/compose/modalRecipes";
 
-import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, flatNodes, logLineRows, sessionDayOf, type PieceRef } from "./windowParts";
+import { LinkPicker } from "./TriedSection";
+import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, logLineRows, sessionDayOf, type PieceRef } from "./windowParts";
 
 export interface CommandReaderProps {
   step: Step;
@@ -24,7 +25,11 @@ export interface CommandReaderProps {
   parts: readonly Step[];
   groups: readonly SessionGroup[];
   outputs?: EdgeContext["outputs"];
-  tree?: readonly NodeTree[];
+  /** The build's steps: the Checks that list this command are among them. */
+  steps: readonly Step[];
+  maker?: boolean;
+  /** TR-08: the builder lists this command on a Check: the Check's id and its whole list. */
+  onTried?: (checkId: string, ids: string[]) => void;
   onOpen: (id: string) => void;
 }
 
@@ -50,7 +55,7 @@ function placeLine({ step, facts, outputs }: CommandReaderProps): string {
 }
 
 export function CommandReader(props: CommandReaderProps) {
-  const { step, facts, parts, groups, tree, onOpen } = props;
+  const { step, facts, parts, groups, steps, maker, onTried, onOpen } = props;
   const phone = useIsPhone();
   const [all, setAll] = useState(false);
   const inputs = inputsOf(props);
@@ -61,7 +66,8 @@ export function CommandReader(props: CommandReaderProps) {
   const folded = output && !all ? output.folded : 0;
   const { cut, secrets } = facts.missing;
   const holder = step.madeIn ?? null;
-  const checks = listedInIds(tree ? flatNodes(tree) : [], step.id).flatMap((id) => parts.filter((part) => part.id === id));
+  const checks = listedIn(steps, step.id, maker);
+  const addTo = onTried ? checksToAdd(steps, step.id) : [];
   const by = facts.byHand ? COMMAND_COPY.builder : facts.harness;
   return (
     <>
@@ -73,6 +79,7 @@ export function CommandReader(props: CommandReaderProps) {
         </pre>
         {place ? <p data-testid="command-place" style={QUIET}>{place}</p> : null}
         {facts.byHand && step.kind === "manual" && step.text.trim() && step.text.trim() !== facts.line ? <p data-testid="command-note" style={WORDS}>{step.text.trim()}</p> : null}
+        {facts.note ? <p data-testid="command-note" style={WORDS}>{facts.note}</p> : null}
       </section>
       <section data-testid="command-output-section" style={SECTION}>
         <Head
@@ -120,6 +127,11 @@ export function CommandReader(props: CommandReaderProps) {
               </Goes>
             </FactRow>
           ))}
+          {onTried && addTo.length > 0 ? (
+            <FactRow label={checks.length === 0 ? COMMAND_COPY.listedIn : ""} testId="command-list-in">
+              <LinkPicker label={TRIED_COPY.addToCheck} find={TRIED_COPY.findCheck} rows={addTo.map((check) => ({ id: check.id, number: check.number, name: stepTitle(check), line: refKindOf(check) }))} onPick={(id) => onTried(id, [...(addTo.find((check) => check.id === id)?.check?.tried?.ids ?? []), step.id])} />
+            </FactRow>
+          ) : null}
           {facts.imported ? <SourceRow day={sessionDayOf(step, groups)} testId="command-source" /> : null}
         </dl>
         <MoreDetails testId="command-details" rows={[...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []), ...logLineRows(facts.logLine)]} />

@@ -422,6 +422,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
         if (origin) values.command = origin;
       }
       const tried = list(step.tried_with).filter((k): k is string => typeof k === "string");
+      // TR-08: the tool proposes these links; the builder keeps them in the Check's window, and until then only they see them.
+      if (tried.length > 0) payload.tried_with_proposed = true;
       node({ key: step.key, type, title: null, parent: null, made_by: null, session: sk, position: position++, payload, values, tried_with: tried });
       for (const piece of list(step.pieces)) if (isObj(piece)) pieceRow(piece, sk, step.key);
       for (const event of list(step.events)) {

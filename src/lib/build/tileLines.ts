@@ -28,6 +28,7 @@ import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
 import { commandFooterOf } from "./commandFacts";
 import { TEXT_COPY, textFooterOf } from "./textFacts";
+import { triedLineOf } from "./triedWith";
 import { WORKFLOW_COPY, workflowFooterOf } from "./workflowFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
@@ -124,7 +125,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       // WD-14 (Decision 21): harness and model come from where the code sits; the tile's footer no longer says "Generated with".
       break;
     case "check":
-      facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
+      // TR-08: the commands it was tried with, by number.
+      facts.push(triedLineOf(step.check?.tried, numberOf), counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
       break;
     case "agent":
       // LC-04: "1 prompt" goes where the agent's prompts are listed right there (R1); folded, the count stays (R2).

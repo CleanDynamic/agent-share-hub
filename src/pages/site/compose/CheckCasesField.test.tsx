@@ -12,9 +12,9 @@ describe("the check cases field (CA-12 P12)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a test case" }));
     fireEvent.change(screen.getByLabelText("In of case 1"), { target: { value: "2 loaves" } });
     fireEvent.change(screen.getByLabelText("Expected of case 1"), { target: { value: "£9.00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Passed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Met" }));
     expect(onChange).toHaveBeenLastCalledWith([{ input: "2 loaves", expected: "£9.00", actual: "", passed: false }]);
-    expect(screen.getByText("0 passed out of 1")).toBeTruthy();
+    expect(screen.getByText("0 of 1 met")).toBeTruthy();
   });
 
   it("saves only on blur or tick in Details, and removes a case", () => {

@@ -82,19 +82,22 @@ export function needLine(row: NeedRow): string {
   }
 }
 
+/** The letters that stand in for a logo the registry lacks. */
+const LETTERS = { fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" } as const;
+
 function inner(row: NeedRow): ReactElement {
   if (row.kind === "file") return <Glyph name={fileKindOf(row.title) === "picture" ? "image" : "file"} size={18} />;
   /* TR-07: a workflow's platform: its logo, or its name when there is none. */
   if (row.kind === "workflow") {
     const tool = row.platform ?? "";
     if (markFor({ tool }) !== null) return <ModelMark tool={tool} size={LOGO} />;
-    return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{(toolName(tool) ?? tool).slice(0, 3)}</span>;
+    return <span style={LETTERS}>{(toolName(tool) ?? tool).slice(0, 3)}</span>;
   }
   /* A row with no kind (a prerequisite: "Vercel, an account") is listed as a tool (`needKinds`), so it asks the same lookup as one. */
   const kind = row.kind ?? "tool";
   const query = kind === "model" ? { model: row.title } : { tool: row.title, model: kind === "harness" ? (row.model ?? null) : null };
   if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
-  return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
+  return <span style={LETTERS}>{row.title.trim().charAt(0).toUpperCase()}</span>;
 }
 
 /** The tile in front of a row: on `--control`, radius 10. A mono logo takes the tile's ink. Decorative: the name is the label. */

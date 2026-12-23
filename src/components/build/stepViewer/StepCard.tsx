@@ -7,7 +7,7 @@
 //
 // The card is as tall as its content up to its space. Taller, it scrolls inside and its last 40 fade until the end is reached.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ReaderAttachmentStrip, MessageMetaLine } from "@/components/build/AttachmentStrip";
 import { Certainty } from "@/components/build/Certainty";
@@ -28,7 +28,9 @@ import { callsOf } from "@/lib/build/decisionCopy";
 import { definesOf } from "@/lib/build/agentCode";
 import { changesLine } from "@/lib/build/changes";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
-import { manualWhereLabel, resultHolds, type Step } from "@/lib/build/graph";
+import { TriedSection } from "@/components/build/TriedSection";
+import { commandsOf } from "@/lib/build/triedWith";
+import { manualWhereLabel, metLine, resultHolds, type Step } from "@/lib/build/graph";
 import { metaLine } from "@/lib/build/attachments";
 import { isMessage } from "@/lib/build/copyTogether";
 import { REPLY_KIND_COPY, replyLabelOf } from "@/lib/build/replyKind";
@@ -276,7 +278,9 @@ function CodeBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCard
   );
 }
 
-function CheckBody({ s, step }: { s: Sizes; step: Step }) {
+function CheckBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardContext }) {
+  const { steps, outputs, groups } = ctx.parts;
+  const commands = useMemo(() => commandsOf(steps, outputs, groups), [steps, outputs, groups]);
   const check = step.check;
   const last = check?.runs?.length ? check.runs[0] : check && check.passed !== null && check.total !== null ? { passed: check.passed, total: check.total } : null;
   const earlier = (check?.runs ?? []).slice(1);
@@ -293,7 +297,9 @@ function CheckBody({ s, step }: { s: Sizes; step: Step }) {
           <p style={{ ...words(s), fontSize: s.answer, lineHeight: `${s.answerLine}px` }}>{check.onFail}</p>
         </Section>
       ) : null}
-      {earlier.length > 0 ? <Facts facts={earlier.map((run) => `${run.passed} of ${run.total} passed`)} /> : null}
+      {earlier.length > 0 ? <Facts facts={earlier.map((run) => metLine(run.passed, run.total))} /> : null}
+      {/* TR-08: the commands it was tried with, each going to its own window. */}
+      <TriedSection tried={check?.tried} commands={commands} maker={false} onOpen={(id) => ctx.onGo(refTo({ kind: "node", id }))} />
     </>
   );
 }
@@ -401,7 +407,7 @@ export function StepCard({ item, ctx, live }: { item: StepViewerStep; ctx: StepC
       );
       break;
     case "check":
-      body = <CheckBody s={s} step={step} />;
+      body = <CheckBody key={step.id} s={s} step={step} ctx={ctx} />;
       break;
     case "agent":
     case "team":
