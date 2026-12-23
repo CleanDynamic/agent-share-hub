@@ -54,11 +54,11 @@ export const ITEM_COUNT = media.length + 1;
  * PV-07 Part 3: with `PV_FILM_DIR` set the walk is recorded, and at its end encoded as `design/audits/pv/films/<name>.mp4`,
  * 30 frames a second, H.264 `-preset veryfast`. Without it, nothing is recorded and this does nothing.
  */
-export async function finishFilm(page: Page, name: "phone" | "desktop"): Promise<void> {
+export async function finishFilm(page: Page, name: "phone" | "desktop", films: string = FILMS): Promise<void> {
   if (!process.env.PV_FILM_DIR) return;
   const video = page.video();
   await page.context().close();
   const source = await video?.path();
   if (!source) return;
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", source, "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", `${FILMS}/${name}.mp4`]);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", source, "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", `${films}/${name}.mp4`]);
 }

@@ -9,7 +9,7 @@ import { ihtBuild } from "@/dev/fixtures/iht";
 import { viewerItemsOf } from "@/lib/post/viewerItems";
 import { LAYER } from "@/pages/site/compose/layers";
 
-import { keyIsElsewhere } from "./DesktopViewer";
+import { keyIsElsewhere } from "./DesktopFrame";
 import { MediaViewerProvider, ViewerBuildProvider, useMediaViewer, type ViewerBuildValue } from "./MediaViewer";
 import { VIEWER_DESKTOP } from "./viewerRecipe";
 

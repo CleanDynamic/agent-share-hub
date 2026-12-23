@@ -4,17 +4,12 @@
 //
 // Frames go to design/audits/st/films/phone/ and desktop/, beside design/reference/step-viewer/pictures/. The reference numbers
 // steps another way than the page does, and the page's numbering will change again (TR-02), so the walk names steps by their
-// node and counts none. The reference's "code" picture is the window of what Step 6 made, src/engine/iht.ts, a piece of its step.
+// node and counts none. With PV_FILM_DIR set, each walk is also recorded and encoded beside its frames (ST-05 Part 3). The reference's "code" picture is the window of what Step 6 made, src/engine/iht.ts, a piece of its step.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, rmSync } from "node:fs";
 
 import { N, S, nodes } from "../build-page/build";
-import { openBuild } from "../picture-viewer/shared";
-
-/** ST-02 turns this on: the phone layout is drawn. */
-const PHONE_STEP_VIEWER_READY = false;
-/** ST-03 turns this on: the desktop layout is drawn. */
-const DESKTOP_STEP_VIEWER_READY = false;
+import { finishFilm, openBuild } from "../picture-viewer/shared";
 
 const FILMS = "design/audits/st/films";
 
@@ -118,7 +113,6 @@ async function swipe(page: Page, dy: number, from = dy < 0 ? 640 : 300) {
 }
 
 test("step viewer, phone walk", async ({ browser }) => {
-  test.skip(!PHONE_STEP_VIEWER_READY, "Waits for ST-02: the phone step viewer is not drawn yet.");
   test.setTimeout(240_000);
   const page = await openBuild(browser, { width: 390, height: 844 }, true);
   const frame = frames(page, "phone");
@@ -129,7 +123,8 @@ test("step viewer, phone walk", async ({ browser }) => {
 
   // Its one suggestion, in the sheet. Comment opens it: the fixture is signed in as the builder, whose other pill is Edit.
   // Swiping the sheet down closes it and leaves the viewer on Step 6.
-  await viewer.getByRole("button", { name: /^Comment/ }).first().click();
+  // The items beside the one on screen are drawn too, and inert.
+  await viewer.locator("section[data-viewer-index]:not([inert])").getByRole("button", { name: /^Comment/ }).click();
   const sheet = page.locator(VIEWER.conversation);
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("1 suggestion");
@@ -153,10 +148,10 @@ test("step viewer, phone walk", async ({ browser }) => {
   await swipe(page, 280);
   await expect(viewer).toHaveCount(0);
   await frame("closed");
+  await finishFilm(page, "phone", FILMS);
 });
 
 test("step viewer, desktop walk", async ({ browser }) => {
-  test.skip(!DESKTOP_STEP_VIEWER_READY, "Waits for ST-03: the desktop step viewer is not drawn yet.");
   test.setTimeout(240_000);
   const page = await openBuild(browser, { width: 1440, height: 900 }, false);
   const frame = frames(page, "desktop");
@@ -186,4 +181,5 @@ test("step viewer, desktop walk", async ({ browser }) => {
   await viewer.locator(VIEWER.close).click();
   await expect(viewer).toHaveCount(0);
   await frame("closed");
+  await finishFilm(page, "desktop", FILMS);
 });

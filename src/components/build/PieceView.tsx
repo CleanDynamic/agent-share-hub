@@ -19,6 +19,7 @@ import { PartRegistryProvider, type PartRegistry } from "@/components/build/part
 import { EditedStepTile } from "@/components/build/pieceParts";
 import { sliceOf, type PieceSlice } from "@/components/build/pieceSlice";
 import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
+import { PressedStep } from "@/components/build/stepViewer/PressedStep";
 import { useBuildReader, type BuildReading } from "@/components/build/useBuildReader";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -83,6 +84,8 @@ export interface PieceViewProps {
   after?: ReactNode;
   /** SW-04a: starts folded to its head and count, as a long session starts in the composer; the visit opens it. */
   startFolded?: boolean;
+  /** ST-04: a press on a step in it opens the step viewer on that step of its build (a post's, a comment's or a reply's piece). A draft's piece has no build to open, so it does not. */
+  opens?: boolean;
 }
 
 const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
@@ -168,7 +171,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -248,6 +251,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const place = piece.kind === "step" && entry && (entry.step.madeIn || entry.step.inside) && entry.step.number.includes(".") ? placeNameOf(entry.step.number, refKindOf(entry.step)) : null;
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
   const own = saved ? readSnapshot(saved) : null;
+  const press = opens && build.slug && !editor ? { slug: build.slug, only: editing && piece.kind === "step" ? piece.id : null, name: name ?? "Step" } : null;
   const body = editing ? (
     <EditedStepTile testId={`${testId}-tile`} badge={entry?.step.number ?? badge ?? "·"} name={name ?? "Step"} snapshot={own ?? derived} mark={mark} marked={marked} editor={editor} controls={controls} menu={menu} phone={phone} />
   ) : (
@@ -263,7 +267,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   return (
     <section data-testid={testId} role="group" data-piece-kind={piece.kind} data-piece-place={place ?? undefined} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
       {place ? <p data-testid="piece-view-place" style={QUIET_LINE}>{place}</p> : null}
-      {body}
+      {press ? <PressedStep {...press}>{body}</PressedStep> : body}
       {extra}
       {label ? (
         <p data-testid="piece-view-old" style={{ ...words(textStep.meta, 400, t.label, 17), margin: 0 }}>

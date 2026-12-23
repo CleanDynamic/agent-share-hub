@@ -59,7 +59,7 @@ test("picture viewer, phone walk", async ({ browser }) => {
   await expect(viewer.locator(VIEWER.current)).toHaveAttribute("data-viewer-current", String(ITEM_COUNT - 1));
   await frame("end");
 
-  // PV-03: pinch the Map, then press a tile: its step's window opens above the viewer, and closing it returns to the viewer.
+  // PV-03: pinch the Map, then press a tile: its step opens in the step viewer (ST-04) above this one, and closing it returns to the viewer.
   const map = viewer.locator("[data-viewer-map]");
   await expect(map).toHaveAttribute("data-zoom", "1");
   const cdp = await page.context().newCDPSession(page);
@@ -78,7 +78,7 @@ test("picture viewer, phone walk", async ({ browser }) => {
   await spread(240, 60);
   await expect(map).toHaveAttribute("data-zoom", "1");
   await viewer.locator("[data-tile-id]").first().click();
-  const window = page.locator('[data-testid="full-prompt-window"], [data-testid="part-window"]').first();
+  const window = page.getByTestId("step-viewer");
   await expect(window).toBeVisible();
   await page.waitForTimeout(400);
   await frame("map-step-window");

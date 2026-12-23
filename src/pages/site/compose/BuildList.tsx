@@ -44,7 +44,7 @@ import {
   type Ref,
   type RefObject,
   useLayoutEffect,
-} from "react";
+type MouseEvent as ReactMouseEvent } from "react";
 
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
@@ -670,10 +670,24 @@ function useCardRef(id: string, nestRef: (el: HTMLDivElement | null) => void) {
   );
 }
 
-/** A click selects; on the build page below 1024 wide (`openOnClick`) it opens the step's window as well. */
-function clickStep(props: Pick<BuildListProps, "onSelect" | "openOnClick" | "onEditTile">, id: string) {
+/** What a card holds that has its own press: its menu, Copy, Show all, its chips and links. */
+const OWN_PRESS = "button, a, input, textarea, select, summary, video, audio, [role='button'], [role='menuitem'], [contenteditable='true']";
+
+/** Whether a click in a step's card is a press on the step: not on one of its own controls, and not the end of a drag that selected its words. */
+export function pressesStep(card: HTMLElement, target: EventTarget | null): boolean {
+  const at = target as HTMLElement | null;
+  // A menu's row is the card's in React and not on the page.
+  if (!at || !card.contains(at)) return false;
+  const own = at.closest(OWN_PRESS);
+  if (own && own !== card && card.contains(own)) return false;
+  const chosen = window.getSelection?.();
+  return !(chosen && !chosen.isCollapsed && chosen.toString().trim() && card.contains(chosen.anchorNode));
+}
+
+/** A click selects; on the build page (`openOnClick`) it opens the step as well (ST-04: in the step viewer). */
+function clickStep(props: Pick<BuildListProps, "onSelect" | "openOnClick" | "onEditTile">, id: string, event: ReactMouseEvent<HTMLElement>) {
   props.onSelect(id);
-  if (props.openOnClick) props.onEditTile?.(id);
+  if (props.openOnClick && pressesStep(event.currentTarget, event.target)) props.onEditTile?.(id);
 }
 
 const cardOf = (id: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-node-id="${id}"]`);
@@ -1366,7 +1380,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
       {...focus.bind}
       onClick={(event) => {
         event.stopPropagation();
-        if (piece) clickStep(props, output.id);
+        if (piece) clickStep(props, output.id, event);
         else props.onSelect(output.id);
       }}
       onDoubleClick={props.reader && piece ? (event) => (event.stopPropagation(), props.onEditTile?.(output.id)) : undefined}
@@ -1995,7 +2009,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => clickStep(props, step.id)}
+      onClick={(event) => clickStep(props, step.id, event)}
       // F17: a click selects; a double click opens the prompt window, as Edit in the right panel does.
       onDoubleClick={open}
       onKeyDown={onKeyDown}
@@ -2409,7 +2423,10 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       data-kind={step.kind}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => clickStep(props, step.id)}
+      onClick={(event) => clickStep(props, step.id, event)}
+      onKeyDown={(event) => {
+        if (props.reader && event.key === "Enter" && event.target === event.currentTarget) props.onEditTile?.(step.id);
+      }}
       style={{ ...tileCard(selected, props.phone), outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(step.colour, selected), ...(nest.takes ? TAKES : null), ...nest.touchStyle }}
     >
       <TileHeader
@@ -2559,7 +2576,7 @@ function PlainCard({ step, index, last, props, noun, body, after, link, typeLine
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => clickStep(props, step.id)}
+      onClick={(event) => clickStep(props, step.id, event)}
       onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -2712,7 +2729,7 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => clickStep(props, step.id)}
+      onClick={(event) => clickStep(props, step.id, event)}
       onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
@@ -2778,7 +2795,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
       data-selected={selected ? "true" : undefined}
       tabIndex={0}
       {...focus.bind}
-      onClick={() => clickStep(props, step.id)}
+      onClick={(event) => clickStep(props, step.id, event)}
       onDoubleClick={props.reader ? () => props.onEditTile?.(step.id) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {

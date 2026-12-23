@@ -99,6 +99,7 @@ import { finishAfterSignIn } from "@/lib/auth/finishAction";
 import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
 import { USE_THIS_COPY } from "@/lib/build/useThis";
+import { LAYER } from "@/pages/site/compose/layers";
 import { IconAction, ReferenceBox, TextAction, secondary, target } from "./commentControls";
 import {
   OutputActions,
@@ -122,6 +123,22 @@ import { placeOf, type CommentRequest, type PieceDirectory } from "./pieces";
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
 
+/**
+ * ST-02: one step's comments, as the step viewer shows them: that step's rows with their replies, then the box, which says which step
+ * it is and posts to it. The rows do not say "on Step 6" again, and an output is not offered (it is the build's comments').
+ */
+export interface CommentScope {
+  nodeId: string;
+  /** The box's words: "Comment on Step 6". */
+  box: string;
+  /** The heading's fact, from the rows: "3 comments · 1 suggestion". */
+  head: (comments: number, suggestions: number) => string;
+  /** The address signing in returns to: "#node-<id>". */
+  back: string;
+  /** In the phone's sheet: the heading and the box stay, and the rows scroll between them. */
+  sheet?: { side: number; topFade: number; bottom: number };
+}
+
 export interface CommentsProps {
   build: { id: string; slug: string };
   /** CS-08: the builder's user id. Only the builder is shown Use this on an open suggestion. */
@@ -138,12 +155,16 @@ export interface CommentsProps {
   elsewhere?: readonly { words: string; to: string }[];
   /** PV-04: the section's id, and its heading's with "-heading". A second copy (the picture viewer's panel) takes its own. */
   id?: string;
+  /** ST-02: one step's comments in place of the build's. */
+  scope?: CommentScope;
+  /** ST-02: inside a full screen viewer: the page's address is not its business, and its dialogs open over the viewer. */
+  inViewer?: boolean;
 }
 
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments" }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments", scope, inViewer = false }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -157,10 +178,10 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
 
   /* ── When to ask ─────────────────────────────────────────────────────────── */
 
-  const address = parseAddress(location.hash);
+  const address = inViewer ? null : parseAddress(location.hash);
   const wantsComments = address?.kind === "comments";
   const wantedComment = address?.kind === "comment" ? address.id : null;
-  const [near, setNear] = useState(wantsComments || wantedComment !== null);
+  const [near, setNear] = useState(wantsComments || wantedComment !== null || inViewer);
 
   useEffect(() => {
     if (near) return;
@@ -242,7 +263,13 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   /* ── The list ─────────────────────────────────────────────────────────────── */
 
   const rows = useMemo(() => pages.data?.pages.flatMap((page) => page.rows) ?? [], [pages.data]);
-  const threads = useMemo(() => nestComments(rows), [rows]);
+  const scopeId = scope?.nodeId ?? null;
+  const threads = useMemo(() => nestComments(rows).filter((thread) => scopeId === null || thread.nodeId === scopeId), [rows, scopeId]);
+  /* ST-02: a step's comments may be on any page, so all of them are read. */
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = pages;
+  useEffect(() => {
+    if (scopeId !== null && hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage();
+  }, [scopeId, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
   /** The heading counts the comments that are there: one deleted but kept for its replies is not one. */
   const shown = useMemo(() => rows.filter((row) => !isDeleted(row)).length, [rows]);
 
@@ -302,7 +329,9 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   useLiveComments(build.id, viewerId, near && pages.data !== undefined, (comment) => {
     if (pages.hasNextPage || rows.some((row) => row.id === comment.id)) return;
     const writing = [...(sectionRef.current?.querySelectorAll("textarea") ?? [])].some((box) => box.value.trim().length > 0);
-    if (writing) setWaiting((was) => [...was, comment]);
+    // ST-02: in one step's comments, only that step's wait here.
+    const here = scopeId === null || comment.nodeId === scopeId || threads.some((thread) => thread.id === comment.parentId);
+    if (writing && here) setWaiting((was) => [...was, comment]);
     else posted(comment);
   });
 
@@ -337,65 +366,49 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     }
   };
 
-  const signInHref = `/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}#comments`)}`;
+  const signInHref = `/login?redirect=${encodeURIComponent(scope ? `/b2/${build.slug}${scope.back}` : `${location.pathname}${location.search}#comments`)}`;
+  const layer = inViewer ? LAYER.confirm : undefined;
+  /* ST-02: a step's fact, from its own rows. */
+  const own = scope ? threads.flatMap((thread) => [thread, ...thread.replies]).filter((row) => !isDeleted(row) && !row.isHidden) : [];
+  const suggested = own.filter((row) => row.workKind === "suggestion").length;
+  const sheet = scope?.sheet;
 
-  return (
-    <section
-      id={id}
-      ref={sectionRef}
-      aria-labelledby={`${id}-heading`}
-      data-testid="comments"
-      style={{ display: "flex", flexDirection: "column", gap: SPACE.md, scrollMarginTop: SPACE.md }}
+  const composer = isLoggedIn ? (
+    <Composer
+      label={scope?.box}
+      outputs={!scope}
+      boxRef={composerRef}
+      attached={attached && attached !== scopeId ? { id: attached, name: placeOf(pieces?.get({ kind: "step", id: attached })) } : null}
+      onDetach={() => setAttached(null)}
+      work={work}
+      onWork={setWork}
+      workOn={workOn}
+      directory={pieces}
+      build={build}
+      onSubmit={async (input) => {
+        const comment = await addComment({ buildId: build.id, nodeId: attached ?? scopeId, ...input });
+        bringIn();
+        posted(comment);
+        setAttached(null);
+        setWork(null);
+      }}
+      onRefused={refused}
+    />
+  ) : (
+    <Link
+      ref={signInRef}
+      to={signInHref}
+      // CN-12: a comment or a suggestion begun on a piece opens on that piece after signing in.
+      onClick={() => request && finishAfterSignIn("comment", build.id, request)}
+      data-testid="comments-sign-in"
+      style={{ ...buttonStyle("link"), ...body, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone) }}
     >
-      {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. */}
-      <h2 id={`${id}-heading`} style={{ fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text, margin: 0 }}>
-        {pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments"}
-      </h2>
-
-      {/* CN-12: with no comments, where the piece is talked about and rebuilt instead, then the box. */}
-      {pages.data && shown === 0 && elsewhere && elsewhere.length > 0 ? (
-        <p data-testid="comments-elsewhere" style={{ ...body, fontSize: textStep.meta, color: t.text2, margin: 0 }}>
-          {elsewhere.map((way, at) => (
-            <Fragment key={way.to}>
-              {at > 0 ? " · " : null}
-              <Link to={way.to} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>{way.words}</Link>
-            </Fragment>
-          ))}
-        </p>
-      ) : null}
-
-      {isLoggedIn ? (
-        <Composer
-          boxRef={composerRef}
-          attached={attached ? { id: attached, name: placeOf(pieces?.get({ kind: "step", id: attached })) } : null}
-          onDetach={() => setAttached(null)}
-          work={work}
-          onWork={setWork}
-          workOn={workOn}
-          directory={pieces}
-          build={build}
-          onSubmit={async (input) => {
-            const comment = await addComment({ buildId: build.id, nodeId: attached, ...input });
-            bringIn();
-            posted(comment);
-            setAttached(null);
-            setWork(null);
-          }}
-          onRefused={refused}
-        />
-      ) : (
-        <Link
-          ref={signInRef}
-          to={signInHref}
-          // CN-12: a comment or a suggestion begun on a piece opens on that piece after signing in.
-          onClick={() => request && finishAfterSignIn("comment", build.id, request)}
-          data-testid="comments-sign-in"
-          style={{ ...buttonStyle("link"), ...body, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone) }}
-        >
-          {signInButton("comment")}
-        </Link>
-      )}
-
+      {signInButton("comment")}
+    </Link>
+  );
+  const fact = scope ? (pages.data ? scope.head(own.length - suggested, suggested) : "Comments") : pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments";
+  const list = (
+    <>
       <NewPill count={waiting.length} onShow={bringIn} />
 
       <CommentList
@@ -418,9 +431,10 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         onReport={(comment) => setReporting({ type: "comment", id: comment.id })}
         onRefused={refused}
         ringedId={rung}
+        aboutStep={scope?.nodeId}
       />
 
-      {pages.hasNextPage ? (
+      {pages.hasNextPage && !scope ? (
         <Button
           type="button"
           variant="outline"
@@ -432,11 +446,61 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
           Show more comments
         </Button>
       ) : null}
+    </>
+  );
 
-      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+  return (
+    <section
+      id={id}
+      ref={sectionRef}
+      aria-labelledby={`${id}-heading`}
+      data-testid="comments"
+      data-step-conversation={scope ? "" : undefined}
+      style={{ display: "flex", flexDirection: "column", gap: sheet ? 0 : SPACE.md, scrollMarginTop: SPACE.md, ...(sheet ? { flex: 1, minHeight: 0 } : null) }}
+    >
+      {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. ST-02: in a viewer 16/600. */}
+      <h2
+        id={`${id}-heading`}
+        style={{ fontFamily: FIGTREE, fontSize: inViewer ? 16 : 20, fontWeight: 600, lineHeight: inViewer ? "22px" : "24px", color: t.text, margin: 0, ...(sheet ? { padding: `0 ${sheet.side}px`, flexShrink: 0 } : null) }}
+      >
+        {fact}
+      </h2>
+
+      {/* CN-12: with no comments, where the piece is talked about and rebuilt instead, then the box. */}
+      {pages.data && shown === 0 && elsewhere && elsewhere.length > 0 ? (
+        <p data-testid="comments-elsewhere" style={{ ...body, fontSize: textStep.meta, color: t.text2, margin: 0 }}>
+          {elsewhere.map((way, at) => (
+            <Fragment key={way.to}>
+              {at > 0 ? " · " : null}
+              <Link to={way.to} style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3 }}>{way.words}</Link>
+            </Fragment>
+          ))}
+        </p>
+      ) : null}
+
+      {scope ? null : composer}
+
+      {sheet ? (
+        <div
+          data-conversation-rows=""
+          tabIndex={0}
+          role="region"
+          aria-label={fact}
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: `${sheet.topFade}px ${sheet.side}px`, maskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, WebkitMaskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, outlineOffset: -2 }}
+        >
+          {list}
+        </div>
+      ) : (
+        list
+      )}
+
+      {/* ST-02: a step's box comes last, under its rows. A long suggestion scrolls in it, so the rows are never pushed out. */}
+      {scope ? <div style={sheet ? { flexShrink: 0, maxHeight: "60%", overflowY: "auto", padding: `12px ${sheet.side}px ${sheet.bottom}px` } : undefined}>{composer}</div> : null}
+
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} layer={layer} />
 
       <Dialog open={confirming !== null} onOpenChange={(open) => (!open && !deleting ? setConfirming(null) : undefined)}>
-        <DialogContent style={{ maxWidth: 440 }}>
+        <DialogContent style={{ maxWidth: 440, zIndex: layer }}>
           <DialogTitle style={{ ...body, fontWeight: 600, fontSize: 15 }}>Delete this comment?</DialogTitle>
           <DialogDescription style={{ ...body, color: t.text2 }}>
             {confirming && "replies" in confirming && confirming.replies.length > 0
@@ -475,9 +539,15 @@ function Composer({
   workOn,
   directory,
   build,
+  label = "Add a comment",
+  outputs = true,
   onSubmit,
   onRefused,
 }: {
+  /** ST-02: the box's words, where it is one step's. */
+  label?: string;
+  /** Whether an output can be attached here. */
+  outputs?: boolean;
   boxRef: React.MutableRefObject<HTMLTextAreaElement | null>;
   /** The old chip: the step the comment is about, when the database cannot hold a quote or a suggestion. */
   attached: { id: string; name: string | null } | null;
@@ -597,17 +667,17 @@ function Composer({
         <ReferenceBox
           boxRef={boxRef}
           buildSlug={build.slug}
-          label="Add a comment"
+          label={label}
           value={text}
           onChange={setText}
-          placeholder={work?.kind === "suggestion" ? "Add a note" : "Add a comment"}
+          placeholder={work?.kind === "suggestion" ? "Add a note" : label}
         />
         <Button type="submit" variant="outline" disabled={!ready || sending} style={secondary(phone)}>
           Post
         </Button>
       </div>
       <SecretLines secrets={secrets} />
-      {workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
+      {outputs && workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
       {problem ? (
         <p role="alert" data-testid="work-problem" style={{ ...body, color: t.text, margin: 0 }}>
           {problem}
@@ -641,6 +711,8 @@ interface ListProps {
   onRefused: (error: unknown) => void;
   /** CS-06: the comment a link named, ringed for a moment. */
   ringedId?: string | null;
+  /** ST-02: the rows are all about one step, which the heading above has said: none says "on Step 6", and none is no line. */
+  aboutStep?: string;
 }
 
 function CommentList(props: ListProps) {
@@ -765,11 +837,12 @@ function CommentItem({
   onReplyPress,
   onUseThis,
   ringedId,
+  aboutStep,
 }: {
   comment: BuildComment;
   onReplyPress?: () => void;
   onDelete: () => void;
-} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis">) {
+} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis" | "aboutStep">) {
   const [editing, setEditing] = useState(false);
   const phone = useIsPhone();
   const own = viewerId !== null && viewerId === comment.authorId;
@@ -830,7 +903,7 @@ function CommentItem({
           </time>
         </div>
 
-        {piece ? (
+        {piece && !(aboutStep && piece.kind === "step" && piece.id === aboutStep) ? (
           pieceTo ? (
             <Link
               to={pieceTo}

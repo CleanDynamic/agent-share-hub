@@ -1345,6 +1345,13 @@ function BuildPageBody() {
         focus,
         onBackToPost: postLinks?.onBackToPost,
         groups: postLinks?.groups,
+        viewer: {
+          build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0 },
+          tree,
+          making: postMaking,
+          pieces: pieceDirectory,
+          engagement: published ? engagementFor(engagement, build.id) : null,
+        },
       }
     : undefined;
 

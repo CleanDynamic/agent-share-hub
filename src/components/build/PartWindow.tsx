@@ -37,7 +37,7 @@ import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTi
 import { partFieldsOf, type PartField } from "./partFields";
 import { AgentPanelBlock, PanelLink } from "./AgentPanelBlock";
 import { AgentCopies } from "./AgentCopies";
-import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, panelFromStep } from "@/lib/build/agentPanel";
+import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, panelFromStep, type AgentPanel } from "@/lib/build/agentPanel";
 import type { NodeTree } from "@/lib/build/types";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { Certainty } from "@/components/build/Certainty";
@@ -183,7 +183,7 @@ const factTag: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-function Facts({ facts, children }: { facts: readonly string[]; children?: ReactNode }) {
+export function Facts({ facts, children }: { facts: readonly string[]; children?: ReactNode }) {
   if (facts.length === 0 && !children) return null;
   return (
     <div data-testid="part-facts" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -197,7 +197,7 @@ function Facts({ facts, children }: { facts: readonly string[]; children?: React
   );
 }
 
-function Section({ label, children }: { label: string; children: ReactNode }) {
+export function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <h3 data-section-head="" style={SECTION_TITLE}>{label}</h3>
@@ -207,7 +207,7 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** CS-04 P3: the fields the builder filled in, a label in `t.label` and its value in `t.text`, each its own section. */
-function FieldRows({ step, names }: { step: Step; names: Readonly<Record<string, string>> }) {
+export function FieldRows({ step, names }: { step: Step; names: Readonly<Record<string, string>> }) {
   const rows = partFieldsOf(step, names);
   if (rows.length === 0) return null;
   return (
@@ -297,7 +297,7 @@ function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionG
 }
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
-function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
+export function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
   /* LC-05 (R1): the place line under the title already names the harness, so a prompt's facts do not say it again. */
   const said = useSaidAbove();
   const names = props.names ?? {};
@@ -396,13 +396,15 @@ const SAID_IN_BLOCKS = new Set(["starts", "scheduleEnds", "finishes", "atOnce", 
 /**
  * AG-07 Part 4: the panel's four blocks, as a reader reads them: no Answer link, and nothing that is "Not recorded". Everything else
  * the window says of it (`more`, then its own fields) stands behind one link at the end that names it. Copy stays in sight.
+ * `lead`: the step viewer's card says the instructions and when it starts itself, first, so Work leaves them out.
  */
-function AgentBody({ step, props, say, more }: { step: Step; props: PartWindowProps; say: (words: string) => void; more: readonly { name: string; node: ReactNode }[] }) {
+export function AgentBody({ step, props, say, more, lead }: { step: Step; props: PartWindowProps; say: (words: string) => void; more: readonly { name: string; node: ReactNode }[]; lead?: (work: AgentPanel["work"]) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const names = props.names ?? {};
   const reader = props.audience !== "maker";
   const parts = allParts(props.steps);
-  const panel = agentPanelOf(panelFromStep(step, { steps: props.steps, groups: props.groups, names, tree: props.tree }), { reader, numberOf: (id) => parts.find((part) => part.id === id)?.number });
+  const whole = agentPanelOf(panelFromStep(step, { steps: props.steps, groups: props.groups, names, tree: props.tree }), { reader, numberOf: (id) => parts.find((part) => part.id === id)?.number });
+  const panel = lead ? { ...whole, work: { ...whole.work, instructions: "", rows: whole.work.rows.filter((row) => row.key !== "instructions" && row.key !== "starts") } } : whole;
   const rest = [
     ...more,
     ...(step.traceUrl ? [{ name: "Trace link", node: <TraceLink url={step.traceUrl} /> }] : []),
@@ -411,6 +413,7 @@ function AgentBody({ step, props, say, more }: { step: Step; props: PartWindowPr
   ];
   return (
     <>
+      {lead?.(whole.work)}
       {blocksOf(panel, reader).map((block) => (
         <section key={block} data-testid="agent-block" data-section={block} aria-label={AGENT_PANEL_COPY.blocks[block]} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <h3 data-section-head="" style={SECTION_TITLE}>{AGENT_PANEL_COPY.blocks[block]}</h3>
@@ -539,7 +542,8 @@ function HelperBody({ helper, decisionName }: { helper: Helper; decisionName: (i
 /* ── a decision (CA-13 P2) ── */
 
 /** Called from, what it reads, each question in full, the answer with its bars, where the figures came from, and Copy. */
-function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
+/** `answered`: the step viewer's card has said the questions and their answers, so only the rest is drawn. */
+export function DecisionBody({ step, props, say, answered: saidAnswers = false }: { step: Step; props: PartWindowProps; say: (words: string) => void; answered?: boolean }) {
   const facts = step.decision;
   const parts = allParts(props.steps);
   if (!facts) return <p style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{PART_WINDOW_COPY.nothing}</p>;
@@ -567,7 +571,7 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
           {facts.stateSample ? <CodeLines text={facts.stateSample} testId="decision-state" label="The state" /> : null}
         </Section>
       ) : null}
-      <Section label={PART_WINDOW_COPY.questions}>
+      {saidAnswers ? null : <Section label={PART_WINDOW_COPY.questions}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {facts.questions.map((q) => {
             const a = answered?.[q.id] ?? facts.expected?.[q.id];
@@ -590,8 +594,8 @@ function DecisionBody({ step, props, say }: { step: Step; props: PartWindowProps
             );
           })}
         </div>
-      </Section>
-      {answered && sourceNote(facts.source) && !facts.questions.some((q) => answered[q.id] && sureOf(q, answered[q.id]) !== undefined) ? <span style={text(textStep.meta, 400, t.label)}>{sourceNote(facts.source)}</span> : null}
+      </Section>}
+      {!saidAnswers && answered && sourceNote(facts.source) && !facts.questions.some((q) => answered[q.id] && sureOf(q, answered[q.id]) !== undefined) ? <span style={text(textStep.meta, 400, t.label)}>{sourceNote(facts.source)}</span> : null}
       {copy ? (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
           {copy.code ? (

@@ -6,41 +6,28 @@
 // Up and Down move it from the keyboard. From the bottom up each item draws, 20 in from each side: the site's comment box, the
 // pill row (Comment, Rebuild, Like, Save, Share), the picture's step line and its caption, three lines until it is opened. There
 // is no byline: one picture was opened, not the build. Past the last item the track gives a little and settles; a swipe down
-// from any item closes, and focus goes back to the picture pressed.
+// from any item closes, and focus goes back to the picture pressed. The scrim, the track and Close are `PhoneFrame`'s, shared with
+// the step viewer.
 
-import * as Dialog from "@radix-ui/react-dialog";
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { toast } from "sonner";
 
-import { Glyph } from "@/components/brand/Glyph";
-import { MobileIcon } from "@/components/brand/MobileIcon";
-import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { stillFor } from "@/components/gallery/cardMedia";
 import type { GalleryMedia } from "@/lib/build";
 import { PostBody, StepLine } from "@/components/post/PostBody";
 import { postType } from "@/components/post/postType";
-import { TextBox } from "@/components/social/commentControls";
-import { useAuth } from "@/contexts/AuthContext";
-import { appendComment, bumpPartCount } from "@/hooks/useBuildComments";
-import { updateEngagement } from "@/hooks/useEngagement";
-import { signInButton } from "@/lib/copy/copy";
-import { isPermissionError } from "@/lib/errors/permission";
 import type { ViewerBuildItem, ViewerPictureItem } from "@/lib/post/viewerItems";
-import { addComment } from "@/lib/social";
-import { buttonStyle } from "@/lib/theme/controls";
-import { prefersReducedMotion, STANDARD } from "@/lib/theme/motion";
-import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
+import { STANDARD } from "@/lib/theme/motion";
 
 import { AltSheet } from "./AltSheet";
 import { badgeStyle, tileKind, tileLabel } from "./GridTile";
-import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
-import { VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_PHONE, VIEWER_ROUND, VIEWER_SWIPE, VIEWER_SWIPE_CLOSE, VIEWER_TIMING } from "./viewerRecipe";
+import { PhoneFrame } from "./PhoneFrame";
+import { PICTURE_INK, PICTURE_SHADE } from "./shade";
+import { CommentBox, Pill, PillGroup } from "./viewerControls";
+import { ms, noMotion } from "./viewerMotion";
+import { VIEWER_ALT_INSET, VIEWER_PHONE, VIEWER_TIMING } from "./viewerRecipe";
 import type { BuildViewerRequest } from "./viewerRequest";
 import type { ViewerBuildValue } from "./MediaViewer";
-import { VIEWER_COPY, actionName } from "./viewerCopy";
+import { VIEWER_COPY } from "./viewerCopy";
 import { useViewerActions, type ViewerActions } from "./useViewerActions";
 
 export const PHONE_VIEWER_COPY = VIEWER_COPY;
@@ -50,121 +37,18 @@ const P = VIEWER_PHONE;
 /** PV-04: the actions are shared with the desktop layout (`useViewerActions`). */
 export type PhoneActions = ViewerActions;
 
-const noMotion = () => prefersReducedMotion();
-const ms = (n: number) => (noMotion() ? 0 : n);
 
-/* ── The comment box ──────────────────────────────────────────────────────────────────────────────────────────────── */
-
-/** The site's own comment box (`Comments`' text box, its Post button and its refusals), posting to the build's comments. */
-function CommentBox({ build, boxRef }: { build: { id: string; slug: string }; boxRef: (el: HTMLTextAreaElement | null) => void }) {
-  const { isLoggedIn } = useAuth();
-  const queryClient = useQueryClient();
-  const location = useLocation();
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const own = useRef<HTMLTextAreaElement | null>(null);
-  if (!isLoggedIn) {
-    return (
-      <Link
-        to={`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}#comments`)}`}
-        data-viewer-comment-box=""
-        style={{ ...buttonStyle("link"), color: PICTURE_INK, display: "inline-flex", alignItems: "center", minHeight: 44, fontFamily: FIGTREE, fontSize: 15 }}
-      >
-        {signInButton("comment")}
-      </Link>
-    );
-  }
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!text.trim() || sending) return;
-    setSending(true);
-    try {
-      const comment = await addComment({ buildId: build.id, body: text });
-      appendComment(queryClient, build.id, comment);
-      if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
-      bumpPartCount(queryClient, build.id, comment, 1);
-      setText("");
-    } catch (error) {
-      toast(isPermissionError(error) ? "You don't have access to this." : "Couldn't post that. Try again.");
-    } finally {
-      setSending(false);
-    }
-  };
-  return (
-    <form onSubmit={submit} data-viewer-comment-box="" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-      <TextBox
-        boxRef={own}
-        label={PHONE_VIEWER_COPY.commentBox}
-        value={text}
-        onChange={setText}
-        placeholder={PHONE_VIEWER_COPY.commentBox}
-        rows={1}
-      />
-      <RefHook box={own} to={boxRef} />
-      <button type="submit" disabled={!text.trim() || sending} style={{ ...buttonStyle("secondary"), minHeight: 44, flexShrink: 0 }}>
-        {PHONE_VIEWER_COPY.post}
-      </button>
-    </form>
-  );
-}
-
-/** Hands the box's element up, so the item's Comment pill can focus it. */
-function RefHook({ box, to }: { box: React.MutableRefObject<HTMLTextAreaElement | null>; to: (el: HTMLTextAreaElement | null) => void }) {
-  useEffect(() => {
-    to(box.current);
-    return () => to(null);
-  }, [box, to]);
-  return null;
-}
-
-/* ── The pill row ─────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-const pillBase: CSSProperties = {
-  appearance: "none",
-  border: 0,
-  margin: 0,
-  padding: 0,
-  height: P.pillHeight,
-  borderRadius: 999,
-  background: t.control,
-  color: t.text,
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 6,
-  cursor: "pointer",
-  fontFamily: FIGTREE,
-  fontSize: P.countSize,
-  fontWeight: P.countWeight,
-};
-
-function Pill({ label, icon, count, noun, pressed, onPress, round = false, testId }: { label: string; icon: MobileIconName; count?: number | null; noun?: readonly [string, string]; pressed?: boolean; onPress: () => void; round?: boolean; testId: string }) {
-  const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = actionName(label, count, noun);
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-pressed={pressed}
-      data-testid={testId}
-      onClick={onPress}
-      style={{ ...pillBase, ...(round ? { width: P.pillHeight, flex: "none" } : { flex: "1 1 0", minWidth: 0 }), color: pressed ? t.action : t.text }}
-    >
-      <MobileIcon name={icon} size={P.icon} />
-      {shown !== null ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{shown}</span> : null}
-    </button>
-  );
-}
+/* ── The pill row ── */
 
 function PillRow({ actions, onComment }: { actions: PhoneActions; onComment: () => void }) {
   return (
-    <div role="group" aria-label={VIEWER_COPY.actions} data-viewer-actions="" style={{ display: "flex", alignItems: "center", gap: P.pillGap }}>
+    <PillGroup>
       <Pill label={PHONE_VIEWER_COPY.comment} icon="reply" count={actions.commentCount} noun={VIEWER_COPY.nouns.comment} onPress={onComment} testId="viewer-comment" />
       <Pill label={PHONE_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={VIEWER_COPY.nouns.rebuild} onPress={actions.onRebuild} testId="viewer-rebuild" />
       <Pill label={actions.liked ? PHONE_VIEWER_COPY.unlike : PHONE_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={VIEWER_COPY.nouns.like} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
       <Pill round label={actions.saved ? PHONE_VIEWER_COPY.unsave : PHONE_VIEWER_COPY.save} icon={actions.saved ? "savef" : "save"} pressed={actions.saved} onPress={actions.onSave} testId="viewer-save" />
       <Pill round label={PHONE_VIEWER_COPY.share} icon="share" onPress={actions.onShare} testId="viewer-share" />
-    </div>
+    </PillGroup>
   );
 }
 
@@ -433,130 +317,27 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
   const count = items.length;
   const [index, setIndex] = useState(() => Math.max(0, Math.min(count - 1, request.index)));
   const [captionOpen, setCaptionOpen] = useState(false);
-  const [offset, setOffset] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [closing, setClosing] = useState(false);
   const [altFrom, setAltFrom] = useState<{ el: HTMLElement; alt: string } | null>(null);
-  const press = useRef<{ x: number; y: number; axis: "x" | "y" | null } | null>(null);
-  const scrim = useRef<HTMLDivElement | null>(null);
-  const track = useRef<HTMLDivElement | null>(null);
-
   /* The build's actions, each through the hook the build page uses. */
   const actions = useViewerActions(request, build);
 
-  /* Opening: the scrim fades in, and the picture grows from its place on the page to its place here. */
-  const opened = useRef(false);
-  useLayoutEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    if (noMotion()) return;
-    const root = track.current?.querySelector<HTMLElement>(`[data-viewer-index="${index}"] [data-viewer-media]`);
-    scrim.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: VIEWER_TIMING.open, easing: STANDARD });
-    const from = request.returnTo?.getBoundingClientRect();
-    const to = root?.getBoundingClientRect();
-    if (!root || !from || !to || to.width === 0 || from.width === 0) return;
-    const scale = from.width / to.width;
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-    root.animate?.([{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: "none" }], { duration: VIEWER_TIMING.open, easing: STANDARD });
-    // Once, as the viewer opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const go = useCallback(
-    (by: -1 | 1) => {
-      setCaptionOpen(false);
-      setIndex((at) => Math.max(0, Math.min(count - 1, at + by)));
-    },
-    [count],
-  );
-
-  const settle = () => {
-    setDragging(false);
-    setOffset(0);
-  };
-
-  const finishClose = useCallback(() => {
-    setClosing(true);
-    setDragging(false);
-    setOffset(typeof window === "undefined" ? 800 : window.innerHeight);
-    window.setTimeout(onClose, ms(VIEWER_TIMING.slide));
-  }, [onClose]);
-
-  const onPointerDown = (event: ReactPointerEvent) => {
-    if (closing || (event.pointerType === "mouse" && event.button !== 0)) return;
-    const scroller = (event.target as HTMLElement).closest<HTMLElement>("[data-viewer-scroll]");
-    if (scroller && scroller.scrollHeight > scroller.clientHeight) return;
-    press.current = { x: event.clientX, y: event.clientY, axis: null };
-  };
-  const onPointerMove = (event: ReactPointerEvent) => {
-    const from = press.current;
-    if (!from) return;
-    const dx = event.clientX - from.x;
-    const dy = event.clientY - from.y;
-    if (!from.axis) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < P.dragStart) return;
-      from.axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
-    }
-    if (from.axis !== "y") return;
-    setDragging(true);
-    const last = index === count - 1;
-    setOffset(dy < 0 && last ? -Math.min(P.endGive, -dy * 0.4) : dy);
-  };
-  const onPointerUp = (event: ReactPointerEvent) => {
-    const from = press.current;
-    press.current = null;
-    if (!from || from.axis !== "y") return;
-    const dy = event.clientY - from.y;
-    if (dy > VIEWER_SWIPE_CLOSE) return finishClose();
-    if (dy < -VIEWER_SWIPE && index < count - 1) go(1);
-    settle();
-  };
-  /** The Map has taken the finger: a pinch or a pan is the Map's, so the track lets go. */
-  const claim = useCallback(() => {
-    press.current = null;
-    setDragging(false);
-    setOffset(0);
-  }, []);
-  const onPointerCancel = () => {
-    press.current = null;
-    settle();
-  };
-
-  const scrimOpacity = closing ? 0 : offset > 0 ? Math.max(P.closeScrimLeast, 1 - offset / P.closeFade) : 1;
-  const motion = dragging || noMotion() ? "none" : `transform ${VIEWER_TIMING.slide}ms ${STANDARD}`;
-
   return (
-    <div
-      onKeyDown={(event) => {
-        const field = (event.target as HTMLElement).closest("textarea, input");
-        if (field) return;
-        if (event.key === "ArrowDown") {
-          event.preventDefault();
-          go(1);
-        } else if (event.key === "ArrowUp") {
-          event.preventDefault();
-          go(-1);
-        }
+    <PhoneFrame
+      count={count}
+      index={index}
+      onIndex={(next) => {
+        setCaptionOpen(false);
+        setIndex(next);
       }}
-      style={{ position: "absolute", inset: 0, overflow: "hidden" }}
+      onClose={onClose}
+      returnTo={request.returnTo}
+      title={PHONE_VIEWER_COPY.title}
+      closeLabel={PHONE_VIEWER_COPY.close}
+      current={{ "data-viewer-item": items[index]?.kind === "map" ? "map" : "picture" }}
+      over={<AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />}
     >
-      <div ref={scrim} data-viewer-scrim="" style={{ position: "absolute", inset: 0, background: VIEWER_SCRIM, opacity: scrimOpacity, transition: dragging || noMotion() ? "none" : `opacity ${VIEWER_TIMING.slide}ms ${STANDARD}` }} />
-      <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", margin: 0 }}>{PHONE_VIEWER_COPY.title}</Dialog.Title>
-      <div
-        ref={track}
-        data-viewer-track=""
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        style={{ position: "absolute", inset: 0, overflow: "hidden", touchAction: "none" }}
-      >
-        <div
-          data-viewer-current={index}
-          data-viewer-item={items[index]?.kind === "map" ? "map" : "picture"}
-          style={{ position: "absolute", left: 0, right: 0, top: 0, height: `${count * 100}%`, transform: `translateY(calc(${(-index / count) * 100}% + ${offset}px))`, transition: motion }}
-        >
+      {(claim) => (
+        <>
           {items.map((item, at) => (
             <Item
               key={at}
@@ -574,20 +355,9 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
               stage={item.kind === "map" ? <MapTouch onClaim={claim}>{renderMap?.(item)}</MapTouch> : <Media item={item} request={request} index={at} count={count} />}
             />
           ))}
-        </div>
-      </div>
-      <Dialog.Close asChild>
-        <button
-          type="button"
-          aria-label={PHONE_VIEWER_COPY.close}
-          title={PHONE_VIEWER_COPY.close}
-          style={{ position: "absolute", top: VIEWER_CLOSE_INSET, left: VIEWER_CLOSE_INSET, width: VIEWER_ROUND, height: VIEWER_ROUND, padding: 0, borderRadius: 999, border: 0, background: PICTURE_SHADE, color: PICTURE_INK, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 3 }}
-        >
-          <Glyph name="x" size={20} color="currentColor" />
-        </button>
-      </Dialog.Close>
-      <AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />
-    </div>
+        </>
+      )}
+    </PhoneFrame>
   );
 }
 

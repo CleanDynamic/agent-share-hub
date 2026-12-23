@@ -23,7 +23,7 @@ import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
-import { Suspense, lazy, useState, type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
+import { Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
 import { pieceHash } from "@/lib/build/addresses";
@@ -137,6 +137,11 @@ export function namesIn(steps: readonly ReaderStep[]): Record<string, string> {
   return names;
 }
 
+/** `namesIn`, with each session's branch and every made piece (TR-04): either may be an input. The page's windows and the step viewer's read it. */
+export function inputNamesOf(steps: readonly ReaderStep[], groups: readonly SessionGroup[], outputs: Readonly<Record<string, readonly { id: string; name: string }[]>> = {}): Record<string, string> {
+  return { ...branchNamesOf(groups), ...namesIn(steps), ...Object.fromEntries(Object.values(outputs).flat().map((piece) => [piece.id, piece.name])) };
+}
+
 /** The sentence on the right of the head row. */
 export function headNote(steps: readonly ReaderStep[]): string {
   const at = steps.findIndex(isContainer);
@@ -185,8 +190,7 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   /* `#node-{id}` in the address: `StepsList` reveals the step (BP-06 `revealStep`) and rings its card. */
 
   const raw = useMemo(() => steps.map((entry) => entry.step), [steps]);
-  /* TR-04: a session's branch and every made piece is named too: either may be an input. */
-  const names = useMemo(() => ({ ...branchNamesOf(view.groups?.length ? view.groups : (view.map?.groups ?? [])), ...namesIn(steps), ...Object.fromEntries(Object.values(view.map?.outputs ?? {}).flat().map((piece) => [piece.id, piece.name])) }), [steps, view.groups, view.map]);
+  const names = useMemo(() => inputNamesOf(steps, view.groups?.length ? view.groups : (view.map?.groups ?? []), view.map?.outputs), [steps, view.groups, view.map]);
   const flat = useMemo(() => {
     const out = new Map<string, ReaderStep>();
     const visit = (list: readonly ReaderStep[]) => list.forEach((entry) => (out.set(entry.step.id, entry), visit(entry.children)));
@@ -566,6 +570,9 @@ export function boxTextOf(step: Step, field: string): string {
   return step.boxes?.find((box) => box.title === title)?.text ?? "";
 }
 
+/** ST-02: the step viewer is asked for when a step is pressed. */
+const StepViewer = lazy(() => import("@/components/build/stepViewer/StepViewer"));
+
 /** The Result as the List draws it (the map's own mapping, `ReaderMap`). */
 const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((result) => ({ id: result.id, title: result.title, holds: resultHoldsWord(result.facts), facts: result.facts, from: result.from }));
 
@@ -747,10 +754,30 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [headKey]);
 
-  /** A step's window: a prompt's own, any other step's part window. Selects the step, and remembers it for the way back. */
-  const openStep = (id: string) => {
-    opener.current = id;
+  /* ST-04: a press on a step opens the step viewer on it, wherever the press was: the List, the Map, Details, a window's row, a link in
+     the post. A piece inside a step, a built piece, a session and a setup item keep their windows. */
+  const [viewing, setViewing] = useState<{ id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
+  const cardOnPage = (id: string) => document.getElementById(stepDomId(id)) ?? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"], [data-node-id="${CSS.escape(id)}"]`);
+  const openViewer = (id: string, from: HTMLElement | null = cardOnPage(id), toPost = false): boolean => {
+    if (!view.viewer || !topIds.has(id)) return false;
+    setOpen(null);
+    setPart(null);
+    setBackToStep(null);
+    setViewing({ id, from, toPost });
+    return true;
+  };
+  const viewerClosed = () => {
+    if (!viewing) return;
+    if (viewing.toPost && backTo) return backTo();
+    const el = viewing.from?.isConnected ? viewing.from : cardOnPage(viewing.id);
+    if (el) focusable(el).focus({ preventScroll: true });
+  };
+  /** A step's viewer, or its window: a prompt's own, any other step's part window. Selects the step, and remembers it for the way back. */
+  const openStep = (id: string, from?: HTMLElement | null) => {
     select(id);
+    if (openViewer(id, from)) return;
+    opener.current = id;
     if (windowPrompts(raw).some((step) => step.id === id)) setOpen(id);
     else setPart(refTo({ kind: "node", id }));
   };
@@ -785,7 +812,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* "Open Step 4" in Details. */
   const asked = shared?.request ?? null;
   useEffect(() => {
-    if (asked) openStep(asked.id);
+    if (asked) openStep(asked.id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked?.n]);
 
@@ -819,6 +846,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
             setBackToStep(null);
             setOpen(null);
             setPart(null);
+            if (openViewer(group)) return;
             shown.current = group;
             if (windowPrompts(raw).some((step) => step.id === group)) setOpen(group);
             else setPart(refTo({ kind: "node", id: group }));
@@ -834,6 +862,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (!requested?.open) return;
     const target = parseRefTo(requested.open);
     if (!target) return;
+    if (target.kind === "node" && openViewer(target.id, undefined, Boolean(requested.fromPost))) return;
     shown.current = requested.id;
     setFromPost(Boolean(requested.fromPost));
     if (target.kind === "node" && windowPrompts(raw).some((step) => step.id === target.id)) setOpen(target.id);
@@ -880,6 +909,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const id = group ? steps.find((entry) => group.stepNumbers.includes(entry.step.number))?.step.id : target.id;
     if (!id) return;
     setPart(null);
+    if (target.kind === "node" && topIds.has(id)) openHolders(id);
+    if (target.kind === "node" && openViewer(id)) return;
     go(id);
     shown.current = id;
     if (target.kind === "node" && windowPrompts(raw).some((step) => step.id === id)) setOpen(id);
@@ -958,6 +989,31 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     for (const piece of view.changed ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), piece];
     return out;
   }, [view.built, view.changed]);
+  /* ST-04 (CS-02): a click opens the step now, so where Details stands beside the List it follows focus and the resting pointer. A row
+     picked in What you need keeps its light: the pointer does not take it. */
+  const hover = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(hover.current), []);
+  const stepUnder = (target: EventTarget | null) => {
+    const card = (target as HTMLElement | null)?.closest?.<HTMLElement>("[data-node-id]");
+    return card?.getAttribute("data-node-id") ?? null;
+  };
+  const follow =
+    view.viewer && detailsShown
+      ? {
+          onFocus: (event: ReactFocusEvent) => {
+            const el = event.target as HTMLElement;
+            const id = el.getAttribute("data-node-id");
+            // Focus the keyboard moved: a press is the click's, and focus given back by a window is already there.
+            if (id && id !== selectedId && !shared?.pick && el.matches(":focus-visible")) select(id);
+          },
+          onMouseOver: (event: ReactMouseEvent) => {
+            const id = stepUnder(event.target);
+            window.clearTimeout(hover.current);
+            if (id && id !== selectedId && !shared?.pick) hover.current = window.setTimeout(() => select(id), HOVER_MS);
+          },
+          onMouseLeave: () => window.clearTimeout(hover.current),
+        }
+      : null;
   const windowOutputs = view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined;
   const listProps: BuildListProps = {
     reader: true,
@@ -972,7 +1028,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       const own = view.setupItems?.some((item) => item.id === entry.id);
       setPart(own ? refTo({ kind: "node", id: entry.id }) : refTo({ kind: "session", id: key }));
     },
-    openOnClick: !detailsShown,
+    // ST-04: a click reads the step at every width; Details follows focus and the pointer (`follow`).
+    openOnClick: Boolean(view.viewer) || !detailsShown,
     onCopyStep: copyStep,
     outside: (id) => (flat.get(id)?.outside.length ? flat.get(id)?.outside : undefined),
     phone,
@@ -988,8 +1045,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     selectedId,
     ringedId: ringed,
     onSelect: select,
-    onOpenPrompt: openStep,
-    onEditTile: openStep,
+    onOpenPrompt: (id: string) => openStep(id),
+    onEditTile: (id: string) => openStep(id),
     onOpenSession: (key: string) => {
       sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPart(refTo({ kind: "session", id: key }));
@@ -1070,16 +1127,22 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
           {placesSessions(view) ? (
             /* MV-06: where Details stands beside the Map a click picks the tile; elsewhere it reads it (BP-07). */
-            <MomentMap view={view} phone={phone} onRead={openStep} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} />
+            <MomentMap view={view} phone={phone} onRead={(id) => openStep(id)} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} />
           ) : (
-            <ReaderMap view={view} announce={announce} onRead={openStep} onPick={pickOnMap} phone={phone} selected={mapSelected} />
+            <ReaderMap view={view} announce={announce} onRead={(id) => openStep(id)} onPick={pickOnMap} phone={phone} selected={mapSelected} />
           )}
         </Suspense>
       ) : (
         <PartRegistryProvider registry={registry}>
           <GroupLabelsProvider making={view.making}>
             <StepsFullContext.Provider value={stepsFull}>
-              <BuildList {...listProps} />
+              {follow ? (
+                <div {...follow} style={{ minWidth: 0 }}>
+                  <BuildList {...listProps} />
+                </div>
+              ) : (
+                <BuildList {...listProps} />
+              )}
             </StepsFullContext.Provider>
           </GroupLabelsProvider>
         </PartRegistryProvider>
@@ -1137,6 +1200,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         results={view.results}
         onCloseAutoFocus={onCloseAutoFocus}
       />
+      {viewing && view.viewer ? (
+        <Suspense fallback={null}>
+          <StepViewer key={viewing.id} source={view.viewer} view={view} openId={viewing.id} returnTo={viewing.from} onClose={closeViewer} onClosed={viewerClosed} />
+        </Suspense>
+      ) : null}
     </div>
     </TeamLinesContext.Provider>
     </PieceActionsProvider>
@@ -1144,6 +1212,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 }
 
 const NO_IDS: ReadonlySet<string> = new Set();
+/** How long the pointer rests on a step before Details shows it: passing over one on the way to another changes nothing. */
+const HOVER_MS = 120;
 
 /* ── What you need ── */
 

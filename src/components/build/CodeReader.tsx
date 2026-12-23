@@ -57,7 +57,8 @@ function OpenRow({ name, detail, onOpen, testId }: { name: string; detail: strin
 
 type View = "changes" | "resulting";
 
-export function CodeReader({ step, onGo, say }: { step: Step; onGo: (id: string) => void; say: (words: string) => void }) {
+/** `codeShown`: the step viewer's card has drawn the lines, and its own lines say what made the code and where it is used, so neither is said again. */
+export function CodeReader({ step, onGo, say, codeShown = false }: { step: Step; onGo: (id: string) => void; say: (words: string) => void; codeShown?: boolean }) {
   const phone = useIsPhone();
   const view = step.codeView;
   const [which, setWhich] = useState<View>("changes");
@@ -110,6 +111,8 @@ export function CodeReader({ step, onGo, say }: { step: Step; onGo: (id: string)
             <TextLink phone={phone} onClick={() => copy(patchOfChanges({ lines: view.changes?.lines ?? [], added: 0, removed: 0 }))}>{CODE_INSIDE_COPY.copyChanges}</TextLink>
           </div>
         </Group>
+      ) : codeShown ? (
+        view.changesOnly ? <p style={{ ...text(textStep.body, 400, t.label), margin: 0 }}>{CODE_INSIDE_COPY.changesOnly}</p> : null
       ) : (
         <Group title={CODE_READER_COPY.codeHead} testId="code-group">
           <CodeLines text={step.text} testId="part-text" label={CODE_READER_COPY.codeHead} empty="" />
@@ -121,9 +124,9 @@ export function CodeReader({ step, onGo, say }: { step: Step; onGo: (id: string)
           ) : null}
         </Group>
       )}
-      {view.madeBy || view.changedAfter ? (
+      {(view.madeBy && !codeShown) || view.changedAfter ? (
         <Group title={CODE_READER_COPY.madeBy} testId="code-made-by">
-          {view.madeBy ? <OpenRow name={`Step ${view.madeBy.number}${view.madeBy.title ? ` · ${view.madeBy.title}` : ""}`} detail={CODE_READER_COPY.promptKind} onOpen={() => onGo(view.madeBy?.id ?? "")} testId="code-made-by-row" /> : null}
+          {view.madeBy && !codeShown ? <OpenRow name={`Step ${view.madeBy.number}${view.madeBy.title ? ` · ${view.madeBy.title}` : ""}`} detail={CODE_READER_COPY.promptKind} onOpen={() => onGo(view.madeBy?.id ?? "")} testId="code-made-by-row" /> : null}
           {view.changedAfter ? (
             <dl style={{ margin: 0 }}>
               <FactRow label={CODE_READER_COPY.changedAfter} first testId="code-changed-after">
@@ -151,7 +154,7 @@ export function CodeReader({ step, onGo, say }: { step: Step; onGo: (id: string)
           ))}
         </dl>
       ) : null}
-      {view.role === "made" ? (
+      {view.role === "made" && !codeShown ? (
         <Group title={CODE_READER_COPY.outputs} count={"1"} testId="code-outputs">
           <OpenRow name={step.filename ?? step.title ?? "Code"} detail={view.usedIn.length > 0 ? `${CODE_READER_COPY.usedIn(view.usedIn.map((use) => use.number).join(", "))} · Code` : CODE_READER_COPY.madeHere} onOpen={view.usedIn[0] ? () => onGo(view.usedIn[0].id) : undefined} testId="code-output-row" />
         </Group>

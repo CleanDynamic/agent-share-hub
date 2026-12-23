@@ -129,6 +129,7 @@ export function AttachedStep({ attachment, phone = false, after }: { attachment:
         mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
         marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
+        opens
         after={after}
         /* CN-09 H23: the tile is drawn as it is now and "Open in" leads to it, so the line carries no link of its own. */
         note={piece.changed ? <ChangedSince words={WORK_COPY.changedSincePost} name={piece.place} to={null} /> : undefined}

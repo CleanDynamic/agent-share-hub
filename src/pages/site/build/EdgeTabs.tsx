@@ -74,9 +74,14 @@ export function tagStyle(ink: string): CSSProperties {
 }
 
 /** LC-03: an output named in running text, as the tag on a tile's edge, inline and the same size. */
-export function OutputChip({ name, ink, id }: { name: string; ink: string; id?: string }) {
+/** ST-02: `edge` is its hairline where the page gives it no colour; `cut` ends a long name with an ellipsis at its row's width. */
+export function OutputChip({ name, ink, id, edge, cut = false }: { name: string; ink: string; id?: string; edge?: string; cut?: boolean }) {
   return (
-    <span data-output-chip={id ?? ""} data-edge-tag-size="" style={{ ...tagStyle(ink), verticalAlign: "middle", margin: "0 1px" }}>
+    <span
+      data-output-chip={id ?? ""}
+      data-edge-tag-size=""
+      style={{ ...tagStyle(ink), verticalAlign: "middle", margin: "0 1px", ...(edge ? { boxShadow: `inset 0 0 0 1px ${edge}` } : null), ...(cut ? { display: "inline-block", boxSizing: "border-box", minWidth: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" } : null) }}
+    >
       {name}
     </span>
   );

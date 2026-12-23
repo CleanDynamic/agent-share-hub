@@ -1,0 +1,260 @@
+// StepViewer: one build's steps, then its Result, full screen, one at a time (ST-02 to ST-04). The picture viewer's frame with a step
+// in it: below 768 `PhoneStepViewer`, from 768 `DesktopStepViewer`. The items are `stepViewerItemsOf`'s.
+//
+// WHAT A NUMBER DOES. A step's number moves the viewer to it. A piece inside a step (6.2), a session, a tool or a result named in
+// the card is no item: its own window opens above the viewer, and closing it comes back to the card where it was read to. An id that
+// is a piece opens its step with the piece's window above.
+//
+// WHERE IT IS NOT THE PAGE'S. Presses, keys and focus inside it never reach what it was opened from, though that is its React parent.
+// It closes when the address changes, so a link in it (a profile, "Open in the build") goes where it says.
+
+import * as Dialog from "@radix-ui/react-dialog";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useLocation } from "react-router-dom";
+import { toast } from "sonner";
+
+import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
+import { PartWindow, allParts } from "@/components/build/PartWindow";
+import { PieceActionsProvider, usePieceActions, type PieceActions } from "@/components/build/pieceActions";
+import { StepWindowKitProvider, conversationHead, useStepWindowKit, type StepWindowKit } from "@/components/build/stepWindowKit";
+import { useViewerActions, type ViewerActions } from "@/components/post/media/useViewerActions";
+import { STEP, VIEWER_PHONE } from "@/components/post/media/viewerRecipe";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { Comments } from "@/components/social/Comments";
+import { useEngagement } from "@/hooks/useEngagement";
+import { pieceHash } from "@/lib/build/addresses";
+import { outputsOfFiles, groupPlaces, stepGroupsOf } from "@/lib/build/stepGroups";
+import { stepViewerItemsOf, type StepViewerItem, type StepViewerLink, type StepViewerStep } from "@/lib/build/stepViewer";
+import type { ReaderResult } from "@/lib/build/readerSteps";
+import type { BuildComment } from "@/lib/social/types";
+import { parseRefTo, refTo } from "@/lib/build/thread";
+import { inputNamesOf } from "@/pages/site/build/BuildSteps";
+
+import { DesktopStepViewer } from "./DesktopStepViewer";
+import { PhoneStepViewer } from "./PhoneStepViewer";
+import type { StepCardContext } from "./StepCard";
+import { STEP_VIEWER_COPY } from "./stepViewerCopy";
+import { StepViewerGoProvider, type StepViewerSource, type StepViewerView } from "./stepViewerSource";
+import { useStepActions, type StepActions } from "./useStepActions";
+
+/** What both layouts are given. */
+export interface StepLayoutProps {
+  source: StepViewerSource;
+  items: readonly StepViewerItem[];
+  index: number;
+  onIndex: (next: number) => void;
+  onClose: () => void;
+  returnTo: HTMLElement | null;
+  ctx: StepCardContext;
+  result: ReaderResult | null;
+  actions: StepActions;
+  /** The build's own, for the Result; null on a draft, and until its counts are read. */
+  buildActions: ViewerActions | null;
+  canOpen: (link: StepViewerLink) => boolean;
+  onGo: (link: StepViewerLink) => void;
+  /** The step's comments with its box. `suggestAt`: Suggest an edit was pressed, so the box opens for the edit. */
+  renderConversation: (item: StepViewerStep, how: { sheet: boolean; suggestAt: number | null }) => ReactNode;
+}
+
+export interface StepViewerProps {
+  source: StepViewerSource;
+  view: StepViewerView;
+  /** The step or piece to open on. */
+  openId: string;
+  /** What was pressed: the card grows from it. */
+  returnTo: HTMLElement | null;
+  onClose: () => void;
+  /** Called once it has closed, to put focus back. Absent: `returnTo` takes it. */
+  onClosed?: () => void;
+}
+
+const stop = (event: SyntheticEvent) => event.stopPropagation();
+const NO_COMMENTS: readonly BuildComment[] = [];
+const S = STEP.sheet;
+
+/** Focus on the part of the viewer that hears the arrow keys. */
+const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
+
+export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }: StepViewerProps) {
+  const { build, tree, making } = source;
+  const phone = useIsPhone();
+  const location = useLocation();
+  const items = useMemo(() => stepViewerItemsOf(tree, { title: build.title, making }, NO_COMMENTS), [tree, build.title, making]);
+  const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
+  const groups = useMemo(() => view.map.groups ?? [], [view.map.groups]);
+  const names = useMemo(() => inputNamesOf(view.steps, groups, view.map.outputs), [view.steps, groups, view.map.outputs]);
+  const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
+  const built = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
+  const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
+
+  /* ── Where it is ── */
+
+  const [start] = useState(() => {
+    const at = indexOf(openId);
+    if (at >= 0) return { index: at, piece: null };
+    // A piece inside a step: its step, with the piece's window above.
+    const holder = groupPlaces(stepGroupsOf(steps, tree)).get(openId)?.group.id;
+    return { index: Math.max(0, holder ? indexOf(holder) : 0), piece: openId };
+  });
+  const [index, setIndex] = useState(start.index);
+  /** The window above: a prompt's, or any other piece's, as a link's `to`. */
+  const [prompt, setPrompt] = useState<string | null>(() => (start.piece && windowPrompts(steps).some((step) => step.id === start.piece) ? start.piece : null));
+  const [part, setPart] = useState<string | null>(() => (start.piece && !prompt ? refTo({ kind: "node", id: start.piece }) : null));
+
+  const goTo = useCallback(
+    (to: string) => {
+      const target = parseRefTo(to);
+      if (!target) return;
+      const at = target.kind === "node" ? indexOf(target.id) : -1;
+      setPrompt(null);
+      setPart(null);
+      if (at >= 0) setIndex(at);
+      else if (target.kind === "node" && windowPrompts(steps).some((step) => step.id === target.id)) setPrompt(target.id);
+      else setPart(to);
+    },
+    [indexOf, steps],
+  );
+  const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: "node", id: link.id })), [goTo]);
+  const openable = useMemo(() => new Set([...allParts(steps), ...built.map((piece) => piece.step)].map((step) => step.id)), [steps, built]);
+  const canOpen = useCallback((link: StepViewerLink) => link.item !== null || openable.has(link.id), [openable]);
+  const goInside = useCallback(
+    (slug: string, id: string) => {
+      if (slug !== build.slug) return false;
+      goTo(refTo({ kind: "node", id }));
+      return true;
+    },
+    [build.slug, goTo],
+  );
+
+  /* A link followed from inside it: the page moves, so the viewer is done. */
+  const here = useRef(location.key);
+  useEffect(() => {
+    if (here.current !== location.key) onClose();
+  }, [location.key, onClose]);
+
+  /* ── What it does ── */
+
+  const actions = useStepActions(build);
+  const own = useEngagement(source.engagement || !build.published ? [] : [build.id]);
+  const engagement = source.engagement ?? (own.loaded ? { counts: own.counts[build.id], liked: own.liked.has(build.id), saved: own.saved.has(build.id) } : null);
+  const request = { build: { id: build.id, slug: build.slug, title: build.title ?? "" }, items: [], index: 0, srcByPath: new Map(), returnTo };
+  const buildActions = useViewerActions(request, build.published && engagement ? { build: request.build, items: [], srcByPath: request.srcByPath, engagement, rebuildCount: build.rebuildCount } : null);
+
+  /* A window's Comment, or a menu's, is the page's comment box: the viewer leaves first. */
+  const pageKit = useStepWindowKit();
+  const kit = useMemo<StepWindowKit | null>(
+    () =>
+      pageKit && {
+        ...pageKit,
+        onComment: (target) => (onClose(), pageKit.onComment(target)),
+        onSuggest: (id) => (onClose(), pageKit.onSuggest(id)),
+        onShareOutput: pageKit.onShareOutput && ((id) => (onClose(), pageKit.onShareOutput?.(id))),
+      },
+    [pageKit, onClose],
+  );
+  const pageActions = usePieceActions();
+  const menu = useMemo<PieceActions>(
+    () => ({
+      ...(pageActions?.comment ? { comment: (size, piece) => (onClose(), pageActions.comment?.(size, piece)) } : null),
+      ...(pageActions?.suggest ? { suggest: (size, piece) => (onClose(), pageActions.suggest?.(size, piece)) } : null),
+    }),
+    [pageActions, onClose],
+  );
+
+  const say = useCallback((words: string) => void toast(words), []);
+  const ctx = useMemo<StepCardContext>(() => ({ phone, parts: { steps, groups, names, outputs, tree }, onGo: goTo, say }), [phone, tree, steps, groups, names, outputs, goTo, say]);
+  const last = items[items.length - 1];
+  const layout: StepLayoutProps = {
+    source,
+    items,
+    index,
+    onIndex: setIndex,
+    onClose,
+    returnTo,
+    ctx,
+    result: view.results.find((one) => one.id === last.id) ?? null,
+    actions,
+    buildActions,
+    canOpen,
+    onGo: goLink,
+    renderConversation: (item, { sheet, suggestAt }) => (
+      <Comments
+        key={item.id}
+        id="step-viewer-comments"
+        build={build}
+        builderId={build.builderId}
+        pieces={source.pieces}
+        request={suggestAt === null ? null : { at: suggestAt, piece: { kind: "step", id: item.id }, mode: "suggest" }}
+        inViewer
+        scope={{
+          nodeId: item.id,
+          box: STEP_VIEWER_COPY.commentOn(item.number),
+          head: (comments, suggestions) => conversationHead(comments, item.entry.step.credit, suggestions),
+          back: pieceHash({ kind: "node", id: item.id }),
+          sheet: sheet ? { side: S.side, topFade: S.topFade, bottom: VIEWER_PHONE.commentBottom } : undefined,
+        }}
+      />
+    ),
+  };
+
+  const fade = useRef<(() => void) | null>(null);
+  const registerClose = useCallback((close: (() => void) | null) => {
+    fade.current = close;
+  }, []);
+  /** Focus goes back to the number or row that opened a window above. */
+  const opener = useRef<HTMLElement | null>(null);
+  if (!prompt && !part && typeof document !== "undefined") opener.current = document.activeElement as HTMLElement | null;
+  const backToCard = (event: Event) => {
+    event.preventDefault();
+    const at = opener.current;
+    if (at?.isConnected && at !== document.body) at.focus({ preventScroll: true });
+    else toKeys(document.querySelector<HTMLElement>('[data-testid="step-viewer"]'));
+  };
+
+  return (
+    <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
+      <StepViewerGoProvider value={goInside}>
+        <PieceActionsProvider value={menu}>
+          <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
+            <Dialog.Portal>
+              <Dialog.Content
+                aria-describedby={undefined}
+                data-testid="step-viewer"
+                data-viewer-shape={phone ? "phone" : "desktop"}
+                onEscapeKeyDown={(event) => {
+                  if (phone || !fade.current) return;
+                  event.preventDefault();
+                  fade.current();
+                }}
+                onOpenAutoFocus={(event) => {
+                  // The layout itself, not its first button, so the arrow keys move it and nothing is ringed.
+                  event.preventDefault();
+                  toKeys(event.target as HTMLElement | null);
+                }}
+                onFocus={(event) => {
+                  // A button that went with its item (a number, Next at the end) leaves focus on the dialog, which hears no arrows.
+                  if (event.target === event.currentTarget) toKeys(event.currentTarget);
+                }}
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault();
+                  if (onClosed) onClosed();
+                  else returnTo?.focus({ preventScroll: true });
+                }}
+                tabIndex={-1}
+                style={{ position: "fixed", inset: 0, zIndex: 60, background: "transparent", outline: "none" }}
+              >
+                {phone ? <PhoneStepViewer {...layout} /> : <DesktopStepViewer {...layout} registerClose={registerClose} />}
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <StepWindowKitProvider kit={kit}>
+            <FullPromptWindow steps={steps} groups={groups} openId={prompt} mode="reader" names={names} outputs={outputs} onClose={() => setPrompt(null)} onGo={goTo} onCloseAutoFocus={backToCard} />
+            <PartWindow tree={tree} steps={steps} groups={groups} names={names} outputs={outputs} open={part} onClose={() => setPart(null)} onGo={goTo} setupItems={view.setupItems} built={built} results={view.results} onCloseAutoFocus={backToCard} />
+          </StepWindowKitProvider>
+        </PieceActionsProvider>
+      </StepViewerGoProvider>
+    </div>
+  );
+}
+
+export default StepViewer;

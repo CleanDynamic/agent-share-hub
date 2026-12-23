@@ -43,9 +43,11 @@ export interface ReportDialogProps {
   /** What is being reported; null closes the dialog. `what` names a topic or a reply (UX-09 P8: both are `openbuild_post`). */
   target: { type: ReportTargetType; id: string; what?: "topic" | "reply" } | null;
   onClose: () => void;
+  /** Its place in the ladder of layers, where it opens over a full screen viewer. Absent: the dialogs' own. */
+  layer?: number;
 }
 
-export function ReportDialog({ target, onClose }: ReportDialogProps) {
+export function ReportDialog({ target, onClose, layer }: ReportDialogProps) {
   const [reason, setReason] = useState<ReportReason | "">("");
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -83,7 +85,7 @@ export function ReportDialog({ target, onClose }: ReportDialogProps) {
 
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (!open && !sending ? onClose() : undefined)}>
-      <DialogContent data-testid="report-dialog" style={{ maxWidth: 480 }}>
+      <DialogContent data-testid="report-dialog" style={{ maxWidth: 480, zIndex: layer }}>
         <DialogTitle style={{ ...body, fontSize: 15, fontWeight: 600 }}>{title}</DialogTitle>
         {sent ? (
           <>

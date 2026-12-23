@@ -1,0 +1,86 @@
+// StepLinks: Sent with it, Made, Made by and Used in, a label column and the pieces wrapping beside it (ST-02 Part 2, ST-03 Part 2).
+//
+// A line with nothing in it is not drawn. A piece is the tile's number badge and, for what was sent or made, its chip in the colour the
+// page gives that output; a step that made it or uses it is its number alone. Every one is a button: a step moves the viewer to it, a
+// piece inside one (6.2) opens its own window above.
+
+import type { CSSProperties } from "react";
+
+import { PICTURE_INK } from "@/components/post/media/shade";
+import { STEP } from "@/components/post/media/viewerRecipe";
+import { useResolvedTheme } from "@/contexts/ThemeContext";
+import type { Step } from "@/lib/build/graph";
+import { takenOrderOf } from "@/lib/build/stepEdges";
+import type { StepViewerLink, StepViewerStep } from "@/lib/build/stepViewer";
+import { ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
+import { r } from "@/lib/theme/radius";
+import { t } from "@/lib/theme/tokens";
+import { DM_MONO } from "@/lib/theme/type";
+import { OutputChip } from "@/pages/site/build/EdgeTabs";
+import { fileInk } from "@/pages/site/compose/canvasRecipes";
+import { NumberBadge } from "@/pages/site/compose/tileRecipes";
+
+import { STEP_VIEWER_COPY } from "./stepViewerCopy";
+
+const L = STEP.links;
+
+export interface StepLinksProps {
+  item: StepViewerStep;
+  phone: boolean;
+  steps: readonly Step[];
+  names: Readonly<Record<string, string>>;
+  /** Whether a press has somewhere to go: a tool with no window of its own is words, not a button. */
+  canOpen: (link: StepViewerLink) => boolean;
+  onGo: (link: StepViewerLink) => void;
+}
+
+function Piece({ link, chip, ink, onGo }: { link: StepViewerLink; chip: boolean; ink: string | null; onGo: (() => void) | null }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  const name = link.number ? (/\./.test(link.number) ? `${link.number}, ${link.name}` : `Step ${link.number}, ${link.name}`) : link.name;
+  const style: CSSProperties = { appearance: "none", border: 0, margin: 0, padding: 0, background: "none", display: "inline-flex", alignItems: "center", gap: L.pieceGap, minWidth: 0, maxWidth: "100%", minHeight: L.line, cursor: "pointer", borderRadius: r.chip, ...ring(state.focusVisible) };
+  const face = (
+    <>
+      {link.number ? <NumberBadge>{link.number}</NumberBadge> : null}
+      {chip || !link.number ? <OutputChip name={link.name} ink={ink ?? t.text2} edge={ink ? undefined : t.line} cut /> : null}
+    </>
+  );
+  if (!onGo)
+    return (
+      <span data-step-piece={link.id} title={name} style={{ ...style, cursor: "default" }}>
+        {face}
+      </span>
+    );
+  return (
+    <button type="button" data-step-piece={link.id} data-hit="" title={name} aria-label={name} onClick={onGo} {...handlers} style={style}>
+      {face}
+    </button>
+  );
+}
+
+export function StepLinks({ item, phone, steps, names, canOpen, onGo }: StepLinksProps) {
+  const theme = useResolvedTheme();
+  const order = takenOrderOf({ steps, names });
+  const inkOf = (id: string) => (order.has(id) ? fileInk(order.get(id) as number, theme) : null);
+  const lines: { label: string; links: readonly StepViewerLink[]; chip: boolean }[] = [
+    { label: STEP_VIEWER_COPY.sentWith, links: item.sentWith, chip: true },
+    { label: STEP_VIEWER_COPY.made, links: item.made, chip: true },
+    { label: STEP_VIEWER_COPY.madeBy, links: item.madeBy ? [item.madeBy] : [], chip: false },
+    { label: STEP_VIEWER_COPY.usedIn, links: item.usedIn, chip: false },
+  ].filter((line) => line.links.length > 0);
+  if (lines.length === 0) return null;
+  return (
+    <dl data-step-links="" style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: L.columnGap, rowGap: L.rowGap, margin: 0 }}>
+      {lines.map((line) => (
+        <div key={line.label} style={{ display: "contents" }}>
+          <dt style={{ fontFamily: DM_MONO, fontSize: phone ? L.labelPhone : L.labelDesktop, lineHeight: `${L.line}px`, ...(phone ? { color: PICTURE_INK, opacity: 0.64 } : { color: t.label }) }}>{line.label}</dt>
+          <dd style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: L.rowGap, minWidth: 0 }}>
+            {line.links.map((link) => (
+              <Piece key={link.id} link={link} chip={line.chip} ink={inkOf(link.id)} onGo={canOpen(link) ? () => onGo(link) : null} />
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

@@ -376,7 +376,7 @@ function RefinedTextBox({ text, changes, boxRef, phone, onPick, plain = false }:
 }
 
 /** CA-13 P7: how the answer was constrained, where, the schema and the sample; and Copy the setting. */
-function ShapeRead({ shape }: { shape: OutputShape }) {
+export function ShapeRead({ shape }: { shape: OutputShape }) {
   const [said, setSaid] = useState("");
   const fragment = shapeFragment(shape);
   return (
@@ -409,7 +409,7 @@ export function replyGapsOf(step: Pick<Step, "kind" | "reply" | "replyKind">): s
 }
 
 /** WD-05: the reader's gaps line, "Not recorded: the full response", at meta size on the well. Nothing when nothing is missing. */
-function GapsLine({ gaps }: { gaps: readonly string[] }) {
+export function GapsLine({ gaps }: { gaps: readonly string[] }) {
   const inset = useModalInset();
   if (gaps.length === 0) return null;
   return (
@@ -473,7 +473,7 @@ function ReplyField({ step, onReply, onReplyKind, phone, hasOutput = false, used
  * CN-03 H26: "<n> rebuilds", the rebuilds that changed this step, one line each: `@<builder> · <its change in a few words>`, opening
  * that rebuild at that step. The Response section cloned: its block, its heading, its words. Nothing where no page gives them.
  */
-function RebuildsRead({ stepId }: { stepId: string }) {
+export function RebuildsRead({ stepId }: { stepId: string }) {
   const rebuilds = useStepReachValue()?.rebuilds?.get(stepId) ?? [];
   if (rebuilds.length === 0) return null;
   return (
