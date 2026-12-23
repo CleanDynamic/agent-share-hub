@@ -89,22 +89,23 @@ export interface TaxonomyValue {
   legacy?: true;
 }
 
+/** What each list is called on screen: the CL series' words. An old list takes the name of the one that replaced it. */
 export const FACET_LABEL: Record<Facet, string> = {
-  field: "Field",
+  field: "Subject",
   task: "Task",
-  setting: "Setting",
-  built: "What was built",
-  role: "Role of AI",
+  setting: "Use context",
+  built: "Result",
+  role: "AI to make it",
   technique: "Techniques",
-  modality: "Modality",
-  method: "Build method",
-  autonomy: "Autonomy",
-  stack: "Tools and stack",
-  data: "Data handled",
-  oversight: "Human oversight",
-  age: "Age suitability",
-  skill: "Skill needed",
-  cost: "Cost to use",
+  modality: "Inputs and outputs",
+  method: "How it was built",
+  autonomy: "Actions without approval",
+  stack: "Tools",
+  data: "Information",
+  oversight: "Review",
+  age: "Content notices",
+  skill: "Code changes",
+  cost: "Paid service",
 };
 
 export const slugOf = (label: string): string =>

@@ -1,84 +1,83 @@
 /* SV-13: the Builds Classification board's sample data, as `BuildsClassificationView` takes it.
 
-   Copied from the `<script type="text/x-dc">` block of `design/reference/vision/source/BuildsClassification.dc.html`: six
-   builds and, for each, the eight facets with the values the board draws and where each came from. DEV ONLY (the dev page
-   `vision-builds-classification` and the view's tests). Every name, number and sentence is sample content.
+   CL-09: the six builds and the eight labels of `design/reference/classification/03-proposed-cards.jpg`. DEV ONLY (the dev
+   page `vision-builds-classification` and the view's tests). Every name, number and sentence is sample content.
 
    EACH BUILD IS MADE INTO A REAL `Classification` and drawn by `cardOf`, the live page's own path. A label the lists know
-   becomes its id (so it links); one they do not become the maker's own words (so it is text, drawn the same). CL-02: the
-   board's "Regulated area" is gone with the tag. */
+   becomes its id (so it links); one they do not becomes the builder's own words (so it is text, drawn the same). */
 
 import { emptyClassification } from "@/lib/classify/facets";
-import { valueByLabel, type Facet } from "@/lib/classify/taxonomy";
-import type { Classification, Entry } from "@/lib/classify/types";
+import type { ActionFact } from "@/lib/classify/actionFacts";
+import { valueByLabel, type List } from "@/lib/classify/taxonomy";
+import type { Classification, CostEstimate, Entry } from "@/lib/classify/types";
 import type { BuildsTableBuild } from "@/lib/build/gallery";
 import { visionBuildsTableProps } from "@/dev/fixtures/vision/builds-table";
 import type { BuildsClassificationViewProps } from "@/pages/site/builds/BuildsClassificationView";
-import { DEFAULT_FACETS, cardOf } from "@/pages/site/builds/classificationModel";
+import { DEFAULT_LABELS, cardOf } from "@/pages/site/builds/classificationModel";
 
 const noop = () => undefined;
 
-/** The board's date. */
-export const CLASSIFICATION_NOW = Date.parse("2026-10-26T12:00:00Z");
-
-/** [facet label, values, how: "s" stated, "t" from tiles, "c" corrected, tiles]. */
-type Row = readonly [facet: string, values: readonly string[], how: "s" | "t" | "c", tiles?: number];
-type Sample = readonly [title: string, maker: string, shape: string, rows: readonly Row[]];
+/** [label, values, how: "s" the builder said, "m" the builder marked, "t" from steps, "c" corrected, steps]. */
+type Row = readonly [label: string, values: readonly string[], how: "s" | "m" | "t" | "c", steps?: number];
+type Estimate = CostEstimate["amount"];
+type Sample = readonly [title: string, maker: string, shape: string, rows: readonly Row[], acts: readonly ActionFact["group"][], cost?: Estimate];
 
 const SAMPLES: readonly Sample[] = [
   ["Call notes that write themselves", "maya", "workflow", [
-    ["Field", ["Sales"], "s"], ["Task", ["Summarise calls"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Single agent", "Structured output"], "t", 4],
-    ["Autonomy", ["AI acts with approval gates"], "t", 2], ["Tools and stack", ["Claude", "Notion", "Zoom"], "t", 6], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "c"],
-  ]],
+    ["Subject", ["Sales"], "s"], ["Task", ["Summarise calls"], "s"], ["Result", ["Automation workflow"], "m", 1], ["Made with", ["Fixed output format"], "t", 4],
+    ["Tools", ["Claude", "Notion", "Zoom"], "t", 6], ["Information", ["Personal information"], "s"], ["Paid service", ["Usage charges apply"], "c"], ["Actions", ["Approval before each action"], "t", 2],
+  ], [], { min: 2, max: 10 }],
   ["Account research brief", "mira", "agent", [
-    ["Field", ["Sales"], "s"], ["Task", ["Research accounts"], "s"], ["What was built", ["Multi-agent system"], "t", 4], ["Techniques", ["Multi-agent orchestration", "Browser use", "Tool use"], "t", 7],
-    ["Autonomy", ["Fully autonomous"], "t", 3], ["Tools and stack", ["Claude", "GPT-5", "Exa"], "t", 5], ["Data handled", ["Public data only"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 3],
-  ]],
+    ["Subject", ["Sales"], "s"], ["Task", ["Research accounts"], "s"], ["Result", ["Document or report"], "m", 1], ["Made with", ["Coordinating agents", "Browser interaction", "Tool calling"], "t", 7],
+    ["Tools", ["Claude", "GPT-5", "Exa"], "t", 5], ["Information", ["No personal information reported"], "s"], ["Paid service", ["Usage charges apply"], "s"], ["Actions", [], "t", 3],
+  ], ["reads-the-web"], { min: 10, max: 50 }],
   ["Inbox triage in one prompt", "kit", "prompt", [
-    ["Field", ["Sales"], "s"], ["Task", ["Sort email"], "s"], ["What was built", ["Configured assistant"], "t", 1], ["Techniques", ["System prompt", "Classification"], "t", 1],
-    ["Autonomy", ["AI suggests and you approve"], "t", 1], ["Tools and stack", ["Claude", "Gmail"], "t", 2], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Free plans are enough"], "t", 1],
-  ]],
+    ["Subject", ["Sales"], "s"], ["Task", ["Sort email"], "s"], ["Result", ["Assistant configuration"], "m", 1], ["Made with", ["System instructions"], "t", 1],
+    ["Tools", ["Claude", "Gmail"], "t", 2], ["Information", ["Confidential business information"], "s"], ["Paid service", ["No paid service required"], "s"], ["Actions", ["Approval before each action"], "t", 1],
+  ], []],
   ["Quote to invoice", "suntzu", "app", [
-    ["Field", ["Sales", "Finance"], "s"], ["Task", ["Create invoices"], "s"], ["What was built", ["Web app"], "t", 2], ["Techniques", ["Code execution"], "t", 3],
-    ["Autonomy", ["You do each step"], "t", 4], ["Tools and stack", ["Claude Code", "Supabase", "Stripe"], "t", 9], ["Data handled", ["Financial data"], "s"], ["Cost to run", ["Needs a paid plan"], "t", 1],
-  ]],
+    ["Subject", ["Sales", "Finance"], "s"], ["Task", ["Create invoices"], "s"], ["Result", ["Web app"], "t", 2], ["Made with", ["Code execution"], "t", 3],
+    ["Tools", ["Claude Code", "Supabase", "Stripe"], "t", 9], ["Information", ["Financial information"], "s"], ["Paid service", ["Paid subscription required"], "s"], ["Actions", ["You direct each step"], "t", 4],
+  ], []],
   ["Cold email personaliser", "jay", "agent", [
-    ["Field", ["Sales"], "s"], ["Task", ["Write outreach"], "s"], ["What was built", ["Autonomous agent"], "t", 2], ["Techniques", ["Retrieval (RAG)", "Tool use"], "t", 5],
-    ["Autonomy", ["Fully autonomous"], "c"], ["Tools and stack", ["Claude", "Linear"], "t", 3], ["Data handled", ["Personal data"], "s"], ["Cost to run", ["Extra usage £10 to £50 a month"], "t", 2],
-  ]],
+    ["Subject", ["Sales"], "s"], ["Task", ["Write outreach"], "s"], ["Result", ["AI agent"], "m", 1], ["Made with", ["Retrieval (RAG)", "Tool calling"], "t", 5],
+    ["Tools", ["Claude", "Linear"], "t", 3], ["Information", ["Personal information"], "s"], ["Actions", [], "t", 2],
+  ], ["sends-messages"]],
   ["Weekly pipeline digest", "dax", "workflow", [
-    ["Field", ["Sales"], "s"], ["Task", ["Report on pipeline"], "s"], ["What was built", ["Automation workflow"], "t", 3], ["Techniques", ["Prompt chain", "Structured output"], "t", 4],
-    ["Autonomy", ["Fully autonomous"], "t", 1], ["Tools and stack", ["Claude", "Zapier", "HubSpot"], "t", 5], ["Data handled", ["Confidential business data"], "s"], ["Cost to run", ["Extra usage under £10 a month"], "t", 2],
-  ]],
+    ["Subject", ["Sales"], "s"], ["Task", ["Report on pipeline"], "s"], ["Result", ["Automation workflow"], "t", 3], ["Made with", ["Linked prompts", "Fixed output format"], "t", 4],
+    ["Tools", ["Claude", "Zapier", "HubSpot"], "t", 5], ["Information", ["Confidential business information"], "s"], ["Paid service", ["Usage charges apply"], "s"],
+  ], []],
 ];
 
-const FACET_OF: Record<string, Facet> = {
-  Field: "field", Task: "task", "What was built": "built", Techniques: "technique", Autonomy: "autonomy", "Tools and stack": "stack", "Data handled": "data", "Cost to run": "cost",
-};
+const LIST_OF = { Subject: "field", Task: "task", Result: "built", "Made with": "technique", Actions: "autonomy", Tools: "stack", Information: "information", "Paid service": "payment" } as const;
 
-const entry = (facet: Facet, label: string): Entry => {
-  const known = valueByLabel(facet, label);
+const entry = (list: List, label: string): Entry => {
+  const known = valueByLabel(list, label);
   return known ? { id: known.id } : { custom: label };
 };
-const idOf = (facet: Facet, label: string): string => valueByLabel(facet, label)?.id ?? `custom:${label}`;
+const idOf = (list: List, label: string): string => valueByLabel(list, label)?.id ?? `custom:${label}`;
 
-function classificationOf(rows: readonly Row[]): Classification {
+function classificationOf([, , , rows, acts, cost]: Sample): Classification {
   const c = emptyClassification();
-  for (const [name, values, how, tiles = 0] of rows) {
-    const facet = FACET_OF[name];
+  for (const [name, values, how, steps = 0] of rows) {
+    const list = LIST_OF[name as keyof typeof LIST_OF];
+    const from = Array.from({ length: steps }, (_, n) => `t${n + 1}`);
     if (how === "s") {
-      if (facet === "field" || facet === "task" || facet === "data") c.declared[facet] = values.map((label) => entry(facet, label));
+      if (list === "field" || list === "task" || list === "information" || list === "payment") c.declared[list] = values.map((label) => entry(list, label));
     } else if (how === "c") {
-      c.disputes[facet] = { values: values.map((label) => idOf(facet, label)), reason: "Corrected by the maker", at: "2026-10-01T00:00:00Z" };
+      c.derived[list] = { values: [idOf(list, "No paid service required")], from: [] };
+      c.disputes[list] = { values: values.map((label) => idOf(list, label)), reason: "Corrected by the maker", at: "2026-10-01T00:00:00Z" };
     } else {
-      c.derived[facet] = { values: values.map((label) => idOf(facet, label)), from: Array.from({ length: tiles }, (_, n) => `t${n + 1}`) };
+      c.derived[list] = { values: values.map((label) => idOf(list, label)), from, ...(how === "m" ? { marked: true as const } : null) };
+      if (list === "autonomy") Object.assign(c.derived.autonomy!, { actions: acts.map((group) => ({ group, approval: "without" as const, from })), ...(acts.includes("reads-the-web") ? { sends_nothing: true as const } : null) });
     }
   }
+  if (cost) c.declared.cost_estimates = [{ stage: "run", amount: cost, currency: "GBP", unit: "per_month", quantity: null, workload: "", required: true, checked: "2026-11-12", source: "builder", excludes: "" }];
   return c;
 }
 
 function buildOf(sample: Sample, index: number): { build: BuildsTableBuild } {
-  const [title, maker, shape, rows] = sample;
+  const [title, maker, shape] = sample;
   return {
     build: {
       id: `class-${index + 1}`,
@@ -90,13 +89,10 @@ function buildOf(sample: Sample, index: number): { build: BuildsTableBuild } {
       rebuildCount: 0,
       maker: { handle: maker, name: null },
       open: { count: 0 },
-      classifiedAs: classificationOf(rows),
+      classifiedAs: classificationOf(sample),
     },
   };
 }
-
-/** CL-01: the six sample builds, each with its real `Classification`, for the check that ids never change. */
-export const visionClassificationBuilds = (): BuildsTableBuild[] => SAMPLES.map(buildOf).map(({ build }) => build);
 
 export function visionBuildsClassificationProps(over: Partial<BuildsClassificationViewProps> = {}): BuildsClassificationViewProps {
   return {
@@ -108,9 +104,9 @@ export function visionBuildsClassificationProps(over: Partial<BuildsClassificati
     onRemoveChip: noop,
     onClearAll: noop,
     filters: undefined,
-    facets: DEFAULT_FACETS,
-    onFacets: noop,
-    cards: SAMPLES.map(buildOf).map(({ build }) => cardOf(build, DEFAULT_FACETS, () => "#", CLASSIFICATION_NOW)),
+    labels: DEFAULT_LABELS,
+    onLabels: noop,
+    cards: SAMPLES.map(buildOf).map(({ build }) => cardOf(build, DEFAULT_LABELS, () => "#")),
     ...over,
   };
 }

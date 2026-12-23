@@ -95,7 +95,8 @@ import {
 import { BuildsClassificationView, BuildsMapsPane, prefetchView } from "./buildsViews";
 import { EXTRA_COLUMNS, type ColumnId, type ExtraColumnId } from "./BuildsTableView";
 import { useBuildsLayout } from "./useBuildsLayout";
-import { cardOf, readFacetChoice, writeFacetChoice } from "./classificationModel";
+import type { LabelId } from "@/lib/classify/labels";
+import { cardOf, readLabelChoice, writeLabelChoice } from "./classificationModel";
 import type { MapsDirection } from "./BuildsMapsView";
 import { FOLLOW_FAILED, UNFOLLOW_FAILED } from "@/lib/copy/copy";
 
@@ -176,8 +177,8 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
   const [direction, setDirection] = useState<MapsDirection>("horizontal");
   /* Maps: how many of the loaded builds are drawn; each 24 are one read. */
   const [mapsShown, setMapsShown] = useState(MAPS_PAGE);
-  /* Classification: which facets the cards show, kept for the viewer. */
-  const [shownFacets, setShownFacets] = useState(readFacetChoice);
+  /* Classification: which labels the cards show, kept for the viewer. */
+  const [shownLabels, setShownLabels] = useState(readLabelChoice);
 
   /* ── one round: the list, the stats, the lens counts and the facets start together ── */
 
@@ -477,9 +478,9 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
     if (next > builds.length && shownList.hasNextPage) void shownList.fetchNextPage();
   };
 
-  const onFacets = (next: typeof shownFacets) => {
-    setShownFacets(next);
-    writeFacetChoice(next);
+  const onLabels = (next: readonly LabelId[]) => {
+    setShownLabels([...next]);
+    writeLabelChoice(next);
   };
 
   /* BF-02 (X2): one empty state for the three views. Clear all clears the filters only; with none on, a lens with nothing in it
@@ -619,9 +620,9 @@ export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
             onClearAll={() => go(clearedFilters(params))}
             filters={filters}
             setName={openDetail?.name}
-            facets={shownFacets}
-            onFacets={onFacets}
-            cards={builds.map((build) => cardOf(build, shownFacets, valueHref, now))}
+            labels={shownLabels}
+            onLabels={onLabels}
+            cards={builds.map((build) => cardOf(build, shownLabels, valueHref))}
             empty={noMatches}
             onMore={shownList.hasNextPage ? () => void shownList.fetchNextPage() : undefined}
             loadingMore={shownList.isFetchingNextPage}

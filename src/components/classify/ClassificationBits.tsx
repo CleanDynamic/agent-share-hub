@@ -4,14 +4,27 @@
 
 import type { CSSProperties } from "react";
 
-import type { CardLines } from "@/lib/classify/lines";
+import { underLine, type CardLine } from "@/lib/classify/lines";
 import type { Provenance } from "@/lib/classify/types";
+import { r } from "@/lib/theme/radius";
+import { CONTROL } from "@/lib/theme/refinedControl";
+import { size, space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 
-/** The two lines under a build's title. Line one is in the data face at 11.5/17 `--text`; line two at 12 `--text2`, 3 below. Nothing at all for a build with no classification. */
-export function ClassificationLines({ lines, gap = 3 }: { lines: CardLines; gap?: number }) {
-  if (lines.line1.length === 0 && lines.line2.length === 0) return null;
+/** CL-09: where a value came from, in the step windows' tag recipe (`Tag` in `modalRecipes.tsx`), without the recipes. */
+export function SourceMark({ children }: { children: string }) {
+  return (
+    <span data-testid="source-mark" style={{ ...CONTROL, boxSizing: "border-box", display: "inline-flex", alignItems: "center", flexShrink: 0, height: size.tag, padding: `0 ${space[2]}px`, borderRadius: r.chip, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "normal", color: t.text2, whiteSpace: "nowrap" }}>
+      {children}
+    </span>
+  );
+}
+
+/** The two lines under a build's title: line 1 in the data face, line 2 and the notice under it. Nothing for a build with no classification. */
+export function ClassificationLines({ lines, gap = 3 }: { lines: CardLine; gap?: number }) {
+  const under = underLine(lines);
+  if (lines.line1.length === 0 && !under) return null;
   return (
     <div data-card-part="classification" style={{ display: "flex", flexDirection: "column", gap, minWidth: 0 }}>
       {lines.line1.length > 0 ? (
@@ -19,9 +32,9 @@ export function ClassificationLines({ lines, gap = 3 }: { lines: CardLines; gap?
           {lines.line1.join(" \u00B7 ")}
         </p>
       ) : null}
-      {lines.line2.length > 0 ? (
+      {under ? (
         <p data-card-part="classification-2" style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "17px", color: t.text2, overflowWrap: "anywhere" }}>
-          {lines.line2.join(" \u00B7 ")}
+          {under}
         </p>
       ) : null}
     </div>

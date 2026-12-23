@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { emptyClassification } from "@/lib/classify/facets";
 import type { Classification } from "@/lib/classify/types";
 
-import { ClassificationSection, classificationRows } from "./ClassificationSection";
+import { ClassificationSection, pageSections } from "./ClassificationSection";
 
 afterEach(cleanup);
 
@@ -37,54 +37,50 @@ describe("ClassificationSection", () => {
 
   const rowOf = (section: HTMLElement, facet: string) => section.querySelector(`[data-facet='${facet}']`)?.closest('[data-ui="row"]') as HTMLElement | null;
 
-  it("keeps the three lines' order, drawn as one module of rows, and counts the facts it draws", () => {
-    const rows = classificationRows(FULL);
-    expect(rows.map((line) => line.map((entry) => entry.key))).toEqual([
-      ["field", "task", "setting"],
-      ["built", "role", "technique", "modality", "method", "autonomy", "stack"],
-      ["data", "age", "oversight", "skill", "cost"],
+  it("draws the reader's sections in order as rows, and counts the facts it draws", () => {
+    expect(pageSections(FULL, false).map((section) => [section.id, section.rows.map((row) => row.list)])).toEqual([
+      ["about", ["field", "task", "built", "use-context"]],
+      ["made-with", ["technique", "stack"]],
+      ["using", ["review"]],
+      ["rebuild", ["code-changes"]],
+      ["notices", ["information", "content-notices"]],
     ]);
     render(<ClassificationSection classification={FULL} />);
     const section = screen.getByRole("region", { name: "Classification" });
-    // Synth: the head is the fact, the count of the facts it draws.
     const drawn = section.querySelectorAll('[data-ui="row"]').length;
     expect(within(section).getByRole("heading", { level: 2, name: `${drawn} facts` })).toBeTruthy();
-    expect(section.querySelectorAll("[data-ui='section-head']")).toHaveLength(1);
-    expect(within(section).getByText("Hybrid search")).toBeTruthy();
-    expect(within(section).getByText("Sorting socks")).toBeTruthy();
-    expect(within(section).getByText("Linked prompts")).toBeTruthy();
-    expect(within(section).getByText("Python")).toBeTruthy();
-    expect(within(section).getByText("Stata")).toBeTruthy();
-    expect(within(section).getByText("Acme")).toBeTruthy();
+    expect(within(section).getAllByRole("heading", { level: 3 }).map((head) => head.textContent)).toEqual(["About it", "Made with", "Using it", "To rebuild", "Notices"]);
+    for (const words of ["Hybrid search", "Sorting socks", "Linked prompts", "Python", "Stata", "Acme"]) expect(section.textContent).toContain(words);
   });
 
-  it("draws no provenance dot; a derived value's name and tooltip say Derived from the build, a stated one carries nothing", () => {
-    render(<ClassificationSection classification={FULL} />);
+  it("says where a worked-out value and a correction came from, and nothing for one the builder gave", () => {
+    render(<ClassificationSection classification={make({ derived: FULL.derived, disputes: { technique: { values: ["evaluations"], reason: "Not linked", at: "2026-10-22T00:00:00Z" } } }, FULL.declared)} />);
     const section = screen.getByRole("region", { name: "Classification" });
-    expect(section.querySelector("[data-provenance]")).toBeNull();
-    expect(screen.queryAllByRole("img")).toHaveLength(0);
-    const derived = within(rowOf(section, "built") as HTMLElement).getByRole("group");
-    expect(derived.getAttribute("aria-label")).toContain("Derived from the build");
-    expect(derived.getAttribute("title")).toBe("Derived from the build");
-    expect(within(rowOf(section, "field") as HTMLElement).queryByRole("group")).toBeNull();
-    expect(rowOf(section, "skill")?.textContent).toContain("No coding");
-    expect(rowOf(section, "skill")?.textContent).not.toContain("Some setup");
+    const mark = (list: string) => rowOf(section, list)?.querySelector("[data-testid='source-mark']")?.textContent ?? null;
+    expect(mark("built")).toBe("From 1 step");
+    expect(mark("technique")).toBe("Corrected");
+    expect(rowOf(section, "technique")?.textContent).not.toContain("Linked prompts");
+    expect(mark("field")).toBeNull();
   });
 
-  it("shows a reader no Not stated; the maker sees the empty maker-set facets after the ones with values", () => {
+  it("puts one notice at the top, and says nobody has assessed a sensitive use", () => {
+    render(<ClassificationSection classification={make({}, { sensitive_use: [{ id: "health-or-care-decisions" }], payment: [{ id: "usage-charges-apply" }] })} />);
+    const notices = screen.getAllByTestId("classification-notice");
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toMatch(/^Sensitive use: .+ · OpenBuilds has not assessed it\.$/);
+  });
+
+  it("shows a reader no unanswered row; the maker sees the ones only they can answer, and the way to them", () => {
     const sparse = make({ derived: { built: { values: ["dataset"], from: [] } } });
     const { unmount } = render(<ClassificationSection classification={sparse} />);
-    expect(screen.queryByText("Not stated")).toBeNull();
+    expect(screen.queryByText("Not recorded")).toBeNull();
     unmount();
     render(<MemoryRouter><ClassificationSection classification={sparse} maker={{ editHref: "/compose/b1" }} /></MemoryRouter>);
     expect(screen.getByTestId("classification-open").getAttribute("href")).toBe("/compose/b1");
     const section = screen.getByRole("region", { name: "Classification" });
-    for (const facet of ["field", "task", "setting", "data", "age"]) expect(rowOf(section, facet)?.textContent).toContain("Not stated");
+    for (const list of ["field", "task", "code-changes", "setup", "payment", "information", "content-notices"]) expect(rowOf(section, list)?.textContent).toContain("Not recorded");
     expect(section.querySelector("[data-facet='technique']")).toBeNull();
-    const order = Array.from(section.querySelectorAll("[data-facet]")).map((node) => node.getAttribute("data-facet"));
-    expect(order[0]).toBe("built");
-    // The meta counts the facets that have values, not the Not stated rows.
+    // The head counts the rows that have values, not the unanswered ones.
     expect(within(section).getByRole("heading", { level: 2, name: "1 fact" })).toBeTruthy();
   });
-
 });

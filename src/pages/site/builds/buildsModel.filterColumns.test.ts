@@ -13,7 +13,7 @@ import { FILTER_COLUMN, activeFilterIds, columnsMenu, drawnColumns, filteredColu
 const base: GalleryParams = { lens: "all", madeFor: [], madeWith: [], query: null };
 
 describe("BF-11 filter columns", () => {
-  // CL-08: the register's newer lists have no column until CL-09; `filteredColumns` leaves them out. Every other filter names a real one.
+  // CL-09: a newer list is shown in the column of the one it replaced. A list with neither (Setup) draws none.
   it("a filter with a column names a real one, and a filter with none draws none", () => {
     const spread: CountSpread = { steps: new Map(), sessions: new Map(), rebuilds: new Map(), likes: new Map() };
     const worksOn: ModelCount[] = [{ model: MODEL_VERSIONS[0], builds: 1 }];
@@ -28,9 +28,10 @@ describe("BF-11 filter columns", () => {
       worksOn,
     }).map((section) => section.id);
     const columned = ids.filter((id) => id in FILTER_COLUMN);
-    expect(columned).toEqual(["built", "field", "stack", "model", "rebuilds", "likes", "open", "shape", "steps", "sessions", "pattern"]);
+    expect(columned).toEqual(["built", "field", "stack", "ai-when-used", "model", "rebuilds", "likes", "open", "shape", "steps", "sessions", "pattern"]);
     for (const id of columned) expect(ALL_COLUMNS).toContain(FILTER_COLUMN[id]);
-    expect(filteredColumns({ ...base, facets: ["ai-when-used:no-ai-needed-when-used", "action:sends-nothing"] })).toEqual([]);
+    expect(filteredColumns({ ...base, facets: ["ai-when-used:no-ai-needed-when-used", "action:sends-nothing"] })).toEqual(["role", "autonomy"]);
+    expect(filteredColumns({ ...base, facets: ["setup:no-setup-beyond-an-account"] })).toEqual([]);
   });
 
   it("activeFilterIds: one id per filter holding a value", () => {
@@ -69,8 +70,8 @@ describe("BF-11 filter columns", () => {
   it("columnsMenu: a column drawn because of a filter is on and locked, and says so", () => {
     const menu = columnsMenu(["build", "field"], true, () => undefined, undefined, ["autonomy", "field"]);
     const autonomy = menu.options.find((option) => option.id === "autonomy");
-    expect(autonomy).toMatchObject({ on: true, locked: true, name: "Autonomy, from a filter" });
-    expect(menu.options.find((option) => option.id === "field")).toMatchObject({ on: true, name: "Field" });
+    expect(autonomy).toMatchObject({ on: true, locked: true, name: "Actions without approval, from a filter" });
+    expect(menu.options.find((option) => option.id === "field")).toMatchObject({ on: true, name: "Subject" });
     expect(menu.options.find((option) => option.id === "field")?.locked).toBeUndefined();
   });
 });

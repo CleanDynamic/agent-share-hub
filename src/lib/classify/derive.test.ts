@@ -5,7 +5,7 @@ import type { NodeTree } from "@/lib/build/types";
 
 import { asksForCode, deriveClassification, GAP_QUESTION_COPY, languageNamedIn, type DeriveBuild } from "./derive";
 import { emptyClassification, shapeFromBuilt, shownValues } from "./facets";
-import { classificationLines } from "./lines";
+import { cardLines } from "./lines";
 import type { Facet } from "./taxonomy";
 
 let counter = 0;
@@ -124,7 +124,7 @@ describe("deriveClassification: results that count (CL-05)", () => {
     expect(values(tree, "built")).toEqual(["web-app", "document-or-report", "presentation"]);
     // The card line and the old shape read the main result first.
     const c = { ...emptyClassification(), derived: run(tree).derived };
-    expect(classificationLines(c).line1[0]).toBe("Web app");
+    expect(cardLines(c).line1[0]).toBe("Web app");
     expect(shapeFromBuilt(shownValues(c, "built").values)).toBe("app");
   });
 

@@ -74,4 +74,38 @@ describe("CL-07 cardLines", () => {
     expect(lines.notice).toMatch(/^Sensitive use: /);
     expect(cardLines(emptyClassification(), { mainKind: null })).toEqual({ line1: [], line2: [], notice: null });
   });
+
+  it("with no pinned tools takes the required ones, two at most", () => {
+    const c = make((next) => {
+      next.declared.stack = [{ custom: "Acme", relation: "used" }, { id: "languages.python", relation: "required" }, { id: "data-storage.supabase", relation: "required" }, { id: "frameworks.react", relation: "required" }];
+    });
+    expect(cardLines(c).line1).toEqual(["Python", "Supabase"]);
+    c.declared.stack[0] = { custom: "Acme", relation: "used", pinned: true };
+    expect(cardLines(c).line1).toEqual(["Acme"]);
+  });
+
+  it("never names a tool that is only mentioned, pinned or not", () => {
+    const c = make((next) => {
+      next.declared.stack = [{ id: "languages.python", relation: "mentioned", pinned: true }];
+      next.derived.stack = { values: ["languages.rust"], from: ["s1"], relations: { "languages.rust": "mentioned" } };
+    });
+    expect(cardLines(c).line1).toEqual([]);
+  });
+
+  it("gives its one notice in order: sensitive use, paid service, an act without approval, AI needed", () => {
+    const c = make((next) => {
+      next.declared.ai_when_used = [{ id: "ai-needed-when-used" }];
+      next.derived.autonomy = { values: ["fully-autonomous"], from: ["s1"], actions: [{ group: "sends-messages", approval: "without", from: ["s1"] }] };
+      next.declared.payment = [{ id: "usage-charges-apply" }];
+      next.declared.sensitive_use = [{ id: "health-or-care-decisions" }];
+    });
+    const read = () => cardLines(c).notice;
+    expect(read()).toBe("Sensitive use: health or care decisions");
+    c.declared.sensitive_use = [];
+    expect(read()).toBe("Paid service");
+    c.declared.payment = [];
+    expect(read()).toBe("Can send messages without approval");
+    c.derived.autonomy = undefined;
+    expect(read()).toBe("Needs AI when used");
+  });
 });

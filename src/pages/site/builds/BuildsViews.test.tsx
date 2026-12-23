@@ -171,7 +171,7 @@ describe("the updating state", () => {
 describe("the Columns chooser", () => {
   const options = [
     { id: "build", name: "Build", on: true, locked: true },
-    { id: "built", name: "What was built", on: true },
+    { id: "built", name: "Result", on: true },
     { id: "task", name: "Task", on: false },
   ] as const;
 
@@ -206,7 +206,7 @@ describe("Add a calculation", () => {
   const calculate = {
     options: [
       { column: "steps", name: "Steps", kinds: [{ kind: "sum", label: "Sum", on: true }, { kind: "median", label: "Median", on: false }] },
-      { column: "field", name: "Field", kinds: [{ kind: "common", label: "Most common", on: false }] },
+      { column: "field", name: "Subject", kinds: [{ kind: "common", label: "Most common", on: false }] },
     ],
     onToggle: vi.fn(),
   } as const;
@@ -224,7 +224,7 @@ describe("Add a calculation", () => {
     (window as unknown as { PointerEvent: unknown }).PointerEvent = class extends MouseEvent {};
     draw((p) => ({ ...p, table: { ...p.table!, footer: { ...p.table!.footer, calculate } } }));
     fireEvent.pointerDown(screen.getByRole("button", { name: "Add a calculation" }), { button: 0, ctrlKey: false });
-    expect(screen.getByRole("menuitemcheckbox", { name: "Most common, Field" })).toBeTruthy();
+    expect(screen.getByRole("menuitemcheckbox", { name: "Most common, Subject" })).toBeTruthy();
   });
 
   it("shows each calculation added, with a way to take it off", () => {
@@ -279,24 +279,24 @@ function cellIn(column: string): HTMLElement {
 }
 
 describe("BF-01 empty values", () => {
-  // Synth 08: a number with nothing is "0" in Text 3 and a cost with nothing is "Not measured"; a word keeps the empty mark.
+  // Synth 08: a number with nothing is "0" in Text 3 and a cost with nothing is "Not recorded"; a word keeps the empty mark.
   it("a row with no field, what was built or open shows the empty mark in each of those cells", () => {
     drawTable([blankRow]);
-    for (const column of ["Field", "What was built", "Open"]) {
+    for (const column of ["Subject", "Result", "Open"]) {
       const mark = within(cellIn(column)).getByTestId("empty-value");
       expect(mark.querySelector('[aria-hidden="true"]')?.textContent).toBe("\u2013");
       expect(within(mark).getByText("no value")).toBeTruthy();
     }
   });
 
-  it("a number with nothing, and a real zero, are a 0, and a cost with nothing says Not measured", () => {
+  it("a number with nothing, and a real zero, are a 0, and a cost with nothing says Not recorded", () => {
     drawTable([blankRow]);
     for (const column of ["Steps", "Sessions", "Rebuilds"]) {
       const cell = cellIn(column);
       expect(cell.textContent).toBe("0");
       expect(within(cell).queryByTestId("empty-value")).toBeNull();
     }
-    expect(cellIn("Cost to use").textContent).toBe("Not measured");
+    expect(cellIn("Paid service").textContent).toBe("Not recorded");
   });
 
   it("no cell in the table is blank", () => {
@@ -466,20 +466,20 @@ describe("the grouped chooser", () => {
   // with nothing left (OpenBuilds, with Open shown) is not drawn.
   it("the chooser groups its columns under Identity, Classification, Use, Structure and OpenBuilds, in that order", () => {
     const chooser = openChooser();
-    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "Classification", "Rebuilds and likes", "Structure"]);
+    expect(chooser.getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual(["Shown, in order", "Identity", "About the build", "Rebuilds and likes", "Structure"]);
   });
 
   // The names are today's: BF-10 Part 1 (one set of names) stopped at A5, so Confirmed, Open and Tools keep theirs.
   it("Identity holds Build (locked) and Posted; Use holds Rebuilds and Likes; Classification holds Model among its facets; Structure holds Shape, Steps, Sessions and Patterns; OpenBuilds holds Open; Classification holds the fifteen facets", () => {
     openChooser();
-    expect(namesIn("Shown, in order")).toEqual(["Build", "What was built", "Field", "Steps", "Sessions", "Rebuilds", "Open", "Cost to use"]);
+    expect(namesIn("Shown, in order")).toEqual(["Build", "Result", "Subject", "Steps", "Sessions", "Rebuilds", "Open", "Paid service"]);
     expect((within(screen.getByRole("group", { name: "Shown, in order" })).getByRole("checkbox", { name: "Build" }) as HTMLInputElement).disabled).toBe(true);
     expect(namesIn("Identity")).toEqual(["Posted"]);
     expect(namesIn("Rebuilds and likes")).toEqual(["Likes"]);
     expect(namesIn("Structure")).toEqual(["Shape", "Patterns"]);
     expect(screen.queryByRole("group", { name: "OpenBuilds" })).toBeNull();
-    expect(namesIn("Classification")).toHaveLength(12);
-    expect(namesIn("Classification")).toEqual(expect.arrayContaining(["Autonomy", "Skill"]));
+    expect(namesIn("About the build")).toHaveLength(12);
+    expect(namesIn("About the build")).toEqual(expect.arrayContaining(["Actions without approval", "Code changes"]));
   });
 
   it("the popover opens to the left of its button", () => {
@@ -518,8 +518,8 @@ describe("BF-11 a filtered head", () => {
 
   it('a filtered column\'s head is in --text at weight 500 with a 1px --selected-edge underline, and its name ends ", filtered" for a screen reader', () => {
     drawFiltered(["autonomy"]);
-    expect(screen.getByRole("columnheader", { name: /Autonomy, filtered/ })).toBeTruthy();
-    const head = headMarkup(["autonomy"], ["build", "field", "steps", "autonomy"], "Autonomy");
+    expect(screen.getByRole("columnheader", { name: /Actions without approval, filtered/ })).toBeTruthy();
+    const head = headMarkup(["autonomy"], ["build", "field", "steps", "autonomy"], "Actions without approval");
     expect(head).toMatch(/^<th[^>]*style="[^"]*color:var\(--text\)/);
     expect(head).toContain("font-weight:500");
     expect(head).toContain(UNDERLINE);
@@ -527,8 +527,8 @@ describe("BF-11 a filtered head", () => {
 
   it("a column that is not filtered has no underline and no such text", () => {
     drawFiltered(["autonomy"]);
-    expect(screen.getByRole("columnheader", { name: "Field" }).textContent).not.toMatch(/filtered/);
-    const head = headMarkup(["autonomy"], ["build", "field", "steps", "autonomy"], "Field");
+    expect(screen.getByRole("columnheader", { name: "Subject" }).textContent).not.toMatch(/filtered/);
+    const head = headMarkup(["autonomy"], ["build", "field", "steps", "autonomy"], "Subject");
     expect(head).not.toContain("border-bottom:1px solid var(--selected-edge)");
     expect(head).toMatch(/^<th[^>]*style="[^"]*color:var\(--label\)/);
   });
@@ -545,7 +545,7 @@ describe("BF-11 a filtered head", () => {
     // With "Add a column for each filter" off the page draws only the reader's columns but still passes what is filtered: a
     // column the reader ticked themselves is still marked.
     drawFiltered(["field"], ["build", "field", "steps"]);
-    expect(screen.getByRole("columnheader", { name: /Field, filtered/ })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: /Subject, filtered/ })).toBeTruthy();
   });
 });
 
@@ -566,7 +566,7 @@ describe("BF-12 one sort control", () => {
     const trigger = screen.getByRole("button", { name: "Sort: Rebuilds" });
     fireEvent.keyDown(trigger, { key: "Enter" });
     const items = await screen.findAllByRole("menuitemradio");
-    expect(items.map((item) => item.textContent)).toEqual(["Field", "Steps", "Rebuilds"]);
+    expect(items.map((item) => item.textContent)).toEqual(["Subject", "Steps", "Rebuilds"]);
     expect(items[2].getAttribute("aria-checked")).toBe("true");
     fireEvent.click(items[1]);
     expect(onSortColumn).toHaveBeenCalledWith("steps", false, true);
@@ -581,7 +581,7 @@ describe("BF-13 footer", () => {
   it("with the default columns the footer reads as it did", () => {
     drawTable([blankRow]);
     expect(cellUnder("Build").textContent).toContain("18 builds");
-    expect(cellUnder("Field").textContent).toBe("Sales");
+    expect(cellUnder("Subject").textContent).toBe("Sales");
     expect(cellUnder("Steps").textContent).toBe("Median 11");
     expect(screen.queryByRole("columnheader", { name: "Tools" })).toBeNull();
   });
@@ -594,8 +594,8 @@ describe("BF-13 footer", () => {
 
   it("moving Field after Rebuilds moves its footer value with it", () => {
     drawTable([blankRow], ["build", "built", "steps", "sessions", "rebuilds", "field", "open"]);
-    expect(headNames().indexOf("Field")).toBe(5);
-    expect(cellUnder("Field").textContent).toBe("Sales");
+    expect(headNames().indexOf("Subject")).toBe(5);
+    expect(cellUnder("Subject").textContent).toBe("Sales");
     expect(footCells()[2].textContent).toBe("Median 11");
   });
 
@@ -639,11 +639,11 @@ describe("BF-13 moving a column", () => {
   it('in the chooser every chosen column but Build has "Move <name> left" and "Move <name> right" buttons; the first movable one\'s Left and the last one\'s Right are disabled', () => {
     const shown = openChooser();
     expect(shown.queryByRole("button", { name: /^Move Build/ })).toBeNull();
-    for (const name of ["Field", "Steps", "Rebuilds"]) {
+    for (const name of ["Subject", "Steps", "Rebuilds"]) {
       expect(shown.getByRole("button", { name: `Move ${name} left` })).toBeTruthy();
       expect(shown.getByRole("button", { name: `Move ${name} right` })).toBeTruthy();
     }
-    expect((shown.getByRole("button", { name: "Move Field left" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((shown.getByRole("button", { name: "Move Subject left" }) as HTMLButtonElement).disabled).toBe(true);
     expect((shown.getByRole("button", { name: "Move Rebuilds right" }) as HTMLButtonElement).disabled).toBe(true);
     expect((shown.getByRole("button", { name: "Move Steps left" }) as HTMLButtonElement).disabled).toBe(false);
   });
@@ -651,7 +651,7 @@ describe("BF-13 moving a column", () => {
   it('pressing Move right calls onMove with the id and "right"', () => {
     const onMove = vi.fn();
     const shown = openChooser(onMove);
-    fireEvent.click(shown.getByRole("button", { name: "Move Field right" }));
+    fireEvent.click(shown.getByRole("button", { name: "Move Subject right" }));
     expect(onMove).toHaveBeenCalledWith("field", "right");
   });
 

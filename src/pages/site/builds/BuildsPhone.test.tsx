@@ -163,22 +163,22 @@ describe("Maps on a phone", () => {
 });
 
 describe("Classification on a phone", () => {
-  it("opens Facets shown as a sheet that keeps the last facet", () => {
-    const onFacets = vi.fn();
+  it("opens Labels shown as a sheet that keeps the last label", () => {
+    const onLabels = vi.fn();
     const props = visionBuildsClassificationProps();
     render(
       <MemoryRouter>
-        <BuildsClassificationView {...props} facets={["field"]} onFacets={onFacets} />
+        <BuildsClassificationView {...props} labels={["field"]} onLabels={onLabels} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Facets shown/ }));
-    const sheet = screen.getByRole("dialog", { name: "Facets shown" });
-    expect((within(sheet).getByRole("checkbox", { name: "Field" }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Labels shown/ }));
+    const sheet = screen.getByRole("dialog", { name: "Labels shown" });
+    expect((within(sheet).getByRole("checkbox", { name: "Subject" }) as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(within(sheet).getByRole("checkbox", { name: "Task" }));
-    expect(onFacets).toHaveBeenCalledWith(["field", "task"]);
+    expect(onLabels).toHaveBeenCalledWith(["field", "task"]);
   });
 
-  it("a facet with nothing says Not stated, and a card still names each facet shown", () => {
+  it("a card names each label shown", () => {
     const props = visionBuildsClassificationProps();
     render(
       <MemoryRouter>

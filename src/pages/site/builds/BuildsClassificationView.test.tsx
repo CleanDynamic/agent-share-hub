@@ -10,10 +10,10 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { visionBuildsClassificationProps } from "@/dev/fixtures/vision/builds-classification";
 import { visionBuildsTableProps } from "@/dev/fixtures/vision/builds-table";
-import type { Facet } from "@/lib/classify/taxonomy";
+import type { LabelId } from "@/lib/classify/labels";
 
 import BuildsClassificationView, { type BuildsClassificationViewProps } from "./BuildsClassificationView";
-import { DEFAULT_FACETS } from "./classificationModel";
+import { DEFAULT_LABELS } from "./classificationModel";
 
 beforeEach(() => {
   window.matchMedia = ((query: string) => ({ matches: query.includes("min-width"), media: query, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
@@ -35,24 +35,26 @@ describe("the head and the row", () => {
     expect(within(screen.getByRole("navigation", { name: "View" })).getByRole("link", { name: "Classification" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("draws Filters with its count and Facets shown with 8 of 15, and the key", () => {
+  it("draws Filters with its count and Labels shown with 8 of 17, and the key", () => {
     draw();
-    expect(screen.getByRole("button", { name: /Facets shown\s*8 of 15/ })).toBeTruthy();
-    expect(screen.getByText(/Under each facet:/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Labels shown\s*8 of 17/ })).toBeTruthy();
+    expect(screen.getByTestId("classification-key").textContent).toBe("Under each label: where it came from. Made with is how it was made, Result is what was made.");
   });
 });
 
 describe("a card", () => {
-  it("is a module per build with a row per facet, each naming its source", () => {
+  it("is a tile per build with a row per label, each with where it came from", () => {
     draw();
     const cards = screen.getAllByTestId("classification-card");
     expect(cards).toHaveLength(6);
     const first = within(cards[0]);
     expect(first.getByRole("link", { name: "Call notes that write themselves" })).toBeTruthy();
-    expect(first.getByText("@maya · Workflow")).toBeTruthy();
-    expect(first.getByText("from 3 tiles")).toBeTruthy();
-    expect(first.getAllByText("stated").length).toBeGreaterThan(0);
-    expect(first.getByText("corrected")).toBeTruthy();
+    expect(first.getByText("Automation workflow · @maya")).toBeTruthy();
+    expect(first.getByText("From 4 steps")).toBeTruthy();
+    expect(first.getAllByText("You said")).toHaveLength(3);
+    expect(first.getByText("You marked")).toBeTruthy();
+    expect(first.getByText("Corrected")).toBeTruthy();
+    expect(first.getByText(/^About £2 to £10 a month to run · 12 Nov 2026$/)).toBeTruthy();
     expect(first.getAllByRole("term")).toHaveLength(8);
   });
 
@@ -63,16 +65,24 @@ describe("a card", () => {
   });
 
   it("links a listed value, and leaves the maker's own words as text", () => {
-    draw((p) => ({ ...p, cards: p.cards.map((card) => ({ ...card, rows: card.rows.map((row) => ({ ...row, values: row.values.map((value) => ({ ...value, href: value.href === null ? null : `/builds?f=${encodeURIComponent(`${row.facet}:x`)}` })) })) })) }));
+    draw((p) => ({ ...p, cards: p.cards.map((card) => ({ ...card, rows: card.rows.map((row) => ({ ...row, values: row.values.map((value) => ({ ...value, href: value.href === null ? null : `/builds?f=${encodeURIComponent(`${row.id}:x`)}` })) })) })) }));
     const first = within(screen.getAllByTestId("classification-card")[0]);
     const links = first.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/builds?f="));
     expect(links.length).toBeGreaterThan(0);
   });
 
-  it("a facet with no value shows the empty mark, not the word None", () => {
+  it("opens the reader's window when it is pressed, and its title still links to the build", async () => {
+    draw();
+    const card = within(screen.getAllByTestId("classification-card")[1]);
+    expect(card.getByRole("link", { name: "Account research brief" }).getAttribute("href")).toBe("/b2/class-2");
+    fireEvent.click(card.getByRole("button", { name: "Open Classification: Account research brief" }));
+    expect(await screen.findByRole("dialog", { name: "Account research brief" }, { timeout: 20_000 })).toBeTruthy();
+  }, 30_000);
+
+  it("a label with no answer says Not recorded, never None", () => {
     draw((p) => ({ ...p, cards: [{ ...p.cards[0], rows: p.cards[0].rows.map((row, index) => ({ ...row, values: index === 0 ? [] : row.values })) }] }));
     const card = within(screen.getByTestId("classification-card"));
-    expect(card.getAllByTestId("empty-value")).toHaveLength(1);
+    expect(card.getAllByTestId("label-state").map((state) => state.textContent)).toEqual(["Not recorded"]);
     expect(card.queryByText("None")).toBeNull();
   });
 });
@@ -110,12 +120,6 @@ describe("BF-04 values that can be pressed", () => {
 });
 
 describe("BF-04 the key", () => {
-  it("names all four sources: from n tiles, derived, stated, corrected", () => {
-    draw();
-    const key = screen.getByTestId("classification-key");
-    for (const word of ["from n tiles", "derived", "stated", "corrected"]) expect(within(key).getByText(word)).toBeTruthy();
-  });
-
   it("is the element directly before the card grid", () => {
     draw();
     expect(screen.getByTestId("classification-key").nextElementSibling).toBe(screen.getByTestId("builds-cards"));
@@ -128,20 +132,20 @@ describe("BF-04 the key", () => {
 
   it("is not in the toolbar beside Filters", () => {
     draw();
-    expect(screen.getByRole("button", { name: /Facets shown/ }).parentElement?.contains(screen.getByTestId("classification-key"))).toBe(false);
+    expect(screen.getByRole("button", { name: /Labels shown/ }).parentElement?.contains(screen.getByTestId("classification-key"))).toBe(false);
   });
 });
 
 describe("BF-04 an unclassified card", () => {
-  it('a card whose shown facets are all empty says "Not classified yet" once and draws no facet rows', () => {
-    draw((p) => ({ ...p, cards: [{ ...p.cards[0], rows: p.cards[0].rows.map((row) => ({ ...row, source: "", values: [] })) }] }));
+  it('a card whose shown labels are all empty says "Not classified yet" once and draws no rows', () => {
+    draw((p) => ({ ...p, cards: [{ ...p.cards[0], rows: p.cards[0].rows.map((row) => ({ ...row, source: null, values: [] })) }] }));
     const card = within(screen.getByTestId("classification-card"));
     expect(card.getAllByText("Not classified yet")).toHaveLength(1);
     expect(card.queryAllByRole("term")).toHaveLength(0);
-    expect(card.queryAllByTestId("empty-value")).toHaveLength(0);
+    expect(card.queryAllByTestId("label-state")).toHaveLength(0);
   });
 
-  it("a card with one value among empty facets draws every row as before", () => {
+  it("a card with one value among empty labels draws every row as before", () => {
     draw((p) => ({ ...p, cards: [{ ...p.cards[0], rows: p.cards[0].rows.map((row, index) => ({ ...row, values: index === 0 ? [{ label: "Education", href: null }] : [] })) }] }));
     const card = within(screen.getByTestId("classification-card"));
     expect(card.getAllByRole("term")).toHaveLength(8);
@@ -155,7 +159,7 @@ describe("BF-04 the chip row", () => {
     draw((p) => ({ ...p, onClearAll }));
     const row = screen.getByRole("group", { name: "Active filters" });
     expect(within(row).getAllByRole("button", { name: /^Remove filter/ })).toHaveLength(6);
-    expect(screen.getByRole("button", { name: /Facets shown/ }).parentElement?.nextElementSibling).toBe(row);
+    expect(screen.getByRole("button", { name: /Labels shown/ }).parentElement?.nextElementSibling?.contains(row)).toBe(true);
     fireEvent.click(within(row).getByRole("button", { name: "Clear all" }));
     expect(onClearAll).toHaveBeenCalledTimes(1);
   });
@@ -173,36 +177,36 @@ describe("BF-04 the chip row", () => {
   });
 });
 
-describe("Facets shown", () => {
-  const open = () => fireEvent.click(screen.getByRole("button", { name: /Facets shown/ }));
+describe("Labels shown", () => {
+  const open = () => fireEvent.click(screen.getByRole("button", { name: /Labels shown/ }));
 
-  it("lists the 15 facets as checkboxes, the eight on", () => {
+  it("lists the 17 labels as checkboxes, the eight on", () => {
     draw();
     open();
-    const group = within(screen.getByRole("group", { name: "Facets shown" }));
-    expect(group.getAllByRole("checkbox")).toHaveLength(15);
-    expect((group.getByRole("checkbox", { name: "Field" }) as HTMLInputElement).checked).toBe(true);
-    expect((group.getByRole("checkbox", { name: "Role of AI" }) as HTMLInputElement).checked).toBe(false);
+    const group = within(screen.getByRole("group", { name: "Labels shown" }));
+    expect(group.getAllByRole("checkbox")).toHaveLength(17);
+    expect((group.getByRole("checkbox", { name: "Subject" }) as HTMLInputElement).checked).toBe(true);
+    expect((group.getByRole("checkbox", { name: "AI when used" }) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("reports a facet added or taken away", () => {
-    const onFacets = vi.fn();
-    draw((p) => ({ ...p, onFacets }));
+  it("reports a label added or taken away", () => {
+    const onLabels = vi.fn();
+    draw((p) => ({ ...p, onLabels }));
     open();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Role of AI" }));
-    expect(onFacets).toHaveBeenLastCalledWith([...DEFAULT_FACETS, "role"]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Field" }));
-    expect(onFacets).toHaveBeenLastCalledWith(DEFAULT_FACETS.filter((facet) => facet !== "field"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "AI when used" }));
+    expect(onLabels).toHaveBeenLastCalledWith([...DEFAULT_LABELS, "ai-when-used"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Subject" }));
+    expect(onLabels).toHaveBeenLastCalledWith(DEFAULT_LABELS.filter((id) => id !== "field"));
   });
 
-  it("keeps the last facet", () => {
-    const onFacets = vi.fn();
-    draw((p) => ({ ...p, facets: ["cost"] as Facet[], onFacets }));
+  it("keeps the last label", () => {
+    const onLabels = vi.fn();
+    draw((p) => ({ ...p, labels: ["payment"] as LabelId[], onLabels }));
     open();
-    const last = screen.getByRole("checkbox", { name: "Cost to use" }) as HTMLInputElement;
+    const last = screen.getByRole("checkbox", { name: "Paid service" }) as HTMLInputElement;
     expect(last.disabled).toBe(true);
     fireEvent.click(last);
-    expect(onFacets).not.toHaveBeenCalled();
+    expect(onLabels).not.toHaveBeenCalled();
   });
 });
 

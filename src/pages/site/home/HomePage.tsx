@@ -51,7 +51,7 @@ import { listStepThreads } from "@/lib/watch/stepThreads";
 import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
-import { classificationFacts } from "@/lib/classify/lines";
+import { cardLines } from "@/lib/classify/lines";
 import { LIST_STALE_MS } from "@/lib/query/client";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@/pages/site/drafts/draftsModel";
@@ -551,7 +551,7 @@ export function HomePage() {
                 }
               : null,
           }}
-          endCards={(endCards.data?.builds ?? []).map((build) => ({ id: build.id, title: build.title, href: `/b2/${build.slug}`, facts: classificationFacts(build.classifiedAs).join(" · ") }))}
+          endCards={(endCards.data?.builds ?? []).map((build) => ({ id: build.id, title: build.title, href: `/b2/${build.slug}`, facts: cardLines(build.classifiedAs).line1.join(" · ") }))}
           requests={signedIn === null || (signedIn && (threads.isPending || stepThreads.isPending)) ? { status: "loading" } : publicLoadable(stillOpen, (page) => stillOpenRows(page.posts))}
           stillOpenScope={stillOpenScope}
           threads={homeThreadRows(threads.data ? yourThreadsOf(threads.data, now) : null, stepThreads.data)}

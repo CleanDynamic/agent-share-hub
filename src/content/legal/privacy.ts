@@ -311,7 +311,7 @@ export const privacy: LegalText = {
             ["Changes made while offline (bg:pending:…)", "Local storage", "To hold your edits to a build until they reach our servers, so a reload loses nothing", "Until they have been saved"],
             ["Unsent prompts (ux-unsent:…, ux-unsent-tab)", "Session storage", "To keep a prompt you typed but did not send", "Until you send it, or close the tab"],
             ["Scroll position (scroll:v1:…)", "Session storage", "So Back and Forward return you to where you were on a page", "Until you close the tab"],
-            ["Builds layout and chosen filters (builds:layout:v1, builds:facets:v1)", "Local storage", "To remember how you like the Builds page", "Until you clear your browser"],
+            ["Builds layout and chosen filters (builds:layout:v1, builds:labels:v1)", "Local storage", "To remember how you like the Builds page", "Until you clear your browser"],
             ["Composer view (bg-compose-view:…)", "Local storage", "To remember how the composer's session list is shown", "Until you clear your browser"],
             ["A declined review (openbuilds.layer-review.declined.…)", "Local storage", "So a build's explanation review is not offered again after you said no", "Until you clear your browser"],
             ["What you have already seen (bg-home-seen, openbuilds:seen:…)", "Local storage", "To mark what is new on Home and in a space, and not show a note again", "Until you clear your browser"],

@@ -3,7 +3,7 @@
    does this). */
 
 import { ClassificationLines } from "@/components/classify/ClassificationBits";
-import { classificationLines } from "@/lib/classify/lines";
+import { cardLines } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
 import { t } from "@/lib/theme/tokens";
 import { TITLE_LINE, fullText } from "@/lib/theme/truncate";
@@ -27,7 +27,7 @@ const initialsOf = (name: string): string =>
     .join("");
 
 export function CardPreview({ title, classification, maker }: { title: string; classification: Classification | null; maker?: PreviewMaker | null }) {
-  const lines = classificationLines(classification);
+  const lines = cardLines(classification);
   const name = (maker?.name ?? maker?.handle ?? "").trim();
   return (
     <section aria-label="Preview" data-testid="card-preview">
@@ -45,7 +45,7 @@ export function CardPreview({ title, classification, maker }: { title: string; c
         <div style={{ marginTop: 10, display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 6, rowGap: 4, minWidth: 0 }}>
           <span {...fullText(title.trim())} style={{ ...text(textStep.section, 500, title.trim() ? t.text : t.label), ...TITLE_LINE, flex: "0 1 auto", lineHeight: "21px" }}>{title.trim() || "Untitled build"}</span>
         </div>
-        {lines.line1.length > 0 || lines.line2.length > 0 ? (
+        {lines.line1.length > 0 || lines.line2.length > 0 || lines.notice ? (
           <div style={{ marginTop: 8 }}>
             <ClassificationLines lines={lines} />
           </div>

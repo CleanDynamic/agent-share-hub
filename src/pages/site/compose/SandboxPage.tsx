@@ -84,7 +84,7 @@ import { useNodeType, useNodeTypes } from "@/hooks/useNodeType";
 import { mergeSave, PUBLISH_WORDS } from "./composeModel";
 import { runtimeChecks, runtimeFindings } from "@/lib/build/runtimeChecks";
 import { postFacts, publishChecklist, unpublishFailure, type ConfirmInput } from "@/lib/build/publishChecklist";
-import { classificationLines } from "@/lib/classify/lines";
+import { cardLines } from "@/lib/classify/lines";
 import { allTiles, orderOf } from "@/lib/build/buildSelection";
 import { useComposePage } from "./ComposePage";
 import type { PreviewMaker } from "@/components/post/PostPreview";
@@ -2126,14 +2126,14 @@ function SandboxPageBody() {
   /* CA-25 P2: what Confirm lists, read when it opens: the post as it stands, and the parts, sessions, tiles and files. */
   const confirmInput = useCallback(
     (): ConfirmInput => {
-      const lines = hasClassification(classificationCard.stored) ? classificationLines(classificationCard.stored) : null;
+      const lines = hasClassification(classificationCard.stored) ? cardLines(classificationCard.stored) : null;
       return {
         post: postFacts(thread.readDoc()),
         parts: partsModel?.list.length ?? 1,
         sessions: counts.sessions,
         tiles: tileCount,
         files: sourceFileRows.map((file) => file.name),
-        card: lines ? [...new Set([...lines.line1, ...lines.line2])] : [],
+        card: lines ? [...new Set([...lines.line1, ...lines.line2, ...(lines.notice ? [lines.notice] : [])])] : [],
       };
     },
     [thread, partsModel, counts.sessions, tileCount, sourceFileRows, classificationCard.stored],

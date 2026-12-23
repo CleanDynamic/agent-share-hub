@@ -5,9 +5,6 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
-import { answerOf, answerWords, approvalLabels, type Answer } from "@/lib/classify/answers";
-import { LIST_LABEL, type List } from "@/lib/classify/taxonomy";
-import type { Classification, CostEstimate } from "@/lib/classify/types";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
@@ -18,65 +15,8 @@ import { textStep } from "@/lib/theme/type";
 import { FACT_KEY, HINT, LABEL, SECTION_TITLE, Tag, useModalInset } from "./modalRecipes";
 import { text } from "./refinedStyles";
 
-export const CLASSIFICATION_COPY = {
-  eyebrow: (posted: boolean) => `Classification · ${posted ? "Build" : "Draft"}`,
-  about: "About it",
-  madeWith: "Made with",
-  using: "Using it",
-  rebuild: "To rebuild",
-  notices: "Notices",
-  results: "Results",
-  approval: "Without approval",
-  cost: "Cost",
-  information: "Information",
-  content: "Content",
-  tools: "Tools",
-  notAssessed: "OpenBuilds has not assessed it.",
-  corrected: "Corrected",
-  suggested: "Suggested",
-  from: (n: number) => `From ${n} ${n === 1 ? "step" : "steps"}`,
-} as const;
-
-/** What a list is called in the window, where its section already says part of it. */
-const ROW_LABEL: Partial<Record<List, string>> = { autonomy: CLASSIFICATION_COPY.approval, stack: CLASSIFICATION_COPY.tools, "content-notices": CLASSIFICATION_COPY.content, built: "Result", field: "Subject", cost: CLASSIFICATION_COPY.cost };
-export const rowLabel = (list: List): string => ROW_LABEL[list] ?? LIST_LABEL[list];
-
-/** The rows of each section that is always there, in the window's order. */
-export const USING_ROWS: readonly List[] = ["ai-making", "ai-when-used", "autonomy", "review"];
-export const REBUILD_ROWS: readonly List[] = ["code-changes", "setup", "payment", "cost"];
-export const NOTICE_ROWS: readonly List[] = ["sensitive-use", "information", "content-notices"];
-
-/** The words of a row: its answer, or its state, or "Not recorded". */
-export function rowWords(c: Classification, list: List): { words: string; quiet: boolean; answer: Answer } {
-  const answer = answerOf(c, list);
-  const labels = list === "autonomy" ? approvalLabels(c) : answer.labels;
-  return labels.length > 0 ? { words: list === "autonomy" ? labels.join(" · ") : labels.join(", "), quiet: false, answer } : { words: answerWords({ ...answer, labels: [] }), quiet: true, answer };
-}
-
-/* ── cost ── */
-
-const STAGE_WORDS = { rebuild: "to rebuild", run: "to run", use: "to use" } as const;
-const UNIT_WORDS = { per_month: "a month", per_run: "each run", per_1m_tokens: "for 1M tokens", one_off: "" } as const;
-
-const money = (amount: number, currency: string): string => {
-  try {
-    return new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-};
-
-/** "About £18.40 to rebuild", "About £10 to £50 a month to run". */
-export function costWords(cost: CostEstimate): string {
-  const amount = typeof cost.amount === "number" ? money(cost.amount, cost.currency) : `${money(cost.amount.min, cost.currency)} to ${money(cost.amount.max, cost.currency)}`;
-  return ["About", amount, UNIT_WORDS[cost.unit], STAGE_WORDS[cost.stage]].filter(Boolean).join(" ");
-}
-
-/** "16 Dec 2026", in UTC; empty for a date that is missing or unreadable. */
-export function costDate(cost: CostEstimate): string {
-  const at = new Date(cost.checked);
-  return cost.checked && !Number.isNaN(at.getTime()) ? at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
-}
+/* CL-09: the words and the rows are `reader.ts`, which the build page reads without this file's window recipes. */
+export { CLASSIFICATION_COPY, costDate, costWords, NOTICE_ROWS, REBUILD_ROWS, rowLabel, rowWords, USING_ROWS } from "@/lib/classify/reader";
 
 /** A text link's own padding is 4: a row of them pulled out by it, so the words line up with the text above. */
 export const FLUSH: CSSProperties = { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space[2], margin: `0 -${space[1]}px` };

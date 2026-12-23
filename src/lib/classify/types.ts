@@ -164,6 +164,8 @@ export interface DerivedFacet {
   scope?: Scope;
   /** Tools and stack only: how each tool stands to the build. A `mentioned` tool is never counted. */
   relations?: Record<string, ToolRelation>;
+  /** CL-09, Result only: the builder has said which results count, so the values are results they marked. */
+  marked?: true;
   /** CL-06, Actions without approval only: what the result can do and whether a person approves it. Absent on a value the old rule guessed. */
   actions?: ActionFact[];
   /** CL-06, Actions without approval only: every tool of the result is recorded and none sends. */

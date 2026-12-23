@@ -571,6 +571,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   }
 
   const derived = out.result();
+  if (answered && derived.built) derived.built.marked = true;
   if (actions.value || actions.state || actions.actions.length > 0) {
     derived.autonomy = {
       values: actions.value ? [actions.value] : [],

@@ -4,9 +4,8 @@ import { BUILDS_TABLE_PAGE_SIZE, GALLERY_SHAPES, hasFilters, madeWithSpellings, 
 import { DEFAULT_GALLERY_SORT, type GalleryParams } from "@/lib/build/galleryParams";
 import { RANGE_FILTERS, RANGE_KEYS, rangeWords, type NumberRange, type RangeKey } from "@/lib/build/galleryRanges";
 import { PATTERN_LABEL, type Pattern } from "@/lib/build/patterns";
-import { shownValues } from "@/lib/classify/facets";
-import { labelFor } from "@/lib/classify/lines";
-import { TAXONOMY, type Facet } from "@/lib/classify/taxonomy";
+import { LABELS, labelRow, type LabelId } from "@/lib/classify/labels";
+import { LISTS, type Facet, type List } from "@/lib/classify/taxonomy";
 import { modelById, modelLabel, normaliseModel } from "@/lib/models/registry";
 import { toolFor } from "@/lib/tools/registry";
 import { shortAgo } from "@/pages/site/home/homeModel";
@@ -198,6 +197,16 @@ export function activeChips(params: GalleryParams, datasetName: string | null = 
     filters the column that shows what they test. */
 export const FILTER_COLUMN: Record<string, ColumnId> = {
   ...(Object.fromEntries((["field", "task", "setting", "built", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill", "cost"] as const).map((facet) => [facet, facet])) as Record<string, ColumnId>),
+  "use-context": "setting",
+  information: "data",
+  "content-notices": "age",
+  review: "oversight",
+  payment: "cost",
+  "ai-when-used": "role",
+  "code-changes": "skill",
+  input: "modality",
+  output: "modality",
+  action: "autonomy",
   stack: "tools",
   rebuilds: "rebuilds",
   likes: "likes",
@@ -366,18 +375,20 @@ export const MAPS_PAGE = 24;
 
 /* ── the rows ── */
 
+/** CL-09: the label each classification column shows, as the cards read it (`labels.ts`). */
+const LABEL_OF_COLUMN = {
+  built: "built", field: "field", cost: "payment", task: "task", setting: "use-context", role: "ai-when-used", technique: "technique", modality: "inputs-outputs",
+  method: "method", autonomy: "autonomy", data: "information", oversight: "review", age: "content-notices", skill: "code-changes",
+} as const satisfies Partial<Record<ColumnId, LabelId>>;
+type LabelColumn = keyof typeof LABEL_OF_COLUMN;
+
+/** The lists a column's words can come from: the label's own, then the one it replaced, which old builds still show. */
+const listsOf = (column: LabelColumn): readonly List[] => [...(LABELS.find((label) => label.id === LABEL_OF_COLUMN[column])?.lists ?? []), column];
+
 /** A build as a row of the Table. The extra columns' values are worked out only for the columns that are drawn. */
 export function tableRow(build: BuildsTableBuild, now: number, extras: readonly ExtraColumnId[] = []): TableRowView {
   const c = build.classifiedAs;
-  const first = (facet: Facet) => {
-    if (!c) return "";
-    if (facet === "field") {
-      const entry = c.declared.field[0];
-      return entry ? ("custom" in entry ? entry.custom : labelFor("field", entry.id)) : "";
-    }
-    const id = shownValues(c, facet).values[0];
-    return id ? labelFor(facet, id) : "";
-  };
+  const first = (facet: LabelColumn) => labelRow(c, LABEL_OF_COLUMN[facet]).values[0]?.label ?? "";
   const tools: TableTool[] = [];
   for (const name of build.madeWith) {
     const tool = toolFor(name);
@@ -421,10 +432,12 @@ export function tableRow(build: BuildsTableBuild, now: number, extras: readonly 
 /** A value to sort on: a number or a word; null is empty, and goes last in both directions. */
 type SortKey = number | string | null;
 
-/** A scale facet's value by its place in the taxonomy, so Autonomy runs from "You direct each step" to "No routine approval required". A label from before CL-03 is its value's search term, and sorts in the same place. */
-const scalePlace = (facet: Facet, label: string): SortKey => {
+/** A scale column's value by its place in its list, so Paid service runs from No paid service, and Actions from "You direct each step" to "No routine approval required". A label from before CL-03 is its value's search term, and sorts in the same place. */
+const scalePlace = (column: LabelColumn, label: string): SortKey => {
   if (!label) return null;
-  const at = TAXONOMY[facet].findIndex((value) => value.label === label || value.searchTerms.includes(label));
+  const values = [...new Set(listsOf(column))].flatMap((list) => LISTS[list]);
+  const exact = values.findIndex((value) => value.label === label);
+  const at = exact >= 0 ? exact : values.findIndex((value) => value.searchTerms.includes(label));
   return at < 0 ? null : at;
 };
 const timeOf = (value: string | null | undefined): SortKey => {
@@ -460,7 +473,7 @@ function sortKey(row: TableRowView, column: ColumnId): SortKey {
     case "patterns":
       return word(row.lists?.[column]?.[0] ?? row.extra?.[column]);
     default:
-      return SCALE_FACETS.includes(column as Facet) ? scalePlace(column as Facet, row.extra?.[column] ?? "") : word(row.extra?.[column]);
+      return SCALE_FACETS.includes(column as Facet) ? scalePlace(column as LabelColumn, row.extra?.[column] ?? "") : word(row.extra?.[column]);
   }
 }
 
@@ -531,10 +544,10 @@ export function placedColumn(chosen: readonly ColumnId[], id: ColumnId, index: n
 export const columnsLabel = (chosen: readonly ColumnId[], countsLive: boolean): string => `${chosen.length} of ${availableColumns(countsLive).length}`;
 
 /** BF-10 (C9): the chooser's groups, the dialog's four after Identity, each in the order it lists its columns. */
-export type ColumnGroup = "Identity" | "Classification" | "Rebuilds and likes" | "Structure" | "OpenBuilds";
+export type ColumnGroup = "Identity" | "About the build" | "Rebuilds and likes" | "Structure" | "OpenBuilds";
 const COLUMN_GROUPS: readonly (readonly [ColumnGroup, readonly ColumnId[]])[] = [
   ["Identity", ["build", "published"]],
-  ["Classification", ["built", "field", "works", "cost", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill"]],
+  ["About the build", ["built", "field", "works", "cost", "task", "setting", "role", "technique", "modality", "method", "autonomy", "data", "oversight", "age", "skill"]],
   ["Rebuilds and likes", ["rebuilds", "likes"]],
   ["Structure", ["shape", "steps", "sessions", "patterns"]],
   ["OpenBuilds", ["open"]],

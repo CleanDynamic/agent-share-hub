@@ -218,6 +218,7 @@ function derivedOf(list: List, raw: Record<string, unknown>, upgrade: boolean): 
   const state = oneOf<AnswerState>(ANSWER_STATES, raw.state);
   if (state && values.length === 0) out.state = state;
   if (raw.choose_again === true) out.choose_again = true;
+  if (list === "built" && raw.marked === true) out.marked = true;
   if (list === "autonomy") {
     if (Array.isArray(raw.actions)) {
       out.actions = raw.actions.flatMap((one): ActionFact[] => {

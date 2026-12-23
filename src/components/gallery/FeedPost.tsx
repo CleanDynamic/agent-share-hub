@@ -32,7 +32,7 @@ import { MobileIcon } from "@/components/brand/MobileIcon";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { PatternMarks } from "@/components/gallery/PatternMarks";
 import type { Pattern } from "@/lib/build/patterns";
-import { classificationFacts, classificationLines } from "@/lib/classify/lines";
+import { cardLines, underLine } from "@/lib/classify/lines";
 import type { Classification } from "@/lib/classify/types";
 import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
@@ -133,9 +133,10 @@ export function FeedPost({
   const name = (makerName ?? "").trim() || handle || "Builder";
   const profileHref = handle && !preview ? `/profile/${encodeURIComponent(handle)}` : null;
   const title = (build.title ?? "").trim() || "Untitled build";
-  const lines = useMemo(() => classificationLines(classification), [classification]);
-  // Synth 07: the facts are plain text after the build's name: What was built · Role of AI · Skill needed.
-  const facts = useMemo(() => classificationFacts(classification).join(" · "), [classification]);
+  // CL-09 (Decision 13): line 1 is plain text after the build's name (the main result, two tools, Code changes); line 2 is under it, with the one notice.
+  const lines = useMemo(() => cardLines(classification), [classification]);
+  const facts = lines.line1.join(" · ");
+  const about = underLine(lines);
 
   /* ── the thread ── */
 
@@ -349,6 +350,11 @@ export function FeedPost({
           ) : null}
           <PatternMarks patterns={patterns} />
         </div>
+        {about ? (
+          <p data-testid="feed-build-about" style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: 13, lineHeight: x ? "16px" : 1.4, color: t.label, minWidth: 0, overflowWrap: "anywhere" }}>
+            {about}
+          </p>
+        ) : null}
         {engagement ? (
           <EngagementRow
             variant="card"

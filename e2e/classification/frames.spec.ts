@@ -173,3 +173,25 @@ for (const [name, width, height] of [["1440", 1440, 2000], ["390", 390, 844]] as
     await ctx.close();
   });
 }
+
+/* CL-09: the cards and the table, to read beside `03-proposed-cards.jpg` and `05-proposed-table.jpg`. */
+for (const width of [1440, 900, 390]) {
+  test(`CL-09 the cards at ${width}`, async ({ browser }) => {
+    test.setTimeout(110_000);
+    const phone = width < 768;
+    const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 1100 }, deviceScaleFactor: 2, colorScheme: "dark", ...(phone ? { isMobile: true, hasTouch: true } : null) });
+    const page = await ctx.newPage();
+    await page.goto(`/dev/kit/pages/vision-builds-classification?theme=dusk&viewport=${phone ? "mobile" : "desktop"}`, { waitUntil: "load" });
+    await page.getByRole("button", { name: /^Open Classification: / }).first().waitFor({ timeout: 60_000 });
+    await page.waitForTimeout(800);
+    await shot(page, `cl-09-cards-${width}`);
+    if (width === 1440) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/dev/kit/pages/vision-builds-table?theme=dusk&viewport=desktop", { waitUntil: "load" });
+      await page.getByRole("columnheader", { name: /Subject/ }).first().waitFor({ timeout: 60_000 });
+      await page.waitForTimeout(800);
+      await shot(page, "cl-09-table-1440");
+    }
+    await ctx.close();
+  });
+}
