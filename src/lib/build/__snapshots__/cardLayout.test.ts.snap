@@ -213,7 +213,10 @@ exports[`the card layout of every kind in the fixture (TR-01) > cli: eyebrow, ti
   {
     "body": [],
     "eyebrow": "Plan · Proposed approach",
-    "footer": [],
+    "footer": [
+      "4 items",
+      "revised in 5.1",
+    ],
     "kind": "text",
     "number": "4.1",
     "open": "Open plan",
@@ -230,8 +233,10 @@ exports[`the card layout of every kind in the fixture (TR-01) > cli: eyebrow, ti
   },
   {
     "body": [],
-    "eyebrow": "Plan · Proposed approach",
-    "footer": [],
+    "eyebrow": "Plan · Revision of 4.1",
+    "footer": [
+      "1 item changed",
+    ],
     "kind": "text",
     "number": "5.1",
     "open": "Open plan",
@@ -668,8 +673,10 @@ exports[`the card layout of every kind in the fixture (TR-01) > newsletter: eyeb
   },
   {
     "body": [],
-    "eyebrow": "Workflow",
-    "footer": [],
+    "eyebrow": "Workflow · n8n · 5 nodes",
+    "footer": [
+      "Connect Notion and Mailchimp",
+    ],
     "kind": "file",
     "number": "9.1",
     "open": "Open workflow",

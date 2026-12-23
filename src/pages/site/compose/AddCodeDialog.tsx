@@ -25,6 +25,8 @@ import { CODE_NOT_SHARED_REASONS, CODE_SCOPES, type CodeNotSharedReason, type Co
 import { CODE_ROLE_NAME } from "@/lib/build/codeRole";
 import type { CodePlace } from "@/lib/build/codePlaces";
 import { CODE_FILENAME_MAX, CODE_LANGUAGES, CODE_MAX, type CodeLanguage } from "@/lib/build/graph";
+import type { PastedPart } from "@/lib/build/completeness";
+import type { ValueSourceFacts } from "@/lib/build/valueSource";
 import { scanForSecrets } from "@/lib/secrets/scan";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
 import { toolName } from "@/lib/tools/registry";
@@ -34,8 +36,10 @@ import { MODAL_COPY, ModalForm, ModalShell, missingLabels, type EditMode } from 
 import { ModelPicker } from "./ModelPicker";
 import { ChoiceRows } from "./ChoiceRows";
 import { Alert, Block, BlockHead, FieldArea, FieldInput, FileButton, FileLine, Hint, Inline, MainInput, MODAL_WIDTH, RecipeButton, SegmentedField } from "./modalRecipes";
+import { KeepOriginalField, keepsOriginal } from "./KeepOriginalField";
 import { DetailRows } from "./OptionalRows";
 import { OptionalField, WORKED_OUT_COPY, summaryOf } from "./OptionalSection";
+import { PastedPartField } from "./PastedPartField";
 import { PickMenu } from "./PickMenu";
 import { ToolPicker } from "./ToolPicker";
 import { PICKER_JOBS } from "./toolPickerModel";
@@ -118,6 +122,10 @@ export interface AddCodeInput {
   languageSet?: boolean;
   /** WD-12: the keys `codeFields.ts` cleans, for the first step. */
   extras?: Record<string, unknown>;
+  /** TR-09 Part 4: "I pasted only part of it", of the typed code. */
+  part?: PastedPart;
+  /** TR-09 Part 2: on imported code the builder changed: whether what it said is kept. */
+  keepOriginal?: boolean;
   /** WD-12 Decision 25: several files stay in one step (the rest sent with the first) or each is a step of its own. */
   together?: boolean;
 }
@@ -129,6 +137,8 @@ export interface CodeSeed {
   filename: string | null;
   tool: string | null;
   model: string | null;
+  part?: PastedPart;
+  from?: ValueSourceFacts | null;
 }
 
 export interface AddCodeDialogProps {
@@ -165,6 +175,8 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit, place
   const [licence, setLicence] = useState("");
   const [credit, setCredit] = useState("");
   const [together, setTogether] = useState(true);
+  const [part, setPart] = useState<PastedPart>(current?.part ?? null);
+  const [keep, setKeep] = useState(keepsOriginal(current?.from));
   const uid = useId();
   const prompt = place?.role === "prompt";
 
@@ -197,7 +209,7 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit, place
       if (credit.trim()) extras.credit = credit.trim();
     }
     if (notShared) Object.assign(extras, { shared: "none", purpose: purpose.trim(), ...(reason ? { not_shared_reason: reason } : null) });
-    const made: AddCodeInput = { steps, tool: place ? null : tool, model: place ? null : model, ...(place ? { place, together } : null), ...(chosen ? { languageSet: true } : null), ...(Object.keys(extras).length > 0 ? { extras } : null) };
+    const made: AddCodeInput = { steps, tool: place ? null : tool, model: place ? null : model, ...(place ? { place, together } : null), ...(chosen ? { languageSet: true } : null), ...(notShared || !typed || !(part || current?.part) ? null : { part }), ...(current?.from ? { keepOriginal: keep } : null), ...(Object.keys(extras).length > 0 ? { extras } : null) };
     if (edit) edit.onSave(made);
     else onAdd?.(made);
   };
@@ -227,6 +239,8 @@ function Form({ onAdd, onCancel, phone, inBuild = [], seed, current, edit, place
         <CodeEditorField id={`${uid}-code`} testId={edit ? "edit-code" : "code-well"} value={source} onChange={setSource} />
         {tooLong ? <Alert>{CODE_COPY.tooLong}</Alert> : null}
         <Hint testId="code-scan">{found.length > 0 ? CODE_DIALOG_COPY.scanFound(found) : CODE_DIALOG_COPY.scanClear}</Hint>
+        {typed ? <PastedPartField value={part} onChange={setPart} phone={phone} /> : null}
+        <KeepOriginalField source={current?.from} changed={source !== current?.source} value={keep} onChange={setKeep} phone={phone} />
         {edit ? null : (
           <Inline>
             <FileButton phone={phone} multiple accept="text/*,.ts,.tsx,.js,.jsx,.mjs,.py,.sql,.json,.yml,.yaml,.sh,.html,.css,.md,.toml" onFiles={(list) => void take(list)} testId="code-files" inputLabel={CODE_DIALOG_COPY.upload}>

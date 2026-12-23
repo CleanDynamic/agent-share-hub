@@ -49,7 +49,7 @@ type MouseEvent as ReactMouseEvent } from "react";
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { ThemeKey } from "@/lib/theme/resolve";
-import { EDGES_COPY, mentionableOutputs, outputUseOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
@@ -82,7 +82,9 @@ import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
 import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { WORKFLOW_COPY, WORKFLOW_TILE_NODES, type WorkflowFacts } from "@/lib/build/workflowFacts";
 import { COMMAND_COPY, commandRunsOf, commandSampleOf, RUN_OPEN_MAX, type CommandFacts } from "@/lib/build/commandFacts";
+import { planSampleOf } from "@/lib/build/textFacts";
 import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
@@ -282,7 +284,7 @@ import {
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
 import { MenuRow } from "./MenuRow";
-import { UnplacedFiles } from "./UnplacedFiles";
+import { MAKER_UNKNOWN_COPY, UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { BuiltPieces } from "./BuiltPieces";
@@ -484,6 +486,10 @@ export interface BuildListProps {
   /** SW-04a: a file the reader could not place, sent with a step (`number` names it) or left as its own. Absent: such files are drawn as any step. */
   onSendUnplaced?: (fileId: string, stepId: string, number: string) => void;
   onLeaveUnplaced?: (fileId: string) => void;
+  /** TR-09 Part 3: what no recorded step made, by the session's key ("" for one that names none), drawn at the session's end. */
+  makerUnknown?: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** TR-09 Part 3: one of them moved into the step it came from (`number` names it). Absent: they are only shown. */
+  onPlaceInStep?: (id: string, stepId: string, number: string) => void;
   /** SV-28 P7: an agent's or a team's setup prompt, copied or shown. */
   onSetupPrompt?: (id: string, how: "copy" | "show") => void;
   /** CA-04 P2: whether a tile can go inside a step (`nestRefusal` says no to none of it). */
@@ -1292,6 +1298,43 @@ const NO_NEST = () => undefined;
 /** TR-03: the kinds a made piece has a window of its own to edit in, in the composer. A command and a text open read only (`SandboxPage`). */
 const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file"]);
 
+/** The kinds whose foot says facts: a command's end and time (TR-05), a plan's items and revisions (TR-06). A file's body has said its own. */
+const SAYS_FACTS: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["command", "text"]);
+
+/** TR-06: a plan's first two items, each with its number. */
+function PlanSample({ items }: { items: readonly string[] }) {
+  return (
+    <ol data-testid="plan-sample" style={{ listStyle: "none", margin: 0, padding: 0, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
+      {items.map((item, at) => (
+        <li key={at} style={{ display: "flex", gap: 6, minWidth: 0 }}>
+          <span style={tnum}>{at + 1}</span>
+          <span style={{ minWidth: 0, overflowWrap: "anywhere", ...clamp2 }}>{item}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** TR-07: a workflow's first nodes, numbered, each with its type at the right, and how many more there are. Never an arrow strip: its branches would be lost. */
+function WorkflowSample({ facts }: { facts: WorkflowFacts }) {
+  const more = facts.nodes.length - WORKFLOW_TILE_NODES;
+  return (
+    <ol data-testid="workflow-sample" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
+      {facts.nodes.slice(0, WORKFLOW_TILE_NODES).map((node) => (
+        <li key={node.key} style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
+          <span style={{ ...tnum, minWidth: 16, color: t.label }}>{node.at}</span>
+          {/* Where a card is narrow, the type stands under the name. */}
+          <span style={{ display: "flex", flexWrap: "wrap", columnGap: 12, flexGrow: 1, minWidth: 0 }}>
+            <span style={{ flex: "1 1 136px", minWidth: 0, overflowWrap: "anywhere", color: t.text }}>{node.name}</span>
+            <span style={{ maxWidth: "100%", overflowWrap: "anywhere", color: t.label }}>{node.type}</span>
+          </span>
+        </li>
+      ))}
+      {more > 0 ? <li style={{ paddingLeft: 28 }}>{WORKFLOW_COPY.moreNodes(more)}</li> : null}
+    </ol>
+  );
+}
+
 /** TR-03: a made piece's menu. A reader has the piece menu every step has (CS-05); the builder has Edit, its step, and Remove. */
 function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
   const { phone } = props;
@@ -1300,13 +1343,13 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props:
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <TileOptions label={`${piece.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+        <TileOptions label={`${piece.number || stepTitle(piece)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
           {props.onEditTile && EDITS_IN_COMPOSER.has(piece.kind) ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
           {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
-          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number)} phone={phone} onSelect={() => props.onRemove(piece.id)} />
+          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number || stepTitle(piece))} phone={phone} onSelect={() => props.onRemove(piece.id)} />
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>
@@ -1327,8 +1370,14 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
       </>
     );
   }
+  if (piece.workflow) return piece.workflow.nodes.length > 0 ? <WorkflowSample facts={piece.workflow} /> : null;
   if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
   if (piece.kind === "command") return piece.command && commandSampleOf(piece.command).length > 0 ? <CommandSample facts={piece.command} /> : null;
+  /* TR-06: a plan shows its first two items; a revision shows none, because its line and its foot say what it changes. */
+  if (piece.written?.plan) {
+    const items = planSampleOf(piece.written, piece.planLinks);
+    return items.length > 0 ? <PlanSample items={items} /> : null;
+  }
   /* A text whose first line is its name does not say it twice. */
   const words = piece.text.trim();
   const title = stepTitle(piece);
@@ -1367,7 +1416,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
     <div
       ref={cardRef}
       role="group"
-      aria-label={`${placeNameOf(output.number, kind)}: ${output.name}`}
+      aria-label={`${output.number ? placeNameOf(output.number, kind) : kind}: ${output.name}`}
       data-testid="output-tile"
       /* TR-04: `#node-<id>` of a piece scrolls to it (CS-02's address of a tile). */
       id={reader ? `step-${output.id}` : undefined}
@@ -1416,7 +1465,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
             <LinkLines lines={[...callsOf(piece.id, props.steps), ...definesOf(piece.id, props.steps)]} onOpen={props.onSelect} indent={0} />
             <MentionedLine to={refTo({ kind: "node", id: piece.id })} phone={phone} />
             <TileIndentContext.Provider value={0}>
-              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={piece.kind === "command" ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
+              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={SAYS_FACTS.has(piece.kind) || piece.workflow ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
             </TileIndentContext.Provider>
           </>
         ) : usedFoot}
@@ -1899,7 +1948,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   const routed = useContext(RouteBuildContext) !== null;
   /* CN-12: "1 variable" says what rebuilds put there, once one has; and just after Copy, "Share what you got" stands in the foot. */
   const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
-  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed });
+  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id) ?? pieceOf({ outputs: props.outputs }, id)?.piece.number, { words: false, said, routed });
   const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
   const canShare = useCanShare(step.id);
   const foot = canShare ? (
@@ -1913,7 +1962,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command)} />
+      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -2826,7 +2875,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         </KeyText>
       ) : null}
       {showText && status ? (
-        <DotLine testId="check-status" dot={status.allPassed ? t.evidence : t.catBreakage} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
+        <DotLine testId="check-status" dot={t.label} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
           <span style={tnum}>{status.line}</span>
         </DotLine>
       ) : null}
@@ -3511,6 +3560,24 @@ export function BuildList(raw: BuildListProps) {
       />
     );
   };
+  /* TR-09 Part 3: what an import brought in and could not place inside a step, at the end of its session. One that names no session stands in the last. */
+  const lastHead = [...runs].reverse().find((run) => run.head)?.head?.key;
+  const drawMakerUnknown = (run: Run) => {
+    const key = run.head?.key;
+    const pieces = key ? [...(props.makerUnknown?.[key] ?? []), ...(key === lastHead ? (props.makerUnknown?.[""] ?? []) : [])] : [];
+    if (pieces.length === 0) return null;
+    return (
+      <UnplacedFiles
+        testId="maker-unknown"
+        words={props.onPlaceInStep ? MAKER_UNKNOWN_COPY : { ...MAKER_UNKNOWN_COPY, hint: undefined }}
+        files={pieces.map((piece) => ({ id: piece.id, name: piece.name, size: null }))}
+        targets={props.onPlaceInStep ? unplacedIn(run).kept.filter((step) => step.kind !== "file").map((step) => ({ id: step.id, number: step.number, title: stepTitle(step) })) : []}
+        phone={props.phone}
+        draw={(id) => pieces.filter((piece) => piece.id === id).map((piece) => <OutputTile key={id} output={piece} of={null} props={props} />)}
+        onSend={(id, stepId, number) => props.onPlaceInStep?.(id, stepId, number)}
+      />
+    );
+  };
   const drawRun = (run: Run, at: number, inPart: ListPart | null = null) => {
         const key = run.head?.key ?? null;
         const closed = key !== null && Boolean(props.onToggleCollapsed) && Boolean(props.collapsed?.has(key));
@@ -3568,6 +3635,7 @@ export function BuildList(raw: BuildListProps) {
                     <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} setup={props.setupEntries?.[run.head.key]} phone={props.phone} onOpenSetupItem={props.onOpenSetupItem} />
                     {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
                     {drawUnplaced(run)}
+                    {drawMakerUnknown(run)}
                     {/* SW-05 Part 3: what the session built, below its steps, unnumbered. */}
                     {props.built?.[run.head.key]?.length ? (
                       <BuiltPieces

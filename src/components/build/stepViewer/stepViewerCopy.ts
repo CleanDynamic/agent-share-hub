@@ -23,7 +23,7 @@ export const STEP_VIEWER_COPY = {
   endOfBuild: (n: number) => `End of the build · ${steps(n)}`,
   /** Under a check, an agent and a decision, where a prompt has its Response. */
   checkResult: "Result",
-  passed: (passed: number, total: number) => `${passed} of ${total} pass`,
+  passed: (passed: number, total: number) => `${passed} of ${total} met`,
   /** The site says no "run" (SW-07a): the List's own word for when an agent starts. */
   trigger: "Trigger",
   answer: "Answer",

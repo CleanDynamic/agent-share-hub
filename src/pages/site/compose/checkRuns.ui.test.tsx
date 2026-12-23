@@ -152,7 +152,7 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
     mount(view(RUNS));
     const rows = screen.getAllByTestId("check-run");
     expect(rows.map((r) => (within(r).getByLabelText(/^Date of round/) as HTMLInputElement).value)).toEqual(["2026-10-14", "2026-10-12", "2026-10-10"]);
-    expect((within(rows[2]).getByLabelText("Passed in round 3") as HTMLInputElement).value).toBe("31");
+    expect((within(rows[2]).getByLabelText("Met in round 3") as HTMLInputElement).value).toBe("31");
   });
 
   it("adds a run once it is whole, and not before", () => {
@@ -164,7 +164,7 @@ describe("Check window › Runs (CA-18: written there, held until Save)", () => 
     fireEvent.keyDown(date, { key: "Enter" });
     expect(onCheckRuns).not.toHaveBeenCalled();
     expect(screen.getByText(/Each round: date as 2026-10-12/)).toBeTruthy();
-    const passed = within(fresh).getByLabelText("Passed in round 1");
+    const passed = within(fresh).getByLabelText("Met in round 1");
     fireEvent.change(passed, { target: { value: "38" } });
     fireEvent.keyDown(passed, { key: "Enter" });
     const total = within(fresh).getByLabelText("Out of in round 1");

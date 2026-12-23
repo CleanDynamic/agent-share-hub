@@ -70,7 +70,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
       let order = 0;
       for (const [kind, name, own = {}] of st.makes ?? []) {
         if (!rule && (RULE_ONLY.has(kind) || own.workflow)) continue;
-        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number } & Record<string, unknown>;
+        const { as, revision_of: revisionOf, ran_against: ranAgainst, log_line: logLine, note = null, ...keys } = own as { as?: string; revision_of?: string; ran_against?: string[]; log_line?: number; note?: string } & Record<string, unknown>;
         const oid = RULE_ONLY.has(kind) || keys.workflow ? addedId() : nid();
         named.set((as as string | undefined) ?? name, oid);
         const op: Record<string, unknown> = { session: k, made_by: id, ...(rule ? { order: ++order } : null) };
@@ -81,7 +81,7 @@ export function makeBuild(spec: BuildSpec, shape: FixtureShape = "rule") {
           Object.assign(op, { heading: name, ...keys, ...(plan && revisionOf ? { plan: { ...plan, revision_of: named.get(revisionOf) } } : null) });
         } else Object.assign(op, { ...(rule ? null : { step: true }), title: name, size: 24_000, summary: `Made by ${st.title}`, ...keys });
         const title = kind === "code" ? name : null;
-        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note: null, payload: op, source_ref: logLine ? { source: s.tool, session_id: k, index: st.moment, record_index: logLine } : null, event_id: null, is_gap: false, created_at: T });
+        nodes.push({ id: oid, build_id: buildId, parent_id: null, position: nodes.length, type: kind, title, note, payload: op, source_ref: logLine ? { source: s.tool, session_id: k, index: st.moment, record_index: logLine } : null, event_id: null, is_gap: false, created_at: T });
       }
     }
   });
@@ -191,13 +191,15 @@ const SEND_WORKFLOW = {
   ],
   edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n3", to: "n4", label: "true" }, { from: "n4", to: "n5" }],
   to_use: [
-    { action: "connect", what: "Notion", note: "Read access to the newsletter database" },
-    { action: "connect", what: "Mailchimp" },
+    { action: "connect", what: "Notion", where: "n2", note: "Read access to the newsletter database" },
+    { action: "connect", what: "Mailchimp", where: "n4" },
     { action: "replace", what: "Database ID", where: "n2" },
     { action: "replace", what: "Audience ID", where: "n4" },
   ],
   importable: true,
 };
+/* TR-07: the file as it is kept: what n8n exports, less the header that was removed. */
+const SEND_FILE = JSON.stringify({ name: "Send the issue", nodes: SEND_WORKFLOW.nodes.map(({ key, name, type, credential }) => ({ id: key, name, type, ...(credential ? { credentials: { account: { name: credential } } } : null) })), connections: {} }, null, 2);
 
 /* A newsletter made from a podcast every week: automation, a light canvas in amber. */
 const newsletterSpec: BuildSpec = {
@@ -228,7 +230,7 @@ const newsletterSpec: BuildSpec = {
     { tool: "n8n", model: "Workflow", date: "2026-11-24", title: "Send", part: "s", fill: "amber", align: "centre", description: "Sends at 7am on Monday to the list.", steps: [
       // TR-00: the tile rule's workflow, 7.1, a File that says what it needs (reference README, Decision 8).
       { kind: "prompt", title: "Send the approved issue with its cover", moment: 7, uses: ["issue-142.md", "cover-142.png"], makes: [
-        ["document", "send-the-issue.json", { title: "Send the issue", filename: "send-the-issue.json", size: 14_000, mime: "application/json", workflow: SEND_WORKFLOW }],
+        ["document", "send-the-issue.json", { title: "Send the issue", filename: "send-the-issue.json", size: 14_000, mime: "application/json", summary: "Every Monday at 07:00, takes the page the editor approved and sends it as a Mailchimp campaign.", workflow: SEND_WORKFLOW, text: SEND_FILE, completeness: { secrets_removed: [{ kind: "authentication_header", count: 1 }] } }],
       ] },
     ] },
   ],
@@ -248,15 +250,15 @@ const cliSessions: SessionSpec[] = [
     // TR-00: the tile rule's sample data. Step 4 holds 4.1 the plan and 4.2 the schema; Step 5 holds 5.1 the plan's revision,
     // 5.2 the migration and 5.3 to 5.5 three commands; the Check, Step 6, was tried with 5.4 and 5.5.
     { kind: "prompt", title: "Write the schema from the audit", moment: 3, uses: ["config-by-command.md", "config-issues.md"], makes: [
-      ["text", "One typed schema, then the commands", { variant: "plan", text: PLAN_TEXT, plan: { kind: "proposed_approach", items: PLAN_ITEMS, states_from: "Claude Code's to-do list", states_at: "end of Session 3" } }],
+      ["text", "One typed schema, then the commands", { log_line: 171, variant: "plan", text: PLAN_TEXT, plan: { kind: "proposed_approach", items: PLAN_ITEMS, states_from: "Claude Code's to-do list", states_at: "end of Session 3" } }],
       ["code", "src/config/schema.ts"],
     ] },
     { kind: "prompt", title: "Add the migration from v1 files", moment: 4, uses: ["src/config/schema.ts"], makes: [
-      ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
+      ["text", "Run the migration once, when the file loads", { as: "plan-revision", revision_of: "One typed schema, then the commands", log_line: 196, variant: "plan", text: "Run the migration once, when the file loads, not on every read.", plan: { kind: "proposed_approach", items: [PLAN_ITEMS[0], { text: "Run the migration once, when a v1 file loads", recorded_state: "completed" }, PLAN_ITEMS[2], PLAN_ITEMS[3]] } }],
       ["code", "src/config/migrate.ts"],
       ["command", "npx tsc --noEmit", { as: "tsc", ran_against: ["src/config/migrate.ts"], log_line: 214, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 3200 }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
-      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", ran_against: ["src/config/migrate.ts"], log_line: 231, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-first", note: "before the fix", ran_against: ["src/config/migrate.ts"], log_line: 218, shell: "bash", where: "project root", end: { kind: "exit", code: 1 }, duration_ms: 1800, output: { text: VITEST_FAILED, lines: 31 } }],
+      ["command", "npx vitest run test/migrate.test.ts", { as: "vitest-second", note: "after the fix", ran_against: ["src/config/migrate.ts"], log_line: 231, shell: "bash", where: "project root", end: { kind: "exit", code: 0 }, duration_ms: 1700, output: { text: VITEST_PASSED, lines: 29 } }],
     ] },
     { kind: "eval_run", title: "Every v1 fixture loads", moment: 5, uses: ["src/config/migrate.ts"], tried_with: ["vitest-first", "vitest-second"] },
   ] },

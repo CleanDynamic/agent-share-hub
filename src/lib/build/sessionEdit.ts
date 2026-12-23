@@ -9,9 +9,9 @@
 // copy of the tiles; a tile's session is read from `payload.session` first, so reassigning it never edits the import.
 
 import { supabase } from "@/integrations/supabase/client";
-import { buildSteps, groupKey, sessionGroups, type SessionGroup, type Step } from "./graph";
+import { buildSteps, groupKey, isMakerUnknown, makersOf, sessionGroups, sessionKeyOf, type SessionGroup, type Step } from "./graph";
 import { sessionToolsOf, sessionsMetaOf, type MakingSession, type SessionMeta } from "./making";
-import { NODE_COLUMNS, commandCleaned, deleteNode, readNodeRows, type NodeMove } from "./nodes";
+import { NODE_COLUMNS, pieceCleaned, deleteNode, readNodeRows, type NodeMove } from "./nodes";
 import { orderKeys, stackBySessionMoves } from "./sessionLayout";
 import { checkRows, noteNodes } from "./staleWrites";
 import { buildLayerError, type BuildNode, type NodeTree } from "./types";
@@ -44,6 +44,12 @@ export function planLayout(tree: readonly NodeTree[], making: unknown, meta: Rea
 export function tilesOfSession(steps: readonly Step[], groups: readonly SessionGroup[], key: string): Step[] {
   const group = groups.find((entry) => groupKey(entry) === key);
   return group ? steps.filter((step) => group.stepNumbers.includes(step.number)) : [];
+}
+
+/** TR-09: the pieces of a session no recorded step made. They are no steps of it, and go where the session goes. */
+export function makerUnknownIn(tree: readonly NodeTree[], key: string): string[] {
+  const makers = makersOf(tree);
+  return tree.filter((node) => isMakerUnknown(node, makers) && sessionKeyOf(node) === key).map((node) => node.id);
 }
 
 /** "2026-10-22": the day a tile was made, for a session split at it. Today when the row has none. */
@@ -104,7 +110,7 @@ export async function writeNodeRows(rows: readonly BuildNode[]): Promise<BuildNo
 async function writeRowsPlain(rows: readonly BuildNode[]): Promise<BuildNode[]> {
   const out: BuildNode[] = [];
   for (let at = 0; at < rows.length; at += BATCH) {
-    const { data, error } = await supabase.from("build_nodes").upsert(rows.slice(at, at + BATCH).map(commandCleaned) as never[], { onConflict: "id" }).select(NODE_COLUMNS);
+    const { data, error } = await supabase.from("build_nodes").upsert(rows.slice(at, at + BATCH).map(pieceCleaned) as never[], { onConflict: "id" }).select(NODE_COLUMNS);
     if (error) throw buildLayerError("writeNodeRows", error);
     out.push(...((data ?? []) as unknown as BuildNode[]));
   }

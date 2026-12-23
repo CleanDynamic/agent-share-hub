@@ -28,6 +28,8 @@ import { toolName } from "@/lib/tools/registry";
 import { deleteMedia, MEDIA_MAX_BYTES, mediaKindFor, uploadMedia } from "@/lib/build/media";
 import { composeBuildQueryKey, SAVE_DEBOUNCE_MS } from "@/hooks/useComposeBuild";
 import { deleteNode, type BuildNode, type NodeTree } from "@/lib/build";
+import type { TextInput } from "@/lib/build/textFacts";
+import type { FileInput } from "@/lib/build/workflowFacts";
 import {
   addSessionPrompt,
   addWrittenPrompt,
@@ -46,6 +48,7 @@ import {
   takeSourceChange,
   addSentTile,
 } from "@/lib/build/composePrompts";
+import type { PastedPart } from "@/lib/build/completeness";
 import { addAttachmentUses, addFile, addSentAgain, keepAsOwnStep, makeSetupOf, placeFile, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
 import { filesByHash, itemsOfPrompt, madeFilesNamed, madeNamesOfSession } from "@/lib/build/importGroups";
 import { ATTACHMENTS_MAX, namedFilesOf, sentAgainOf, type SentAgain } from "@/lib/build/attachments";
@@ -70,6 +73,9 @@ import {
   addResult,
   addTeam,
   addMadeFile as writeMadeFile,
+  addText as writeText,
+  setFile as setNodeFile,
+  setText as setNodeText,
   addTool,
   addToolTile as addToolStep,
   addDeploymentTile as addDeploymentStep,
@@ -125,7 +131,10 @@ import {
   type AgentModel,
   setCheckCases,
   setCheckText,
+  setTriedWith,
   setCodeSource,
+  placeInStep,
+  type CodeSourcePatch,
   type CheckTextPatch,
   addResultTile,
   type ResultInput,
@@ -139,7 +148,7 @@ import {
 import { keptCases } from "@/pages/site/compose/CheckCasesField";
 import type { SessionPrompt, SessionSummary } from "@/lib/build/sessions";
 import { codeWriteFor } from "@/lib/build/codePlaces";
-import { dropFromRoutes } from "@/lib/build/removeNodes";
+import { dropFromChecks, dropFromRoutes } from "@/lib/build/removeNodes";
 import type { CodeSuggestion } from "@/lib/build/sentWithSuggest";
 
 import { addedToast, importNumbers, parsePromptDragData, promptSourceLine } from "./composeModel";
@@ -208,6 +217,8 @@ export interface CodeStepsInput {
   together?: boolean;
   languageSet?: boolean;
   extras?: Record<string, unknown>;
+  /** TR-09 Part 4: "I pasted only part of it", of the typed code (the first step). */
+  part?: PastedPart;
 }
 
 export interface AgentSetupInput {
@@ -318,7 +329,7 @@ export interface ComposePrompts {
   /** CA-18: a check's test description, pass criteria, failure notes and last run date. */
   setCheckText: (id: string, patch: CheckTextPatch) => void;
   /** CA-18: a piece of code's lines and language. */
-  setCodeSource: (id: string, patch: { source?: string; language?: string }) => void;
+  setCodeSource: (id: string, patch: CodeSourcePatch) => void;
   /** UI-P65: take a suggested input. */
   accept: (id: string, use: Use, steps: readonly Step[]) => void;
   /** UI-P65: keep a suggestion from coming back; `key` is "<kind>:<node_id>". */
@@ -354,6 +365,14 @@ export interface ComposePrompts {
   replaceAttachmentMedia: (fileId: string, media: { id: string; size?: number | null; mime?: string | null }) => Promise<boolean>;
   /** TF-08: name a file a step makes; resolves its id, or null if it failed. */
   addMadeFile: (stepId: string, name: string) => Promise<string | null>;
+  /** TR-06 Part 5: a text or a plan a step came back with. Resolves the new text's id, or null if it failed. */
+  addText: (stepId: string, input: TextInput) => Promise<string | null>;
+  /** TR-06 Part 4: the words, items and links of a text that is there. */
+  setWritten: (id: string, input: TextInput) => void;
+  /** TR-07: a file's name, what it is, and its To use it rows when it is a workflow. */
+  setFileOf: (id: string, input: FileInput) => void;
+  /** TR-08: the commands a Check was tried with, whole. */
+  setTried: (id: string, ids: readonly string[]) => void;
   /** TF-08: take a made file out of the build and out of the steps that use it. */
   removeMadeFile: (fileId: string) => void;
   /** UI-P66: add a tool or a result, then say which node it is (null if it failed). CA-02 P6: a tool comes named. */
@@ -423,6 +442,8 @@ export interface ComposePrompts {
    */
   nest: (id: string, parentId: string | null, index: number) => Promise<boolean>;
   settleFile: (id: string) => Promise<void>;
+  /** TR-09 Part 3: a piece whose producing step was not recorded, moved into the step it came from. Its id stays. */
+  placeInStep: (id: string, stepId: string) => Promise<void>;
   /** SW-04a, SW-05a: "Leave as its own step" for a tile under "Not sent with a step" (a file, or a model-context repository). */
   keepOwnStep: (id: string) => Promise<void>;
   makeSetup: (id: string, session: string, kind: "repo" | "instructions" | "skill" | "server" | "rule" | "workflow" | "plugin") => Promise<void>;
@@ -607,6 +628,7 @@ export function useComposePrompts({
       const fresh = findNode(nodes.current(), user.id);
       if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
     }
+    await dropFromChecks(nodes, [fileId]);
     await deleteNode(fileId);
     nodes.record(fileId, null);
   };
@@ -615,6 +637,7 @@ export function useComposePrompts({
   const dropMadeFiles = async (stepId: string) => {
     const within = new Set(idsWithin(findNode(nodes.current(), stepId)));
     await dropFromRoutes(nodes, [...within]);
+    await dropFromChecks(nodes, [...within]);
     for (const [fileId, maker] of makersOf(nodes.current())) {
       if (within.has(maker) && !within.has(fileId)) await dropFile(fileId);
     }
@@ -808,7 +831,9 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the test cases. Try again.", (node) => setCheckCases(node, keptCases(cases)));
   const setCheckTextOf = (id: string, patch: CheckTextPatch) =>
     void writeStep(id, "Couldn't save the check. Try again.", (node) => setCheckText(node, patch));
-  const setCodeSourceOf = (id: string, patch: { source?: string; language?: string }) =>
+  const setTriedOf = (id: string, ids: readonly string[]) =>
+    void writeStep(id, "Couldn't link the command. Try again.", (node) => setTriedWith(node, ids, nodes.current()));
+  const setCodeSourceOf = (id: string, patch: CodeSourcePatch) =>
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
@@ -922,6 +947,16 @@ export function useComposePrompts({
       nodes.record(created.id, created);
       return created.id;
     }, null);
+
+  const addText = (stepId: string, input: TextInput) =>
+    attempt("Couldn't add the text. Try again.", async () => {
+      const build = await latest.current.ensureBuild();
+      const created = await writeText(build, nodes.current(), { stepId, ...input });
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
+  const setWritten = (id: string, input: TextInput) => void writeStep(id, "Couldn't save the text. Try again.", (node) => setNodeText(node, input));
+  const setFileOf = (id: string, input: FileInput) => void writeStep(id, "Couldn't save the file. Try again.", (node) => setNodeFile(node, input));
 
   /** TF-08: take a made file out of the build, and out of the steps that use it. Anything that is not a made file is left alone. */
   const removeMadeFile = (fileId: string) =>
@@ -1172,7 +1207,7 @@ export function useComposePrompts({
       return created.id;
     }, null);
 
-  const addCodeSteps = ({ steps, tool, model, session, place, together, languageSet, extras }: CodeStepsInput) =>
+  const addCodeSteps = ({ steps, tool, model, session, place, together, languageSet, extras, part }: CodeStepsInput) =>
     attempt((cause) => (cause instanceof Error && /100,000/.test(cause.message) ? "Code: 100,000 characters max" : "Couldn't add the code. Try again."), async () => {
       const build = await latest.current.ensureBuild();
       let first: string | null = null;
@@ -1180,7 +1215,7 @@ export function useComposePrompts({
         // WD-12 (Decisions 18, 25): where it goes decides how it is written. A code prompt is a step; several files kept together are
         // that step's tiles; sent code sits in its prompt, made code is its output, written code sits in a manual step.
         const { parentId, madeBy: made } = codeWriteFor(place, together, first);
-        const created = await addCode(build, nodes.current(), { ...step, tool, model, session, ...(parentId ? { parentId } : null), ...(made ? { madeBy: made } : null), ...(languageSet ? { languageSet } : null), ...(first === null && extras ? { extras } : null) });
+        const created = await addCode(build, nodes.current(), { ...step, tool, model, session, ...(parentId ? { parentId } : null), ...(made ? { madeBy: made } : null), ...(languageSet ? { languageSet } : null), ...(first === null && extras ? { extras } : null), ...(first === null && part ? { part } : null) });
         nodes.record(created.id, created);
         first ??= created.id;
       }
@@ -1218,6 +1253,7 @@ export function useComposePrompts({
 
   /** SW-04a: a file the reader could not place, settled: sent with a step or left as its own; it leaves "Not sent with a step". */
   const settleFile = (id: string) => writeStep(id, "Couldn't move the file. Try again.", (node) => placeFile(node));
+  const placeInStepOf = (id: string, stepId: string) => writeStep(id, "Couldn't move it into the step. Try again.", (node) => placeInStep(node, nodes.current(), stepId));
   const keepOwnStep = (id: string) => writeStep(id, "Couldn't keep it as its own step. Try again.", (node) => keepAsOwnStep(node));
   /** SW-05a Part 1: the drop menu's "Add to Session 2 setup", once the tile is at the top. */
   const makeSetup = (id: string, session: string, kind: Parameters<typeof makeSetupOf>[2]) => writeStep(id, "Couldn't add it to the setup. Try again.", (node) => makeSetupOf(node, session, kind));
@@ -1303,5 +1339,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { addText, placeInStep: placeInStepOf, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

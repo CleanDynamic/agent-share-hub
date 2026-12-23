@@ -33,7 +33,7 @@ import { categoriesOf } from "@/lib/tools/builtInTools";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { CALLED_AS_LABEL, PARTS_COPY, RAN_AT_LABEL, SIGNED_IN_LABEL, partsOf, storedPartsOf, throughLabel, type PART_KEYS } from "./connectionParts";
 import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
-import { CONNECTION_LABEL, wordCount } from "@/lib/build/graph";
+import { CONNECTION_LABEL, metLine, wordCount } from "@/lib/build/graph";
 import {
   AGENT_PATTERN_LABEL,
   CHECK_METHOD_LABEL,
@@ -296,16 +296,16 @@ const CODE: readonly SectionDef[] = [
 const CHECK: readonly SectionDef[] = [
   S("tested", "Test description", "What the check tests", (tile) => (tile.kind === "check" ? prose(tile.check.tested) : null), true),
   S("passing", "Pass criteria", "What counts as passing", (tile) => (tile.kind === "check" ? prose(tile.check.passing) : null)),
-  S("runs", "Passed and total", "", (tile) => {
+  S("runs", "Met and total", "", (tile) => {
     if (tile.kind !== "check") return null;
     const runs = tile.check.runs ?? [];
-    if (runs.length > 0) return { type: "list", items: runs.map((run, at) => ({ badge: String(at + 1), name: `${run.passed} of ${run.total} passed`, detail: run.at ?? null })), count: noun(runs.length, "round") };
-    return tile.check.passed !== null && tile.check.total !== null ? rows([["Passed", `${tile.check.passed} of ${tile.check.total}`]]) : null;
+    if (runs.length > 0) return { type: "list", items: runs.map((run, at) => ({ badge: String(at + 1), name: metLine(run.passed, run.total), detail: run.at ?? null })), count: noun(runs.length, "round") };
+    return tile.check.passed !== null && tile.check.total !== null ? rows([["Met", `${tile.check.passed} of ${tile.check.total}`]]) : null;
   }),
   S("cases", "Test cases", "Input, expected output, actual output", (tile) => {
     if (tile.kind !== "check") return null;
     const cases = tile.check.caseList ?? [];
-    return cases.length === 0 ? null : { type: "list", items: cases.map((entry, at) => ({ badge: String(at + 1), name: entry.input || `Case ${at + 1}`, detail: entry.expected || null, value: entry.passed === true ? "Passed" : entry.passed === false ? "Failed" : null })), count: noun(cases.length, "test case") };
+    return cases.length === 0 ? null : { type: "list", items: cases.map((entry, at) => ({ badge: String(at + 1), name: entry.input || `Case ${at + 1}`, detail: entry.expected || null, value: entry.passed === true ? "Met" : entry.passed === false ? "Not met" : null })), count: noun(cases.length, "test case") };
   }),
   S("failed", "Failure notes", "What failed and what changed", (tile) => (tile.kind === "check" ? prose(tile.check.onFail ?? "") : null)),
   S("lastRun", "Date tested", "", (tile) => (tile.kind === "check" ? one("Date tested", tile.check.runAt) : null)),
@@ -721,7 +721,7 @@ export function headOf(tile: DetailsView): TileHead {
       // WD-14: where it sits, as the window says it ("Code 3.1 · Step 3"); the language and length are the mono line's.
       return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, (tile.inside?.role === "sent" || tile.inside?.role === "made") && tile.inside.ownerNumber ? `Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
     case "check":
-      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null, tile.usedVersion ? `Agent ${tile.usedVersion}` : null), tool: null, model: null };
+      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? metLine(tile.check.passed, tile.check.total) : null, tile.usedVersion ? `Agent ${tile.usedVersion}` : null), tool: null, model: null };
     case "decision":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "works in the app"), tool: null, model: null };
     case "file":

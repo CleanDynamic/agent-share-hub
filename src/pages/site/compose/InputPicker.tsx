@@ -26,6 +26,8 @@ export interface InputPickerProps {
   options: readonly InputOption[];
   phone: boolean;
   onPick: (option: InputOption, version?: InputVersion) => void;
+  /** What the search box says it finds. Absent: "Find a piece or branch". */
+  find?: string;
   /** "File from computer", first, where a file can be added. */
   file?: { label: string; onChoose: () => void };
 }
@@ -34,7 +36,7 @@ const FILE = "__file__";
 const BACK = "__back__";
 type Choice = { key: string; name: string; line: string; number: string | null; row?: InputRow };
 
-export function InputPicker({ label, options, phone, onPick, file }: InputPickerProps) {
+export function InputPicker({ label, options, phone, onPick, file, find = INPUT_PICKER_COPY.find }: InputPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [asking, setAsking] = useState<InputOption | null>(null);
@@ -97,7 +99,7 @@ export function InputPicker({ label, options, phone, onPick, file }: InputPicker
           open={open}
           onClose={() => openChange(false)}
           title={label}
-          findLabel={INPUT_PICKER_COPY.find}
+          findLabel={find}
           none={INPUT_PICKER_COPY.none}
           query={query}
           onQuery={search}
@@ -132,13 +134,13 @@ export function InputPicker({ label, options, phone, onPick, file }: InputPicker
             ref={field}
             type="text"
             role="combobox"
-            aria-label={INPUT_PICKER_COPY.find}
+            aria-label={find}
             aria-expanded="true"
             aria-controls={`${uid}-list`}
             aria-activedescendant={choices.length > 0 ? `${uid}-row-${current}` : undefined}
             aria-autocomplete="list"
             autoComplete="off"
-            placeholder={INPUT_PICKER_COPY.find}
+            placeholder={find}
             value={query}
             onChange={(event) => {
               setAsking(null);

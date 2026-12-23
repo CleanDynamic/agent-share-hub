@@ -31,6 +31,8 @@
 import { redactSecrets } from "../redact/index.ts";
 import type { RedactFinding } from "../redact/index.ts";
 import { commandForStorage, commandPayloadOf } from "./command.ts";
+import { textForStorage } from "./text.ts";
+import { workflowForStorage } from "./workflow.ts";
 import type { Json } from "./validate.ts";
 
 type Obj = Record<string, Json>;
@@ -316,7 +318,13 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     const order = typeof piece.order === "number" ? piece.order : null;
     // TR-05: a command's folder is a label and its secrets are counted, whichever way it came.
     if (kind === "command") Object.assign(payload, commandForStorage(payload));
+    // TR-06: so are a text's.
+    if (kind === "text") Object.assign(payload, textForStorage(payload));
+    // TR-07: and a workflow file's.
+    if (payload.workflow) Object.assign(payload, workflowForStorage(payload));
     if (step !== null) payload.order = order;
+    // TR-09: no source records the step that made it, so it stands on its session until the builder moves it. Nothing is made up for it.
+    else if (type === "code" || type === "document") payload.unplaced = true;
     const title = str(name?.value) ?? (kind === "code" ? str(payload.filename) : null);
     node({
       key,
@@ -416,6 +424,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
         if (origin) values.command = origin;
       }
       const tried = list(step.tried_with).filter((k): k is string => typeof k === "string");
+      // TR-08: the tool proposes these links; the builder keeps them in the Check's window, and until then only they see them.
+      if (tried.length > 0) payload.tried_with_proposed = true;
       node({ key: step.key, type, title: null, parent: null, made_by: null, session: sk, position: position++, payload, values, tried_with: tried });
       for (const piece of list(step.pieces)) if (isObj(piece)) pieceRow(piece, sk, step.key);
       for (const event of list(step.events)) {

@@ -98,6 +98,6 @@ describe("the support bot's eval harness", () => {
 
   it("reads passed of total with its cases and runs, never alone", () => {
     page("pipeline-support-bot-evals");
-    expect(document.body.textContent).toContain("Passed 54 of 60 rounds (20 cases × 3)");
+    expect(document.body.textContent).toContain("Met 54 of 60 rounds (20 cases × 3)");
   });
 });

@@ -13,7 +13,9 @@
 //            outputs are "true" and "false", as n8n names them; another node
 //            with several outputs labels each "output n"; a connection that
 //            is not `main` carries its own type ("ai_languageModel")
-//   to_use   a credential to connect, per node; a value that was removed, to
+//            One workflow is read by ./n8n-workflow.ts, which the app uses too
+//   to_use   a credential to connect; an id of the author's own account,
+//            database, list or sheet to replace; a value that was removed, to
 //            supply
 //
 // SECRETS. Credential values, tokens and authentication headers are removed
@@ -31,10 +33,10 @@ import type { ParseOptions, ProposedNode } from "../envelope.ts";
 import { createLocalIdMinter } from "../local-id.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderResult, SchemaProvenance } from "../reader.ts";
-import { notePlacedByBuilder, scrubCredentials, secretsRemoved, sourceEnvelope, uniqueToUse, workflowFile } from "./source-pieces.ts";
-import type { ToUse, WorkflowEdge, WorkflowNode } from "./source-pieces.ts";
+import { readN8nWorkflow, workflowsIn } from "./n8n-workflow.ts";
+import { notePlacedByBuilder, secretsRemoved, sourceEnvelope, workflowFile } from "./source-pieces.ts";
 
-export const READER_VERSION = "1.0.0";
+export const READER_VERSION = "1.1.0";
 
 const SOURCE = "n8n";
 type Source = typeof SOURCE;
@@ -49,59 +51,6 @@ export const SCHEMA_PROVENANCE: SchemaProvenance[] = [
   },
 ];
 
-type Rec = Record<string, unknown>;
-const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !Array.isArray(v);
-const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
-const isN8nType = (t: unknown): boolean => typeof t === "string" && /(^|\.)n8n-nodes-|^@n8n\//.test(t);
-
-const isWorkflow = (v: unknown): v is Rec =>
-  isRec(v) && Array.isArray(v.nodes) && isRec(v.connections) && v.nodes.some((n) => isRec(n) && isN8nType(n.type));
-
-function workflowsIn(text: string): Rec[] {
-  const t = text.trimStart();
-  if (!t.startsWith("{") && !t.startsWith("[")) return [];
-  try {
-    const root = JSON.parse(text);
-    return (Array.isArray(root) ? root : [root]).filter(isWorkflow);
-  } catch {
-    return [];
-  }
-}
-
-/** Edges from `connections`, as written: source node name -> connection type -> output index -> targets. */
-function edgesOf(connections: Rec, keyOfName: Map<string, string>, typeOfName: Map<string, string>): { edges: WorkflowEdge[]; unknown: number } {
-  const edges: WorkflowEdge[] = [];
-  let unknown = 0;
-  for (const [fromName, byType] of Object.entries(connections)) {
-    const from = keyOfName.get(fromName);
-    if (!from || !isRec(byType)) {
-      unknown += 1;
-      continue;
-    }
-    for (const [connType, outputs] of Object.entries(byType)) {
-      const list = arr(outputs);
-      list.forEach((targets, outputIndex) => {
-        for (const target of arr(targets)) {
-          if (!isRec(target)) continue;
-          const to = keyOfName.get(str(target.node) ?? "");
-          if (!to) {
-            unknown += 1;
-            continue;
-          }
-          const edge: WorkflowEdge = { from, to };
-          if (connType !== "main") edge.label = connType;
-          else if (/\.if$/.test(typeOfName.get(fromName) ?? "") && list.length === 2) edge.label = outputIndex === 0 ? "true" : "false";
-          else if (list.length > 1) edge.label = `output ${outputIndex + 1}`;
-          edges.push(edge);
-        }
-      });
-    }
-  }
-  return { edges, unknown };
-}
-
 export function parseN8n(file: IntakeFile, options: ParseOptions) {
   const bundle = bundleOf(file);
   const entry = bundle.selected[0] ?? "workflow.json";
@@ -113,63 +62,21 @@ export function parseN8n(file: IntakeFile, options: ParseOptions) {
   let unknownEdges = 0;
 
   workflows.forEach((raw, i) => {
-    const copy: Rec = { ...raw };
-    if (copy.pinData !== undefined) {
-      if (isRec(copy.pinData) && Object.keys(copy.pinData).length > 0) pinned += Object.keys(copy.pinData).length;
-      delete copy.pinData;
-    }
-    // A credential's id is n8n's own handle; its name is what a reader connects.
-    copy.nodes = arr(copy.nodes).map((n) => {
-      if (!isRec(n) || !isRec(n.credentials)) return n;
-      const credentials: Rec = {};
-      for (const [type, c] of Object.entries(n.credentials)) credentials[type] = isRec(c) ? { name: c.name ?? null } : c;
-      return { ...n, credentials };
-    });
-    const scrubbed = scrubCredentials(copy);
-    const clean = scrubbed.value;
-
-    const keyOfName = new Map<string, string>();
-    const typeOfName = new Map<string, string>();
-    const wnodes: WorkflowNode[] = [];
-    const toUse: ToUse[] = [];
-    arr(clean.nodes).forEach((n, j) => {
-      if (!isRec(n)) return;
-      const name = str(n.name) ?? `Node ${j + 1}`;
-      const key = str(n.id) ?? name;
-      const type = str(n.type) ?? "unknown";
-      keyOfName.set(name, key);
-      typeOfName.set(name, type);
-      const node: WorkflowNode = { key, name, type };
-      const creds = isRec(n.credentials) ? Object.entries(n.credentials) : [];
-      for (const [credType, c] of creds) {
-        const credName = isRec(c) ? str(c.name) : null;
-        if (!node.credential && credName) node.credential = credName;
-        toUse.push({ action: "connect", what: credName ?? credType, where: key, note: credType });
-      }
-      wnodes.push(node);
-    });
-    for (const r of scrubbed.removed) {
-      // path: ["nodes", "<index>", "parameters", …]
-      const at = r.path[0] === "nodes" ? Number(r.path[1]) : NaN;
-      const n = Number.isInteger(at) ? arr(clean.nodes)[at] : null;
-      const key = isRec(n) ? (str(n.id) ?? str(n.name) ?? undefined) : undefined;
-      toUse.push({ action: "supply", what: r.kind === "authentication_header" ? `${r.name} header` : r.name, ...(key ? { where: key } : {}), note: "Removed on import" });
-    }
-    const { edges, unknown } = edgesOf(isRec(clean.connections) ? clean.connections : {}, keyOfName, typeOfName);
-    unknownEdges += unknown;
-    const title = str(clean.name) ?? (workflows.length === 1 ? "n8n workflow" : `n8n workflow ${i + 1}`);
+    const read = readN8nWorkflow(raw);
+    pinned += read.pinned;
+    unknownEdges += read.unknownEdges;
     nodes.push(
       workflowFile({
         source: SOURCE,
         sessionId: options.session_id,
         localId: mint(),
-        title,
+        title: read.title ?? (workflows.length === 1 ? "n8n workflow" : `n8n workflow ${i + 1}`),
         filename: workflows.length === 1 && entry !== "source.txt" ? entry : null,
         format: "json",
-        workflow: { platform: "n8n", nodes: wnodes, edges, to_use: uniqueToUse(toUse), importable: true },
-        text: JSON.stringify(clean, null, 2),
-        secrets: secretsRemoved(scrubbed.findings, reading),
-        ref: { entry, ...(str(clean.id) ? { record_id: str(clean.id) as string } : {}), record_index: i + 1 },
+        workflow: read.workflow,
+        text: read.text,
+        secrets: secretsRemoved(read.findings, reading),
+        ref: { entry, ...(read.recordId ? { record_id: read.recordId } : {}), record_index: i + 1 },
       }),
     );
   });
@@ -194,7 +101,7 @@ export const n8nReader: IntakeReader<DetectedFormat, Source, "prompt"> = {
   detect(file: IntakeFile): Detection {
     const found = workflowsIn(file.text);
     if (found.length === 0) return detection(0, "No nodes with n8n node types and connections.");
-    const count = found.reduce((n, w) => n + arr(w.nodes).length, 0);
+    const count = found.reduce((n, w) => n + (w.nodes as unknown[]).length, 0);
     return detection(0.95, `${found.length === 1 ? "a workflow" : `${found.length} workflows`} with ${count} n8n nodes and connections`);
   },
 

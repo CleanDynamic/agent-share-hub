@@ -44,6 +44,8 @@ import { WriteBuffer } from "./editBuffer";
 import { bufferedHandlers } from "./editHandlers";
 import { useBuildHistoryContext } from "./useBuildHistory";
 import { EditEdges, type EdgeInputs } from "./editEdges";
+import { TriedSection } from "@/components/build/TriedSection";
+import { commandsOf } from "@/lib/build/triedWith";
 import { EDGES_COPY } from "@/lib/build/stepEdges";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
@@ -375,6 +377,20 @@ function CodePromptEdit({ view, handlers, inBuild, onClose }: TileEditDialogProp
   );
 }
 
+/** TR-08: the commands this Check was tried with, linked, noted and taken off; written with the rest on Save. */
+function TriedEdit({ view, handlers }: { view: V<"check">; handlers: DetailsHandlers }) {
+  const { steps, groups } = useContext(EditPlace);
+  const { outputs } = useContext(EditEdges);
+  const [tried, setTried] = useState(view.check.tried ?? null);
+  const commands = useMemo(() => (steps ? commandsOf(steps, outputs, groups) : []), [steps, outputs, groups]);
+  if (!steps || !handlers.onTried) return null;
+  const change = (ids: string[]) => {
+    setTried({ ids, proposed: false, removed: 0 });
+    handlers.onTried?.(view.id, ids);
+  };
+  return <TriedSection tried={tried} commands={commands} maker onChange={change} onNote={handlers.onCommandNote} />;
+}
+
 function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<"check"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
@@ -397,6 +413,7 @@ function CheckEdit({ view, handlers, onClose }: TileEditDialogProps & { view: V<
         },
         after: () => (
           <>
+            <TriedEdit view={view} handlers={h} />
             <UsesBlock id={view.id} rows={view.uses} options={view.options} phone={phone} handlers={h} />
             <GoesBlock id={view.id} rows={view.goesInto} />
           </>

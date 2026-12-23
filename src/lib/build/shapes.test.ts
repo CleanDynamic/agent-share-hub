@@ -234,7 +234,7 @@ describe("a team that checks itself (CA-03 P9)", () => {
       passed: 14,
       total: 14,
     });
-    expect(checkStatus(check.check!)).toEqual({ allPassed: true, line: "Passed 14 of 14 · since 12 Oct" });
+    expect(checkStatus(check.check!)).toEqual({ allPassed: true, line: "Met 14 of 14 · since 12 Oct" });
     const result = tree.find((entry) => entry.type === "result") as NodeTree;
     expect(usesOf(result)).toEqual([{ kind: "output", node_id: "k-c1" }]);
   });

@@ -20,6 +20,7 @@
                       where next asks for nothing until the reader nears it */
 
 import { stepsWords } from "@/lib/build/stepAndOutputCounts";
+import { saveText } from "@/lib/saveText";
 import { JustCopiedProvider } from "@/components/build/justCopied";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
@@ -220,20 +221,6 @@ function coverAlt(build: Build, media: BuildMedia | null, nodes: Map<string, Bui
   const payload = node?.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>) : null;
   const caption = typeof payload?.caption === "string" ? payload.caption.trim() : "";
   return caption || (node?.title ?? "").trim() || (build.title ?? "").trim() || "Build cover";
-}
-
-/** One text file to the reader's downloads, through an anchor and an object URL. */
-function saveText(text: string, name: string, type: string) {
-  const blob = new Blob([text], { type });
-  const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl ?? `data:${type};charset=utf-8,${encodeURIComponent(text)}`;
-  anchor.download = name;
-  anchor.rel = "noopener";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
 }
 
 /** BP-02: the build for an AI, `<slug>.md`: what this file is, the post, then the whole build. */

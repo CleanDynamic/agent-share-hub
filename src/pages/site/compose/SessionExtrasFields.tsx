@@ -327,12 +327,12 @@ export const RUNS_FIELD_COPY = {
   optional: "Optional",
   add: "Add a round",
   date: "Date",
-  passed: "Passed",
+  passed: "Met",
   total: "Out of",
   of: "of",
   remove: (n: number) => `Remove round ${n}`,
   more: (n: number) => `Newest ${n} · 20 max`,
-  bad: "Each round: date as 2026-10-12, whole numbers, passed no more than total",
+  bad: "Each round: date as 2026-10-12, whole numbers, met no more than total",
 } as const;
 
 /** One run as the three wells hold it, and (SV-29 P4, under More) its name, what changed, its baseline, the comparison and its cost. */

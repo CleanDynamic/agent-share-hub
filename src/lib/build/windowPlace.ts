@@ -11,7 +11,7 @@
  * PURE.
  */
 
-import { CODE_PROMPT_NAME, groupKind, stepLabel, groupOfStep, type SessionGroup, type Step } from "./graph";
+import { CODE_PROMPT_NAME, groupKey, groupKind, stepLabel, groupOfStep, type SessionGroup, type Step } from "./graph";
 import { REF_KIND, refKindOf } from "./postRefs";
 import { STEP_GROUP_COPY } from "./stepGroups";
 import { instructionWord } from "./stepKind";
@@ -20,6 +20,8 @@ import { toolName } from "@/lib/tools/registry";
 
 export const WINDOW_PLACE_COPY = {
   session: (n: number) => `Session ${n}`,
+  /** TR-09: a piece an import could not place inside a step. */
+  makerUnknown: "Producing step not recorded",
   stepOf: (at: number, total: number) => `${at} of ${total}`,
 } as const;
 
@@ -46,15 +48,25 @@ export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick
 const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView" | "madeIn">>): string | null => step.madeIn?.number ?? step.codeView?.madeBy?.number ?? parentNumberOf(step);
 
 /** Line 1: "Step 4 · Prompt"; TR-02: "4.2 · Code · Step 4" for a piece inside a step. */
-export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion" | "madeIn" | "madeLine" | "command">>): string {
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion" | "madeIn" | "madeLine" | "command" | "makerUnknown">>): string {
+  if (step.makerUnknown) return [windowKindOf(step), WINDOW_PLACE_COPY.makerUnknown].join(" · ");
   const inside = insideStepOf(step);
   return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
-/** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */
-export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessionId"> & Partial<Pick<Step, "madeIn">>, groups: readonly SessionGroup[], tool?: string | null): string {
+type Placed = Pick<Step, "number" | "inside" | "sessionId"> & Partial<Pick<Step, "madeIn" | "makerUnknown" | "session">>;
+
+/** The session a step or a piece is in: that of the step it is inside; TR-09: its own, when its step was not recorded. */
+export function groupOfPiece(groups: readonly SessionGroup[], step: Placed): SessionGroup | undefined {
+  if (step.makerUnknown) return groups.find((group) => !group.implicit && groupKey(group) === step.session);
   const parent = step.madeIn?.number ?? parentNumberOf(step);
-  const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
+  return groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
+}
+
+/** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */
+export function windowPlaceLineOf(step: Placed, groups: readonly SessionGroup[], tool?: string | null): string {
+  const parent = step.madeIn?.number ?? parentNumberOf(step);
+  const group = groupOfPiece(groups, step);
   if (!group) return "";
   const dated = groupKind(group) !== "legacy";
   const at = group.stepNumbers.indexOf(parent ?? step.number) + 1;
@@ -88,9 +100,8 @@ export function sessionWindowPlace(group: Pick<SessionGroup, "tool" | "title" | 
  * `windowPlaceLineOf` draws them. A line inside the window that says either again ("Sent from · A harness · Claude Code", a
  * Harness or Date fact) is then left out. Nothing when the step sits in no session (R2).
  */
-export function windowPlaceSaidOf(step: Pick<Step, "number" | "inside" | "sessionId"> & Partial<Pick<Step, "madeIn">>, groups: readonly SessionGroup[], tool?: string | null): SaidAbove {
-  const parent = step.madeIn?.number ?? parentNumberOf(step);
-  const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
+export function windowPlaceSaidOf(step: Placed, groups: readonly SessionGroup[], tool?: string | null): SaidAbove {
+  const group = groupOfPiece(groups, step);
   if (!group) return {};
   const shown = tool ?? group.tool ?? null;
   const harness = shown ? (toolName(shown) ?? shown) : undefined;

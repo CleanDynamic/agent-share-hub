@@ -73,7 +73,7 @@ describe("rounds per case and stability", () => {
   it("reads 41 of 60 rounds (20 cases × 3), never 41 of 60 alone", () => {
     const [step] = buildSteps([node("c", 0, "eval_run", { tested: "x", passing: "y", cases, runs_per_case: 3, passed: 41, total: 60 })] as never[]);
     expect(step.check?.total).toBe(60);
-    expect(checkStatus(step.check!)?.line).toBe("Passed 41 of 60 rounds (20 cases × 3)");
+    expect(checkStatus(step.check!)?.line).toBe("Met 41 of 60 rounds (20 cases × 3)");
   });
   it("counts stability", () => {
     const counts = stabilityCounts(checkCasesOf(cases));

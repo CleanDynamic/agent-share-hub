@@ -27,6 +27,8 @@ export interface LightFields {
   /** TR-02: a prompt's inputs, and whether a file came with a message: a file sent with a prompt is not a step. */
   uses?: unknown;
   attached?: unknown;
+  /** TR-09: code whose producing step was not recorded is not a step of its own. */
+  unplaced?: unknown;
   /** TR-02: what says which prompt wrote an old build's code (`makersOf`): the prompt's words, "What did you ask?", the transcript turn. */
   text?: string | null;
   ask?: string | null;
@@ -36,18 +38,18 @@ export interface LightFields {
 export type LightRow = { id: string; parent_id: string | null; position: number | null; type: string; title?: string | null } & LightFields;
 
 export const LIGHT_COLUMNS =
-  "source_ref, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, made_by:payload->>made_by, made_order:payload->order, usage:payload->usage, own_step:payload->own_step, uses:payload->uses, attached:payload->attached, ask:payload->>ask";
+  "source_ref, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, made_by:payload->>made_by, made_order:payload->order, usage:payload->usage, own_step:payload->own_step, uses:payload->uses, attached:payload->attached, unplaced:payload->unplaced, ask:payload->>ask";
 
 /** The same fields from a payload held whole (a draft's copied children). */
 export function lightFieldsOf(payload: Record<string, unknown> | null | undefined): LightFields {
   const p = payload ?? {};
   const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
-  return { tested: p.tested, setup: p.setup, step: p.step, session: str(p.session), made_by: str(p.made_by), made_order: p.order, usage: p.usage, own_step: p.own_step, uses: p.uses, attached: p.attached, text: str(p.text), ask: str(p.ask) };
+  return { tested: p.tested, setup: p.setup, step: p.step, session: str(p.session), made_by: str(p.made_by), made_order: p.order, usage: p.usage, own_step: p.own_step, uses: p.uses, attached: p.attached, unplaced: p.unplaced, text: str(p.text), ask: str(p.ask) };
 }
 
 /** A flat row as the node the build's readers take, with no children. */
 export function lightNode(row: LightRow): NodeTree {
-  const { tested, setup, step, session, made_by, made_order, usage, own_step, uses, attached, text, ask } = row;
+  const { tested, setup, step, session, made_by, made_order, usage, own_step, uses, attached, unplaced, text, ask } = row;
   return {
     id: row.id,
     parent_id: row.parent_id,
@@ -55,7 +57,7 @@ export function lightNode(row: LightRow): NodeTree {
     type: row.type,
     title: row.title ?? null,
     source_ref: row.source_ref ?? null,
-    payload: { tested, setup, step, session, made_by, order: made_order, usage, own_step, uses, attached, text, ask },
+    payload: { tested, setup, step, session, made_by, order: made_order, usage, own_step, uses, attached, unplaced, text, ask },
     children: [],
   } as unknown as NodeTree;
 }

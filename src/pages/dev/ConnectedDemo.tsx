@@ -69,7 +69,7 @@ import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_R
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt, readerMade } from "@/lib/build/readerSteps";
-import { builtBySession, madeOutputs, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { builtBySession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, unplacedBySession } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
 import { contextRepoSteps, madeFileNamesOf, type Step } from "@/lib/build/graph";
@@ -134,7 +134,7 @@ const BUILDS = {
 
 /** TR-00: what changes with `&build=cli` or `&build=newsletter`. Neither build has a Result or pictures. */
 const tileRuleKit = (one: TileRuleBuild) => ({ names: one.names, results: [] as ListResult[], media: one.media, src: new Map<string, string>() as ReadonlyMap<string, string>, step: one.step, session: one.session, build: one.ref, line: one.line });
-const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter) };
+const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter), missing: tileRuleKit(TILE_RULE_BUILDS.missing) };
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
 const DEMO_BUILD = "connected-bakery";
@@ -339,6 +339,9 @@ function ConnectedShots(_: DesignPageProps) {
       results: kit.results,
       // TR-02: what each step brought back, inside it.
       outputs: madeOutputs(build.tree, steps),
+      // TR-09: what no recorded step brought back, at the end of its session, with the steps it can move into.
+      makerUnknown: unplacedBySession(madePieces(build.tree, steps)),
+      onPlaceInStep: none,
       // SW-05: Session 2's Setup row and the agent it built.
       built: Object.fromEntries(builtBySession(build.tree, steps)),
       setupEntries: Object.fromEntries([...setupEntriesOf(build.tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])),

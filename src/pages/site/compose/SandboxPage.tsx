@@ -50,6 +50,7 @@ import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { sentTogetherOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { workflowUpload, type ReadWorkflow } from "@/lib/build/workflowFile";
 import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, COMMAND_TYPE, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TEXT_TYPE, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
@@ -133,9 +134,11 @@ import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
+import { EditFileDialog } from "./EditFileDialog";
+import { EditTextDialog } from "./EditTextDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
-import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf, unplacedBySession } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -731,6 +734,7 @@ function SandboxPageBody() {
   }, [madeFiles, madeNames]);
   /** TR-03: every piece a step brought back, read as a step is, for its own window. */
   const madeAsBuilt = useMemo(() => madePieces(tree, steps), [steps, tree]);
+  const makerUnknownByKey = useMemo(() => unplacedBySession(madeAsBuilt), [madeAsBuilt]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
@@ -744,6 +748,8 @@ function SandboxPageBody() {
   const builtBySessionKey = useMemo(() => Object.fromEntries(madeInSession(tree, steps)), [tree, steps]);
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
   const [setupOpen, setSetupOpen] = useState<string | null>(null);
+  /** TR-06 Part 4: the text whose words, items and links are being changed. */
+  const [writtenEdit, setWrittenEdit] = useState<string | null>(null);
   const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
   /** SW-05a Part 1: how a tile can be setup, for the drop menu's "Add to Session 2 setup". */
   const setupChoiceById = useCallback(
@@ -988,6 +994,7 @@ function SandboxPageBody() {
     bridge,
     steps,
     groups,
+    outputs: groupOutputsByStep,
     removeSessions: edits.onRemoveSessions,
     onGrouped: (group) => referenceActions.setGroupWindow({ draft: { ...group, members: [...group.members] }, isNew: false }),
   });
@@ -1475,11 +1482,17 @@ function SandboxPageBody() {
     },
     [buildId, queryClient],
   );
+  /* TR-08: a Check whose commands a tool linked opens on them. */
+  const openLinked = (id: string) => (select(id), setEditId(id));
   const composedPanel = composed ? (
     <ComposedPanel
       draft={composed}
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
+      links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
+      loose={Object.values(makerUnknownByKey).flat().map((piece) => ({ id: piece.id, name: piece.name }))}
+      onOpen={openLinked}
+      onShow={select}
     />
   ) : undefined;
   const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) ? { tool: composed.composedBy } : null;
@@ -1529,8 +1542,8 @@ function SandboxPageBody() {
       const part = allParts(steps).find((candidate) => candidate.id === id);
       const type = part ? null : nodeIn(tree, id)?.type;
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
-      /* TR-03: a command and a text that came back open read only, in the window a reader has. */
-      else if (type === COMMAND_TYPE || type === TEXT_TYPE) setSetupOpen(id);
+      /* TR-03: a command, a text and a file that came back open in the window a reader has; a text's and a file's have Edit (TR-06, TR-07). */
+      else if (type === COMMAND_TYPE || type === TEXT_TYPE || (type === FILE_TYPE && makersOf(tree).has(id))) setSetupOpen(id);
       else setEditId(id);
     },
     [steps, select, tree],
@@ -2169,7 +2182,7 @@ function SandboxPageBody() {
 
   const download = useCallback(
     async function again(nodeId: string): Promise<void> {
-      const node = tree.find((candidate) => candidate.id === nodeId);
+      const node = nodeIn(tree, nodeId);
       const payload = (node?.payload ?? {}) as { media_id?: unknown; url?: unknown };
       try {
         if (typeof payload.media_id === "string" && payload.media_id) {
@@ -2281,7 +2294,7 @@ function SandboxPageBody() {
    * insert, so the label follows the insert and comes before anything the List draws from.
    */
   const writeFileTile = useCallback(
-    async (buildId: string, fields: { title: string; media_id: string; size?: number | null; mime?: string | null; preview?: readonly string[] }, place: FilePlace | null): Promise<BuildNode> => {
+    async (buildId: string, fields: { title: string; media_id: string; size?: number | null; mime?: string | null; preview?: readonly string[]; workflow?: ReadWorkflow | null }, place: FilePlace | null): Promise<BuildNode> => {
       const session = await sessionToWrite(place?.session);
       const node = await addFile(buildId, nodes.current(), { ...fields, tile: true, session });
       motion.expect({ kind: "add", keys: [node.id] });
@@ -2314,14 +2327,17 @@ function SandboxPageBody() {
         const id = await ensureBuild();
         const added: { node: BuildNode | null } = { node: null };
         await nodes.run(async () => {
-          const media = await uploadMedia({ buildId: id, file });
+          // TR-07: a workflow file is read first, and stored without its secrets.
+          const workflow = await workflowUpload(file);
+          const kept = workflow?.file ?? file;
+          const media = await uploadMedia({ buildId: id, file: kept });
           if (tile && !parentId) {
-            added.node = await writeFileTile(id, { title: file.name, media_id: media.id, size: file.size, mime: file.type || null, preview: await previewOfFile(file) }, place);
+            added.node = await writeFileTile(id, { title: file.name, media_id: media.id, size: kept.size, mime: file.type || null, preview: await previewOfFile(kept), workflow }, place);
             return;
           }
           // A file attached to a prompt (not sent inside a step) is part of its message, with its size and type for the strip.
           const message = verb === "attach" && !parentId;
-          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, ...(message ? { attached: true, size: file.size, mime: file.type || null } : null) });
+          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, workflow, ...(message ? { attached: true, size: kept.size, mime: file.type || null } : null) });
           nodes.record(node.id, node);
           added.node = node;
         });
@@ -2945,6 +2961,8 @@ function SandboxPageBody() {
     onCheckRuns: prompts.setCheckRuns,
     onCheckCases: prompts.setCheckCases,
     onCheckText: prompts.setCheckText,
+    onTried: prompts.setTried,
+    onCommandNote: (id, note) => void prompts.setNote(id, note),
     onCodeSource: prompts.setCodeSource,
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
@@ -3022,6 +3040,12 @@ function SandboxPageBody() {
     leaveUnplaced: (fileId: string) =>
       track(`Left ${whatIs(fileId)} as its own step`, async () => {
         await prompts.keepOwnStep(fileId);
+        afterWrite();
+      }),
+    /* TR-09 Part 3: a piece whose producing step was not recorded, moved into the step it came from. */
+    placeInStep: (id: string, stepId: string, number: string) =>
+      track(`Moved ${whatIs(id)} into Step ${number}`, async () => {
+        await prompts.placeInStep(id, stepId);
         afterWrite();
       }),
     /* SW-05a Part 1: a choice from the drop menu, one edit with one Undo (`writeDropChoice`). */
@@ -3437,6 +3461,8 @@ function SandboxPageBody() {
             setupChoiceOf={setupChoiceById}
             onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
             onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
+            makerUnknown={makerUnknownByKey}
+            onPlaceInStep={(id, stepId, number) => void stepOf.placeInStep(id, stepId, number)}
             onSetupPrompt={onSetupPrompt}
             canNest={canNest}
             onMoveToSession={edits.onMoveTile}
@@ -3725,6 +3751,8 @@ function SandboxPageBody() {
       {actionDialogs}
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
+      <EditFileDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setFileOf(id, input); afterWrite(); }} />
+      <EditTextDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setWritten(id, input); afterWrite(); }} />
       <PartWindow
         tree={nodes.tree}
         steps={steps}
@@ -3740,6 +3768,8 @@ function SandboxPageBody() {
         setupItems={setupItemsShown}
         onEditSetup={(key) => (setSetupOpen(null), onOpenSetup(key))}
         onDownload={(id) => void download(id)}
+        onEditPiece={(id) => (setSetupOpen(null), links.closeWindows(), setWrittenEdit(id))}
+        onTried={prompts.setTried}
         audience="maker"
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}

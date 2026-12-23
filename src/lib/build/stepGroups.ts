@@ -11,9 +11,10 @@
  */
 
 import { ROUTE_VIEW_COPY } from "./routeView";
-import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, TEXT_TYPE, usesOf, type Step, type StepKind } from "./graph";
 import { laterVersionsOf } from "./codeVersions";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
+import { textFactsOf } from "./textFacts";
 import type { BuildNode, NodeTree } from "./types";
 
 /** What a piece is to its group. */
@@ -125,6 +126,13 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   for (const piece of all) {
     const id = later.get(piece.id);
     if (id) piece.later = { id, number: numberOf.get(id) as string };
+  }
+  // TR-06: a revision of a plan says which plan, by that plan's number: "Plan · Revision of 4.1".
+  const texts = new Map(nodes.filter((node) => node.type === TEXT_TYPE).map((node) => [node.id, node]));
+  for (const piece of all) {
+    const node = texts.get(piece.id);
+    const earlier = node ? textFactsOf(node.payload).plan?.revisionOf : null;
+    if (node && earlier && earlier !== node.id && texts.has(earlier) && numberOf.has(earlier)) piece.eyebrow = outputEyebrowOf(node, numberOf.get(earlier));
   }
   return groups;
 }

@@ -18,7 +18,7 @@ import { buildSteps, groupKey, topSteps, type SessionGroup, type Step } from "@/
 import { isLegacySession, newSessionKey, newWorkstreamKey, patchMaking, setMapSettings, type MapSettings, refreshMakingStats, sessionsCollapsedOf, sessionsMetaOf, setPartLabels, setSessionMeta, setWorkstreams, storedWorkstreamsOf, todayDay, type PartLabels, type SessionMeta, type Workstream } from "@/lib/build/making";
 import { reorderNodes } from "@/lib/build/nodes";
 import { droppedKey, movedKey, orderKeys, setSessionOrder, stackBySessionMoves } from "@/lib/build/sessionLayout";
-import { dayOfNode, insertedAfter, mergedTitle, mergeTitleNote, planLayout, reassigned, splitPlan, tilesOfSession, withoutKey, writeNodeRows } from "@/lib/build/sessionEdit";
+import { dayOfNode, insertedAfter, makerUnknownIn, mergedTitle, mergeTitleNote, planLayout, reassigned, splitPlan, tilesOfSession, withoutKey, writeNodeRows } from "@/lib/build/sessionEdit";
 import { goingWith, dropNodes } from "@/lib/build/removeNodes";
 import { REMOVE_COPY } from "@/lib/build/componentMenus";
 import type { RemovedMeta } from "@/lib/build/removedLog";
@@ -493,6 +493,7 @@ export function useSessionEdits(input: SessionEditsInput) {
             if (removing.length === 0) return null;
             const numberOf = (key: string) => groups.find((entry) => groupKey(entry) === key)?.number ?? 0;
             const tiles = removing.flatMap((key) => tilesOfSession(steps, groups, key));
+            const loose = removing.flatMap((key) => makerUnknownIn(nodes.current(), key));
             const order = editableKeys();
             const leaving = new Set(removing);
             const rest = withoutKeys(order, leaving);
@@ -516,7 +517,7 @@ export function useSessionEdits(input: SessionEditsInput) {
               removedMeta.refs = bridgeRef.current.snapshot(keepRefs);
               bridgeRef.current.release(keepRefs);
               if (alsoTiles.length > 0) await nodes.run(() => dropNodes(nodes, alsoTiles));
-              await applyLayout({ order: rest, reassign: new Map(moving.map((id) => [id, target])), atEnd, meta: Object.fromEntries(removing.map((key) => [key, null])), dropKeys: removing });
+              await applyLayout({ order: rest, reassign: new Map([...moving, ...loose].map((id) => [id, target])), atEnd, meta: Object.fromEntries(removing.map((key) => [key, null])), dropKeys: removing });
               await nodes.run(() => patchMaking(buildId, (fresh) => ({ sessions_collapsed: sessionsCollapsedOf(fresh).filter((entry) => !leaving.has(entry)) })).then(() => undefined));
               for (const key of removing) latest.current.onGone(key);
               await refreshMakingStats(buildId).catch(() => undefined);
@@ -526,7 +527,7 @@ export function useSessionEdits(input: SessionEditsInput) {
               return removing.length === 1 ? REMOVE_COPY.sessionKept(numberOf(removing[0]), into) : REMOVE_COPY.severalKept(removing.length, into);
             }
 
-            const tileIds = [...tiles.map((step) => step.id), ...alsoTiles];
+            const tileIds = [...tiles.map((step) => step.id), ...loose, ...alsoTiles];
             const allRefs = [...sessionRefs, ...goingWith(nodes.current(), tileIds).map((id) => refTo({ kind: "node", id }))];
             removedMeta.refs = bridgeRef.current.snapshot(allRefs);
             bridgeRef.current.release(allRefs);
@@ -569,7 +570,7 @@ export function useSessionEdits(input: SessionEditsInput) {
             const upperMeta: SessionMeta = entries[upper] ?? { tool: upperGroup?.tool ? (toolFor(upperGroup.tool)?.id ?? upperGroup.tool) : null, date: "" };
             const meta: Record<string, SessionMeta | null> = { [key]: null };
             if (title && title !== entries[upper]?.title && (entries[upper] || !isLegacySession(upper))) meta[upper] = { ...upperMeta, title };
-            const reassign = new Map(mine.map((step) => [step.id, upper]));
+            const reassign = new Map([...mine.map((step) => step.id), ...makerUnknownIn(latest.current.nodes.current(), key)].map((id) => [id, upper]));
             // The session that goes takes its colour, group and linked words with it.
             bridgeRef.current.release([refTo({ kind: "session", id: key })]);
             await applyLayout({ order: withoutKey(keys, key), reassign, atEnd: mine.map((step) => step.id), meta, dropKeys: [key] });

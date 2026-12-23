@@ -32,10 +32,11 @@ export interface CommandFacts {
   /** The source said where it stood among what its step did. False: "Order not recorded". */
   ordered: boolean;
   /** It came from a session log, not from a person's hands. */
-  imported: boolean;
   /** Its line in that log, when the record says. */
   logLine: number | null;
   missing: Completeness;
+  /** TR-08: the builder's note on it ("before the fix"), from the piece itself (`build_nodes.note`). */
+  note?: string | null;
 }
 
 export const COMMAND_COPY = {
@@ -67,7 +68,6 @@ export const COMMAND_COPY = {
   shell: "Shell",
   listedIn: "Listed in",
   source: "Source",
-  imported: "Imported session",
   sessionLog: (day: string) => (day ? `From the session log, ${day}` : "From the session log"),
   builder: "The builder",
   moreDetails: "More details",
@@ -120,7 +120,6 @@ export function commandFactsOf(payload: unknown, source?: unknown): CommandFacts
     outputLines: count(output.lines) ?? (text ? outputLinesOf(text).length : null),
     where: said(p.where),
     ordered: typeof p.order === "number",
-    imported: isRecord(source),
     logLine: isRecord(source) ? count(source.record_index) : null,
     missing: completenessOf(p),
   };
@@ -191,10 +190,6 @@ export function commandPlaceOf(pieces: readonly { id: string; step?: { kind: str
   const at = commands.findIndex((piece) => piece.id === id);
   return at < 0 ? null : { at: at + 1, of: commands.length };
 }
-
-/** The ids of the checks that list a command among what they were tried with (`payload.tried_with`). */
-export const listedInIds = (tree: readonly { id: string; payload: unknown }[], id: string): string[] =>
-  tree.flatMap((node) => (isRecord(node.payload) && Array.isArray(node.payload.tried_with) && node.payload.tried_with.includes(id) ? [node.id] : []));
 
 /** Pieces in their drawn order, with two or more commands next to each other held together. */
 export type CommandRun<T> = { kind: "one"; piece: T } | { kind: "commands"; pieces: T[] };

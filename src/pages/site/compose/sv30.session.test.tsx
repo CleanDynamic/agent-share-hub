@@ -69,7 +69,7 @@ describe("SV-30 P8: the one output control", () => {
     next();
     next();
     // SW-08 P3: passed and total on "What happened?", the output control on "Where can it be seen?".
-    fireEvent.change(screen.getByLabelText("Passed"), { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText("Met"), { target: { value: "20" } });
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "20" } });
     next();
     fireEvent.click(screen.getByRole("button", { name: "Before and after measurement" }));
@@ -92,7 +92,7 @@ describe("SV-30 P8: a comparison row's output", () => {
     // SW-08 P3: the scoring method is on "How was it tested?"; the approaches stay under More detail.
     fireEvent.click(screen.getByRole("radio", { name: "Comparison of approaches" }));
     next();
-    fireEvent.change(screen.getByLabelText("Passed"), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText("Met"), { target: { value: "1" } });
     fireEvent.change(screen.getByLabelText("Total"), { target: { value: "1" } });
     next();
     next();

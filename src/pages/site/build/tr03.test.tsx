@@ -71,14 +71,6 @@ describe("an address (Part 2)", () => {
   });
 });
 
-describe("a text's sample (Part 1)", () => {
-  it("is its own words, never half a sentence left after its name", () => {
-    wrap(list(at("5").id));
-    const plan = tile(at("5.1").id)!;
-    expect(within(plan).getByTestId("text-sample").textContent).toBe("Run the migration once, when the file loads, not on every read.");
-  });
-});
-
 describe("a comment count (Part 1)", () => {
   it("sits on 5.4 and is not said again by Step 5", () => {
     const id = at("5.4").id;

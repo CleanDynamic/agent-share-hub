@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { installFakeDb } from "../a11y/fakeDb";
 import { signIn } from "../pagestate/network";
 import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, seedFor } from "../fixtures/map-visualiser";
+import { missingSeed, MISSING_IDS } from "../fixtures/map-visualiser/missing";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { contactSheet, PICTURES } from "./sheet";
@@ -50,7 +51,11 @@ const COMMAND_54 = ((): string => {
   if (!row) throw new Error("no command that ended with exit code 1");
   return row.id as string;
 })();
+/** 4.1, the plan Step 4 came back with, and 5.1, its revision. */
+const [PLAN, REVISION] = cli.nodes.filter((node) => node.type === "text").map((node) => node.id as string);
 const SEND = idOf(newsletter, "Send the approved issue with its cover");
+/** The workflow the newsletter's last step came back with. */
+const WORKFLOW = newsletter.nodes.find((node) => (node.payload as { workflow?: unknown } | null)?.workflow)?.id as string;
 
 async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone });
@@ -224,7 +229,7 @@ test.describe("the tile rule walk", () => {
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await draft.page.getByRole("button", { name: "Find in build" }).first().click();
     await draft.page.getByPlaceholder("Find in build").fill("× keeps comments in a v1");
-    await expect(draft.page.getByText("1 of 1")).toBeVisible();
+    await expect(draft.page.getByTestId("find-count")).toHaveText("1 of 1");
     await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`)).toBeInViewport();
     expect(draft.errors).toEqual([]);
     await draft.close();
@@ -388,10 +393,237 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
   });
-  test.fixme("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async () => {});
-  test.fixme("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async () => {});
-  test.fixme("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async () => {});
-  test.fixme("TR-09: what is missing and where it came from", async () => {});
+  test("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const { page } = shown;
+      const plan = page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`);
+      await expect(plan.getByTestId("output-eyebrow")).toHaveText("Plan · Proposed approach", { timeout: 60_000 });
+      await expect(plan.getByTestId("plan-sample").locator("li")).toHaveText(["1Write the schema from config-by-command.md", "2Add a migration for v1 files"]);
+      await expect(plan.getByTestId("tile-footer-facts")).toHaveText("4 items · revised in 5.1");
+      const revision = page.locator(`[data-testid="output-tile"][data-skel-id="${REVISION}"]`);
+      await expect(revision.getByTestId("output-eyebrow")).toHaveText("Plan · Revision of 4.1");
+      await expect(revision.getByTestId("tile-footer-facts")).toHaveText("1 item changed");
+      await bring(page, STEP_4, phone ? 70 : 165);
+      await frame(page, phone ? "tr-06-plan-390" : "02-step-with-pieces");
+
+      if (phone) await plan.click();
+      else await plan.getByRole("button", { name: "Open plan" }).click();
+      const dialog = page.getByRole("dialog").first();
+      await expect(dialog.getByTestId("plan-items").locator("li")).toHaveCount(4);
+      await expect(dialog.getByTestId("plan-states-source")).toHaveText("Claude Code's to-do list at the end of Session 3. Not checked by OpenBuilds.");
+      await expect(dialog.getByTestId("text-source")).toContainText("From the session log, 4 Nov");
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1900 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-06-window-390" : "06-window-plan");
+      // The revision, and back to the plan it revises.
+      await dialog.getByTestId("plan-revision").click();
+      await expect(page.getByRole("dialog").first().getByTestId("plan-revision")).toContainText("Step 4 · the earlier plan; this one changes item 2");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a word of an item is changed, and its recorded state stays.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(draft.page, STEP_4, 150);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`).getByRole("button", { name: "Open plan" }).click();
+    await draft.page.getByTestId("part-window").getByTestId("window-edit").click();
+    const edit = draft.page.getByTestId("edit-text-dialog");
+    await expect(edit.getByTestId("text-items")).toContainText("completed, as recorded");
+    await frame(draft.page, "tr-06-edit");
+    await edit.getByLabel("Item 1", { exact: true }).fill("Write one schema");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit).toHaveCount(0);
+    await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`).getByTestId("plan-sample")).toContainText("1Write one schema");
+    await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${REVISION}"]`).getByTestId("tile-footer-facts")).toHaveText("2 items changed");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
+  test("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("newsletter"), `/b2/${newsletter.build.slug}#node-${SEND}`, phone);
+      const { page } = shown;
+      const tile = page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`);
+      await expect(tile.getByTestId("output-eyebrow")).toHaveText("Workflow · n8n · 5 nodes", { timeout: 60_000 });
+      await expect(tile.getByTestId("workflow-sample").locator("li")).toHaveText(["1Every Monday 07:00Schedule Trigger", "2Get the approved pageNotion", "3Approved?Filter", "2 more nodes"]);
+      await expect(tile.getByTestId("tile-footer-facts")).toHaveText("Connect Notion and Mailchimp");
+      await bring(page, SEND, phone ? 70 : 220);
+      await frame(page, phone ? "tr-07-tile-390" : "08-workflow-in-a-step");
+
+      if (phone) await tile.click();
+      else await tile.getByRole("button", { name: "Open workflow" }).click();
+      const dialog = page.getByRole("dialog").first();
+      await expect(dialog.getByTestId("workflow-nodes").locator("li").nth(2)).toContainText("Filter · if false, stops");
+      await expect(dialog.getByTestId("workflow-facts")).toContainText("1 auth header removed");
+      await expect(dialog.getByTestId("workflow-file")).toHaveText("send-the-issue.json · 14 KB");
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1700 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-07-window-390" : "07-window-workflow");
+      // The graph has the file's four edges; a row under To use it goes back to its node in the list.
+      await dialog.getByRole("radio", { name: "Graph" }).click();
+      await expect(dialog.getByTestId("workflow-edge")).toHaveCount(4);
+      await page.waitForTimeout(200);
+      await frame(page, phone ? "tr-07-graph-390" : "tr-07-graph");
+      await dialog.getByRole("button", { name: /^Database ID\. .*Show node 2/ }).click();
+      await expect(dialog.getByTestId("workflow-nodes").locator("li").nth(1)).toBeFocused();
+      const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByTestId("workflow-download").click()]);
+      expect(file.suggestedFilename()).toBe("send-the-issue.json");
+      await dialog.getByRole("button", { name: "Close" }).click();
+
+      if (!phone) {
+        // The panel: beside the tools, before the files, going to the piece.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const kind = page.getByTestId("need-kind").filter({ hasText: "1 workflow" });
+        await expect(kind).toContainText("Workflow · 9.1");
+        await expect(kind.getByTestId("need-to-use")).toHaveText("To use it Connect Notion and Mailchimp, then replace the database and audience IDs.");
+        await expect(kind.getByRole("link")).toHaveAttribute("href", new RegExp(`#node-${WORKFLOW}$`));
+        await kind.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await frame(page, "09-panel-workflow");
+      }
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a row is added by hand, and it is the builder's.
+    const draft = await open(browser, draftSeed("newsletter"), `/compose/${newsletter.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(draft.page, SEND, 150);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`).getByRole("button", { name: "Open workflow" }).click();
+    await draft.page.getByTestId("part-window").getByTestId("window-edit").click();
+    const edit = draft.page.getByTestId("edit-file-dialog");
+    await edit.getByRole("button", { name: "Add a row" }).click();
+    await edit.getByLabel("What row 5 is about").fill("A verified sender address");
+    await frame(draft.page, "tr-07-edit");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit).toHaveCount(0);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`).getByRole("button", { name: "Open workflow" }).click();
+    const rows = draft.page.getByTestId("part-window").getByTestId("to-use-row");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(4)).toContainText("You said");
+    await expect(rows.nth(0)).toContainText("From the file");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
+  test("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${CHECK}`, phone);
+      const { page } = shown;
+      const card = page.locator('[data-testid="step-card"][data-kind="check"]', { hasText: "Every v1 fixture loads" }).first();
+      await expect(card.getByTestId("tile-footer-facts")).toHaveText("Tried with 5.4 and 5.5", { timeout: 60_000 });
+      await bring(page, CHECK, phone ? 70 : 220);
+      await frame(page, phone ? "14-phone-check" : "tr-08-tile");
+
+      if (phone) {
+        await card.focus();
+        await card.press("Enter");
+      } else await card.getByRole("button", { name: "Open check" }).click();
+      const dialog = page.getByRole("dialog").first();
+      const tried = dialog.getByTestId("tried-row");
+      await expect(tried).toHaveText([/^5\.4npx vitest run test\/migrate\.test\.tsExit code 1 · before the fix$/, /^5\.5npx vitest run test\/migrate\.test\.tsExit code 0 · after the fix$/]);
+      await expect(dialog.getByTestId("tried-linked")).toHaveText("Linked by the builder. Each command shows this Check under Listed in.");
+      await expect(dialog).not.toContainText(/passed|proves/i);
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1300 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-08-viewer-390" : "tr-08-viewer");
+      // To a command, which says the same from its side, and back to the Check.
+      await tried.nth(0).click();
+      const back = page.getByTestId("part-window");
+      await expect(back.getByTestId("command-listed-in")).toHaveText("Step 6 · Check");
+      await back.getByTestId("command-listed-open").click();
+      await expect(back).toHaveCount(0);
+      await expect(tried).toHaveCount(2);
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a command is linked from the Check, another Check from the command, and a deleted command is said.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(page, CHECK, 220);
+    const card = page.locator('[data-testid="step-card"][data-kind="check"]', { hasText: "Every v1 fixture loads" }).first();
+    await card.getByRole("button", { name: "Open check" }).click();
+    const edit = page.getByRole("dialog").first();
+    await expect(edit.getByTestId("tried-row")).toHaveCount(2);
+    await edit.getByRole("button", { name: "Add a command" }).click();
+    await page.getByTestId("input-picker").waitFor();
+    await frame(page, "tr-08-picker");
+    await page.getByRole("combobox", { name: "Find a command" }).press("Enter");
+    await expect(edit.getByTestId("tried-row")).toHaveCount(3);
+    await edit.getByLabel("Note on 5.3").fill("types only");
+    await frame(page, "tr-08-edit");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(card.getByTestId("tile-footer-facts")).toHaveText("Tried with 5.4, 5.5 and 5.3");
+    const command = page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`);
+    await command.getByRole("button", { name: "Open command" }).click();
+    const win = page.getByTestId("part-window");
+    await win.getByRole("button", { name: "Add to a Check" }).click();
+    await page.getByRole("combobox", { name: "Find a Check" }).press("Enter");
+    await expect(win.getByTestId("command-listed-in")).toHaveCount(2);
+    await frame(page, "tr-08-listed-in");
+    // The Check's own window, from the command: the builder adds and removes there too.
+    await win.getByTestId("command-listed-open").first().click();
+    await expect(win.getByTestId("tried-row")).toHaveCount(3);
+    await expect(win.getByRole("button", { name: "Remove 5.3 from this Check" })).toBeVisible();
+    await win.getByRole("button", { name: "Remove 5.3 from this Check" }).click();
+    await expect(win.getByTestId("tried-row")).toHaveCount(2);
+    await frame(page, "04-window-check");
+    await win.getByRole("button", { name: "Close" }).click();
+    await command.getByRole("button", { name: /options/i }).first().click();
+    await page.getByRole("menuitem", { name: /^(Delete|Remove)/ }).click();
+    await expect(command).toHaveCount(0);
+    await card.getByRole("button", { name: "Open check" }).click();
+    await expect(page.getByRole("dialog").first().getByTestId("tried-removed")).toHaveText("A command linked here was deleted from the build.");
+    await frame(page, "tr-08-deleted");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
+  test("TR-09: what is missing and where it came from", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      // The command its source cut at 200 lines: Show all shows the 200, and the row still says what is not here.
+      const shown = await open(browser, missingSeed(), `/b2/${cli.build.slug}#node-${MISSING_IDS.command}`, phone);
+      const { page } = shown;
+      const command = page.locator(`[data-testid="output-tile"][data-skel-id="${MISSING_IDS.command}"]`);
+      await command.waitFor({ timeout: 60_000 });
+      const win = page.getByTestId("part-window");
+      if (!(await win.isVisible())) await command.getByRole("button", { name: "Open command" }).click();
+      await expect(win.getByTestId("missing-cut")).toHaveText("440 lines");
+      await win.getByTestId("command-missing").scrollIntoViewIfNeeded();
+      await frame(page, phone ? "tr-09-cut-390" : "tr-09-cut");
+      await win.getByRole("button", { name: /^Show all/ }).click();
+      await expect(win).toContainText("case-200.yaml loads");
+      await expect(win.getByTestId("missing-folded")).toContainText("200 of 640 lines were kept.");
+      await expect(win.getByTestId("missing-cut")).toHaveText("440 lines");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: the piece with no recorded step moves into Step 4, its id unchanged, and Undo puts it back.
+    const draft = await open(browser, missingSeed("draft"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    const section = page.getByTestId("maker-unknown");
+    const loose = page.locator(`[data-testid="output-tile"][data-skel-id="${MISSING_IDS.unplaced}"]`);
+    await bring(page, STEP_5, 200);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.getByRole("heading", { name: "Producing step not recorded" })).toBeVisible();
+    await expect(section.locator(`[data-skel-id="${MISSING_IDS.unplaced}"]`)).toHaveCount(1);
+    await frame(page, "tr-09-unplaced");
+    await section.getByRole("combobox").selectOption({ label: "Step 4 · Write the schema from the audit" });
+    await section.getByRole("button", { name: "Move into Step 4" }).press("Enter");
+    await expect(section).toHaveCount(0);
+    await expect(loose).toHaveCount(1);
+    await expect(loose).toContainText("4.3");
+    await loose.scrollIntoViewIfNeeded();
+    await frame(page, "tr-09-moved");
+    await page.getByTestId("title-undo").click();
+    await expect(section).toHaveCount(1);
+    await expect(loose).toHaveCount(1);
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-10: the composer (10-composer-added-step, 11-composer-moved-piece, 12-composer-add)", async () => {});
   test.fixme("TR-11: phone and every width (13-phone-step, 14-phone-check)", async () => {});
   test.fixme("TR-12: words, cleanup, the full walk", async () => {});

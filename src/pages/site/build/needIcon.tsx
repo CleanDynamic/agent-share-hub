@@ -7,7 +7,9 @@ import { Glyph } from "@/components/brand/Glyph";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { fileKindOf } from "@/lib/build/graph";
 import type { NeedRow } from "@/lib/build/readerSteps";
+import { WORKFLOW_COPY } from "@/lib/build/workflowFacts";
 import { markFor } from "@/lib/models/marks";
+import { toolName } from "@/lib/tools/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
@@ -23,6 +25,7 @@ export const NEED_COPY = {
     harness: ["harness", "harnesses"],
     model: ["model", "models"],
     tool: ["tool", "tools"],
+    workflow: ["workflow", "workflows"],
     file: ["file", "files"],
   },
 } as const;
@@ -30,7 +33,7 @@ export const NEED_COPY = {
 export type NeedKind = keyof typeof NEED_COPY.kinds;
 
 /** The order the groups stand in. */
-export const NEED_KINDS: readonly NeedKind[] = ["harness", "model", "tool", "file"];
+export const NEED_KINDS: readonly NeedKind[] = ["harness", "model", "tool", "workflow", "file"];
 
 export interface NeedKindGroup {
   key: NeedKind;
@@ -48,9 +51,9 @@ export function needKinds(rows: readonly NeedRow[]): NeedKindGroup[] {
   }).filter((group) => group.rows.length > 0);
 }
 
-/** The group "Before you connect" sits under: the last that is not files, since it is about a tool. */
+/** The group "Before you connect" sits under: the last that is not workflows or files, since it is about a tool. */
 export function noteGroupOf(groups: readonly NeedKindGroup[]): NeedKind | undefined {
-  return [...groups].reverse().find((group) => group.key !== "file")?.key ?? groups[groups.length - 1]?.key;
+  return [...groups].reverse().find((group) => group.key !== "file" && group.key !== "workflow")?.key ?? groups[groups.length - 1]?.key;
 }
 
 /** A stored type read as words: "system_prompt" is "System prompt". Anything that is not a stored type is left as it is. */
@@ -69,6 +72,7 @@ export function needLine(row: NeedRow): string {
       return "";
     case "tool":
       return row.extra ?? "";
+    case "workflow":
     case "file":
       return row.detail;
     default: {
@@ -78,13 +82,22 @@ export function needLine(row: NeedRow): string {
   }
 }
 
+/** The letters that stand in for a logo the registry lacks. */
+const LETTERS = { fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" } as const;
+
 function inner(row: NeedRow): ReactElement {
   if (row.kind === "file") return <Glyph name={fileKindOf(row.title) === "picture" ? "image" : "file"} size={18} />;
+  /* TR-07: a workflow's platform: its logo, or its name when there is none. */
+  if (row.kind === "workflow") {
+    const tool = row.platform ?? "";
+    if (markFor({ tool }) !== null) return <ModelMark tool={tool} size={LOGO} />;
+    return <span style={LETTERS}>{(toolName(tool) ?? tool).slice(0, 3)}</span>;
+  }
   /* A row with no kind (a prerequisite: "Vercel, an account") is listed as a tool (`needKinds`), so it asks the same lookup as one. */
   const kind = row.kind ?? "tool";
   const query = kind === "model" ? { model: row.title } : { tool: row.title, model: kind === "harness" ? (row.model ?? null) : null };
   if (markFor(query) !== null) return <ModelMark {...query} size={LOGO} />;
-  return <span style={{ fontFamily: FIGTREE, fontSize: 14, fontWeight: 600, lineHeight: "20px" }}>{row.title.trim().charAt(0).toUpperCase()}</span>;
+  return <span style={LETTERS}>{row.title.trim().charAt(0).toUpperCase()}</span>;
 }
 
 /** The tile in front of a row: on `--control`, radius 10. A mono logo takes the tile's ink. Decorative: the name is the label. */
@@ -107,6 +120,16 @@ export function NeedIcon({ row, size = NEED_TILE }: { row: NeedRow; size?: numbe
     >
       {inner(row)}
     </span>
+  );
+}
+
+/** TR-07: what a reader does to use a workflow, under its row. `pad` is the phone's own. */
+export function NeedToUse({ row, pad = 0 }: { row: NeedRow; pad?: string | number }) {
+  if (!row.toUse) return null;
+  return (
+    <p data-testid="need-to-use" style={{ margin: 0, padding: pad, fontFamily: FIGTREE, fontSize: 13, fontWeight: 400, lineHeight: "20px", color: t.text2, overflowWrap: "anywhere" }}>
+      <span style={{ fontWeight: 500, color: t.text }}>{WORKFLOW_COPY.toUse}</span> {row.toUse}
+    </p>
   );
 }
 

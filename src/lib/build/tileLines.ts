@@ -27,6 +27,9 @@ import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
 import { commandFooterOf } from "./commandFacts";
+import { TEXT_COPY, textFooterOf } from "./textFacts";
+import { triedLineOf } from "./triedWith";
+import { WORKFLOW_COPY, workflowFooterOf } from "./workflowFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
@@ -74,6 +77,8 @@ export function typeLineOf(step: Step): string {
     case "check":
       return "Check";
     case "file":
+      // TR-07: a file that is a workflow says so, and for which platform.
+      if (step.workflow) return dotted(WORKFLOW_COPY.workflow, step.workflow.platformName);
       return dotted("File", step.fileFacts ? FILE_WORD[step.fileFacts.kind] : null, step.fileFacts ? fileSize(step.fileFacts.size) : null);
     case "manual":
       // SV-28 P4: an Approval step says where nothing was done; its gate line says who approves what.
@@ -99,7 +104,7 @@ export function typeLineOf(step: Step): string {
     case "command":
       return dotted("Command", step.command?.harness);
     case "text":
-      return "Text";
+      return step.written?.plan ? dotted("Plan", step.written.plan.kind ? TEXT_COPY.kinds[step.written.plan.kind] : null) : "Text";
     default:
       return "Step";
   }
@@ -120,7 +125,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       // WD-14 (Decision 21): harness and model come from where the code sits; the tile's footer no longer says "Generated with".
       break;
     case "check":
-      facts.push(counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
+      // TR-08: the commands it was tried with, by number.
+      facts.push(triedLineOf(step.check?.tried, numberOf), counted(step.check?.caseList?.length ?? step.check?.cases ?? 0, "test case"), options.said && repeats(options.said, { kind: "lastUsed" }) ? null : lastRun(step.check?.runAt));
       break;
     case "agent":
       // LC-04: "1 prompt" goes where the agent's prompts are listed right there (R1); folded, the count stays (R2).
@@ -163,8 +169,12 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
     case "command":
       facts.push(...(step.command ? commandFooterOf(step.command) : []));
       break;
+    case "text":
+      // TR-06: a plan's items, and where it was revised or what it changes.
+      facts.push(...(step.written ? textFooterOf(step.written, step.planLinks) : []));
+      break;
     case "file":
-      facts.push(step.rows ? counted(step.rows, "row") : null);
+      facts.push(...(step.workflow ? workflowFooterOf(step.workflow) : [step.rows ? counted(step.rows, "row") : null]));
       break;
     default:
       break;

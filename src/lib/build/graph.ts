@@ -110,8 +110,14 @@ import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, wi
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
+import { filePayloadOf, fileRefusal, workflowFactsOf, type FileInput, type WorkflowFacts } from "./workflowFacts";
+import type { ReadWorkflow } from "./workflowFile";
 import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
+import { triedWithOf, withTried, withoutTried, type Tried } from "./triedWith";
+import { approachOf, textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
+import { completenessOf, isMissing, withPart, type Completeness, type PastedPart } from "./completeness";
+import { valueSourceOf, withOriginal, type ValueSourceFacts } from "./valueSource";
 import { ShownError } from "@/lib/auth/authMessages";
 
 export const AGENT_TYPE = "agent_config";
@@ -264,12 +270,24 @@ export interface Step {
   inside?: { id: string; label: string };
   /** TR-03: a piece a step brought back (code, a file, a command or a text): the step it sits in, with that step's number. Its own `number` is its place in it, "4.2". */
   madeIn?: { id: string; number: string };
+  /** TR-09: a piece an import could not place inside a step: it stands at the end of its session. */
+  makerUnknown?: true;
+  /** TR-09, a piece that was imported (and a manual step that ran a command): where it came from, and what it said before the builder changed it. */
+  source?: ValueSourceFacts;
+  /** TR-09, code and a file: what is missing from it, when the record says something is. A command's and a text's are in their facts. */
+  missing?: Completeness;
   /** TR-03: the line over a piece a step brought back ("Code · TypeScript · 84 lines", "Plan · Proposed approach"): its first words are what it is called. */
   madeLine?: string;
   /** TR-03, a command or a text that came back: what its node stores, less where it sits, so a copy of it draws the same tile. */
   kept?: Record<string, unknown>;
   /** TR-03, TR-05: how a command ran and what it printed (`commandFactsOf`): a command's own (its `text` is the command), or that of a manual step whose person ran one. */
   command?: CommandFacts;
+  /** TR-06, a text only: its words, and for a plan its items and their recorded states. */
+  written?: TextFacts;
+  /** TR-07, a file only: the workflow it holds. */
+  workflow?: WorkflowFacts;
+  /** TR-06, a plan in a build: the plan it revises and the plans that revise it, by their numbers (`madePieces`). */
+  planLinks?: PlanLinks;
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
   colour?: string;
   /** Synth 09: the tile's titled text boxes (`payload.box_titles`), in the order they were saved. Absent when none has a title. */
@@ -464,6 +482,8 @@ export interface CheckFacts {
   fromOriginal?: true;
   /** SW-08: what it tested (`tests`), else the step whose output it uses, as older checks said it. */
   tests?: Tested;
+  /** TR-08: the commands it was tried with. Absent when it says none. */
+  tried?: Tried;
 }
 
 /** CA-05 P7: one run of a check: the day and how many passed of how many. */
@@ -646,7 +666,8 @@ export const OUTPUT_TYPES: ReadonlySet<string> = new Set([FILE_TYPE, CODE_TYPE, 
 /** What `makersOf` reads of a node: a tree's node, or a flat row a feed card holds. */
 type MakerRow = Pick<BuildNode, "id" | "type" | "parent_id"> & { position?: number | null; payload?: unknown; source_ref?: unknown; children?: readonly MakerRow[] };
 
-const sessionKeyOf = (node: MakerRow): string | null => (isRecord(node.payload) ? stringOf(node.payload.session) : null) ?? (isRecord(node.source_ref) ? stringOf(node.source_ref.import_session_id) : null);
+/** The session a node says it is in. */
+export const sessionKeyOf = (node: Pick<MakerRow, "payload" | "source_ref">): string | null => (isRecord(node.payload) ? stringOf(node.payload.session) : null) ?? (isRecord(node.source_ref) ? stringOf(node.source_ref.import_session_id) : null);
 
 /**
  * TR-02: whether what is stored on a piece says this prompt wrote it. Two records do: the transcript turn it was read from is the reply
@@ -872,6 +893,19 @@ const isStepNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): bool
  */
 export const BUILT_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(["agent", "team", "retrieval", "decision"]);
 
+/**
+ * TR-09 Part 3 (tile rule Decision 12): what an import brought in and could not place inside a step. It stands at the end of its session
+ * under "Producing step not recorded", takes no number, and keeps its id when the builder moves it into a step (`placeInStep`). Code and
+ * a file say so (`payload.unplaced`), since either can stand on its own; a command and a text are only ever something a step brought back.
+ */
+export const isMakerUnknown = (node: MakerRow, makers: ReadonlyMap<string, string>): boolean => {
+  if (node.parent_id !== null || !OUTPUT_TYPES.has(node.type) || makers.has(node.id) || isSetupNode(node.payload)) return false;
+  if (node.type === COMMAND_TYPE || node.type === TEXT_TYPE) return true;
+  const payload = isRecord(node.payload) ? node.payload : {};
+  // A File tile the reader could not match to a message is its own case: "Not sent with a step" (SW-04a).
+  return payload.unplaced === true && payload.step !== true && payload.attached !== true;
+};
+
 /** SW-05: a top-level node a session made as its output (an agent, team, retrieval or decision with `made_by`). Never a File. */
 export const isBuiltNode = (node: Pick<BuildNode, "type" | "parent_id"> & { payload?: unknown }): boolean => {
   const kind = kindOfNode(node);
@@ -885,11 +919,12 @@ export const isMadeCodeNode = (node: Pick<BuildNode, "id" | "type" | "parent_id"
 /**
  * TR-02 (tile rule Decision 3): the outputs drawn inside their step, so never as a step of their own: made code, and a made file whose
  * step is one of the build's steps. A File tile whose maker is not (a prompt inside an agent, a step that is gone) stays where it was.
+ * TR-09: nor is code whose step nobody recorded.
  */
 function outputsInSteps(tree: readonly MakerRow[]): ReadonlySet<string> {
   const makers = makersOf(tree);
   const tops = new Set(tree.filter((node) => node.parent_id === null && isStepNode(node) && !makers.has(node.id)).map((node) => node.id));
-  return new Set(tree.flatMap((node) => (isMadeCodeNode(node, makers) || (node.type === FILE_TYPE && node.parent_id === null && tops.has(makers.get(node.id) ?? "")) ? [node.id] : [])));
+  return new Set(tree.flatMap((node) => (isMadeCodeNode(node, makers) || isMakerUnknown(node, makers) || (node.type === FILE_TYPE && node.parent_id === null && tops.has(makers.get(node.id) ?? "")) ? [node.id] : [])));
 }
 
 /** SW-05 Part 2: the usages of a repository that make it part of the session's setup when no step names it. */
@@ -984,6 +1019,7 @@ function checkFacts(payload: Payload, cases: readonly CheckCase[] = []): CheckFa
     ...(hasComparison(payload) ? { comparison: comparisonOf(payload) } : null),
     ...(payload.from_original === true ? { fromOriginal: true as const } : null),
     ...(testedByCheck(payload) ? { tests: testedByCheck(payload) as Tested } : null),
+    ...(triedWithOf(payload) ? { tried: triedWithOf(payload) as Tried } : null),
   };
 }
 
@@ -1283,6 +1319,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   const payload = payloadOf(node);
   // SW-07a P1: an agent inside a team reads each answer it has not made its own from the team.
   const behaviour = (kind === "agent" || kind === "team") && hasBehaviourKeys(payload) ? agentBehaviourOf(payload, team) : null;
+  const workflow = kind === "file" ? workflowFactsOf(payload, node.source_ref) : null;
   const text =
     kind === "agent"
       ? (stringOf(payload.system_prompt) ?? "")
@@ -1313,6 +1350,8 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   const tool = kind === "tool" ? labelOf(payload.service) : stringOf(payload.tool);
   const where = kind === "manual" ? manualWhereOf(payload) : null;
   const cases = kind === "check" ? checkCasesOf(payload.cases) : [];
+  const source = OUTPUT_TYPES.has(node.type) || (kind === "manual" && manualCommandOf(payload)) ? valueSourceOf(payload, node.source_ref) : null;
+  const missing = completenessOf(payload);
   return {
     id: node.id,
     kind,
@@ -1348,9 +1387,13 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
-    ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
+    ...(kind === "command" ? { command: { ...commandFactsOf(payload, node.source_ref), note: stringOf(node.note)?.trim() || null } } : null),
+    ...(kind === "text" ? { written: textFactsOf(payload, node.source_ref) } : null),
+    ...(kind === "file" && workflow ? { workflow } : null),
     // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
     ...(kind === "manual" && manualCommandOf(payload) ? { command: manualCommandOf(payload) as CommandFacts } : null),
+    ...(source ? { source } : null),
+    ...((kind === "code" || kind === "file") && isMissing(missing) ? { missing } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
     ...(kind === "check" && cases.length > 0 ? { cases } : null),
     ...(kind === "prompt" && stringOf(payload.reply)?.trim() ? { reply: (stringOf(payload.reply) as string).trim().slice(0, REPLY_MAX) } : null),
@@ -1629,7 +1672,7 @@ export const madeKindOf = (node: Pick<BuildNode, "type">): StepKind | null =>
 /**
  * WD-14, TR-03: every piece a step brought back (code, a file, a command or a text), read as a step is, so a window, a menu and a copy
  * of it hold what a step's do. None is a numbered step: the List draws it inside its step, and `madePieces` gives it its number there.
- * `madeBy` is the step that made it, or null when that step is not in the build.
+ * `madeBy` is the step that made it, or null when that step is not in the build. TR-09: one whose step nobody recorded is here too.
  */
 export function madeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
   const nodes = treeNodes(tree);
@@ -1638,15 +1681,15 @@ export function madeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: stri
   const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
   visit(buildStepsBare(tree));
   const makers = makersOf(tree);
-  return byPosition(nodes.filter((node) => makers.has(node.id))).map((node) => {
+  return byPosition(nodes.filter((node) => makers.has(node.id) || isMakerUnknown(node, makers))).map((node) => {
     const made = makers.get(node.id) ?? null;
     const [step] = withCodeViews([readStep(node, "", madeKindOf(node) as StepKind, 0)], tree);
-    return { step: { ...step, number: step.codeView?.number ?? "", madeLine: outputEyebrowOf(node), ...(step.kind === "command" || step.kind === "text" ? { kept: keptOf(node.payload) } : null) }, madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
+    return { step: { ...step, number: made ? (step.codeView?.number ?? "") : "", madeLine: outputEyebrowOf(node), ...(made ? null : { makerUnknown: true as const }), ...(step.kind === "command" || step.kind === "text" ? { kept: keptOf(node.payload) } : null) }, madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
   });
 }
 
-/** Where a piece sits (its step, its place in it, its session) is the build's, never its own: a copy leaves it out. */
-const PLACE_KEYS: ReadonlySet<string> = new Set(["made_by", "order", "session"]);
+/** Where a piece sits (its step, its place in it, its session) is the build's, never its own: a copy leaves it out. TR-09: so is what it said before this builder changed it. */
+const PLACE_KEYS: ReadonlySet<string> = new Set(["made_by", "order", "session", "unplaced", "as_imported"]);
 const keptOf = (payload: unknown): Record<string, unknown> => Object.fromEntries(Object.entries(isRecord(payload) ? payload : {}).filter(([key]) => !PLACE_KEYS.has(key)));
 
 /** SW-05a answer 1: the repositories Provided as model context not yet answered, as unnumbered steps, in their stored order. */
@@ -2255,6 +2298,21 @@ export async function dropRouteRefs(node: BuildNode, ids: ReadonlySet<string>): 
 export async function addRouteTool(node: BuildNode, toolId: string): Promise<BuildNode> {
   const payload = payloadOf(node);
   const next = withRouteTool(payload, toolId);
+  return next === payload ? node : upsertNode(withPayload(node, next));
+}
+
+/** TR-08: the commands a Check was tried with, as the builder lists them (`payload.tried_with`). */
+export async function setTriedWith(node: BuildNode, ids: readonly string[], tree: readonly NodeTree[]): Promise<BuildNode> {
+  if (node.type !== CHECK_TYPE) throw refuse("setTriedWith", "Only a check lists commands.");
+  const commands = new Set(treeNodes(tree).filter((one) => one.type === COMMAND_TYPE || (one.type === MANUAL_STEP_TYPE && manualCommandOf(one.payload))).map((one) => one.id));
+  if (ids.some((id) => !commands.has(id))) throw refuse("setTriedWith", "That command is not in this build.");
+  return upsertNode(withPayload(node, withTried(payloadOf(node), ids)));
+}
+
+/** TR-08: these nodes have gone: a Check that lists one lets go of it, and keeps count. Nothing is written when none did. */
+export async function dropTried(node: BuildNode, ids: ReadonlySet<string>): Promise<BuildNode> {
+  const payload = payloadOf(node);
+  const next = withoutTried(payload, ids);
   return next === payload ? node : upsertNode(withPayload(node, next));
 }
 
@@ -2908,6 +2966,7 @@ export async function addCode(
     madeBy,
     languageSet,
     extras,
+    part = null,
   }: {
     source: string;
     language: string;
@@ -2923,6 +2982,8 @@ export async function addCode(
     languageSet?: boolean;
     /** WD-11 Part 2: the keys `codeFields.ts` cleans (`purpose`, `scope`, `based_on`, `shared`, `states` and the rest). */
     extras?: Record<string, unknown>;
+    /** TR-09 Part 4: "I pasted only part of it". */
+    part?: PastedPart;
   },
 ): Promise<BuildNode> {
   const kept = extras ? cleanExtras(CODE_TYPE, extras) : {};
@@ -2931,7 +2992,7 @@ export async function addCode(
   if (refused) throw refuse("addCode", refused);
   if (source.length > CODE_MAX) throw refuse("addCode", "Code: 100,000 characters max");
   if (!(CODE_LANGUAGES as readonly string[]).includes(language)) throw refuse("addCode", "That is not a language the build knows.");
-  const payload: Record<string, Json> = { source, language };
+  const payload: Record<string, Json> = withPart({ source, language }, part);
   for (const [key, value] of Object.entries(kept)) if (value !== null) payload[key] = value;
   if (languageSet) payload.language_set = true;
   if (madeBy) {
@@ -3066,7 +3127,7 @@ export function checkRefusal(input: Omit<CheckInput, "testedStep">): string | nu
   for (const n of input.cases?.length ? [] : [input.passed, input.total]) {
     if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
   }
-  if (!input.cases?.length && input.passed > input.total) return "Passed: no more than total";
+  if (!input.cases?.length && input.passed > input.total) return "Met: no more than total";
   const day = (input.runAt ?? "").trim();
   if (day && !isIsoDay(day)) return "Format: 2026-10-12";
   return null;
@@ -3080,7 +3141,7 @@ export function checkRunsRefusal(runs: readonly CheckRun[], context?: { cases: n
     for (const n of [run.passed, run.total]) {
       if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > CHECK_RUNS_MAX) return "Rounds: whole numbers, 0 to 10,000";
     }
-    if (run.passed > run.total) return "Passed: no more than total";
+    if (run.passed > run.total) return "Met: no more than total";
   }
   // SV-29 P4: ids are named once, a comparison names an earlier run, and with cases and runs per case the total is cases × runs.
   const newestFirst = [...runs].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
@@ -3129,11 +3190,21 @@ export async function setCheckText(node: BuildNode, patch: CheckTextPatch): Prom
 
 /**
  * CA-18: change a piece of code's lines and language, with the rules Add › Code holds them to (some code, at most `CODE_MAX`,
- * a language the build knows). Only the keys in the patch are written.
+ * a language the build knows). Only the keys in the patch are written. TR-09: imported lines are kept beside the builder's.
  */
-export async function setCodeSource(node: BuildNode, patch: { source?: string; language?: string; languageSet?: boolean }): Promise<BuildNode> {
+export interface CodeSourcePatch {
+  source?: string;
+  language?: string;
+  languageSet?: boolean;
+  /** TR-09 Part 4: "I pasted only part of it". Absent: what is stored stays. */
+  part?: PastedPart;
+  /** TR-09 Part 2: false keeps that imported lines were changed, and not the lines. */
+  keepOriginal?: boolean;
+}
+
+export async function setCodeSource(node: BuildNode, patch: CodeSourcePatch): Promise<BuildNode> {
   if (node.type !== CODE_TYPE) throw refuse("setCodeSource", "Only code has lines.");
-  const payload = { ...payloadOf(node) };
+  let payload = { ...payloadOf(node) };
   if (patch.source !== undefined) {
     // WD-11: code that is not shared (`shared: "none"`) may have no lines.
     if (!patch.source.trim() && payload.shared !== "none") throw refuse("setCodeSource", "Code needs its lines.");
@@ -3146,7 +3217,8 @@ export async function setCodeSource(node: BuildNode, patch: { source?: string; l
     // Decision 24: a language the builder picked is theirs, and no guess from a file's ending overrides it.
     if (patch.languageSet) payload.language_set = true;
   }
-  return upsertNode(withPayload(node, payload));
+  if (patch.part !== undefined) payload = withPart(payload, patch.part);
+  return upsertNode(withPayload(node, withOriginal(node.type, payloadOf(node), payload, node.source_ref, patch.keepOriginal) as Payload));
 }
 
 /**
@@ -3178,16 +3250,19 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export const checkDay = (day: string): string => (isIsoDay(day) ? `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]}` : day);
 
 /**
- * CA-03 P5: a check's one status line, "Passed 14 of 14 runs · since 12 Oct", and whether every run passed (the dot is
- * `--evidence` then, `--cat-breakage` otherwise). Null when it has no runs to count.
+ * CA-03 P5: a check's one status line, "Met 14 of 14 · since 12 Oct", and whether every run met its criteria. Null when it has no runs to count.
  */
 export function checkStatus(check: Pick<CheckFacts, "passed" | "total" | "runAt"> & Partial<Pick<CheckFacts, "casesPerRun" | "runsPerCase">>): { allPassed: boolean; line: string } | null {
   if (check.passed === null || check.total === null) return null;
   const since = check.runAt ? ` · since ${checkDay(check.runAt)}` : "";
-  // SV-29 P4: "Passed 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
-  if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Passed ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
-  return { allPassed: check.passed === check.total, line: `Passed ${check.passed} of ${check.total}${since}` };
+  // TR-08 (tile rule Decision 14): "Met", as its pass criteria say it; a count is a fact, and says nothing is proved.
+  // SV-29 P4: "Met 41 of 60 runs (20 cases × 3)", never "41 of 60" alone.
+  if (check.casesPerRun && check.runsPerCase) return { allPassed: check.passed === check.total, line: `Met ${runsOfCasesLine(check.passed, check.casesPerRun, check.runsPerCase)}${since}` };
+  return { allPassed: check.passed === check.total, line: `Met ${check.passed} of ${check.total}${since}` };
 }
+
+/** TR-08: a round of a check, or its newest counts: "40 of 40 met". */
+export const metLine = (met: number, total: number): string => `${met} of ${total} met`;
 
 /** CA-12 P12: what a check can test: any step but another check. It no longer needs an agent or code. */
 const CHECKABLE: ReadonlySet<StepKind> = new Set(["prompt", "agent", "team", "manual", "code", "file", "tool"]);
@@ -3456,8 +3531,11 @@ export async function addFile(
     preview,
     attached,
     contentHash,
+    workflow,
   }: {
     title: string;
+    /** TR-07: the workflow read from the file, with what was taken out of it. The stored file is already without its secrets. */
+    workflow?: ReadWorkflow | null;
     /** SW-04a: an imported file's content hash, kept on its `source_ref` so the same file sent again is linked to it. */
     contentHash?: string | null;
     /** The file is attached to a prompt's message (`payload.attached`): drawn inside that prompt while it is its only use. */
@@ -3493,7 +3571,7 @@ export async function addFile(
   const node = {
     type: FILE_TYPE,
     title: null,
-    payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null) } as Json,
+    payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null), ...(workflow ? { workflow: workflow.workflow, filename: title.trim(), ...(workflow.secretsRemoved.length > 0 ? { completeness: { secrets_removed: workflow.secretsRemoved } } : null) } : null) } as unknown as Json,
     ...(contentHash ? { source_ref: { content_hash: contentHash } as Json } : null),
   };
   if (parentId) {
@@ -3529,6 +3607,58 @@ export async function addMadeFile(
   );
   if (taken) throw refuse("addMadeFile", "That step already makes a file with that name.");
   return placeTopNode(buildId, tree, { type: FILE_TYPE, title: null, payload: compact({ title, made_by: stepId, summary }) });
+}
+
+/** The step a piece is put in by hand, checked. */
+function holderOf(caller: string, tree: readonly NodeTree[], stepId: string): string {
+  if (!flattenSteps(buildSteps(tree)).some((step) => step.id === stepId && !step.id.endsWith(":instructions"))) throw refuse(caller, "That is not a step of this build.");
+  return stepId;
+}
+
+/** The place after the last piece of a step, when every piece it has says its own; else none, so the pieces keep the order they are stored in. */
+function nextOrderIn(tree: readonly NodeTree[], stepId: string): number | undefined {
+  const makers = makersOf(tree);
+  const orders = flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => payloadOf(node).order);
+  return orders.every((order): order is number => typeof order === "number") ? Math.max(0, ...orders) + 1 : undefined;
+}
+
+/** TR-06 Part 5: a text, or a plan, that a step came back with, put in by hand. */
+export async function addText(buildId: string, tree: readonly NodeTree[], { stepId, ...input }: TextInput & { stepId: string }): Promise<BuildNode> {
+  const why = textRefusal(input, CODE_MAX);
+  if (why) throw refuse("addText", why);
+  const holder = holderOf("addText", tree, stepId);
+  const order = nextOrderIn(tree, holder);
+  return placeTopNode(buildId, tree, { type: TEXT_TYPE, title: null, payload: { ...textPayloadOf(input), made_by: holder, ...(order === undefined ? null : { order }) } as Json });
+}
+
+/**
+ * TR-09 Part 3: "Move into Step 4", for a piece whose producing step was not recorded: it becomes the last thing that step brought back.
+ * The node keeps its id, so its links, comments and address stay. Nothing is made up for it: only the builder's answer is written.
+ */
+export async function placeInStep(node: BuildNode, tree: readonly NodeTree[], stepId: string): Promise<BuildNode> {
+  if (!isMakerUnknown(node, makersOf(tree))) throw refuse("placeInStep", "That piece already has a step.");
+  const holder = holderOf("placeInStep", tree, stepId);
+  const order = nextOrderIn(tree, holder);
+  const { unplaced: _unplaced, order: _order, ...payload } = payloadOf(node);
+  return upsertNode(withPayload(node, { ...payload, made_by: holder, ...(order === undefined ? null : { order }) }));
+}
+
+/** TR-06 Part 4: the words, the items and the links of a text that is there. What its source recorded stays (`textPayloadOf`). */
+export async function setText(node: BuildNode, input: TextInput): Promise<BuildNode> {
+  if (node.type !== TEXT_TYPE) throw refuse("setText", "Only a text has words to change here.");
+  const why = textRefusal(input, CODE_MAX);
+  if (why) throw refuse("setText", why);
+  // A plan's list is stored once, as its items, so the words an edit is compared with are the words without it.
+  const was = { ...payloadOf(node), text: approachOf(textFactsOf(payloadOf(node))) };
+  return upsertNode(withPayload(node, withOriginal(node.type, was, textPayloadOf(input, payloadOf(node)), node.source_ref, input.keepOriginal) as Payload));
+}
+
+/** TR-07 Part 5: a file's name, what it is, and, when it is a workflow, its platform and To use it rows (`filePayloadOf`). */
+export async function setFile(node: BuildNode, input: FileInput): Promise<BuildNode> {
+  if (node.type !== FILE_TYPE) throw refuse("setFile", "Only a file is changed here.");
+  const why = fileRefusal(input);
+  if (why) throw refuse("setFile", why);
+  return upsertNode(withPayload(node, withOriginal(node.type, payloadOf(node), filePayloadOf(input, payloadOf(node)), node.source_ref, input.keepOriginal) as Payload));
 }
 
 /** An app or connector the AI used. */

@@ -34,6 +34,8 @@ import type { ReferenceGroup } from "@/lib/build/referenceGroups";
 import { dropFile, dropNodes, goingWith } from "@/lib/build/removeNodes";
 import { flatRows, tilesOfSession } from "@/lib/build/sessionEdit";
 import { orderKeys } from "@/lib/build/sessionLayout";
+import { pieceOf } from "@/lib/build/stepEdges";
+import type { GroupOutput } from "@/lib/build/stepGroups";
 import { refTo } from "@/lib/build/thread";
 
 import { ClearBuildDialog } from "./ClearBuildDialog";
@@ -55,6 +57,8 @@ export interface BuildActionsInput {
   bridge: ReferenceBridge;
   steps: readonly Step[];
   groups: readonly SessionGroup[];
+  /** TR-08: what each step made, so a made piece can be removed by its own menu. */
+  outputs?: Record<string, GroupOutput[]>;
   /** The session edits' removal of sessions, which writes the layout. `alsoTiles` go in the same step. */
   removeSessions: (keys: readonly string[], mode: "keep" | "all", alsoTiles?: readonly string[]) => Promise<void>;
   /** CA-20 P7: Collapse all and Expand all. Absent: the item is not drawn. */
@@ -121,7 +125,7 @@ function insideOf(step: Step): { count: number; what: "agents" | "tiles" } {
   return { count: flatten([...step.children, ...(step.sentWith ?? [])]).length, what: "tiles" };
 }
 
-export function useBuildActions({ buildId, made, onCleared, nodes, history, bridge, steps, groups, removeSessions, fold, onGrouped }: BuildActionsInput): { actions: BuildActions; dialogs: ReactNode } {
+export function useBuildActions({ buildId, made, onCleared, nodes, history, bridge, steps, groups, outputs, removeSessions, fold, onGrouped }: BuildActionsInput): { actions: BuildActions; dialogs: ReactNode } {
   const queryClient = useQueryClient();
   const [removal, setRemoval] = useState<SessionRemoval | null>(null);
   const [clearing, setClearing] = useState(false);
@@ -132,7 +136,8 @@ export function useBuildActions({ buildId, made, onCleared, nodes, history, brid
   const removeTiles = useCallback(
     (ids: readonly string[]) => {
       const flat = flatten(steps);
-      const picked = ids.flatMap((id) => flat.find((step) => step.id === id && !step.id.includes(":")) ?? []);
+      const pieceStep = (id: string) => (flat.some((step) => step.id === id) ? undefined : pieceOf({ outputs }, id)?.piece.step);
+      const picked = ids.flatMap((id) => flat.find((step) => step.id === id && !step.id.includes(":")) ?? pieceStep(id) ?? []);
       // A tile inside another that is also going goes with it, not twice.
       const tops = picked.filter((step) => !picked.some((other) => other !== step && flatten([other]).some((inner) => inner.id === step.id && inner !== other)));
       if (tops.length === 0) return;
@@ -153,14 +158,17 @@ export function useBuildActions({ buildId, made, onCleared, nodes, history, brid
             removed.refs = bridge.snapshot(refs);
             // What points at them is let go first, so the size rule has run before they are gone.
             bridge.release(refs);
-            await nodes.run(() => dropNodes(nodes, tops.map((step) => step.id)));
+            // A made piece comes out of the steps that use it first, as a file does.
+            await nodes.run(async () => {
+              for (const { id } of tops) await (pieceStep(id) ? dropFile(nodes, id) : dropNodes(nodes, [id]));
+            });
           },
           { notice: true, removed, keys: tops.map((step) => step.id) },
         )
         // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
         .catch((cause) => console.error("[Compose] tiles not removed", cause));
     },
-    [steps, nodes, history, bridge],
+    [steps, outputs, nodes, history, bridge],
   );
 
   const removeTile = useCallback((id: string) => removeTiles([id]), [removeTiles]);

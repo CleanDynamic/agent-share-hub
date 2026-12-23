@@ -23,7 +23,7 @@ import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
-import { Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
+import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
 import { pieceHash } from "@/lib/build/addresses";
@@ -45,7 +45,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { Glyph } from "@/components/brand/Glyph";
-import { NeedIcon, NeedName, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NeedIcon, NeedName, NeedToUse, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
@@ -622,7 +622,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const maker = makerOf.get(id);
     return groupOfTile(steps, id) ?? (maker ? (groupOfTile(steps, maker) ?? maker) : null);
   };
-  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
+  /** TR-09 Part 3: the session that shows a piece whose producing step was not recorded; the last one when it names none. */
+  const unmadeIn = (id: string): string | undefined => {
+    const key = Object.entries(view.map?.makerUnknown ?? {}).find(([, pieces]) => pieces.some((piece) => piece.id === id))?.[0];
+    return key === "" ? sessions[sessions.length - 1]?.key : key;
+  };
+  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? unmadeIn(id);
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
@@ -825,7 +830,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const at = view.focus;
     if (!tileFocusKey || !at) return;
     const group = holderOf(at.id);
-    if (!group) return;
+    if (!group && !unmadeIn(at.id)) return;
     if (detailsShown) {
       select(at.id);
       return;
@@ -1019,6 +1024,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     reader: true,
     // SW-02 P2, TR-02: what each step brought back, inside it, numbered in its group.
     outputs: windowOutputs,
+    // TR-09: what an import could not place inside a step, at the end of its session.
+    makerUnknown: view.map?.makerUnknown,
     // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
     built: builtList,
     setupEntries: view.setup,
@@ -1306,6 +1313,12 @@ function ListRow({ row }: { row: NeedRow }) {
           <NeedIcon row={row} />
           {body}
         </button>
+      ) : row.kind === "workflow" && row.pieceId ? (
+        /* TR-07: a workflow's row goes to its piece. */
+        <Link to={{ hash: pieceHash({ kind: "node", id: row.pieceId }) }} style={pickFrame}>
+          <NeedIcon row={row} />
+          {body}
+        </Link>
       ) : file && row.steps?.length ? (
         /* UX-03 P3: with nothing to pick into, a file's row still goes to its step. */
         <Link to={{ hash: pieceHash({ kind: "node", id: row.steps[0].id }) }} style={pickFrame}>
@@ -1350,7 +1363,10 @@ export function NeedPanel({ view, onOpenOther, details = [] }: NeedPanelProps) {
               <p style={needGroupHead}>{group.name}</p>
               <div style={column(12)}>
                 {group.rows.map((row, i) => (
-                  <ListRow key={`${row.kind}:${row.title}:${i}`} row={row} />
+                  <Fragment key={`${row.kind}:${row.title}:${i}`}>
+                    <ListRow row={row} />
+                    <NeedToUse row={row} />
+                  </Fragment>
                 ))}
               </div>
               {group.key === noteUnder

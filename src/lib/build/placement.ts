@@ -14,11 +14,12 @@
  */
 
 import { VERSION_COPY, agentVersionsOf, isVersioned } from "./agentVersions";
-import { attachmentOwners, builtSteps, buildSteps, madeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, madeSteps, isMakerUnknown, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupOutputs, groupPlaces, shownNumberOf, stepGroupsOf, type GroupOutput, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
 import { STEP_ANSWERS_COPY, testsLabel, type Tested } from "./stepAnswers";
+import { planLinksOf } from "./textFacts";
 import type { NodeTree } from "./types";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 
@@ -29,7 +30,7 @@ export type Placement =
   | { sits: "setup"; session: string }
   | { sits: "built"; session: string | null; madeBy: string | null }
   | { sits: "result" }
-  /** A repository with no Usage: it stays where it is (a step, or sent with the step it is nested in). */
+  /** A repository with no Usage: it stays where it is (a step, or sent with the step it is nested in). TR-09: a piece whose producing step was not recorded: it stands at its session's end. */
   | { sits: "unplaced" };
 
 export const PLACEMENT_COPY = {
@@ -84,7 +85,7 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
       out.set(node.id, { sits: "setup", session: str((node.payload as Record<string, unknown>).session) ?? "" });
       continue;
     }
-    if (node.type === REPO_TYPE && repoUsagesOf(node).length === 0 && kindOfNode(node) === "repo") {
+    if (isMakerUnknown(node, makers) || (node.type === REPO_TYPE && repoUsagesOf(node).length === 0 && kindOfNode(node) === "repo")) {
       out.set(node.id, { sits: "unplaced" });
       continue;
     }
@@ -217,17 +218,34 @@ export function madeInSession(tree: readonly NodeTree[], steps: readonly Step[] 
 export function madePieces(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): BuiltPiece[] {
   const places = groupPlaces(stepGroupsOf(steps, tree));
   const sessions = new Map(steps.map((step) => [step.id, step.session ?? null]));
-  return madeSteps(tree).flatMap(({ step }): BuiltPiece[] => {
+  const made = madeSteps(tree);
+  // TR-06: a plan and its revisions know each other by number.
+  const plans = planLinksOf(
+    made.flatMap(({ step }) => {
+      const place = places.get(step.id);
+      return step.written?.plan && place ? [{ id: step.id, number: place.piece.number, name: place.piece.name, step: place.group.number, plan: step.written.plan }] : [];
+    }),
+  );
+  return made.flatMap(({ step }): BuiltPiece[] => {
     const place = places.get(step.id);
-    if (!place || place.piece.role !== "output") return step.kind === "code" ? [{ step, madeBy: null, session: step.session ?? null }] : [];
+    if (!place || place.piece.role !== "output") return step.kind === "code" || step.makerUnknown ? [{ step, madeBy: null, session: step.session ?? null }] : [];
     const maker = { id: place.group.id, number: place.group.number };
-    return [{ step: { ...step, number: place.piece.number, madeIn: maker }, madeBy: maker, session: step.session ?? sessions.get(maker.id) ?? null }];
+    const planLinks = plans.get(step.id);
+    return [{ step: { ...step, number: place.piece.number, madeIn: maker, ...(place.piece.eyebrow ? { madeLine: place.piece.eyebrow } : null), ...(planLinks ? { planLinks } : null) }, madeBy: maker, session: step.session ?? sessions.get(maker.id) ?? null }];
   });
 }
 
 /** TR-03: what each step brought back, by the step's id, each with the piece itself: what the List draws inside the step. */
 export function madeOutputs(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Record<string, GroupOutput[]> {
   return groupOutputs(stepGroupsOf(steps, tree), new Map(madePieces(tree, steps).map((piece): [string, Step] => [piece.step.id, piece.step])));
+}
+
+/** TR-09 Part 3: what no recorded step made, by the session it came in ("" when it names none), in stored order: drawn at that session's end. */
+export function unplacedBySession(pieces: readonly BuiltPiece[]): Record<string, GroupOutput[]> {
+  const out: Record<string, GroupOutput[]> = {};
+  for (const { step, session } of pieces)
+    if (step.makerUnknown) out[session ?? ""] = [...(out[session ?? ""] ?? []), { id: step.id, number: "", name: stepTitle(step), ...(step.madeLine ? { eyebrow: step.madeLine } : null), step }];
+  return out;
 }
 
 /** AG-01: what follows a made piece's name: "v1, made in Step 3", "v2, changed in Step 7", or "Made in Session 2" when no step names it. */

@@ -54,7 +54,8 @@ import {
 import { serverOf, type ToolServer } from "./toolServer";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
-import { builtBySession, changedBySession, madeOutputs, madePieces, setupEntriesOf, type BuiltPiece } from "./placement";
+import { WORKFLOW_COPY, toUseLine, workflowFactsOf, type WorkflowFacts } from "./workflowFacts";
+import { builtBySession, changedBySession, madeOutputs, madePieces, setupEntriesOf, unplacedBySession, type BuiltPiece } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -220,6 +221,8 @@ export interface ReaderFile {
   madeIn: { stepId: string; number: string } | null;
   /** On a step's attach list only: a project file a coding tool reads ("Put CLAUDE.md in your project"), or a workflow file its tool imports ("Import workflow.json into n8n"). `tool` is the tool's name. */
   setup?: { kind: "project" | "import"; tool: string } | null;
+  /** TR-07: the workflow it holds. */
+  workflow?: WorkflowFacts;
 }
 
 export interface ReaderTool {
@@ -290,7 +293,10 @@ export interface NeedRow {
   /** An "Other parts" row's node, so the page can open it. */
   id?: string;
   /** UX-03 follow-up P16: what a Tools and models or Files row is, for its chip. Absent: a row with no chip. */
-  kind?: "harness" | "model" | "tool" | "file";
+  kind?: "harness" | "model" | "tool" | "workflow" | "file";
+  /** TR-07, a workflow: the platform it is for, as stored, and what a reader does to use it. */
+  platform?: string;
+  toUse?: string | null;
   /** The model a harness was used with, when one was recorded. Never "model not recorded". */
   model?: string | null;
   /** "Steps 1, 2" or "Step 3": where it is used. */
@@ -464,8 +470,10 @@ function readFiles(
         const bytes = found?.bytes ?? null;
         const madeBy = makers.get(node.id) ?? null;
         const maker = madeBy ? steps.get(madeBy) : undefined;
+        const workflow = workflowFactsOf(node.payload, node.source_ref);
         files.set(node.id, {
           id: node.id,
+          ...(workflow ? { workflow } : null),
           name: text(node, "title") ?? "Untitled file",
           mediaId,
           bytes,
@@ -939,6 +947,8 @@ export interface ReaderMapData {
   files: MapPieceLike[];
   /** TR-02: what each step brought back, by the step's id, numbered as the List draws it. */
   outputs?: Record<string, GroupOutput[]>;
+  /** TR-09 Part 3: what no recorded step made, by its session's key. */
+  makerUnknown?: Record<string, GroupOutput[]>;
 }
 
 export function readerMap(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderMapData {
@@ -949,6 +959,7 @@ export function readerMap(tree: readonly NodeTree[], making: Making | null | und
     groups: context.groups,
     files: mapPiecesOf([...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy, ...(numbers.has(file.id) ? { number: numbers.get(file.id) } : null) })), outputs),
     outputs,
+    makerUnknown: unplacedBySession(madePieces(tree, context.topSteps)),
   };
 }
 
@@ -1100,7 +1111,14 @@ export function whatYouNeed(
 
   /* Files */
   const users = usersOf(context.all);
-  const files: NeedRow[] = [...context.files.values()].map((file) => {
+  // TR-07: a workflow stands beside the tools, not among the files, and links to its piece by its number.
+  const placed = new Map(Object.values(madeOutputs(tree, context.topSteps)).flatMap((list) => list.map((one) => [one.id, one.number] as const)));
+  const workflows: NeedRow[] = [...context.files.values()].flatMap((file) => {
+    if (!file.workflow) return [];
+    const number = placed.get(file.id) ?? context.byId.get(file.id)?.number;
+    return [{ pieceId: file.id, title: file.name, detail: [WORKFLOW_COPY.workflow, number].filter(Boolean).join(" · "), kind: "workflow" as const, platform: file.workflow.platform, toUse: toUseLine(file.workflow) }];
+  });
+  const files: NeedRow[] = [...context.files.values()].filter((file) => !file.workflow).map((file) => {
     const numbers = used.get(file.id) ?? [];
     // A file a step makes is made by running that step: it says where, and has no size and no download.
     if (file.madeIn) {
@@ -1116,7 +1134,7 @@ export function whatYouNeed(
     if (links.length === 0) return { pieceId: file.id, title: file.name, detail: [stepList(numbers), file.size].filter(Boolean).join(" · "), download: file.download, kind: "file" as const, ids: idsOf(numbers) };
     return { pieceId: file.id, title: file.name, detail: file.size ?? "", download: file.download, steps: links, kind: "file" as const, ids: idsOf([...links.map((link) => link.number), ...numbers]) };
   });
-  if (files.length > 0) groups.push({ key: "files", label: "Files", rows: files });
+  if (workflows.length + files.length > 0) groups.push({ key: "files", label: "Files", rows: [...workflows, ...files] });
 
   /* How it runs */
   const runs: NeedRow[] = steps

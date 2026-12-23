@@ -18,8 +18,8 @@ describe("LC-01 words", () => {
     expect(sessionLengthOf({ extras: { messages: 3 } })).toBe("3 messages");
   });
   it("a check's status never says rounds", () => {
-    expect(checkStatus({ passed: 38, total: 40, runAt: "2026-11-02" })?.line).toBe("Passed 38 of 40 · since 2 Nov");
-    expect(checkStatus({ passed: 1, total: 1, runAt: null })?.line).toBe("Passed 1 of 1");
+    expect(checkStatus({ passed: 38, total: 40, runAt: "2026-11-02" })?.line).toBe("Met 38 of 40 · since 2 Nov");
+    expect(checkStatus({ passed: 1, total: 1, runAt: null })?.line).toBe("Met 1 of 1");
   });
   it("the place line says '1 of 6' and the step is said once, in the eyebrow", () => {
     expect(WINDOW_PLACE_COPY.stepOf(1, 6)).toBe("1 of 6");

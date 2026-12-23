@@ -109,7 +109,7 @@ export function EvidenceRenderer(props: NodeProps) {
     stats.push({ label: metric ?? labelFor(props.nodeType, "value"), value: str(payload, "value") as string });
   }
   if (typeof passed === "number" && typeof total === "number") {
-    stats.push({ label: "Passed", value: `${formatNumber(passed)}/${formatNumber(total)}` });
+    stats.push({ label: "Met", value: `${formatNumber(passed)}/${formatNumber(total)}` });
   } else if (typeof passed === "number") {
     stats.push({ label: labelFor(props.nodeType, "passed"), value: formatNumber(passed) });
   }

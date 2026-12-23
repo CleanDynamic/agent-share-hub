@@ -42,6 +42,12 @@ export const COMPOSED_COPY = {
   noGaps: "Nothing the sources left out",
   rebuiltTitle: (name: string | null) => (name ? `${name} prompt was rebuilt` : "A prompt was rebuilt"),
   rebuiltWhy: (tool: string | null) => `Not in any source. ${tool ?? "The tool"} wrote it from memory.`,
+  /** TR-08: Checks whose commands the tool linked and the builder has not kept. */
+  links: (n: number) => `${plural(n, "Check has", "Checks have")} commands linked by the tool`,
+  linksWhy: "Readers see them once you keep them. Open the Check to keep or change them.",
+  /** TR-09 Part 3: what the sources record without the step that made it. */
+  loose: (n: number) => `${plural(n, "piece")} with no producing step recorded`,
+  looseWhy: "Each stands at the end of its session. Move one into its step there, or leave it.",
   keep: "Keep, marked rebuilt",
   remove: "Remove",
   kept: "Kept, marked rebuilt",
@@ -84,10 +90,16 @@ export interface ComposedPanelProps {
   stepName?: (nodeId: string) => string | null;
   /** The builder's choice for a rebuilt prompt. */
   onSettle?: (nodeId: string, choice: "kept" | "removed") => Promise<void>;
+  /** TR-08: the Checks with links to keep, and how one is opened. */
+  links?: readonly { id: string; name: string }[];
+  onOpen?: (id: string) => void;
+  /** TR-09: the pieces whose producing step was not recorded, and how one is shown in the List. */
+  loose?: readonly { id: string; name: string }[];
+  onShow?: (id: string) => void;
   now?: Date;
 }
 
-export function ComposedPanel({ draft, stepName, onSettle, now }: ComposedPanelProps) {
+export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, now }: ComposedPanelProps) {
   const total = VALUE_SOURCES.reduce((sum, s) => sum + draft.values[s], 0);
   const secrets = draft.secrets.reduce((sum, s) => sum + s.count, 0);
   const open = draft.rebuilt.filter((r) => r.settled !== "removed");
@@ -122,11 +134,32 @@ export function ComposedPanel({ draft, stepName, onSettle, now }: ComposedPanelP
         ))}
       </section>
 
+      <PieceButtons testId="composed-links" title={COMPOSED_COPY.links(links.length)} why={COMPOSED_COPY.linksWhy} pieces={links} onPick={onOpen} />
+      <PieceButtons testId="composed-loose" title={COMPOSED_COPY.loose(loose.length)} why={COMPOSED_COPY.looseWhy} pieces={loose} onPick={onShow} />
+
       <section data-testid="composed-secrets" style={SECTION_BREAK}>
         <h4 style={SECTION_LABEL}>{COMPOSED_COPY.secrets(secrets)}</h4>
         <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{COMPOSED_COPY.secretsWhen}</p>
       </section>
     </div>
+  );
+}
+
+/** What waits for the builder, one button each. */
+function PieceButtons({ testId, title, why, pieces, onPick }: { testId: string; title: string; why: string; pieces: readonly { id: string; name: string }[]; onPick?: (id: string) => void }) {
+  if (pieces.length === 0) return null;
+  return (
+    <section data-testid={testId} style={SECTION_BREAK}>
+      <h4 style={SECTION_LABEL}>{title}</h4>
+      <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{why}</p>
+      <div style={{ ...VALUE, ...CHIPS }}>
+        {pieces.map((piece) => (
+          <Button key={piece.id} style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => onPick?.(piece.id)}>
+            {piece.name}
+          </Button>
+        ))}
+      </div>
+    </section>
   );
 }
 
