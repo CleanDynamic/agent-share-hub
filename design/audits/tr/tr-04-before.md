@@ -9,6 +9,15 @@ Checked on `07134dc6`, the head of TR-02 (pull request 717, open). It follows TR
 - What TR-03 owns (the piece's full card, its "Open code" link, its menu and its comments) is not built here. The one line of a piece's footer TR-04 names, "Used in 5 and 7", is.
 - A cloud build may leave Miles' questions open, so each is answered the safer way and repeated in the report.
 
+## Merged with main, TR-02 and TR-03 (23 December 2026)
+
+The first two assumptions no longer hold: TR-02 now merges with main, TR-03 has run, and this branch sits on both. What that changed here:
+
+- A made piece is a full card (TR-03), so "Used in 5 and 7" stands first in that card's foot, before its facts. The one-line footer this prompt drew is gone.
+- A row in Before you send opens the piece itself: from 1024 up it is selected where it stands, and below that its own window opens with "Back to Step 2".
+- An input keeps both facts it can carry: the version it used, and whether a later version was made.
+- The prompt windows read the same full pieces as the List, on the build page and on the dev page.
+
 ## Every link and how it is stored
 
 TR-00 item 5 holds the table. No link is stored as a step number or as text: each holds a node id. A version of a piece is a node of its own, chained by `payload.based_on`, so an input's node id already names the version the step used. Nothing needs a version stored beside it, so there is **no migration**.
