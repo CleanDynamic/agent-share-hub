@@ -212,6 +212,8 @@ describe("the title row's Add", () => {
     expect(screen.queryByTestId("sandbox-add")).toBeNull();
     fireEvent.keyDown(add, { key: "Enter" });
     const menu = screen.getByRole("menu");
+    // TR-10: a tool is under More types.
+    fireEvent.click(within(menu).getByTestId("add-more-types"));
     fireEvent.click(within(menu).getByRole("menuitem", { name: /^Tool/ }));
     expect(props.onAddTool).toHaveBeenCalledTimes(1);
   });

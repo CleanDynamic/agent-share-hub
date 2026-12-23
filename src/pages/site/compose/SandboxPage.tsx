@@ -753,11 +753,9 @@ function SandboxPageBody() {
   /* TR-10 Parts 3 and 4: the numbers when the page was opened. The composer saves as you go, so "since it was saved" is "since it was
      opened": a step it did not hold then is marked Added, and a piece with another number says the one it had. Kept in memory only. */
   const numbersNow = useMemo(() => numbersById(steps, groupOutputsByStep), [steps, groupOutputsByStep]);
-  const [openedNumbers, setOpenedNumbers] = useState<ReadonlyMap<string, string> | null>(null);
-  const opened = Boolean(build);
-  useEffect(() => {
-    if (opened) setOpenedNumbers((was) => was ?? numbersNow);
-  }, [opened, numbersNow]);
+  const openedAs = useRef<{ buildId: string; numbers: ReadonlyMap<string, string> } | null>(null);
+  if (build && openedAs.current?.buildId !== build.id) openedAs.current = { buildId: build.id, numbers: numbersNow };
+  const openedNumbers = openedAs.current?.numbers ?? null;
   const addedSteps = useMemo(() => (openedNumbers?.size ? new Set(steps.filter((step) => !openedNumbers.has(step.id)).map((step) => step.id)) : undefined), [openedNumbers, steps]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
