@@ -1,7 +1,7 @@
 // TR-05: a command inside its step, commands in a row under one fold, and the window. On the CLI build under the tile rule, whose Step 5
 // ran three commands: 5.3 to 5.5.
 
-import { ADD_ITEMS, ADD_TYPE } from "@/pages/site/compose/addItems";
+import { addEntries } from "@/pages/site/compose/SandboxView";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -203,8 +203,11 @@ describe("a command run by hand (Part 4)", () => {
 });
 
 describe("the composer (Part 5)", () => {
-  it("does not offer a command to add: its type is not live until the migration is applied", () => {
-    expect(ADD_ITEMS.map((item) => item.key)).not.toContain("command");
-    expect(Object.values(ADD_TYPE)).not.toContain("command");
+  it("offers a command only inside a step, and only once its type is live (TR-10)", () => {
+    const inside = { onAddInside: () => undefined, insideOf: () => ({ id: "p", number: "5", refuses: {} }) };
+    const keys = (props: Parameters<typeof addEntries>[0]) => addEntries(props).map((entry) => entry.key);
+    expect(keys(inside)).not.toContain("command");
+    expect(keys({ commandAvailable: true })).not.toContain("command");
+    expect(keys({ ...inside, commandAvailable: true })).toContain("command");
   });
 });

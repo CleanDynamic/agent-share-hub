@@ -36,6 +36,9 @@ import { ChangedText } from "@/components/build/ChangedText";
 import { IconButton } from "@/components/brand/IconButton";
 import { changesLine, type ChangeRange } from "@/lib/build/changes";
 import { headOf, readSections, type BuildFacts, type ListItem, type ReadSection, type SectionValue } from "@/lib/build/tileSections";
+import { PIECE_ORDER_COPY } from "@/lib/build/pieceOrder";
+import { r } from "@/lib/theme/radius";
+import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { fullText } from "@/lib/theme/truncate";
 
@@ -105,7 +108,7 @@ import { Swap } from "./buildMotion";
 import { WrittenByTag } from "./ComposedPanel";
 import { BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, iconButtonSide } from "./modalRecipes";
 
-import { textStep } from "@/lib/theme/type";
+import { DM_MONO, textStep } from "@/lib/theme/type";
 import { DONE, COPY_TEXT_FAILED } from "@/lib/copy/copy";
 export interface InputsView {
   /** CA-04 P2, a tile inside another: "Attached to prompt 2", which its eyebrow says in place of its number. */
@@ -410,9 +413,22 @@ export interface RepoView extends InputsView {
   payload: Record<string, unknown>;
 }
 
-export type DetailsView = (PromptView | ManualView | SessionView | FileView | ToolView | AgentView | ResultView | CodeView | CheckView | DecisionView | SystemPromptView | DatasetView | RepoView | RetrievalView) & {
+/** TR-10 Part 3: a command or a text a step brought back: what it says, then its facts. */
+export interface MadePieceView {
+  kind: "command" | "text";
+  id: string;
+  number: string;
+  name: string;
+  /** The command's line, or the text's words. */
+  words: string;
+  facts: readonly (readonly [string, string])[];
+}
+
+export type DetailsView = (MadePieceView | PromptView | ManualView | SessionView | FileView | ToolView | AgentView | ResultView | CodeView | CheckView | DecisionView | SystemPromptView | DatasetView | RepoView | RetrievalView) & {
   /** CA-13: the runtime side of the tile: when it runs. */
   runtime?: RuntimeView;
+  /** TR-10 Part 3: a piece's number when the page was opened, when it is another one now. */
+  was?: string;
   /** CA-15 P11: what the tile's node stores, for the Optional rows. */
   payload?: Record<string, unknown>;
 };
@@ -513,6 +529,12 @@ export interface DetailsColour {
 }
 
 
+export interface PieceComment {
+  id: string;
+  by: string;
+  body: string;
+}
+
 export interface DetailsPanelProps extends DetailsHandlers {
   /** CA-06 P4: the selected part's colour: a dot before its line. Absent for a part that takes none. */
   colour?: DetailsColour | null;
@@ -533,6 +555,8 @@ export interface DetailsPanelProps extends DetailsHandlers {
   empty?: ReactNode;
   /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
   writtenBy?: { tool: string | null } | null;
+  /** TR-10 Part 3: what was said about the selected piece on the posted build, oldest first. */
+  comments?: readonly PieceComment[];
   /** AG-05: open the Check window on an agent, with the model that reviewed it. Absent: not offered. */
   onAddReviewer?: (agentId: string, model: string | null) => void;
   /** AG-07: open the agent's or the team's window at the question about its output. Absent: "Not recorded" with no link. */
@@ -551,6 +575,10 @@ export interface DetailsPlan {
 }
 
 export const DETAILS_COPY = {
+  /** TR-10 Part 3. */
+  comments: "Comments",
+  commentsStay: (n: number) => `${n} · ${n === 1 ? "stays" : "stay"} on this piece when its number changes`,
+  commentOn: (by: string, number: string) => `@${by} on ${number}`,
   /** F14: the one line shown with nothing selected. */
   empty: "Select a step to see its details",
   /** UX-02 P9: in place of "Not set: …". */
@@ -776,12 +804,12 @@ export function DetailsHead({ view, colour, onEdit, onAddDetails }: { view: Deta
         </span>
       ) : null}
       <div style={HEAD_TEXT}>
-        <h3 data-default-title={head.untitled ? "true" : undefined} {...fullText(head.title)} style={head.untitled ? { ...HEAD_TITLE, color: t.text2 } : HEAD_TITLE}>
+        <h3 data-default-title={head.untitled ? "true" : undefined} {...fullText(head.title)} style={head.untitled ? { ...HEAD_TITLE, color: t.text2 } : view.kind === "command" ? { ...HEAD_TITLE, fontFamily: DM_MONO, fontWeight: 400 } : HEAD_TITLE}>
           {head.title}
         </h3>
         <p data-testid="details-line" style={HEAD_LINE}>
           {colour?.colour ? <ColourDot colour={colour.colour} size={8} /> : null}
-          <span>{head.line}</span>
+          <span>{view.was ? `${head.line} · ${PIECE_ORDER_COPY.was(view.was)}` : head.line}</span>
         </p>
         {/* CA-19 P5: a member of a named group: "In Login flow", under the header line. */}
         {colour?.to ? <MemberGroupLine to={colour.to} /> : null}
@@ -848,7 +876,26 @@ function AgentBlock({ block, first, children }: { block: PanelBlock; first: bool
   );
 }
 
-function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAnswer, onAddReviewer }: { view: DetailsView; onAnswer?: () => void; onAddReviewer?: DetailsPanelProps["onAddReviewer"]; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
+/** TR-10 Part 3: a piece's comments, which follow it wherever it moves. The words are other people's: shown as text. */
+function PieceComments({ comments, view, first }: { comments: readonly PieceComment[]; view: DetailsView; first: boolean }) {
+  const number = "number" in view && typeof view.number === "string" ? view.number : "";
+  return (
+    <section data-testid="details-section" data-section="comments" aria-label={DETAILS_COPY.comments} style={{ position: "relative", minWidth: 0, ...(first ? null : SECTION_BREAK) }}>
+      <h4 style={SECTION_LABEL}>{DETAILS_COPY.comments}</h4>
+      <div style={{ ...VALUE, display: "flex", flexDirection: "column", gap: space[2] }}>
+        <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{DETAILS_COPY.commentsStay(comments.length)}</p>
+        {comments.map((comment) => (
+          <div key={comment.id} data-testid="details-comment" style={{ padding: space[3], borderRadius: r.card, background: t.inset, minWidth: 0 }}>
+            <p style={{ ...text(textStep.meta, 500, t.text), margin: 0 }}>{number ? DETAILS_COPY.commentOn(comment.by, number) : `@${comment.by}`}</p>
+            <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{comment.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Body({ view, comments, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAnswer, onAddReviewer }: { view: DetailsView; comments?: readonly PieceComment[]; onAnswer?: () => void; onAddReviewer?: DetailsPanelProps["onAddReviewer"]; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
   const { sections, notSet } = detailsOf(view, build);
   const phone = useIsPhone();
   useDrawnTile(`${view.kind}:${"id" in view ? view.id : view.key}`);
@@ -884,7 +931,10 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAns
           </AgentBlock>
         ),
       }))
-    : sections.map((section) => ({ key: section.key, draw: (first) => one(section, first) }));
+    : [
+        ...(comments?.length ? [{ key: "comments", draw: (first: boolean) => <PieceComments key="comments" comments={comments} view={view} first={first} /> }] : []),
+        ...sections.map((section) => ({ key: section.key, draw: (first: boolean) => one(section, first) })),
+      ];
   const foot = agent ? (
     <Suspense fallback={<span data-part-loading="" hidden />}>
       <AgentTeamDetails
@@ -924,6 +974,8 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAns
   const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />], ["foot", <Fragment key="foot">{foot}</Fragment>]]);
   /* AG-05: what an agent adds arrives in its own chunk, so it is drawn before it could be measured; the aside then measures again. */
   const footPlaced = plan.columns.some((keys) => keys.includes("foot"));
+  /* TR-10: comments are read once a piece is selected, so they too can arrive before the aside measures again: they stand under the head. */
+  const late = plan.columns.some((keys) => keys.includes("comments")) ? undefined : pieces.find((piece) => piece.key === "comments");
   return (
     <div data-testid="details-columns" style={{ display: "flex", alignItems: "flex-start", gap: 48 }}>
       {plan.columns.map((keys, at) => (
@@ -932,6 +984,7 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAns
             const piece = pieces.find((entry) => entry.key === key);
             if (piece) return piece.draw(false);
             if (key === "references") return references(false);
+            if (key === "head" && late) return <Fragment key="head">{byKey.get(key)}{late.draw(false)}</Fragment>;
             return byKey.get(key) ?? null;
           })}
           {foot && !footPlaced && at === plan.columns.length - 1 ? foot : null}
@@ -964,7 +1017,7 @@ export function DetailsLoading() {
 /** AG-07: what an agent or a team says beyond its four blocks, behind one link. SV-28: its handoffs, unmatched mentions and trust boundary are worked out in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer, onAnswer }: DetailsPanelProps) {
+export function DetailsPanel({ view, comments, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer, onAnswer }: DetailsPanelProps) {
   if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
@@ -974,6 +1027,7 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
         {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
         <Body
           view={view}
+          comments={comments}
           plan={plan}
           colour={colour}
           build={build}

@@ -20,8 +20,8 @@ import { TILE_KINDS, readSections, sectionsOf, type TileKind } from "./tileSecti
 const labelsOf = (kind: TileKind) => sectionsOf(kind).map((section) => section.label);
 
 describe("the list", () => {
-  it("covers the fifteen kinds (SV-29 adds retrieval)", () => {
-    expect([...TILE_KINDS].sort()).toEqual(["agent", "check", "code", "dataset", "decision", "file", "manual", "prompt", "repo", "result", "retrieval", "session", "system_prompt", "team", "tool"]);
+  it("covers the seventeen kinds (SV-29 adds retrieval, TR-10 command and text)", () => {
+    expect([...TILE_KINDS].sort()).toEqual(["agent", "check", "code", "command", "dataset", "decision", "file", "manual", "prompt", "repo", "result", "retrieval", "session", "system_prompt", "team", "text", "tool"]);
   });
 
   it("gives every section a key, a label and a hint, once", () => {
@@ -45,7 +45,7 @@ describe("the list", () => {
     const has = (kind: TileKind, label: string) => expect(labelsOf(kind), `${kind}: ${label}`).toContain(label);
     for (const label of [TOOL_DIALOG_COPY.tool, TOOL_DIALOG_COPY.connected, TOOL_DIALOG_COPY.did, TOOL_DIALOG_COPY.permissions, TOOL_DIALOG_COPY.plan, TOOL_DIALOG_COPY.setup, TOOL_DIALOG_COPY.alternatives]) has("tool", label);
     for (const label of [CHECK_DIALOG_COPY.tested, CHECK_DIALOG_COPY.passing, CHECK_DIALOG_COPY.runs, CHECK_DIALOG_COPY.failed, CHECK_DIALOG_COPY.lastRun, CHECK_DIALOG_COPY.method, CHECK_DIALOG_COPY.reviewer, CHECK_DIALOG_COPY.scoring, CHECK_DIALOG_COPY.modelTested, CHECK_DIALOG_COPY.evidence]) has("check", label);
-    for (const label of [CODE_DIALOG_COPY.code, CODE_DIALOG_COPY.filename, "Made by", "Versions"]) has("code", label); // WD-14: Language and Generated with are gone; Made by and Versions come in
+    for (const label of [CODE_DIALOG_COPY.code, CODE_DIALOG_COPY.filename, "Came back from", "Versions"]) has("code", label); // WD-14: Language and Generated with are gone; Came back from and Versions come in
     for (const label of [AGENT_DIALOG_COPY.instructions, AGENT_DIALOG_COPY.starts, AGENT_DIALOG_COPY.limits, AGENT_DIALOG_COPY.output, AGENT_DIALOG_COPY.sample]) has("agent", label);
     has("team", AGENT_DIALOG_COPY.pattern);
     for (const label of [MANUAL_DIALOG_COPY.where, MANUAL_DIALOG_COPY.whatWasDone, MANUAL_DIALOG_COPY.picture]) has("manual", label);

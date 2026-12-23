@@ -20,9 +20,34 @@ describe("UX-02 P6 · the Add step tile menu's budgets", () => {
     expect(within(menu).getAllByRole("menuitem")[0].textContent).toMatch(/^Prompt/);
   });
 
-  it("F40: shows five entries, then More types and From Library, on the first screen", () => {
+  it("TR-10: shows the five steps, the seven pieces, then More types and From Library", () => {
     const menu = openAddMenu(everyEntry());
-    expect(within(menu).getAllByRole("menuitem").map((item) => item.firstChild?.textContent)).toEqual(["Prompt", "Agent", "Tool", "File", "Dataset", "More types", "From Library"]);
+    const names = (id: string) => within(within(menu).getByTestId(id)).getAllByRole("menuitem").map((item) => item.firstChild?.textContent);
+    expect(names("add-steps")).toEqual(["Prompt", "Manual step", "Code prompt", "Check", "Approval"]);
+    expect(within(menu).getByRole("group", { name: "Inside Step 5" })).toBe(within(menu).getByTestId("add-inside"));
+    expect(names("add-inside")).toEqual(["Text", "File", "Code", "Command", "Workflow", "Dataset", "Repository"]);
+    expect(within(menu).getAllByRole("menuitem").slice(12).map((item) => item.firstChild?.textContent)).toEqual(["More types", "From Library"]);
+  });
+
+  it("TR-10: leaves Text and Command out until their types are live, and every piece kind that needs a step out with none", () => {
+    const menu = openAddMenu({ ...everyEntry(), textAvailable: false, commandAvailable: false });
+    expect(within(menu).queryByRole("menuitem", { name: /^(Text|Command)/ })).toBeNull();
+    cleanup();
+    const none = openAddMenu({ ...everyEntry(), insideOf: () => null });
+    expect(within(none).queryByTestId("add-inside")).toBeNull();
+    fireEvent.click(within(none).getByTestId("add-more-types"));
+    expect(within(none).queryByRole("menuitem", { name: /^(Text|Command|Workflow)/ })).toBeNull();
+    expect(within(none).getByRole("menuitem", { name: /^File/ })).toBeTruthy();
+  });
+
+  it("TR-10: says why a step cannot take a piece, and does not add it", () => {
+    const onAddInside = vi.fn();
+    const menu = openAddMenu({ ...everyEntry(), onAddInside, insideOf: () => ({ id: "p5", number: "5", refuses: { dataset: "A check holds no dataset." } }) });
+    const row = within(menu).getByRole("menuitem", { name: /^Dataset/ });
+    expect(row.textContent).toContain("A check holds no dataset.");
+    expect(row.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /^Text/ }));
+    expect(onAddInside).toHaveBeenCalledWith("text", expect.objectContaining({ id: "p5" }));
   });
 
   it("has at most 7 group heads and at most 5 entries in any group, once More types is opened", () => {

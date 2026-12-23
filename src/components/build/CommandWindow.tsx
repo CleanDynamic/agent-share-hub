@@ -16,7 +16,7 @@ import { t } from "@/lib/theme/tokens";
 import { FactRow, RecipeButton, TextLink } from "@/pages/site/compose/modalRecipes";
 
 import { LinkPicker } from "./TriedSection";
-import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, logLineRows, type PieceRef } from "./windowParts";
+import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, logLineRows, originalRows, type PieceRef } from "./windowParts";
 
 export interface CommandReaderProps {
   step: Step;
@@ -46,12 +46,12 @@ function inputsOf({ step, parts, outputs }: CommandReaderProps): PieceRef[] {
   });
 }
 
-/** "Run in the project root. Second of 3 commands in Step 5, in the order the session recorded." */
+/** "Run in the project root. Second of 3 commands in Step 5, in the order the session recorded." TR-10: or "Order set by the builder." */
 function placeLine({ step, facts, outputs }: CommandReaderProps): string {
   const ran = facts.where ? COMMAND_COPY.ranIn(facts.where) : null;
   if (!step.madeIn) return ran ?? "";
   const place = facts.ordered ? commandPlaceOf(outputs?.[step.madeIn.id] ?? [], step.id) : null;
-  return [ran, place ? COMMAND_COPY.place(place.at, place.of, stepLabel(step.madeIn.number)) : COMMAND_COPY.orderNotRecorded].filter(Boolean).join(" ");
+  return [ran, place ? (facts.orderedByBuilder ? COMMAND_COPY.placeByBuilder : COMMAND_COPY.place)(place.at, place.of, stepLabel(step.madeIn.number)) : COMMAND_COPY.orderNotRecorded].filter(Boolean).join(" ");
 }
 
 export function CommandReader(props: CommandReaderProps) {
@@ -134,7 +134,7 @@ export function CommandReader(props: CommandReaderProps) {
           ) : null}
           <SourceRow step={step} groups={groups} testId="command-source" />
         </dl>
-        <MoreDetails testId="command-details" rows={[...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []), ...logLineRows(facts.logLine)]} />
+        <MoreDetails testId="command-details" rows={[...originalRows(step), ...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []), ...logLineRows(facts.logLine)]} />
       </section>
     </>
   );

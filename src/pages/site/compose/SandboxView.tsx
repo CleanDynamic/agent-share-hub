@@ -265,7 +265,7 @@ export interface SandboxViewProps extends CardProps {
 }
 
 export { ADD_ITEMS, ADD_TYPE, type AddKey } from "./addItems";
-import { ADD_ITEMS, ADD_TYPE, type AddKey } from "./addItems";
+import { ADD_ITEMS, ADD_TYPE, INSIDE_LINE, isInsideKey, type AddKey, type InsideKey, type InsideTarget } from "./addItems";
 
 /** CA-03 P5: the Add menu's own words. */
 export const ADD_COPY = {
@@ -303,6 +303,15 @@ export function countsLine(counts: SandboxCounts): string {
 }
 
 export type AddMenuProps = { /** UX-02 P6: the category of each node type, from the live registry; absent while it is read. */ nodeCategories?: Readonly<Record<string, string>> } & Pick<SandboxViewProps, "onAddFile" | "onAddPromptFocus" | "onAddTool" | "onAddResult" | "onAddAgent" | "onAddDecision" | "decisionAvailable" | "onAddSystemPrompt" | "onAddDataset" | "onAddRepo" | "onAddRetrieval" | "retrievalAvailable" | "systemPromptAvailable" | "datasetAvailable" | "repoAvailable" | "onAddManual" | "onAddCode" | "onAddCheck" | "checkable" | "onAddFromLibrary" | "onWarmLibrary"> & {
+  /** TR-10: Add › Code prompt: code sent as the instruction, a step of its own. Absent: `onAddCode` asks where it goes, as before. */
+  onAddCodePrompt?: () => void;
+  /** TR-10: the step the menu of a session (null: the whole build) puts pieces inside; null when there is none. */
+  insideOf?: (session: string | null) => InsideTarget | null;
+  /** TR-10: Inside Step n › a piece. */
+  onAddInside?: (key: InsideKey, step: InsideTarget) => void;
+  /** TR-10: whether the text and command node types are live. */
+  textAvailable?: boolean;
+  commandAvailable?: boolean;
   /** SV-27 P7: whether a node type is live, for the Deployment group; each kind is ready only once its type is. */
   deploymentLive?: (type: string) => boolean;
   /** SV-27 P7: Add › Deployment › a kind. */
@@ -328,6 +337,8 @@ export interface AddEntry {
   /** UX-02 P6: the node type it creates (null: From Library), for its group; and whether that type is live (an entry that is not is left out). */
   type: string | null;
   live: boolean;
+  /** TR-10: the number of the step it goes inside. */
+  inside?: string;
 }
 
 /** CA-13 P1: the line under Add › Decision while the database change is not live. */
@@ -336,17 +347,27 @@ export const DECISION_OFF_LINE = "Not available yet";
 /** CA-15 P9: the line under Add › System prompt, Dataset or GitHub repository while its node type is not live. */
 export const TILE_OFF_LINE = "Not available yet";
 
-export function addEntries(props: AddMenuProps): AddEntry[] {
-  return [...tileEntries(props), ...deploymentEntries(props)];
+/** `session`: the session the menu belongs to, for the step its pieces go inside. */
+export function addEntries(props: AddMenuProps, session: string | null = null): AddEntry[] {
+  return [...tileEntries(props, props.onAddInside ? (props.insideOf?.(session) ?? null) : null), ...deploymentEntries(props)];
 }
 
 /** SV-27 P7: the Deployment group, after the existing items; each kind ready once its node type is live (Front end already is). */
 const deploymentEntries = ({ deploymentLive, onAddDeployment, onWarmDeployment }: AddMenuProps): AddEntry[] =>
   deploymentLive ? deploymentMenuEntries(deploymentLive, onAddDeployment, onWarmDeployment, TILE_OFF_LINE).map((entry) => ({ ...entry, type: entry.key.slice("deploy:".length), live: entry.line !== TILE_OFF_LINE })) : [];
 
-function tileEntries({ onAddFile, onAddPromptFocus, onAddTool, onAddResult, onAddAgent, onAddDecision, decisionAvailable = true, onAddSystemPrompt, onAddDataset, onAddRepo, onAddRetrieval, retrievalAvailable = false, systemPromptAvailable = false, datasetAvailable = false, repoAvailable = false, onAddManual, onAddCode, onAddCheck, checkable = false, onAddFromLibrary, onWarmLibrary }: AddMenuProps): AddEntry[] {
-  return ADD_ITEMS.map((raw): AddEntry => {
+function tileEntries({ onAddFile, onAddPromptFocus, onAddTool, onAddResult, onAddAgent, onAddDecision, decisionAvailable = true, onAddSystemPrompt, onAddDataset, onAddRepo, onAddRetrieval, retrievalAvailable = false, systemPromptAvailable = false, datasetAvailable = false, repoAvailable = false, onAddManual, onAddCode, onAddCheck, checkable = false, onAddFromLibrary, onWarmLibrary, onAddCodePrompt, onAddInside, textAvailable = false, commandAvailable = false }: AddMenuProps, target: InsideTarget | null): AddEntry[] {
+  const typeLive: Partial<Record<AddKey, boolean>> = { text: textAvailable, command: commandAvailable, dataset: datasetAvailable, repo: repoAvailable };
+  // TR-10: a text, a command and a workflow are only ever pieces, so without a step, or their type, they are not listed at all.
+  const items = ADD_ITEMS.filter(({ key }) => (key === "code_prompt" ? Boolean(onAddCodePrompt) : key === "text" || key === "command" || key === "workflow" ? Boolean(target) && typeLive[key] !== false : true));
+  return items.map((raw): AddEntry => {
     const item = { ...raw, type: ADD_TYPE[raw.key], live: true };
+    if (target && isInsideKey(item.key)) {
+      const key = item.key;
+      const live = typeLive[key] !== false;
+      const why = target.refuses[key];
+      return { ...item, inside: target.number, live, line: live ? (why ?? INSIDE_LINE[key] ?? item.line) : TILE_OFF_LINE, enabled: live && !why, onSelect: () => onAddInside?.(key, target) };
+    }
     if (item.key === "system_prompt" || item.key === "dataset" || item.key === "repo") {
       const live = item.key === "system_prompt" ? systemPromptAvailable : item.key === "dataset" ? datasetAvailable : repoAvailable;
       const handler = item.key === "system_prompt" ? onAddSystemPrompt : item.key === "dataset" ? onAddDataset : onAddRepo;
@@ -369,6 +390,7 @@ function tileEntries({ onAddFile, onAddPromptFocus, onAddTool, onAddResult, onAd
       manual: onAddManual,
       approval: onAddManual && (() => onAddManual("approval")),
       code: onAddCode,
+      code_prompt: onAddCodePrompt,
       library: onAddFromLibrary,
     };
     const handler = handlers[item.key];
@@ -418,6 +440,10 @@ export const ADD_ICON: Record<AddKey, MobileIconName> = {
   manual: "manual",
   approval: "approval",
   code: "code",
+  code_prompt: "code",
+  text: "compose",
+  command: "system",
+  workflow: "connect",
   check: "test",
   result: "result",
   library: "library",
@@ -475,7 +501,10 @@ export interface AddTargets {
 }
 
 /** UX-02 P6: the field at the top of the menu. */
-export const ADD_SEARCH_COPY = { label: "Find a step", placeholder: "Find a step", none: "No step matches." } as const;
+export const ADD_SEARCH_COPY = { label: "Find a step or piece", placeholder: "Find a step or piece", none: "No step or piece matches." } as const;
+
+/** TR-10: the heads of the two groups. */
+export const ADD_GROUP_COPY = { steps: "Steps", inside: (number: string) => `Inside Step ${number}` } as const;
 
 /** UX-02 P6: two columns of entries in a group on a computer. */
 export const ADD_MENU_WIDTH = 520;
@@ -517,7 +546,7 @@ export function AddMenu({ phone, targets, fixedSession, variant = "row", openReq
     }
     addButton.current?.focus({ preventScroll: true });
   };
-  const entries = addEntries(props);
+  const entries = addEntries(props, fixedSession ?? null);
   /* UX-02 P6: at 1280 by 720 the grouped menu still scrolled (the report has the measure), so it has a field that finds an entry by
      its name or its line, at once: no stagger and no swap. Focused when the menu opens; Down goes to the first entry, Enter runs it. */
   const [query, setQuery] = useState("");
@@ -533,7 +562,7 @@ export function AddMenu({ phone, targets, fixedSession, variant = "row", openReq
   const layout = addMenuLayout(found, props.nodeCategories);
   /** Deployment is closed until opened, in place, at once. */
   const [deployOpen, setDeployOpen] = useState(false);
-  /** F40: the types beyond the first five are closed until "More types" is opened, in place; a search shows every type. */
+  /** F40: the other types are closed until "More types" is opened, in place; a search shows every type. */
   const [moreOpen, setMoreOpen] = useState(false);
   const showMore = moreOpen || query.trim() !== "";
   const hasMore = layout.groups.length > 0 || layout.loose.length > 0 || layout.deployment.length > 0;
@@ -637,17 +666,25 @@ export function AddMenu({ phone, targets, fixedSession, variant = "row", openReq
       closeNow(setOpen);
       if (item.onSelect?.() !== true) moved.current = false;
     };
+    /* TR-10: the same groups as on a computer, all open. An entry whose type is not live is listed and does nothing, as before. */
+    const all = addMenuLayout(entries.map((item) => ({ ...item, live: true })), props.nodeCategories);
+    const phoneGroups = [
+      { head: ADD_GROUP_COPY.steps, items: all.steps },
+      { head: ADD_GROUP_COPY.inside(all.inside[0]?.inside ?? ""), items: all.inside },
+      { head: ADD_MORE_COPY.row, items: [...all.groups.flatMap((group) => group.entries), ...all.loose, ...(all.library ? [all.library] : [])] },
+      { head: DEPLOYMENT_GROUP_HEAD, items: all.deployment },
+    ].filter((group) => group.items.length > 0);
     return (
       <>
         {trigger}
-        {/* Prompt 24: a full sheet titled "Add" with no footer: every entry in the repo's order, each a 52 row with its kind's icon
+        {/* Prompt 24: a full sheet titled "Add" with no footer: every entry under its group's head, each a 52 row with its kind's icon
             in a 40 square on Raised, the name 15/500 and its line 13 Text 3; an entry not ready is at 40% and does nothing. */}
         <PhoneBottomSheet open={open} onOpenChange={setOpen} title={TITLE_ADD_COPY.label} height="full" dirty={false} onCloseAutoFocus={backToAdd} data-testid="add-sheet">
           <div role="group" aria-label={TITLE_ADD_COPY.label} style={{ display: "flex", flexDirection: "column", gap: 4, padding: `4px ${space[2]}px 16px` }}>
-            {entries.map((item, index) => (
-              <Fragment key={item.key}>
-                {item.group && item.group !== entries[index - 1]?.group ? <p style={{ ...text(13, 500, t.label), margin: "12px 8px 4px" }}>{item.group}</p> : null}
-                <AddSheetRow item={item} onSelect={() => choose(item)} />
+            {phoneGroups.map(({ head, items }) => (
+              <Fragment key={head}>
+                <p data-testid="add-group-head" style={{ ...text(13, 500, t.label), margin: "12px 8px 4px" }}>{head}</p>
+                {items.map((item) => <AddSheetRow key={item.key} item={item} onSelect={() => choose(item)} />)}
               </Fragment>
             ))}
           </div>
@@ -657,7 +694,7 @@ export function AddMenu({ phone, targets, fixedSession, variant = "row", openReq
   }
 
   /** The first entry the search leaves that can run. */
-  const firstFound = [...layout.primary, ...layout.groups.flatMap((group) => group.entries), ...layout.loose, ...layout.deployment, layout.library].find((item): item is AddEntry => Boolean(item?.enabled));
+  const firstFound = [...layout.steps, ...layout.inside, ...layout.groups.flatMap((group) => group.entries), ...layout.loose, ...layout.deployment, layout.library].find((item): item is AddEntry => Boolean(item?.enabled));
   const menu = (
     <Menu.Root
       open={open}
@@ -704,14 +741,19 @@ export function AddMenu({ phone, targets, fixedSession, variant = "row", openReq
             style={{ ...wellField, height: size.control, padding: `0 ${space[3]}px`, marginBottom: space[1], ...text(textStep.body, 400, t.text) }}
           />
           {firstFound ? null : <p style={{ ...text(textStep.meta, 400, t.label), margin: 0, padding: "8px 12px" }}>{ADD_SEARCH_COPY.none}</p>}
-          {/* UX-02 P6, F40: the five first; then, under More types (open in place, or while a search runs), the groups by category,
-              the single entries and Deployment (closed until opened); From Library last. */}
-          {layout.primary.length > 0 ? (
-            <div role="none" data-testid="add-primary" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 4 }}>
-              {layout.primary.map(desktopItem)}
-            </div>
-          ) : null}
-          {layout.primary.length > 0 && hasMore ? <Menu.Separator style={MENU_RULE} /> : null}
+          {/* TR-10: Steps, then Inside Step n; under More types (open in place, or while a search runs) the groups by category, the
+              single entries and Deployment (closed until opened); From Library last. */}
+          {[{ key: "steps", head: ADD_GROUP_COPY.steps, items: layout.steps }, { key: "inside", head: ADD_GROUP_COPY.inside(layout.inside[0]?.inside ?? ""), items: layout.inside }].map(({ key, head, items }) =>
+            items.length > 0 ? (
+              <Menu.Group key={key} aria-label={head} data-testid={`add-${key}`}>
+                <Menu.Label style={{ ...text(textStep.meta, 500, t.label), padding: "8px 12px 4px" }}>{head}</Menu.Label>
+                <div role="none" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 4 }}>
+                  {items.map(desktopItem)}
+                </div>
+              </Menu.Group>
+            ) : null,
+          )}
+          {layout.steps.length + layout.inside.length > 0 && hasMore ? <Menu.Separator style={MENU_RULE} /> : null}
           {hasMore && !query.trim() ? (
             <Menu.Item
               aria-expanded={showMore}

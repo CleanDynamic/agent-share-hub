@@ -40,6 +40,7 @@ const VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   text: { heading: "Imported heading", text: "Imported text", items: "Imported items" },
   code: { source: "Imported code" },
   document: { title: "Imported name", summary: "Imported description" },
+  command: { command: "Imported command", output: "Imported output" },
 };
 const LABELS = Object.entries(Object.assign({}, ...Object.values(VALUES)) as Record<string, string>);
 
@@ -48,6 +49,7 @@ const words = (value: unknown): string => (typeof value === "string" ? value : "
 
 /** One value as words: a plan's items are its lines. Never with a secret in it. */
 function valueOf(payload: Record<string, unknown>, key: string): string {
+  if (key === "output") return redactSecrets(isRecord(payload.output) ? words(payload.output.text) : "");
   if (key !== "items") return redactSecrets(words(payload[key]));
   const items = isRecord(payload.plan) && Array.isArray(payload.plan.items) ? payload.plan.items : [];
   return redactSecrets(items.map((item) => (isRecord(item) ? words(item.text) : "")).join("\n"));

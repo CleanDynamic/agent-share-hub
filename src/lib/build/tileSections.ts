@@ -15,6 +15,8 @@ import { ANSWER_COPY, answerStatesOf, hidesValue, type AgentStated, type TeamSta
 import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
 import { TOOL_OF_FORMAT } from "@/lib/agents/builtInTools";
 import { VERSION_COPY } from "./agentVersions";
+import { COMMAND_COPY } from "./commandFacts";
+import { TEXT_COPY } from "./textFacts";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
@@ -279,11 +281,11 @@ const CODE: readonly SectionDef[] = [
   S("code", "Code", "Source code as used", (tile) => (tile.kind === "code" ? prose(tile.source, noun(tile.lines, "line"), { copy: true, code: true }) : null), true),
   S("filename", "File path", "", (tile) => (tile.kind === "code" ? one("File path", tile.filename) : null)),
   // WD-14 (Decision 21): harness, model and prompt come from where the code sits, so "Generated with" is gone; Made by and Versions come in.
-  S("madeBy", "Made by", "The step that made this code", (tile) => (tile.kind === "code" && tile.inside?.role === "made" && tile.inside.ownerNumber ? rows([["Made by", `Step ${tile.inside.ownerNumber}`]]) : null)),
+  S("madeBy", "Came back from", "The step that made this code", (tile) => (tile.kind === "code" && tile.inside?.role === "made" && tile.inside.ownerNumber ? rows([["Came back from", `Step ${tile.inside.ownerNumber}`]]) : null)),
   S("versions", "Versions", "This file in earlier steps", (tile) => {
     if (tile.kind !== "code" || !tile.inside?.earlier) return null;
     const { earlier, version, name } = tile.inside;
-    return { type: "list", items: [{ badge: String(earlier.version), name: earlier.name, detail: earlier.stepNumber ? `Made by Step ${earlier.stepNumber}` : null }, { badge: String(version), name, detail: "This one" }], count: noun(2, "version") };
+    return { type: "list", items: [{ badge: String(earlier.version), name: earlier.name, detail: earlier.stepNumber ? `From Step ${earlier.stepNumber}` : null }, { badge: String(version), name, detail: "This one" }], count: noun(2, "version") };
   }),
   USES,
   OUTPUTS,
@@ -639,6 +641,13 @@ const SESSION: readonly SectionDef[] = [
   S("note", "Note", "The builder's own words about the session", (tile) => (tile.kind === "session" ? prose(tile.extras?.note ?? "", null) : null)),
 ];
 
+/** TR-10 Part 3: a command or a text a step brought back: its facts, its words, its address. What a command printed is in its window. */
+const MADE_PIECE = (command: boolean): readonly SectionDef[] => [
+  S("facts", COMMAND_COPY.facts, "Where it came from", (tile) => (tile.kind === "command" || tile.kind === "text" ? rows(tile.facts) : null)),
+  S("words", command ? COMMAND_COPY.command : TEXT_COPY.text, command ? "What was sent to the terminal" : "What it said", (tile) => (tile.kind === "command" || tile.kind === "text" ? prose(tile.words, null, { copy: true, ...(command ? { code: true } : null) }) : null), true),
+  S("address", "Address", "The id never changes. Only the number does.", (tile) => (tile.kind === "command" || tile.kind === "text" ? prose(`#node-${tile.id}`, null, { copy: true, muted: true }) : null)),
+];
+
 const BY_KIND: Record<TileKind, readonly SectionDef[]> = {
   prompt: PROMPT,
   manual: MANUAL,
@@ -655,6 +664,8 @@ const BY_KIND: Record<TileKind, readonly SectionDef[]> = {
   retrieval: RETRIEVAL,
   repo: REPO,
   session: SESSION,
+  command: MADE_PIECE(true),
+  text: MADE_PIECE(false),
 };
 
 export const TILE_KINDS = Object.keys(BY_KIND) as TileKind[];
@@ -725,7 +736,7 @@ export function headOf(tile: DetailsView): TileHead {
     case "decision":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "works in the app"), tool: null, model: null };
     case "file":
-      return { title: tile.name, untitled: false, line: join("File", tile.size), tool: null, model: null };
+      return { title: tile.name, untitled: false, line: join(tile.number?.includes(".") ? `File ${tile.number}` : "File", tile.size), tool: null, model: null };
     case "tool":
       return { title: tile.service, untitled: false, line: join(tile.number ? `Tool ${tile.number}` : "Tool", tile.connection ? CONNECTION_LABEL[tile.connection] : null), tool: tile.service, model: null };
     case "agent":
@@ -745,6 +756,9 @@ export function headOf(tile: DetailsView): TileHead {
       const ownership = repoOf(tile.payload)?.ownership;
       return { ...named(tile.title, tile.defaultTitle), line: join(`GitHub repository ${tile.number}`, ownership ? REPO_OWNERSHIP_LABEL[ownership] : null), tool: null, model: null };
     }
+    case "command":
+    case "text":
+      return { title: tile.name, untitled: false, line: `${tile.kind === "command" ? COMMAND_COPY.command : TEXT_COPY.text} ${tile.number}`, tool: null, model: null };
     case "session":
       return { title: `Session ${tile.number}`, untitled: false, line: join(tile.tool, tile.model ? modelLabel(tile.model) : null, tile.date), tool: tile.tool, model: tile.model || null };
   }

@@ -57,6 +57,13 @@ const SEND = idOf(newsletter, "Send the approved issue with its cover");
 /** The workflow the newsletter's last step came back with. */
 const WORKFLOW = newsletter.nodes.find((node) => (node.payload as { workflow?: unknown } | null)?.workflow)?.id as string;
 
+/** The composer's fixture with the text and command node types live, as TR-05's and TR-06's migrations leave the registry. */
+function liveSeed(): Record<string, unknown[]> {
+  const seed = draftSeed("cli") as Record<string, unknown[]>;
+  const like = (seed.node_types as Record<string, unknown>[]).find((row) => row.key === "code");
+  return { ...seed, node_types: [...seed.node_types, ...["text", "command"].map((key) => ({ ...like, key, label: key, category: "artefact", is_active: true }))] };
+}
+
 async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone });
   const page = await ctx.newPage();
@@ -624,9 +631,248 @@ test.describe("the tile rule walk", () => {
     expect(draft.errors).toEqual([]);
     await draft.close();
   });
-  test.fixme("TR-10: the composer (10-composer-added-step, 11-composer-moved-piece, 12-composer-add)", async () => {});
-  test.fixme("TR-11: phone and every width (13-phone-step, 14-phone-check)", async () => {});
-  test.fixme("TR-12: words, cleanup, the full walk", async () => {});
+  test("TR-10: Add steps or pieces, Who ran it, and the order inside a step (11, 12)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const draft = await open(browser, liveSeed(), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    const piece = (id: string) => page.locator(`[data-testid="output-tile"][data-skel-id="${id}"]`);
+    const numbered = (n: string) => page.locator(`[data-testid="output-tile"][aria-label^="${n} "]`);
+    const add = async () => {
+      await page.getByRole("button", { name: "Add step" }).nth(2).click();
+      return page.getByRole("menu", { name: "Add step" });
+    };
+
+    // Add, with the failed test run selected: Steps, and what goes inside its step.
+    await bring(page, COMMAND_54, 300);
+    await piece(COMMAND_54).click();
+    let menu = await add();
+    await expect(menu.getByRole("group", { name: "Steps" }).getByRole("menuitem")).toHaveCount(5);
+    await expect(menu.getByRole("group", { name: "Inside Step 5" }).getByRole("menuitem")).toHaveCount(7);
+    await expect(menu.getByRole("searchbox", { name: "Find a step or piece" })).toBeVisible();
+    await frame(page, "tr-10-menu");
+
+    // The command Claude Code ran: the next piece of Step 5, with its output and its exit code.
+    const next = `5.${(await page.locator(`[data-node-id="${STEP_5}"]`).first().getByTestId("output-tile").count()) + 1}`;
+    await menu.getByRole("menuitem", { name: /^Command/ }).click();
+    const dialog = page.getByTestId("add-command-dialog");
+    await expect(dialog).toContainText(`Goes inside Step 5 as ${next}`);
+    await frame(page, "12-composer-add");
+    await dialog.getByRole("textbox", { name: "Command", exact: true }).fill("npx eslint src");
+    await dialog.getByRole("textbox", { name: "Output", exact: true }).fill("2 problems");
+    await dialog.getByText("It returned an exit code").click();
+    await dialog.getByRole("spinbutton", { name: "Exit code" }).fill("1");
+    await dialog.getByRole("button", { name: "Add to Step 5" }).click();
+    await expect(numbered(next)).toContainText("npx eslint src");
+    await expect(numbered(next)).toContainText("Exit code 1");
+
+    // The same by hand: a manual step after Step 5, so the Check is Step 7 and no link moves.
+    await piece(COMMAND_54).click();
+    menu = await add();
+    await menu.getByRole("menuitem", { name: /^Command/ }).click();
+    await dialog.getByText("I ran it by hand").click();
+    await dialog.getByRole("textbox", { name: "Command", exact: true }).fill("npm publish");
+    await dialog.getByRole("button", { name: "Add after Step 5" }).click();
+    await expect(page.locator(`[data-node-id="${CHECK}"]`).first()).toHaveAttribute("aria-label", /^Step 7:/);
+    await expect(page.getByTestId("added-mark")).toHaveCount(1);
+
+    // A text ticked as a plan.
+    await piece(COMMAND_54).click();
+    menu = await add();
+    await menu.getByRole("menuitem", { name: /^Text/ }).click();
+    const text = page.getByRole("dialog");
+    await text.getByRole("textbox", { name: "Text", exact: true }).fill("1. Read the keys\n2. Move them");
+    await text.getByText("This is a plan").click();
+    await text.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.locator('[data-testid="output-tile"][data-kind="text"]').filter({ hasText: "Read the keys" })).toContainText("Plan");
+
+    // 5.4 above 5.3 from its menu: it is 5.3, Details says it was 5.4, and its window says who set the order.
+    await piece(COMMAND_54).getByRole("button", { name: "5.4 options" }).click();
+    await page.getByRole("menuitem", { name: /^Move up/ }).click();
+    await expect(piece(COMMAND_54)).toHaveAttribute("aria-label", /^5\.3 /);
+    await piece(COMMAND_54).click();
+    await expect(page.getByTestId("details-line").first()).toHaveText("Command 5.3 · was 5.4");
+    await frame(page, "tr-10-moved");
+    await piece(COMMAND_54).getByRole("button", { name: "Open command" }).click();
+    await expect(page.getByTestId("command-place")).toContainText("Order set by the builder.");
+    await page.getByTestId("part-window").getByRole("button", { name: "Close" }).click();
+
+    // By the keys, from its grip: back to 5.4.
+    const grip = piece(COMMAND_54).getByTestId("piece-grip");
+    await grip.focus();
+    await grip.press("Space");
+    await page.waitForTimeout(200);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(200);
+    await page.keyboard.press("Space");
+    await expect(piece(COMMAND_54)).toHaveAttribute("aria-label", /^5\.4 /);
+
+    // A prompt before Step 5: everything after it is one more, and the piece says the number it had (11).
+    await page.getByRole("button", { name: "Add step" }).nth(1).click();
+    await page.getByRole("menu", { name: "Add step" }).getByRole("menuitem", { name: /^Prompt/ }).first().click();
+    const box = page.getByPlaceholder("Add a prompt to this session").first();
+    await box.fill("Read the v1 fixtures before migrating");
+    await box.press("Enter");
+    await expect(piece(COMMAND_54)).toHaveAttribute("aria-label", /^6\.4 /);
+    await piece(COMMAND_54).click();
+    await expect(page.getByTestId("details-line").first()).toHaveText("Command 6.4 · was 5.4");
+    await bring(page, STEP_5, 270);
+    await frame(page, "11-composer-moved-piece");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
+
+  test("TR-10: until their types are live, Text and Command are not offered", async ({ browser }) => {
+    test.setTimeout(120_000);
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Add step" }).nth(2).click();
+    const menu = page.getByRole("menu", { name: "Add step" });
+    await expect(menu.getByRole("menuitem", { name: /^File/ })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /^(Text|Command)/ })).toHaveCount(0);
+    await draft.close();
+  });
+  test("TR-11: a phone reads a step, its pieces and their windows (13-phone-step, 14-phone-check)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}`, true);
+    const { page } = shown;
+
+    // Contents: every session and its steps. A step in a folded session opens it and comes into view.
+    const contents = page.getByTestId("session-list").first();
+    await contents.waitFor({ timeout: 60_000 });
+    await expect(page.locator(`#step-${STEP_5}`)).toHaveCount(0);
+    await contents.tap();
+    await expect(page.getByTestId("contents-step").filter({ hasText: "Add the migration from v1 files" })).toBeVisible();
+    await frame(page, "tr-11-contents");
+    await page.getByTestId("contents-step").filter({ hasText: "Add the migration from v1 files" }).tap();
+    await expect(page.locator(`#step-${STEP_5}`)).toBeInViewport();
+
+    // Everything open: the page never scrolls sideways, a well scrolls inside its own box, and every piece's menu is on it, 44 across.
+    await page.getByTestId("expand-all").tap();
+    await expect(page.locator(`#step-${CHECK}`)).toBeVisible();
+    const seen = await page.evaluate(() => {
+      const tiles = [...document.querySelectorAll<HTMLElement>('[data-testid="output-tile"][data-kind]')];
+      return {
+        across: document.documentElement.scrollWidth - window.innerWidth,
+        tiles: tiles.length,
+        noMenu: tiles.filter((tile) => {
+          const button = [...tile.querySelectorAll<HTMLElement>("button")].find((one) => / options$/.test(one.getAttribute("aria-label") ?? ""));
+          const box = button?.getBoundingClientRect();
+          return !button || !box || box.width < 44 || box.height < 44 || getComputedStyle(button).opacity === "0" || getComputedStyle(button).visibility === "hidden";
+        }).length,
+        outside: [...document.querySelectorAll<HTMLElement>("pre")].filter((well) => well.getBoundingClientRect().right > window.innerWidth).length,
+      };
+    });
+    expect(seen.tiles).toBeGreaterThan(5);
+    expect(seen).toMatchObject({ across: 0, noMenu: 0, outside: 0 });
+
+    // A piece opens as the sheet, and Next goes through the pieces of its step.
+    await page.locator(`#step-${COMMAND_54}`).tap({ position: { x: 120, y: 20 } });
+    const sheet = page.getByTestId("part-window");
+    await expect(sheet.getByTestId("part-eyebrow")).toContainText("5.4");
+    await page.waitForTimeout(400);
+    await frame(page, "tr-11-sheet");
+    await sheet.getByTestId("part-next").tap();
+    await expect(sheet.getByTestId("part-eyebrow")).toContainText("5.5");
+    await sheet.getByTestId("part-back").tap();
+    await expect(sheet.getByTestId("part-eyebrow")).toContainText("5.4");
+    await sheet.getByRole("button", { name: "Close" }).tap();
+    await expect(sheet).toHaveCount(0);
+    expect(shown.errors).toEqual([]);
+    await shown.close();
+
+    // A workflow's window opens on its list of nodes.
+    const other = await open(browser, seedFor("newsletter"), `/b2/${newsletter.build.slug}#node-${SEND}`, true);
+    const tile = other.page.locator(`#step-${WORKFLOW}`);
+    await expect(tile.getByTestId("workflow-sample")).toBeVisible({ timeout: 60_000 });
+    await tile.tap({ position: { x: 120, y: 20 } });
+    await expect(other.page.getByTestId("workflow-nodes")).toBeVisible();
+    await other.page.waitForTimeout(400);
+    await frame(other.page, "tr-11-workflow");
+    expect(await other.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    expect(other.errors).toEqual([]);
+    await other.close();
+  });
+
+  test("TR-11: an address opens the part and session it is in, at every width", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const width of [1440, 1180, 900]) {
+      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
+      await shown.page.setViewportSize({ width, height: 900 });
+      await expect(shown.page.locator(`#step-${COMMAND_54}`)).toBeInViewport({ timeout: 60_000 });
+      await expect(shown.page.getByTestId("contents")).toBeVisible();
+      expect(await shown.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await shown.page.getByTestId("contents").scrollIntoViewIfNeeded();
+      await frame(shown.page, `tr-11-contents-${width}`);
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
+  test("TR-12: both builds say the tile rule's words, and none it dropped", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const [name, build] of [["cli", cli], ["newsletter", newsletter]] as const) {
+      const shown = await open(browser, seedFor(name), `/b2/${build.build.slug}`);
+      const { page } = shown;
+      await page.getByTestId("expand-all").click({ timeout: 60_000 });
+      await expect(page.getByTestId("output-tile").first()).toBeVisible();
+      const seen = await page.evaluate(() => {
+        const steps = [...document.querySelectorAll<HTMLElement>('[data-testid="step-card"]')];
+        /** A step's own words: what a command printed, a prompt or a file says is the builder's, or a harness's, and is left out. */
+        const own = steps.map((step) => {
+          const copy = step.cloneNode(true) as HTMLElement;
+          for (const quoted of copy.querySelectorAll('pre, [data-testid="key-text"], [data-testid="command-output-sample"], [data-testid="text-sample"], [data-output-title], h2, h3')) quoted.remove();
+          return copy.textContent ?? "";
+        });
+        return {
+          words: own.join("\n"),
+          eyebrows: [...document.querySelectorAll('[data-testid="output-eyebrow"]')].map((one) => one.textContent ?? ""),
+          ids: [...document.querySelectorAll('[data-testid="output-tile"]')].map((one) => one.getAttribute("data-skel-id")),
+        };
+      });
+      expect(seen.words).not.toMatch(/Made by Step|Paste what step|\bProves\b|\bverified\b|\d+ (passed|completed)/i);
+      // Every piece says its kind, never "Output", and is drawn once.
+      expect(seen.eyebrows.length).toBeGreaterThan(0);
+      for (const eyebrow of seen.eyebrows) expect(eyebrow).toMatch(/^(Code|Command|File|Plan|Text|Workflow)( · |$)/);
+      expect(new Set(seen.ids).size).toBe(seen.ids.length);
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+  });
+
+  test("TR-12: a comment on 5.4 is followed to 6.4 when a step goes in before it", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { published_at } = cli.build as { published_at?: string };
+    const seed = liveSeed();
+    const reader = (seed.profiles as { id: string }[])[0];
+    const comment = {
+      id: "30000003-0000-4000-8000-00000000c001", build_id: cli.build.id, author_id: reader.id, parent_id: null, body: "Does this fail on Windows too?",
+      target_kind: "step", node_id: COMMAND_54, session_key: null, part_key: null, work: null, is_hidden: false, deleted_at: null, created_at: "2026-11-12T09:00:00Z", updated_at: "2026-11-12T09:00:00Z", like_count: 0, reply_count: 0,
+    };
+    // A posted build, open in the composer: what its comments point at is there to follow.
+    const posted = { ...seed, builds: (seed.builds as Record<string, unknown>[]).map((row) => ({ ...row, status: "published", published_at: published_at ?? "2026-11-11T09:00:00Z" })), build_comments: [comment] };
+    const draft = await open(browser, posted, `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    const piece = page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`);
+    await bring(page, COMMAND_54, 300);
+    await piece.click();
+    await expect(page.getByTestId("details-comment")).toContainText("on 5.4");
+    await page.getByRole("button", { name: "Add step" }).nth(1).click();
+    await page.getByRole("menu", { name: "Add step" }).getByRole("menuitem", { name: /^Prompt/ }).first().click();
+    const box = page.getByPlaceholder("Add a prompt to this session").first();
+    await box.fill("Read the v1 fixtures before migrating");
+    await box.press("Enter");
+    await expect(piece).toHaveAttribute("aria-label", /^6\.4 /);
+    await piece.click();
+    await expect(page.getByTestId("details-comment")).toContainText("on 6.4");
+    await expect(page.getByTestId("details-comment")).toContainText("Does this fail on Windows too?");
+    await expect(page.getByTestId("details-line").first()).toHaveText("Command 6.4 · was 5.4");
+    await bring(page, STEP_5, 270);
+    await frame(page, "11-composer-moved-piece");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
 
   test("contact sheets: each frame beside its picture", async ({ browser }) => {
     test.setTimeout(120_000);

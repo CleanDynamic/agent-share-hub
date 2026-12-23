@@ -76,9 +76,9 @@ async function openAdd(phone: boolean) {
   return phone ? within(opened) : null;
 }
 
-/** F40: on a computer the five on the first screen; every other type sits under More types, opened first. Prompt 24: a phone's
+/** TR-10: on a computer the steps and the pieces inside one are on the first screen; every other type sits under More types, opened first. Prompt 24: a phone's
     Add sheet lists every entry at once. */
-const FIRST_SCREEN = /^(Prompt|Agent|Tool|File|Dataset)\b/;
+const FIRST_SCREEN = /^(Prompt|Manual step|Code|Check|Approval|File|Dataset|Repository)\b/;
 async function openMore(phone: boolean, sheet: ReturnType<typeof within> | null, name: RegExp) {
   if (FIRST_SCREEN.test(name.source.replace(/^\^/, ""))) return;
   if (sheet) return;
@@ -133,7 +133,7 @@ describe.each([
     [/^Code/, /code/i],
     [/^System prompt/, /system prompt/i],
     [/^Dataset/, /dataset/i],
-    [/^GitHub repository/, /github repository/i],
+    [/^Repository/, /github repository/i],
   ];
   it.each(dialogs)("%s opens its dialog", async (item, title) => {
     stubWidth(width);

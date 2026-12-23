@@ -112,7 +112,7 @@ import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, typ
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { filePayloadOf, fileRefusal, workflowFactsOf, type FileInput, type WorkflowFacts } from "./workflowFacts";
 import type { ReadWorkflow } from "./workflowFile";
-import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
+import { commandFactsOf, typedCommandOf, commandRefusal, manualCommandOf, type CommandFacts, type CommandInput } from "./commandFacts";
 import { triedWithOf, withTried, withoutTried, type Tried } from "./triedWith";
 import { approachOf, textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
@@ -1689,7 +1689,7 @@ export function madeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: stri
 }
 
 /** Where a piece sits (its step, its place in it, its session) is the build's, never its own: a copy leaves it out. TR-09: so is what it said before this builder changed it. */
-const PLACE_KEYS: ReadonlySet<string> = new Set(["made_by", "order", "session", "unplaced", "as_imported"]);
+const PLACE_KEYS: ReadonlySet<string> = new Set(["made_by", "order", "order_by", "session", "unplaced", "as_imported"]);
 const keptOf = (payload: unknown): Record<string, unknown> => Object.fromEntries(Object.entries(isRecord(payload) ? payload : {}).filter(([key]) => !PLACE_KEYS.has(key)));
 
 /** SW-05a answer 1: the repositories Provided as model context not yet answered, as unnumbered steps, in their stored order. */
@@ -2887,12 +2887,23 @@ function manualKeys(operation: string, input: { tool?: string; text?: string; li
 
 const wherePayload = (where: ManualWhere): Json => ({ kind: where.kind, ...(where.name ? { name: where.name } : null), ...(where.url ? { url: where.url } : null) }) as Json;
 
+/** TR-10: what the step of a command run by hand says: the command's first line, cut to what a line holds. */
+const commandLine = (command: string): string => command.trim().split(/\r?\n/)[0].slice(0, MANUAL_TEXT_MAX);
+
 export async function addManualStep(
   buildId: string,
   tree: readonly NodeTree[],
-  input: { tool?: string; text?: string; lines?: readonly string[]; where?: ManualWhere | null; media_id?: string | null; session?: string | null; gate?: object },
+  input: { tool?: string; text?: string; lines?: readonly string[]; where?: ManualWhere | null; media_id?: string | null; session?: string | null; gate?: object; /** TR-10: the command the builder ran by hand. */ command?: CommandInput },
 ): Promise<BuildNode> {
   await requireLiveType("addManualStep", MANUAL_STEP_TYPE);
+  if (input.command) {
+    const why = commandRefusal(input.command);
+    if (why) throw refuse("addManualStep", why);
+    const { harness: _harness, ...keys } = typedCommandOf(input.command, "builder");
+    // Its own words are the command, in the terminal: what `manualCommandOf` reads is beside them.
+    const { tool, text, where } = manualKeys("addManualStep", { where: { kind: "terminal", name: null, url: null }, lines: [commandLine(input.command.command)] });
+    return placeTopNode(buildId, tree, { type: MANUAL_STEP_TYPE, title: null, payload: { tool, text, where: wherePayload(where as ManualWhere), ...keys, ...(input.session ? { session: input.session } : null) } as Json });
+  }
   // SV-28 P4: Add > Approval is a manual step that holds a gate and no lines: titled "Approval", numbered like any step. It is made
   // last and then moved into place, so its blocked steps are checked once it is there (`tidyTeamWork`).
   if (input.gate) {
@@ -3000,6 +3011,7 @@ export async function addCode(
     const isStep = flattenSteps(buildSteps(tree)).some((step) => step.id === madeBy && !step.id.endsWith(":instructions"));
     if (!isStep) throw refuse("addCode", "That is not a step of this build.");
     payload.made_by = madeBy;
+    Object.assign(payload, lastPlaceIn(tree, madeBy));
   }
   const name = filename?.trim();
   if (name) {
@@ -3459,7 +3471,7 @@ export function nestRefusal(tree: readonly NodeTree[], id: string, parentId: str
 }
 
 /** Why a new file or code tile cannot be made inside `parentId`, or null when it can: a step that is not an agent or a team, not too deep. */
-function nestHomeRefusal(tree: readonly NodeTree[], parentId: string, type: string = FILE_TYPE): string | null {
+export function nestHomeRefusal(tree: readonly NodeTree[], parentId: string, type: string = FILE_TYPE): string | null {
   const target = locate(tree, parentId);
   // CA-05 P10: the file a trained model was trained on goes inside its result.
   if (target && isTrainedModel(target.node)) return null;
@@ -3532,8 +3544,11 @@ export async function addFile(
     attached,
     contentHash,
     workflow,
+    madeBy,
   }: {
     title: string;
+    /** TR-10: the step that brought this file back: it is one of its pieces, with its bytes. */
+    madeBy?: string | null;
     /** TR-07: the workflow read from the file, with what was taken out of it. The stored file is already without its secrets. */
     workflow?: ReadWorkflow | null;
     /** SW-04a: an imported file's content hash, kept on its `source_ref` so the same file sent again is linked to it. */
@@ -3564,6 +3579,12 @@ export async function addFile(
     if (mime?.trim()) tileKeys.mime = mime.trim();
     const lines = (preview ?? []).slice(0, 4).map((line) => line.slice(0, 160));
     if (lines.length > 0) tileKeys.preview = lines;
+  } else if (madeBy) {
+    if (parentId) throw refuse("addFile", "A file a step made is its output, not a tile inside a step.");
+    tileKeys.made_by = holderOf("addFile", tree, madeBy);
+    Object.assign(tileKeys, lastPlaceIn(tree, madeBy));
+    if (typeof size === "number" && Number.isFinite(size) && size >= 0) tileKeys.size = size;
+    if (mime?.trim()) tileKeys.mime = mime.trim();
   } else if (attached && !parentId) {
     if (typeof size === "number" && Number.isFinite(size) && size >= 0) tileKeys.size = size;
     if (mime?.trim()) tileKeys.mime = mime.trim();
@@ -3606,7 +3627,7 @@ export async function addMadeFile(
       (stringOf(payloadOf(node).title) ?? "").trim().toLowerCase() === title.toLowerCase(),
   );
   if (taken) throw refuse("addMadeFile", "That step already makes a file with that name.");
-  return placeTopNode(buildId, tree, { type: FILE_TYPE, title: null, payload: compact({ title, made_by: stepId, summary }) });
+  return placeTopNode(buildId, tree, { type: FILE_TYPE, title: null, payload: { ...(compact({ title, made_by: stepId, summary }) as Record<string, Json>), ...lastPlaceIn(tree, stepId) } });
 }
 
 /** The step a piece is put in by hand, checked. */
@@ -3620,6 +3641,50 @@ function nextOrderIn(tree: readonly NodeTree[], stepId: string): number | undefi
   const makers = makersOf(tree);
   const orders = flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => payloadOf(node).order);
   return orders.every((order): order is number => typeof order === "number") ? Math.max(0, ...orders) + 1 : undefined;
+}
+
+/** TR-10: the keys that put a new piece after a step's others when they say their places; none for a step's first piece, whose place is not in question. */
+function lastPlaceIn(tree: readonly NodeTree[], stepId: string): { order?: number } {
+  const order = nextOrderIn(tree, stepId);
+  return order === undefined || order === 1 ? {} : { order };
+}
+
+/** TR-10 Part 2: a command the harness ran, typed in by the builder: the last thing its step did, until it is moved. */
+export async function addCommand(buildId: string, tree: readonly NodeTree[], { stepId, ...input }: CommandInput & { stepId: string }): Promise<BuildNode> {
+  await requireLiveType("addCommand", COMMAND_TYPE);
+  const why = commandRefusal(input);
+  if (why) throw refuse("addCommand", why);
+  const holder = holderOf("addCommand", tree, stepId);
+  const order = nextOrderIn(tree, holder);
+  return placeTopNode(buildId, tree, { type: COMMAND_TYPE, title: null, payload: { ...typedCommandOf(input, "harness"), made_by: holder, ...(order === undefined ? null : { order, order_by: "builder" }) } as Json });
+}
+
+/** TR-10: a command that is there, changed: its words, its output, how it ended and how long it took. What its source recorded beside them stays. */
+export async function setCommand(node: BuildNode, input: CommandInput): Promise<BuildNode> {
+  if (node.type !== COMMAND_TYPE && node.type !== MANUAL_STEP_TYPE) throw refuse("setCommand", "Only a command is changed here.");
+  const why = commandRefusal(input);
+  if (why) throw refuse("setCommand", why);
+  const was = payloadOf(node);
+  const next = typedCommandOf(input, was.requested_by === "builder" || node.type === MANUAL_STEP_TYPE ? "builder" : "harness", was);
+  return upsertNode(withPayload(node, withOriginal(node.type, was, next, node.source_ref, input.keepOriginal) as Payload));
+}
+
+/**
+ * TR-10 Part 2b: the pieces a step brought back, in the order the builder gave them. Every one of them then says its place, so none is
+ * left in the order it was stored in, and each says who set it. Only `order` and `order_by` change.
+ */
+export async function orderPieces(tree: readonly NodeTree[], stepId: string, ids: readonly string[]): Promise<BuildNode[]> {
+  const makers = makersOf(tree);
+  const mine = new Map(flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => [node.id, node]));
+  if (mine.size !== ids.length || new Set(ids).size !== ids.length || !ids.every((id) => mine.has(id))) throw refuse("orderPieces", "Those are not the pieces of that step.");
+  const written: BuildNode[] = [];
+  for (const [at, id] of ids.entries()) {
+    const node = mine.get(id) as NodeTree;
+    const payload = payloadOf(node);
+    if (payload.order === at + 1 && payload.order_by === "builder") continue;
+    written.push(await upsertNode(withPayload(node, { ...payload, order: at + 1, order_by: "builder" })));
+  }
+  return written;
 }
 
 /** TR-06 Part 5: a text, or a plan, that a step came back with, put in by hand. */
@@ -3639,7 +3704,7 @@ export async function placeInStep(node: BuildNode, tree: readonly NodeTree[], st
   if (!isMakerUnknown(node, makersOf(tree))) throw refuse("placeInStep", "That piece already has a step.");
   const holder = holderOf("placeInStep", tree, stepId);
   const order = nextOrderIn(tree, holder);
-  const { unplaced: _unplaced, order: _order, ...payload } = payloadOf(node);
+  const { unplaced: _unplaced, order: _order, order_by: _orderBy, ...payload } = payloadOf(node);
   return upsertNode(withPayload(node, { ...payload, made_by: holder, ...(order === undefined ? null : { order }) }));
 }
 

@@ -28,6 +28,7 @@ import { toolName } from "@/lib/tools/registry";
 import { deleteMedia, MEDIA_MAX_BYTES, mediaKindFor, uploadMedia } from "@/lib/build/media";
 import { composeBuildQueryKey, SAVE_DEBOUNCE_MS } from "@/hooks/useComposeBuild";
 import { deleteNode, type BuildNode, type NodeTree } from "@/lib/build";
+import type { CommandInput } from "@/lib/build/commandFacts";
 import type { TextInput } from "@/lib/build/textFacts";
 import type { FileInput } from "@/lib/build/workflowFacts";
 import {
@@ -73,7 +74,10 @@ import {
   addResult,
   addTeam,
   addMadeFile as writeMadeFile,
+  addCommand as writeCommand,
   addText as writeText,
+  orderPieces as writePieceOrder,
+  setCommand as setNodeCommand,
   setFile as setNodeFile,
   setText as setNodeText,
   addTool,
@@ -367,6 +371,12 @@ export interface ComposePrompts {
   addMadeFile: (stepId: string, name: string) => Promise<string | null>;
   /** TR-06 Part 5: a text or a plan a step came back with. Resolves the new text's id, or null if it failed. */
   addText: (stepId: string, input: TextInput) => Promise<string | null>;
+  /** TR-10: a command a step's harness ran, typed in; it becomes the last piece of that step. */
+  addCommand: (stepId: string, input: CommandInput) => Promise<string | null>;
+  /** TR-10: change a command that is there. */
+  setCommand: (id: string, input: CommandInput) => void;
+  /** TR-10: the pieces a step brought back, in the builder's order. Resolves true when it was saved. */
+  orderPieces: (stepId: string, ids: readonly string[]) => Promise<boolean>;
   /** TR-06 Part 4: the words, items and links of a text that is there. */
   setWritten: (id: string, input: TextInput) => void;
   /** TR-07: a file's name, what it is, and its To use it rows when it is a workflow. */
@@ -419,7 +429,7 @@ export interface ComposePrompts {
   /** UI-P69: an agent's instructions (its system prompt). */
   setInstructions: (agentId: string, text: string) => void;
   /** UI-P70: add a manual step, with its picture if given, straight after step `afterId` (the end when null). Resolves its id, or null if it failed. */
-  addManual: (input: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) => Promise<string | null>;
+  addManual: (input: { /** TR-10: the command it ran by hand. */ command?: CommandInput; tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) => Promise<string | null>;
   /** UI-P70: change a manual step's tool, its line or its picture (`media_id: null` takes it off). */
   setManual: (id: string, fields: { tool?: string; text?: string; media_id?: string | null; where?: ManualWhere | null; lines?: readonly string[] }) => void;
   /** UI-P70: store a picture and put it on a manual step, in place of any it had. */
@@ -955,6 +965,19 @@ export function useComposePrompts({
       nodes.record(created.id, created);
       return created.id;
     }, null);
+  const addCommand = (stepId: string, input: CommandInput) =>
+    attempt("Couldn't add the command. Try again.", async () => {
+      const build = await latest.current.ensureBuild();
+      const created = await writeCommand(build, nodes.current(), { stepId, ...input });
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
+  const setCommandOf = (id: string, input: CommandInput) => void writeStep(id, "Couldn't save the command. Try again.", (node) => setNodeCommand(node, input));
+  const orderPieces = (stepId: string, ids: readonly string[]) =>
+    attempt("Couldn't move it. Try again.", async () => {
+      for (const row of await writePieceOrder(nodes.current(), stepId, ids)) nodes.record(row.id, row);
+      return true;
+    }, false);
   const setWritten = (id: string, input: TextInput) => void writeStep(id, "Couldn't save the text. Try again.", (node) => setNodeText(node, input));
   const setFileOf = (id: string, input: FileInput) => void writeStep(id, "Couldn't save the file. Try again.", (node) => setNodeFile(node, input));
 
@@ -1185,13 +1208,13 @@ export function useComposePrompts({
   const setInstructionsOf = (agentId: string, text: string) =>
     void writeStep(agentId, "Couldn't save the instructions. Try again.", (node) => setInstructions(node, text));
 
-  const addManual = ({ tool, text, where, lines, file, afterId, session, gate, who, outcome }: { tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) =>
+  const addManual = ({ tool, text, where, lines, file, afterId, session, gate, who, outcome, command }: { command?: CommandInput; tool?: string; text?: string; where?: ManualWhere | null; lines?: readonly string[]; file: File | null; afterId: string | null; session?: string | null; gate?: object; who?: object; outcome?: object }) =>
     attempt("Couldn't add the manual step. Try again.", async () => {
       const build = await latest.current.ensureBuild();
       let mediaId: string | undefined;
       if (file) mediaId = (await uploadMedia({ buildId: build, file })).id;
       // `addManualStep` places it last; then it moves straight after the selected step.
-      const placed = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate });
+      const placed = await addManualStep(build, nodes.current(), { tool, text, where, lines, media_id: mediaId, session, gate, command });
       // SW-08 P2: who did it and what came of it, written beside the keys it was made with, only when said.
       const answers = { ...(who ? { who } : null), ...(outcome ? { outcome } : null) };
       const created = Object.keys(answers).length > 0 ? await setExtras(placed, answers) : placed;
@@ -1339,5 +1362,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { addText, placeInStep: placeInStepOf, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { addText, addCommand, setCommand: setCommandOf, orderPieces, placeInStep: placeInStepOf, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

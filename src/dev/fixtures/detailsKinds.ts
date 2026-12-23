@@ -31,6 +31,10 @@ export function tileView(kind: TileKind, fill: Fill = "full"): DetailsView {
   const full = fill === "full";
   const io = full ? inputs : noInputs;
   switch (kind) {
+    case "command":
+      return { kind: "command", id: "d-command", number: "5.4", name: "npx vitest run", words: full ? "npx vitest run test/migrate.test.ts" : "", facts: full ? [["Requested by", "Claude Code · Step 5"], ["End", "Exit code 1"]] : [] };
+    case "text":
+      return { kind: "text", id: "d-text", number: "4.1", name: "One typed schema", words: full ? "One typed schema, then the commands" : "", facts: full ? [["Came back from", "Step 4"]] : [] };
     case "prompt":
       return {
         kind: "prompt",
