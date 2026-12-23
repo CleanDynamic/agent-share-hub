@@ -70,7 +70,6 @@ describe("suggestFor: suggestions that need context (CL-03 Part 5)", () => {
     expect(ids("task", [], [], { built: { values: ["video"], from: [] } })).toContain("create.video");
     // Classification and Extraction are AI functions now: a technique alone suggests nothing.
     expect(ids("task", [], [], { technique: { values: ["classification", "extraction"], from: [] } })).toEqual([]);
-    expect(ids("task", [], [], { ["ai-function" as "built"]: { values: ["classification", "information-extraction"], from: [] } })).toEqual(["organise.classifying-and-routing", "organise.extracting-data"]);
   });
 
   it("gives the inheritance tax build Tax first, and nothing from \"36% charity rate\", Write code or Classify and route", () => {

@@ -21,10 +21,9 @@ const COMMON = new Set(["data", "code", "app", "apps", "tool", "tools", "ai", "m
 
 /**
  * What the derived values suggest for Task: a media result means its Create task. A Web app or a Script is how the
- * build was made, so it suggests nothing (CL-03). Classification and Extraction are AI functions now (`ai-function`,
- * which CL-06 works out); until then nothing derives them, so they suggest nothing.
+ * build was made, so it suggests nothing (CL-03). Nothing works out Classify or Extract (CL-10): the builder names them.
  */
-const TASK_FROM_DERIVED: readonly { facet: Facet | "ai-function"; value: string; task: string }[] = [
+const TASK_FROM_DERIVED: readonly { facet: Facet; value: string; task: string }[] = [
   { facet: "built", value: "image-set", task: "create.images" },
   { facet: "built", value: "video", task: "create.video" },
   { facet: "built", value: "audio", task: "create.audio-and-music" },
@@ -32,8 +31,6 @@ const TASK_FROM_DERIVED: readonly { facet: Facet | "ai-function"; value: string;
   { facet: "built", value: "presentation", task: "create.presentations" },
   { facet: "built", value: "spreadsheet-or-data-model", task: "analyse.quantitative-analysis" },
   { facet: "built", value: "spreadsheet", task: "analyse.quantitative-analysis" },
-  { facet: "ai-function", value: "classification", task: "organise.classifying-and-routing" },
-  { facet: "ai-function", value: "information-extraction", task: "organise.extracting-data" },
   { facet: "technique", value: "evaluations", task: "assess.testing" },
   { facet: "technique", value: "retrieval-rag", task: "communicate.answering-questions" },
 ];
