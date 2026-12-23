@@ -364,7 +364,7 @@ export const windowHeaderStyle = (phone: boolean): CSSProperties => ({
 });
 
 export interface WindowHeaderProps {
-  /** Line 1: the place line cut to number and kind ("1.2 · Dataset · Part of Step 1", "Add a dataset · Step 2"). */
+  /** Line 1: the place line cut to number and kind ("1.1 · Dataset · Step 1", "Add a dataset · Step 2"). */
   eyebrow: ReactNode;
   eyebrowTestId?: string;
   /** Line 2: the title. The caller draws it (a `Dialog.Title` at `TITLE`, or an editable title field at the same size). */

@@ -3,12 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_FILL } from "@/pages/site/compose/canvasRecipes";
 
-import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../e2e/fixtures/map-visualiser";
+import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_NAMES, type MapVisualiserName } from "../../../e2e/fixtures/map-visualiser";
 
-/* TR-00: these tests pin the Map as main draws it, where a file a step made is a tile of its own. The fixture is under the tile rule
-   now, so they read the legacy copy of the three builds made here (the IHT build is unchanged). TR-02 moves them to the rule. */
-const mvBuild = (name: MapVisualiserName) => (name === "iht" ? MAP_VISUALISER_BUILDS.iht : MAP_VISUALISER_LEGACY[name]);
-import { buildSteps, sessionGroups } from "./graph";
+import { buildSteps, madeFileNamesOf, sessionGroups } from "./graph";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import {
   DEFAULT_MAP_CANVAS,
@@ -85,7 +82,7 @@ describe("reading the Map's keys (MV-01 Part 1)", () => {
   it("keeps a picture's side: `picture` is the right, as stored boxes read before, and `picture-left` the left (answer 2)", () => {
     expect(mapBoxesOf({ map_boxes: { a: { layout: "picture-left" }, b: { layout: "picture" } } })).toEqual({ a: { layout: "picture-left" }, b: { layout: "picture" } });
     expect(setMapBox({}, "a", { layout: "picture-left" }).map_boxes).toEqual({ a: { layout: "picture-left" } });
-    const launch = mvBuild("launch");
+    const launch = MAP_VISUALISER_BUILDS["launch"];
     const meta = launch.build.making.sessions_meta as Record<string, { title?: string }>;
     const labels = Object.keys(meta).find((key) => meta[key].title === "Labels") ?? "";
     expect(mapBoxOf(launch.build.making, labels)).toMatchObject({ layout: "picture-left", picture: "labels.jpg" });
@@ -141,13 +138,12 @@ const movedTo = (move: MapMove): Record<string, number> => {
   return (move as Extract<MapMove, { refused: false }>).moments;
 };
 const fixture = (name: MapVisualiserName) => {
-  const one = mvBuild(name);
+  const one = MAP_VISUALISER_BUILDS[name];
   const steps = buildSteps(nestNodes(one.nodes as never));
-  return { steps, making: one.build.making, madeBy: madeByOfNodes(one.nodes as never), named: codeNamesOf(one.nodes as never) };
+  return { steps, making: one.build.making, madeBy: madeByOfNodes(one.nodes as never),
+    // TR-02: a file or code a step made is no step, so the Map is told its name (the page reads it from the build's files).
+    named: madeFileNamesOf(one.nodes as never) };
 };
-/** WD-11: code a step made is its output, not a step, so the Map is told its name (the page reads it from the build's files). */
-const codeNamesOf = (nodes: readonly { id: string; type: string; parent_id?: string | null; title?: string | null; payload?: unknown }[]) =>
-  new Map(nodes.filter((n) => n.type === "code" && !n.parent_id && (n.payload as { made_by?: string })?.made_by).map((n) => [n.id, ((n.payload as { filename?: string })?.filename ?? n.title ?? "") as string]));
 const placedOf = (name: MapVisualiserName) => {
   const { steps, making, madeBy, named } = fixture(name);
   return placeSteps(steps, making, madeBy, named);
@@ -381,7 +377,7 @@ describe("a session holding only a system prompt (answer 1)", () => {
   it("places the system prompt as its box's tile, so the box is on the Map", () => {
     const placed = placedOf("newsletter");
     const voice = byTitle("newsletter", "The newsletter's voice");
-    const houseStyle = (mvBuild("newsletter").build.making.session_order as string[])[1];
+    const houseStyle = (MAP_VISUALISER_BUILDS["newsletter"].build.making.session_order as string[])[1];
     expect(voice.step.kind).toBe("system_prompt");
     expect(voice.session).toBe(houseStyle);
     expect(placed.order).toContain(houseStyle);
@@ -440,7 +436,7 @@ describe("placing a malformed build (MV-01 Part 3, test 4)", () => {
 describe("the writers leave every other key (MV-01 Part 3, test 5)", () => {
   for (const name of MAP_VISUALISER_NAMES)
     it(`keeps every other key of ${name}'s making`, () => {
-      const making = mvBuild(name).build.making;
+      const making = MAP_VISUALISER_BUILDS[name].build.making;
       const before = JSON.stringify(making);
       const rest = (m: Record<string, unknown>, key: string) => JSON.stringify(Object.entries(m).filter(([k]) => k !== key));
       const key = Object.keys(making.map_boxes as object)[0];

@@ -72,7 +72,7 @@ import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, reader
 import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
-import { contextRepoSteps, type Step } from "@/lib/build/graph";
+import { contextRepoSteps, madeFileNamesOf, type Step } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
@@ -84,6 +84,7 @@ import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
+import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -330,10 +331,12 @@ function ConnectedShots(_: DesignPageProps) {
       steps,
       groups,
       dividers: dividers(steps, groups, {}, {}),
-      names: kit.names,
+      names: { ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) },
       suggestions: [],
       intoResult: new Set<string>(),
       results: kit.results,
+      // TR-02: what each step brought back, inside it.
+      outputs: groupOutputs(stepGroupsOf(steps, build.tree)),
       // SW-05: Session 2's Setup row and the agent it built.
       built: Object.fromEntries(builtBySession(build.tree, steps)),
       setupEntries: Object.fromEntries([...setupEntriesOf(build.tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])),

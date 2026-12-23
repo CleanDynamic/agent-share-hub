@@ -38,7 +38,7 @@ const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
 /**
  * SW-03a P4: a draft's step as a post copies it. A step's instruction is copied with its group (the tiles sent with it, within
  * `GROUP_NODES_MAX_BYTES`; outputs named, not copied), so the post draws the whole group; a tile inside a step is copied alone, with
- * its number and the place line "Part of Step 2". A node in no group is copied as before.
+ * its number and the place line "Step 2". A node in no group is copied as before.
  */
 export function groupStepSnapshot(tree: NodeTree[], node: NodeTree, build: Parameters<typeof stepSnapshot>[1]): Record<string, unknown> {
   const own = stepSnapshot(node, build);

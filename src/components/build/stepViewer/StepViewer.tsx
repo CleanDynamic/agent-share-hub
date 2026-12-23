@@ -83,7 +83,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
   const names = useMemo(() => namesIn(view.steps), [view.steps]);
   const groups = useMemo(() => view.map.groups ?? [], [view.map.groups]);
-  const outputs = useMemo(() => outputsOfFiles(steps, view.map.files), [steps, view.map.files]);
+  const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
   const built = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
   const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
 

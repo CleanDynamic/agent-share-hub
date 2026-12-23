@@ -151,7 +151,7 @@ describe("Made in this session (SW-05 Part 3)", () => {
     // The agent is not an output of Step 2: only the files a step made are (stepGroups, the feed card's counts).
     const step2 = stepGroups(groupedTree).find((group) => group.id === "g8");
     expect(step2?.pieces.some((piece) => piece.id === "g10")).toBe(false);
-    const rows = groupedTree.map((one) => ({ id: one.id, parent_id: one.parent_id, type: one.type, made_by: (one.payload as { made_by?: string }).made_by ?? null }));
+    const rows = groupedTree.map((one) => ({ id: one.id, parent_id: one.parent_id, type: one.type, payload: one.payload }));
     expect(groupCountsOfRows(rows, { id: "g8", type: "prompt" }).outputs).toBe(0);
     expect(groupCountsOfRows(rows, { id: "g1", type: "prompt" }).outputs).toBe(1);
     // What you need never asks a reader to make an agent as it asks them to make a file.
@@ -206,7 +206,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
 
   it("names every kind of piece with pieceLabel", () => {
     expect(pieceLabel(groupedTree, "g8", numberOf)).toBe("Step 2");
-    expect(pieceLabel(groupedTree, "g9", numberOf)).toBe("Step 2.2");
+    expect(pieceLabel(groupedTree, "g9", numberOf)).toBe("Step 2.1");
     expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Made in Session 2");
     expect(pieceLabel(groupedTree, "g7", numberOf)).toBe("CLAUDE.md · Session 2 setup");
     expect(pieceLabel(groupedTree, "g19", numberOf)).toBe("owner/ticket-tools · Session 2 setup");
@@ -247,7 +247,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
     ];
     const setupRepos = [...setupEntriesOf(tree).values()].flat().filter((entry) => entry.repo).map((entry) => entry.name);
     expect(runtimeNeeds(buildSteps(tree), [], setupRepos)).toEqual([
-      { title: NEEDS.repo("owner/ctxIn"), steps: ["1.2"] },
+      { title: NEEDS.repo("owner/ctxIn"), steps: ["1.1"] },
       { title: NEEDS.repo("owner/dep"), steps: [] },
       { title: NEEDS.repo("owner/tool"), steps: [] },
       { title: NEEDS.repo("owner/docs"), steps: [] },

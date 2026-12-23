@@ -7,7 +7,7 @@
 // Both read the tree as the composer's node queue holds it, and `dropNodes` is called inside that queue.
 
 import { subtreeIds } from "./buildSnapshot";
-import { TOOL_TYPE, dropRouteRefs, madeFilesOf, removeUse, usesOf, type Use } from "./graph";
+import { TOOL_TYPE, dropRouteRefs, makersOf, removeUse, usesOf, type Use } from "./graph";
 import { deleteNode } from "./nodes";
 import { flatRows } from "./sessionEdit";
 import type { BuildNode, NodeTree } from "./types";
@@ -23,11 +23,11 @@ const rowOf = (node: NodeTree): BuildNode => {
   return row;
 };
 
-/** Every id that goes when these go: each node, what is inside it, and the files its tiles make. */
+/** Every id that goes when these go: each node, what is inside it, and what its tiles brought back (TR-02: files, code, commands and text). */
 export function goingWith(tree: readonly NodeTree[], ids: readonly string[]): string[] {
   const rows = flatRows(tree);
   const within = new Set(ids.flatMap((id) => subtreeIds(rows, id)));
-  const made = [...madeFilesOf(rows)].filter(([, maker]) => within.has(maker)).flatMap(([file]) => subtreeIds(rows, file));
+  const made = [...makersOf(rows)].filter(([, maker]) => within.has(maker)).flatMap(([file]) => subtreeIds(rows, file));
   return [...new Set([...within, ...made])].filter((id) => rows.some((row) => row.id === id));
 }
 
@@ -46,7 +46,7 @@ const allNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node) 
 export async function dropFile(nodes: RemovableNodes, fileId: string): Promise<void> {
   const use: Use = { kind: "file", node_id: fileId };
   for (const user of allNodes(nodes.current())) {
-    if (!usesOf(user).some((entry) => entry.kind === use.kind && entry.node_id === use.node_id)) continue;
+    if (!usesOf(user).some((entry) => entry.kind !== "tool" && entry.node_id === use.node_id)) continue;
     const fresh = findNode(nodes.current(), user.id);
     if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
   }
@@ -76,7 +76,7 @@ export async function dropNodes(nodes: RemovableNodes, ids: readonly string[]): 
     const rows = flatRows(nodes.current());
     if (!rows.some((row) => row.id === id)) continue;
     const within = new Set(subtreeIds(rows, id));
-    for (const [fileId, maker] of madeFilesOf(rows)) if (within.has(maker) && !within.has(fileId)) await dropFile(nodes, fileId);
+    for (const [fileId, maker] of makersOf(rows)) if (within.has(maker) && !within.has(fileId)) await dropFile(nodes, fileId);
     // It may have been a made file of an earlier one, and already gone.
     if (!flatRows(nodes.current()).some((row) => row.id === id)) continue;
     await dropFromRoutes(nodes, [...within]);

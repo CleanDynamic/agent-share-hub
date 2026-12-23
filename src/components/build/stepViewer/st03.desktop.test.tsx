@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STEP as RECIPE, VIEWER_DESKTOP } from "@/components/post/media/viewerRecipe";
 
-import { N, STEP, counts, mountViewer, rows, width } from "./testing";
+import { N, STEP, counts, mountViewer, namesStep, numberOf, rows, width } from "./testing";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: true, user: { id: "a-reader" } }) }));
 vi.mock("@/lib/theme/motion", async (original) => ({ ...(await original<typeof import("@/lib/theme/motion")>()), prefersReducedMotion: () => true }));
@@ -60,7 +60,7 @@ describe("the step viewer on desktop", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const bar = within(panel(viewer)).getByRole("group", { name: "Actions" });
     expect(within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Suggest an edit, 1 suggestion", "Rebuild from here", "Copy", "Save"]);
-    const box = within(panel(viewer)).getByLabelText("Comment on Step 6");
+    const box = within(panel(viewer)).getByLabelText(`Comment on Step ${numberOf(STEP)}`);
     const row = within(panel(viewer)).getByTestId("comment");
     expect(row.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -80,7 +80,7 @@ describe("the step viewer on desktop", () => {
     expect(panel(viewer).textContent).toContain("No comments");
     fireEvent.keyDown(within(viewer).getByRole("button", { name: "Next step" }), { key: "ArrowLeft" });
     expect(at(viewer).getAttribute("data-viewer-current")).toBe(String(from));
-    fireEvent.keyDown(within(viewer).getByLabelText("Comment on Step 6"), { key: "ArrowRight" });
+    fireEvent.keyDown(within(viewer).getByLabelText(`Comment on Step ${numberOf(STEP)}`), { key: "ArrowRight" });
     expect(at(viewer).getAttribute("data-viewer-current")).toBe(String(from));
   });
 
@@ -88,7 +88,7 @@ describe("the step viewer on desktop", () => {
     const viewer = open();
     const steps = Number(/ of (\d+)/.exec(panel(viewer).textContent!)![1]);
     const counter = () => viewer.querySelector("[data-viewer-count]")!.textContent;
-    expect(counter()).toBe(`6 / ${steps}`);
+    expect(counter()).toBe(`${numberOf(STEP)} / ${steps}`);
     toResult(viewer);
     expect(counter()).toBe("End");
     expect(within(viewer).queryByRole("button", { name: "Next step" })).toBeNull();
@@ -100,7 +100,7 @@ describe("the step viewer on desktop", () => {
 
   it("a number moves the viewer, and the arrows still do after the number has gone with its step", async () => {
     const viewer = open();
-    const number = within(panel(viewer)).getByRole("button", { name: /^Step 7, / });
+    const number = within(panel(viewer)).getByRole("button", { name: namesStep(N[11]) });
     number.focus();
     fireEvent.click(number);
     expect(at(viewer).getAttribute("data-step-id")).toBe(N[11]);

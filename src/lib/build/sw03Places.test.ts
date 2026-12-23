@@ -8,7 +8,7 @@ import { statusOf, type StampRow } from "@/lib/library/sourceVersions";
 import { serialiseChangeSet, type ChangeSet } from "./rebuild";
 
 const empty: ChangeSet = { added: [], removed: [], changed: [], outcome_changed: false, title_changed: false, cover_changed: false, events_added: 0, header: [] };
-const places = { draft: { p2: "2", d2: "2.3", n2: "2.4", c3: "2.2" }, source: { s2: "2", sd: "2.2", sx: "2.4" }, moved: [{ node_id: "c3", from: "3.2", to: "2" }] };
+const places = { draft: { p2: "2", d2: "2.2", n2: "2.3", c3: "2.1" }, source: { s2: "2", sd: "2.1", sx: "2.3" }, moved: [{ node_id: "c3", from: "3.1", to: "2" }] };
 
 describe("the Δ lines in group numbers", () => {
   it("names an edited, an added, a taken-out and a moved tile by their numbers", () => {
@@ -22,7 +22,7 @@ describe("the Δ lines in group numbers", () => {
       added: [{ node_id: "n2", type: "document", type_label: "File", title: "shot.png" }],
       removed: [{ node_id: "sx", type: "code", type_label: "Code", title: "Old" }],
     }).map((line) => line.text);
-    expect(lines).toEqual(["Changed Step 2.3 tickets.csv", "Moved Step 3.2 to Step 2", "Added a tile to Step 2", "Took a tile out of Step 2"]);
+    expect(lines).toEqual(["Changed Step 2.2 tickets.csv", "Moved Step 3.1 to Step 2", "Added a tile to Step 2", "Took a tile out of Step 2"]);
   });
 
   it("a change set made before SW-03 reads as before", () => {
@@ -64,8 +64,8 @@ describe("groupPlacesOf", () => {
     draft.find((node) => node.id === "g1")!.children.push({ ...trace, parent_id: "g1", position: 3 });
     const same = new Map(groupedTree.flatMap(function ids(node: NodeTree): [string, string][] { return [[node.id, node.id], ...node.children.flatMap(ids)]; }));
     const places = groupPlacesOf(groupedTree, draft, same);
-    expect(places.source.g9).toBe("2.2");
-    expect(places.draft.g9).toBe("1.4");
-    expect(places.moved).toEqual([{ node_id: "g9", from: "2.2", to: "1" }]);
+    expect(places.source.g9).toBe("2.1");
+    expect(places.draft.g9).toBe("1.3");
+    expect(places.moved).toEqual([{ node_id: "g9", from: "2.1", to: "1" }]);
   });
 });

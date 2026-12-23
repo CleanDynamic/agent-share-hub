@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STEP as RECIPE } from "@/components/post/media/viewerRecipe";
 
-import { N, STEP, counts, mountViewer, rows, width } from "./testing";
+import { N, STEP, counts, mountViewer, namesStep, numberOf, rows, width } from "./testing";
 
 const me = vi.hoisted(() => ({ id: "a-reader" as string | null }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: me.id !== null, user: me.id ? { id: me.id } : null }) }));
@@ -57,7 +57,7 @@ describe("the step viewer on the phone", () => {
     expect(block.style.marginTop).toBe(`${RECIPE.phoneCard.aboveBlock}px`);
     expect(block.style.gap).toBe(`${RECIPE.phoneBlock.gap}px`);
     expect(within(block).getByText("Write the engine from the rules table").style.fontSize).toBe(`${RECIPE.phoneBlock.titleSize}px`);
-    expect(within(block).getByPlaceholderText("Comment on Step 6")).toBeTruthy();
+    expect(within(block).getByPlaceholderText(`Comment on Step ${numberOf(STEP)}`)).toBeTruthy();
   });
 
   it("says the step's title once, and never in the card", () => {
@@ -90,7 +90,7 @@ describe("the step viewer on the phone", () => {
 
   it("a number moves the track to its step", () => {
     const viewer = open();
-    fireEvent.click(within(now(viewer)).getByRole("button", { name: /^Step 7, / }));
+    fireEvent.click(within(now(viewer)).getByRole("button", { name: namesStep(N[11]) }));
     expect(at(viewer).getAttribute("data-step-id")).toBe(N[11]);
   });
 
@@ -129,7 +129,7 @@ describe("the step viewer on the phone", () => {
     const conversation = sheet.querySelector<HTMLElement>("[data-step-conversation]")!;
     expect(within(conversation).getByRole("heading").textContent).toBe("1 suggestion");
     expect(conversation.querySelectorAll('[data-testid="comment"]')).toHaveLength(1);
-    expect(document.activeElement).toBe(within(conversation).getByLabelText("Comment on Step 6"));
+    expect(document.activeElement).toBe(within(conversation).getByLabelText(`Comment on Step ${numberOf(STEP)}`));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(document.querySelector("[data-step-sheet]")).toBeNull());
@@ -186,7 +186,7 @@ describe("the step viewer on the phone", () => {
 
   it("a swipe that ends over the button it began on is not a press of it", () => {
     const viewer = open();
-    const chip = within(now(viewer)).getByRole("button", { name: /^Step 9, / });
+    const chip = within(now(viewer)).getByRole("button", { name: namesStep(N[13]) });
     fireEvent.pointerDown(chip, { clientX: 100, clientY: 600, button: 0 });
     fireEvent.pointerMove(chip, { clientX: 100, clientY: 500 });
     fireEvent.pointerUp(chip, { clientX: 100, clientY: 400 });

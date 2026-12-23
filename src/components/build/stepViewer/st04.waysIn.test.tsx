@@ -81,10 +81,10 @@ describe("the build page's List", () => {
     expect(document.activeElement).toBe(card(STEP));
   });
 
-  it("Enter on a focused card opens it, on a prompt, a check, a file and an agent alike", async () => {
+  it("Enter on a focused card opens it, on a prompt, a check and an agent alike", async () => {
     mountPage(1440);
     unfold();
-    for (const id of [STEP, N[11], N[18], N[22]]) {
+    for (const id of [STEP, N[11], N[22]]) {
       fireEvent.keyDown(card(id), { key: "Enter" });
       expect(await openOn()).toBe(id);
       fireEvent.keyDown(screen.getByTestId("step-viewer"), { key: "Escape" });

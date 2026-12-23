@@ -38,6 +38,7 @@
 // does, it never throws, and it is a label: no signal reads it, completeness
 // does not count it, and the gallery neither ranks nor gates on it.
 
+import { isMissingColumn } from "@/lib/classify/storage";
 import { supabase } from "@/integrations/supabase/client";
 import { createBuild, getBuildHeader, listDraftBuildsByCreator } from "./builds";
 import { asImportProvenance, type ImportProvenance } from "./importProvenance";
@@ -100,7 +101,7 @@ export interface ClaimTarget {
   id: string;
   title: string;
   updated_at: string;
-  /** Parts (nodes) and steps (events) it holds. Null when they were not counted. */
+  /** Parts (nodes) it holds, and its steps as the build page counts them (`builds.step_count`). Null when they were not counted. */
   part_count: number | null;
   step_count: number | null;
 }
@@ -377,22 +378,22 @@ function isProposal(value: unknown): value is TranscriptProposal {
 }
 
 /**
- * Named columns for the counts read: the id and two embedded counts, nothing else.
+ * Named columns for the counts read: the id, one embedded count and the stored step count, nothing else.
  *
- * Each embed names the foreign key it counts through. builds is joined to
- * build_nodes three ways (a build's parts, hero_node_id, solves_node_id) and to
- * build_events two ways (a build's steps, forked_from_event_id), and PostgREST
+ * The embed names the foreign key it counts through. builds is joined to
+ * build_nodes three ways (a build's parts, hero_node_id, solves_node_id), and PostgREST
  * refuses an embed that does not say which with PGRST201, before it reads a
  * row. The gallery and the connector's list_drafts name build_nodes' key the
  * same way.
  */
-const TARGET_COUNT_COLUMNS =
-  "id, build_nodes!build_nodes_build_id_fkey(count), build_events!build_events_build_id_fkey(count)";
+const TARGET_COUNT_COLUMNS = "id, build_nodes!build_nodes_build_id_fkey(count)";
+/** TR-02: the stored count of steps (`storedCountsOf`), a column that may not be live yet. */
+const TARGET_STEP_COLUMN = "step_count";
 
 interface TargetCountRow {
   id: string;
   build_nodes: Array<{ count: number }> | null;
-  build_events: Array<{ count: number }> | null;
+  step_count?: number | null;
 }
 
 /**
@@ -400,7 +401,7 @@ interface TargetCountRow {
  * destination picker.
  *
  * The list is listDraftBuildsByCreator, unchanged. The counts are one further
- * read — embedded counts over the same ids — so a creator with fifty drafts
+ * read — over the same ids — so a creator with fifty drafts
  * costs two queries rather than fifty-one, and the list never carries a
  * draft's nodes or events themselves.
  */
@@ -410,18 +411,16 @@ export async function listClaimTargets(): Promise<ClaimTarget[]> {
   if (drafts.length === 0) return [];
 
   const ids = drafts.map((draft) => draft.id);
-  const { data, error } = await supabase
-    .from("builds")
-    .select(TARGET_COUNT_COLUMNS)
-    .in("id", ids)
-    .limit(ids.length);
+  const read = (columns: string) => supabase.from("builds").select(columns).in("id", ids).limit(ids.length);
+  let { data, error } = await read(`${TARGET_COUNT_COLUMNS}, ${TARGET_STEP_COLUMN}`);
+  if (error && isMissingColumn(error)) ({ data, error } = await read(TARGET_COUNT_COLUMNS));
   if (error) throw buildLayerError("listClaimTargets (counts)", error);
 
-  const counts = new Map<string, { parts: number; steps: number }>();
+  const counts = new Map<string, { parts: number; steps: number | null }>();
   for (const row of (data ?? []) as unknown as TargetCountRow[]) {
     counts.set(row.id, {
       parts: asCount(row.build_nodes?.[0]?.count),
-      steps: asCount(row.build_events?.[0]?.count),
+      steps: typeof row.step_count === "number" ? row.step_count : null,
     });
   }
 
@@ -430,7 +429,7 @@ export async function listClaimTargets(): Promise<ClaimTarget[]> {
     title: draft.title,
     updated_at: draft.updated_at,
     part_count: counts.get(draft.id)?.parts ?? 0,
-    step_count: counts.get(draft.id)?.steps ?? 0,
+    step_count: counts.get(draft.id)?.steps ?? null,
   }));
 }
 

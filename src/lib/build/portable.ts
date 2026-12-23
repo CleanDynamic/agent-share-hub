@@ -41,7 +41,7 @@ import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
 import { effectiveSettings } from "./effectiveSettings";
 import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel, stepTitle, type Step } from "./graph";
 import { pieceLabel, sessionNumbersOf } from "./placement";
-import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
+import { groupOutputs, groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { EFFORT_LABEL } from "./tileExtras";
 import { DATASET_FACT_KEYS, DATASET_STATE_LABEL, datasetOf, datasetStateOf } from "./sourceTiles";
@@ -383,7 +383,7 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
 /**
  * BP-02: what the page calls each piece its title does not name. A piece with no number is named by `pieceLabel`
  * ("Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
- * title, as the List draws it ("iht-rules-2026-27.md").
+ * title, as the List draws it ("iht-rules-2026-27.md"), and a piece a step made by its own name.
  */
 function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): Map<string, string> {
   const making = (record.build as { making?: unknown }).making as Making | undefined;
@@ -396,11 +396,12 @@ function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): M
     }
   };
   walk(steps);
+  const made = new Map(Object.values(groupOutputs(stepGroups(record.tree))).flatMap((list) => list.map((one): [string, string] => [one.id, one.name])));
   const sessionNumber = sessionNumbersOf(record.tree, making && typeof making === "object" ? making : null, steps);
   const out = new Map<string, string>();
   const visit = (nodes: readonly NodeTree[]) => {
     for (const node of nodes) {
-      const label = stepById.has(node.id) ? (node.title?.trim() ? null : defaults.get(node.id)) : pieceLabel(record.tree, node.id, sessionNumber);
+      const label = stepById.has(node.id) ? (node.title?.trim() ? null : (defaults.get(node.id) ?? made.get(node.id))) : pieceLabel(record.tree, node.id, sessionNumber);
       if (label?.trim() && label !== node.title) out.set(node.id, label.trim());
       visit(node.children);
     }

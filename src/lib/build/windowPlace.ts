@@ -2,7 +2,7 @@
  * WD-01 (README Decision 5): where a step window says it is. One function for every frame, so a prompt's window, a dataset's
  * window and a reader's window never say it two ways.
  *
- *   Line 1, the eyebrow   the step's number and kind: "1 · Prompt", "1.2 · Dataset · Part of Step 1"
+ *   Line 1, the eyebrow   the step's number and kind, "Step 1 · Prompt"; for a piece inside a step, TR-02, "1.1 · Dataset · Step 1"
  *   Line 3, the place     the rest: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9"
  *
  * "Step n of m" counts the session's steps in List order (SW-02, README Decision 10). A tile inside a step says the position of
@@ -11,7 +11,6 @@
  * PURE.
  */
 
-import { CODE_INSIDE_COPY } from "./codeInside";
 import { CODE_PROMPT_NAME, groupKind, stepLabel, groupOfStep, type SessionGroup, type Step } from "./graph";
 import { REF_KIND } from "./postRefs";
 import { STEP_GROUP_COPY } from "./stepGroups";
@@ -43,12 +42,13 @@ export const parentNumberOf = (step: Pick<Step, "number" | "inside">): string | 
 export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView">>): string =>
   step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
 
-/** Line 1: "1.2 · Dataset · Part of Step 1". */
+/** The step a piece is inside: by its nesting, or the step that made it. Null for a step of its own. */
+const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView">>): string | null => step.codeView?.madeBy?.number ?? parentNumberOf(step);
+
+/** Line 1: "Step 4 · Prompt"; TR-02: "4.2 · Code · Step 4" for a piece inside a step. */
 export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion">>): string {
-  const parent = parentNumberOf(step);
-  // WD-14 (Decision 18): code says where it sits: "3.2 · Code · Sent with Step 3", "3.3 · Code · Made by Step 3", "6.1 · Code" in a manual step.
-  const where = step.kind === "code" && step.codeView ? (step.codeView.role === "sent" && parent ? CODE_INSIDE_COPY.sentWith(parent) : step.codeView.role === "made" && step.codeView.madeBy ? CODE_INSIDE_COPY.madeBy(step.codeView.madeBy.number) : null) : parent ? STEP_GROUP_COPY.partOf(parent) : null;
-  return [step.number ? stepLabel(step.number) : null, isInstructions(step) ? null : windowKindOf(step), step.kind === "code" && step.codeView?.role === "manual" ? null : where, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
+  const inside = insideStepOf(step);
+  return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
 /** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */

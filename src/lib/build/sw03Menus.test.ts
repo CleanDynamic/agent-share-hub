@@ -34,13 +34,13 @@ describe("the export uses the page's numbers", () => {
   it("keeps each path and adds the page's number beside it", () => {
     const dataset = flat(portable.nodes).find((node) => node.title === "tickets.csv");
     expect(dataset?.path).toBe("1.1");
-    expect(dataset?.step).toBe("Step 1.2");
+    expect(dataset?.step).toBe("Step 1.1");
     expect(flat(portable.nodes).find((node) => node.title === "Plan the ticket router")?.step).toBe("Step 1");
   });
 
-  it("labels the markdown's pieces Step 1.2, the piece the page calls Step 1.2", () => {
+  it("labels the markdown's pieces Step 1.1, the piece the page calls Step 1.1", () => {
     const markdown = toMarkdown(portable);
-    expect(markdown).toContain("Step 1.2 · tickets.csv");
+    expect(markdown).toContain("Step 1.1 · tickets.csv");
     expect(markdown).toContain("Step 1 · Plan the ticket router");
     expect(markdown).not.toContain("1.1. tickets.csv");
   });

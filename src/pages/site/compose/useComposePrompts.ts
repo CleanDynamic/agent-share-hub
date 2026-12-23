@@ -92,6 +92,7 @@ import {
   dismissSuggestion,
   madeFileNamesOf,
   madeFilesOf,
+  makersOf,
   MANUAL_STEP_TYPE,
   moveStep,
   placeStepAfter,
@@ -599,7 +600,7 @@ export function useComposePrompts({
   const dropFile = async (fileId: string) => {
     const use: Use = { kind: "file", node_id: fileId };
     for (const user of allNodes(nodes.current())) {
-      if (!usesOf(user).some((entry) => entry.kind === use.kind && entry.node_id === use.node_id)) continue;
+      if (!usesOf(user).some((entry) => entry.kind !== "tool" && entry.node_id === use.node_id)) continue;
       const fresh = findNode(nodes.current(), user.id);
       if (fresh) nodes.record(fresh.id, await removeUse(rowOf(fresh), use));
     }
@@ -607,12 +608,12 @@ export function useComposePrompts({
     nodes.record(fileId, null);
   };
 
-  /** Before a step goes: each file it makes goes too, and (RT-05) every route lets go of the Tool tiles going with it. */
+  /** Before a step goes: what it brought back goes too (TR-02: files, code, commands and text), and (RT-05) every route lets go of the Tool tiles going with it. */
   const dropMadeFiles = async (stepId: string) => {
     const within = new Set(idsWithin(findNode(nodes.current(), stepId)));
     await dropFromRoutes(nodes, [...within]);
-    for (const [fileId, maker] of madeFilesOf(nodes.current())) {
-      if (within.has(maker)) await dropFile(fileId);
+    for (const [fileId, maker] of makersOf(nodes.current())) {
+      if (within.has(maker) && !within.has(fileId)) await dropFile(fileId);
     }
   };
 
@@ -910,7 +911,7 @@ export function useComposePrompts({
   /** TF-08: take a made file out of the build, and out of the steps that use it. Anything that is not a made file is left alone. */
   const removeMadeFile = (fileId: string) =>
     void attempt("Couldn't remove the file. Try again.", async () => {
-      if (madeFilesOf(nodes.current()).has(fileId)) await dropFile(fileId);
+      if (makersOf(nodes.current()).has(fileId)) await dropFile(fileId);
     }, undefined);
 
   const addPiece = (kind: "tool" | "result", name?: string) =>

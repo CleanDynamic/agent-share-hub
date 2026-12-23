@@ -68,7 +68,7 @@ describe("LC-02 words", () => {
 });
 
 describe("LC-02 the List (R1, R2, R5)", () => {
-  const outputs = { p1: [{ id: "o1", number: "1.4", name: "routing-plan.md" }] };
+  const outputs = { p1: [{ id: "o1", number: "1.3", name: "routing-plan.md" }] };
 
   it("heads the attached items by their count and the output by 'Output'", () => {
     list(buildSteps(tree()), { outputs });
@@ -81,14 +81,14 @@ describe("LC-02 the List (R1, R2, R5)", () => {
     for (const item of items()) expect(item.textContent).not.toMatch(/Part of Step/);
     const output = screen.getByTestId("output-tile");
     expect(within(output).queryByText("Output")).toBeNull();
-    expect(output.textContent).toBe("1.4routing-plan.md");
+    expect(output.textContent).toBe("1.3routing-plan.md");
     // The number and kind are still said: the name for a reader keeps the step it is in.
-    expect(output.getAttribute("aria-label")).toContain("Part of Step 1");
+    expect(output.getAttribute("aria-label")).toContain("· Step 1:");
   });
 
-  it("R2: a post attachment of an item inside a step still says 'Part of Step 1'", () => {
+  it("R2: a post attachment of an item inside a step still says 'Step 1'", () => {
     const snapshot = groupStepSnapshot(tree(), tree()[0].children?.[0] as NodeTree, { id: "b", title: "Build" } as never);
-    expect(snapshot.note).toBe("Part of Step 1");
+    expect(snapshot.note).toBe("Step 1");
   });
 
   it("an attached item and an output item share their grid, padding, number width and first column, so equal one-line items are equally tall", () => {

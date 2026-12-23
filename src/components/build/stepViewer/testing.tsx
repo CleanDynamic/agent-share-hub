@@ -18,8 +18,16 @@ import type { StepViewerSource } from "./stepViewerSource";
 export { N, S };
 export const tree = nestNodes(nodes as never) as NodeTree[];
 export const view = readerViewOf({ making: making as never }, tree, new Map())!;
-/** Step 6, "Write the engine from the rules table". */
+/** "Write the engine from the rules table". */
 export const STEP = N[9];
+/** A step's number as the page gives it: the page numbers the steps, so no test writes one down. */
+export const numberOf = (id: string): string => {
+  const entry = view.steps.find((one) => one.step.id === id);
+  if (!entry) throw new Error(`${id} is no step of the example build`);
+  return entry.step.number;
+};
+/** A chip or number that names a step: "Step 4, Write the engine". */
+export const namesStep = (id: string) => new RegExp(`^Step ${numberOf(id)}, `);
 
 export const rows = COMMENTS.map((row) => ({
   id: row.id,

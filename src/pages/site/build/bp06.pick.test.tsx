@@ -76,8 +76,8 @@ describe("Part 1: what each row uses", () => {
     expect(row(v, "Haiku 5.5").ids).toEqual([N[22], INSTRUCTIONS]);
     expect(row(v, "Haiku 5.5").sessions).toBeUndefined();
     expect(row(v, "Microsoft 365").ids).toEqual([N[19]]);
-    // estates-clean.csv: made in Step 4 (with its datasets), its own tile Step 5, used in Steps 6 (with its repository) and 12.
-    expect(row(v, "estates-clean.csv").ids).toEqual([N[6], N[4], N[5], N[7], N[9], N[8], N[15]]);
+    // estates-clean.csv: made in Step 3 (with its datasets), used in Step 4 (with its repository) and Step 8.
+    expect(row(v, "estates-clean.csv").ids).toEqual([N[6], N[4], N[5], N[9], N[8], N[15]]);
   });
   it("gives the other groups nothing to pick", () => {
     for (const one of v.need.filter((group) => group.key !== "tools" && group.key !== "files").flatMap((group) => group.rows)) expect(one.ids).toBeUndefined();
@@ -114,7 +114,7 @@ describe("Parts 2 and 3: one selection, both ways, and the light", () => {
     expect(light()).toContain(`[data-session-key="${S.engine}"]`);
     expect(light()).toContain(`[data-session-key="${S.gifts}"]`);
     expect(light()).not.toContain(`[data-session-key="${S.edges}"]`);
-    expect(announce).toHaveBeenCalledWith("estates-clean.csv: 4 steps in 3 sessions");
+    expect(announce).toHaveBeenCalledWith("estates-clean.csv: 3 steps in 3 sessions");
   });
   it("lights every row a selected step uses, and picking one lets go of the other", () => {
     page(view());

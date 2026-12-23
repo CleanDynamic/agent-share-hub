@@ -3,29 +3,33 @@
  * with it and the tiles that came back from it. Every tile stays its own tile; this only says which group each belongs to and
  * its number in it. Pure, worked out from the stored nodes when it is read (Decision 13): nothing here is stored.
  *
- * Order inside a group (Decision 2): the instruction (n.1), then the tiles sent with it (its nested tiles in their stored order,
- * then, for a prompt, its attachments in the order of its inputs), then its outputs (the files it made, then the Results that
- * name it). `buildSteps` numbers the nested tiles the same way (`readStep`), so each piece has one number and never two.
- * A step with nothing sent with it and no outputs is a group of one and keeps its single number.
+ * TR-02 (tile rule Decision 2, which replaces SW-02's): the instruction is the step and is numbered n. The pieces inside it are n.1,
+ * n.2 and on: the tiles sent with it (its nested tiles in their stored order, then, for a prompt, its attachments in the order of its
+ * inputs), then its outputs (the files, code, commands and text it made in the order recorded, then the Results that name it).
+ * `buildSteps` numbers the nested tiles the same way (`readStep`), so each piece has one number and never two. An agent's prompts and
+ * a team's agents keep n.1 and on as they always have, so what an agent or team made is numbered after them.
  */
 
 import { ROUTE_VIEW_COPY } from "./routeView";
-import { buildStepsBare, CODE_TYPE, FILE_TYPE, kindOfNode, madeByOf, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
-import type { NodeTree } from "./types";
+import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
+import { outputEyebrowOf, outputNameOf } from "./outputKind";
+import type { BuildNode, NodeTree } from "./types";
 
 /** What a piece is to its group. */
 export type GroupRole = "instruction" | "sent" | "output";
 
-/** What a piece is: a step's own kind, an attachment of a prompt, a file a step made, or a Result. */
+/** What a piece is: a step's own kind, an attachment of a prompt, something a step made (a file, code, a command or text), or a Result. */
 export type GroupPieceKind = StepKind | "attachment" | "made" | "result";
 
 export interface GroupPiece {
   id: string;
-  /** "3" for a group of one, else "3.1" for the instruction, "3.2" and on for the rest. */
+  /** "3" for the instruction, "3.1" and on for the rest. */
   number: string;
   role: GroupRole;
   kind: GroupPieceKind;
   name: string;
+  /** TR-02: the line over a piece the step made: "Code · TypeScript · 84 lines". */
+  eyebrow?: string;
 }
 
 export interface StepGroup {
@@ -39,7 +43,7 @@ export interface StepGroup {
   pieces: GroupPiece[];
 }
 
-/** README Decision 3: a manual step and a check stay steps of their own. A check keeps the test files it was run on (CA-05 P7). */
+/** SW README Decision 3: nothing is sent with a manual step but the code written by hand in it. TR-02: what came back from it is inside it like any step's. */
 export const NEVER_GROUPED: ReadonlySet<StepKind> = new Set<StepKind>(["manual"]);
 
 const sub = (number: string, at: number): string => `${number}.${at}`;
@@ -48,23 +52,40 @@ const flatNodes = (tree: readonly NodeTree[]): NodeTree[] => tree.flatMap((node)
 
 const titleOf = (node: NodeTree): string => {
   const payload = node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>) : {};
-  const named = [node.title, payload.title, node.type === CODE_TYPE ? payload.filename : undefined, payload.summary, payload.url].find((value) => typeof value === "string" && value.trim());
+  const named = [node.title, payload.title, node.type === CODE_TYPE ? payload.filename : undefined, outputNameOf(node), payload.summary, payload.url].find((value) => typeof value === "string" && value.trim());
   return (named as string | undefined)?.trim() ?? "Untitled";
 };
+
+/** TR-02: outputs in the order their source recorded (`payload.order`), when all of them say one; else in stored order, as before. */
+function inRecordedOrder(list: readonly NodeTree[]): NodeTree[] {
+  const orderOf = (node: NodeTree): number | null => {
+    const order = node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>).order : null;
+    return typeof order === "number" && Number.isFinite(order) ? order : null;
+  };
+  const recorded = list.every((node) => orderOf(node) !== null);
+  const position = (node: NodeTree) => node.position ?? Number.MAX_SAFE_INTEGER;
+  // A nested piece's position counts inside its step, so without a recorded order it follows the pieces stored beside the steps.
+  return [...list].sort((a, b) => (recorded ? (orderOf(a) as number) - (orderOf(b) as number) : Number(a.parent_id !== null) - Number(b.parent_id !== null)) || position(a) - position(b));
+}
+
+/** How many numbers of a step are taken before what was sent with it: an agent's instructions and prompts, a team's agents. */
+const childrenBefore = (step: Pick<Step, "kind" | "children">): number => (step.kind === "agent" || step.kind === "team" ? step.children.length : 0);
 
 /** The groups of steps already read by `buildSteps`, with the outputs read from `tree`. */
 export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]): StepGroup[] {
   const nodes = flatNodes(tree);
   const madeBy = new Map<string, NodeTree[]>();
   const results = new Map<string, NodeTree[]>();
+  const makers = makersOf(tree);
   for (const node of nodes) {
-    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Made in this session, not an output: only a File is.
-    // WD-11 (Decision 20): code a step made is its output like a file, numbered after what was sent with it.
-    const maker = node.parent_id === null && (node.type === FILE_TYPE || node.type === CODE_TYPE) ? madeByOf(node) : null;
+    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Made in this session, not an output. TR-02: files,
+    // code, commands and text are (`makersOf`).
+    const maker = makers.get(node.id);
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
     if (node.type !== RESULT_TYPE) continue;
     const from = usesOf(node).find((use) => use.kind === "output")?.node_id;
-    if (from) results.set(from, [...(results.get(from) ?? []), node]);
+    const at = from ? (makers.get(from) ?? from) : null;
+    if (at) results.set(at, [...(results.get(at) ?? []), node]);
   }
   const byPosition = (list: NodeTree[]) => [...list].sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
   return steps.map((step) => {
@@ -75,19 +96,17 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
     if (!NEVER_GROUPED.has(step.kind)) {
       for (const tile of step.sentWith ?? []) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
       for (const attachment of step.attachments ?? []) rest.push({ id: attachment.id, role: "sent", kind: "attachment", name: attachment.name });
-      for (const file of byPosition(madeBy.get(step.id) ?? [])) rest.push({ id: file.id, role: "output", kind: "made", name: titleOf(file) });
-      for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
     }
-    const alone = rest.length === 0;
-    // A manual step has no instruction to number: it keeps its own number and its code is 6.1, 6.2.
-    const manual = step.kind === "manual";
-    const head: GroupPiece = { id: step.id, number: alone || manual ? step.number : sub(step.number, 1), role: "instruction", kind: step.kind, name: stepTitle(step) };
+    for (const made of inRecordedOrder(madeBy.get(step.id) ?? [])) rest.push({ id: made.id, role: "output", kind: "made", name: titleOf(made), eyebrow: outputEyebrowOf(made) });
+    if (!NEVER_GROUPED.has(step.kind)) for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
+    const head: GroupPiece = { id: step.id, number: step.number, role: "instruction", kind: step.kind, name: stepTitle(step) };
+    const before = childrenBefore(step);
     return {
       id: step.id,
       number: step.number,
       kind: step.kind,
       sessionId: step.sessionId,
-      pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, i + (manual ? 1 : 2)) }))],
+      pieces: [head, ...rest.map((piece, i) => ({ ...piece, number: sub(step.number, before + i + 1) }))],
     };
   });
 }
@@ -97,22 +116,22 @@ export function stepGroups(tree: readonly NodeTree[]): StepGroup[] {
   return stepGroupsOf(buildStepsBare(tree), tree);
 }
 
-/** Each piece's place: its group and its own number. The instruction of a group of one is the group's number. */
+/** Each piece's place: its group and its own number. */
 export function groupPlaces(groups: readonly StepGroup[]): Map<string, { group: StepGroup; piece: GroupPiece }> {
   const out = new Map<string, { group: StepGroup; piece: GroupPiece }>();
   for (const group of groups) for (const piece of group.pieces) out.set(piece.id, { group, piece });
   return out;
 }
 
-/** The number a piece is called by: the group's own for its instruction, "3.2" for a piece inside. */
-export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): string => (place.piece.role === "instruction" ? place.group.number : place.piece.number);
+/** The number a piece is called by: "3" for the instruction, "3.2" for a piece inside. */
+export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): string => place.piece.number;
 
 /** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
 export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
 
-/** SW-02's words. README Decision 10: "Part of Step 3", for a piece inside a group. */
+/** SW-02's words. TR-02: a piece's place is its step, "4.2 · Code · Step 4". */
 export const STEP_GROUP_COPY = {
-  partOf: (number: string) => `Part of ${stepLabel(number)}`,
+  partOf: (number: string) => stepLabel(number),
   /** SW-03a P6: a tile's window opened from its address goes back to its step's window. */
   backTo: (number: string) => `Back to ${stepLabel(number)}`,
   /** LC-02 (README Decision 3): the heading over a step's attached items is their count, and names no step: the step is already said. */
@@ -137,32 +156,36 @@ export const insideLabelOf = (step: Pick<Step, "kind">, count: number, subagents
   return [count > subagents ? STEP_GROUP_COPY.attached(count - subagents) : null, subagents > 0 ? ROUTE_VIEW_COPY.count(subagents) : null].filter(Boolean).join(" · ") || STEP_GROUP_COPY.attached(count);
 };
 
-/** A file a step made, as the List draws it under the step: its number in the group and its name. */
+/** A piece a step made, as the List draws it inside the step: its number, its name and the line over it. */
 export interface GroupOutput {
   id: string;
   number: string;
   name: string;
+  /** TR-02: "Code · TypeScript · 84 lines". Absent where only a file's name is known. */
+  eyebrow?: string;
 }
 
-/** The files each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
+/** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
 export function groupOutputs(groups: readonly StepGroup[]): Record<string, GroupOutput[]> {
   const out: Record<string, GroupOutput[]> = {};
   for (const group of groups) {
     const made = group.pieces.filter((piece) => piece.kind === "made");
-    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name }));
+    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null) }));
   }
   return out;
 }
 
-/** The same from the steps and the build's files (the build page has its files, not its tree), in the files' order. */
-export function outputsOfFiles(steps: readonly Step[], files: readonly { id: string; name: string; madeBy?: string | null }[]): Record<string, GroupOutput[]> {
+/**
+ * The same from the steps and the build's files, in the files' order, where a page has its files and not its tree (the map). A file
+ * that carries its `number` (`groupOutputs`) shows it, so a command drawn before it in the List is not counted twice or skipped.
+ */
+export function outputsOfFiles(steps: readonly Step[], files: readonly { id: string; name: string; madeBy?: string | null; number?: string | null }[]): Record<string, GroupOutput[]> {
   const out: Record<string, GroupOutput[]> = {};
   for (const step of steps) {
-    if (NEVER_GROUPED.has(step.kind)) continue;
     const made = files.filter((file) => file.madeBy === step.id);
     if (made.length === 0) continue;
-    const before = 1 + (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0);
-    out[step.id] = made.map((file, i) => ({ id: file.id, number: sub(step.number, before + i + 1), name: file.name }));
+    const before = childrenBefore(step) + (step.sentWith?.length ?? 0) + (step.attachments?.length ?? 0);
+    out[step.id] = made.map((file, i) => ({ id: file.id, number: file.number ?? sub(step.number, before + i + 1), name: file.name }));
   }
   return out;
 }
@@ -193,44 +216,30 @@ export function sentTogetherOf(
 
 /**
  * SW-03 P1: what a compact tile counts of a group read from flat rows (a feed card's nodes, which hold no tree): the tiles nested in
- * the step and the files that name it as their maker. An agent's prompts and a team's agents are pieces of their own step, not sent
- * with it, and a manual step or a check groups nothing, so those count none. A prompt's attachments are in its payload, which the
+ * the step and the pieces it made (`makersOf`). An agent's prompts and a team's agents are pieces of their own step, not sent
+ * with it, and nothing is sent with a manual step but its code or with a check, so those count none. A prompt's attachments are in its payload, which the
  * rows do not carry: they are not counted here.
  */
-export function groupCountsOfRows(rows: readonly { id: string; parent_id: string | null; type: string; made_by?: string | null; payload?: unknown }[], step: { id: string; type: string; payload?: unknown }): { sent: number; outputs: number } {
+export function groupCountsOfRows(rows: readonly (Pick<BuildNode, "id" | "parent_id" | "type"> & { position?: number | null; payload?: unknown; source_ref?: unknown })[], step: { id: string; type: string; payload?: unknown }): { sent: number; outputs: number } {
   const kind = kindOfNode(step);
+  const makers = makersOf(rows);
   const holds = kind !== undefined && !NEVER_GROUPED.has(kind) && kind !== "check" && kind !== "agent" && kind !== "team";
   return {
     // WD-11: a manual step holds code only, so it counts the code inside it.
-    sent: holds ? rows.filter((row) => row.parent_id === step.id).length : kind === "manual" ? rows.filter((row) => row.parent_id === step.id && row.type === CODE_TYPE).length : 0,
-    // SW-05: only a file a step made is its output; a piece built in the session with `made_by` is not counted here.
-    outputs: kind !== undefined && !NEVER_GROUPED.has(kind) ? rows.filter((row) => row.made_by === step.id && (row.type === FILE_TYPE || row.type === CODE_TYPE)).length : 0,
+    sent: holds ? rows.filter((row) => row.parent_id === step.id && !makers.has(row.id)).length : kind === "manual" ? rows.filter((row) => row.parent_id === step.id && row.type === CODE_TYPE).length : 0,
+    // SW-05: a piece built in the session with `made_by` is not an output. TR-02: files, code, commands and text are (`makersOf`).
+    outputs: kind !== undefined ? rows.filter((row) => OUTPUT_TYPES.has(row.type) && makers.get(row.id) === step.id).length : 0,
   };
 }
 
 /**
- * SW-03 P2, SW-03a P4: a step, then its tiles indented under it ("Step 2", "    Step 2.4 · routing-plan.md"). The comment's output
+ * SW-03 P2, SW-03a P4: a step, then its tiles indented under it ("Step 2", "    Step 2.3 · routing-plan.md"). The comment's output
  * picker and the OpenBuilds attach picker list steps with it, so a tile is always read under its step the same way.
  */
 export const outputChoiceLabel = (view: { name: string; badge: string; title: string | null }): string => {
   const words = view.title ? `${view.name} · ${view.title}` : view.name;
   return parentNumberOf(view.badge) ? `\u00a0\u00a0\u00a0\u00a0${words}` : words;
 };
-
-/**
- * SW-03a P4: a tile nested in a top-level step, numbered in its group from stored rows alone ("2.3"): the step's place among the
- * top-level steps, then the tile's place among the step's nested tiles in their order, after the instruction (n.1). Null for a
- * top-level step, or a row whose step is not among `tops`. Attachments, which live in a prompt's payload, are not rows here.
- */
-export function nestedNumberOf(rows: readonly { id: string; parent_id: string | null; position: number | null }[], tops: readonly { id: string }[], id: string): { number: string; parent: string } | null {
-  const row = rows.find((candidate) => candidate.id === id);
-  if (!row?.parent_id) return null;
-  const at = tops.findIndex((top) => top.id === row.parent_id);
-  if (at < 0) return null;
-  const siblings = rows.filter((candidate) => candidate.parent_id === row.parent_id).sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
-  const parent = String(at + 1);
-  return { number: `${parent}.${siblings.findIndex((candidate) => candidate.id === id) + 2}`, parent };
-}
 
 /** SW-03a P5: the ids a step's foot counts: the step and, for an instruction, every tile of its group. A tile inside a step, itself. */
 export function groupCountIds(step: Step, outputs?: Readonly<Record<string, readonly GroupOutput[]>>): string[] {
