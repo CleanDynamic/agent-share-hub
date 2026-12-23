@@ -33,8 +33,14 @@ afterEach(() => {
 const card = () => screen.getByTestId("sandbox-card");
 const row = (name: string) => within(card()).getByRole("button", { name: new RegExp(`^${name}`) });
 
+/** The section starts hidden while it is empty, and stays shown for the visit once it is brought back. */
+const bringDetails = () => {
+  const back = within(card()).queryByRole("button", { name: "Bring back Build details" });
+  if (back) fireEvent.click(back);
+};
+
 function mount(over: Partial<SandboxCardProps>) {
-  const props: SandboxCardProps = { ...sandboxViewProps("bakery"), title: "Bakery homepage", description: "", onTitle: vi.fn(), onDescription: vi.fn(), onFiles: vi.fn(), open: true, onOpenChange: vi.fn(), field: null, phone: false, ...over };
+  const props: SandboxCardProps = { ...sandboxViewProps("bakery"), title: "Bakery homepage", description: "", onTitle: vi.fn(), onDescription: vi.fn(), onFiles: vi.fn(), open: true, onOpenChange: vi.fn(), phone: false, ...over };
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -45,24 +51,22 @@ function mount(over: Partial<SandboxCardProps>) {
 }
 
 describe("UX-07 P6: the switch in the Card", () => {
-  it("sits in Build details, on by default, with its note, and Save writes it", async () => {
+  it("sits in Build details, on by default, with its note, and a press writes it", () => {
     const onTopicSourceSwitch = vi.fn();
     mount({ onTopicSourceSwitch });
-    fireEvent.click(row("Build details"));
+    bringDetails();
     expect(screen.queryByText("Open a bounty")).toBeNull();
     fireEvent.click(row("Posts"));
     const toggle = screen.getByRole("switch", { name: TOPIC_SOURCE_LABEL });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     expect(screen.getByTestId("topic-source-note").textContent).toBe(TOPIC_SOURCE_NOTE);
     fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(onTopicSourceSwitch).toHaveBeenCalledWith(false));
+    expect(onTopicSourceSwitch).toHaveBeenCalledWith(false);
   });
 
   it("is not offered where the page gives no way to write it", () => {
     mount({});
-    fireEvent.click(row("Build details"));
+    bringDetails();
     expect(within(card()).queryByRole("button", { name: /^Posts/ })).toBeNull();
   });
 });

@@ -708,6 +708,18 @@ function BuildPageBody() {
     return readerViewOf(build, tree, files);
   }, [build, tree, media.data]);
   const stepsOn = reader !== null;
+  /* CL-07: each step by its id, for the steps an answer in the classification window came from. */
+  const stepLinks = useMemo(() => {
+    const out = new Map<string, { label: string; to: string }>();
+    const add = (entries: readonly ReaderStep[]) => {
+      for (const entry of entries) {
+        out.set(entry.step.id, { label: `Step ${entry.step.number} · ${entry.title}`, to: `/b2/${build?.slug}${pieceHash({ kind: "node", id: entry.step.id })}` });
+        add(entry.children);
+      }
+    };
+    add(reader?.steps ?? []);
+    return out;
+  }, [reader, build?.slug]);
   const hasRuntime = hasRuntimeFacts((reader?.steps ?? []).map((entry) => entry.step));
   /* CA-04 P4: every session's setup, from the chats that start them. */
   const setupItems = useMemo(
@@ -769,8 +781,10 @@ function BuildPageBody() {
         // SW-03 P3: a tile inside a step (Step 2.3) is found in its group, which `StepsList` scrolls to.
         const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[]; sentWith?: readonly unknown[] }[]): boolean =>
           list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list) || inSteps((entry.sentWith ?? []) as typeof list));
-        const inNeed = reader.need.some((group) => group.rows.some((row) => row.id === id));
-        if (inSteps(reader.steps) || inNeed) {
+        const inNeed = reader.need.some((group) => group.rows.some((row) => (row.id ?? row.pieceId) === id));
+        // TR-03: a piece a step brought back is found in that step.
+        const made = Object.values(reader.map.outputs ?? {}).some((pieces) => pieces.some((piece) => piece.id === id));
+        if (inSteps(reader.steps) || inNeed || made) {
           setTab("anatomy");
           setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
           return true;
@@ -821,7 +835,7 @@ function BuildPageBody() {
      for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
      section is near). */
   const pieceDirectory = useMemo(
-    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, outputs: reader.map.outputs, built: reader.built, setup: reader.setup }) : null),
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, outputs: reader.map.outputs, made: reader.made, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
   /* CN-04: a piece's own address shares as that piece: its name, its words and its picture, else the build's cover. */
@@ -1424,6 +1438,7 @@ function BuildPageBody() {
             classification={classification.data?.live ? classification.data.classification : null}
             // UX-03 P4: on their own build the maker sees what they left Not stated, and the way to fill it in.
             maker={viewerIsCreator ? { editHref: `/compose/${build.id}` } : undefined}
+            window={{ title: build.title, slug: build.slug, handle: (record.maker?.username ?? "").trim() || null, stepOf: (id) => stepLinks.get(id) ?? null }}
           />
         }
         bar={{

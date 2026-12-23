@@ -655,8 +655,9 @@ export type Database = {
           used_at: string | null
           used_by: string | null
           work_kind: string | null
+          cn_comment_thread: string | null
         }
-        ComputedFields: never
+        ComputedFields: "cn_comment_thread"
         Insert: {
           author_id: string
           body: string
@@ -1303,6 +1304,7 @@ export type Database = {
           donation_enabled: boolean | null
           facets: string[]
           forked_from_event_id: string | null
+          group_id: string | null
           hero_node_id: string | null
           id: string
           in_review: boolean
@@ -1370,6 +1372,7 @@ export type Database = {
           donation_enabled?: boolean | null
           facets?: string[]
           forked_from_event_id?: string | null
+          group_id?: string | null
           hero_node_id?: string | null
           id?: string
           in_review?: boolean
@@ -1434,6 +1437,7 @@ export type Database = {
           donation_enabled?: boolean | null
           facets?: string[]
           forked_from_event_id?: string | null
+          group_id?: string | null
           hero_node_id?: string | null
           id?: string
           in_review?: boolean
@@ -4164,6 +4168,54 @@ export type Database = {
           },
         ]
       }
+      follow_notices: {
+        Row: {
+          created_at: string
+          follower_id: string
+          following_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          follower_id: string
+          following_id: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          following_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "follow_notices_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "follow_notices_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "follow_notices_following_id_fkey"
+            columns: ["following_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "follow_notices_following_id_fkey"
+            columns: ["following_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       follows: {
         Row: {
           created_at: string
@@ -4888,6 +4940,7 @@ export type Database = {
           content_id: string | null
           created_at: string
           group_count: number
+          group_id: string | null
           group_key: string | null
           id: string
           is_read: boolean
@@ -4908,6 +4961,7 @@ export type Database = {
           content_id?: string | null
           created_at?: string
           group_count?: number
+          group_id?: string | null
           group_key?: string | null
           id?: string
           is_read?: boolean
@@ -4927,6 +4981,7 @@ export type Database = {
           content_id?: string | null
           created_at?: string
           group_count?: number
+          group_id?: string | null
           group_key?: string | null
           id?: string
           is_read?: boolean
@@ -5123,6 +5178,7 @@ export type Database = {
           body: string
           closes_at: string | null
           created_at: string
+          group_id: string | null
           hidden_by: string | null
           hidden_reason: string | null
           id: string
@@ -5153,6 +5209,7 @@ export type Database = {
           body?: string
           closes_at?: string | null
           created_at?: string
+          group_id?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
@@ -5182,6 +5239,7 @@ export type Database = {
           body?: string
           closes_at?: string | null
           created_at?: string
+          group_id?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
@@ -6674,6 +6732,36 @@ export type Database = {
           },
         ]
       }
+      removed_steps: {
+        Row: {
+          build_id: string
+          nearest_id: string | null
+          node_id: string
+          removed_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          build_id: string
+          nearest_id?: string | null
+          node_id: string
+          removed_at?: string
+        }
+        Update: {
+          build_id?: string
+          nearest_id?: string | null
+          node_id?: string
+          removed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "removed_steps_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       revenue_splits: {
         Row: {
           content_id: string | null
@@ -7616,6 +7704,40 @@ export type Database = {
           },
         ]
       }
+      thread_reads: {
+        Row: {
+          read_at: string
+          thread_key: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          read_at?: string
+          thread_key: string
+          user_id: string
+        }
+        Update: {
+          read_at?: string
+          thread_key?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thread_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "thread_reads_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tip_upvotes: {
         Row: {
           created_at: string
@@ -8171,6 +8293,62 @@ export type Database = {
           },
         ]
       }
+      watches: {
+        Row: {
+          address: string
+          created_at: string
+          level: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          created_at?: string
+          level?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          level?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "watches_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      weekly_emails: {
+        Row: {
+          user_id: string
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          user_id: string
+          week: string
+        }
+        Update: {
+          user_id?: string
+          week?: string
+        }
+        Relationships: []
+      }
       work_reports: {
         Row: {
           created_at: string
@@ -8288,6 +8466,19 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      piece_relations: {
+        Row: {
+          at: string | null
+          by: string | null
+          from_address: string | null
+          from_build_id: string | null
+          kind: string | null
+          to_address: string | null
+          to_build_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       profile_stats: {
         Row: {
           avg_reading_minutes: number | null
@@ -8366,7 +8557,32 @@ export type Database = {
         Args: { _id: string; _revision: number }
         Returns: Json
       }
+      claim_weekly_watched: {
+        Args: { _limit?: number }
+        Returns: {
+          builds: Json
+          email: string
+        }[]
+      }
       classification_facets: { Args: { thresholds?: Json }; Returns: Json }
+      cn_comment_thread: {
+        Args: {
+          _comment: Omit<
+            Database["public"]["Tables"]["build_comments"]["Row"],
+            Database["public"]["Tables"]["build_comments"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      cn_hears: {
+        Args: {
+          _class: string
+          _direct: boolean
+          _thread: string
+          _user: string
+        }
+        Returns: boolean
+      }
       collection_saved_by_count: {
         Args: { _collection_ids: string[] }
         Returns: {
@@ -8396,6 +8612,10 @@ export type Database = {
         Returns: Json
       }
       create_post: { Args: { p: Json }; Returns: string }
+      credit_composed_rebuild: {
+        Args: { _draft_id: string; _slug: string }
+        Returns: Json
+      }
       data_export_done: { Args: Record<PropertyKey, never>; Returns: undefined }
       data_export_wait_seconds: {
         Args: Record<PropertyKey, never>
@@ -8494,6 +8714,15 @@ export type Database = {
         }[]
       }
       get_email_by_username: { Args: { _username: string }; Returns: string }
+      get_most_used_step: {
+        Args: { p_username: string }
+        Returns: {
+          build_id: string
+          builds: number
+          node_id: string
+          slug: string
+        }[]
+      }
       get_post_lineage: {
         Args: { _root_id: string }
         Returns: {

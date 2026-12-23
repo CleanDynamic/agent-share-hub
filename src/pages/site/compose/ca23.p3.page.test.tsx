@@ -27,11 +27,10 @@ afterEach(() => {
 });
 
 async function retitle(to: string) {
-  fireEvent.click(await screen.findByRole("button", { name: "Classification" }, { timeout: 10_000 }));
-  const dialog = await screen.findByTestId("sandbox-card");
-  fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: to } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(screen.queryByTestId("sandbox-card")).toBeNull(), { timeout: 5_000 });
+  const field = await screen.findByTestId("sandbox-title", undefined, { timeout: 10_000 });
+  fireEvent.focus(field);
+  fireEvent.change(field, { target: { value: to } });
+  fireEvent.blur(field);
 }
 
 const unload = () => {

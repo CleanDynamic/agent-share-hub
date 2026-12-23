@@ -51,7 +51,7 @@ import { PANEL_GAP } from "@/components/shell/pageGrid";
 import { elevation, elevationFill } from "@/lib/theme/elevation";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { ring } from "@/lib/theme/controls";
-import { TITLE_LINE, fullText } from "@/lib/theme/truncate";
+import { TITLE_LINE } from "@/lib/theme/truncate";
 import { useInteractive } from "@/lib/theme/interactive";
 import { controlPaint, hoverFill } from "@/lib/theme/refinedControl";
 import { t } from "@/lib/theme/tokens";
@@ -61,10 +61,10 @@ import { RoundPostButton } from "@/components/phone/RoundPostButton";
 import { PhoneEditor, PHONE_EDITOR_FOOTER, type PhoneEditorExtras } from "./phone/PhoneEditor";
 import { SaveLine } from "./SaveLine";
 import type { BuildFind } from "./useBuildFind";
-import { isUntitled, UNTITLED, type PublishKey, type SaveState } from "./composeModel";
+import { type PublishKey, type SaveState } from "./composeModel";
 import { SandboxCard } from "./SandboxCard";
+import { TITLE_FIELD_ID, TitleField } from "./TitleField";
 import { addMenuLayout } from "./addMenuGroups";
-import type { CardField } from "./SandboxCard";
 import { MAP_AND_PANEL, MAP_COLUMN } from "./mapRecipes";
 import { BUILD_HEAD, TAB_ACTIONS, TAB_GROUP, TAB_ROW, tabStyle } from "./tabRowRecipes";
 import { DetailsOverlay, useTouchPanel } from "./DetailsOverlay";
@@ -1138,7 +1138,6 @@ function SandboxBody(props: SandboxViewProps) {
   const { status, published, save } = props;
 
   const [cardOpen, setCardOpen] = useState(false);
-  const [cardField, setCardField] = useState<CardField | null>(null);
   /** Map: the Sources rail has been opened out over the map. */
   const [railOpen, setRailOpen] = useState(false);
   /** CA-25: the Publish checklist is open; `latest` is what an action sees after a window has closed or an await has passed. */
@@ -1173,7 +1172,6 @@ function SandboxBody(props: SandboxViewProps) {
     return <EditorLoadState status={status} onRetry={props.onRetry} loadError={props.loadError} style={moduleStyle(false, 24)} />;
   }
 
-  const untitled = isUntitled(props.title);
   /* F62: `full` is where the columns stand with Details shown; `frame` is what is drawn, Build wider while Details is hidden. */
   const full = frameOf(innerWidthOf(win.width));
   const frame = frameOf(innerWidthOf(win.width), detailsHidden);
@@ -1184,10 +1182,7 @@ function SandboxBody(props: SandboxViewProps) {
   const padLeft = frame.boxLeft - ORIGIN;
   const padRight = win.width - ORIGIN - (lens === "map" ? frame.mapRight : frame.boxRight);
 
-  const openCard = (field: CardField | null) => {
-    setCardField(field);
-    setCardOpen(true);
-  };
+  const openCard = () => setCardOpen(true);
 
   /* The Card's Cover is the first picture of the post now: both ways in lead to the post, with the caret in it. */
   const openPost = () => {
@@ -1233,7 +1228,7 @@ function SandboxBody(props: SandboxViewProps) {
         case "discard_unsent":
           return item.unsentKey ? latest.current.publish?.onUnsent?.(item.unsentKey, id === "add_unsent" ? "add" : "discard") : undefined;
         case "add_title":
-          return openCard("title");
+          return document.getElementById(TITLE_FIELD_ID)?.focus();
         case "add_prompt":
           return void latest.current.onAddPromptFocus?.();
         case "go_to":
@@ -1243,7 +1238,7 @@ function SandboxBody(props: SandboxViewProps) {
         case "remove_session":
           return item.sessionKey ? latest.current.publish?.onRemoveSession?.(item.sessionKey) : undefined;
         case "open_card":
-          return openCard(null);
+          return openCard();
       }
     };
     window.setTimeout(run, 0);
@@ -1276,15 +1271,7 @@ function SandboxBody(props: SandboxViewProps) {
     </p>
   );
 
-  const heading = (
-    <h1
-      data-testid="sandbox-heading"
-      {...fullText(untitled ? null : props.title.trim())}
-      style={{ ...text(textStep.title, 500, t.text), fontFamily: SENTIENT, margin: 0, ...TITLE_LINE }}
-    >
-      {untitled ? UNTITLED : props.title.trim()}
-    </h1>
-  );
+  const heading = <TitleField title={props.title} onTitle={props.onTitle} live={props.titleLive} testId="sandbox-title" style={{ ...text(textStep.title, 500, t.text), fontFamily: SENTIENT }} />;
 
   /* CA-25 P3: a published build has View live and its options where Preview and Publish were. */
   const unpublish = async () => {
@@ -1419,7 +1406,7 @@ function SandboxBody(props: SandboxViewProps) {
     </div>
   );
 
-  const card = <SandboxCard {...props} phone={phone} open={cardOpen} onOpenChange={setCardOpen} field={cardField} onEditPost={openPost} />;
+  const card = <SandboxCard {...props} phone={phone} open={cardOpen} onOpenChange={setCardOpen} onEditPost={openPost} />;
 
   if (phone) {
     /* Prompt 23: the editor on a phone is one screen, the build list (`phone/PhoneEditor.tsx`). */
@@ -1427,6 +1414,7 @@ function SandboxBody(props: SandboxViewProps) {
       <PhoneEditor
         title={props.title}
         onTitle={props.onTitle}
+        titleLive={props.titleLive}
         save={save}
         lastSavedAt={props.lastSavedAt}
         pendingWrites={props.pendingWrites}
@@ -1460,7 +1448,7 @@ function SandboxBody(props: SandboxViewProps) {
         selectedKey={props.selectedKey ?? null}
         addMenu={props.addMenu}
         card={card}
-        onCard={() => openCard(null)}
+        onCard={() => openCard()}
         extras={props.phoneExtras}
       />
     );
@@ -1502,7 +1490,7 @@ function SandboxBody(props: SandboxViewProps) {
               Sources
             </Button>
           ) : null}
-          <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} aria-label="Classification" onClick={() => openCard(null)}>
+          <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} aria-label="Classification" onClick={() => openCard()}>
             Classification
           </Button>
           {published ? (

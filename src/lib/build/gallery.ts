@@ -26,8 +26,8 @@ import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./ga
 import { normalisedName } from "./customEntry";
 import { normaliseQuery, searchBuildIds } from "./search";
 import { isMissingColumn } from "@/lib/classify/storage";
-import { findAcross, isKnown, valueOf, type Facet } from "@/lib/classify/taxonomy";
-import { hasClassification, readClassification } from "@/lib/classify/facets";
+import { findAcross, valueOf } from "@/lib/classify/taxonomy";
+import { hasClassification, isFacetKey, readClassification } from "@/lib/classify/facets";
 import type { Classification } from "@/lib/classify/types";
 import {
   SHAPE_RULES,
@@ -912,7 +912,7 @@ export function facetGroups(keys: readonly string[]): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const key of keys) {
     const at = key.indexOf(":");
-    if (at < 1 || !isKnown(key.slice(0, at) as Facet, key.slice(at + 1))) continue;
+    if (!isFacetKey(key)) continue;
     const facet = key.slice(0, at);
     const list = out.get(facet) ?? [];
     if (!list.includes(key)) list.push(key);
@@ -1059,6 +1059,8 @@ export interface BuildsTableOptions {
    * match a build whose `made_with` names the same tool, so a build made before it was classified is still found.
    */
   facets?: readonly string[];
+  /** CL-08: Tools' "All selected": the build has every Tools and stack key, not one of them. */
+  toolsAll?: boolean;
   /** A tool id from the registry: `made_with` holds one of its spellings. */
   tool?: string;
   shapes?: readonly string[];
@@ -1121,6 +1123,16 @@ export function stackClause(keys: readonly string[]): string {
   const clauses = [`facets.ov.{${keys.map(quoted).join(",")}}`];
   if (spellings.size > 0) clauses.push(`made_with.ov.{${[...spellings].map(quoted).join(",")}}`);
   return clauses.join(",");
+}
+
+/** CL-08: "All selected": `facets` holds every key, or `made_with` names every one of the tools. */
+export function stackAllClause(keys: readonly string[]): string {
+  const all = `facets.cs.{${keys.map(quoted).join(",")}}`;
+  const named = keys.map((key) => {
+    const tool = toolFor(valueOf("stack", key.slice(key.indexOf(":") + 1))?.label ?? null);
+    return tool ? `made_with.ov.{${spellingsOf(tool).map(quoted).join(",")}}` : null;
+  });
+  return named.includes(null) ? all : `${all},and(${named.join(",")})`;
 }
 
 /** CN-08 H27: one fact of a topic (`topics.ts`) as a clause. Every fact is its own `or`, so a pair is both. */
@@ -1207,7 +1219,7 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
   if (options.pattern) query = query.contains("patterns", [options.pattern]);
   // A second `or` is an AND with the first: PostgREST ANDs repeated filters.
   for (const [facet, keys] of facetGroups(options.facets ?? [])) {
-    query = facet === "stack" ? query.or(stackClause(keys)) : query.overlaps("facets", keys);
+    query = facet === "stack" ? query.or(options.toolsAll && keys.length > 1 ? stackAllClause(keys) : stackClause(keys)) : query.overlaps("facets", keys);
   }
   if (search) query = query.or(search);
   // SV-23 P1: a range reads its stored column, so it is only asked while the columns are there.

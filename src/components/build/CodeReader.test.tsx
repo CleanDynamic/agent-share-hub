@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { WD_CODE_IDS as C, WD_NAMES, wdBuild, wdCodeTree } from "@/dev/fixtures/wd";
-import { madeCodePieces } from "@/lib/build/placement";
+import { madePieces } from "@/lib/build/placement";
 import { codeMonoLineOf } from "@/lib/build/tileLines";
 import type { NodeTree } from "@/lib/build/types";
 import { refTo } from "@/lib/build/thread";
@@ -26,7 +26,7 @@ function open(id: string, tree: NodeTree[] = wdCodeTree(), onGo = vi.fn()) {
   const { steps, groups, tree: read } = wdBuild(tree);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={refTo({ kind: "node", id })} onClose={vi.fn()} onGo={onGo} audience="reader" built={madeCodePieces(read, steps)} />
+      <PartWindow steps={steps} groups={groups} names={WD_NAMES} open={refTo({ kind: "node", id })} onClose={vi.fn()} onGo={onGo} audience="reader" built={madePieces(read, steps)} />
     </QueryClientProvider>,
   );
   return { win: screen.getByTestId("part-window"), steps };

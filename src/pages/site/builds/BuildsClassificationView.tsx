@@ -14,6 +14,8 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Checkbox } from "@/components/brand/Checkbox";
+import { ClassificationWindowLazy } from "@/components/build/ClassificationWindowLazy";
+import { OPEN_CLASSIFICATION } from "@/components/build/ClassificationSection";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { Empty } from "@/components/vision/Empty";
 import type { GalleryViewMode } from "@/lib/build/galleryParams";
@@ -117,7 +119,17 @@ function FacetRow({ row }: { row: ClassRowView }) {
   );
 }
 
-export function ClassificationCard({ card, index }: { card: ClassCardView; index: number }) {
+/** CL-07: the whole classification in its window. */
+function OpenLink({ card, phone, onOpen }: { card: ClassCardView; phone: boolean; onOpen: () => void }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  return (
+    <button type="button" aria-haspopup="dialog" aria-label={`${OPEN_CLASSIFICATION}: ${card.title}`} onClick={onOpen} {...handlers} style={{ alignSelf: "flex-start", appearance: "none", border: 0, background: "none", padding: 0, marginTop: phone ? 0 : 12, minHeight: phone ? 44 : 24, cursor: "pointer", ...text(13, 400, state.hovered ? t.text : t.text2), textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.chip, ...ring(state.focusVisible) }}>
+      {OPEN_CLASSIFICATION}
+    </button>
+  );
+}
+
+export function ClassificationCard({ card, index, onOpen }: { card: ClassCardView; index: number; onOpen?: () => void }) {
   /* BF-04 (E4): a build with nothing in any shown facet is one sentence, not rows that each say nothing. */
   const blank = card.rows.every((row) => row.values.length === 0);
   return (
@@ -148,6 +160,7 @@ export function ClassificationCard({ card, index }: { card: ClassCardView; index
           ))}
         </dl>
       )}
+      {onOpen ? <OpenLink card={card} phone={false} onOpen={onOpen} /> : null}
     </article>
   );
 }
@@ -184,7 +197,7 @@ function PhoneFacetRow({ row }: { row: ClassRowView }) {
   );
 }
 
-function PhoneClassificationCard({ card, index }: { card: ClassCardView; index: number }) {
+function PhoneClassificationCard({ card, index, onOpen }: { card: ClassCardView; index: number; onOpen?: () => void }) {
   const blank = card.rows.every((row) => row.values.length === 0);
   return (
     <article data-testid="classification-card" style={{ ...PHONE_CARD, ...(index >= 4 ? { contentVisibility: "auto", containIntrinsicSize: `auto ${96 + card.rows.length * 40}px` } : null) }}>
@@ -203,6 +216,7 @@ function PhoneClassificationCard({ card, index }: { card: ClassCardView; index: 
           ))}
         </dl>
       )}
+      {onOpen ? <OpenLink card={card} phone onOpen={onOpen} /> : null}
     </article>
   );
 }
@@ -232,6 +246,14 @@ export default function BuildsClassificationView(props: BuildsClassificationView
   const { view, hrefFor, onViewIntent, buildsLabel, activeCount, chips, onRemoveChip, onClearAll, filters, setName, facets, onFacets, cards, onMore, loadingMore, empty, updating } = props;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [facetsOpen, setFacetsOpen] = useState(false);
+  /* CL-07: the open card's window, and the cards either side of it that have a classification. */
+  const [opened, setOpened] = useState<{ id: string; open: boolean } | null>(null);
+  const openerOf = (card: ClassCardView) => (card.window ? () => setOpened({ id: card.id, open: true }) : undefined);
+  const withWindow = cards.filter((card) => card.window);
+  const at = opened ? withWindow.findIndex((card) => card.id === opened.id) : -1;
+  const beside = (card: ClassCardView | undefined) => (card ? { label: card.title, go: () => setOpened({ id: card.id, open: true }) } : null);
+  const shownWindow =
+    opened && at >= 0 && withWindow[at].window ? <ClassificationWindowLazy build={withWindow[at].window} open={opened.open} onOpenChange={(open) => setOpened({ ...opened, open })} nav={{ previous: beside(withWindow[at - 1]), next: beside(withWindow[at + 1]) }} /> : null;
   const columns = useCardColumns();
   const phone = useIsPhone();
   useColumnPanels(true);
@@ -271,11 +293,12 @@ export default function BuildsClassificationView(props: BuildsClassificationView
         ) : (
           <div data-testid="builds-cards" aria-busy={updating === true} style={{ paddingTop: 12, ...phoneUpdating(updating) }}>
             {cards.map((card, index) => (
-              <PhoneClassificationCard key={card.id} card={card} index={index} />
+              <PhoneClassificationCard key={card.id} card={card} index={index} onOpen={openerOf(card)} />
             ))}
           </div>
         )}
         {onMore ? <PhoneShowMore onMore={onMore} loading={loadingMore} /> : null}
+        {shownWindow}
       </div>
     );
   }
@@ -311,7 +334,7 @@ export default function BuildsClassificationView(props: BuildsClassificationView
       ) : (
         <div data-testid="builds-cards" aria-busy={updating === true} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 24, alignItems: "start", margin: "16px 20px 0", paddingBottom: onMore ? 24 : 0, ...(updating ? { opacity: 0.5 } : null) }}>
           {cards.map((card, index) => (
-            <ClassificationCard key={card.id} card={card} index={index} />
+            <ClassificationCard key={card.id} card={card} index={index} onOpen={openerOf(card)} />
           ))}
         </div>
       )}
@@ -322,6 +345,7 @@ export default function BuildsClassificationView(props: BuildsClassificationView
           </BuildsControl>
         </div>
       ) : null}
+      {shownWindow}
     </div>
   );
 }

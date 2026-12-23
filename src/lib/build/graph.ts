@@ -109,6 +109,8 @@ import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, wi
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
+import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
+import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { ShownError } from "@/lib/auth/authMessages";
 
 export const AGENT_TYPE = "agent_config";
@@ -132,12 +134,13 @@ export const TEXT_TYPE = "text";
  */
 export const CHECK_TYPE = "eval_run";
 
-/** CA-04 P2: "file" is a file sent with a step; a file at the top level is the build's, not a step. */
-export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval";
+/** CA-04 P2: "file" is a file sent with a step; a file at the top level is the build's, not a step. TR-03: "command" and "text" are only ever pieces a step brought back, never a numbered step. */
+export type StepKind = "prompt" | "agent" | "team" | "manual" | "code" | "check" | "file" | "tool" | "decision" | "system_prompt" | "dataset" | "repo" | "retrieval" | "command" | "text";
 
-export type UseKind = "output" | "file" | "tool";
+/** TR-04: "branch" is a session's branch, taken in by a step that joins sessions; its `node_id` is the session's key. */
+export type UseKind = "output" | "file" | "tool" | "branch";
 
-/** What a step takes in: another step's output, a file, or a tool. */
+/** What a step takes in: another step's output, a file, a tool, or a session's branch. Always by id, never by number. */
 export interface Use {
   kind: UseKind;
   node_id: string;
@@ -258,6 +261,14 @@ export interface Step {
   sentWith?: Step[];
   /** CA-04 P2, a tile inside another: the step it is sent with, as its eyebrow names it ("prompt 2", "order-form.tsx"). */
   inside?: { id: string; label: string };
+  /** TR-03: a piece a step brought back (code, a file, a command or a text): the step it sits in, with that step's number. Its own `number` is its place in it, "4.2". */
+  madeIn?: { id: string; number: string };
+  /** TR-03: the line over a piece a step brought back ("Code · TypeScript · 84 lines", "Plan · Proposed approach"): its first words are what it is called. */
+  madeLine?: string;
+  /** TR-03, a command or a text that came back: what its node stores, less where it sits, so a copy of it draws the same tile. */
+  kept?: Record<string, unknown>;
+  /** TR-03, TR-05: how a command ran and what it printed (`commandFactsOf`): a command's own (its `text` is the command), or that of a manual step whose person ran one. */
+  command?: CommandFacts;
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
   colour?: string;
   /** Synth 09: the tile's titled text boxes (`payload.box_titles`), in the order they were saved. Absent when none has a title. */
@@ -549,7 +560,7 @@ const NODE_TYPE_MISSING = "That needs the Deploy queue item from UI-P61.";
 /** CA-13 P1: said when Add › Decision is refused because the `decision` node type is not live yet. */
 export const DECISION_TYPE_MISSING = "Decisions need the CA-13 database change. Ask Lovable to apply it.";
 
-const USE_KINDS: readonly UseKind[] = ["output", "file", "tool"];
+const USE_KINDS: readonly UseKind[] = ["output", "file", "tool", "branch"];
 const RUNS_HOWS: readonly RunsHow[] = ["once", "parallel", "until", "schedule", "event", "goal", "script", "background", "ongoing"];
 
 /** SV-27 P5: the longest a background service's detail and an ongoing goal are. */
@@ -826,6 +837,8 @@ export const KIND_NAME: Record<StepKind, string> = {
   dataset: "Dataset",
   repo: "GitHub repository",
   retrieval: "Retrieval",
+  command: "Command",
+  text: "Text",
 };
 
 /** CA-03 P5: an eval run is a check, and a step, only when it says what it tested. */
@@ -1082,6 +1095,8 @@ export function defaultTitleFor(kind: StepKind, payload: Payload): string {
       return named(str("filename") || firstLineOf(str("source")));
     case "manual":
       if (gateOf(payload)) return GATE_COPY.title;
+      // TR-05: one that ran a command is called by it, as a command is.
+      if (manualCommandOf(payload)) return firstLineOf(manualCommandOf(payload)?.line ?? "");
       return named(firstLineOf(Array.isArray(payload.lines) ? String(payload.lines.find((l) => typeof l === "string" && l.trim()) ?? "") : str("text")));
     case "agent":
       return named(firstLineOf(str("system_prompt")));
@@ -1272,6 +1287,8 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
       ? (stringOf(payload.system_prompt) ?? "")
       : kind === "code"
         ? (stringOf(payload.source) ?? "")
+        : kind === "command"
+        ? (stringOf(payload.command) ?? "")
         : kind === "check"
           ? (stringOf(payload.tested) ?? "")
           : kind === "file"
@@ -1290,7 +1307,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   // SW-05 Part 4, SW-05a answer 2: a prompt an event started is a Trigger, called by its event (`payload.trigger.event`). A
   // `payload.trigger` with no event is not a trigger. Its words, if any, stay its text.
   const trigger = kind === "prompt" ? triggerEventOf(payload) : null;
-  const defaultTitle = summary ? SUMMARY_COPY.title : trigger ? trigger : kind === "prompt" ? promptTitleOf(text, number) : defaultTitleFor(kind, payload);
+  const defaultTitle = summary ? SUMMARY_COPY.title : trigger ? trigger : kind === "prompt" ? promptTitleOf(text, number) : kind === "command" || kind === "text" ? (outputNameOf(node) ?? KIND_NAME[kind]) : defaultTitleFor(kind, payload);
   const import_ = isRecord(node.source_ref) ? node.source_ref.import_session_id : undefined;
   const tool = kind === "tool" ? labelOf(payload.service) : stringOf(payload.tool);
   const where = kind === "manual" ? manualWhereOf(payload) : null;
@@ -1330,6 +1347,9 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
+    ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
+    // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
+    ...(kind === "manual" && manualCommandOf(payload) ? { command: manualCommandOf(payload) as CommandFacts } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
     ...(kind === "check" && cases.length > 0 ? { cases } : null),
     ...(kind === "prompt" && stringOf(payload.reply)?.trim() ? { reply: (stringOf(payload.reply) as string).trim().slice(0, REPLY_MAX) } : null),
@@ -1566,12 +1586,12 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`). TR-02: nor is
   // anything a step made (`outputsInSteps`): it is drawn once, inside that step.
   const top = numberedSteps(tree);
-  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), madeFilesOf(tree)), tree, owners);
+  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), makersOf(tree)), tree, owners);
 }
 
 /**
  * TR-02: a step that takes in a made file as "an earlier step's output" (how a link to a File tile was stored) takes in a file: what it
- * names is a piece inside its step now, not a step. Read here once, so every reader of `uses` finds it; the stored link stays.
+ * names is a piece inside its step now, not a step. TR-04: any made piece, so a command or a text too. Read here once, so every reader of `uses` finds it; the stored link stays.
  */
 function withMadeLinks(steps: Step[], made: ReadonlyMap<string, string>): Step[] {
   if (made.size === 0) return steps;
@@ -1601,23 +1621,32 @@ export function builtSteps(tree: readonly NodeTree[]): { step: Step; madeBy: str
   });
 }
 
+/** TR-03: the kind a piece a step brought back is read as. Null for a node that is no output. */
+export const madeKindOf = (node: Pick<BuildNode, "type">): StepKind | null =>
+  node.type === CODE_TYPE ? "code" : node.type === FILE_TYPE ? "file" : node.type === COMMAND_TYPE ? "command" : node.type === TEXT_TYPE ? "text" : null;
+
 /**
- * WD-14: the code each step made, read as unnumbered-by-the-List steps so a reader's window can open it (an output is no step, so the
- * List and the Map never draw these). Each carries its code view and the number the step group gives it ("3.3").
+ * WD-14, TR-03: every piece a step brought back (code, a file, a command or a text), read as a step is, so a window, a menu and a copy
+ * of it hold what a step's do. None is a numbered step: the List draws it inside its step, and `madePieces` gives it its number there.
+ * `madeBy` is the step that made it, or null when that step is not in the build.
  */
-export function madeCodeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
-  const steps = buildStepsBare(tree);
-  const ids = new Set(treeNodes(tree).map((node) => node.id));
+export function madeSteps(tree: readonly NodeTree[]): { step: Step; madeBy: string | null }[] {
+  const nodes = treeNodes(tree);
+  const ids = new Set(nodes.map((node) => node.id));
   const numbered = new Set<string>();
   const visit = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), visit(step.children), visit(step.sentWith ?? [])));
-  visit(steps);
+  visit(buildStepsBare(tree));
   const makers = makersOf(tree);
-  return byPosition(tree.filter((node) => isMadeCodeNode(node, makers))).map((node) => {
+  return byPosition(nodes.filter((node) => makers.has(node.id))).map((node) => {
     const made = makers.get(node.id) ?? null;
-    const [step] = withCodeViews([readStep(node, "", kindOfNode(node) as StepKind, 0)], tree);
-    return { step: { ...step, number: step.codeView?.number ?? "" }, madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
+    const [step] = withCodeViews([readStep(node, "", madeKindOf(node) as StepKind, 0)], tree);
+    return { step: { ...step, number: step.codeView?.number ?? "", madeLine: outputEyebrowOf(node), ...(step.kind === "command" || step.kind === "text" ? { kept: keptOf(node.payload) } : null) }, madeBy: made && ids.has(made) && numbered.has(made) ? made : null };
   });
 }
+
+/** Where a piece sits (its step, its place in it, its session) is the build's, never its own: a copy leaves it out. */
+const PLACE_KEYS: ReadonlySet<string> = new Set(["made_by", "order", "session"]);
+const keptOf = (payload: unknown): Record<string, unknown> => Object.fromEntries(Object.entries(isRecord(payload) ? payload : {}).filter(([key]) => !PLACE_KEYS.has(key)));
 
 /** SW-05a answer 1: the repositories Provided as model context not yet answered, as unnumbered steps, in their stored order. */
 export function contextRepoSteps(tree: readonly NodeTree[]): Step[] {
@@ -4246,6 +4275,25 @@ export function withBoxTitles(payload: Record<string, unknown>, titles: Record<s
 /** Synth 09: write a tile's box titles (merged over what it had). Only `payload.box_titles` changes. */
 export async function setNodeBoxTitles(node: BuildNode, titles: Record<string, string>): Promise<BuildNode> {
   return upsertNode(withPayload(node, withBoxTitles(payloadOf(node), titles) as Payload));
+}
+
+/** CL-07: the builder's answers about a result: whether it counts, whether it is the main one, and its kind. Null takes an answer off. */
+export interface ResultMarksPatch {
+  counts?: boolean | null;
+  main?: boolean | null;
+  built?: string | null;
+}
+
+export async function setNodeResultMarks(node: BuildNode, patch: ResultMarksPatch): Promise<BuildNode> {
+  if (node.type !== RESULT_TYPE) throw refuse("setNodeResultMarks", "Only a result can count.");
+  const payload = { ...payloadOf(node) };
+  for (const key of ["counts", "main", "built"] as const) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    if (value === null || value === "") delete payload[key];
+    else payload[key] = value;
+  }
+  return upsertNode(withPayload(node, payload));
 }
 
 /**

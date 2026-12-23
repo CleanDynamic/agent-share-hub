@@ -1,99 +1,43 @@
-/* BF-06 (A1): the one Filters dialog, the same in Table, Maps and Classification. Pure: it frames what it is given.
+/* BF-06 (A1), CL-08: the one Filters window, the same in Table, Maps and Classification. Pure: it frames what it is given.
 
-   Framed in the Synth modal recipe (Synth 06): the overlay `--sheet-dim` at z 40, the content on `--window` with no border,
-   radius 16 and the window shadow at z 41, no lines between its three rows. 820 by 640 at most and
-   centred on a desktop; the whole screen on a phone. Three rows: the header (the title and Close), the body that scrolls,
-   and the footer (Done unless another is given). Escape, Close and Done close it, and focus goes back to the button that
-   opened it. */
+   The step windows' recipe (WD-01): 440 wide, its top edge pinned, the header with its three lines, the body that scrolls and
+   the footer. Escape and the close square close it, and focus goes back to the button that opened it. It opens over the page
+   and under the small windows it opens itself (name or delete a filter set). A phone draws a sheet (`BuildsFiltersPhone`). */
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { type ReactNode } from "react";
 
-import { IconButton } from "@/components/brand/IconButton";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
-import { useIsPhone } from "@/components/shell/useMinWidth";
-import { r } from "@/lib/theme/radius";
-import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
+import { useWindowFocus } from "@/lib/focus/windowFocus";
+import { MODAL_WIDTH, TITLE, WINDOW_COPY, WindowHeader, bodyStyle, scrimAt, windowPlacement } from "@/pages/site/compose/modalRecipes";
 
-import { BuildsControl } from "./BuildsFrame";
+/** Under `SetDialogs`, which draw at the same layer and later. */
+const FILTERS_LAYER = 41;
 
 export interface BuildsFiltersDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** "Builds · 120". */
+  eyebrow: string;
+  /** "6 on" and Clear all. */
+  place: ReactNode;
+  footer: ReactNode;
   children: ReactNode;
-  /** Absent: a right-aligned Done. */
-  footer?: ReactNode;
-  /** Drawn in the header between the title and Close (BF-07: the search and the order control). */
-  headerExtra?: ReactNode;
-  /** BF-08: called each time the dialog opens. */
+  /** BF-08: called each time the window opens. */
   onOpen?: () => void;
 }
 
-/** The content's frame. Exported because jsdom drops `min()` and `dvh` from an inline style, so the test reads it here. */
-export const dialogFrame = (phone: boolean): CSSProperties => ({
-  position: "fixed",
-  zIndex: 41,
-  boxSizing: "border-box",
-  display: "grid",
-  gridTemplateRows: "auto minmax(0, 1fr) auto",
-  background: t.window,
-  boxShadow: t.windowShadow,
-  color: t.text,
-  fontFamily: FIGTREE,
-  ...(phone
-    ? { inset: 0, borderRadius: 0, border: 0 }
-    : {
-        top: "50%",
-        left: "50%",
-        transform: "translate(-50%, -50%)",
-        width: "min(820px, calc(100vw - 28px))",
-        height: "min(640px, calc(100dvh - 28px))",
-        borderRadius: r.window,
-        border: 0,
-      }),
-});
-
-export function BuildsFiltersDialog({ open, onOpenChange, children, footer, headerExtra, onOpen }: BuildsFiltersDialogProps) {
-  const phone = useIsPhone();
-  /* The button that opened the dialog is not a Radix Trigger (each view draws its own), so the dialog remembers what had
-     focus as it opened and gives focus back to it as it closes. */
-  const opener = useRef<HTMLElement | null>(null);
+export function BuildsFiltersDialog({ open, onOpenChange, eyebrow, place, footer, children, onOpen }: BuildsFiltersDialogProps) {
+  const focus = useWindowFocus(open, undefined, onOpen);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.sheetDim, zIndex: 40 }} />
-        <Dialog.Content
-          data-testid="builds-filters-dialog"
-          style={dialogFrame(phone)}
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-            onOpen?.();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            opener.current?.focus();
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 20px 12px" }}>
-            <Dialog.Title style={{ fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", textWrap: "balance", margin: 0, color: t.text }}>Filters</Dialog.Title>
-            <Dialog.Description style={VISUALLY_HIDDEN}>Choose which builds are shown.</Dialog.Description>
-            <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>{headerExtra}</div>
-            <Dialog.Close asChild>
-              <IconButton icon={X} label="Close" size={38} />
-            </Dialog.Close>
-          </div>
-          <div style={{ overflowY: "auto", padding: "0 20px" }}>{children}</div>
-          <div style={{ padding: "12px 20px 16px", background: t.windowFoot }}>
-            {footer ?? (
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <Dialog.Close asChild>
-                  <BuildsControl>Done</BuildsControl>
-                </Dialog.Close>
-              </div>
-            )}
-          </div>
+        <Dialog.Overlay data-motion="scrim" style={scrimAt(FILTERS_LAYER)} />
+        <Dialog.Content data-testid="builds-filters-dialog" onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} style={windowPlacement(MODAL_WIDTH.standard, FILTERS_LAYER)}>
+          <WindowHeader phone={false} eyebrow={eyebrow} title={<Dialog.Title style={TITLE}>Filters</Dialog.Title>} place={place} onClose={() => onOpenChange(false)} closeLabel={WINDOW_COPY.close} />
+          <Dialog.Description style={VISUALLY_HIDDEN}>Choose which builds are shown.</Dialog.Description>
+          <div style={{ ...bodyStyle(false), padding: 0, display: "block" }}>{children}</div>
+          {footer}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

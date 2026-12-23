@@ -127,13 +127,13 @@ describe("SandboxView frame", () => {
     expect(addEntries({ checkable: true }).find((item) => item.key === "check")?.enabled).toBe(false);
   });
 
-  it("opens the Classification from its button with the title, the preview and the Optional rows closed", () => {
+  it("opens the Classification from its button; the title is edited in the title row, never in the window (CL-07)", () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Classification" }));
     const card = screen.getByTestId("sandbox-card");
-    expect(within(card).getByLabelText("Title")).toBeTruthy();
-    expect(within(card).getByTestId("card-preview")).toBeTruthy();
-    for (const name of ["Summary", "Build details"]) expect(within(card).getByRole("button", { name: new RegExp(`^${name}`) }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(card).queryByLabelText("Title")).toBeNull();
+    expect(screen.getByTestId("sandbox-title").getAttribute("aria-label")).toBe("Title");
+    expect(within(card).getByRole("button", { name: "Bring back Build details" })).toBeTruthy();
     expect(within(card).queryByText("Cover")).toBeNull();
     expect(within(card).queryByLabelText("Who it's for")).toBeNull();
   });
@@ -268,8 +268,8 @@ describe("the refined look (UI-P93)", () => {
     expect(row.getAttribute("style") ?? "").toContain("margin: 0px 4px");
     // F18: it stays under the site header, on the surface's own tone, below dialogs and menus.
     expect(row.getAttribute("style") ?? "").toContain("position: sticky; top: 88px; z-index: 10");
-    expect(screen.getByRole("heading", { level: 1 }).getAttribute("style")).toMatch(/font-size:\s*20px/);
-    expect(screen.getByRole("heading", { level: 1 }).getAttribute("style")).toContain("Geist Serif");
+    expect(screen.getByTestId("sandbox-title").getAttribute("style")).toMatch(/font-size:\s*20px/);
+    expect(screen.getByTestId("sandbox-title").getAttribute("style")).toContain("Geist Serif");
     const publish = screen.getByRole("button", { name: "Post" });
     expect(publish.getAttribute("data-variant")).toBe("primary");
     expect(publish.getAttribute("style")).toMatch(/height:\s*32px/); // S1
@@ -455,12 +455,13 @@ describe("the Card and the post", () => {
     expect(within(card).queryByRole("button", { name: "Edit the post" })).toBeNull();
   });
 
-  it("keeps the Title, the Summary, Tools and stack with Made with, and Build details", () => {
+  it("keeps the Summary and Build details as sections of the window", () => {
     viewAt("/compose/x");
     fireEvent.click(screen.getByRole("button", { name: "Classification" }));
     const card = screen.getByTestId("sandbox-card");
-    expect(within(card).getByLabelText("Title")).toBeTruthy();
-    for (const name of ["Summary", "Build details"]) expect(within(card).getByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
+    const showAll = within(card).queryByRole("button", { name: "Show all" });
+    if (showAll) fireEvent.click(showAll);
+    for (const name of ["Summary", "Build details"]) expect(within(card).getByRole("heading", { name })).toBeTruthy();
   });
 });
 

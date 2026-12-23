@@ -12,17 +12,17 @@ import { MADE_FILE_NAME_MAX, TITLE_MAX, type AgentModel, type RuntimePatch } fro
 import { EDGES_COPY, type EdgeRow } from "@/lib/build/stepEdges";
 
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
-import type { GoesRow, InputOption, MakesRow, UseRow } from "./detailsModel";
+import type { GoesRow, InputOption, InputVersion, MakesRow, UseRow } from "./detailsModel";
 import { Block, BlockHead, FieldInput, FileButton, FileLine, Hint, Inline, LabelText, PANEL_LIST, PickerFieldButton, RecipeButton, Row, SegmentedField, Tag, TagList, TextLink } from "./modalRecipes";
 import { modelLabel } from "@/lib/models/registry";
 import { harnessTool, modelMenu } from "@/lib/tools/modelRules";
 import type { ModelLink } from "@/lib/tools/routeModels";
 
 import { rowFromView, useStepEdges } from "./editEdges";
+import { InputPicker } from "./InputPicker";
 import { ModelPicker } from "./ModelPicker";
 import { ModelRunFields } from "./ModelRunFields";
 import { PairNote } from "./PairNote";
-import { PickMenu } from "./PickMenu";
 import { RunsWhenField } from "./RunsWhenField";
 import { RuntimeFields } from "./RuntimeFields";
 import { withRuntimePatch } from "./runtimeView";
@@ -42,8 +42,6 @@ export const EDIT_COPY = {
   count: (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`,
 } as const;
 
-const ATTACH = "__attach__";
-
 /** Uses: the inputs it takes in, each with Remove, and a menu of what it may take (a file from the computer too). */
 export function UsesBlock({ id, rows: initial, options: initialOptions, phone, handlers }: { id: string; rows: readonly UseRow[]; options: readonly InputOption[]; phone: boolean; handlers: Pick<DetailsHandlers, "onAddUse" | "onRemoveUse" | "onAttach"> }) {
   const [rows, setRows] = useState<UseRow[]>([...initial]);
@@ -55,16 +53,11 @@ export function UsesBlock({ id, rows: initial, options: initialOptions, phone, h
     setOptions((now) => [...now, { key: keyOf(row), use: row.use, label: row.label, sub: row.sub }]);
     handlers.onRemoveUse(id, row.use);
   };
-  const add = (key: string) => {
-    if (key === ATTACH) {
-      handlers.onAttach?.(id);
-      return;
-    }
-    const option = options.find((entry) => entry.key === key);
-    if (!option) return;
-    setOptions((now) => now.filter((entry) => entry.key !== key));
-    setRows((now) => [...now, { use: option.use, label: option.label, sub: option.sub }]);
-    handlers.onAddUse(id, option.use);
+  const add = (option: InputOption, version?: InputVersion) => {
+    const use = version?.use ?? option.use;
+    setOptions((now) => now.filter((entry) => entry.key !== option.key));
+    setRows((now) => [...now, { use, label: option.label, sub: version ? [version.number, option.kind].filter(Boolean).join(" · ") : option.sub }]);
+    handlers.onAddUse(id, use);
   };
 
   const edges = useStepEdges(id);
@@ -78,14 +71,7 @@ export function UsesBlock({ id, rows: initial, options: initialOptions, phone, h
     options.length === 0 && !handlers.onAttach ? (
       <Hint>{EDIT_COPY.noInputs}</Hint>
     ) : (
-      <PickMenu<string>
-        label={EDIT_COPY.addInput}
-        placeholder={EDIT_COPY.addInput}
-        value={null}
-        phone={phone}
-        onChange={add}
-        options={[...(handlers.onAttach ? [{ value: ATTACH, label: EDIT_COPY.attach }] : []), ...options.map((option) => ({ value: option.key, label: option.sub ? `${option.label} · ${option.sub}` : option.label }))]}
-      />
+      <InputPicker label={EDIT_COPY.addInput} options={options} phone={phone} onPick={add} file={handlers.onAttach ? { label: EDIT_COPY.attach, onChoose: () => handlers.onAttach?.(id) } : undefined} />
     );
 
   return (
@@ -133,7 +119,8 @@ export function MakesBlock({ id, rows: initial, phone, handlers, empty }: { id: 
   return (
     <Block label={EDIT_COPY.makes} testId="edit-makes">
       {edges && edges.outputs.length > 0 ? <OutputsSection stepId={id} rows={edges.outputs} phone={phone} /> : <BlockHead label={EDIT_COPY.makes} count={String(rows.length)} heading />}
-      {empty ? <Hint testId="edit-goes-into-empty">{empty}</Hint> : null}
+      {/* TR-04: a piece of this step that a step takes in says so on its row, so nothing says otherwise under it. */}
+      {empty && !edges?.outputs.some((row) => row.usedIn.length > 0) ? <Hint testId="edit-goes-into-empty">{empty}</Hint> : null}
       <div style={PANEL_LIST}>
         {rows.map((row) =>
           row.isNew ? (

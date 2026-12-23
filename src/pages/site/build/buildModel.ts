@@ -287,8 +287,8 @@ export interface BuildStepsView {
   built?: readonly ReaderBuilt[];
   /** AG-01: the agents each session changed. */
   changed?: readonly BuiltPiece[];
-  /** WD-14: the code each step made. It opens a window and no List or Map draws it. */
-  madeCode?: readonly ReaderBuilt[];
+  /** TR-03 (Decision 1): every piece a step made, as a full step with its own number ("4.2"), drawn inside that step. */
+  made?: readonly ReaderBuilt[];
   /** SW-05 Part 1: each session's Setup row, by the session's key. */
   setup?: Readonly<Record<string, readonly SetupEntry[]>>;
   /** SW-05a Part 4: each setup item's read-only window: its sections and "Session 2 setup" in its place line. */

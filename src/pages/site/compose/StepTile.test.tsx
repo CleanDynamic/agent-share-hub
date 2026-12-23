@@ -30,10 +30,15 @@ const listProps: BuildListProps = {
   onAddAgentTo: none,
 };
 
-/** The words a tile shows, with what only the List has taken out: the drag handle, the menu, Uses chips and the footer link. */
+/** The List's foot, or the first of its facts there. */
+const USED_IN = /Used in \d+(?:, \d+)*(?: and \d+)?(?: · )?/;
+
+/** The words a tile shows, with what only the List has taken out: the drag handle, the menu, Uses chips, the footer link and,
+    since TR-04, its inputs row, which the map says with its lines. */
 function wordsOf(card: HTMLElement): string {
   const copy = card.cloneNode(true) as HTMLElement;
   copy.querySelectorAll('[aria-label^="Move "], [aria-haspopup="menu"], button').forEach((element) => element.remove());
+  copy.querySelectorAll('[data-testid="step-inputs"]').forEach((element) => element.remove());
   // The Uses row: the row whose first words are "Uses".
   copy.querySelectorAll("div").forEach((row) => {
     if (row.firstElementChild?.textContent === "Uses") row.remove();
@@ -52,10 +57,11 @@ describe("StepTile: the List's tile on the map", () => {
 
     render(<StepTile tile={{ step }} steps={fixture.steps} />);
     const mapped = screen.getByTestId("step-card");
-    // LC-07: the map says where an output is used at the right of its kind line; the List says it on its edge tags, outside the card.
+    // LC-07: the map says where an output is used at the right of its kind line; the List says it in the piece's foot (TR-04).
     const used = within(mapped).queryByTestId("map-used-in");
+    expect(used !== null, "both say where it is used, or neither").toBe(USED_IN.test(listWords));
     used?.remove();
-    expect(wordsOf(mapped)).toBe(listWords);
+    expect(wordsOf(mapped)).toBe(listWords.replace(USED_IN, "").trim());
     expect(within(mapped).queryAllByRole("button", { name: /^Move / })).toHaveLength(0);
     expect(within(mapped).queryByRole("button", { name: /options$/ })).toBeNull();
   });

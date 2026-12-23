@@ -15,14 +15,14 @@ import type { StepViewerSource } from "./stepViewerSource";
 
 export function BuildStepViewer({ slug, openId, returnTo, onClose }: { slug: string; openId: string; returnTo: HTMLElement | null; onClose: () => void }) {
   const { state, view, published, build, tree, making } = useBuildReader(slug);
-  const there = useMemo(() => Boolean(view && allParts([...view.steps, ...(view.built ?? []).map((piece) => piece.entry), ...(view.madeCode ?? []).map((piece) => piece.entry)].map((entry) => entry.step)).some((step) => step.id === openId)), [view, openId]);
+  const there = useMemo(() => Boolean(view && allParts([...view.steps, ...(view.built ?? []).map((piece) => piece.entry), ...(view.made ?? []).map((piece) => piece.entry)].map((entry) => entry.step)).some((step) => step.id === openId)), [view, openId]);
   const source = useMemo<StepViewerSource | null>(() => {
     if (!view || !build || !tree || !published || !there) return null;
     return {
       build: { id: build.id, slug, title: build.title, builderId: build.builderId, published, rebuildCount: 0 },
       tree,
       making: making ?? null,
-      pieces: buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build: { id: build.id, title: build.title, slug }, files: view.map.files, built: view.built, setup: view.setup }),
+      pieces: buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build: { id: build.id, title: build.title, slug }, files: view.map.files, outputs: view.map.outputs, made: view.made, built: view.built, setup: view.setup }),
     };
   }, [view, build, tree, published, there, slug, making]);
   const none = state !== "loading" && !source;

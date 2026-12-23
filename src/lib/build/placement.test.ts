@@ -226,7 +226,9 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
 
   it("a notification's words name a number as a step and a piece by its name", () => {
     expect(stepPhrase("4")).toBe("Step 4");
-    expect(stepPhrase("4.2")).toBe("Step 4.2");
+    // TR-03: a piece inside a step already says its step.
+    expect(stepPhrase("4 · Build the homepage")).toBe("Step 4 · Build the homepage");
+    expect(stepPhrase("4.2 · Code · Step 4")).toBe("4.2 · Code · Step 4");
     expect(stepPhrase("Ticket router · Made in Session 2")).toBe("Ticket router · Made in Session 2");
   });
 

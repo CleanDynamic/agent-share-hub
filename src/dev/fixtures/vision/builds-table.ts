@@ -5,87 +5,32 @@
    letter tiles are the real marks of the tools they stand for. */
 
 import type { BuildsViewProps } from "@/pages/site/builds/BuildsView";
-import type { FilterSection, WordOption } from "@/pages/site/builds/BuildsFiltersView";
+import type { FilterSection } from "@/pages/site/builds/BuildsFiltersView";
+import { panelSections } from "@/pages/site/builds/buildsModel";
 import { DEFAULT_COLUMNS, type BuildsTableViewProps, type TableRowView } from "@/pages/site/builds/BuildsTableView";
+
+import { visionBuildsCounts } from "./builds-counts";
 
 const noop = () => undefined;
 
-const words = (items: readonly (readonly [string, number, boolean])[]): WordOption[] =>
-  items.map(([label, count, checked]) => ({ key: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"), label, count, checked }));
+const CHOSEN = ["field:marketing-and-sales", "stack:ai-applications.claude-code", "action:sends-nothing"];
 
-const bars = (values: readonly number[], from: number, to: number) => {
-  const max = Math.max(...values);
-  return values.map((value, index) => ({ height: value / max, inRange: index >= from && index <= to }));
-};
+const spread = (values: readonly number[]) => new Map(values.map((builds, value) => [value * 2, builds]));
 
-export const visionBuildsSections: FilterSection[] = [
-  {
-    kind: "word",
-    id: "field",
-    name: "Field",
-    group: "Classification",
-    order: "count",
-    value: "Sales",
-    options: words([["AI and machine learning", 14, false], ["Education", 9, false], ["Finance", 11, false], ["Marketing", 18, false], ["Sales", 22, true], ["Software development", 31, false]]),
+export const visionBuildsSections: FilterSection[] = panelSections({
+  facets: CHOSEN,
+  shapes: [],
+  open: false,
+  counts: visionBuildsCounts,
+  patterns: null,
+  ranges: { rebuilds: { min: 3 }, likes: { min: 5 }, steps: { min: 5, max: 30 } },
+  spread: {
+    rebuilds: spread([22, 18, 14, 12, 10, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1]),
+    likes: spread([18, 16, 14, 12, 11, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1]),
+    steps: spread([3, 6, 9, 12, 14, 13, 12, 10, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 1]),
+    sessions: spread([4, 30, 26, 22, 14, 10, 7, 4, 2, 1]),
   },
-  {
-    kind: "range",
-    id: "rebuilds",
-    name: "Rebuilds",
-    group: "Rebuilds and likes",
-    valueText: "3 or more",
-    histogram: bars([22, 18, 14, 12, 10, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1], 2, 19),
-    min: 0,
-    max: 40,
-    value: [3, 40],
-    describe: (value, end) => (end === "min" ? `${value} or more` : value >= 40 ? "40 or more" : `up to ${value}`),
-    endLabels: ["0", "40+"],
-    counted: 164,
-  },
-  {
-    kind: "word",
-    id: "model",
-    name: "Works on model",
-    group: "Rebuilds and likes",
-    order: "count",
-    value: "Opus 5.5",
-    options: words([["Sonnet 4.5", 44, false], ["Opus 5.5", 31, true], ["GPT-5", 27, false], ["Gemini 3.5 Pro", 12, false]]),
-  },
-  {
-    kind: "range",
-    id: "steps",
-    name: "Steps",
-    group: "Structure",
-    valueText: "5 to 30",
-    histogram: bars([3, 6, 9, 12, 14, 13, 12, 10, 9, 8, 7, 6, 5, 4, 3, 3, 2, 2, 1, 1], 2, 12),
-    min: 0,
-    max: 40,
-    value: [5, 30],
-    describe: (value, end) => (end === "min" ? `from ${value}` : `to ${value}`),
-    endLabels: ["0", "40+"],
-    bare: true,
-    counted: 132,
-  },
-  {
-    kind: "scale",
-    id: "autonomy",
-    name: "Autonomy",
-    group: "Classification",
-    segments: [
-      { key: "you-do-each-step", label: "You do each step", on: false },
-      { key: "ai-suggests-and-you-approve", label: "AI suggests and you approve", on: true },
-      { key: "ai-acts-with-approval-gates", label: "AI acts with approval gates", on: true },
-      { key: "fully-autonomous", label: "Fully autonomous", on: false },
-    ],
-  },
-  /* BF-07: every filter is drawn in its group; the board's closed rows are checklists. */
-  { kind: "word", id: "stack", name: "Tools and stack", group: "Classification", order: "count", value: "Claude Code", options: words([["Claude Code", 34, true], ["Cursor", 21, false], ["n8n", 9, false], ["Python", 7, false], ["Supabase", 5, false], ["SQL", 3, false]]).map((option) => ({ ...option, stack: option.label })) }, /* LG-03: a stack option carries its value, so its logo draws (SQL has none). */
-  { kind: "word", id: "task", name: "Task", group: "Classification", order: "count", value: "Any", options: words([["Drafting", 12, false], ["Research", 8, false]]) },
-  { kind: "word", id: "built", name: "What was built", group: "Classification", order: "count", value: "Any", options: words([["Automation workflow", 9, false], ["Configured assistant", 6, false]]) },
-  { kind: "word", id: "technique", name: "Techniques", group: "Classification", order: "count", value: "Any", options: [] },
-  { kind: "word", id: "cost", name: "Cost to run", group: "Classification", order: "scale", value: "Any", options: words([["Free plans are enough", 14, false], ["Needs a paid plan", 6, false]]) },
-  { kind: "word", id: "open", name: "Still open", group: "OpenBuilds", order: "az", value: "Any", options: words([["Has a still-open topic", 3, false]]) },
-];
+});
 
 const TOOL = { C: "claude-code", G: "gemini", S: "replit", L: "lovable", N: "n8n", Z: "zapier" } as const;
 const NAME: Record<string, string> = { "claude-code": "Claude Code", gemini: "Gemini", replit: "Replit", lovable: "Lovable", n8n: "n8n", zapier: "Zapier" };
@@ -142,7 +87,9 @@ export function visionBuildsTableProps(): BuildsViewProps {
     hrefFor: () => "#",
     filters: {
       activeCount: 6,
-      onAdd: noop,
+      total: 120,
+      counts: visionBuildsCounts,
+      chosen: CHOSEN,
       savedSets: {
         rows: [
           { id: "s1", name: "Sales on Claude Code", count: 34, href: "#" },
@@ -153,8 +100,9 @@ export function visionBuildsTableProps(): BuildsViewProps {
       },
       sections: visionBuildsSections,
       onToggleOption: noop,
-      order: "count",
-      onOrder: noop,
+      onToggleKeys: noop,
+      onToolsAll: noop,
+      onRole: noop,
       dirty: true,
       matchCount: 18,
       onApply: noop,
@@ -162,7 +110,6 @@ export function visionBuildsTableProps(): BuildsViewProps {
       onClear: noop,
       onOpen: noop,
       onRange: noop,
-      onToggleSegment: noop,
       addColumns: true,
       onAddColumns: noop,
     },
@@ -171,7 +118,7 @@ export function visionBuildsTableProps(): BuildsViewProps {
       lens: "all",
       onLens: noop,
       columnsLabel: "8 of 24",
-      chips: [["Field", "Sales"], ["Tools", "Claude Code"], ["Works on", "Opus 5.5"], ["Steps", "5 to 30"], ["Autonomy", "2 of 4"]].map(([name, value]) => ({ key: name, name, value })),
+      chips: [["Subject", "Marketing and sales"], ["Tools", "Claude Code"], ["Actions without approval", "Sends nothing"], ["Rebuilds", "3 or more"], ["Likes", "5 or more"], ["Steps", "5 to 30"]].map(([name, value]) => ({ key: name, name, value })),
       onRemoveChip: noop,
       onClearAll: noop,
       columns: DEFAULT_COLUMNS,

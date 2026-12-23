@@ -226,7 +226,7 @@ test.describe("UX-02 P3 · drag from Sources onto the build", () => {
   test("C: dropped outside the List, nothing is written and the held copy is gone at once", async ({ page }) => {
     await open(page);
     const nodes = tableRows("build_nodes").length;
-    const header = await page.getByTestId("sandbox-heading").boundingBox();
+    const header = await page.getByTestId("sandbox-title").boundingBox();
     if (!header) throw new Error("no heading");
     await carry(page, `src-file:${IDS.source}`, { x: header.x + 20, y: header.y + 10 });
     await expect(page.getByTestId("held-copy")).toHaveCount(0, { timeout: 100 });

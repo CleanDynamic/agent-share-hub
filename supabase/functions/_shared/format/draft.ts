@@ -30,6 +30,7 @@
 
 import { redactSecrets } from "../redact/index.ts";
 import type { RedactFinding } from "../redact/index.ts";
+import { commandForStorage, commandPayloadOf } from "./command.ts";
 import type { Json } from "./validate.ts";
 
 type Obj = Record<string, Json>;
@@ -294,9 +295,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     putFields(kind, piece.fields, payload, values);
     if (kind === "command" && isObj(piece.command)) {
       const c = piece.command;
-      Object.assign(payload, unwrap(c) as Obj);
-      payload.command = (unwrap(c.text ?? "") as Json) ?? "";
-      delete payload.text;
+      Object.assign(payload, commandPayloadOf(unwrap(c) as Obj));
       const origin = plain(c.text)?.origin;
       if (origin) values.command = origin;
     }
@@ -315,6 +314,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     // CA-12 P7, CA-15 P9: a tool, system prompt, dataset or repository is a tile in its step only when it says so.
     if (sent && SENT_TILE_TYPES.has(type)) payload.step = true;
     const order = typeof piece.order === "number" ? piece.order : null;
+    // TR-05: a command's folder is a label and its secrets are counted, whichever way it came.
+    if (kind === "command") Object.assign(payload, commandForStorage(payload));
     if (step !== null) payload.order = order;
     const title = str(name?.value) ?? (kind === "code" ? str(payload.filename) : null);
     node({
@@ -409,7 +410,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       }
       putFields(kind, step.fields, payload, values);
       if (kind === "manual" && isObj(step.command)) {
-        payload.command = unwrap(step.command);
+        // TR-05: a command run by hand keeps its keys on the step itself, as a command inside a step does.
+        Object.assign(payload, commandForStorage(commandPayloadOf(unwrap(step.command) as Obj)));
         const origin = plain(step.command.text)?.origin;
         if (origin) values.command = origin;
       }

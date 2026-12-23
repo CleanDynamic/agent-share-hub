@@ -8,7 +8,7 @@
 // Loaded by a dynamic import from the page, so the graph and the Map code are a chunk of their own.
 
 import { supabase } from "@/integrations/supabase/client";
-import { buildSteps, madeFileNamesOf, madeFilesOf, sessionGroups } from "./graph";
+import { buildSteps, madeFileNamesOf, makersOf, sessionGroups } from "./graph";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { nestNodes } from "./nodes";
 import { sessionMapFor, type MapPieceLike, type SessionMapModel } from "./sessionMap";
@@ -54,7 +54,8 @@ export function buildMapOf(row: MapRow): BuildMap {
     sessionOrderOf(record),
     storedWorkstreamsOf(record),
   );
-  const makers = madeFilesOf(tree);
+  // TR-04: every piece a step made, a command and a text too, so a session that takes one in is joined to its maker.
+  const makers = makersOf(tree);
   const names = madeFileNamesOf(tree);
   const files: MapPieceLike[] = [...makers].map(([id, madeBy]) => ({ id, name: names.get(id) ?? "", madeBy }));
   const model = sessionMapFor({ groups, steps, files, making: record });

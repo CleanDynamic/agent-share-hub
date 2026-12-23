@@ -125,3 +125,14 @@ describe("customEntriesOf", () => {
     ]);
   });
 });
+
+describe("CL-08: what a rebuild needs is only ever the builder's answer", () => {
+  const derived = (list: string, id: string) => classification({ derived: { [list]: { values: [id], from: ["n1"] } } } as never);
+
+  it("a worked-out value writes no To rebuild key; the builder's own does", () => {
+    for (const [list, id, key] of [["code-changes", "no-code-changes-needed", "code_changes"], ["payment", "no-paid-service-required", "payment"], ["setup", "no-setup-beyond-an-account", "setup"]]) {
+      expect(computeFacets(derived(list, id)), list).not.toContain(`${list}:${id}`);
+      expect(computeFacets(classification({}, { [key]: [{ id }] } as never)), list).toContain(`${list}:${id}`);
+    }
+  });
+});

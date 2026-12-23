@@ -220,22 +220,20 @@ describe("the composer", () => {
     expect(document.querySelector('[data-testid="reference-notice"][role="status"]')).toBeNull();
 
     // A save: Saved.
-    fireEvent.click(await screen.findByRole("button", { name: "Classification" }, { timeout: 10_000 }));
-    const dialog = await screen.findByTestId("sandbox-card");
-    fireEvent.change(dialog.querySelector('input[aria-label="Title"], input#title, input') as HTMLInputElement, { target: { value: "A new title" } });
-    fireEvent.click(Array.from(dialog.querySelectorAll("button")).find((button) => button.textContent === "Save") as HTMLElement);
-    await waitFor(() => expect(screen.queryByTestId("sandbox-card")).toBeNull(), { timeout: 5_000 });
+    const field = await screen.findByTestId("sandbox-title", undefined, { timeout: 10_000 });
+    const retitle = (to: string) => {
+      fireEvent.focus(field);
+      fireEvent.change(field, { target: { value: to } });
+      fireEvent.blur(field);
+    };
+    retitle("A new title");
     const seen: string[] = [];
     seen.push(screen.getByTestId("sandbox-status").textContent ?? "");
     await waitFor(() => expect(heard()).toBe("Saved."), { timeout: 10_000 });
 
     // A notice that is news: Reconnected. 1 change saved.
     setBrowserOnline(false);
-    fireEvent.click(await screen.findByRole("button", { name: "Classification" }));
-    const again = await screen.findByTestId("sandbox-card");
-    fireEvent.change(again.querySelector("input") as HTMLInputElement, { target: { value: "Offline title" } });
-    fireEvent.click(Array.from(again.querySelectorAll("button")).find((button) => button.textContent === "Save") as HTMLElement);
-    await waitFor(() => expect(screen.queryByTestId("sandbox-card")).toBeNull(), { timeout: 5_000 });
+    retitle("Offline title");
     setBrowserOnline(true);
     await waitFor(() => expect(screen.getByTestId("reference-notice").textContent).toMatch(/^Reconnected\. \d+ changes? saved\.$/), { timeout: 10_000 });
     await waitFor(() => expect(heard()).toMatch(/^Reconnected\. \d+ changes? saved\.$/), { timeout: 5_000 });

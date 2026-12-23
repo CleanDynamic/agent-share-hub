@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { REGISTER_ROWS } from "./data/register.generated";
 import { computeFacets, shownValues } from "./facets";
-import { emptyClassification, readClassification, scopeOf } from "./record";
+import { emptyClassification, keepChooseAgain, readClassification, scopeOf } from "./record";
 import { DERIVED_FACETS, FACETS, LISTS, RECORD_LISTS, REGISTER_FACETS, valueOf } from "./taxonomy";
 import { CLASSIFICATION_VERSION, DECLARED_LISTS, type Classification } from "./types";
 
@@ -216,5 +216,33 @@ describe("disputes on any list", () => {
     const read = readClassification({ version: 2, disputes: { technique: { values: ["x"], reason: "r", at: "" }, nonsense: { values: ["y"] } } });
     expect(Object.keys(read.disputes)).toEqual(["technique"]);
     expect(valueOf("review", "exceptions-reviewed")).not.toBeNull();
+  });
+});
+
+describe("CL-06: an old Actions without approval guess", () => {
+  const old = { version: 2, declared: {}, derived: { autonomy: { values: ["fully-autonomous"], from: ["a"] } } };
+
+  it("reads as choose again, never as the old guess", () => {
+    const c = readClassification(old);
+    expect(c.derived.autonomy).toEqual({ values: [], from: [], scope: "result", choose_again: true });
+    expect(readClassification(JSON.parse(JSON.stringify(c))).derived.autonomy?.choose_again).toBe(true);
+    expect(computeFacets(c)).toEqual([]);
+  });
+
+  it("stays until the steps give a value or the builder answers", () => {
+    const c = readClassification(old);
+    expect(keepChooseAgain(c, {}).autonomy?.choose_again).toBe(true);
+    const now = { autonomy: { values: ["mixed-controls"], from: [], actions: [] } };
+    expect(keepChooseAgain(c, now)).toBe(now);
+    const answered = { ...c, disputes: { autonomy: { values: ["mixed-controls"], reason: "", at: "" } } };
+    expect(keepChooseAgain(answered, {})).toEqual({});
+  });
+
+  it("keeps the action facts, and writes a filter key for each unapproved one until it is corrected", () => {
+    const facts = [{ group: "sends-messages", approval: "without", from: ["a"] }, { group: "reads-the-web", approval: "without", from: ["a"] }, { group: "nonsense", approval: "without", from: [] }];
+    const c = readClassification({ version: 2, declared: {}, derived: { autonomy: { values: ["fully-autonomous"], from: ["a"], actions: facts } } });
+    expect(c.derived.autonomy?.actions).toEqual(facts.slice(0, 2));
+    expect(computeFacets(c)).toEqual(["action:sends-messages", "autonomy:fully-autonomous"]);
+    expect(computeFacets({ ...c, disputes: { autonomy: { values: ["ai-suggests-and-you-approve"], reason: "", at: "" } } })).toEqual(["autonomy:ai-suggests-and-you-approve"]);
   });
 });

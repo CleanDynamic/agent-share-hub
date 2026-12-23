@@ -28,7 +28,7 @@ import { stepViewerItemsOf, type StepViewerItem, type StepViewerLink, type StepV
 import type { ReaderResult } from "@/lib/build/readerSteps";
 import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
-import { namesIn } from "@/pages/site/build/BuildSteps";
+import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
@@ -81,10 +81,10 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const location = useLocation();
   const items = useMemo(() => stepViewerItemsOf(tree, { title: build.title, making }, NO_COMMENTS), [tree, build.title, making]);
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
-  const names = useMemo(() => namesIn(view.steps), [view.steps]);
   const groups = useMemo(() => view.map.groups ?? [], [view.map.groups]);
+  const names = useMemo(() => inputNamesOf(view.steps, groups, view.map.outputs), [view.steps, groups, view.map.outputs]);
   const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
-  const built = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
+  const built = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
   const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
 
   /* ── Where it is ── */

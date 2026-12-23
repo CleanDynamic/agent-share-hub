@@ -17,6 +17,7 @@ import { SECTION_TITLE, TextLink } from "@/pages/site/compose/modalRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
 
 import { OutputChip } from "@/pages/site/build/EdgeTabs";
+import { referenceMark } from "@/pages/site/compose/StepInputs";
 
 import { linkTab } from "./edgeLink";
 
@@ -135,8 +136,11 @@ function InputChips({ stepId, rows, onOpen }: { stepId: string; rows: readonly E
 function InputChip({ stepId, row, ink, onOpen }: { stepId: string; row: EdgeRow; ink: string; onOpen?: (id: string) => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const full = [row.name, row.version, row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : null].filter(Boolean).join(", ");
+  /* TR-04: the number of the piece it points at, and the newest version when the piece changed after this one. */
+  const mark = referenceMark(row);
   const link = { onMouseEnter: () => linkTab(stepId, row.key, true), onMouseLeave: () => linkTab(stepId, row.key, false), onFocus: () => linkTab(stepId, row.key, true), onBlur: () => linkTab(stepId, row.key, false) };
   return (
+    <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 6, minWidth: 0, maxWidth: "100%" }}>
     <button
       type="button"
       data-edge-row={row.key}
@@ -153,6 +157,9 @@ function InputChip({ stepId, row, ink, onOpen }: { stepId: string; row: EdgeRow;
     >
       <OutputChip name={row.version ? `${row.name} · ${row.version}` : row.name} ink={ink} id={row.key} />
     </button>
+    {mark ? <span aria-hidden="true" data-testid="input-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, color: t.label }}>{mark}</span> : null}
+    {row.later ? <span data-testid="later-version" style={text(textStep.meta, 400, t.label)}>{EDGES_COPY.laterVersion(row.later.number)}</span> : null}
+    </span>
   );
 }
 
@@ -180,7 +187,7 @@ export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, labe
           and says what it is ("1.2 · Dataset · sent with the prompt"). */}
       {chips && rows.some((row) => !row.sent) ? <InputChips stepId={stepId} rows={rows.filter((row) => !row.sent)} onOpen={onOpen} /> : null}
       {(chips ? rows.filter((row) => row.sent) : rows).map((row) => (
-        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : row.version].filter(Boolean).join(" · ")} />
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : row.version, row.later ? EDGES_COPY.laterVersion(row.later.number) : null].filter(Boolean).join(" · ")} />
       ))}
     </section>
   );

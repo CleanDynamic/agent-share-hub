@@ -14,11 +14,11 @@ for (const theme of ["dusk", "exhibition"]) {
     for (const [piece, id] of PIECES) {
       test(`${piece} ${theme} ${width}`, async ({ page }) => {
         const height = width === 390 ? 844 : 900;
-        // The tile, as the List draws it, with the tabs on its edges.
+        // The tile, as the List draws it.
         await page.setViewportSize({ width, height });
         await page.goto(`${BASE}/dev/kit/pages/sandbox?build=wd&theme=${theme === "exhibition" ? "noon" : "dusk"}&viewport=${width === 390 ? "mobile" : "desktop"}`, { waitUntil: "load" });
-        // Step 1's wrapper carries the tabs on its edges; a tile sent with it (the dataset) is drawn inside its group.
-        const wrap = page.locator(piece === "step1" ? `[data-edge-step="${id}"]` : `[data-tile-id="${id}"], [data-node-id="${id}"]`).first();
+        // Step 1's tile says what it takes in under its title (TR-04); a tile sent with it (the dataset) is drawn inside its group.
+        const wrap = page.locator(piece === "step1" ? `[data-node-id="${id}"]` : `[data-tile-id="${id}"], [data-node-id="${id}"]`).first();
         await wrap.waitFor({ timeout: 60_000 });
         await page.waitForTimeout(500);
         const box = (await wrap.boundingBox()) as { x: number; y: number; width: number; height: number };

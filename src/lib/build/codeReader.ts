@@ -11,6 +11,7 @@ import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
 import { CODE_TYPE, type Step } from "./graph";
 import type { DiffLine } from "./lineDiff";
+import type { LaterVersion } from "./stepGroups";
 import type { NodeTree } from "./types";
 
 export { LANGUAGE_LABEL };
@@ -104,6 +105,8 @@ export interface CodeView {
   chain: string[];
   rows: { key: string; label: string; value: string }[];
   usedIn: { id: string; number: string }[];
+  /** TR-04: the newest version made after this one, when it changed later. */
+  later?: LaterVersion;
 }
 
 const titleOf = (node: NodeTree | undefined): string => {
@@ -163,6 +166,7 @@ export function codeViewOf(tree: readonly NodeTree[], id: string): CodeView | nu
     chain: versions.map((version) => version.id),
     rows,
     usedIn: inside.usedIn,
+    ...(inside.later ? { later: inside.later } : null),
   };
 }
 

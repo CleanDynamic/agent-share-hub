@@ -96,7 +96,7 @@ async function openFilters(group?: string) {
   if (group) fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${group}`) }));
 }
 function closeFilters() {
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
 }
 /** BF-08: the dialog's choices are a draft; Apply writes them to the address once and closes it. */
 function applyFilters() {
@@ -115,7 +115,7 @@ beforeEach(() => {
   countGalleryLenses.mockReset();
   countGalleryLenses.mockResolvedValue({ all: 120, proven: 40, rebuilt: 12, unsolved: 3 });
   getClassificationFacets.mockReset();
-  getClassificationFacets.mockResolvedValue({ live: true, counts: { "field:education": 9, "field:law": 4, "autonomy:fully-autonomous": 2 } });
+  getClassificationFacets.mockResolvedValue({ live: true, counts: { "field:education": 9, "field:law": 4, "task:create.writing": 3, "autonomy:fully-autonomous": 2 } });
   getGalleryFacets.mockReset();
   getGalleryFacets.mockResolvedValue({ roles: [], tools: [], patterns: [], patternsLive: false });
   getCountSpread.mockReset();
@@ -209,7 +209,7 @@ describe("BuildsPage", () => {
     renderAt("/builds?f=field%3Alaw");
     fireEvent.click(await screen.findByRole("tab", { name: /Rebuilt/ }));
     await waitFor(() => expect(address).toBe("/builds?lens=rebuilt&f=field%3Alaw"));
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Field" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Subject" }));
     await waitFor(() => expect(address).toBe("/builds?lens=rebuilt"));
   });
 
@@ -220,11 +220,14 @@ describe("BuildsPage", () => {
   });
 
   // BF-07 (A5): every filter is drawn in its group; none is a closed row to open first.
-  it("draws every filter of a group, with nothing to open first", async () => {
+  it("draws the six filters with nothing to open first, and the rest behind More", async () => {
     renderAt("/builds");
     await openFilters();
-    expect(await screen.findByRole("region", { name: "Task" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Task\s*Any/ })).toBeNull();
+    for (const name of ["Result", "Subject", "Tools", "To rebuild", "Actions without approval", "AI when used"]) expect(await screen.findByRole("region", { name })).toBeTruthy();
+    // CL-08: the rest are names behind More, and each opens its list in place.
+    expect(screen.queryByRole("region", { name: "Task" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Task" }));
+    expect(screen.getByRole("region", { name: "Task" })).toBeTruthy();
   });
 
   it("shows one line and one action when nothing matches", async () => {
@@ -328,7 +331,8 @@ describe("BuildsPage", () => {
       getModelCounts.mockResolvedValue([{ model: OPUS, builds: 18 }]);
       listBuildsTable.mockResolvedValue({ countsLive: true, builds: [build(1)], total: 1 });
       renderAt("/builds");
-      await openFilters("Classification");
+      await openFilters("About the build");
+      fireEvent.click(await screen.findByRole("button", { name: "Model" }));
       fireEvent.click(await screen.findByRole("checkbox", { name: /Opus 5.5/ }));
       applyFilters();
       await waitFor(() => expect(address).toBe("/builds?model=opus-5-5"));
@@ -342,7 +346,7 @@ describe("BuildsPage", () => {
       renderAt("/builds");
       await screen.findByRole("link", { name: "Build 1" });
       await openFilters();
-      expect(await screen.findByRole("region", { name: "Model" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Model" })).toBeTruthy();
       expect(screen.queryByRole("region", { name: "Reproductions" })).toBeNull();
     });
   });
@@ -452,7 +456,7 @@ describe("SV-24 P1: saved filter sets", () => {
 
 describe("SV-24 P2: the reader's layout", () => {
   const SET_ID = "0b6f3a42-1c52-4e0e-9a3c-6d2f1f4a9c10";
-  const sectionNames = () => Array.from(screen.getByTestId("builds-filters").querySelectorAll("section[aria-label]")).map((node) => node.getAttribute("aria-label")).filter((name) => name !== "Saved filter sets");
+  const sectionNames = () => Array.from(screen.getByTestId("builds-filters").querySelectorAll("[data-section-head]")).map((node) => node.textContent?.split("·")[0].trim());
   const stored = () => JSON.parse(localStorage.getItem("builds:layout:v1") ?? "null");
 
   // BF-07 (A6): the filters have fixed places; there is no order, nothing opened and no height to keep.
@@ -461,7 +465,7 @@ describe("SV-24 P2: the reader's layout", () => {
     await screen.findByRole("link", { name: "Build 1" });
     await openFilters();
     const before = sectionNames();
-    expect(before.slice(0, 2)).toEqual(["Field", "Autonomy"]);
+    expect(before.slice(0, 2)).toEqual(["Result", "Subject"]);
     fireEvent.click(screen.getByRole("checkbox", { name: /Education/ }));
     expect(sectionNames()).toEqual(before);
     expect(stored()).toBeNull();
@@ -715,12 +719,11 @@ describe("BF-08 draft and Apply", () => {
     await waitFor(() => expect(listBuildsTable).toHaveBeenCalledTimes(asked + 1));
   });
 
-  it("Cancel, Close and Escape discard the draft", async () => {
+  it("Close and Escape discard the draft", async () => {
     renderAt("/builds");
     await screen.findByRole("link", { name: "Build 1" });
     for (const close of [
       () => closeFilters(),
-      () => fireEvent.click(screen.getByRole("button", { name: "Close" })),
       () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }),
     ]) {
       await openFilters();
@@ -752,6 +755,7 @@ describe("BF-08 draft and Apply", () => {
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Clear all" }));
     expect((screen.getByRole("checkbox", { name: /Law/ }) as HTMLInputElement).checked).toBe(false);
+    expect(within(dialog).getByText("0 on")).toBeTruthy();
     expect(address).toBe("/builds?f=field%3Alaw&sort=steps");
     applyFilters();
     await waitFor(() => expect(address).toBe("/builds?sort=steps"));
@@ -888,7 +892,7 @@ describe("BF-11 a filter's column", () => {
     expect(stored()).toBeNull();
   });
 
-  it('the dialog\'s footer has "Add a column for each filter", ticked; unticking it and applying draws only the reader\'s columns, and the choice is kept', async () => {
+  it('the window has "Add a column for each filter", ticked; unticking it and applying draws only the reader\'s columns, and the choice is kept', async () => {
     renderAt(`/builds?f=autonomy%3A${AUTONOMY.id}`);
     await screen.findByRole("link", { name: "Build 1" });
     await openFilters();
@@ -1205,5 +1209,41 @@ describe("BF-14 match some conditions", () => {
     expect(chip.textContent?.replace(/×/g, "").trim()).toMatch(/Match\s*at least 2 of 3/);
     fireEvent.click(screen.getByRole("button", { name: "Remove filter Match" }));
     await waitFor(() => expect(address).toBe(THREE));
+  });
+});
+
+/* ── CL-08 ── */
+
+describe("CL-08 the filters", () => {
+  const STACK = { "stack:ai-applications.claude-code": 9, "stack:data-storage.supabase": 4, "action:sends-nothing": 6 };
+
+  it('Tools: "All selected" and "Used for" go to the address on Apply, and the list is asked for both', async () => {
+    getClassificationFacets.mockResolvedValue({ live: true, counts: STACK });
+    renderAt("/builds");
+    await openFilters();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Claude Code/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Supabase/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All selected" }));
+    applyFilters();
+    await waitFor(() => expect(new URLSearchParams(address.split("?")[1]).get("tools")).toBe("all"));
+    await waitFor(() => expect(listBuildsTable).toHaveBeenLastCalledWith(expect.objectContaining({ facets: Object.keys(STACK).slice(0, 2), toolsAll: true })));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove filter Tools: All selected" }).catch(() => screen.getAllByRole("button", { name: /^Remove filter Tools/ })[2]));
+    await waitFor(() => expect(new URLSearchParams(address.split("?")[1]).get("tools")).toBeNull());
+  });
+
+  it('a search that names a pair sets both filters: "Supabase auth"', async () => {
+    getClassificationFacets.mockResolvedValue({ live: true, counts: STACK });
+    renderAt("/builds");
+    await openFilters();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a filter" }), { target: { value: "Supabase auth" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Supabase · Authentication" }));
+    applyFilters();
+    await waitFor(() => expect(new URLSearchParams(address.split("?")[1]).getAll("f")).toEqual(["stack:data-storage.supabase", "tool-role:authentication"]));
+  });
+
+  it("an action filter in the address reads as a chip", async () => {
+    renderAt("/builds?f=action%3Asends-nothing");
+    expect(await screen.findByRole("button", { name: "Remove filter Actions without approval" })).toBeTruthy();
+    expect(listBuildsTable).toHaveBeenLastCalledWith(expect.objectContaining({ facets: ["action:sends-nothing"] }));
   });
 });

@@ -1,7 +1,7 @@
 /* CA-16 P7: the build page's Classification section: three lines, one module of label and value rows (UX-03 follow-up P17).
    CL-02: the Regulated area notice is gone; Sensitive use arrives in CL-04. Nothing at all for a build that has no classification (P9): old builds read exactly as before. */
 
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ModelMark } from "@/components/brand/ModelMark";
 import { Row } from "@/components/brand/Row";
@@ -10,13 +10,18 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { hasClassification, shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
-import { FACET_LABEL, type Facet } from "@/lib/classify/taxonomy";
+import { FACET_LABEL, type Facet, type List } from "@/lib/classify/taxonomy";
 import { isCustomEntry, type Classification, type Entry, type Provenance } from "@/lib/classify/types";
 import { useInRouterContext } from "react-router-dom";
 import { galleryHref, cleanFacetKeys } from "@/lib/build/galleryParams";
 import { PageLink } from "@/lib/routing/PageLink";
+import { ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
+
+import { ClassificationWindowLazy } from "./ClassificationWindowLazy";
+import type { ClassificationWindowProps } from "./ClassificationWindow";
 
 interface Shown {
   label: string;
@@ -27,7 +32,7 @@ interface Shown {
 
 const declared = (facet: Facet, entries: readonly Entry[]): Shown[] => entries.map((entry) => ({ label: isCustomEntry(entry) ? entry.custom : labelFor(facet, entry.id), provenance: "stated", ...(isCustomEntry(entry) ? null : { key: `${facet}:${entry.id}` }) }));
 
-const read = (c: Classification, facet: Facet): Shown[] => {
+const read = (c: Classification, facet: List): Shown[] => {
   const shown = shownValues(c, facet);
   return shown.values.map((id) => ({ label: labelFor(facet, id), provenance: shown.provenance, key: `${facet}:${id}` }));
 };
@@ -55,7 +60,8 @@ export function classificationRows(c: Classification): { key: string; facet: Fac
     [
       { key: "data", facet: "data", values: decl("data") },
       { key: "age", facet: "age", values: age },
-      { key: "oversight", facet: "oversight", values: read(c, "oversight") },
+      // CL-06: Review replaces it; a build not opened since still says what it did.
+      { key: "oversight", facet: "oversight", values: c.derived.review || c.disputes.review ? read(c, "review") : read(c, "oversight") },
       { key: "skill", facet: "skill", values: read(c, "skill") },
       { key: "cost", facet: "cost", values: read(c, "cost") },
     ],
@@ -109,7 +115,21 @@ function ValueLabel({ value }: { value: Shown }) {
  * rows sit in two columns filled down then across (one column on a phone); each column's last row has no hairline. The
  * maker, on their own build, also sees the empty maker-set facets as `Not stated`, after the facets that have values.
  */
-export function ClassificationSection({ classification, maker }: { classification: Classification | null | undefined; /** The build is the viewer's own: the empty maker-set facets say Not stated, with the way to the Classification window. */ maker?: { editHref: string } }): ReactNode {
+/** CL-07: opens the reader's window. The words the maker's own way to the composer's window uses. */
+function OpenWindow({ window, phone }: { window: Omit<ClassificationWindowProps, "open" | "onOpenChange">; phone: boolean }) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  return (
+    <>
+      <button type="button" data-testid="classification-window-open" aria-haspopup="dialog" onClick={() => setOpen(true)} {...handlers} style={{ alignSelf: "flex-start", appearance: "none", border: 0, background: "none", padding: 0, cursor: "pointer", minHeight: phone ? 44 : undefined, margin: phone ? `0 ${PHONE_MARGIN}px` : 0, fontFamily: FIGTREE, fontSize: textStep.meta, color: state.hovered ? t.text : t.text2, textDecoration: "underline", textUnderlineOffset: 3, ...ring(state.focusVisible) }}>
+        {OPEN_CLASSIFICATION}
+      </button>
+      {open === null ? null : <ClassificationWindowLazy {...window} open={open} onOpenChange={setOpen} />}
+    </>
+  );
+}
+
+export function ClassificationSection({ classification, maker, window }: { classification: Classification | null | undefined; /** The build is the viewer's own: the empty maker-set facets say Not stated, with the way to the Classification window. */ maker?: { editHref: string }; /** CL-07: the build as the reader's window names it. Absent: there is no way to open it. */ window?: Omit<ClassificationWindowProps["build"], "classification"> & Pick<ClassificationWindowProps, "stepOf"> }): ReactNode {
   const own = Boolean(maker);
   const phone = useIsPhone();
   if (!classification || !hasClassification(classification)) return null;
@@ -117,6 +137,7 @@ export function ClassificationSection({ classification, maker }: { classificatio
   const withValues = all.filter((entry) => entry.values.length > 0);
   const notStated = own ? all.filter((entry) => entry.values.length === 0 && MAKER_SET.includes(entry.facet)) : [];
   const rows = [...withValues.map((entry) => ({ ...entry, empty: false })), ...notStated.map((entry) => ({ ...entry, empty: true }))];
+  const opener = window && !(maker && notStated.length > 0) ? <OpenWindow phone={phone} window={{ build: { ...window, classification }, stepOf: window.stepOf }} /> : null;
   const perColumn = phone ? rows.length : Math.ceil(rows.length / 2);
   if (phone) {
     /* Prompt 22: the fact as the phone's section head, "Derived from the build" beside it when a value was, the rows in a Panel
@@ -144,6 +165,7 @@ export function ClassificationSection({ classification, maker }: { classificatio
             {OPEN_CLASSIFICATION}
           </PageLink>
         ) : null}
+        {opener}
       </section>
     );
   }
@@ -189,6 +211,7 @@ export function ClassificationSection({ classification, maker }: { classificatio
           {OPEN_CLASSIFICATION}
         </PageLink>
       ) : null}
+      {opener}
     </section>
   );
 }

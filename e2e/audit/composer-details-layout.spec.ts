@@ -37,7 +37,7 @@ for (const width of WIDTHS) {
         const row = (await page.getByTestId("sandbox-tabrow").boundingBox())!;
         expect(Math.abs(row.x - sources.x), `${details}: the title row starts at Sources' left`).toBeLessThanOrEqual(1);
         expect(Math.abs(row.x + row.width - right), `${details}: the title row ends at Details' right`).toBeLessThanOrEqual(1);
-        const title = (await page.getByTestId("sandbox-heading").boundingBox())!;
+        const title = (await page.getByTestId("sandbox-title").boundingBox())!;
         expect(Math.abs(title.x - (sources.x + 16)), `${details}: the title is 16 inside the row`).toBeLessThanOrEqual(1);
       }
       const publish = (await page.getByRole("button", { name: "Post", exact: true }).boundingBox())!;

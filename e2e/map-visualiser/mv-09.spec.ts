@@ -61,7 +61,7 @@ for (const name of MAP_VISUALISER_NAMES) {
   }
 }
 
-test("a tab on the Map opens to its step; a List tab selects the step it names", async ({ browser }) => {
+test("a tab on the Map opens to its step; a reference on the List selects the step it names", async ({ browser }) => {
   test.setTimeout(180_000);
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -70,19 +70,17 @@ test("a tab on the Map opens to its step; a List tab selects the step it names",
   await signIn(page);
   await openBuildPage(page, "iht");
 
-  // On the List (its sessions open folded; open them all, so the step a tab names is drawn): a tab that names a step selects it.
+  // On the List (its sessions open folded; open them all, so the step a reference names is drawn): what a step takes in is a row under its title (TR-04), and each selects its piece.
   const list = page.getByTestId("build-list");
   const heads = list.locator('[data-testid="session-head"][data-collapsed="true"]');
   while ((await heads.count()) > 0) {
     await heads.first().click();
     await page.waitForTimeout(300);
   }
-  const listTab = list.locator("[data-edge-tab]").first();
-  await listTab.scrollIntoViewIfNeeded();
-  await listTab.hover();
-  await expect(listTab).toHaveAttribute("data-open", "true");
-  await listTab.click();
-  await expect(list.locator('[data-node-id][data-selected="true"]').first()).toBeVisible();
+  const reference = list.getByTestId("step-input").first();
+  await reference.scrollIntoViewIfNeeded();
+  await reference.click();
+  await expect(list.locator('[data-selected="true"]').first()).toBeVisible();
   await page.screenshot({ path: `${OUT}/tab-list-selects.png` });
 
   // On the Map: hovering a tab opens it to its full name and step.

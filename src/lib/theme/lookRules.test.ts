@@ -453,7 +453,6 @@ export const CA03_FILES: readonly string[] = [
   "src/components/classify/ClassificationBits.tsx",
   "src/pages/site/compose/CardPreview.tsx",
   "src/pages/site/compose/ClassificationPicker.tsx",
-  "src/pages/site/compose/ReadFromBuild.tsx",
   "src/pages/site/compose/SandboxCard.tsx",
   "src/pages/site/compose/classificationPieces.tsx",
   // CA-15b P1 (the token files hold raw values by design and are held by css-parity and contrast instead)
@@ -878,7 +877,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/build/BuildSteps.tiles.test.tsx",
   "src/pages/site/compose/ClassificationPicker.test.tsx",
   "src/pages/site/compose/HelpersField.test.tsx",
-  "src/pages/site/compose/ReadFromBuild.test.tsx",
   "src/pages/site/compose/detailsOptional.tsx",
   "src/pages/site/compose/readerWords.test.tsx",
 
@@ -1416,7 +1414,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/compose/ux03.p3.test.tsx",
   "src/components/build/ClassificationSection.tsx",
   "src/components/build/ux03.p4.test.tsx",
-  "src/pages/site/compose/ux03.p5.test.tsx",
   "src/pages/site/home/ux03.p6.test.tsx",
   "src/lib/build/ux03.published.test.ts",
   "src/pages/site/drafts/ux03.p7.test.tsx",

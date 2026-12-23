@@ -57,7 +57,6 @@ export const EXAMPLE_PLACEHOLDERS: readonly [string, string][] = [
   ["MoreDetails.tsx", "exiftool: command not found"],
   ["MoreDetails.tsx", "Install it first with brew install exiftool."],
   ["RuntimeFields.tsx", "https://smith.langchain.com/…"],
-  ["SandboxCard.tsx", "Fox poster"],
   ["SandboxCard.tsx", "Answers customer questions from the help centre using keyword and vector search together"],
   ["SandboxCard.tsx", "exiftool: command not found"],
   ["SandboxCard.tsx", "Install it first with brew install exiftool."],

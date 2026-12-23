@@ -7,6 +7,7 @@ import type { EdgeTab } from "./edgeStack";
 import { sameFileOf } from "./codeReader";
 import { KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
+import type { GroupOutput, LaterVersion } from "./stepGroups";
 import { stepsNote } from "./stepsNote";
 
 /** The words the sections and rows say, in one place (every string in a `*_COPY` object). */
@@ -25,6 +26,15 @@ export const EDGES_COPY = {
   pasteBefore: "Paste before you send it",
   /** The row's place line: "1.2 · Dataset", or the kind alone for a file or tool that has no number. */
   place: (number: string | null, kind: string) => (number ? `${number} · ${kind}` : kind),
+  /** TR-04: the head of a step's inputs row: "2 inputs". */
+  inputCount: (n: number) => `${n} ${n === 1 ? "input" : "inputs"}`,
+  /** TR-04: where a piece is used, by number alone: "Used in 5 and 7". */
+  usedInNumbers: (numbers: readonly string[]) => `Used in ${stepsWords(numbers).replace(/^Steps? /, "")}`,
+  /** TR-04: said where an input points at a version of a piece that changed later. */
+  laterVersion: (number: string) => `A later version is ${number}`,
+  branch: "Branch",
+  /** TR-04: what stands after the name of an input that has no number: "test/fixtures/v1 repo". */
+  unnumbered: (kind: string) => kind.toLowerCase(),
 } as const;
 
 /** One piece a step takes in or makes: a tab on its tile and a row in its window. */
@@ -35,6 +45,12 @@ export interface EdgeRow {
   name: string;
   /** "1.2 · Dataset" under the name. */
   place: string;
+  /** TR-04: the number of the piece it is ("2.1"), or of the step whose result it is ("2"); null for one with no number. Never a new one. */
+  number: string | null;
+  /** Its kind in a word: "Code", "Prompt", "Tool". */
+  kind: string;
+  /** TR-04: the piece changed after the version this step used: the newest version there is. */
+  later?: LaterVersion;
   /** AG-01: the earlier version of an agent this step used: "v1", or "v1, not kept". */
   version?: string;
   /** The step it came from, as the tab says it when it is pointed at ("Step 3"); null for a file or a tool. */
@@ -64,7 +80,25 @@ export interface StepEdges {
 export interface EdgeContext {
   steps: readonly Step[];
   names: Readonly<Record<string, string>>;
+  /** TR-04: what each step made, by step id (`groupOutputs`): the pieces an input may point at, each with its number. */
+  outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
 }
+
+const pieces = new WeakMap<object, Map<string, { piece: GroupOutput; stepId: string }>>();
+
+/** TR-04: a made piece by its id, with the step that made it. */
+export function pieceOf(ctx: Pick<EdgeContext, "outputs">, id: string): { piece: GroupOutput; stepId: string } | null {
+  if (!ctx.outputs) return null;
+  let known = pieces.get(ctx.outputs);
+  if (!known) {
+    known = new Map(Object.entries(ctx.outputs).flatMap(([stepId, list]) => list.map((piece) => [piece.id, { piece, stepId }] as const)));
+    pieces.set(ctx.outputs, known);
+  }
+  return known.get(id) ?? null;
+}
+
+/** "Code" of "Code · TypeScript · 84 lines"; a piece that says no kind is a file. */
+export const kindOfPiece = (piece: GroupOutput): string => piece.eyebrow?.split(" · ")[0] || KIND_NAME.file;
 
 /** LC-03 (R3, Decision 2): a step's own output, named by its step: "Step 2 · Homepage copy". A file it makes is named by its file. */
 /* LC-04 (Decision 4): an untitled prompt's result is named by its first words in quotes, `Step 2 · "Build the router…"`. */
@@ -82,7 +116,7 @@ const sentOf = (step: Step): Step[] => (step.sentWith ?? []).flatMap((tile) => (
 export function tabOfUse(use: Use, user: Step, ctx: EdgeContext): { name: string; maker: Step | null } | null {
   if (use.kind === "file" && (user.attachments ?? []).some((attachment) => attachment.id === use.node_id)) return null;
   const maker = everyStep(ctx.steps).find((one) => one.id === use.node_id) ?? null;
-  const name = use.kind === "output" ? (maker ? outputNameOf(maker) : null) : (ctx.names[use.node_id] ?? null);
+  const name = use.kind === "output" ? (maker ? outputNameOf(maker) : null) : (pieceOf(ctx, use.node_id)?.piece.name ?? ctx.names[use.node_id] ?? null);
   return name ? { name, maker } : null;
 }
 
@@ -131,11 +165,19 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   for (const use of step.uses) {
     const tab = tabOfUse(use, step, ctx);
     if (!tab) continue;
+    // TR-04: what an input points at is found by its id, so its number is the piece's own wherever the piece now stands.
+    const piece = pieceOf(ctx, use.node_id)?.piece ?? null;
+    const number = piece?.number ?? tab.maker?.number ?? null;
+    const kind = piece ? kindOfPiece(piece) : tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : use.kind === "branch" ? EDGES_COPY.branch : KIND_NAME.file;
+    const later = piece?.later ?? tab.maker?.codeView?.later;
     inputs.push({
       key: `u-${use.node_id}`,
       id: use.node_id,
       name: tab.name,
-      place: EDGES_COPY.place(tab.maker?.number ?? null, tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : KIND_NAME.file),
+      place: EDGES_COPY.place(number, kind),
+      number,
+      kind,
+      ...(later ? { later } : null),
       note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null,
       order: order.get(use.node_id) ?? 0,
       open: use.node_id,
@@ -149,11 +191,17 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   // WD-13 (Decision 19): code in a manual step was written by hand there; it is the step's Code section, not something sent in.
   for (const tile of step.kind === "manual" ? [] : sentOf(step)) {
     if (inputs.some((row) => row.id === tile.id)) continue;
-    inputs.push({ key: `u-${tile.id}`, id: tile.id, name: stepTitle(tile), place: EDGES_COPY.place(tile.number, KIND_NAME[tile.kind]), note: stepLabel(tile.number), order: order.get(tile.id) ?? 0, open: tile.id, sent: true, how: step.kind === "check" ? EDGES_COPY.testCase : EDGES_COPY.sentWith, usedIn: [], usedInIds: [] });
+    inputs.push({ key: `u-${tile.id}`, id: tile.id, name: stepTitle(tile), place: EDGES_COPY.place(tile.number, KIND_NAME[tile.kind]), number: tile.number, kind: KIND_NAME[tile.kind], note: stepLabel(tile.number), order: order.get(tile.id) ?? 0, open: tile.id, sent: true, how: step.kind === "check" ? EDGES_COPY.testCase : EDGES_COPY.sentWith, usedIn: [], usedInIds: [] });
   }
 
   const outputs: EdgeRow[] = [];
-  const offered: { id: string; name: string; place: string; maker: boolean }[] = [{ id: step.id, name: outputNameOf(step), place: EDGES_COPY.place(step.number, kindNameOf(step)), maker: true }, ...made.map((file) => ({ id: file.id, name: file.name, place: EDGES_COPY.place(null, KIND_NAME.file), maker: false }))];
+  const offered: (Pick<EdgeRow, "id" | "name" | "number" | "kind"> & { maker: boolean })[] = [
+    { id: step.id, name: outputNameOf(step), number: step.number, kind: kindNameOf(step), maker: true },
+    ...made.map((file) => {
+      const piece = pieceOf(ctx, file.id)?.piece ?? null;
+      return { id: file.id, name: file.name, number: piece?.number ?? null, kind: piece ? kindOfPiece(piece) : KIND_NAME.file, maker: false };
+    }),
+  ];
   for (const piece of offered) {
     const users = new Map<string, string>();
     for (const user of all) {
@@ -169,7 +217,9 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
       key: `m-${piece.id}`,
       id: piece.id,
       name: piece.name,
-      place: piece.place,
+      place: EDGES_COPY.place(piece.number, piece.kind),
+      number: piece.number,
+      kind: piece.kind,
       note: null,
       order: order.get(piece.id) ?? 0,
       open: [...users.keys()][0] ?? step.id,
@@ -179,6 +229,11 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
     });
   }
   return { inputs, outputs };
+}
+
+/** TR-04: the numbers of the steps that take a piece in, by its id. Empty when none does. */
+export function usersOf(ctx: EdgeContext, id: string): string[] {
+  return [...new Set(everyStep(ctx.steps).filter((user) => user.id !== id && user.uses.some((use) => use.node_id === id && tabOfUse(use, user, ctx))).map((user) => user.number))];
 }
 
 /** The tabs on a tile's top edge: every input, coloured by `ink(order)`. */
@@ -192,10 +247,10 @@ export function bottomTabsOf(rows: readonly EdgeRow[], ink: (order: number) => s
 }
 
 /** LC-03: where an output of this step is used, for the step that makes it: its colour's place and the steps that take it in. Null when nothing takes it in (no colour, no line). */
-export function outputUseOf(step: Step, ctx: EdgeContext, made: readonly MadeFile[], id: string): { order: number; usedIn: string[]; line: string; name: string } | null {
+export function outputUseOf(step: Step, ctx: EdgeContext, made: readonly MadeFile[], id: string): { order: number; usedIn: string[]; line: string; short: string; name: string } | null {
   const row = stepEdgesOf(step, ctx, made).outputs.find((one) => one.id === id);
   if (!row || row.usedIn.length === 0) return null;
-  return { order: row.order, usedIn: row.usedIn, line: EDGES_COPY.usedIn(stepsWords(row.usedIn)), name: row.name };
+  return { order: row.order, usedIn: row.usedIn, line: EDGES_COPY.usedIn(stepsWords(row.usedIn)), short: EDGES_COPY.usedInNumbers(row.usedIn), name: row.name };
 }
 
 /** LC-03: every output a later step takes in, by the name a prompt may mention (a file's name), with its colour's place. Only files are matched in prose. */

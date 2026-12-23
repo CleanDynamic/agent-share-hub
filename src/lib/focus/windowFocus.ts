@@ -68,6 +68,9 @@ const fieldIn = (root: HTMLElement): HTMLElement | null =>
 
 /** The first field of a window (SW-10: of its main input, `data-main-input`, when it has one), or its primary action, or nothing. */
 export function firstFocus(content: HTMLElement): HTMLElement | null {
+  // CL-07: a window that is read before it is filled in opens at its top, not at its first field far down.
+  const top = content.querySelector<HTMLElement>("[data-first-focus]");
+  if (top) return top;
   const main = content.querySelector<HTMLElement>("[data-main-input]");
   const field = (main ? fieldIn(main) : null) ?? fieldIn(content);
   if (field) return field;
@@ -110,7 +113,7 @@ export function useWindowFocus(open: boolean, onClose?: (event: Event) => void, 
     const first = content ? firstFocus(content) : null;
     if (!first) return;
     event.preventDefault();
-    first.focus();
+    first.focus({ preventScroll: first.hasAttribute("data-first-focus") });
   }, []);
 
   const onCloseAutoFocus = useCallback((event: Event) => {

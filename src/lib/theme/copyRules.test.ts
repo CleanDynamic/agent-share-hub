@@ -264,7 +264,7 @@ export const ALLOW: Record<string, Record<string, string>> = {
   // Statuses, one entry per pattern: each describes the current state, not a failed action.
   "not-done": {
     "src/pages/site/compose/saveWindows.tsx|Prompt not sent": "status: the leave window's title while only unsent prompt text remains (beside \"Changes still saving\")",
-    "src/pages/site/compose/SandboxCard.tsx|Classification not saved": "status: the card footer's state line (role=status), beside \"Required fields complete\"",
+    "src/pages/site/compose/SandboxCard.tsx|Classification not saved": "status: the card footer's state line (role=status), beside \"Saved\"",
     "src/pages/site/notfound/NotFoundPage.tsx|Page not found": "status: the page's title",
   },
   project: {
