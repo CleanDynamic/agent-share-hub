@@ -5,7 +5,7 @@ import { commandCleaned } from "./nodes";
 import { commandForStorage, commandPayloadOf } from "../../../supabase/functions/_shared/format/command.ts";
 import { draftOf } from "../../../supabase/functions/_shared/format/draft.ts";
 
-import { commandFactsOf, commandFooterOf, commandRunsOf, commandSampleOf, foldedOutputOf, manualCommandOf } from "./commandFacts";
+import { COMMAND_COPY, commandFactsOf, commandFooterOf, commandRunsOf, commandSampleOf, foldedOutputOf, manualCommandOf } from "./commandFacts";
 import { completenessOf, secretLines } from "./completeness";
 
 const lines = (n: number) => Array.from({ length: n }, (_, at) => `line ${at + 1}`).join("\n");
@@ -61,6 +61,11 @@ describe("what it says", () => {
     expect(commandFooterOf(commandFactsOf({ command: "a" }))).toEqual(["End not recorded"]);
     expect(commandFactsOf({ command: "a" }).ordered).toBe(false);
     expect(commandFactsOf({ command: "a", order: 2 }).ordered).toBe(true);
+  });
+
+  it("says where: the project root in the prompt's words, any other folder by its name", () => {
+    expect(COMMAND_COPY.ranIn("project root")).toBe("Run in the project root.");
+    expect(COMMAND_COPY.ranIn("cli")).toBe("In the folder cli.");
   });
 
   it("reads one run by hand in either shape, and leaves any other manual step alone", () => {

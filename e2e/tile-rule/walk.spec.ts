@@ -219,11 +219,11 @@ test.describe("the tile rule walk", () => {
     expect(small.errors).toEqual([]);
     await small.close();
 
-    // The composer's Find reads what a command printed, and goes to the piece that holds it.
+    // The composer's Find reads what a command printed, and goes to the piece that holds it. Only 5.4 printed the cross: 5.5 is the run after the fix.
     const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await draft.page.getByRole("button", { name: "Find in build" }).first().click();
-    await draft.page.getByPlaceholder("Find in build").fill("keeps comments in a v1");
+    await draft.page.getByPlaceholder("Find in build").fill("× keeps comments in a v1");
     await expect(draft.page.getByText("1 of 1")).toBeVisible();
     await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`)).toBeInViewport();
     expect(draft.errors).toEqual([]);

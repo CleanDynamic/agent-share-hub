@@ -8,7 +8,7 @@ import type { CSSProperties } from "react";
 
 import { Button } from "@/components/brand/Button";
 import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
+import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 
 import { modelOf, stepHead } from "./BuildSteps";
 import type { ReaderStep } from "@/lib/build/readerSteps";
@@ -58,8 +58,9 @@ export function ReaderDetails({ steps }: { steps: BuildStepsView }) {
   return (
     <section aria-label={READER_DETAILS_COPY.label} data-testid="reader-details" data-step={step.id} style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <p style={text(12, 400, t.label)}>{head.label}</p>
-      <h3 style={text(17, 600, t.text, { overflowWrap: "anywhere" })}>{entry.title}</h3>
-      {step.text ? <p style={text(13.5, 400, t.text2, { lineHeight: "20px", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" })}>{step.text}</p> : null}
+      <h3 style={text(17, 600, t.text, { overflowWrap: "anywhere", ...(step.command && step.command.line === entry.title ? { fontFamily: DM_MONO, fontWeight: 400 } : null) })}>{entry.title}</h3>
+      {/* TR-05: a command is its own title, so it is not said again under it. */}
+      {step.text && !(step.command && step.text === entry.title) ? <p style={text(13.5, 400, t.text2, { lineHeight: "20px", overflowWrap: "anywhere", display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" })}>{step.text}</p> : null}
       {facts.length > 0 ? (
         <dl style={{ margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
           {facts.map(([label, value]) => (

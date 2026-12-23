@@ -51,7 +51,8 @@ export const COMMAND_COPY = {
   byHand: "Ran by hand",
   /** The head of two or more commands in a row. */
   run: (n: number) => `${n.toLocaleString("en-GB")} commands`,
-  ranIn: (where: string) => `Run in ${where === "project root" ? "the project root" : where}.`,
+  /** Where the command ran: "Run in the project root.", the words the prompt gives; any other folder by its name. */
+  ranIn: (where: string) => (where === "project root" ? "Run in the project root." : `In the folder ${where}.`),
   /** "Second of 3 commands in Step 5, in the order the session recorded." */
   place: (at: number, of: number, step: string) => (of === 1 ? `The only command in ${step}.` : `${ordinal(at)} of ${of.toLocaleString("en-GB")} commands in ${step}, in the order the session recorded.`),
   orderNotRecorded: "Order not recorded",

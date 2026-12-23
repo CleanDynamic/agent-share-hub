@@ -15,6 +15,7 @@ import { kindOfPiece, pieceOf, type EdgeContext } from "@/lib/build/stepEdges";
 import type { NodeTree } from "@/lib/build/types";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
+import { WELL } from "@/lib/theme/refinedControl";
 import { r } from "@/lib/theme/radius";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
@@ -56,7 +57,8 @@ function Head({ title, count, action }: { title: string; count?: string | null; 
 const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: space[3], minWidth: 0 };
 const QUIET: CSSProperties = { ...text(textStep.meta, 400, t.label), lineHeight: "20px", margin: 0, overflowWrap: "anywhere" };
 const OUTPUT_LINE = 20;
-const WELL: CSSProperties = { background: t.well, border: `1px solid ${t.wellBorder}`, boxShadow: t.wellShadow, borderRadius: r.card, boxSizing: "border-box", minWidth: 0 };
+/** The well every code block has: its edge is drawn, so it stands out from a white window. */
+const BOX: CSSProperties = { ...WELL, borderRadius: r.card, boxSizing: "border-box", minWidth: 0 };
 const PRE: CSSProperties = { margin: 0, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: `${OUTPUT_LINE}px`, color: t.text, tabSize: 2 };
 
 /** One thing the command ran against: its number, its name, and which version of it. */
@@ -155,7 +157,7 @@ export function CommandReader(props: CommandReaderProps) {
       ) : null}
       <section data-testid="command-section" style={SECTION}>
         <Head title={COMMAND_COPY.command} />
-        <pre data-testid="part-text" tabIndex={0} aria-label={COMMAND_COPY.command} style={{ ...WELL, ...PRE, padding: `${space[3]}px ${space[4]}px`, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        <pre data-testid="part-text" tabIndex={0} aria-label={COMMAND_COPY.command} style={{ ...BOX, ...PRE, padding: `${space[3]}px ${space[4]}px`, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
           {facts.line}
         </pre>
         {place ? <p data-testid="command-place" style={QUIET}>{place}</p> : null}
@@ -168,7 +170,7 @@ export function CommandReader(props: CommandReaderProps) {
           action={output && output.folded > 0 ? <TextLink phone={phone} aria-expanded={all} onClick={() => setAll((was) => !was)}>{all ? COMMAND_COPY.showLess : COMMAND_COPY.showAll}</TextLink> : null}
         />
         {output ? (
-          <div data-testid="command-output" role="region" tabIndex={0} aria-label={COMMAND_COPY.output} style={{ ...WELL, padding: `${space[3]}px ${space[4]}px`, overflowX: "auto" }}>
+          <div data-testid="command-output" role="region" tabIndex={0} aria-label={COMMAND_COPY.output} style={{ ...BOX, padding: `${space[3]}px ${space[4]}px`, overflowX: "auto" }}>
             <pre style={PRE}>{(all ? outputLinesOf(facts.output ?? "") : output.head).join("\n")}</pre>
             {folded > 0 ? (
               <p data-testid="command-folded" style={{ ...QUIET, padding: `${space[1]}px 0`, margin: `${space[1]}px 0`, borderTop: `1px dashed ${t.segOnBorder}`, borderBottom: `1px dashed ${t.segOnBorder}` }}>{COMMAND_COPY.folded(folded)}</p>

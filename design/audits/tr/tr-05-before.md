@@ -26,3 +26,30 @@ Checked on TR-04 merged with main, TR-02 and TR-03 (`39ca740c`). It follows TR-0
 - Part 3: `CommandWindow.tsx`, `completeness.ts` -> `tr05.test.tsx`, the walk.
 - Part 4: `manualCommandOf`, `ManualCommandBody` -> `tr05.test.tsx`.
 - Part 5: the tests above, the walk's TR-05 step, pictures in `tr-05/`.
+
+## Report
+
+### Done
+
+- Part 1: the `command` type is a migration, written and not applied. Before a command is stored its folder becomes a label ("cli", never "/Users/sam/code/cli"), and keys found in the command and its output are taken out and counted. This runs in the draft writer and wherever the app writes a row.
+- Part 2: a command's tile says "Command · Claude Code", the command in mono, two lines of output only where the footer leaves something out, and "Exit code 1 · 1.8 s · 31 lines". Two or more in a row sit under "3 commands", open for three or fewer.
+- Part 3: the window has Inputs, Command, Output (the first 10 and last 6 lines, with the exact count between), what is missing, Facts, More details, Copy output and Copy command.
+- Part 4: a Manual step that ran a command reads as a command, keeps its own step number, and its window says "Ran by hand".
+- Part 5: `commandFacts.test.ts`, `tr05.test.tsx`, the walk's TR-05 step, and pictures in `tr-05/` at 1440, 1180, 900 and 390 in both themes.
+
+### Differences
+
+- Every command has "Open command". The picture leaves it off 5.3 and 5.5; TR-03 gives every piece one Open link.
+- The window's first line keeps the app's order, "5.4 · Command · Step 5".
+- 15 lines are folded, where the prompt says 16: the fixture's output is 31 lines, and 10 and 6 are shown.
+- Where says "project root". Whether it ran on a computer or in the cloud is not recorded, so "Local" is not said.
+- More details lists the shell and the line in the session log only when they were recorded.
+- The site keeps the word "run" off the screen, with a list of exact exceptions. "Run in the project root" is the prompt's own wording, so it is on that list; any other folder reads "In the folder cli."
+- The command and its output have a drawn edge, as every code block in a window does, so they stand out on the light theme's white window.
+- "Expand all" shows every command, so the "3 commands" row is not drawn then.
+
+### For Miles
+
+- Apply `20270112120000_tr05_command_type.sql` before a build with a command can be saved.
+- The composer does not offer a command yet. TR-10 adds it.
+- The Deno tests under `supabase/functions/` could not run where this was built. The same code is covered by the vitest files.
