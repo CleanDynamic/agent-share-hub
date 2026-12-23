@@ -23,6 +23,8 @@ test("Higgsfield over remote MCP, with Seedance 2.5", async ({ browser }) => {
   await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 90_000 });
 
   await page.getByTestId("title-add").click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Tool/ }).first().click();
   await page.getByRole("button", { name: /(^|, )Tool$/ }).click();
   await page.keyboard.type("Higgsfield");

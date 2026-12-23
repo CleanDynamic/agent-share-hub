@@ -88,6 +88,8 @@ test("a connection's four parts are filled by the choice, and said in one line",
   const page = await ctx.newPage();
   await openDraft(page);
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Tool/ }).click();
   await page.getByRole("button", { name: /(^|, )Tool$/ }).click();
   await page.getByRole("combobox", { name: "Find a tool" }).fill("github");

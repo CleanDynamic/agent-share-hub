@@ -33,6 +33,8 @@ async function composer(page: Page) {
 
 async function addTool(page: Page) {
   await page.getByTestId("title-add").click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Tool/ }).first().click();
   await expect(page.getByTestId("progression-title")).toHaveText("Which tool?");
   await page.getByRole("button", { name: /(^|, )Tool$/ }).click();

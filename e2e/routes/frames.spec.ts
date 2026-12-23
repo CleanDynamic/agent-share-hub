@@ -46,6 +46,8 @@ test("composer", async ({ browser }) => {
   await page.reload({ waitUntil: "load" }); await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 90_000 }); await page.waitForTimeout(2500);
   await page.addScriptTag({ content: RTJS() });
   await page.getByTestId("title-add").click(); await page.waitForTimeout(700);
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Tool/ }).first().click().catch(async () => { await page.getByText("Tool", { exact: true }).first().click(); }); await page.waitForTimeout(900);
   await page.getByText("Select a tool").click(); await page.waitForTimeout(700);
   await page.keyboard.type("Higgsfield"); await page.waitForTimeout(800);

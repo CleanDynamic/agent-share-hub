@@ -14,6 +14,8 @@ const answer = (page: Page, name: RegExp) => page.getByRole("radio", { name }).c
 
 async function openAdd(page: Page) {
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Agent/ }).click();
   await expect(title(page)).toHaveText("What are you recording?");
 }

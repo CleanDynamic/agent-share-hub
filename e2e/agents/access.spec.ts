@@ -44,6 +44,8 @@ test("the harness's own modes are asked, and the panel says them in plain words"
   await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 90_000 });
 
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Agent/ }).click();
   await page.getByRole("button", { name: "Paste its file instead" }).click();
   await page.getByRole("textbox", { name: "The agent's file" }).fill(FILE);
