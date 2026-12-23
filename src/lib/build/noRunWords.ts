@@ -62,6 +62,8 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "undefined runs",
   "1 runs",
   "2 runs",
+  // commandFacts.ts: TR-05's line under a command typed at a terminal, in the words its prompt and its picture give.
+  "Run in the project root",
 ];
 
 /** "Run N at the same time" (setupPrompt.ts), with any count. */

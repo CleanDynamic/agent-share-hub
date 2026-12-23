@@ -7,7 +7,7 @@ import { wdCodeTree, WD_CODE_IDS as C } from "@/dev/fixtures/wd";
 import { landsAsCodePrompt } from "./buildFileImport";
 import { codeLineOf, codeViewOf, sameFileOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
-import { buildSteps, builtSteps, madeCodeSteps, type Step } from "./graph";
+import { buildSteps, builtSteps, madeSteps, type Step } from "./graph";
 import { codeMonoLineOf, typeLineOf } from "./tileLines";
 import { toMarkdown, type PortableBuild } from "./portable";
 import { readerFacts } from "./readerFacts";
@@ -87,7 +87,7 @@ describe("the reader view (Part 1)", () => {
     expect(codeViewOf(tree2, C.step4)?.gaps).toBe("Not recorded: what it needs, how it was used");
   });
   it("gives built pieces (made code) the same view", () => {
-    const made = madeCodeSteps(tree).find((entry) => entry.step.id === C.searchV2);
+    const made = madeSteps(tree).find((entry) => entry.step.id === C.searchV2);
     expect(made?.step.codeView?.role).toBe("made");
     expect(made?.step.number).toBe("3.2");
     expect(builtSteps(tree).some((entry) => entry.step.id === C.searchV2)).toBe(false);
@@ -102,7 +102,7 @@ describe("every other place (Part 3)", () => {
     expect(windowEyebrowOf(find(steps, C.router) as Step)).toBe("3.1 · Code · Step 3");
     expect(windowEyebrowOf(find(steps, C.step4) as Step)).toBe("Step 4 · Code prompt");
     expect(windowEyebrowOf(find(steps, C.deploy) as Step)).toBe("6.1 · Code · Step 6");
-    expect(windowEyebrowOf(madeCodeSteps(tree).find((entry) => entry.step.id === C.searchV2)?.step as Step)).toBe("3.2 · Code · Step 3");
+    expect(windowEyebrowOf(madeSteps(tree).find((entry) => entry.step.id === C.searchV2)?.step as Step)).toBe("3.2 · Code · Step 3");
   });
   it("quotes and rows call a code prompt a Code prompt and code inside a step Code", () => {
     expect(refKindOf(find(steps, C.step4) as Step)).toBe("Code prompt");
@@ -124,10 +124,10 @@ describe("every other place (Part 3)", () => {
     expect(landsAsCodePrompt({ type: "prompt", payload: {} })).toBe(false);
   });
   it("versions of one file share a colour on the tabs and the Map", () => {
-    const same = sameFileOf(steps.concat(madeCodeSteps(tree).map((entry) => entry.step)));
+    const same = sameFileOf(steps.concat(madeSteps(tree).map((entry) => entry.step)));
     expect(same(C.searchV2)).toBe(same(C.searchV1));
     expect(same(C.router)).not.toBe(same(C.searchV1));
-    const order = takenOrderOf({ steps: [{ ...(steps[2] as Step), uses: [{ node_id: C.searchV1, kind: "file" } as never], children: [] }, { ...(steps[4] as Step), uses: [{ node_id: C.searchV2, kind: "file" } as never], children: [] }, ...madeCodeSteps(tree).map((entry) => entry.step)], names: { [C.searchV1]: "Search.tsx", [C.searchV2]: "Search.tsx" } });
+    const order = takenOrderOf({ steps: [{ ...(steps[2] as Step), uses: [{ node_id: C.searchV1, kind: "file" } as never], children: [] }, { ...(steps[4] as Step), uses: [{ node_id: C.searchV2, kind: "file" } as never], children: [] }, ...madeSteps(tree).map((entry) => entry.step)], names: { [C.searchV1]: "Search.tsx", [C.searchV2]: "Search.tsx" } });
     expect(order.get(C.searchV1)).toBe(order.get(C.searchV2));
   });
 });

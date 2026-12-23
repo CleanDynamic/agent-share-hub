@@ -59,6 +59,8 @@ export const MENU_COPY = {
   ungroup: "Ungroup",
   removeTile: "Remove",
   removeStep: (number: string) => `Remove Step ${number}`,
+  /** TR-03: a piece inside a step is named by its number alone (TR-02: only a step is "Step n"). */
+  removePiece: (number: string) => `Remove ${number}`,
   removeSession: "Remove session",
   removePart: "Remove part",
   removeFile: "Remove file",

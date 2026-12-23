@@ -60,7 +60,7 @@ describe("the response's name follows reply_kind", () => {
 
   it("a summary with an output says the full output is the file below", () => {
     // The page gives the window the files each step made, as the List draws them under it.
-    open({ reply: REPLY, reply_kind: "summary" }, { outputs: { p1: [{ id: "f1", name: "plan.md" }] } });
+    open({ reply: REPLY, reply_kind: "summary" }, { outputs: { p1: [{ id: "f1", number: "1.1", name: "plan.md" }] } });
     expect(screen.getByTestId("reply-summary-note").textContent).toBe("Written by the builder. The full output is the file below.");
   });
 

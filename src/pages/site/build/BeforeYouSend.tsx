@@ -1,37 +1,27 @@
-/* UI-P90 — "Before you send it" in the refined look, as `design/reference/refined/{dusk,noon}/build-map.html` draws
-   it in the reading panel.
+/* UI-P90, TR-04 — "Before you send it": what a reader must bring to each step before sending it.
 
-   UI-P99: THIS WAS THE REFINED FORK. The current view it forked is deleted and this took its name; what follows was written when both existed, so "the current look" below means the look that has been retired. `BeforeYouSend` stays the current look; this takes its props (imported, not copied) and says
-   the same rows in the same order with the same accessible names. The heading is 13/500 over a `--hairline-module`
-   rule; each row is 48 high on that rule: a 16px glyph in `--label`, the line 12.5/500 over its detail 11.5 `--label`,
-   and the link at the right 12.5/500. */
+   In the side panel (`BeforeYouSendPanel`) it is one section for the whole build, one row per piece: the verb and the piece's name
+   ("Paste config-audit.md"), the step it is for ("Before Step 2") and the piece's own number at the right (1.1), a hairline between
+   rows, as `design/reference/tile-rule/pictures/02-step-with-pieces.jpg` draws it. The verb is chosen by what the piece is
+   (`verbOfPiece`). Each row is a link to the piece, by its id.
+
+   In a step's window (`BeforeYouSend`) the Inputs above already name the pieces, so only what they do not say is here: a file's
+   Download (LC-05). */
 
 import type { CSSProperties } from "react";
 
 import { PANEL_RADIUS, PHONE_MARGIN } from "@/components/shell/chromeSize";
 import { Glyph } from "@/components/brand/Glyph";
+import { pieceHash } from "@/lib/build/addresses";
+import { READER_USES_COPY, type ReaderBring, type ReaderStep } from "@/lib/build/readerSteps";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
+import { r } from "@/lib/theme/radius";
+import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
-import { FIGTREE } from "@/lib/theme/type";
-import { nameWordsOf } from "@/lib/build/graph";
-import { READER_USES_COPY, type ReaderStep } from "@/lib/build/readerSteps";
+import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 
 export const BEFORE_YOU_SEND = "Before you send it";
-
-export interface BeforeYouSendProps {
-  entry: ReaderStep;
-  /** The tool a step's chat was in, by step id, for "{title} · {tool}". */
-  toolOf: (stepId: string) => string | null;
-  /** Select the box of another step. */
-  onSelect: (stepId: string) => void;
-}
-
-/** True when there is something to show: a paste-in, an attachment, or (inside an agent or a team) a use. */
-export function hasBeforeYouSend(entry: ReaderStep, inWindow = false): boolean {
-  if (inWindow) return !inside(entry) && entry.attach.length > 0;
-  return inside(entry) ? entry.uses.length > 0 : entry.pasteIns.length > 0 || entry.attach.length > 0;
-}
 
 const text = (px: number, weight: 400 | 500 | 600, color: string): CSSProperties => ({
   fontFamily: FIGTREE,
@@ -51,151 +41,93 @@ const row: CSSProperties = {
 
 const lines: CSSProperties = { display: "flex", flexDirection: "column", gap: 2, flexGrow: 1, minWidth: 0 };
 
-const inside = (entry: BeforeYouSendProps["entry"]): boolean =>
-  entry.step.number.includes(".") || entry.step.kind === "agent" || entry.step.kind === "team";
+const inside = (entry: ReaderStep): boolean => entry.step.number.includes(".") || entry.step.kind === "agent" || entry.step.kind === "team";
 
-function LinkButton({ children, onClick, label }: { children: string; onClick: () => void; label: string }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      {...handlers}
-      style={{
-        ...text(12, 500, t.text),
-        display: "inline-flex",
-        alignItems: "center",
-        height: 24,
-        background: "none",
-        border: 0,
-        padding: "0 4px",
-        cursor: "pointer",
-        textDecoration: state.hovered ? "underline" : "none",
-        textUnderlineOffset: 3,
-        flexShrink: 0,
-        ...ring(state.focusVisible),
-      }}
-    >
-      {children}
-    </button>
-  );
-}
+/** True when a step's window has a file to download before it is sent. */
+export const hasBeforeYouSend = (entry: ReaderStep): boolean => !inside(entry) && entry.attach.length > 0;
 
-export function BeforeYouSend({ entry, toolOf, onSelect, bare = false, inWindow = false }: BeforeYouSendProps & { /** In the side panel, under its own heading: no heading of its own. */ bare?: boolean; /** LC-05 (Decision 8): in a step's window, under the Inputs heading "Paste before you send it", which already names the steps to paste, so only what Inputs does not say stays: a file's Download. */ inWindow?: boolean }) {
-  if (!hasBeforeYouSend(entry, inWindow)) return null;
+/** In a step's window: the files to attach, each with its Download. */
+export function BeforeYouSend({ entry }: { entry: ReaderStep }) {
+  if (!hasBeforeYouSend(entry)) return null;
   return (
-    <section data-testid="before-you-send" aria-label={bare ? undefined : BEFORE_YOU_SEND} style={{ display: "flex", flexDirection: "column" }}>
-      {bare ? null : (
-        <h3 style={{ ...text(13, 500, t.text), margin: 0, paddingBottom: 8 }}>
-          {BEFORE_YOU_SEND}
-        </h3>
-      )}
-      {inside(entry) ? (
-        inWindow ? null : entry.uses.map((use) => (
-          <div key={use} data-testid="before-row" style={row}>
-            <span style={text(12, 500, t.text)}>{READER_USES_COPY.uses}</span>
-            <span style={{ ...text(12, 400, t.text2), minWidth: 0, overflowWrap: "anywhere" }}>{use}</span>
+    <section data-testid="before-you-send" style={{ display: "flex", flexDirection: "column" }}>
+      {entry.attach.map((file) => (
+        <div key={file.id} data-testid="before-row" style={row}>
+          <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, flexShrink: 0 }}>
+            <Glyph name="file" size={16} />
+          </span>
+          <div style={lines}>
+            <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{READER_USES_COPY.attach(file.name)}</span>
+            <span style={text(12, 400, t.label)}>{[READER_USES_COPY.file, file.size].filter(Boolean).join(" · ")}</span>
           </div>
-        ))
-      ) : (
-        <>
-          {(inWindow ? [] : entry.pasteIns).map((paste) => {
-            const tool = toolOf(paste.stepId);
-            return (
-              <div key={paste.stepId} data-testid="before-row" style={row}>
-                <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, flexShrink: 0 }}>
-                  <Glyph name="larr" size={16} />
-                </span>
-                {/* LC-08 (R1, R3): the line names the step ("Paste Step 2 · Homepage copy"), so its detail is the harness alone and its link only "Open". */}
-                <div style={lines}>
-                  <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{READER_USES_COPY.paste(paste.text)}</span>
-                  {tool ? <span style={text(12, 400, t.label)}>{tool}</span> : null}
-                </div>
-                <LinkButton label={READER_USES_COPY.goTo(paste.number)} onClick={() => onSelect(paste.stepId)}>
-                  {READER_USES_COPY.open}
-                </LinkButton>
-              </div>
-            );
-          })}
-          {entry.attach.map((file) => (
-            <div key={file.id} data-testid="before-row" style={row}>
-              <span aria-hidden="true" style={{ display: "inline-flex", color: t.label, flexShrink: 0 }}>
-                <Glyph name="file" size={16} />
-              </span>
-              <div style={lines}>
-                <span style={{ ...text(12, 500, t.text), overflowWrap: "anywhere" }}>{READER_USES_COPY.attach(file.name)}</span>
-                <span style={text(12, 400, t.label)}>{[READER_USES_COPY.file, file.size].filter(Boolean).join(" · ")}</span>
-              </div>
-              {file.download ? (
-                <a
-                  href={file.download}
-                  download={file.name}
-                  aria-label={READER_USES_COPY.downloadOf(file.name)}
-                  style={{ ...text(12, 500, t.text), textDecoration: "none", flexShrink: 0 }}
-                >
-                  {READER_USES_COPY.download}
-                </a>
-              ) : null}
-            </div>
-          ))}
-        </>
-      )}
+          {file.download ? (
+            <a href={file.download} download={file.name} aria-label={READER_USES_COPY.downloadOf(file.name)} style={{ ...text(12, 500, t.text), textDecoration: "none", flexShrink: 0 }}>
+              {READER_USES_COPY.download}
+            </a>
+          ) : null}
+        </div>
+      ))}
     </section>
   );
 }
 
 export default BeforeYouSend;
 
-/** Every step with something to do before it is sent, flattened in reading order, with its number. */
-function entriesWithRows(steps: readonly ReaderStep[]): ReaderStep[] {
-  const out: ReaderStep[] = [];
-  const visit = (list: readonly ReaderStep[]) =>
-    list.forEach((entry) => {
-      if (hasBeforeYouSend(entry)) out.push(entry);
-      visit(entry.children);
-    });
-  visit(steps);
-  return out;
+export interface BringRow extends ReaderBring {
+  /** The step it is for: its number. */
+  stepNumber: string;
+  key: string;
 }
 
-/**
- * Synth 08: the side panel's "Before you send it", one section for the whole build: its heading 20/600 and, for each step that
- * takes something in, that step's rows (what to paste, what to attach). Nothing is drawn when no step takes anything in. A row's
- * link goes to the step on the page.
- */
-export function BeforeYouSendPanel({ steps, toolOf, onSelect, phone = false }: { steps: readonly ReaderStep[]; toolOf: (stepId: string) => string | null; onSelect: (stepId: string) => void; /** Prompt 22: the fact as the phone's section head, then a Panel module with "Uses" over the rows. */ phone?: boolean }) {
-  const entries = entriesWithRows(steps);
-  if (entries.length === 0) return null;
-  if (phone) {
-    return (
-      <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <h2 id="build-before-you-send-heading" style={{ ...text(20, 600, t.text), lineHeight: "24px", letterSpacing: "-0.01em", margin: 0, padding: `20px ${PHONE_MARGIN}px 8px` }}>
-          {BEFORE_YOU_SEND}
-        </h2>
-        <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: 16, borderRadius: PANEL_RADIUS, background: t.surface, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-          <span style={{ ...text(13, 400, t.label), lineHeight: "16px" }}>{READER_USES_COPY.uses}</span>
-          {entries.map((entry) => (
-            <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ ...text(13, 500, t.text2), paddingTop: 8 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
-              <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  }
+/** Every piece to bring, in reading order: a piece two steps take in is brought to each. */
+export function bringRows(steps: readonly ReaderStep[]): BringRow[] {
+  return steps.flatMap((entry) => [...entry.bring.map((piece) => ({ ...piece, stepNumber: entry.step.number, key: `${entry.step.id}:${piece.id}` })), ...bringRows(entry.children)]);
+}
+
+function PieceRow({ piece, ruled, onSelect }: { piece: BringRow; /** A hairline over it. */ ruled: boolean; onSelect: (id: string) => void }) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  const hash = pieceHash({ kind: "node", id: piece.id });
   return (
-    <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <h2 id="build-before-you-send-heading" style={{ ...text(15, 600, t.text), fontSize: 20, lineHeight: "24px", margin: 0 }}>
+    <li style={{ borderTop: ruled ? `1px solid ${t.hairlineModule}` : undefined }}>
+      <a
+        href={hash}
+        data-testid="before-row"
+        /* The address opens the piece; when it already names it, nothing changes in it, so the piece is brought back into view. */
+        onClick={() => {
+          if (window.location.hash === hash) onSelect(piece.id);
+        }}
+        {...handlers}
+        style={{ ...row, gap: space[3], padding: `${space[2]}px 0`, textDecoration: "none", borderRadius: r.control, ...ring(state.focusVisible) }}
+      >
+        <span style={lines}>
+          <span style={{ ...text(15, 400, t.text), lineHeight: "20px", overflowWrap: "anywhere", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3 }}>{READER_USES_COPY[piece.verb](piece.name)}</span>
+          <span style={{ ...text(13, 400, t.label), lineHeight: "18px" }}>{READER_USES_COPY.before(piece.stepNumber)}</span>
+        </span>
+        {piece.number ? (
+          <span data-testid="before-number" style={{ flexShrink: 0, alignSelf: "flex-start", padding: "2px 6px", borderRadius: r.control, background: t.control, fontFamily: DM_MONO, fontSize: 13, lineHeight: "18px", color: t.text2 }}>{piece.number}</span>
+        ) : null}
+      </a>
+    </li>
+  );
+}
+
+/** Synth 08, TR-04: the side panel's "Before you send it" for the whole build. Nothing is drawn when no step takes anything in. */
+export function BeforeYouSendPanel({ steps, onSelect, phone = false }: { steps: readonly ReaderStep[]; /** Bring a piece into view when the address already names it. */ onSelect: (id: string) => void; /** Prompt 22: the phone's section head, then the rows in a Panel module. */ phone?: boolean }) {
+  const rows = bringRows(steps);
+  if (rows.length === 0) return null;
+  const list = (
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", minWidth: 0 }}>
+      {rows.map((piece, i) => (
+        <PieceRow key={piece.key} piece={piece} ruled={!phone || i > 0} onSelect={onSelect} />
+      ))}
+    </ul>
+  );
+  return (
+    <section data-testid="build-before-you-send" aria-labelledby="build-before-you-send-heading" style={{ display: "flex", flexDirection: "column", gap: phone ? 0 : 8, minWidth: 0 }}>
+      <h2 id="build-before-you-send-heading" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em", padding: `20px ${PHONE_MARGIN}px 8px` } : null) }}>
         {BEFORE_YOU_SEND}
       </h2>
-      {entries.map((entry) => (
-        <div key={entry.step.id} style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ ...text(13, 500, t.label), paddingTop: 4 }}>{READER_USES_COPY.name(entry.step.number, nameWordsOf(entry.step))}</span>
-          <BeforeYouSend entry={entry} toolOf={toolOf} onSelect={onSelect} bare />
-        </div>
-      ))}
+      {phone ? <div style={{ margin: `0 ${PHONE_MARGIN}px`, padding: "8px 16px", borderRadius: PANEL_RADIUS, background: t.surface, minWidth: 0 }}>{list}</div> : list}
     </section>
   );
 }

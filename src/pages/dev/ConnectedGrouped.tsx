@@ -31,14 +31,14 @@ import { GROUPED_COMMENTS, GROUPED_NAMES, GROUPED_S, groupedBuild, groupedLooseT
 import { changeSet, serialiseChangeSet } from "@/lib/build/rebuild";
 import { deltaLine } from "@/pages/site/build/buildModel";
 import { CreditBox } from "@/pages/site/rebuild/ReadinessPanel";
-import { groupOutputs, sentTogetherOf, STEP_GROUP_COPY, stepGroupsOf } from "@/lib/build/stepGroups";
+import { sentTogetherOf, STEP_GROUP_COPY, stepGroupsOf } from "@/lib/build/stepGroups";
 import { applyWrite } from "@/lib/build/moveMemory";
 import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { groupKey, groupOfStep, nestRefusal, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
-import { builtBySession, setupEntriesOf } from "@/lib/build/placement";
+import { buildCounts, readerBuilt, readerMade, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { builtBySession, madeOutputs, setupEntriesOf } from "@/lib/build/placement";
 import type { BuildRecord, NodeTree } from "@/lib/build/types";
 import type { LibrarySavedItem } from "@/lib/library/savedItems";
 import { countsOf, nestComments, type BuildComment } from "@/lib/social";
@@ -80,6 +80,8 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
     steps: reading,
     // SW-05: Session 2's built agent and its Setup row.
     built: readerBuilt(tree as NodeTree[], making, new Map()),
+    // TR-03: the pieces inside each step, as the build page's own view has them, so an address finds one.
+    made: readerMade(tree as NodeTree[], making, new Map()),
     setup: Object.fromEntries(setupEntriesOf(tree as NodeTree[])),
     results: readerResults(tree as NodeTree[], new Map()),
     need: whatYouNeed(reading, tree as NodeTree[], making, new Map()),
@@ -109,7 +111,7 @@ export function ComposerList({ steps, groups, making, phone, selectedId, tree, r
     intoResult: new Set<string>(),
     results: [],
     selectedId,
-    outputs: tree ? groupOutputs(stepGroupsOf(steps, tree)) : undefined,
+    outputs: tree ? madeOutputs(tree, steps) : undefined,
     // SW-05: Session 2's Setup row and the agent it built.
     built: tree ? Object.fromEntries(builtBySession(tree, steps)) : undefined,
     setupEntries: tree ? Object.fromEntries(setupEntriesOf(tree)) : undefined,
@@ -185,7 +187,7 @@ export function LiveGroupsShot({ phone }: { phone: boolean }) {
     intoResult: new Set<string>(),
     results: [],
     selectedId,
-    outputs: groupOutputs(stepGroupsOf(steps, tree)),
+    outputs: madeOutputs(tree, steps),
     parts: parts ? { parts: parts.list, withAbove: parts.withAbove } : undefined,
     canNest: (id: string, parent: string) => nestRefusal(tree, id, parent) === null,
     onSelect: selection.selectTile,
@@ -280,7 +282,7 @@ export function EverywhereShot({ phone }: { phone: boolean }) {
   const oneView = useMemo(() => stepsViewOf(tree.filter((node) => (STEP_TREE_IDS[one.id] ?? [one.id]).includes(node.id)), oneMaking), [tree, oneMaking, one.id]);
   const view = useMemo(() => stepsViewOf(tree, making), [tree, making]);
   const directory = useMemo(() => buildPieceDirectory({ steps: view.steps, groups: view.groups ?? groups, making, build: GROUPED_BUILD, files: view.map.files }), [view, groups, making]);
-  const outputs = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  const outputs = useMemo(() => madeOutputs(tree, steps), [steps, tree]);
   const piece = directory.get({ kind: "step", id: one.id });
   const snapshot = piece?.snapshot ?? { type: "prompt", title: stepTitle(one), payload: { text: one.text } };
   const quote = row("e1", { ...person("sam", "Sam"), buildId: GROUPED_BUILD.id, nodeId: one.id, workKind: "quote", snapshot: snapshot as unknown as Record<string, unknown>, body: "" });

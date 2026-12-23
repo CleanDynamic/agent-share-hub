@@ -73,6 +73,8 @@ export const KIND_ICON: Record<StepKind, MobileIconName> = {
   dataset: "dataset",
   repo: "repo",
   retrieval: "retrieval",
+  command: "code",
+  text: "prompt",
 };
 
 /** The phone's toast after a removal: "Removed Prompt 5" reads "Prompt 5 removed". Any other sentence is left as it is. */

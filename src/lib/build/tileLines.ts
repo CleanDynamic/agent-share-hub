@@ -26,6 +26,7 @@ import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTi
 import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
+import { commandFooterOf } from "./commandFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
@@ -77,6 +78,8 @@ export function typeLineOf(step: Step): string {
     case "manual":
       // SV-28 P4: an Approval step says where nothing was done; its gate line says who approves what.
       if (step.gate) return "Manual step · Approval";
+      // TR-05: one that ran a command reads as a command; its footer says it was run by hand.
+      if (step.command) return dotted("Command", step.command.shell);
       return dotted("Manual step", manualWhereLabel(step.where ?? (step.tool ? { kind: "app", name: step.tool, url: null } : null)));
     case "decision": {
       const facts = step.decision;
@@ -93,6 +96,10 @@ export function typeLineOf(step: Step): string {
       return dotted("GitHub repository", step.repo?.ownership ? REPO_OWNERSHIP_WORD[step.repo.ownership] : null);
     case "dataset":
       return dotted("Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null);
+    case "command":
+      return dotted("Command", step.command?.harness);
+    case "text":
+      return "Text";
     default:
       return "Step";
   }
@@ -130,7 +137,8 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(toolAccessLine(accessOfPermission(step.app?.permissions, step.app?.account)) || null, planFact(step.app?.plan));
       break;
     case "manual":
-      facts.push(counted(step.lines?.length && step.lines.length > 1 ? step.lines.length : 0, "step"), step.mediaId ? "1 screenshot" : null);
+      if (step.command) facts.push(...commandFooterOf(step.command));
+      else facts.push(counted(step.lines?.length && step.lines.length > 1 ? step.lines.length : 0, "step"), step.mediaId ? "1 screenshot" : null);
       break;
     case "decision": {
       const facts_ = step.decision;
@@ -152,6 +160,9 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(fetched?.language ?? null, licence, repo?.ownership === "third_party" && repo.author ? `Author ${repo.author}` : null);
       break;
     }
+    case "command":
+      facts.push(...(step.command ? commandFooterOf(step.command) : []));
+      break;
     case "file":
       facts.push(step.rows ? counted(step.rows, "row") : null);
       break;

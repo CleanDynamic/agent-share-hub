@@ -91,7 +91,6 @@ import {
   dropRouteRefs,
   dismissSuggestion,
   madeFileNamesOf,
-  madeFilesOf,
   makersOf,
   MANUAL_STEP_TYPE,
   moveStep,
@@ -690,7 +689,7 @@ export function useComposePrompts({
         const sent = items.filter((item) => item.role === "sent").slice(0, ATTACHMENTS_MAX);
         // CN-07 (H34): what an earlier step made and this one reads, by content or by name: an input, as a whole session's import has it.
         const reads = new Set(madeFilesNamed(namedFilesOf(prompt.text).text, madeNamesOfSession(nodes.current(), sessionId), sent.map((item) => item.name)));
-        const made = madeFilesOf(nodes.current());
+        const made = makersOf(nodes.current());
         const takes = (fileId: string) => inputRefusal(node.id, [], { kind: "file", node_id: fileId }, buildSteps(nodes.current()), made) === null;
         if (sent.length > 0) {
           const ids: string[] = [];
@@ -820,7 +819,7 @@ export function useComposePrompts({
   const setCheckRunsOf = (id: string, runs: readonly CheckRun[]) =>
     void writeStep(id, "Couldn't save the rounds. Try again.", (node) => setCheckRuns(node, runs));
   const accept = (id: string, use: Use, steps: readonly Step[]) =>
-    void writeStep(id, "Couldn't add the input. Try again.", (node) => addUse(node, use, steps, madeFilesOf(nodes.current()), madeFileNamesOf(nodes.current())));
+    void writeStep(id, "Couldn't add the input. Try again.", (node) => addUse(node, use, steps, makersOf(nodes.current()), madeFileNamesOf(nodes.current())));
   const dismiss = (id: string, key: string) =>
     void writeStep(id, "Couldn't dismiss the suggestion. Try again.", (node) => dismissSuggestion(node, key));
 

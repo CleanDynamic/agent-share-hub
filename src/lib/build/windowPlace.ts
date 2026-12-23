@@ -12,7 +12,7 @@
  */
 
 import { CODE_PROMPT_NAME, groupKind, stepLabel, groupOfStep, type SessionGroup, type Step } from "./graph";
-import { REF_KIND } from "./postRefs";
+import { REF_KIND, refKindOf } from "./postRefs";
 import { STEP_GROUP_COPY } from "./stepGroups";
 import { instructionWord } from "./stepKind";
 import type { SaidAbove } from "./saidAbove";
@@ -39,21 +39,21 @@ export const parentNumberOf = (step: Pick<Step, "number" | "inside">): string | 
   step.inside && step.number.includes(".") ? step.number.slice(0, step.number.lastIndexOf(".")) : null;
 
 /** The kind word a window says: "Prompt" or "Trigger" for a prompt, else the kind's own word. */
-export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView">>): string =>
-  step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
+export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine" | "command">>): string =>
+  step.madeLine || step.command ? refKindOf(step) : step.kind === "prompt" ? instructionWord(step) : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? CODE_PROMPT_NAME : (REF_KIND[step.kind] ?? "Prompt");
 
 /** The step a piece is inside: by its nesting, or the step that made it. Null for a step of its own. */
-const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView">>): string | null => step.codeView?.madeBy?.number ?? parentNumberOf(step);
+const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView" | "madeIn">>): string | null => step.madeIn?.number ?? step.codeView?.madeBy?.number ?? parentNumberOf(step);
 
 /** Line 1: "Step 4 · Prompt"; TR-02: "4.2 · Code · Step 4" for a piece inside a step. */
-export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion">>): string {
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion" | "madeIn" | "madeLine" | "command">>): string {
   const inside = insideStepOf(step);
   return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
 /** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */
-export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessionId">, groups: readonly SessionGroup[], tool?: string | null): string {
-  const parent = parentNumberOf(step);
+export function windowPlaceLineOf(step: Pick<Step, "number" | "inside" | "sessionId"> & Partial<Pick<Step, "madeIn">>, groups: readonly SessionGroup[], tool?: string | null): string {
+  const parent = step.madeIn?.number ?? parentNumberOf(step);
   const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
   if (!group) return "";
   const dated = groupKind(group) !== "legacy";
@@ -88,8 +88,8 @@ export function sessionWindowPlace(group: Pick<SessionGroup, "tool" | "title" | 
  * `windowPlaceLineOf` draws them. A line inside the window that says either again ("Sent from · A harness · Claude Code", a
  * Harness or Date fact) is then left out. Nothing when the step sits in no session (R2).
  */
-export function windowPlaceSaidOf(step: Pick<Step, "number" | "inside" | "sessionId">, groups: readonly SessionGroup[], tool?: string | null): SaidAbove {
-  const parent = parentNumberOf(step);
+export function windowPlaceSaidOf(step: Pick<Step, "number" | "inside" | "sessionId"> & Partial<Pick<Step, "madeIn">>, groups: readonly SessionGroup[], tool?: string | null): SaidAbove {
+  const parent = step.madeIn?.number ?? parentNumberOf(step);
   const group = groupOfStep(groups, parent ? { number: parent } : step) ?? groupOfStep(groups, step);
   if (!group) return {};
   const shown = tool ?? group.tool ?? null;
@@ -103,14 +103,21 @@ export function windowPlaceOf(step: Step, groups: readonly SessionGroup[], tool?
   return { eyebrow: windowEyebrowOf(step), place: windowPlaceLineOf(step, groups, tool) };
 }
 
-/** Every step a window can show, in List order: each step, then what is inside it and what was sent with it. */
-export function windowOrder(steps: readonly Step[]): Step[] {
-  return steps.flatMap((step) => [step, ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])])]);
+/** What each step brought back, by the step's id, as `madeOutputs` gives it; only those with their own `step` have a window. */
+export type MadeInSteps = Readonly<Record<string, readonly { step?: Step }[]>>;
+
+/** Every step a window can show, in List order: each step, then what is inside it, what was sent with it and, given `made`, what it brought back (TR-03). */
+export function windowOrder(steps: readonly Step[], made?: MadeInSteps): Step[] {
+  return steps.flatMap((step) => [
+    step,
+    ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])], made),
+    ...(made?.[step.id] ?? []).flatMap((one) => (one.step ? [one.step] : [])),
+  ]);
 }
 
 /** The steps either side of `id` in List order; null at either end, both null when `id` is not a step. */
-export function windowNeighboursOf(steps: readonly Step[], id: string): { previous: Step | null; next: Step | null } {
-  const order = windowOrder(steps);
+export function windowNeighboursOf(steps: readonly Step[], id: string, made?: MadeInSteps): { previous: Step | null; next: Step | null } {
+  const order = windowOrder(steps, made);
   const at = order.findIndex((step) => step.id === id);
   if (at < 0) return { previous: null, next: null };
   return { previous: order[at - 1] ?? null, next: order[at + 1] ?? null };

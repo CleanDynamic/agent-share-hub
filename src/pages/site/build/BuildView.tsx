@@ -60,7 +60,7 @@ import type { ComposedLine, ReuseSource } from "@/lib/build/composedLine";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
 import { PostGroup } from "./PostGroup";
-import { DetailsGroup, NeedPanel, StepsList, stepDomId, toolLookup } from "./BuildSteps";
+import { DetailsGroup, NeedPanel, StepsList, stepDomId } from "./BuildSteps";
 import { ReaderDetails } from "./ReaderDetails";
 import { ReaderSelectionProvider, useSharedSelection } from "./readerSelection";
 import { menuItem, menuSurface } from "../compose/refinedStyles";
@@ -869,13 +869,11 @@ export function BuildPanel({
 function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readonly { label: string; value: string }[] }) {
   const [open, setOpen] = useState<string | null>(null);
   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
-  const toolOf = toolLookup(steps.steps);
   return (
     <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 32 }}>
       <NeedPanel view={steps} onOpenOther={setOpen} details={details} />
       <BeforeYouSendPanel
         steps={steps.steps}
-        toolOf={toolOf}
         onSelect={(id) => document.getElementById(stepDomId(id))?.scrollIntoView?.({ behavior: scrollBehavior(), block: "start" })}
       />
       <AnatomyDialog open={Boolean(open)} onOpenChange={(next) => !next && setOpen(null)} title={row?.title ?? "Part"}>

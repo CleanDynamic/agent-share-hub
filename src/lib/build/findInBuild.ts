@@ -8,7 +8,7 @@
 export const FIND_DELAY = 120;
 
 /** What a find reads. */
-export type FindField = "title" | "prompt" | "file" | "session" | "app" | "part" | "details";
+export type FindField = "title" | "prompt" | "output" | "file" | "session" | "app" | "part" | "details";
 
 export interface FindTarget {
   /** A tile's id, a session's key or a part's key. */

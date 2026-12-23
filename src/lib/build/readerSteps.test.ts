@@ -17,7 +17,7 @@ import type { NodeTree } from "./types";
 import type { NeedRow } from "./readerSteps";
 
 /** A row as these tests were written, before BP-06 added the steps and sessions it lights (tested in `bp06.pick.test.tsx`). */
-const bare = (rows: readonly NeedRow[]) => rows.map(({ ids: _ids, sessions: _sessions, ...rest }) => rest);
+const bare = (rows: readonly NeedRow[]) => rows.map(({ ids: _ids, pieceId: _pieceId, sessions: _sessions, ...rest }) => rest);
 
 const node = (id: string, over: Partial<NodeTree>): NodeTree =>
   ({

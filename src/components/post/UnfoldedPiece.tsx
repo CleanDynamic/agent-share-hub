@@ -32,7 +32,7 @@ export function pieceAt(to: string, reading: BuildReading): AttachedPiece | null
   const { view, build } = reading;
   if (!view || !build || !address || address.kind === "comments" || address.kind === "comment") return null;
   const key: PieceKey = address.kind === "node" ? { kind: "step", id: address.id } : { kind: address.kind, key: address.id };
-  const piece = buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build, files: view.map.files, built: view.built, setup: view.setup }).get(key);
+  const piece = buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build, files: view.map.files, outputs: view.map.outputs, made: view.made, built: view.built, setup: view.setup }).get(key);
   if (!piece || piece.size === "build") return null;
   return {
     postId: `link:${to}`,

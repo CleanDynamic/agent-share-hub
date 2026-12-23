@@ -28,7 +28,9 @@ import { PLACEMENT_COPY, testsLabelOfSteps, type BuiltPiece } from "@/lib/build/
 import type { ReaderResult } from "@/lib/build/readerSteps";
 import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
-import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { COMMAND_COPY } from "@/lib/build/commandFacts";
+import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
+import { groupKey, groupKind, KIND_NAME, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
@@ -52,7 +54,7 @@ import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, 
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { stepEdgesOf } from "@/lib/build/stepEdges";
+import { stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { toolName } from "@/lib/tools/registry";
@@ -109,7 +111,7 @@ export interface PartWindowProps {
   /** File and tool names by node id. */
   names?: Readonly<Record<string, string>>;
   /** WD-04: the files each step made, by step id: Outputs says "Made here" or where they are used. */
-  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
+  outputs?: EdgeContext["outputs"];
   /** The part that is open, as a link's `to`; null keeps the window closed. */
   open: string | null;
   /** Opened from a link in the post: the footer offers Back to the post. */
@@ -357,7 +359,14 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
           ) : null}
         </>
       );
+    case "command":
+      return step.command ? <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} /> : null;
+    case "text":
+      // TR-03: text that came back: its words, as they are.
+      return <TextWell label={kind}>{step.text}</TextWell>;
     case "manual":
+      // TR-05: one that ran a command reads as a command; its window says it was run by hand.
+      if (step.command) return <CommandReader step={step} facts={step.command} parts={allParts(props.steps)} groups={props.groups} outputs={props.outputs} tree={props.tree} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       // CA-12 P10: where it was done, then its steps, then its picture.
       return <ManualTileBody step={step} />;
     case "system_prompt":
@@ -758,8 +767,10 @@ function PartWindowBody(props: PartWindowProps) {
   }, [shown, props.open]);
 
   /* WD-01 (Decision 5): line 1 the number and kind, line 3 the rest of the place line. */
+  /* TR-03: a piece a step brought back is read as a step is: "5.4 · Command · Step 5" over its name, its session under it. */
+  const inside = Boolean(built?.step.madeIn);
   const eyebrow = built
-    ? built.step.kind === "code" && built.step.number
+    ? inside || (built.step.kind === "code" && built.step.number)
       ? windowEyebrowOf(built.step)
       : refKindOf(built.step)
     : step
@@ -769,7 +780,7 @@ function PartWindowBody(props: PartWindowProps) {
         : result
           ? resultTypeLine(result.facts)
           : (setupItem?.place ?? "");
-  const place = built
+  const place = built && !inside
     ? // WD-00 follow-up: "Made in Session 2 setup · Made by Step 2".
       [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
     : step
@@ -779,9 +790,9 @@ function PartWindowBody(props: PartWindowProps) {
         : "";
   const title = step ? stepTitle(step) : group ? sessionWindowTitle(group) : result ? result.title : (setupItem?.name ?? "");
   /** WD-01: previous and next in List order for a step, in the build's order for a session; a built piece, a result and a setup item have none. */
-  const nav: WindowNav | null = numbered
+  const nav: WindowNav | null = numbered || (inside && built)
     ? (() => {
-        const near = windowNeighboursOf(props.steps, numbered.id);
+        const near = windowNeighboursOf(props.steps, (numbered ?? built?.step)?.id as string, props.outputs);
         const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => props.onGo(refTo({ kind: "node", id: to.id })) } : null);
         return { previous: side(near.previous), next: side(near.next) };
       })()
@@ -792,21 +803,25 @@ function PartWindowBody(props: PartWindowProps) {
           return { previous: side(props.groups[at - 1]), next: side(props.groups[at + 1]) };
         })()
       : null;
-  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []) : null;
+  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []) : null;
   const openPiece = (id: string) => props.onGo(refTo({ kind: "node", id }));
   /** What stands around a step's own content, each with its name: an agent's window keeps them behind its last link. */
   const cost = step ? tileCostLines(step, props.audience ?? "reader", props.groups) : null;
   const around: { name: string; node: ReactNode }[] = !step
     ? []
     : [
-        ...(edges && edges.inputs.length > 0 ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
+        // TR-05: a command's own window says what it ran against, and which version of it.
+        ...(edges && edges.inputs.length > 0 && !step.command ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
         ...(step.runsWhen ? [{ name: "Only when", node: <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} /> }] : []),
         ...(cost && (cost.build || cost.run || cost.daily) ? [{ name: PART_WINDOW_COPY.costs, node: <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> }] : []),
         ...(edges && edges.outputs.length > 0 ? [{ name: PART_WINDOW_COPY.outputs, node: <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> }] : []),
       ];
   const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
   /** WD-01 (Decision 4): the footer's one action. */
-  const action = readerKit && (step || result) ? (
+  const action = step?.command ? (
+    /* TR-05: a command is copied, not edited. */
+    <CommandActions facts={step.command} phone={phone} copy={(words, done) => void copyText(words).then((ok) => say(ok ? done : COMMAND_COPY.copyFailed))} />
+  ) : readerKit && (step || result) ? (
     <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
   ) : readerKit && group && readerKit.onRebuild ? (
     <RecipeButton phone={phone} data-testid="window-rebuild" onClick={() => { leave(); readerKit.onRebuild?.(groupKey(group)); }}>
@@ -858,7 +873,7 @@ function PartWindowBody(props: PartWindowProps) {
               eyebrow={eyebrow}
               eyebrowTestId="part-eyebrow"
               title={
-                <Dialog.Title ref={heading} tabIndex={-1} style={{ ...TITLE, outline: "none" }}>
+                <Dialog.Title ref={heading} tabIndex={-1} style={{ ...TITLE, outline: "none", ...(step?.command && stepTitle(step) === step.command.line ? { fontFamily: DM_MONO, fontWeight: 400 } : null) }}>
                   {title}
                 </Dialog.Title>
               }
@@ -898,7 +913,7 @@ function PartWindowBody(props: PartWindowProps) {
                     place={title}
                     credit={step?.credit}
                     phone={phone}
-                    button={{ label: result ? PART_WINDOW_COPY.commentResult : step ? STEP_WINDOW_COPY.comment : STEP_WINDOW_COPY.commentStep, aria: step ? STEP_WINDOW_COPY.commentOn(`Step ${step.number}`) : undefined, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
+                    button={{ label: result ? PART_WINDOW_COPY.commentResult : step ? STEP_WINDOW_COPY.comment : STEP_WINDOW_COPY.commentStep, aria: step ? STEP_WINDOW_COPY.commentOn(step.number.includes(".") ? step.number : `Step ${step.number}`) : undefined, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
                   />
                 </div>
               ) : null}

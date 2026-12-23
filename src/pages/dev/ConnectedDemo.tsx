@@ -68,8 +68,8 @@ import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
 import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt } from "@/lib/build/readerSteps";
-import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt, readerMade } from "@/lib/build/readerSteps";
+import { builtBySession, madeOutputs, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
 import { contextRepoSteps, madeFileNamesOf, type Step } from "@/lib/build/graph";
@@ -84,7 +84,6 @@ import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
-import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -225,6 +224,9 @@ function ConnectedShots(_: DesignPageProps) {
       steps: reading,
       // SW-05: what each session built, and each session's Setup row.
       built: readerBuilt(build.tree, making, new Map()),
+      // TR-05: the pieces inside each step, so a command's tile opens its window as it does on the build page.
+      made: readerMade(build.tree, making, new Map()),
+      ...(rule ? { tree: build.tree } : null),
       setup: Object.fromEntries(setupEntriesOf(build.tree)),
       // SW-05a Part 4: what a setup name opens.
       setupItems: setupItemViews(build.tree, sessionNumbersOf(build.tree, making)),
@@ -336,7 +338,7 @@ function ConnectedShots(_: DesignPageProps) {
       intoResult: new Set<string>(),
       results: kit.results,
       // TR-02: what each step brought back, inside it.
-      outputs: groupOutputs(stepGroupsOf(steps, build.tree)),
+      outputs: madeOutputs(build.tree, steps),
       // SW-05: Session 2's Setup row and the agent it built.
       built: Object.fromEntries(builtBySession(build.tree, steps)),
       setupEntries: Object.fromEntries([...setupEntriesOf(build.tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])),
@@ -379,11 +381,11 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "editor") {
-    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
+    return <FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="maker" onTitle={none} onReply={none} onExtras={none} onText={none} onClose={none} onNavigate={none} />;
   }
 
   if (shot === "prompt") {
-    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
+    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
   }
 
   return (

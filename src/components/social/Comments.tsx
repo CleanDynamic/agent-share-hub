@@ -117,7 +117,7 @@ import {
   mediaKindOf,
   type WorkDraft,
 } from "./CommentWork";
-import type { CommentRequest, PieceDirectory } from "./pieces";
+import { placeOf, type CommentRequest, type PieceDirectory } from "./pieces";
 
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
@@ -367,7 +367,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       {isLoggedIn ? (
         <Composer
           boxRef={composerRef}
-          attached={attached ? { id: attached, name: pieces?.get({ kind: "step", id: attached })?.name ?? null } : null}
+          attached={attached ? { id: attached, name: placeOf(pieces?.get({ kind: "step", id: attached })) } : null}
           onDetach={() => setAttached(null)}
           work={work}
           onWork={setWork}
@@ -837,11 +837,11 @@ function CommentItem({
               data-testid="comment-part"
               style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", minHeight: target(phone), textDecoration: "none" }}
             >
-              <span style={{ ...chipStyle("outline"), padding: "2px 6px" }}>{placeLabel(view?.name)}</span>
+              <span style={{ ...chipStyle("outline"), padding: "2px 6px" }}>{placeLabel(placeOf(view))}</span>
             </Link>
           ) : (
             <span data-testid="comment-part" style={{ ...chipStyle("outline"), alignSelf: "flex-start", padding: "2px 6px" }}>
-              {placeLabel(view?.name)}
+              {placeLabel(placeOf(view))}
             </span>
           )
         ) : null}

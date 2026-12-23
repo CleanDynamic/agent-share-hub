@@ -98,8 +98,8 @@ describe("StepsList", () => {
     mountList(view("team"));
     expect(screen.getByTestId("team-agents")).toBeTruthy();
     expect(screen.getAllByTestId("team-agent")).toHaveLength(4);
-    // MV-03: what a step takes in is its top edge's tabs, a group named "Inputs".
-    expect(screen.getAllByRole("group", { name: "Inputs" }).length).toBeGreaterThan(0);
+    // TR-04: what a step takes in is the row under its title, a group named by its count.
+    expect(screen.getAllByRole("group", { name: /^\d+ inputs?$/ }).length).toBeGreaterThan(0);
     expect(screen.getByTestId("build-steps").textContent).not.toContain("Paste in");
   });
 
