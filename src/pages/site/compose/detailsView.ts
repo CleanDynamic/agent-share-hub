@@ -17,7 +17,7 @@ import {
   groupOfStep,
   isCountedPrompt,
   shownGroups,
-  madeByOf,
+  makersOf,
   madeFilesOf,
   RESULT_TYPE,
   stepLabel,
@@ -89,8 +89,8 @@ const noteOf = (tree: readonly NodeTree[], id: string): string | null => findNod
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
 
 /** CA-04 P2: what a tile inside another says in its eyebrow. */
-// SW-02: a tile inside a step is part of it: "Part of Step 2".
-const insideOf = (step: Step) => (step.inside ? { sentWithLine: parentNumberOf(step.number) ? STEP_GROUP_COPY.partOf(parentNumberOf(step.number) as string) : `Part of ${step.inside.label}` } : null);
+// TR-02: a tile inside a step says the step it is in: "Step 2".
+const insideOf = (step: Step) => (step.inside ? { sentWithLine: parentNumberOf(step.number) ? STEP_GROUP_COPY.partOf(parentNumberOf(step.number) as string) : step.inside.label } : null);
 
 /** A node at any depth. */
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
@@ -395,7 +395,7 @@ function fileView(node: NodeTree, ctx: ViewContext): FileView {
   const facts = mediaId ? ctx.media(mediaId) : undefined;
   const source = ctx.sourceFiles.find((file) => file.id === node.id);
   // A file a step makes is made by running the step: it has nothing to download.
-  const maker = madeByOf(node);
+  const maker = makersOf(ctx.tree).get(node.id) ?? null;
   const number = maker ? flatten(ctx.steps).find((step) => step.id === maker)?.number : undefined;
   // UX-02 P9: a File step tile's place: its session and its place in it, and its step on the published page.
   const step = ctx.steps.find((candidate) => candidate.id === node.id);

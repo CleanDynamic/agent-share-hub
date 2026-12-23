@@ -24,6 +24,7 @@
 
    CA-03 P7: an agent that can use a tool reading content it doesn't control has the warning module under it. */
 
+import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { Link as JoinIcon, Unlink as SplitIcon } from "lucide-react";
@@ -795,7 +796,7 @@ export const NEST_LIST_COPY = {
   sendWithAbove: (number: string) => STEP_GROUP_COPY.sentWithStep(number),
   ownStep: STEP_GROUP_COPY.sendSeparately,
   copyTogether: "Copy together",
-  /** SW-02 (README Decision 10): a tile inside a step is part of it, "Part of Step 2". */
+  /** TR-02: a tile inside a step says which, "Step 2". */
   sentWith: (number: string) => STEP_GROUP_COPY.partOf(number),
   nowSentWith: (_name: string, number: string) => `${STEP_GROUP_COPY.nowSentWith(number)}.`,
   nowOwnStep: (_name: string) => `${STEP_GROUP_COPY.nowSeparate}.`,
@@ -916,14 +917,14 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
-  if (step.inside) return [step.number ? stepLabel(step.number) : null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
+  if (step.inside) return [step.number || null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
 
-/** SW-02: what a tile inside a step says of it: "Part of Step 2" (its number less its last part). */
+/** TR-02: what a tile inside a step says of it: "Step 2" (its number less its last part). */
 const insideWords = (step: Step): string => {
   const parent = parentNumberOf(step.number);
-  return parent ? NEST_LIST_COPY.sentWith(parent) : `Part of ${step.inside?.label ?? "the step above"}`;
+  return parent ? NEST_LIST_COPY.sentWith(parent) : (step.inside?.label ?? "");
 };
 
 /** WD-09: "Dataset · Evaluation · tickets.csv"; with no role, no role word. */
@@ -959,7 +960,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
   /* BP-04: inside a step shown in full, this tile is shown in full too. */
   const full = useTileFull();
   const said = useSaidAbove();
-  /* LC-02 R1: "Part of Step 1" is said by the step this tile sits in. It stays where nothing on screen says it (R2). */
+  /* LC-02 R1: "Step 1" is said by the step this tile sits in. It stays where nothing on screen says it (R2). */
   const parent = parentNumberOf(step.number);
   const partLine = parent && !repeats(said, { kind: "partOf", stepNumber: parent }) ? insideWords(step) : null;
   const title = step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step));
@@ -969,7 +970,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${[step.number ? stepLabel(step.number) : null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
+      aria-label={`${[step.number || null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
       data-testid="sent-with-tile"
       data-kind={step.kind}
       data-skel-kind="nested"
@@ -1097,7 +1098,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
   const shownAttachments = useShownAttachments(step);
   const { variant } = useTileVariant();
-  const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${2 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
+  const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${1 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
   // SW-03 P1: the map draws the instruction only (`GROUP_VARIANT_RULE`): what was sent with it and what came back are counted in
@@ -1114,9 +1115,11 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   }
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
   // LC-02: the attached items are headed by their count ("3 attached") and the outputs by "Output", so no item repeats its heading.
+  // TR-02: a piece says its own kind, so the outputs need a heading only to part them from what was sent with the step.
+  const headed = outputs.length > 0 && (sent.length > 0 || shownAttachments.length > 0 || outputs.some((output) => !output.eyebrow));
   return (
     <SaidAboveProvider said={saidByStep(step)}>
-    <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
+    <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && sent.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
       {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length, sent.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
@@ -1124,7 +1127,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
       {shownAttachments.map((attachment) => (
         <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
       ))}
-      {outputs.length > 0 ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
+      {headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
       {outputs.map((output) => (
         <OutputTile key={output.id} output={output} of={step} props={props} />
       ))}
@@ -1133,7 +1136,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   );
 }
 
-/** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Part of Step 1", the picture or file chip, its name and note. */
+/** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Step 1", the picture or file chip, its name and note. */
 function AttachmentTile({ attachment, number, of, props }: { attachment: Attachment; number: string; of: Step; props: BuildListProps }) {
   const selected = props.selectedId === attachment.id;
   const focus = useItemRing(attachment.id);
@@ -1141,12 +1144,12 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
   const part = of.number ? STEP_GROUP_COPY.partOf(of.number) : null;
   const full = useTileFull();
   const said = useSaidAbove();
-  /* LC-02 R1: inside its own step an attached file says no "Part of Step 1"; where nothing on screen says it (R2) it stays. */
+  /* LC-02 R1: inside its own step an attached file says no "Step 1"; where nothing on screen says it (R2) it stays. */
   const partLine = of.number && !repeats(said, { kind: "partOf", stepNumber: of.number }) ? part : null;
   return (
     <div
       role="group"
-      aria-label={`${[number ? stepLabel(number) : null, STEP_GROUP_COPY.file, part].filter(Boolean).join(" · ")}: ${attachment.name}`}
+      aria-label={`${[number || null, STEP_GROUP_COPY.file, part].filter(Boolean).join(" · ")}: ${attachment.name}`}
       data-testid="attachment-tile"
       data-skel-kind="nested"
       data-skel-id={attachment.id}
@@ -1202,8 +1205,9 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   const said = useSaidAbove();
   const focus = useItemRing(output.id);
   const full = useTileFull();
-  /* LC-02 R1: the section heading "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
-  const label = repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
+  /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
+     "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
+  const label = output.eyebrow || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
   /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
   const used = outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
@@ -1211,7 +1215,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
   return (
     <div
       role="group"
-      aria-label={`${stepLabel(output.number)} · ${STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      aria-label={`${output.number} · ${output.eyebrow ?? STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
       data-testid="output-tile"
       data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
@@ -1234,9 +1238,11 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
     >
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
-      <div style={ITEM_HEAD}>
+      {output.eyebrow ? <span data-testid="output-eyebrow" style={{ gridColumn: 3, ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{output.eyebrow}</span> : null}
+      {/* On a phone, where it is used goes under the name when both do not fit, so a long file name keeps its line. */}
+      <div style={{ ...ITEM_HEAD, ...(output.eyebrow ? { marginTop: -6 } : null), ...(props.phone ? { flexWrap: "wrap", rowGap: 2 } : null) }}>
         <span data-output-title="" style={ink ? { ...ITEM_NAME, color: ink } : ITEM_NAME}>{output.name}</span>
-        {used ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), marginLeft: "auto", whiteSpace: "nowrap" }}>{used.line}</span> : null}
+        {used ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), ...(props.phone ? null : { marginLeft: "auto" }), whiteSpace: "nowrap" }}>{used.line}</span> : null}
         {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
       </div>
@@ -3329,6 +3335,7 @@ export function BuildList(raw: BuildListProps) {
         /* BP-03: on the build page a folded session is one row, and folded rows stand 20 apart (the run's gap less 12), as steps do. */
         const above = inPart ? (here > 0 ? inPart.sessions[here - 1] : null) : (runs[at - 1]?.head?.key ?? null);
         const tight = Boolean(props.reader && shut && above && props.collapsed?.has(above));
+        const runCounts = countsOfSteps(run.steps, props.outputs);
         return (
           <SessionRun key={run.key} head={run.head} phone={props.phone} first={at === 0 || inPart !== null} lit={Boolean(key && props.ringedSession?.key === key)} found={Boolean(key && props.find?.view.current === key)} part={inPart?.view.key} hidden={Boolean(key && sorting.hidden === key)} tight={tight}>
             {run.head ? (
@@ -3337,8 +3344,8 @@ export function BuildList(raw: BuildListProps) {
                 tools={base.groups ? toolsUsedIn(run.steps, { steps: base.steps, groups: base.groups, names: base.names }) : undefined}
                 numberDigits={numberDigits}
                 phone={props.phone}
-                tiles={run.steps.length}
-                outputs={run.steps.reduce((sum, step) => sum + (props.outputs?.[step.id]?.length ?? 0), 0)}
+                tiles={runCounts.steps}
+                outputs={runCounts.outputs}
                 collapsed={closed}
                 controls={tilesId}
                 onToggle={() => props.onToggleCollapsed?.(run.head.key, !closed)}

@@ -64,7 +64,7 @@ export type SaidLine =
   | { kind: "generatedWith"; harness: string }
   /** "Sent from · A harness · Claude Code", where the place line and heading name the harness. */
   | { kind: "sentFrom"; harness: string }
-  /** "Part of Step 1" on an item inside Step 1. */
+  /** "Step 1" on an item inside Step 1. */
   | { kind: "partOf"; stepNumber: string }
   /** "Output" on the output item inside its own step (R1: the group heading says it). */
   | { kind: "outputItem"; stepNumber: string }

@@ -10,6 +10,7 @@
    one next to it. A file goes at once, and out of the tiles that use it. What points at a component (its group, its colour, the
    words in the post that link to it) is let go first, through the reference bridge, and comes back with it on Undo. */
 
+import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
@@ -336,7 +337,7 @@ export function useBuildActions({ buildId, made, onCleared, nodes, history, brid
     return {
       parts: storedWorkstreamsOf(made).length,
       sessions: orderKeys(groups).length,
-      tiles: flatten(steps).filter((step) => step.kind !== "file").length,
+      tiles: countsOfSteps(steps).steps,
       files: tree.filter((node) => node.type === FILE_TYPE && node.parent_id === null).length,
     };
   }, [nodes.tree, made, groups, steps]);

@@ -11,7 +11,7 @@
 import { normaliseHex } from "@/lib/theme/partColour";
 import { CANVAS_BACKGROUNDS, DEFAULT_FILL } from "@/pages/site/compose/canvasRecipes";
 
-import type { Step } from "./graph";
+import { makersOf, type Step } from "./graph";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf } from "./making";
 import { numberSessions } from "./sessionNumbers";
 import { MAP_FILLS, type MapFill } from "./mapLayout";
@@ -247,11 +247,12 @@ export interface MapPlacement<S extends MapStepIn = MapStepIn> {
 }
 
 /**
- * Output id to the id of the step that made it, from every top-level node's `payload.made_by`: files and code alike
- * (`madeFilesOf` in `graph.ts` reads files only).
+ * Output id to the id of the step that made it, from every top-level node's `payload.made_by`, and (TR-02) from what
+ * `makersOf` reads of an old build.
  */
-export function madeByOfNodes(nodes: readonly { id: string; parent_id?: string | null; payload?: unknown }[]): Map<string, string> {
-  const out = new Map<string, string>();
+export function madeByOfNodes(nodes: Parameters<typeof makersOf>[0]): Map<string, string> {
+  const top = new Set(nodes.filter((node) => !node.parent_id).map((node) => node.id));
+  const out = new Map([...makersOf(nodes)].filter(([id]) => top.has(id)));
   for (const node of nodes) {
     if (node.parent_id) continue;
     const by = objectOf(node.payload).made_by;
@@ -334,7 +335,7 @@ function place<S extends MapStepIn>(steps: readonly S[], making: unknown, madeBy
       if (prev) floor = { at: prev.moment + 1, why: "session", step: prev.step.id };
       for (const id of p.inputs) {
         const maker = placedById.get(madeBy.get(id) ?? "");
-        if (maker && maker.moment + 1 > floor.at) floor = { at: maker.moment + 1, why: "input", step: maker.step.id, name: nameOf(byStep.get(id)) };
+        if (maker && maker.moment + 1 > floor.at) floor = { at: maker.moment + 1, why: "input", step: maker.step.id, name: named.get(id) ?? nameOf(byStep.get(id)) };
       }
       const st = stageOf.get(p.session) ?? 0;
       let above: PlacedStep<S> | undefined;

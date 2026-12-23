@@ -1,7 +1,7 @@
 // SW-03a P5: a step's counts are the sum over its group; a tile's are its own.
 //
-// The claims: comments on Step 1.1 and Step 1.3 give "2 comments" on Step 1 and "1 comment" for each tile; replies the same, with
-// Show replies on this step showing the group's and on a tile only that tile's, labelled "Step 1" or "Step 1.3"; nothing at zero;
+// The claims: comments on Step 1.1 and Step 1.2 give "2 comments" on Step 1 and "1 comment" for each tile; replies the same, with
+// Show replies on this step showing the group's and on a tile only that tile's, labelled "Step 1" or "Step 1.2"; nothing at zero;
 // and the sum is made from the counts already fetched.
 
 import { render, screen } from "@testing-library/react";
@@ -18,7 +18,7 @@ import { groupCountIds } from "@/lib/build/stepGroups";
 import { groupIdsOf, repliesByGroup, repliesByStep, threadItems, tileLabelsOf, type ThreadContext } from "./postModel";
 
 const STEP: Step = buildSteps(groupedTree)[0];
-const OUTPUTS = { g1: [{ id: "g5", number: "1.5", name: "routing-plan.md" }] };
+const OUTPUTS = { g1: [{ id: "g5", number: "1.4", name: "routing-plan.md" }] };
 
 const counts = (node: PieceCounts["node"]): PieceCounts => ({ ...emptyCounts(), node });
 
@@ -40,7 +40,7 @@ describe("SW-03a P5: comment counts", () => {
     expect(groupCountIds(tile, OUTPUTS)).toEqual([tile.id]);
   });
 
-  it("comments on 1.1 and 1.3 give 2 comments on Step 1, and 1 comment for each tile", () => {
+  it("comments on 1.1 and 1.2 give 2 comments on Step 1, and 1 comment for each tile", () => {
     const given = counts({ g1: { comments: 1, suggestions: 0 }, g3: { comments: 1, suggestions: 0 } });
     const { rerender } = render(
       <PieceCountsProvider counts={given}>
@@ -79,7 +79,7 @@ const reply = (id: string, about: string | null): PostThread =>
 const THREAD = { ...reply("root", null), replies: [reply("r1", "g1"), reply("r22", "g3"), reply("r333", "g8")] } as PostThread;
 
 describe("SW-03a P5: replies on a step and on a tile", () => {
-  it("replies on 1.1 and 1.3 give 2 replies on Step 1, 1 on the tile, and none where there are none", () => {
+  it("replies on 1.1 and 1.2 give 2 replies on Step 1, 1 on the tile, and none where there are none", () => {
     const byGroup = repliesByGroup(repliesByStep(THREAD), NODES);
     expect(byGroup.get("g1")).toBe(2);
     expect(byGroup.get("g3")).toBe(1);
@@ -94,7 +94,7 @@ describe("SW-03a P5: replies on a step and on a tile", () => {
     expect(groupIdsOf(NODES, "g3")).toEqual(["g3"]);
     expect(threadItems(THREAD, context, "g1", groupIdsOf(NODES, "g1")).map((item) => [item.id, item.about])).toEqual([
       ["r1", "Step 1 · Prompt"],
-      ["r22", "Step 1.3 · GitHub repository"],
+      ["r22", "Step 1.2 · GitHub repository"],
     ]);
     expect(threadItems(THREAD, context, "g3", groupIdsOf(NODES, "g3")).map((item) => item.id)).toEqual(["r22"]);
     expect(threadItems(THREAD, context, "g1").map((item) => item.id)).toEqual(["r1"]);

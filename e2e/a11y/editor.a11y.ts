@@ -125,13 +125,13 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   await pressTo(page, "ArrowDown", /\[group\] "Prompt 2/);
   await pressTo(page, "ArrowRight", /"Send with Step 1"/);
   await page.keyboard.press("Enter");
-  await expect.poll(() => where(page)).toMatch(/\[group\] "Step 1\.2 · Prompt · Part of Step 1/);
+  await expect.poll(() => where(page)).toMatch(/\[group\] "1\.1 · Prompt · Step 1/);
 
   // Unnest it: its own "Send separately", reached with the arrows like its other controls.
   await pressTo(page, "ArrowRight", /"Send separately"/);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("group", { name: /^Step 2:/ })).toBeVisible();
-  await expect(page.getByRole("group", { name: /Part of Step 1:/ })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: / · Step 1:/ })).toHaveCount(0);
 
   // Evidence (what the checklist calls the cover): a Result step, from the list's "Add step" menu, found by typing.
   await tabTo(page, /\[group\] "Prompt/, true);

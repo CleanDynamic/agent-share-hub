@@ -72,7 +72,7 @@ describe("stepViewerItemsOf on the example build", () => {
     expect(item.kindWord).toBe(KIND[one.kind] ?? one.kind);
     expect(item.model).toBe(one.model);
     expect(item.place).toEqual({ session: one.session, harness: one.harness, day: one.date, at: pageSteps.findIndex((step) => step.id === item.id) + 1, of: pageSteps.length });
-    expect(said(item.sentWith)).toEqual([...one.sent.map((piece) => [`${item.number}.${piece.n.split(".")[1]}`, piece.name]), ...one.uses.map((use) => [page(use.n), use.name])]);
+    expect(said(item.sentWith)).toEqual([...one.sent.map((piece) => [`${item.number}.${Number(piece.n.split(".")[1]) - 1}`, piece.name]), ...one.uses.map((use) => [page(use.n), use.name])]);
     expect(said(item.made)).toEqual(one.made.map((made) => [page(made.n), made.name]));
     expect(item.madeBy?.number).toBe(one.madeBy ? page(one.madeBy) : undefined);
     expect(numbers(item.usedIn)).toEqual(one.usedIn.map(page));

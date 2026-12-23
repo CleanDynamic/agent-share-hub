@@ -1,20 +1,20 @@
 // WD-13 (Decisions 18 to 23): what the windows for code inside a step say, worked out from the tree. PURE; nothing here is stored.
 //
-//   sent   "3.2 · Code · Sent with Step 3"
-//   made   "3.3 · Code · Made by Step 3", with Changes and Resulting code when it is based on an earlier version
+//   sent   "3.1 · Code · Step 3"
+//   made   "3.2 · Code · Step 3", with Changes and Resulting code when it is based on an earlier version
 //   manual "6.1 · Code"
 
 import { codeFactsOf } from "./codeFields";
 import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
-import { CODE_TYPE, MANUAL_STEP_TYPE, madeByOf, usesOf } from "./graph";
+import { CODE_TYPE, makersOf, MANUAL_STEP_TYPE, usesOf } from "./graph";
 import { diffCounts, lineDiff, patchOf, type DiffLine, type LineDiff } from "./lineDiff";
 import { stepGroups } from "./stepGroups";
 import type { NodeTree } from "./types";
 
 export const CODE_INSIDE_COPY = {
-  sentWith: (n: string) => `Sent with Step ${n}`,
-  madeBy: (n: string) => `Made by Step ${n}`,
+  /** TR-02: a piece inside a step says the step it is in, and nothing else: its place says whether it was sent or made. */
+  insideStep: (n: string) => `Step ${n}`,
   kind: "Code",
   changesTo: (name: string) => `Changes to ${name}`,
   versionOf: (n: number, name: string) => `Version ${n} of ${name}`,
@@ -71,13 +71,13 @@ export interface EarlierVersion {
 
 export interface CodeInside {
   role: CodeRole;
-  /** Its own number: "3.2", "3.3", "6.1"; "" for a code prompt or code nobody numbered. */
+  /** Its own number: "3.1", "3.2", "6.1"; "" for a code prompt or code nobody numbered. */
   number: string;
   name: string;
   /** The step it sits in or was made by: its id and number. Null for a code prompt. */
   ownerId: string | null;
   ownerNumber: string | null;
-  /** "Sent with Step 3", "Made by Step 3", or "" (written by hand, code prompt). */
+  /** "Step 3" for code inside a step, or "" (a code prompt). */
   placeWords: string;
   /** Which version this is, and the earlier one it changes (null for the first or for code with no earlier version). */
   version: number;
@@ -120,9 +120,9 @@ export function codeInsideOf(tree: readonly NodeTree[], id: string): CodeInside 
   if (!role) return null;
   const all = flat(tree);
   const node = all.find((candidate) => candidate.id === id) as NodeTree;
-  const ownerId = role === "made" ? madeByOf(node) : role === "prompt" ? null : node.parent_id;
+  const ownerId = role === "made" ? (makersOf(tree).get(id) ?? null) : role === "prompt" ? null : node.parent_id;
   const ownerNumber = ownerId ? stepNumberOf(tree, ownerId) : null;
-  const placeWords = !ownerNumber ? "" : role === "sent" ? CODE_INSIDE_COPY.sentWith(ownerNumber) : role === "made" ? CODE_INSIDE_COPY.madeBy(ownerNumber) : "";
+  const placeWords = ownerNumber && role !== "prompt" ? CODE_INSIDE_COPY.insideStep(ownerNumber) : "";
   const { versions, resolved } = codeVersionsOf(tree, id);
   const own = versions[versions.length - 1];
   const before = versions.length > 1 ? versions[versions.length - 2] : null;

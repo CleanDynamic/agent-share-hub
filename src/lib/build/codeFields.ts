@@ -5,6 +5,9 @@ import type { Json } from "@/integrations/supabase/types";
 import { clean, lineCleaner, registerCleaners, type Cleaner } from "./tileExtras";
 import { ShownError } from "@/lib/auth/authMessages";
 
+/** How a stored language reads. */
+export const LANGUAGE_LABEL: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript (TSX)", js: "JavaScript", jsx: "JavaScript (JSX)", python: "Python", sql: "SQL", json: "JSON", yaml: "YAML", bash: "Bash", html: "HTML", css: "CSS", other: "Other" };
+
 export const CODE_SCOPES = ["whole", "part", "changes", "unsure"] as const;
 export type CodeScope = (typeof CODE_SCOPES)[number];
 export const CODE_EARLIER_EFFECTS = ["replaces", "adds", "copy"] as const;

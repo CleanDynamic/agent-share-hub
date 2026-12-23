@@ -4,7 +4,7 @@
  *
  *   Prompt, trigger                                  a step, the group's instruction
  *   File, image, dataset, pasted code, link sent     sent with that step (nested, or a prompt's attachment)
- *   File or image a step made                        an output of that step (`payload.made_by`)
+ *   File, code, command or text a step made          an output of that step (TR-02, `makersOf`: `payload.made_by`, or its nesting)
  *   Repository                                       by its Usage (`isSetupRepoNode`): setup, else a step or sent with one
  *   Agent or team set up and used                    a step, numbered
  *   Agent, team, retrieval, decision with made_by    Made in this session, unnumbered, below the session's steps
@@ -14,7 +14,7 @@
  */
 
 import { VERSION_COPY, agentVersionsOf, isVersioned } from "./agentVersions";
-import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
@@ -63,6 +63,7 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
   const numbered = new Set<string>();
   const walk = (list: readonly Step[]) => list.forEach((step) => (numbered.add(step.id), walk(step.children), walk(step.sentWith ?? [])));
   walk(steps);
+  const makers = makersOf(tree);
   for (const node of flat(tree)) {
     if (setupOfNode(node)) {
       const setup = setupOfNode(node);
@@ -87,10 +88,13 @@ export function placementOf(tree: readonly NodeTree[], steps: readonly Step[] = 
       out.set(node.id, { sits: "unplaced" });
       continue;
     }
+    const maker = OUTPUT_TYPES.has(node.type) ? makers.get(node.id) : undefined;
+    if (maker) {
+      out.set(node.id, { sits: "output", step: maker });
+      continue;
+    }
     if ((node.type === FILE_TYPE || node.type === CODE_TYPE) && node.parent_id === null) {
-      const made = madeByOf(node);
-      if (made) out.set(node.id, { sits: "output", step: made });
-      else if (owners.has(node.id)) out.set(node.id, { sits: "sent", step: owners.get(node.id) as string });
+      if (owners.has(node.id)) out.set(node.id, { sits: "sent", step: owners.get(node.id) as string });
       else if (numbered.has(node.id)) out.set(node.id, { sits: "step" });
       continue;
     }

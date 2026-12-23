@@ -2,7 +2,7 @@
 
    Three parts, in the window recipe (`windowStyle`, `dialogTitle`):
 
-   - Header (WD-01, `WindowHeader`): the eyebrow ("1.2 · Dataset · Part of Step 1") with previous, next and close as 32 squares;
+   - Header (WD-01, `WindowHeader`): the eyebrow ("1.1 · Dataset · Step 1") with previous, next and close as 32 squares;
      the title at 20/500; the place line ("Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9"). A step window has no subtitle; a
      window that is no step's (the Card, a reference group) keeps its one line as the place line.
    - Body: the required fields first. A short field is a row (`FieldRow`: its label in a 148px column, its control beside
@@ -98,7 +98,7 @@ export interface EditMode<Input> {
   id?: string;
   /** WD-01: the tile's name, the window's title. */
   title: string;
-  /** WD-01: line 1, "1.2 · Dataset · Part of Step 1". */
+  /** WD-01: line 1, "1.1 · Dataset · Step 1". */
   eyebrow?: string;
   /** WD-01: line 3, "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9", when the opener knows it. */
   place?: string;

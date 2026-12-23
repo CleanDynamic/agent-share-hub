@@ -23,6 +23,7 @@
 
    Mounted by `ComposeRoute` only while SANDBOX_COMPOSER_ENABLED is on. */
 
+import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
 import { labelOf } from "@/lib/build/customEntry";
 import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
 import { createReply } from "@/lib/openbuilds/posts";
@@ -48,7 +49,7 @@ import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -475,7 +476,7 @@ function SandboxPageBody() {
     const next: SandboxCounts = {
       sessions: shownGroups(groups).length,
       // SW-02 (README Decision 10): the Build line counts steps, as the windows' "2 of 6" does. This supersedes F57's prompt count.
-      steps: steps.length,
+      steps: countsOfSteps(steps).steps,
       files: tree.filter((node) => node.type === FILE_TYPE && !isSetupPayload(node.payload)).length,
     };
     return { counts: next, hasAgent: all.some((step) => step.kind === "agent" || step.kind === "team"), sessionCount: shownGroups(groups).length, steps, groups };
@@ -688,6 +689,9 @@ function SandboxPageBody() {
     const intoResult = new Set<string>();
     const results: ListResult[] = [];
     const numberOf = new Map(steps.map((step) => [step.id, step.number]));
+    // TR-02: a made piece is not a step: a link to it is drawn by its name, and a result from it comes from the step that made it.
+    const makers = makersOf(tree);
+    for (const [id, name] of madeFileNamesOf(tree)) names[id] = name;
     for (const node of tree) {
       const payload = (node.payload ?? {}) as Record<string, unknown>;
       const str = (key: string) => (typeof payload[key] === "string" && (payload[key] as string).trim() ? (payload[key] as string) : null);
@@ -695,13 +699,13 @@ function SandboxPageBody() {
       else if (node.type === TOOL_TYPE) names[node.id] = labelOf(payload.service) ?? "Tool";
       else if (node.type === RESULT_TYPE) {
         const from = usesOf(node).find((use) => use.kind === "output");
-        if (from) intoResult.add(from.node_id);
+        if (from) intoResult.add(makers.get(from.node_id) ?? from.node_id);
         results.push({
           id: node.id,
           title: str("summary") ?? str("url") ?? "Result",
           holds: resultHoldsWord(resultFactsOf(node)),
           facts: resultFactsOf(node),
-          from: from ? (numberOf.get(from.node_id) ?? null) : null,
+          from: from ? (numberOf.get(makers.get(from.node_id) ?? from.node_id) ?? null) : null,
         });
       }
     }
@@ -721,13 +725,14 @@ function SandboxPageBody() {
   }, [madeFiles, madeNames]);
   /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
   const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
     () =>
       flatten(steps).flatMap((step) =>
-        (groupOutputsByStep[step.id] ?? []).map((output) => ({ id: output.id, name: output.name, from: `${step.number} · ${step.title ?? step.defaultTitle}` })),
+        (groupOutputsByStep[step.id] ?? []).filter((output) => madeFiles.has(output.id)).map((output) => ({ id: output.id, name: output.name, from: `${step.number} · ${step.title ?? step.defaultTitle}` })),
       ),
-    [steps, groupOutputsByStep],
+    [steps, groupOutputsByStep, madeFiles],
   );
   /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
   const builtBySessionKey = useMemo(() => Object.fromEntries(madeInSession(tree, steps)), [tree, steps]);
@@ -750,7 +755,7 @@ function SandboxPageBody() {
     return out;
   }, [tree]);
   /** The files, each with the step that makes it: a tile that reads a made file reads from that step's session. */
-  const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null })), [mapPieces.files, madeFiles]);
+  const mapFiles = useMemo<MapPieceLike[]>(() => mapPieces.files.map((file) => ({ id: file.id, name: file.name, madeBy: madeFiles.get(file.id) ?? null, number: outputNumbers.get(file.id) ?? null })), [mapPieces.files, madeFiles, outputNumbers]);
   // UI-P71: exact facts only — a file named word for word in a prompt.
   const suggestions: ListSuggestion[] = useMemo(
     () =>
@@ -3605,7 +3610,7 @@ function SandboxPageBody() {
       <AddCodeWhereDialog
         open={addCodeWhereOpen}
         onOpenChange={setAddCodeWhereOpen}
-        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => `${step.number}.${(steps.find((candidate) => candidate.id === step.id)?.children.length ?? 0) + 2}`)}
+        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => `${step.number}.${(steps.find((candidate) => candidate.id === step.id)?.sentWith?.length ?? 0) + 1}`)}
         place={CODE_PLACES_COPY.after(null, afterStep?.number ?? null)}
         onContinue={(place) => {
           setCodePlace(place);

@@ -39,8 +39,8 @@ describe("groupedBuild (SW-00)", () => {
     const [plan, build, , hero] = steps;
     // Nested inside the prompt: the dataset and the repository, numbered inside Step 1 (SW-02).
     expect(plan.sentWith?.map((tile) => [tile.id, tile.kind, tile.number])).toEqual([
-      ["g2", "dataset", "1.2"],
-      ["g3", "repo", "1.3"],
+      ["g2", "dataset", "1.1"],
+      ["g3", "repo", "1.2"],
     ]);
     // Attached to the prompt: the picture.
     expect(plan.attachments?.map((one) => one.name)).toEqual(["categories.png"]);

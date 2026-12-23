@@ -1,7 +1,7 @@
 // SW-03b P2: a rebuild draft drawn by the composer's own List, with the rebuild's marks on its tiles.
 //
 // The claims: each step is the composer's step tile and each tile sent with it the composer's inner tile; a tile moved between
-// steps reads "Moved · From Step 2.2" on its inner tile; a pair made by place alone reads as not sure; a step whose own words changed
+// steps reads "Moved · From Step 2.1" on its inner tile; a pair made by place alone reads as not sure; a step whose own words changed
 // carries Changed in its header; and without marks the List draws none.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -37,9 +37,9 @@ describe("SW-03b P2: the rebuild draft in the composer's List", () => {
     expect(steps.slice(0, 2)).toEqual(["Step 1: Plan the ticket router", "Step 2: Fix the router, then test it"]);
     const stepOne = tileNamed(container, "Step 1:");
     expect(within(stepOne).getAllByTestId("sent-with-tile").map((el) => el.getAttribute("aria-label")?.split(":")[0])).toEqual([
-      "Step 1.2 · Dataset · Part of Step 1",
-      "Step 1.3 · GitHub repository · Part of Step 1",
-      "Step 1.4 · Code · Part of Step 1",
+      "1.1 · Dataset · Step 1",
+      "1.2 · GitHub repository · Step 1",
+      "1.3 · Code · Step 1",
     ]);
     expect(within(stepOne).getAllByTestId("attachment-tile")).toHaveLength(1);
     expect(within(stepOne).getAllByTestId("output-tile")).toHaveLength(1);
@@ -47,17 +47,17 @@ describe("SW-03b P2: the rebuild draft in the composer's List", () => {
 
   it("a tile moved from Step 2 reads Moved, From Step 2.2, on its inner tile", () => {
     const { container } = show(true);
-    const [mark] = markOf(tileNamed(container, "Step 1.4"));
+    const [mark] = markOf(tileNamed(container, "1.3"));
     expect(mark.getAttribute("data-mark")).toBe("moved");
-    expect(mark.textContent).toBe("Moved · From Step 2.2");
+    expect(mark.textContent).toBe("Moved · From Step 2.1");
   });
 
   it("a pair made by place alone reads as not sure, and a tile edited where it stands as Changed", () => {
     const { container } = show(true);
-    const [unsure] = markOf(tileNamed(container, "Step 1.3"));
+    const [unsure] = markOf(tileNamed(container, "1.2"));
     expect(unsure.getAttribute("data-mark")).toBe("unsure");
     expect(unsure.textContent).toBe("Not sure it is the same step");
-    expect(markOf(tileNamed(container, "Step 1.2")).map((mark) => mark.getAttribute("data-mark"))).toEqual(["changed"]);
+    expect(markOf(tileNamed(container, "1.1")).map((mark) => mark.getAttribute("data-mark"))).toEqual(["changed"]);
   });
 
   it("a step whose own words changed carries Changed in its header; an unchanged one carries nothing", () => {

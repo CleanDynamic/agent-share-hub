@@ -261,7 +261,7 @@ export const NO_GROUP_EDIT: GroupEdit = { added: [], takenOut: [] };
 
 /**
  * The group a suggestion proposes, from the live group: the tiles taken out are absent, the kept ones keep their numbers, and each
- * added tile is a `sent` tile at its place after them ("2.5"), with an `added-` id. The live group is kept as `was.children`, so
+ * added tile is a `sent` tile at its place after them ("2.4"), with an `added-` id. The live group is kept as `was.children`, so
  * `groupChanges` reads the edit as Added and Removed. A live snapshot with no group (an old one, or one over the limit) takes no
  * tile edits.
  */
@@ -272,7 +272,7 @@ export function suggestedGroupOf(live: GroupSnapshot, edit: GroupEdit): Pick<Gro
   const head = live.number ?? "";
   const added: GroupTileSnap[] = edit.added.map((tile, i) => {
     const at = before.length + 2 + i;
-    return { id: `${ADDED_TILE_PREFIX}${i + 1}`, type: tile.type, title: tile.name.trim() || null, note: null, payload: tile.text.trim() ? { text: tile.text } : {}, role: "sent", at, number: head ? `${head}.${at}` : String(at) };
+    return { id: `${ADDED_TILE_PREFIX}${i + 1}`, type: tile.type, title: tile.name.trim() || null, note: null, payload: tile.text.trim() ? { text: tile.text } : {}, role: "sent", at, number: head ? `${head}.${at - 1}` : String(at) };
   });
   const children = [...kept, ...added];
   if (children.length === before.length && edit.added.length === 0) return {};

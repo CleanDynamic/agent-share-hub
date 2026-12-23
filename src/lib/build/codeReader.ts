@@ -5,7 +5,7 @@
 // disagree. The rest is what the window draws: the gaps line, Changes and Resulting code, Made by, Versions, key and value rows.
 
 import { repeats, type SaidAbove } from "./saidAbove";
-import { codeFactsOf, type CodeFacts } from "./codeFields";
+import { codeFactsOf, LANGUAGE_LABEL, type CodeFacts } from "./codeFields";
 import { codeInsideOf, changesCounts, CODE_INSIDE_COPY } from "./codeInside";
 import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
@@ -13,7 +13,7 @@ import { CODE_TYPE, type Step } from "./graph";
 import type { DiffLine } from "./lineDiff";
 import type { NodeTree } from "./types";
 
-export const LANGUAGE_LABEL: Record<string, string> = { ts: "TypeScript", tsx: "TypeScript (TSX)", js: "JavaScript", jsx: "JavaScript (JSX)", python: "Python", sql: "SQL", json: "JSON", yaml: "YAML", bash: "Bash", html: "HTML", css: "CSS", other: "Other" };
+export { LANGUAGE_LABEL };
 
 export const CODE_READER_COPY = {
   notShared: "Code not shared",

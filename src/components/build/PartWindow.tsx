@@ -1,7 +1,7 @@
 /* CA-06 P3 — the window a link opens for any part that is not a prompt, and the session window.
 
    WD-01: the same shell as every step window (`windowPlacement` at `MODAL_WIDTH.standard`, `WindowHeader`, `WindowFooter`): the
-   eyebrow "1.2 · Dataset · Part of Step 1" with previous, next and close; the title at 20/500; the place line; a body that
+   eyebrow "1.1 · Dataset · Step 1" with previous, next and close; the title at 20/500; the place line; a body that
    scrolls, its sections 32 apart; and a footer with the comment count at the left and one unfilled action at the right,
    Suggest an edit (Edit for the builder). Comment is the conversation's own button, in the body. Code is in a mono well with Copy code; an agent has its instructions,
    models and tools; a team its agents as rows that each go to that agent; a check its three answers and runs; a file
@@ -651,7 +651,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
 /** The number of the step a tile inside it is part of: "2" for "2.3". */
 const parentNumber = (number: string): string => number.slice(0, number.lastIndexOf("."));
 
-/** SW-02 P4: in a tile's window, the row "Part of Step 2", which opens the instruction's window. */
+/** SW-02 P4: in a tile's window, the row "Step 2", which opens the instruction's window. */
 export function PartOfSection({ step, steps, onGo }: { step: Step; steps: readonly Step[]; onGo?: (to: string) => void }) {
   if (!step.inside || !step.number.includes(".")) return null;
   const parent = allParts(steps).find((candidate) => candidate.id === step.inside?.id);

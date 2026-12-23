@@ -1,9 +1,11 @@
 // UX-05 Part 1: a post as the card draws it. Pure: words and shapes from a Post and the work it names, no reads.
 
+import { stepAndOutputCounts, stepsWords } from "@/lib/build/stepAndOutputCounts";
 import { outsideReference, plainWords, unfold } from "@/lib/references/references";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
-import { kindOfNode, numberedSteps } from "@/lib/build/graph";
-import { groupCountsOfRows, nestedNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { kindOfNode } from "@/lib/build/graph";
+import { lightFieldsOf, lightNode, lightSteps, lightTree, rowNumbersOf } from "@/lib/build/lightRows";
+import { groupCountsOfRows, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
@@ -49,7 +51,7 @@ export function splitPost(post: { title?: string | null; body: string }): { head
 
 export const headingOf = (post: { title?: string | null; body: string }): string => splitPost(post).heading;
 
-export const stepsWords = (n: number): string => `${n} ${n === 1 ? "step" : "steps"}`;
+export { stepsWords };
 export const sessionsWords = (n: number): string => `${n} ${n === 1 ? "session" : "sessions"}`;
 export const repliesWords = (n: number): string => `${n} ${n === 1 ? "reply" : "replies"}`;
 const buildsWords = (n: number): string => `${n} ${n === 1 ? "build" : "builds"}`;
@@ -146,20 +148,20 @@ const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string 
   const kind = kindOfNode(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
-const nodeLike = (node: CardNode) => ({ id: node.id, parent_id: node.parent_id, position: node.position, type: node.type, title: node.title, payload: { tested: node.tested, setup: node.setup, step: node.step, made_by: node.made_by, usage: node.usage, own_step: node.own_step, session: node.session } });
 
 /** A build's top-level steps as tiles, five at most centred on the open one; `openId` marks the step still open. */
 export function tilesOf(nodes: readonly CardNode[], openId: string | null): { tiles: StripTileData[]; count: number } {
-  const tops = numberedSteps(nodes.filter((node) => node.parent_id === null).map(nodeLike));
+  const tops = lightSteps(nodes);
+  const rows = nodes.map(lightNode);
   const at = openId ? tops.findIndex((node) => node.id === openId) : -1;
   const start = Math.max(0, Math.min((at < 0 ? 0 : at) - Math.floor(STRIP_MAX / 2), tops.length - STRIP_MAX));
   const tiles = tops.slice(start, start + STRIP_MAX).map((node, index) => {
     const kind = kindWord(node);
     // SW-03 P1: the strip draws the instruction only and counts the rest of its group (`GROUP_VARIANT_RULE`).
-    const counts = groupCounts(groupCountsOfRows(nodes, node));
+    const counts = groupCounts(groupCountsOfRows(rows, node));
     return { id: node.id, number: `Step ${start + index + 1}`, kind, title: node.title?.trim() || kind, open: node.id === openId, ...(counts ? { counts } : null) };
   });
-  return { tiles, count: tops.length };
+  return { tiles, count: stepAndOutputCounts(lightTree(nodes)).steps };
 }
 
 const textOf = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -185,7 +187,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
   if (attachment.kind === "build") {
     const copied = Array.isArray(snapshot.children) ? (snapshot.children as { id: string; type: string; title: string | null; payload?: Record<string, unknown> }[]) : null;
     const rows: CardNode[] = copied
-      ? copied.map((child, index) => ({ id: child.id, build_id: attachment.buildId ?? "", parent_id: null, type: child.type, title: child.title, position: index, is_gap: false, tested: child.payload?.tested, setup: child.payload?.setup, step: child.payload?.step, text: null, session: null }))
+      ? copied.map((child, index) => ({ id: child.id, build_id: attachment.buildId ?? "", parent_id: null, type: child.type, title: child.title, position: index, is_gap: false, ...lightFieldsOf(child.payload) } as CardNode))
       : nodes;
     const openId = post.stillOpen ? (post.aboutNodeId ?? null) : null;
     const { tiles, count } = tilesOf(rows, openId);
@@ -210,12 +212,10 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const type = node?.type ?? textOf(snapshot.type);
     if (!node && !attachment.snapshot) return null;
     const kind = type ? kindWord({ type, payload: node ? { tested: node.tested, setup: node.setup, step: node.step } : snapshot.payload }) : "Step";
-    const tops = numberedSteps(nodes.filter((candidate) => candidate.parent_id === null).map(nodeLike));
-    const place = node ? tops.findIndex((candidate) => candidate.id === node.id) : -1;
-    /* SW-03a P4: a tile inside a step is "Step 2.3", "Part of Step 2"; a draft's copy keeps the number it was copied with. */
-    const inner = node && place < 0 ? nestedNumberOf(nodes, tops, node.id) : null;
+    /* SW-03a P4: a tile inside a step is "Step 2.3"; a draft's copy keeps the number it was copied with. */
+    const place = node ? (rowNumbersOf(nodes).get(node.id) ?? null) : null;
     const copiedNumber = !node && typeof snapshot.number === "string" && snapshot.number ? snapshot.number : null;
-    const number = inner ? inner.number : place >= 0 ? String(place + 1) : copiedNumber;
+    const number = place?.number ?? copiedNumber;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? (textOf(node.payload?.source) || node.title) ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
@@ -225,7 +225,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const read = suggestion
       ? readSnapshot(attachment.snapshot)
       : node
-        ? readSnapshot({ type: node.type, title: node.title, ...(inner ? { note: STEP_GROUP_COPY.partOf(inner.parent) } : null), payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
+        ? readSnapshot({ type: node.type, title: node.title, ...(place?.parent ? { note: STEP_GROUP_COPY.partOf(place.parent) } : null), payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
         : readSnapshot({ ...snapshot, payload: { ...payload, text: textOf(payload.text) || textOf(payload.source) } });
     const copiedFrom = sourceOf(snapshot);
     const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();

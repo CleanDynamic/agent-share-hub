@@ -20,10 +20,10 @@ describe("stepNumberOf", () => {
     expect(stepNumberOf(after, "d")).toBe("2");
   });
 
-  it("names a tile sent with a step by its number inside it, Step 1.2 (SW-02)", () => {
+  it("names a tile sent with a step by its number inside it, Step 1.1 (SW-02)", () => {
     const code = { ...prompt("c", 1), type: "code", parent_id: "a", payload: { source: "x" } } as unknown as BuildNode;
     const rows = [prompt("a", 1), code, prompt("b", 2)];
-    expect(stepNumberOf(rows, "c")).toBe("1.2");
+    expect(stepNumberOf(rows, "c")).toBe("1.1");
     expect(stepNumberOf(rows, "a")).toBe("1");
     expect(stepNumberOf(rows, "b")).toBe("2");
   });
@@ -64,6 +64,6 @@ describe("stepNameOf (LC-08, R3)", () => {
 
   it("names a tile inside a step by its own number and name", () => {
     const code = { ...prompt("c", 1), type: "code", parent_id: "a", title: "router.ts", payload: { source: "x" } } as unknown as BuildNode;
-    expect(stepPhrase(stepNameOf([titled("a", 1, "Plan"), code], "c") ?? "")).toBe("Step 1.2 · router.ts");
+    expect(stepPhrase(stepNameOf([titled("a", 1, "Plan"), code], "c") ?? "")).toBe("Step 1.1 · router.ts");
   });
 });

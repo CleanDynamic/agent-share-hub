@@ -8,6 +8,7 @@
 // THE COLUMNS MAY NOT EXIST YET (the SV-23 migration is applied later): the first write that finds one missing is remembered
 // and no more are tried this session. It is never a failure of the change that called it.
 
+import { supabase } from "@/integrations/supabase/client";
 import { updateBuild } from "./builds";
 import { getSessionOrder } from "./sessionLayout";
 import { listBuildSessionRows } from "./buildSessions";
@@ -18,7 +19,7 @@ import { excludedModelsOf, sessionsMetaOf, storedWorkstreamsOf, type Making } fr
 import { getNodeTree } from "./nodes";
 import { orderByWorkstream } from "./workstreams";
 import { isMissingColumn } from "@/lib/classify/storage";
-import type { BuildPatch } from "./types";
+import { buildLayerError, type BuildPatch } from "./types";
 
 let columnsMissing = false;
 
@@ -65,3 +66,17 @@ export async function refreshStoredCounts(buildId: string, making: unknown): Pro
 export const resetStoredCountsColumns = (): void => {
   columnsMissing = false;
 };
+
+/**
+ * TR-02: the stored step count of each build named, for a list that holds no trees (the Rebuilds tab). A build nobody has counted is
+ * left out, and before the columns are live every one is.
+ */
+export async function readStepCounts(ids: readonly string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase.from("builds").select("id, step_count").in("id", [...ids]).limit(ids.length);
+  if (error) {
+    if (isMissingColumn(error)) return new Map();
+    throw buildLayerError("readStepCounts", error);
+  }
+  return new Map(((data ?? []) as unknown as { id: string; step_count: number | null }[]).flatMap((row): [string, number][] => (typeof row.step_count === "number" ? [[row.id, row.step_count]] : [])));
+}

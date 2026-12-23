@@ -55,11 +55,11 @@ async function sendTogetherByKeyboard(page: Page) {
 
 async function expectGrouped(page: Page) {
   const first = step(page, /^Step 1: Plan the ticket router/);
-  await expect(first.getByTestId("group-label-sent")).toHaveText("Sent with it");
+  await expect(first.getByTestId("group-label-sent")).toHaveText("2 attached");
   // The dataset is sent with Step 1 first, and the picture and the output it already had follow it.
-  await expect(step(page, /^Step 1\.2 · Dataset · Part of Step 1: tickets\.csv/)).toBeVisible();
-  await expect(step(page, /^Step 1\.3 · File · Part of Step 1: categories\.png/)).toBeVisible();
-  await expect(step(page, /^Step 1\.4 · Output · Part of Step 1: routing-plan\.md/)).toBeVisible();
+  await expect(step(page, /^1\.1 · Dataset · Step 1: tickets\.csv/)).toBeVisible();
+  await expect(step(page, /^1\.2 · File · Step 1: categories\.png/)).toBeVisible();
+  await expect(step(page, /^1\.3 · File · Step 1: routing-plan\.md/)).toBeVisible();
   // Each step after moves up: the prompt of Session 2 is Step 2 now.
   await expect(step(page, /^Step 2: Build the router/)).toBeVisible();
   await expect(step(page, /^Step 2: tickets\.csv/)).toHaveCount(0);
@@ -70,12 +70,12 @@ async function expectLoose(page: Page) {
   await expect(step(page, /^Step 2: tickets\.csv/)).toBeVisible();
   await expect(step(page, /^Step 3: Build the router/)).toBeVisible();
   // Nothing of the dataset is left inside Step 1 (its picture is still sent with it, so its label stays).
-  await expect(step(page, /^Step 1\.\d+ · Dataset · Part of Step 1/)).toHaveCount(0);
-  await expect(step(page, /^Step 1\.2 · File · Part of Step 1: categories\.png/)).toBeVisible();
+  await expect(step(page, /^1\.\d+ · Dataset · Step 1/)).toHaveCount(0);
+  await expect(step(page, /^1\.1 · File · Step 1: categories\.png/)).toBeVisible();
   await expectRepoOnSetupLine(page);
 }
 
-test("Sent together, by keyboard: Session 1's dataset goes inside Step 1, numbered 1.2", async ({ page }) => {
+test("Sent together, by keyboard: Session 1's dataset goes inside Step 1, numbered 1.1", async ({ page }) => {
   await openList(page);
   await sendTogetherByKeyboard(page);
   await expectGrouped(page);
@@ -116,7 +116,7 @@ test("the prompt window lists what was sent with the step, under Sent with it", 
   const rows = window.getByTestId("sent-with-rows");
   await expect(rows).toBeVisible();
   await expect(window.getByText("Sent with it", { exact: true })).toBeVisible();
-  await expect(rows).toContainText("1.2");
+  await expect(rows).toContainText("1.1");
   await expect(rows).toContainText("tickets.csv");
   // Only the dataset is a step sent with it; the picture and the output it had are its attachments, drawn on the List.
   await expect(rows.getByRole("button")).toHaveCount(1);

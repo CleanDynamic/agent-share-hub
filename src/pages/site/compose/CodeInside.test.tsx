@@ -40,18 +40,18 @@ function open(id: string, h = handlers(), onNavigate = vi.fn()) {
 }
 
 describe("the headers (Decision 18)", () => {
-  it("code sent with a prompt: 3.2 · Code · Sent with Step 3, title the file name", () => {
+  it("code sent with a prompt: 3.1 · Code · Step 3, title the file name", () => {
     open(C.router);
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Step 3.2 · Code · Sent with Step 3");
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("3.1 · Code · Step 3");
     expect(screen.getByTestId("modal-title").textContent).toBe("router.ts");
   });
-  it("code made by a prompt: 3.3 · Code · Made by Step 3", () => {
+  it("code made by a prompt: 3.2 · Code · Step 3", () => {
     open(C.searchV2);
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Step 3.3 · Code · Made by Step 3");
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("3.2 · Code · Step 3");
   });
   it("code written by hand: 6.1 · Code", () => {
     open(C.deploy);
-    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("Step 6.1 · Code");
+    expect(screen.getByTestId("modal-eyebrow").textContent).toBe("6.1 · Code · Step 6");
   });
   it("never asks for the harness, model or prompt (Decision 21)", () => {
     for (const id of [C.router, C.searchV2, C.deploy]) {

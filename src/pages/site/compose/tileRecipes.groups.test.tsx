@@ -6,6 +6,7 @@ import { StepStripTiles } from "@/components/vision/StepStripTiles";
 import { tilesOf } from "@/components/post/postCardModel";
 import { groupedBuild, GROUPED_NAMES } from "@/dev/fixtures/grouped";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
+import { lightNode } from "@/lib/build/lightRows";
 import { groupOutputs, groupCountsOfRows, stepGroupsOf } from "@/lib/build/stepGroups";
 
 import { StepTile } from "./StepTile";
@@ -61,8 +62,8 @@ describe("SW-03 P1: the strip", () => {
   ].map((row) => ({ build_id: "b", title: null, is_gap: false, tested: null, setup: null, text: null, session: null, ...row })) as unknown as CardNode[];
 
   it("counts a group's tiles from flat rows; a manual step counts none", () => {
-    expect(groupCountsOfRows(rows, { id: "p1", type: "prompt" })).toEqual({ sent: 2, outputs: 1 });
-    expect(groupCountsOfRows(rows, { id: "m1", type: "manual_step" })).toEqual({ sent: 0, outputs: 0 });
+    expect(groupCountsOfRows(rows.map(lightNode), { id: "p1", type: "prompt" })).toEqual({ sent: 2, outputs: 1 });
+    expect(groupCountsOfRows(rows.map(lightNode), { id: "m1", type: "manual_step" })).toEqual({ sent: 0, outputs: 0 });
   });
 
   it("draws the instruction with its key text on one line and the counts under it", () => {

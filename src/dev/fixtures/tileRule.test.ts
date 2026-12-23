@@ -1,5 +1,5 @@
 // TR-00 Part 1: the Map visualiser's three made-up builds under the tile rule (design/reference/tile-rule/README.md), and the legacy
-// copy that keeps the shape main stored before it. Read with today's code: a step count here is `buildSteps` as main has it.
+// copy that keeps the shape main stored before it. A step count here is `buildSteps`.
 import { describe, expect, it } from "vitest";
 
 import { buildSteps } from "@/lib/build/graph";
@@ -51,9 +51,9 @@ describe("the fixture under the tile rule (TR-00 Part 1)", () => {
     });
   }
 
-  it("counts 17 steps in the CLI build and 23 in its legacy copy, where each made file is a step", () => {
+  it("counts 17 steps in the CLI build, and in its legacy copy, whose files say which step made them (TR-02)", () => {
     expect(buildSteps(nestNodes(MAP_VISUALISER_BUILDS.cli.nodes as never))).toHaveLength(17);
-    expect(buildSteps(nestNodes(MAP_VISUALISER_LEGACY.cli.nodes as never))).toHaveLength(23);
+    expect(buildSteps(nestNodes(MAP_VISUALISER_LEGACY.cli.nodes as never))).toHaveLength(17);
     expect(MAP_VISUALISER_BUILDS.cli.build.making.session_order).toHaveLength(9);
   });
 

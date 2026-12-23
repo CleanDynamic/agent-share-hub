@@ -177,7 +177,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     const view = readerViewOf({ making: making as never }, tree, new Map());
     const slice = view ? sliceOf(view, copy.kind === "step" ? { kind: "step", id: copy.step?.id ?? "" } : piece.kind === "session" ? { kind: "session", key: copy.sessions[0]?.key ?? piece.key } : { kind: "part", key: piece.kind === "part" ? piece.key : "" }, theme, copy.title ?? name) : null;
     /* A lone step's copy has no place in a build: it keeps the number it had, when the place says one. */
-    /* SW-03 P2: the tiles sent with it keep theirs under it ("2.2", "Part of Step 2"), never the copy's own "1.2". */
+    /* SW-03 P2: the tiles sent with it keep theirs under it ("2.1", "Step 2"), never the copy's own "1.1". */
     /* A place with no number for it (Library's "·") reads the number the copy was made with. */
     const head = /^\d/.test(badge ?? "") ? (badge as string) : (readGroupFields(saved).number ?? null);
     const renumber = (entry: ReaderStep, top = true): ReaderStep => {

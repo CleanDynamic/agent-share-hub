@@ -1,9 +1,9 @@
 /* WD-13: the window for code inside a step (README Decisions 18 to 23), as `design/reference/code/pictures/code-sent-with.png`,
    `code-made-by.png` and the manual step's code tile draw them.
 
-     sent    "3.2 · Code · Sent with Step 3": Where is it from?, What is it and why was it sent?, What are you sharing?, Code,
+     sent    "3.1 · Code · Step 3": Where is it from?, What is it and why was it sent?, What are you sharing?, Code,
              Language and Licence as rows, the button, Where it goes
-     made    "3.3 · Code · Made by Step 3": Changes (and Resulting code) with Copy resulting code and Copy changes · patch, the
+     made    "3.2 · Code · Step 3": Changes (and Resulting code) with Copy resulting code and Copy changes · patch, the
              earlier version as a row that opens it, Changed after the AI wrote it?, Outputs, the button, What it does, Use this code
      manual  "6.1 · Code": the code, Language, the button, What it does, Use this code
 
@@ -474,7 +474,7 @@ function Form({ inside, seed, earlierChoices = [], onOpen, edit, phone }: Pick<C
 
 export function CodeInsideDialog({ open, onOpenChange, inside, seed, earlierChoices, onOpen, edit }: CodeInsideDialogProps) {
   const phone = useIsPhone();
-  const eyebrow = edit.eyebrow ?? [inside.number ? stepLabel(inside.number) : null, COPY.kind, inside.role === "sent" || inside.role === "made" ? inside.placeWords : null].filter(Boolean).join(" · ");
+  const eyebrow = edit.eyebrow ?? [inside.number ? (inside.placeWords ? inside.number : stepLabel(inside.number)) : null, COPY.kind, inside.role === "sent" || inside.role === "made" ? inside.placeWords : null].filter(Boolean).join(" · ");
   return (
     <ModalShell open={open} onOpenChange={onOpenChange} title={edit.title} eyebrow={eyebrow} place={edit.place} nav={edit.nav} width={MODAL_WIDTH.standard} testId="edit-code-inside-dialog">
       <Form inside={inside} seed={seed} earlierChoices={earlierChoices} onOpen={onOpen} edit={{ ...edit, onSave: (input) => { edit.onSave(input); onOpenChange(false); } }} phone={phone} />

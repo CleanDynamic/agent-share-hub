@@ -285,7 +285,7 @@ describe("readerSteps · a file a step makes (TF-08)", () => {
 
   it("tells the Map which step makes it", () => {
     expect(readerMap(tree, null).files).toEqual([
-      { id: "bg", name: "brand-guide.md", madeBy: "p1" },
+      { id: "bg", name: "brand-guide.md", madeBy: "p1", number: "1.1" },
       { id: "f1", name: "menu.pdf", madeBy: null },
     ]);
   });

@@ -5,6 +5,7 @@
 // nothing is written. The words of a link are the maker's: renaming a part changes nothing in the post, and a link
 // whose part is gone is drawn as plain words (`refLook` says `gone`).
 
+import { countsOfSteps, stepsWords } from "./stepAndOutputCounts";
 import { groupKey, groupKind, groupOfStep, shownGroups, stepLabel, stepTitle, type SessionGroup, type Step } from "./graph";
 import { partLabelsOf } from "./making";
 import { dayRange } from "./stages";
@@ -105,10 +106,6 @@ function sessionLabel(group: SessionGroup): string {
   return `Session ${group.number}${group.tool ? ` · ${group.tool}` : ""}`;
 }
 
-function countTiles(steps: readonly Step[]): number {
-  return steps.reduce((sum, step) => sum + 1 + countTiles(insideOf(step)), 0);
-}
-
 /** The picker's groups, in the build's order: each session's own row, then its tiles, nested tiles under their parent. */
 export function refGroups({ steps, groups, making }: RefInput): RefGroup[] {
   const shown = shownGroups(groups);
@@ -122,7 +119,7 @@ export function refGroups({ steps, groups, making }: RefInput): RefGroup[] {
     const entry: RefGroup = { key, label, entries: [] };
     if (linkable(group)) {
       const mine = steps.filter((step) => group.stepNumbers.includes(step.number));
-      const facts = [group.tool, group.model, shortDay(group.startedAt), `${countTiles(mine)} ${countTiles(mine) === 1 ? "step" : "steps"}`].filter(Boolean);
+      const facts = [group.tool, group.model, shortDay(group.startedAt), stepsWords(countsOfSteps(mine).steps)].filter(Boolean);
       entry.entries.push({
         to: refTo({ kind: "session", id: key }),
         number: `S${group.number}`,
