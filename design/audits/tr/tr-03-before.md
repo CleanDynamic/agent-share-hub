@@ -29,3 +29,22 @@ Checked on main with TR-02 merged into it. It follows TR-00 items 5 to 8 (`tr-00
 - Part 2 -> `tr03.test.tsx`, the walk's TR-03 step.
 - Part 3 -> `tr03.test.tsx`, `stepNumbers.test.ts`, `sw03aAttach.test.ts`.
 - Part 4 -> the walk, and the pictures in `tr-03/`.
+
+## Report
+
+### Done
+
+- Part 1: every piece inside a step is a full card: number, kind line, name, a short sample, its facts, one Open link, its comment count and the seven-item menu.
+- Part 2: `#node-<id>` of a piece opens its part and its session, and selects it. Below 1024 it opens the piece's window with "Back to Step 5". Find in the composer reads what a command printed.
+- Part 3: a comment's copy, a post, a quote, the attach list and Activity all say "4.2 · Code · Step 4", through one function (`placeNameOf`). A saved piece opens the same card.
+- Part 4: `tr03.test.tsx`, the walk's TR-03 step, and pictures in `tr-03/` at 1440, 1180, 900 and 390 in both themes.
+
+### Differences
+
+- Find in build exists only in the composer. The build page has no Find, so Part 2's search is tested there.
+- In the composer a command and a text open read only, because nothing there edits them yet.
+- A piece saved before this change keeps the words it was saved with; only its card is drawn the new way.
+
+### For Miles
+
+- Nothing to apply. No stored value changes.

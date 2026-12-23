@@ -770,7 +770,7 @@ function BuildPageBody() {
         const inSteps = (list: readonly { step: { id: string }; children: readonly unknown[]; sentWith?: readonly unknown[] }[]): boolean =>
           list.some((entry) => entry.step.id === id || inSteps(entry.children as typeof list) || inSteps((entry.sentWith ?? []) as typeof list));
         const inNeed = reader.need.some((group) => group.rows.some((row) => (row.id ?? row.pieceId) === id));
-        // TR-04: a piece a step made is found in that step.
+        // TR-03: a piece a step brought back is found in that step.
         const made = Object.values(reader.map.outputs ?? {}).some((pieces) => pieces.some((piece) => piece.id === id));
         if (inSteps(reader.steps) || inNeed || made) {
           setTab("anatomy");
