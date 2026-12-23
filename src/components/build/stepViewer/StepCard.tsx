@@ -16,11 +16,10 @@ import { CodeReader } from "@/components/build/CodeReader";
 import { TileCostLines } from "@/components/build/CostLines";
 import { GapsLine, RebuildsRead, ShapeRead, replyGapsOf } from "@/components/build/FullPromptWindow";
 import { LinkLines } from "@/components/build/LinkLines";
-import { AgentRuntimeBody, DecisionBody, FieldRows, Facts, PART_WINDOW_COPY, Section, TileBody, type PartWindowProps } from "@/components/build/PartWindow";
-import { TraceLink } from "@/components/build/RuntimeChips";
+import { AgentBody as AgentWindowBody, DecisionBody, FieldRows, Facts, PART_WINDOW_COPY, Section, TileBody, type PartWindowProps } from "@/components/build/PartWindow";
 import { PromptReaderSections, readerSectionsOf } from "@/components/build/readerSections";
 import { CreditLine } from "@/components/build/stepWindowKit";
-import { ResultTileBody, triggerLine } from "@/components/build/tileBodies";
+import { ResultTileBody } from "@/components/build/tileBodies";
 import { Button } from "@/components/brand/Button";
 import { numberedLines } from "@/components/code/lineModel";
 import { STEP } from "@/components/post/media/viewerRecipe";
@@ -99,7 +98,7 @@ const sizesOf = (phone: boolean): Sizes => {
 export interface StepCardContext {
   phone: boolean;
   /** The build's steps, sessions, names and outputs, as its windows read them. */
-  parts: Pick<PartWindowProps, "steps" | "groups" | "names" | "outputs">;
+  parts: Pick<PartWindowProps, "steps" | "groups" | "names" | "outputs" | "tree">;
   /** A row inside the card that names a step: a link's `to`. */
   onGo: (to: string) => void;
   say: (words: string) => void;
@@ -299,29 +298,29 @@ function CheckBody({ s, step }: { s: Sizes; step: Step }) {
   );
 }
 
+/** An agent or a team: its instructions and when it starts, then the four blocks its window reads (AG-07), without saying those two again. */
 function AgentBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCardContext; parts: PartWindowProps }) {
-  const names = parts.names ?? {};
-  const models = (step.models ?? []).map((entry) => [modelLabel(entry.model) || entry.model, entry.role].filter(Boolean).join(" · "));
-  const tools = (step.toolRefs ?? []).map((id) => names[id]).filter(Boolean);
   return (
-    <>
-      {step.text.trim() ? <WordsBox s={s}>{step.text}</WordsBox> : null}
-      <Came s={s} label={STEP_VIEWER_COPY.trigger} testId="step-runs">
-        {triggerLine(step)}
-      </Came>
-      {step.traceUrl ? <TraceLink url={step.traceUrl} /> : null}
-      <AgentRuntimeBody step={step} props={parts} say={ctx.say} />
-      {models.length > 1 ? (
-        <Section label={PART_WINDOW_COPY.models}>
-          <Facts facts={models} />
-        </Section>
-      ) : null}
-      {tools.length > 0 ? (
-        <Section label={PART_WINDOW_COPY.tools}>
-          <Facts facts={tools} />
-        </Section>
-      ) : null}
-    </>
+    <AgentWindowBody
+      step={step}
+      props={parts}
+      say={ctx.say}
+      more={[]}
+      lead={(work) => {
+        const starts = work.rows.find((row) => row.key === "starts");
+        const instructions = work.instructions || work.rows.find((row) => row.key === "instructions")?.value;
+        return (
+          <>
+            {instructions ? <WordsBox s={s}>{instructions}</WordsBox> : null}
+            {starts ? (
+              <Came s={s} label={STEP_VIEWER_COPY.trigger} testId="step-runs" note={starts.source}>
+                {starts.value}
+              </Came>
+            ) : null}
+          </>
+        );
+      }}
+    />
   );
 }
 
@@ -405,7 +404,9 @@ export function StepCard({ item, ctx, live }: { item: StepViewerStep; ctx: StepC
       body = <CheckBody s={s} step={step} />;
       break;
     case "agent":
-      body = <AgentBody s={s} step={step} ctx={ctx} parts={parts} />;
+    case "team":
+      body = <AgentBody key={step.id} s={s} step={step} ctx={ctx} parts={parts} />;
+      fields = false;
       break;
     case "decision":
       body = <DecisionCard s={s} step={step} ctx={ctx} parts={parts} />;
@@ -414,7 +415,7 @@ export function StepCard({ item, ctx, live }: { item: StepViewerStep; ctx: StepC
       body = <ManualBody s={s} step={step} />;
       break;
     default:
-      // A tool, a dataset, a repository, a retrieval, a team: as its window reads it, in the hairline frame.
+      // A tool, a dataset, a repository, a retrieval: as its window reads it, in the hairline frame.
       body = (
         <WordsBox s={s}>
           <div style={{ display: "flex", flexDirection: "column", gap: s.gap, whiteSpace: "normal" }}>

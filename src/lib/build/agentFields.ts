@@ -7,6 +7,7 @@
 // existing extras writer (`setExtras`) uses.
 
 import type { Json } from "@/integrations/supabase/types";
+import { redactSecrets } from "@/lib/secrets/scan";
 
 import { TOOL_PERMISSIONS, registerCleaners, type ToolPermission } from "./tileExtras";
 
@@ -58,7 +59,24 @@ export const APPROVALS_COPY = {
   withHarness: (label: string, own: string) => `${label} · ${own}`,
   /** SW-06a P2: the harness's note on the mode, under the label: "Claude Code: it blocks risky actions rather than asking, …". */
   note: (harness: string, note: string) => `${harness}: ${note}`,
+  /** AG-05: one of the four, stored before harnesses' own modes were asked for. */
+  recordedAs: (label: string) => `Recorded as: ${label}`,
 } as const;
+
+/** AG-05: a mode as its harness names it. `approval_mode` stands beside it only for the readers of the four. */
+export interface OwnMode {
+  /** The harness, as `payload.harness` stores it. */
+  harness: string;
+  name: string;
+}
+export const OWN_MODE_MAX = 60;
+
+/* ── Network (AG-05) ── */
+
+export const NETWORKS = ["none", "limited", "open"] as const;
+export type Network = (typeof NETWORKS)[number];
+export const NETWORK_LABEL: Record<Network, string> = { none: "No network access", limited: "Only the sites it was allowed", open: "Any site" };
+export const NETWORK_COPY = { label: "Network access", notSaid: "Not said" } as const;
 
 /* ── Sandbox ── */
 
@@ -87,8 +105,11 @@ export interface AgentFields {
   compatibleModels?: string[];
   modelRouting?: ModelRouting;
   approvalMode?: ApprovalMode;
+  /** AG-05: the same answer in its harness's own word. */
+  ownMode?: OwnMode;
   reviewerModel?: string;
   sandbox?: Sandbox;
+  network?: Network;
   role?: string;
   toolPermissions?: Record<string, ToolPermission>;
 }
@@ -99,6 +120,14 @@ export const routingOf = (value: unknown): ModelRouting | null => {
   const rule = text(value.rule, ROUTING_RULE_MAX);
   if (value.mode === "router" && !router) return null;
   return { mode: value.mode, ...(value.mode === "router" ? { router } : null), ...(rule ? { rule } : null) };
+};
+
+/** AG-05: a stored own mode, or null. */
+export const ownModeOf = (value: unknown): OwnMode | null => {
+  if (!isRecord(value)) return null;
+  const harness = text(value.harness, OWN_MODE_MAX);
+  const name = text(value.name, OWN_MODE_MAX);
+  return harness && name ? { harness, name } : null;
 };
 
 const permissionsOf = (value: unknown): Record<string, ToolPermission> | null => {
@@ -120,9 +149,12 @@ export function agentFieldsOf(payload: unknown): AgentFields {
   const routing = routingOf(p.model_routing);
   if (routing) out.modelRouting = routing;
   if (APPROVAL_MODES.includes(p.approval_mode as ApprovalMode)) out.approvalMode = p.approval_mode as ApprovalMode;
+  const own = ownModeOf(p.own_mode);
+  if (own) out.ownMode = own;
   const reviewer = text(p.reviewer_model, 60);
   if (reviewer && out.approvalMode === "reviewer") out.reviewerModel = reviewer;
   if (SANDBOXES.includes(p.sandbox as Sandbox)) out.sandbox = p.sandbox as Sandbox;
+  if (NETWORKS.includes(p.network as Network)) out.network = p.network as Network;
   const role = text(p.role, ROLE_MAX);
   if (role) out.role = role;
   const permissions = permissionsOf(p.tool_permissions);
@@ -154,8 +186,14 @@ const AGENT_CLEANERS = {
     return routingOf(value) as unknown as Json;
   },
   approval_mode: (value: unknown): Json | null => (APPROVAL_MODES.includes(value as ApprovalMode) ? (value as ApprovalMode) : null),
+  // AG-09: a mode can be typed, so it goes through the redaction as every typed word does.
+  own_mode: (value: unknown): Json | null => {
+    const own = ownModeOf(value);
+    return own ? { harness: own.harness, name: redactSecrets(own.name) } : null;
+  },
   reviewer_model: (value: unknown): Json | null => text(value, 60) || null,
   sandbox: (value: unknown): Json | null => (SANDBOXES.includes(value as Sandbox) ? (value as Sandbox) : null),
+  network: (value: unknown): Json | null => (NETWORKS.includes(value as Network) ? (value as Network) : null),
   role: (value: unknown): Json | null => {
     if (typeof value === "string" && value.trim().length > ROLE_MAX) fail(`Role: ${ROLE_MAX} characters max`);
     return text(value, ROLE_MAX) || null;
@@ -183,9 +221,9 @@ export function agentFieldsRefusal(node: { type: string; parent_id: string | nul
   return null;
 }
 
-/** The patch Approvals writes: the mode, and the reviewer model only with `reviewer` (any other mode takes it off). */
-export function approvalsPatch(mode: ApprovalMode | null, reviewerModel?: string | null): Record<string, unknown> {
-  return { approval_mode: mode, reviewer_model: mode === "reviewer" ? (reviewerModel ?? null) : null };
+/** The patch Approvals writes: the mode, and the reviewer model only with `reviewer` (any other mode takes it off). AG-05: and the harness's own mode, or none. */
+export function approvalsPatch(mode: ApprovalMode | null, reviewerModel?: string | null, own: OwnMode | null = null): Record<string, unknown> {
+  return { approval_mode: mode, reviewer_model: mode === "reviewer" ? (reviewerModel ?? null) : null, own_mode: own };
 }
 
 /* ── SV-27 P8: Classification's reading of approvals (derive.ts calls these) ── */

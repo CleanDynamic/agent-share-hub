@@ -37,6 +37,13 @@ export interface Crumb {
   href?: string;
 }
 
+/** CN-07 (H10): what stands after the breadcrumb: the words, then a name in quotes that is a link. */
+export interface CrumbNote {
+  words: string;
+  label: string;
+  href: string;
+}
+
 const HOME: Crumb = { label: "Home", href: SITE_NAV.home };
 const GALLERY: Crumb = { label: "Builds", href: SITE_NAV.gallery };
 const DRAFTS: Crumb = { label: "Drafts", href: SITE_NAV.drafts };
@@ -59,6 +66,7 @@ export function crumbHeading(heading: string): string {
 export function trailFor(pathname: string, title: string | null, parent: Crumb | null = null): Crumb[] {
   if (pathname === "/" || pathname === "") return [{ label: "Home" }];
   if (here(pathname, "/builds") || here(pathname, "/gallery")) return [HOME, { label: "Builds" }];
+  if (here(pathname, "/topics/:slug")) return [HOME, GALLERY, { label: title }];
 
   const lineage = here(pathname, "/b2/:slug/lineage");
   if (lineage) {

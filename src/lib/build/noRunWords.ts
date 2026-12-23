@@ -43,6 +43,25 @@ export const RUN_EXCEPTIONS: readonly string[] = [
   "spaces nobody runs",
   // AddToolDialog.tsx: RT-04's question, in the words its prompt and its picture give.
   "Which models did it run?",
+  // AgentPathFields.tsx: AG-02's answer, its question and the line under pasting a file, in the words the AG prompts give.
+  "A run that started on its own",
+  "What ends each run",
+  // AG-09: the row that question fills.
+  "Ends each run",
+  // AddAgentDialog.tsx: AG-02's row for "Just this run".
+  "This run",
+  "Read, never run.",
+  "Did the agent change, or just this run?",
+  "Just this run",
+  // answerSource.ts, teamLinks.ts: an answer and a count the AG prompts give in these words.
+  "Chosen during the run",
+  // ModelPicker.tsx: RT-07's group heading, in the words its prompt and its picture give ("Claude Code runs"), as the scan says it.
+  "Claude Code runs",
+  "Name runs",
+  "Alpha,Beta runs",
+  "undefined runs",
+  "1 runs",
+  "2 runs",
 ];
 
 /** "Run N at the same time" (setupPrompt.ts), with any count. */

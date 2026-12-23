@@ -11,7 +11,8 @@
 
    The top bar (back, More) is the frame's; `ProfileHead` registers More's rows. */
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { BellRing } from "lucide-react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
@@ -38,7 +39,7 @@ import { MapCard } from "@/pages/site/builds/BuildsMapsView";
 
 import { PAGE_TITLE } from "@/components/shell/PageHeader";
 
-import { FEED_COPY, ProfileRebuildNote, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
+import { FEED_COPY, ProfileRebuildNote, UsedSuggestionRow, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
 import { HEAD_COPY, type ProfileHeadProps } from "./ProfileHead";
 import { SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
 import { linkHostOf } from "./profileFeedModel";
@@ -57,19 +58,38 @@ const line = (color: string, extra: CSSProperties = {}): CSSProperties => ({ mar
 
 /* ── the head ── */
 
-/** The 44 round secondary icon button for Message. */
-function MessageButton({ onClick }: { onClick: () => void }) {
+/** The 44 round secondary icon button: Message, and the bell. */
+function RoundButton({ label, pressed, disabled, onClick, children }: { label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <button
       type="button"
-      aria-label={HEAD_COPY.message}
+      aria-label={label}
+      aria-pressed={pressed}
+      disabled={disabled}
       onClick={onClick}
       {...handlers}
       style={{ boxSizing: "border-box", width: TOUCH_MIN, height: TOUCH_MIN, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0, border: 0, borderRadius: r.full, background: t.control, color: t.text, cursor: "pointer", ...ring(state.focusVisible) }}
     >
-      <MobileIcon name="msg" size={20} />
+      {children}
     </button>
+  );
+}
+
+function MessageButton({ onClick }: { onClick: () => void }) {
+  return (
+    <RoundButton label={HEAD_COPY.message} onClick={onClick}>
+      <MobileIcon name="msg" size={20} />
+    </RoundButton>
+  );
+}
+
+/** CN-09 H13: the bell, in Message's button. */
+function NotifyButton({ notices }: { notices: NonNullable<ProfileHeadProps["notices"]> }) {
+  return (
+    <RoundButton label={HEAD_COPY.notify} pressed={notices.on} disabled={notices.busy} onClick={() => notices.onChange(!notices.on)}>
+      {notices.on ? <BellRing size={20} strokeWidth={1.5} aria-hidden /> : <MobileIcon name="bell" size={20} />}
+    </RoundButton>
   );
 }
 
@@ -101,6 +121,7 @@ export function ProfileHeadPhone(props: ProfileHeadProps) {
       </Button>
     ) : (
       <>
+        {props.notices && !props.privateLine ? <NotifyButton notices={props.notices} /> : null}
         {following ? (
           <Button variant="secondary" size={28} aria-pressed onClick={props.onUnfollow} disabled={props.followBusy}>
             {HEAD_COPY.following}
@@ -206,6 +227,8 @@ function PhoneCard({ entry, now }: { entry: FeedEntry; now: number }) {
     case "topic":
     case "reply":
       return <PostCard card={entry.card} headingLevel={2} phone="home" />;
+    case "suggestion":
+      return <UsedSuggestionRow entry={entry} phone />;
   }
 }
 
@@ -237,7 +260,7 @@ export function ProfileFeedPhone(props: ProfileFeedProps) {
               data-testid="profile-feed-item"
               style={{ padding: `12px ${PHONE_MARGIN}px`, boxSizing: "border-box", contentVisibility: index < 3 ? undefined : "auto", containIntrinsicSize: index < 3 ? undefined : "auto 320px" }}
             >
-              {entry.pinned || (entry.kind === "build" && entry.rebuiltFrom) || entry.kind === "reply" || props.isOwn ? (
+              {entry.pinned || (entry.kind === "build" && entry.rebuiltFrom) || entry.kind === "reply" || (props.isOwn && entry.kind !== "suggestion") ? (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: props.isOwn ? TOUCH_MIN : undefined, paddingBottom: 4 }}>
                   <span style={{ ...small, display: "flex", flexDirection: "column", gap: 2, minWidth: 0, overflowWrap: "anywhere", color: t.text2 }}>
                     {entry.pinned ? <span data-testid="profile-pinned">{FEED_COPY.pinned}</span> : null}

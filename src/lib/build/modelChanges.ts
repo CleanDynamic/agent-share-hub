@@ -43,6 +43,17 @@ export function changedAt(step: Holder, changes: readonly ModelChange[] | undefi
   return found.length > 0 ? modelLabel(found[found.length - 1].model) || found[found.length - 1].model : null;
 }
 
+/** RT-08: each change of model, as a label, with the number of the step it began at; a change to the model already in use is none. */
+export function switchesOf(first: string | null, steps: readonly (Holder & { number: string })[], changes: readonly ModelChange[] | undefined): { model: string; from: string }[] {
+  let now = first;
+  return steps.flatMap((step) => {
+    const model = changedAt(step, changes);
+    if (!model || model === now) return [];
+    now = model;
+    return [{ model, from: step.number }];
+  });
+}
+
 /** Every model a session ran on, once each, in the order it ran on them; empty when it never changed. */
 export function modelsAcross(first: string | null, steps: readonly Holder[], changes: readonly ModelChange[] | undefined): string[] {
   const out = first ? [first] : [];

@@ -6,13 +6,13 @@
    deletes the source build. Nothing here is a component. */
 
 import { plainWords } from "@/lib/references/references";
-import { cardAttachment, type CardAttachment } from "@/components/post/postCardModel";
+import { cardAttachment, repliesDetail, replyHref, topicHref, type CardAttachment, type PostCardData } from "@/components/post/postCardModel";
 import { pieceAddress } from "@/lib/build/addresses";
-import type { CardWork } from "@/lib/openbuilds/cardWork";
+import type { CardExtras, CardWork } from "@/lib/openbuilds/cardWork";
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { WallBuildFacts } from "@/lib/openbuilds/postPage";
 import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
-import type { PostAttachment, PostThread } from "@/lib/openbuilds/types";
+import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
 import { shortAge } from "@/lib/social/time";
 
 import { allReplies, type StepSource } from "./postModel";
@@ -41,10 +41,9 @@ export const SHARED_WORK_COPY = {
   rebuild: "Rebuild",
   compare: "Compare",
   empty: "Nothing shared yet. A step, session or build in a reply shows here.",
-  /** CM-10: a space's Shared work. */
-  spaceLead: "Every piece shared in this space's posts, in the order it was first shared.",
-  spaceEmpty: "Nothing shared here yet. A step, session or build in a post shows here.",
-  viewPost: "View post",
+  /** CN-06 H9: a space's Work, and why each piece is there. */
+  spaceEmpty: "No work here yet. A step, session or build in a post shows here.",
+  why: { answers: (topic: string) => `Answers ‘${topic}’`, quoted: (topic: string) => `Quoted in ‘${topic}’`, shared: (topic: string) => `Shared in ‘${topic}’` },
 } as const;
 
 /** "16 Dec". */
@@ -210,11 +209,57 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
   };
 }
 
-/** CM-10: a space's Shared work: every piece its posts share, the same piece once, in the order it was first shared, each with its post. */
-export function spaceSharedWorkOf(posts: readonly { post: PostThread; extras: SharedExtras }[], now: number, hiddenWork: ReadonlySet<string> = new Set()): (SharedCard & { postId: string })[] {
+/* ── CN-06 H9: a space's Work ── */
+
+/** What a space's Work is read from (`listSpaceWork`): its topics, and their posts and replies that attach something. */
+export interface SpaceWorkRead {
+  topics: ReadonlyMap<string, { heading: string; replies: number }>;
+  posts: readonly Post[];
+  extras: Pick<CardExtras, "work" | "digests" | "labelled">;
+}
+
+/** Why the piece is here: a build in a reply answers the topic, a build on the topic itself is shared in it, and a smaller piece is quoted in it. */
+export const workLine = (size: SharedSize, isReply: boolean, topic: string): string =>
+  size === "build" ? (isReply ? SHARED_WORK_COPY.why.answers(topic) : SHARED_WORK_COPY.why.shared(topic)) : SHARED_WORK_COPY.why.quoted(topic);
+
+/**
+ * A space's Work as post cards, newest first: the piece's name, and how it got here. The same piece and copy shows once, where it was
+ * last attached. The heading opens the topic or the reply the piece stands in; the strip counts the topic's replies.
+ */
+export function spaceWorkOf(read: SpaceWorkRead, now: number, hiddenWork: ReadonlySet<string> = new Set()): PostCardData[] {
   const seen = new Set<string>();
-  return [...posts]
-    .sort((a, b) => a.post.createdAt.localeCompare(b.post.createdAt))
-    .flatMap(({ post, extras }) => sharedWorkOf(post, extras, now, hiddenWork).map((card) => ({ ...card, postId: post.id })))
-    .filter((card) => (seen.has(card.key) ? false : (seen.add(card.key), true)));
+  return [...read.posts]
+    .filter((post) => post.hiddenBy === null && read.topics.has(post.rootId))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .flatMap((post) =>
+      post.attachments.flatMap((attachment) => {
+        const size = sizeOf(attachment);
+        const key = sharedKey(attachment);
+        if (!size || seen.has(key) || hiddenWork.has(hiddenWorkKey(post.id, attachment.position))) return [];
+        const drawn = cardAttachment(post, attachment, read.extras.work, new Map());
+        if (!drawn) return [];
+        seen.add(key);
+        const topic = read.topics.get(post.rootId)!;
+        const isReply = post.parentId !== null;
+        const digest = read.extras.digests.get(post.rootId);
+        return [
+          {
+            id: hiddenWorkKey(post.id, attachment.position),
+            to: isReply ? replyHref(post.rootId, post.id) : topicHref(post.rootId),
+            author: { id: post.authorId, name: post.author?.name?.trim() || post.author?.handle || "Someone", handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
+            age: shortAge(post.createdAt, now),
+            spaces: [],
+            heading: tagOf(drawn, titleOf(drawn) || SHARED_WORK_COPY.size[size]),
+            text: workLine(size, isReply, topic.heading),
+            attachments: [],
+            stillOpen: false,
+            tags: [],
+            replies: topic.replies > 0 ? { count: topic.replies, people: digest?.people ?? [], detail: repliesDetail(digest, now), to: topicHref(post.rootId) } : null,
+            pinned: false,
+            hidden: null,
+            engagementBuild: null,
+          },
+        ];
+      }),
+    );
 }

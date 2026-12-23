@@ -43,7 +43,7 @@ test("one prompt with four attachments is one tile in the composer and one messa
   await page.getByRole("option", { name: "Claude", exact: true }).click();
   await page.getByRole("button", { name: /Model|model/ }).first().click();
   // A menu on a computer, a sheet of options on a phone.
-  await page.getByRole("menuitemradio", { name: "Opus 5.5" }).or(page.getByRole("dialog", { name: "Model" }).getByRole("option", { name: "Opus 5.5" })).click();
+  await page.getByTestId("model-list").getByRole("option", { name: "Opus 5.5" }).or(page.getByRole("dialog", { name: "Model" }).getByRole("option", { name: "Opus 5.5" })).click();
   await box(page).fill(TEXT);
   // The Add beside the prompt box (the composer has other Add buttons).
   await box(page).locator("xpath=ancestor::*[.//button[normalize-space()='Add']][1]").getByRole("button", { name: "Add", exact: true }).click();

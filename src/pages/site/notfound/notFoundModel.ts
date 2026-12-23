@@ -17,6 +17,25 @@ export function hintFor(pathname: string): string | null {
   return null;
 }
 
+/** The parts of an address that say what kind of page it was, not which one. */
+const ROUTE_WORDS = new Set(["b", "b2", "u", "s", "builds", "build", "project", "projects", "openbuilds", "topics", "topic", "post", "posts", "gallery", "library", "drafts", "compose", "rebuild", "compare", "profile", "index", "html"]);
+
+/** CN-12: the words in the address, for the search field: `/b/bakery-landing-page-3f9a1c2d` is "bakery landing page". Ids and route names are left out. */
+export function wordsOf(pathname: string): string {
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    /* read as it is written */
+  }
+  return path
+    .split(/[^\p{L}\p{N}]+/u)
+    // An id: hex of six or more with a digit in it, or a long run of digits.
+    .filter((word) => word.length > 1 && !ROUTE_WORDS.has(word.toLowerCase()) && !(/\d/.test(word) && /^[0-9a-f]{4,}$/i.test(word)))
+    .slice(0, 6)
+    .join(" ");
+}
+
 /** The address, cut to 60 characters. */
 export function shownPath(pathname: string): string {
   const chars = [...pathname];

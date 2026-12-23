@@ -22,13 +22,15 @@
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { toolName } from "@/lib/tools/registry";
 
-import { agentFieldsOf, APPROVAL_LABEL } from "./agentFields";
+import { agentFieldsOf } from "./agentFields";
 import { buildSteps, type Step } from "./graph";
 import { deploymentName, deploymentTilesOf, idOfRef, providerName, VOICE_MODE_LABEL, type DeploymentTile } from "./deployment";
+import { agentApprovalText } from "./harnessMap";
 import { gpusWord, modelRunOf } from "./modelRun";
 import { agentSetupItemsOf } from "./setup";
 import { mentionsOf } from "./mentions";
 import { agentsOfTeam, handoffsOf, HANDOFF_COPY } from "./teamFields";
+import { teamConnections, teamLinksOf } from "./teamLinks";
 import { AGENT_PATTERN_LABEL, patternOf } from "./tileExtras";
 import type { NodeTree } from "./types";
 
@@ -57,6 +59,12 @@ export interface ArchLine {
   dotted?: true;
   /** SV-28 P1: a handoff's condition, for the line's tooltip and Details. */
   when?: string;
+  /** AG-08: a team's connection has a direction, drawn as an arrow at its end. */
+  arrow?: true;
+  /** AG-08: the way round the boxes between its ends, when they are not neighbours; drawn in place of the straight line. */
+  path?: [number, number][];
+  /** AG-08: where its label stands, when not over the middle of the line. */
+  label_at?: { x: number; y: number };
   /** Start and end, on the boxes' edges. */
   x1: number;
   y1: number;
@@ -83,7 +91,7 @@ export interface ArchitectureLayout {
 }
 
 /** The map's measures, in its own px space. */
-export const ARCH = { boxW: 184, boxH: 48, lineH: 16, colGap: 72, rowGap: 16, framePad: 20, frameLabel: 20, monitorGap: 40 } as const;
+export const ARCH = { boxW: 184, boxH: 48, lineH: 16, colGap: 72, rowGap: 16, linkGap: 40, linkGapAcross: 88, linkSide: 14, framePad: 20, frameLabel: 20, monitorGap: 40 } as const;
 
 export const TRIGGER_LABEL: Record<string, string> = { schedule: "On a schedule", event: "When something happened", background: "All the time", ongoing: "Ongoing goal" };
 
@@ -111,7 +119,9 @@ function agentDraft(node: Node): Draft {
   const runsIn = harness ? (toolName(harness) ?? harness) : fields.framework ? (toolName(fields.framework) ?? fields.framework) : "";
   if (runsIn) lines.push(runsIn);
   if (str(payload.model)) lines.push(str(payload.model));
-  if (fields.approvalMode) lines.push(APPROVAL_LABEL[fields.approvalMode]);
+  // AG-05: its harness's own word, short enough for a map.
+  const approvals = fields.ownMode?.name ?? agentApprovalText(fields);
+  if (approvals) lines.push(approvals);
   if (node.type === "team") {
     const pattern = patternOf(payload.pattern);
     if (pattern) lines.push(AGENT_PATTERN_LABEL[pattern]);
@@ -198,8 +208,8 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
   const agents = tree.filter((node) => node.parent_id === null && (node.type === "agent_config" || node.type === "team")).flatMap((node) => [node, ...(node.type === "team" ? (node.children ?? []).filter((child) => child.type === "agent_config") : [])]);
   const parentOf = new Map(agents.flatMap((node) => (node.children ?? []).map((child) => [child.id, node.id] as const)));
   const drafts: Draft[] = [];
-  const edges: { from: string; to: string; label: string; dotted?: true; when?: string }[] = [];
-  const edge = (from: string, to: string, label: string, extra?: { dotted?: true; when?: string }) => {
+  const edges: { from: string; to: string; label: string; dotted?: true; when?: string; arrow?: true }[] = [];
+  const edge = (from: string, to: string, label: string, extra?: { dotted?: true; when?: string; arrow?: true }) => {
     if (from === to || !drafts.some((draft) => draft.id === from) || !drafts.some((draft) => draft.id === to)) return;
     if (!edges.some((entry) => entry.from === from && entry.to === to && entry.label === label)) edges.push({ from, to, label, ...extra });
   };
@@ -254,6 +264,11 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
     const tools = Array.isArray(record(agent.payload).tools) ? (record(agent.payload).tools as unknown[]) : [];
     for (const tool of tools) if (typeof tool === "string") edge(agent.id, `tool:${tool}`, "calls");
   }
+  // AG-08: what a team's sentences say between two agents, and nothing they do not.
+  for (const team of agents.filter((node) => node.type === "team")) {
+    const members = agentsOfTeam(tree as NodeTree[], team.id).map((agent) => agent.id);
+    for (const link of teamConnections(teamLinksOf(team.payload, members))) edge(link.from, link.to, link.label, { arrow: true });
+  }
   // SV-28 P1 and P2: inside a team, one line per handoff rule; a mention of another agent with no rule from A to B, dotted.
   for (const team of agents.filter((node) => node.type === "team")) {
     const members = agentsOfTeam(tree as NodeTree[], team.id);
@@ -295,16 +310,21 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
   // Vertical: the same columns become rows, each as tall as its tallest box, the boxes side by side.
   const rowH = Math.max(ARCH.boxH, ...drafts.map(heightOf));
   let tallest = 0;
+  // AG-08: two neighbours a team's sentence joins stand far enough apart for the line and its word.
+  const joined = (a: string, b: string | undefined): boolean => edges.some((entry) => entry.arrow && ((entry.from === a && entry.to === b) || (entry.from === b && entry.to === a)));
   for (const column of [1, 2, 3, 4] as const) {
     let along = vertical ? left : top;
-    for (const draft of drafts.filter((entry) => entry.column === column)) {
+    const stack = drafts.filter((entry) => entry.column === column);
+    for (const [at, draft] of stack.entries()) {
+      const next = stack[at + 1];
+      const wide = next !== undefined && joined(draft.id, next.id) ? (vertical ? ARCH.linkGapAcross : ARCH.linkGap) - ARCH.rowGap : 0;
       const h = heightOf(draft);
       if (vertical) {
         placed.set(draft.id, { x: along, y: top + (column - 1) * (rowH + ARCH.colGap), w: ARCH.boxW, h });
-        along += ARCH.boxW + ARCH.rowGap;
+        along += ARCH.boxW + ARCH.rowGap + wide;
       } else {
         placed.set(draft.id, { x: left + (column - 1) * (ARCH.boxW + ARCH.colGap), y: along, w: ARCH.boxW, h });
-        along += h + ARCH.rowGap;
+        along += h + ARCH.rowGap + wide;
       }
     }
     tallest = Math.max(tallest, vertical ? top + (column - 1) * (rowH + ARCH.colGap) + rowH : along - ARCH.rowGap);
@@ -357,9 +377,37 @@ export function layoutArchitecture(tree: readonly Node[], direction: ArchDirecti
     return { ...draft, x: round(at.x), y: round(at.y), w: round(at.w), h: round(at.h) };
   });
   const byId = new Map(boxes.map((box) => [box.id, box]));
+  /** Boxes in the order they stand in the agents' column, to tell neighbours from two with another between them. */
+  const stacked = boxes.filter((box) => box.column === 2).map((box) => box.id);
+  const near = (from: string, to: string): boolean => Math.abs(stacked.indexOf(from) - stacked.indexOf(to)) === 1;
+  const samePair = (one: { from: string; to: string }, two: { from: string; to: string }): boolean => (one.from === two.from && one.to === two.to) || (one.from === two.to && one.to === two.from);
+  const far = edges.filter((entry) => entry.arrow && !near(entry.from, entry.to));
+  /** AG-08: a team's connection, from the agent the sentence starts with to the other. Several between two agents stand side by side;
+      one past another agent goes round it, so it never reads as joining the one between. */
+  const teamLine = (entry: (typeof edges)[number], a: ArchBox, b: ArchBox): ArchLine => {
+    const stack = direction === "horizontal";
+    if (near(entry.from, entry.to)) {
+      const together = edges.filter((other) => other.arrow && samePair(other, entry));
+      const share = (together.indexOf(entry) + 1) / (together.length + 1);
+      const down = stack ? a.y < b.y : a.x < b.x;
+      const [x1, y1, x2, y2] = stack ? [a.x + a.w * share, down ? a.y + a.h : a.y, a.x + a.w * share, down ? b.y : b.y + b.h] : [down ? a.x + a.w : a.x, a.y + ARCH.boxH * share, down ? b.x : b.x + b.w, a.y + ARCH.boxH * share];
+      return { ...entry, x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2), ...(stack ? { label_at: { x: round(x1 + 6), y: round((y1 + y2) / 2 + 4) } } : null) };
+    }
+    const lane = far.indexOf(entry);
+    const out = ARCH.linkSide + lane * ARCH.linkSide;
+    const shift = 10 + (lane % 3) * 8;
+    const path: [number, number][] = stack
+      ? [[a.x, a.y + shift], [a.x - out, a.y + shift], [b.x - out, b.y + b.h - shift], [b.x, b.y + b.h - shift]]
+      : [[a.x + a.w - shift, a.y], [a.x + a.w - shift, a.y - out], [b.x + shift, b.y - out], [b.x + shift, b.y]];
+    const rounded = path.map(([x, y]): [number, number] => [round(x), round(y)]);
+    const [first, second, third, last] = rounded;
+    const label = stack ? { x: second[0] + 4, y: round((second[1] + third[1]) / 2 + lane * 14) } : { x: round((second[0] + third[0]) / 2), y: second[1] - 4 };
+    return { ...entry, x1: first[0], y1: first[1], x2: last[0], y2: last[1], path: rounded, label_at: label };
+  };
   const lines: ArchLine[] = edges.map((entry) => {
     const a = byId.get(entry.from) as ArchBox;
     const b = byId.get(entry.to) as ArchBox;
+    if (entry.arrow) return teamLine(entry, a, b);
     const horizontal = direction === "horizontal";
     // SV-28: two agents of one team sit in the same column (a row, drawn vertically): the line joins their facing edges.
     if (horizontal ? a.x === b.x : a.y === b.y) {

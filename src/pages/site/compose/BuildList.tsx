@@ -17,8 +17,8 @@
    CA-03 P3: how a step ran is one quiet line under it, led by a 7px `--label` dot ("On a schedule · Weekdays 07:30");
    "When I asked" is the normal case and shows nothing.
 
-   CA-03 P4: a team's first agent is its lead. The team's eyebrow says what the lead ran in ("Team · led by an agent
-   in Claude Code"); the lead's row is "Lead agent"; the others sit under "Handed work to", each "Agent · {name}".
+   CA-03 P4, AG-08: where a team says who led, that agent's row is "Lead agent", and under a lead that comes first the
+   others sit under "Handed work to", each "Agent · {name}". With no lead said, every row is "Agent · {name}".
 
    CA-03 P6: what an agent remembers is one quiet line under it, led by a 7px `--label` dot: "Remembers {memory}".
 
@@ -93,6 +93,8 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine } from "@/lib/build/tileLines";
 import { CARD_LAYOUT_COPY, cardLayoutOf, fullBodyOf, promptCardOf } from "@/lib/build/cardLayout";
 import { usePieceCount } from "@/components/social/pieceCounts";
+import { ShareWhatYouGot, useCanShare } from "@/components/build/justCopied";
+import { FILLED_COPY, filledIn } from "@/lib/build/filledIn";
 import { StepCountRow, StepRebuildsPanel, useCountRowParts, useStepReach, useStepReachValue } from "@/components/build/StepReach";
 import { countRowWords } from "@/lib/build/stepReach";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
@@ -106,7 +108,7 @@ import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
 import { codeInPrompt, SENT_WITH_COPY, type CodeSuggestion } from "@/lib/build/sentWithSuggest";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
-import { toolFor, toolName } from "@/lib/tools/registry";
+import { runsAsAgent, toolFor, toolName } from "@/lib/tools/registry";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { CONTROL, hoverFill } from "@/lib/theme/refinedControl";
@@ -131,13 +133,17 @@ import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
 import { DotLine, Quiet, ToolMark } from "./refinedPieces";
+import { leadOf, teamHarnessOf } from "@/lib/build/teamLinks";
+import { TeamSentences, sentencesOfStep } from "@/components/build/TeamSentences";
 import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext, WaitsLine, mentionTeam } from "@/components/build/teamLines";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { CONNECTION_MARK_COPY, ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
+import { RouteBuildContext, RouteLine, SubagentBody, SubagentEyebrow } from "./RouteLine";
+import { toolsUsedIn } from "@/lib/build/route";
+import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -321,6 +327,8 @@ export const LIST_COPY = {
 
 export interface BuildListProps {
   phone: boolean;
+  /** RT-08: the build's sessions, which a step's route line and a session head's tools are read against. Absent: neither is drawn. */
+  groups?: readonly SessionGroup[];
   /**
    * CS-02 (README Decision 1): the build page's List. Read only: no maker controls (drag handles, rename, colour buttons,
    * Add rows, the prompt box, suggestions to Accept or Dismiss), a tile's ··· holds Copy only, and Enter, like a double
@@ -393,6 +401,8 @@ export interface BuildListProps {
   onAddAgentPrompt: (agentId: string, text: string) => Promise<boolean>;
   /** UI-P69: "Add an agent to this team". */
   onAddAgentTo: (teamId: string) => void;
+  /** AG-08: a team's sentence pressed: its window opens on how they worked together. Absent, the sentences are plain. */
+  onEditTogether?: (teamId: string) => void;
   /** SV-18: "Add from Library" inside an agent (its prompts) or a team (its agents). Absent: the row is not shown. */
   onAddFromLibrary?: (parentId: string) => void;
   /** TF-06: "Attach a file" opens the file picker for this prompt. Absent: the item is not shown. */
@@ -414,7 +424,7 @@ export interface BuildListProps {
   onAddSubagent?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
-  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
+  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Made in this session". */
   built?: Readonly<Record<string, readonly BuiltPiece[]>>;
   /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
   setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;
@@ -900,7 +910,7 @@ function SubagentRow({ step, props }: { step: Step; props: BuildListProps }) {
 
 /** SV-28 P7: Copy setup prompt, off with its reason while the agent (or every agent of the team) has no instructions. */
 function SetupPromptRows({ step, phone, on }: { step: Step; phone: boolean; on: (id: string, how: "copy" | "show") => void }) {
-  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.harness ?? step.children[0]?.harness)?.facts?.hosting === "vendor";
+  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.kind === "team" ? teamHarnessOf(step.teamWork, step.children) : step.harness)?.facts?.hosting === "vendor";
   return (
     <>
       <MenuRow phone={phone} disabled={!said} reason={said ? undefined : "Add instructions first"} onSelect={() => on(step.id, "copy")}>
@@ -1010,8 +1020,8 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
       {step.number ? <InnerNumber number={step.number} /> : <span />}
       <div style={ITEM_HEAD}>
-        <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>
-        {partLine ? <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
+        {step.subagent ? <SubagentEyebrow step={step} /> : <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>}
+        {partLine && !step.subagent ? <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -1019,7 +1029,9 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
           <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
         ) : null}
       </div>
-      {step.kind === "dataset" ? (
+      {step.subagent ? (
+        <SubagentBody step={step} style={ITEM_BODY} full={full} />
+      ) : step.kind === "dataset" ? (
         /* WD-09: a dataset sent with a prompt reads as its tile does everywhere: the description, then its structure and access. */
         <div style={ITEM_BODY}><DatasetTileBody step={step} /></div>
       ) : step.kind === "code" ? (
@@ -1119,7 +1131,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8 }}>
-      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length)}</Quiet></div> : null}
+      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length, sent.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
@@ -1539,6 +1551,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           {menu}
         </div>
         <OutputTitle output={output}>{title}</OutputTitle>
+        <RouteLine step={step} />
         <RebuildMark id={step.id} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
@@ -1563,6 +1576,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           </span>
         )}
         <OutputTitle output={output}>{title}</OutputTitle>
+        <RouteLine step={step} />
         <RebuildMarkLine id={step.id} />
         <BoxRows step={step} phone={phone} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
@@ -1622,8 +1636,7 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
 
 /** RT-03: a custom tool's connection mark, after its name, where it has one. */
 function customMark(step: Step): ReactNode {
-  const words = step.kind === "tool" && step.app?.custom && step.app.connection ? CONNECTION_MARK_COPY[step.app.connection] : undefined;
-  return words ? <ConnectionMark>{words}</ConnectionMark> : null;
+  return step.kind === "tool" && step.app?.custom ? <ConnectionMark connection={step.app.connection} /> : null;
 }
 
 /** The one text link at the right of a tile's footer: "Open prompt", "Show agents". It does not reach the tile's own click; "Open prompt" selects the prompt through its handler (F11). */
@@ -1707,12 +1720,24 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
+  const routed = useContext(RouteBuildContext) !== null;
+  /* CN-12: "1 variable" says what rebuilds put there, once one has; and just after Copy, "Share what you got" stands in the foot. */
+  const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
+  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed });
+  const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
+  const canShare = useCanShare(step.id);
+  const foot = canShare ? (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+      <ShareWhatYouGot id={step.id} />
+      {link}
+    </span>
+  ) : link;
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), counts)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter facts={withCounts(withFilled, counts)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -2151,11 +2176,12 @@ const AGENT_TILE_TOOLS = 3;
 function TeamAgents({ team }: { team: Step }) {
   const INDENT = useTileIndent();
   const full = useTileFull();
+  const lead = leadOf(team.teamWork, team.children.map((agent) => agent.id));
   return (
     <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
       <ul data-testid="team-agents" style={LIST_BOX}>
         {team.children.map((agent, at) => {
-          const right = [at === 0 ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
+          const right = [agent.id === lead ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
           return (
             <li key={agent.id} data-testid="team-agent" style={listRow(at === 0)}>
               <span style={wholeIf(full, { ...text(textStep.body, 400, agent.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis })}>{stepTitle(agent)}</span>
@@ -2173,6 +2199,9 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const focus = useItemRing(step.id);
   const isTeam = step.kind === "team";
   const noun = isTeam ? "Team" : "Agent";
+  /** AG-08: an agent is said to lead only where the team says so; "Handed work to" stands under a lead that comes first. */
+  const leadId = isTeam ? leadOf(step.teamWork, step.children.map((agent) => agent.id)) : null;
+  const leads = leadId !== null && leadId === step.children[0]?.id;
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
@@ -2195,6 +2224,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
   const { phone } = props;
+  /* AG-07: the line under the title says what it ran in and on; the map draws no such line, so its kind line keeps it. */
+  const routed = useContext(RouteBuildContext) !== null;
   /* BP-04: a team or an agent shown in full has every tool, and every agent and prompt in it shown in full. */
   const full = useTileFull();
   const instructions = isTeam ? "" : instructionsLine(step);
@@ -2227,7 +2258,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={cardLayoutOf(step).eyebrow}
+        typeLine={cardLayoutOf(step, { routed }).eyebrow}
         typeTestId="container-eyebrow"
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}
@@ -2235,6 +2266,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       {isTeam ? (
         <>
           <TeamAgents team={step} />
+          {/* AG-08: how they worked together; the builder presses one to edit it. */}
+          <TeamSentences sentences={sentencesOfStep(step)} onEdit={props.reader || !props.onEditTogether ? undefined : () => props.onEditTogether?.(step.id)} phone={phone} style={{ paddingLeft: INDENT }} />
           <TeamHead team={step} style={{ paddingLeft: INDENT }} />
         </>
       ) : (
@@ -2273,14 +2306,14 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           const open = isTeam && (openAgent === child.id || full);
           return (
             <div key={child.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {isTeam && index === 1 ? (
+              {isTeam && index === 1 && leads ? (
                 <span data-testid="handed-work-to" style={{ ...text(textStep.meta, 500, t.label), paddingTop: 4 }}>
                   {TEAM_COPY.handedTo}
                 </span>
               ) : null}
               <InnerCard
                 step={child}
-                eyebrow={isTeam ? (index === 0 ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
+                eyebrow={isTeam ? (child.id === leadId ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
                 runs={isTeam ? stepRunsLabel(child) : undefined}
                 outside={isTeam ? outsideOf(child, props) : []}
                 made={props.madeNames?.[child.id]}
@@ -2812,7 +2845,7 @@ function AddPrompt({
   const toolLabel = tool ? (toolName(tool) ?? tool.trim()) : null;
   const known = toolFor(tool);
   /* RT-02: a tool that usually runs as an agent is still the prompt's tool; the field only offers to add it as an agent. */
-  const suggestAgent = known !== null && known.steps.includes("agent") && !known.steps.includes("prompt");
+  const suggestAgent = known !== null && runsAsAgent(known);
 
   const changeTool = (next: string | null) => {
     setTool(next);
@@ -3318,6 +3351,7 @@ export function BuildList(raw: BuildListProps) {
             {run.head ? (
               <SessionHead
                 session={run.head}
+                tools={base.groups ? toolsUsedIn(run.steps, { steps: base.steps, groups: base.groups, names: base.names }) : undefined}
                 numberDigits={numberDigits}
                 phone={props.phone}
                 tiles={run.steps.length}
@@ -3612,12 +3646,15 @@ export function BuildList(raw: BuildListProps) {
   /* Sessions move once there are two to put in order, even when no tile can move yet. */
   const sessionsMove = (Boolean(props.onDropSession) && headOrder.length > 1) || Boolean(parts?.ops);
   // SV-28: a team's, an agent's, a job's and an Approval step's lines open steps and name tools through this.
+  const routeBuild = useMemo(() => (base.groups ? { steps: base.steps, groups: base.groups, names: base.names } : null), [base.steps, base.groups, base.names]);
   const readerValue = useMemo(() => ({ reader: Boolean(props.reader), copy: props.onCopyStep }), [props.reader, props.onCopyStep]);
   const lines = (
     <ReaderContext.Provider value={readerValue}>
+    <RouteBuildContext.Provider value={routeBuild}>
     <TileIndentContext.Provider value={props.phone ? 0 : TILE_INDENT}>
       <TeamLinesContext.Provider value={{ open: props.onSelect, names: props.names, phone: props.phone, steps: props.steps.flatMap((step) => [step, ...step.children]) }}>{body}</TeamLinesContext.Provider>
     </TileIndentContext.Provider>
+    </RouteBuildContext.Provider>
     </ReaderContext.Provider>
   );
   if (!nest && !sessionsMove) return <ListRefsContext.Provider value={refs}>{lines}</ListRefsContext.Provider>;

@@ -172,6 +172,7 @@ describe("step cards", () => {
 
 describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   const openMenu = (name: string | RegExp) => fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+  const openModels = () => fireEvent.click(screen.getByRole("button", { name: "model" }));
   const pickTool = (query: string, row: string | RegExp) => {
     fireEvent.click(screen.getByRole("button", { name: /(^|, )Prompt tool · / }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: query } });
@@ -186,13 +187,13 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
     expect(button.textContent).toContain("Model");
   });
 
-  it("offers the tool's own models under their lab, and saves the one picked", async () => {
+  it("offers the tool's own models under its name (RT-07), and saves the one picked", async () => {
     const props = list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    expect(screen.getByText("Anthropic")).toBeTruthy();
-    expect(screen.queryByRole("menuitemradio", { name: "Grok 4.7" })).toBeNull();
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    openModels();
+    expect(screen.getByText("Claude runs")).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Grok 4.7" })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     fireEvent.change(screen.getByPlaceholderText("Add a prompt to this session"), { target: { value: "Plan it" } });
     fireEvent.click(screen.getByTestId("composer-add"));
     expect(props.onAddPrompt).toHaveBeenCalledWith({ text: "Plan it", tool: "claude", model: "Opus 5.5" });
@@ -201,8 +202,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("clears a model the new tool does not offer, and says so once, in the visible line (the announcer says it aloud, CA-26)", () => {
     list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     pickTool("chatgpt", "ChatGPT");
     expect(screen.getByRole("button", { name: "model" })).toBeTruthy();
     const region = screen.getByTestId("model-cleared");
@@ -213,8 +214,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("keeps a model the new tool offers", () => {
     list();
     pickTool("claude", "Claude");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5" }));
     pickTool("cursor", "Cursor");
     expect(screen.getByRole("button", { name: "model Opus 5" })).toBeTruthy();
     expect(screen.getByTestId("model-cleared").textContent).toBe("");
@@ -259,8 +260,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("offers a typed model through Another model for a tool that takes one (RT-03)", () => {
     const props = list();
     pickTool("claude code", "Claude Code");
-    openMenu("model");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    openModels();
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
     const other = screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement;
     expect(other.maxLength).toBe(40);
     fireEvent.change(other, { target: { value: "my-local-llm" } });
@@ -273,8 +274,8 @@ describe("Typed here: the model menu follows the tool (CA-02 P4)", () => {
   it("offers a builder's tiers, and shows a hidden model's note in place of a menu", () => {
     list();
     pickTool("v0", "v0");
-    openMenu("model");
-    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["No model", "v0 Mini", "v0 Pro", "v0 Max"]);
+    openModels();
+    expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual(["No model", "v0 Mini", "v0 Pro", "v0 Max", "Another model"]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     pickTool("lovable", "Lovable");
     expect(screen.getByText("Lovable picks the model that builds your app")).toBeTruthy();
@@ -466,7 +467,7 @@ describe("agents and teams (UI-P69)", () => {
     expect(screen.queryByTestId("agent-prompt-field")).toBeNull();
   });
 
-  it("draws a team's agents as a compact list, and as inner cards, its lead first and the rest each 'Agent · {name}', with how each ran under it, behind Show agents (CA-03, CA-15 P10)", () => {
+  it("draws a team's agents as a compact list, and as inner cards, each 'Agent · {name}' where nobody is said to lead (AG-08), with how each ran under it, behind Show agents (CA-03, CA-15 P10)", () => {
     const { list: props } = sandboxTeamFixture();
     list({ ...props });
     const card = screen.getByRole("group", { name: /^Step 3:/ });
@@ -476,7 +477,7 @@ describe("agents and teams (UI-P69)", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Show agents" }));
     const inner = within(card).getAllByTestId("inner-card");
     expect(inner).toHaveLength(4);
-    expect(inner[0].textContent).toMatch(/^Lead agent/);
+    expect(inner[0].textContent).toMatch(/^Agent · Researcher/);
     expect(inner[1].textContent).toMatch(/^Agent · Writer/);
     expect(within(inner[1]).getByTestId("runs-line").textContent).toBe("Several at the same time · 3");
     expect(within(inner[2]).getByTestId("runs-line").textContent).toBe("Again until approved");
@@ -484,8 +485,9 @@ describe("agents and teams (UI-P69)", () => {
     expect(within(inner[0]).queryByTestId("runs-line")).toBeNull();
   });
 
-  it("names a team's lead by what it ran in, and puts the others under Handed work to (CA-03 P4)", () => {
-    list(shapeListProps("team"));
+  it("names a team's lead by what it ran in, and puts the others under Handed work to (CA-03 P4), where the team says who leads (AG-08)", () => {
+    const { steps, ...rest } = shapeListProps("team");
+    list({ ...rest, steps: steps?.map((step) => (step.kind === "team" ? { ...step, teamWork: { lead: step.children[0].id } } : step)) });
     expect(screen.getByTestId("container-eyebrow").textContent).toBe("Multi-agent team");
     const card = screen.getByRole("group", { name: /^Step 1:/ });
     // CA-15 P10: the lead's tool is on its row of the compact list.
@@ -498,6 +500,26 @@ describe("agents and teams (UI-P69)", () => {
     // It sits after the lead and before the first agent it handed work to.
     expect(inner[0].compareDocumentPosition(handed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(handed.compareDocumentPosition(inner[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("AG-08: marks a Lead on an old lead team only, never on another old pattern or a new team that names none", () => {
+    const { steps, ...rest } = shapeListProps("team");
+    const show = (teamWork: Record<string, unknown> | null) => {
+      cleanup();
+      list({ ...rest, steps: steps?.map((step) => (step.kind === "team" ? { ...step, teamWork } : step)) });
+      const card = screen.getByRole("group", { name: /^Step 1:/ });
+      const rows = within(card).getAllByTestId("team-agent").map((row) => row.textContent ?? "");
+      fireEvent.click(within(card).getByRole("button", { name: "Show agents" }));
+      return { rows: rows.map((row) => /Lead ·/.test(row)), heads: within(card).getAllByTestId("inner-card").map((entry) => entry.firstElementChild?.textContent === "Lead agent"), handed: within(card).queryByTestId("handed-work-to") !== null };
+    };
+    const none = { rows: [false, false, false, false], heads: [false, false, false, false], handed: false };
+    expect(show({ pattern: "lead" })).toEqual({ rows: [true, false, false, false], heads: [true, false, false, false], handed: true });
+    for (const pattern of ["sequential", "parallel", "delegate", "review", "handoff", "group"]) expect(show({ pattern, on_finish: { how: "lead_merges" } }), pattern).toEqual(none);
+    expect(show({ pattern: "lead", links: [] })).toEqual(none);
+    expect(show(null)).toEqual(none);
+    // A lead that is not first is marked where it stands.
+    const second = steps?.find((step) => step.kind === "team")?.children[1].id;
+    expect(show({ links: [], lead: second })).toEqual({ rows: [false, true, false, false], heads: [false, true, false, false], handed: false });
   });
 
   it("reads Multi-agent team alone when the team has no orchestration pattern, and says its lead without a tool plainly (CA-03 P4, CA-15 P10)", () => {
@@ -867,8 +889,8 @@ describe("F15 and F41 · the composer", () => {
     fireEvent.click(screen.getByRole("button", { name: /(^|, )Prompt tool · / }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: "claude" } });
     fireEvent.click(screen.getByRole("option", { name: "Claude" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5.5" }));
+    fireEvent.click(screen.getByRole("button", { name: "model" }));
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5.5" }));
     const chosen = screen.getByRole("button", { name: "model Opus 5.5" });
     expect(chosen.textContent).toContain("Opus 5.5");
     expect(chosen.textContent).not.toContain("Model");

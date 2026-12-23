@@ -78,6 +78,8 @@ export interface PieceViewProps {
   by?: string | null;
   /** Draws no "Open in" line (the place has the link already). */
   noLink?: boolean;
+  /** CN-06: one more link on the "Open in" line, after it ("Answer with a build"). It keeps the line when there is no address. */
+  after?: ReactNode;
   /** SW-04a: starts folded to its head and count, as a long session starts in the composer; the visit opens it. */
   startFolded?: boolean;
   /** ST-04: a press on a step in it opens the step viewer on that step of its build (a post's, a comment's or a reply's piece). A draft's piece has no build to open, so it does not. */
@@ -164,7 +166,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, startFolded = false, opens = false }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -259,7 +261,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
         </p>
       ) : null}
       {note}
-      {(!noLink && address) || credit ? (
+      {(!noLink && address) || credit || after ? (
         <p data-testid="piece-view-open" style={{ ...QUIET_LINE, display: "flex", flexWrap: "wrap", gap: space[2] }}>
           {credit ? <span data-testid="piece-view-credit">{credit}{!noLink && address ? " ·" : ""}</span> : null}
           {!noLink && address ? <Link to={address} style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
@@ -270,6 +272,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
               {PIECE_VIEW_COPY.gone}
             </span>
           ) : null}
+          {after ? <span style={{ marginLeft: (!noLink && address) || credit ? space[2] : 0 }}>{after}</span> : null}
         </p>
       ) : gone ? (
         <p data-testid="piece-view-gone" style={{ ...QUIET_LINE, color: t.lit }}>

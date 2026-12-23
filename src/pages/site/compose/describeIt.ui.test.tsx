@@ -59,7 +59,7 @@ describe("SW-09: the flag", () => {
       <AddToolDialog key="tool" open onOpenChange={noop} onAdd={noop} />,
       <AddManualStepDialog key="manual" open onOpenChange={noop} after={null} available onAdd={noop} />,
       <AddCheckDialog key="check" open onOpenChange={noop} onAdd={noop} />,
-      <AddAgentDialog key="agent" open onOpenChange={noop} nextNumber={2} teamsAvailable onAdd={noop} />,
+      <AddAgentDialog key="agent" open onOpenChange={noop} nextNumber={2} onAdd={noop} />,
       <AddTeamDialog key="team" open onOpenChange={noop} nextNumber={2} onAdd={noop} />,
       <SessionDialog key="session" view={newSession()} handlers={handlers} onClose={noop} describeCall={fakeDescribe("found")} />,
     ];
@@ -67,7 +67,8 @@ describe("SW-09: the flag", () => {
       render(window);
       expect(screen.queryByTestId("describe-it")).toBeNull();
       expect(screen.queryByText(DESCRIBE_IT_COPY.title)).toBeNull();
-      expect(screen.getByTestId("progression-eyebrow").textContent).toMatch(/Question 1 of/);
+      // AG-02: Add an agent first asks what is being recorded, which is not counted.
+      expect(screen.getByTestId("progression-eyebrow").textContent).toMatch(/Question 1 of|^Add an agent$/);
       cleanup();
     }
   });
@@ -86,7 +87,7 @@ describe("SW-09: the Describe it screen", () => {
       [<AddToolDialog key="tool" open onOpenChange={noop} onAdd={noop} />, "Add a tool · Describe it"],
       [<AddManualStepDialog key="manual" open onOpenChange={noop} after={null} available onAdd={noop} />, "· Describe it"],
       [<AddCheckDialog key="check" open onOpenChange={noop} onAdd={noop} />, "· Describe it"],
-      [<AddAgentDialog key="agent" open onOpenChange={noop} nextNumber={2} teamsAvailable onAdd={noop} />, "· Describe it"],
+      [<AddAgentDialog key="agent" open onOpenChange={noop} nextNumber={2} onAdd={noop} />, "· Describe it"],
       [<AddTeamDialog key="team" open onOpenChange={noop} nextNumber={2} onAdd={noop} />, "· Describe it"],
       [<SessionDialog key="session" view={newSession()} handlers={handlers} onClose={noop} />, "Session 2 · Describe it"],
     ];

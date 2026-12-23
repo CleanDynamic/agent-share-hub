@@ -34,7 +34,8 @@ import { FIGTREE } from "@/lib/theme/type";
    with Tailwind's own important utilities — generated utilities, not new CSS
    classes — and the box carries the focus ring instead. The placeholder is the
    kit's `--text2`, a pseudo-element no inline style reaches. */
-const INPUT_CLASS =
+/** A `SearchField` is a well with its input inside: the input draws no field of its own. */
+export const INPUT_CLASS =
   "placeholder:text-[color:var(--text2)] !bg-transparent !border-0 focus-visible:!outline-none focus-visible:!border-0";
 
 /** True when the key press belongs to something the reader is typing into. */

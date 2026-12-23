@@ -57,8 +57,11 @@ export const groupedImportProposal: TranscriptProposal = {
   warnings: [],
 };
 
+/** CN-07 (`&reads=1`): a fourth prompt that names card.pdf, which Step 3 made: it arrives as its input, tagged. */
+const READS_CARD = event(4, "Check card.pdf against the menu, then list what is missing.", []);
+
 /** The build after the export lands: the ticket router, then Session 4 written as an import writes it. */
-export function groupedImportTree(): NodeTree[] {
+export function groupedImportTree(reads = false): NodeTree[] {
   const from = Math.max(...groupedTree.map((node) => node.position ?? 0)) + 1;
   let n = 0;
   const rows = rowsOfGroups(
@@ -69,7 +72,7 @@ export function groupedImportTree(): NodeTree[] {
       from,
       newId: () => `i${++n}`,
       known: filesByHash(groupedTree),
-      prompts: groupedImportProposal.events.map((one) => ({ text: one.payload.text, reply: null, sourceRef: one.source_ref, items: (one.payload.items ?? []).map((item) => ({ ...item, hash: item.hash ?? null })) })),
+      prompts: [...groupedImportProposal.events, ...(reads ? [READS_CARD] : [])].map((one) => ({ text: one.payload.text, reply: null, sourceRef: one.source_ref, items: (one.payload.items ?? []).map((item) => ({ ...item, hash: item.hash ?? null })) })),
     }),
   );
   const added = rows.map(

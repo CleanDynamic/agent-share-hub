@@ -58,22 +58,23 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
   it("RT-02: lists every tool, apps and services first, AI tools too", () => {
     open();
     fireEvent.click(toolButton());
-    // Higgsfield and (from RT-03) Replicate have an official MCP server (job 4), the first job Add a tool asks for; then the apps (job 9).
-    expect(screen.getAllByRole("option").slice(0, 6).map(nameOf)).toEqual(["Higgsfield", "Replicate", "GitHub", "Supabase", "Stripe", "Slack"]);
+    // RT-09: the suggested apps all have an official MCP server (job 4), the first job Add a tool asks for, and lead the rest that do.
+    expect(screen.getAllByRole("option").slice(0, 6).map(nameOf)).toEqual(["GitHub", "Supabase", "Stripe", "Slack", "Gmail", "Google Drive"]);
     fireEvent.click(screen.getByRole("option", { name: /^Show all/ }));
     const names = screen.getAllByRole("option").map(nameOf);
     expect(names).toEqual(expect.arrayContaining(["GitHub", "Stripe", "Supabase", "Gmail", "Vercel", "n8n", "Claude", "Higgsfield", "Lovable"]));
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  it("offers the six most used ways first and Show all 9 for the rest; the stored keys are unchanged", () => {
+  it("offers the six most used ways first and Show all 8 for the rest; the stored keys are unchanged", () => {
     expect(CONNECTION_CHOICES.map((choice) => choice.value)).toEqual(["mcp", "app", "code", "extension", "api_key", "automation", "plugin", "cli", "manual"]);
     open({ start: "connection" });
     const grid = () => within(screen.getByRole("group", { name: "Connection method" })).getAllByRole("button");
     expect(grid()).toHaveLength(6);
-    fireEvent.click(screen.getByRole("button", { name: "Show all 9" }));
-    expect(grid()).toHaveLength(9);
-    expect(screen.queryByRole("button", { name: "Show all 9" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
+    // AG-06: copying by hand is a Manual step, so it is not among them.
+    expect(grid()).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: "Show all 8" })).toBeNull();
   });
 
   it("asks where an MCP server ran on the same screen, Local (stdio) or Remote (HTTP)", () => {
@@ -110,6 +111,8 @@ describe("Add › Tool, the Tool progression (SW-07 P1)", () => {
       alternatives: [],
       runsAt: "local",
       account: "service",
+      // RT-09: GitHub has its own server, which RT-04 takes as the answer.
+      server: { official: true },
     });
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });

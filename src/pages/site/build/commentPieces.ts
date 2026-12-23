@@ -20,7 +20,7 @@ interface DirectoryInput {
   build: { id: string; title?: string | null; slug: string | null };
   /** SW-03 P2: the build's files, so a step's outputs are named in its snapshot and can be picked as where an output came from. */
   files?: readonly { id: string; name: string; madeBy?: string | null }[];
-  /** SW-05: what each session built, named "Ticket router · Built in Session 2". */
+  /** SW-05: what each session built, named "Ticket router · Made in Session 2". */
   built?: readonly ReaderBuilt[];
   /** SW-05: each session's setup, by its key, named "CLAUDE.md · Session 2 setup". */
   setup?: Readonly<Record<string, readonly SetupEntry[]>>;

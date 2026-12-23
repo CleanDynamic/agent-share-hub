@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   KIND_TO_KEY,
-  PREFERENCE_GROUPS,
+  EMAIL_GROUP, PREFERENCE_GROUPS,
   PREFERENCE_KEYS,
   RETIRED_KINDS,
   parsePreferences,
@@ -18,9 +18,11 @@ const sql = readdirSync(MIGRATIONS)
   .map((f) => readFileSync(join(MIGRATIONS, f), "utf8"));
 
 describe("parsePreferences", () => {
-  it("counts a missing key as on", () => {
+  it("counts a missing key as on, except the weekly email, which starts off (CN-12)", () => {
     const prefs = parsePreferences({ new_follower: true, content_approved: true });
-    for (const key of PREFERENCE_KEYS) expect(prefs[key], key).toBe(true);
+    for (const key of PREFERENCE_KEYS) expect(prefs[key], key).toBe(key !== "weekly_watched");
+    expect(parsePreferences({ weekly_watched: "yes" }).weekly_watched).toBe(false);
+    expect(parsePreferences({ weekly_watched: true }).weekly_watched).toBe(true);
   });
 
   it("turns a kind off only for a stored false", () => {
@@ -31,9 +33,10 @@ describe("parsePreferences", () => {
     expect(prefs.post_reply).toBe(true);
   });
 
-  it("reads nothing, an array or a string as everything on", () => {
+  it("reads nothing, an array or a string as everything on but the weekly email", () => {
     for (const raw of [undefined, null, [], "false", 3]) {
-      const prefs = parsePreferences(raw);
+      const { weekly_watched, ...prefs } = parsePreferences(raw);
+      expect(weekly_watched).toBe(false);
       expect(Object.values(prefs).every(Boolean), String(raw)).toBe(true);
     }
   });
@@ -47,7 +50,7 @@ describe("parsePreferences", () => {
 
 describe("the switches and the database", () => {
   it("gives every key exactly one row, except build_reproduced, which CS-14 took off the page (the database still keeps it)", () => {
-    const rowKeys = PREFERENCE_GROUPS.flatMap((g) => g.rows.map((r) => r.key));
+    const rowKeys = [...PREFERENCE_GROUPS, EMAIL_GROUP].flatMap((g) => g.rows.map((r) => r.key));
     expect([...rowKeys].sort()).toEqual(PREFERENCE_KEYS.filter((key) => key !== "build_reproduced").sort());
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentCopy, agentStartingPoint, readHelpersFromCode, STARTING_POINT_NOTE } from "./agentCode";
+import { MADE_FROM_DETAILS, agentStartingPoint, readHelpersFromCode } from "./agentCode";
 import { helpersOf } from "./helpers";
 
 const helpers = helpersOf([
@@ -11,21 +11,10 @@ const helpers = helpersOf([
 ]);
 const spec = { name: "Kitchen agent", model: "anthropic:claude-sonnet-5-5", harness: "deep-agents", tools: ["fetch_docs", "Search"], instructions: "Cook it.", helpers };
 
-describe("Copy the setup (CA-13 P6, rule 4)", () => {
-  it("copies the builder's own code when a Code tile defines the agent, with the starting point second", () => {
-    const copy = agentCopy(spec, [{ name: "kitchen_agent.py", text: "agent = create_deep_agent()" }]);
-    expect(copy.code).toEqual({ label: "Copy the code", text: "agent = create_deep_agent()" });
-    expect(copy.start.label).toBe("Copy as a starting point");
-    expect(copy.start.note).toBe("Written from the settings on this page, not the builder's own code");
-  });
-
-  it("has only the labelled starting point when there is no code", () => {
-    expect(agentCopy(spec, []).code).toBeNull();
-  });
-
+describe("The starting point (CA-13 P6, rule 4)", () => {
   it("writes create_deep_agent(model, tools, middleware) from the chips, naming the key and never inventing a package", () => {
     const code = agentStartingPoint(spec);
-    expect(code.split("\n")[0]).toBe(`# ${STARTING_POINT_NOTE}.`);
+    expect(code.split("\n")[0]).toBe(`# ${MADE_FROM_DETAILS}`);
     expect(code).toContain("SCALEDOWN_API_KEY");
     expect(code).toContain("from deepagents import create_deep_agent");
     expect(code).toContain('model="anthropic:claude-sonnet-5-5"');
@@ -42,7 +31,7 @@ describe("Copy the setup (CA-13 P6, rule 4)", () => {
     const other = agentStartingPoint({ ...spec, helpers: helpersOf([{ provider: "typesafe", job: "decide", questions: "d" }]) }, () => "team");
     expect(other).not.toContain("create_deep_agent");
     expect(other).toContain("- Decide: team (TypeSafe)");
-    expect(other.startsWith(`${STARTING_POINT_NOTE}.`)).toBe(true);
+    expect(other.startsWith(MADE_FROM_DETAILS)).toBe(true);
     expect(agentStartingPoint({ ...spec, harness: "langgraph" })).not.toContain("create_deep_agent(");
   });
 });

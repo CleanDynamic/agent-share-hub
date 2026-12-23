@@ -1,0 +1,4172 @@
+{
+ "prompt": "cn-06",
+ "base": "design/audits/cn/cn-06/fit.json",
+ "runs": [
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "space-1440-dusk-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 315,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 350,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 88,
+     "y": 88,
+     "w": 1264,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 380,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 380,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 396,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 396,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 380,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 448,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 448,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 448,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 448,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 448,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 448,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 80,
+     "y": 813,
+     "w": 1280,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 148,
+     "y": 838,
+     "w": 1142,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 396,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 396,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 396,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 448,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 448,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 448,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 448,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "space-1440-exhibition-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 315,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 350,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 88,
+     "y": 88,
+     "w": 1264,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 380,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 380,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 396,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 396,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 380,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 448,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 448,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 448,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 448,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 448,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 448,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 80,
+     "y": 813,
+     "w": 1280,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 148,
+     "y": 838,
+     "w": 1142,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 396,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 396,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 396,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 380,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 380,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 448,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 448,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 448,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 448,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "space-1180-dusk-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 315,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 278,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 250,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 250,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 266,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 266,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 250,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 318,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 318,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 318,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 318,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 318,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 318,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 813,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 838,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 266,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 266,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 266,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 318,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 318,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 318,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 318,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "space-1180-exhibition-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 315,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 278,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 250,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 250,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 266,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 266,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 250,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 318,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 318,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 318,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 318,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 318,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 318,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 813,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 838,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 266,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 266,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 266,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 250,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 250,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 318,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 318,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 318,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 318,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "space-900-dusk-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 283,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 258,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 110,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 110,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 126,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 126,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 110,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 178,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 178,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 178,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 178,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 178,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 178,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 813,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 838,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 126,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 126,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 126,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 178,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 178,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 178,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 178,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 900,
+   "theme": "noon",
+   "picture": "space-900-exhibition-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -56,
+     "w": 120,
+     "h": 32
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 283,
+     "h": 88
+    },
+    {
+     "key": "testid:nav-bar",
+     "x": 258,
+     "y": 85,
+     "w": 84,
+     "h": 3
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 693
+    },
+    {
+     "key": "testid:space-view",
+     "x": 110,
+     "y": 88,
+     "w": 680,
+     "h": 693
+    },
+    {
+     "key": "header",
+     "x": 110,
+     "y": 88,
+     "w": 680,
+     "h": 140
+    },
+    {
+     "key": "nav[Breadcrumb]",
+     "x": 126,
+     "y": 104,
+     "w": 436,
+     "h": 20
+    },
+    {
+     "key": "testid:space-parent",
+     "x": 126,
+     "y": 107,
+     "w": 69,
+     "h": 15
+    },
+    {
+     "key": "testid:space-work",
+     "x": 110,
+     "y": 281,
+     "w": 680,
+     "h": 452
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 178,
+     "y": 353,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 178,
+     "y": 413,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 178,
+     "y": 493,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 178,
+     "y": 553,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 178,
+     "y": 633,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 178,
+     "y": 693,
+     "w": 596,
+     "h": 36
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 813,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 838,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 126,
+      "y": 321,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 126,
+      "y": 461,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 601,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8,
+      8
+     ],
+     "primaries": 0,
+     "flags": [
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 126,
+      "y": 601,
+      "w": 648,
+      "h": 132
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 110,
+       "y": 321,
+       "w": 680,
+       "h": 412
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 321,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 110,
+        "y": 461,
+        "w": 680,
+        "h": 132
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 178,
+      "y": 353,
+      "w": 374,
+      "h": 24
+     },
+     "now": {
+      "x": 178,
+      "y": 353,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 178,
+      "y": 525,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 178,
+      "y": 493,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "space-390-dusk-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -80,
+     "w": 120,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 736
+    },
+    {
+     "key": "testid:space-view",
+     "x": 0,
+     "y": 44,
+     "w": 390,
+     "h": 736
+    },
+    {
+     "key": "header",
+     "x": 0,
+     "y": 44,
+     "w": 390,
+     "h": 148
+    },
+    {
+     "key": "testid:space-member-state",
+     "x": 16,
+     "y": 163,
+     "w": 52,
+     "h": 15
+    },
+    {
+     "key": "testid:phone-tab-bar",
+     "x": 175,
+     "y": 232,
+     "w": 40,
+     "h": 4
+    },
+    {
+     "key": "testid:space-work",
+     "x": 0,
+     "y": 236,
+     "w": 390,
+     "h": 472
+    },
+    {
+     "key": "testid:phone-author-name",
+     "x": 68,
+     "y": 268,
+     "w": 76,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more",
+     "x": 350,
+     "y": 270,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 68,
+     "y": 304,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 68,
+     "y": 364,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:phone-author-name~1",
+     "x": 68,
+     "y": 416,
+     "w": 86,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more~1",
+     "x": 350,
+     "y": 418,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 68,
+     "y": 452,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 68,
+     "y": 512,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:phone-author-name~2",
+     "x": 68,
+     "y": 564,
+     "w": 63,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more~2",
+     "x": 350,
+     "y": 566,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 68,
+     "y": 600,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 68,
+     "y": 660,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:round-post-button",
+     "x": 318,
+     "y": 779,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 16,
+      "y": 276,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       0
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 412,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 560,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 16,
+      "y": 424,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 264,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 560,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0,
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow",
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 16,
+      "y": 572,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       0
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 264,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 412,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(164, 170, 165)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow"
+     ]
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:phone-tab-bar",
+     "was": {
+      "key": "testid:phone-tab-bar",
+      "x": 44,
+      "y": 232,
+      "w": 42,
+      "h": 4
+     },
+     "now": {
+      "x": 175,
+      "y": 232,
+      "w": 40,
+      "h": 4
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 68,
+      "y": 304,
+      "w": 306,
+      "h": 48
+     },
+     "now": {
+      "x": 68,
+      "y": 304,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:phone-author-name~1",
+     "was": {
+      "key": "testid:phone-author-name~1",
+      "x": 68,
+      "y": 492,
+      "w": 63,
+      "h": 44
+     },
+     "now": {
+      "x": 68,
+      "y": 416,
+      "w": 86,
+      "h": 44
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 68,
+      "y": 528,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 68,
+      "y": 452,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "overflow",
+    "gap",
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "space",
+   "views": [],
+   "url": "vision-openbuilds?view=space&tab=shared",
+   "width": 390,
+   "theme": "noon",
+   "picture": "space-390-exhibition-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 900
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 900
+    },
+    {
+     "key": "testid:skip-link",
+     "x": 12,
+     "y": -80,
+     "w": 120,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 736
+    },
+    {
+     "key": "testid:space-view",
+     "x": 0,
+     "y": 44,
+     "w": 390,
+     "h": 736
+    },
+    {
+     "key": "header",
+     "x": 0,
+     "y": 44,
+     "w": 390,
+     "h": 148
+    },
+    {
+     "key": "testid:space-member-state",
+     "x": 16,
+     "y": 163,
+     "w": 52,
+     "h": 15
+    },
+    {
+     "key": "testid:phone-tab-bar",
+     "x": 175,
+     "y": 232,
+     "w": 40,
+     "h": 4
+    },
+    {
+     "key": "testid:space-work",
+     "x": 0,
+     "y": 236,
+     "w": 390,
+     "h": 472
+    },
+    {
+     "key": "testid:phone-author-name",
+     "x": 68,
+     "y": 268,
+     "w": 76,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more",
+     "x": 350,
+     "y": 270,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "x": 68,
+     "y": 304,
+     "w": 176,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip",
+     "x": 68,
+     "y": 364,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:phone-author-name~1",
+     "x": 68,
+     "y": 416,
+     "w": 86,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more~1",
+     "x": 350,
+     "y": 418,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "x": 68,
+     "y": 452,
+     "w": 177,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~1",
+     "x": 68,
+     "y": 512,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:phone-author-name~2",
+     "x": 68,
+     "y": 564,
+     "w": 63,
+     "h": 44
+    },
+    {
+     "key": "testid:post-card-more~2",
+     "x": 350,
+     "y": 566,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:post-card-heading-link~2",
+     "x": 68,
+     "y": 600,
+     "w": 131,
+     "h": 24
+    },
+    {
+     "key": "testid:post-card-replies-strip~2",
+     "x": 68,
+     "y": 660,
+     "w": 306,
+     "h": 36
+    },
+    {
+     "key": "testid:round-post-button",
+     "x": 318,
+     "y": 779,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "ARAna Reyes@ana · 2hConsistent page layoutsAnswers ‘Keeping layouts consistent’8",
+     "box": {
+      "x": 16,
+      "y": 276,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       0
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 412,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 560,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "SOSam Okafor@sam · 5hStep 2 · Write the tokensQuoted in ‘Naming colour tokens’3 ",
+     "box": {
+      "x": 16,
+      "y": 424,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       148
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 264,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 560,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0,
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow",
+      "gap"
+     ]
+    },
+    {
+     "selector": "[data-testid=\"space-work\"] article",
+     "text": "LPLee Park@lee · 1dBakery homepageShared in ‘Show your homepage builds’14 replie",
+     "box": {
+      "x": 16,
+      "y": 572,
+      "w": 358,
+      "h": 124
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 0,
+       "y": 264,
+       "w": 390,
+       "h": 444
+      },
+      "direction": "column",
+      "gaps": [
+       0
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 264,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 0,
+        "y": 412,
+        "w": 390,
+        "h": 148
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(74, 85, 77)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Consistent page layouts",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      0
+     ],
+     "primaries": 0,
+     "flags": [
+      "overflow"
+     ]
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:phone-tab-bar",
+     "was": {
+      "key": "testid:phone-tab-bar",
+      "x": 44,
+      "y": 232,
+      "w": 42,
+      "h": 4
+     },
+     "now": {
+      "x": 175,
+      "y": 232,
+      "w": 40,
+      "h": 4
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link",
+     "was": {
+      "key": "testid:post-card-heading-link",
+      "x": 68,
+      "y": 304,
+      "w": 306,
+      "h": 48
+     },
+     "now": {
+      "x": 68,
+      "y": 304,
+      "w": 176,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:phone-author-name~1",
+     "was": {
+      "key": "testid:phone-author-name~1",
+      "x": 68,
+      "y": 492,
+      "w": 63,
+      "h": 44
+     },
+     "now": {
+      "x": 68,
+      "y": 416,
+      "w": 86,
+      "h": 44
+     }
+    },
+    {
+     "key": "testid:post-card-heading-link~1",
+     "was": {
+      "key": "testid:post-card-heading-link~1",
+      "x": 68,
+      "y": 528,
+      "w": 203,
+      "h": 24
+     },
+     "now": {
+      "x": 68,
+      "y": 452,
+      "w": 177,
+      "h": 24
+     }
+    }
+   ],
+   "grew": 0,
+   "flags": [
+    "overflow",
+    "gap",
+    "moved"
+   ]
+  }
+ ]
+}

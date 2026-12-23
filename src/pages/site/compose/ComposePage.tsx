@@ -30,9 +30,10 @@ import { toast } from "sonner";
 
 import { SeoHead } from "@/components/SeoHead";
 import { useMediaSrc } from "@/components/build/MediaFigure";
-import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
+import { useCrumbNote, useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { useComposeBuild, composeBuildQueryKey } from "@/hooks/useComposeBuild";
-import { createBuild, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
+import { listHandles } from "@/lib/profile/handles";
+import { createBuild, getBuildHeader, getGalleryFacets, hasPlacedStep, MEDIA_MAX_BYTES, mediaKindFor, acceptedMediaTypes } from "@/lib/build";
 import type { BuildMedia, BuildPatch } from "@/lib/build";
 import {
   addComposerCover,
@@ -62,7 +63,7 @@ import { useComposePrompts } from "./useComposePrompts";
 import { useComposeSessions } from "./useComposeSessions";
 import { DraftNotStartedError } from "./draftStart";
 import { errorLine } from "@/lib/errors/code";
-import { BUILD_REPLY_COPY, postBuildReply, readReplyTarget, replyTargetOf } from "@/lib/openbuilds/buildReply";
+import { BUILD_REPLY_COPY, answeringNote, postBuildReply, readReplyTarget, replyTargetOf, type ReplyTarget } from "@/lib/openbuilds/buildReply";
 
 const coverKey = (buildId: string | undefined) => ["build", "getComposerCover", buildId] as const;
 
@@ -310,6 +311,25 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   const replyTo = replyTargetOf(location.search);
   const replyTarget = useQuery({ queryKey: ["openbuilds", "readReplyTarget", replyTo], queryFn: () => readReplyTarget(replyTo as string), enabled: replyTo !== null, staleTime: 300_000 });
   const replied = useRef(false);
+  /* CN-07 (H10): said after the breadcrumb, until the build is posted. */
+  const answering = useMemo(() => (replyTarget.data ? answeringNote(replyTarget.data) : null), [replyTarget.data]);
+  useCrumbNote(answering);
+
+  /** The reply carrying the posted build, once. A reply that didn't send can be sent again without posting the build again. */
+  const sendReply = async (target: ReplyTarget, builtId: string): Promise<void> => {
+    if (replied.current) return;
+    replied.current = true;
+    try {
+      await postBuildReply(target.id, builtId);
+      void queryClient.invalidateQueries({ queryKey: ["posts"] });
+      toast(BUILD_REPLY_COPY.posted, { action: { label: "Open post", onClick: () => navigate(`/openbuilds/topics/${target.id}`) } });
+    } catch (cause) {
+      replied.current = false;
+      // eslint-disable-next-line no-console -- a deliberate, structured log, as publish's own
+      console.error("[Compose] build reply failed", cause);
+      toast.error(BUILD_REPLY_COPY.failed, { action: { label: "Retry", onClick: () => void sendReply(target, builtId) } });
+    }
+  };
 
   /* ── publish ── */
 
@@ -317,7 +337,8 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
   const hasStep = useMemo(() => hasPlacedStep(nodes.tree), [nodes.tree]);
   const missing = useMemo(() => missingForPublish({ title, hasStep }), [title, hasStep]);
 
-  const onPublish = async (): Promise<void> => {
+  /* CN-07 (H10): `reply` is Post and reply: the build, then its reply in the topic it answers. Post leaves the topic alone. */
+  const onPublish = async (reply: boolean): Promise<void> => {
     // What is still waiting to be written goes first, and is counted.
     await Promise.all([prompts.flush(), details.flush()]);
     const needed = missingForPublish({ title, hasStep: hasPlacedStep(nodes.current()) });
@@ -332,33 +353,32 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
         console.warn("[Compose] making stats not refreshed", cause);
       }
       await queryClient.invalidateQueries({ queryKey: composeBuildQueryKey(row.id) });
-      // CM-06 Part 4: a build made in reply to a post posts that reply once, with the build attached.
-      if (replyTarget.data && !replied.current) {
-        replied.current = true;
-        try {
-          await postBuildReply(replyTarget.data.id, row.id);
-          void queryClient.invalidateQueries({ queryKey: ["posts"] });
-          toast(BUILD_REPLY_COPY.posted, { action: { label: "Open post", onClick: () => navigate(`/openbuilds/topics/${replyTarget.data?.id}`) } });
-        } catch (cause) {
-          replied.current = false;
-          // eslint-disable-next-line no-console -- a deliberate, structured log, as publish's own
-          console.error("[Compose] build reply failed", cause);
-          toast.error(BUILD_REPLY_COPY.failed);
-        }
-      }
+      if (reply && replyTarget.data) await sendReply(replyTarget.data, row.id);
       // CM-04: publishing posts nothing. A still-open mark stays on the build; its builder asks for help with it from the piece.
     } catch (cause) {
       // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
       console.error("[Compose] publish failed", cause);
-      toast.error("Couldn't post the build. Try again.", { action: { label: "Retry", onClick: () => void onPublish() } });
+      toast.error("Couldn't post the build. Try again.", { action: { label: "Retry", onClick: () => void onPublish(reply) } });
     }
   };
 
   const live = build !== null && build.status !== "draft";
+  /* CN-12: who posting it told: the builder it was rebuilt from (`rc_notify_build_visible`), unless that is you. */
+  const parentId = live ? (build?.parent_build_id ?? null) : null;
+  const told = useQuery({
+    queryKey: ["build", "readToldOfRebuild", parentId],
+    queryFn: async () => {
+      const source = await getBuildHeader(parentId as string);
+      return source && source.creator_id !== build?.creator_id ? ((await listHandles([source.creator_id])).get(source.creator_id) ?? null) : null;
+    },
+    enabled: parentId !== null,
+    staleTime: 300_000,
+    refetchOnWindowFocus: false,
+  });
   const published = useMemo(() => {
     if (!build || !live) return null;
-    return { slug: build.slug };
-  }, [build, live]);
+    return { slug: build.slug, told: told.data ?? null };
+  }, [build, live, told.data]);
 
   /* ── the audiences the Gallery already knows ── */
 
@@ -404,7 +424,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     slug: build?.slug ?? null,
     published,
     publishing: compose.isPublishing,
-    onPublish: () => void onPublish(),
+    onPublish: (options) => void onPublish(options?.reply === true),
     cover: coverMedia ? { url: coverUrl, kind: coverMedia.kind === "video" ? "video" : "image" } : null,
     adding,
     mediaError,
@@ -434,7 +454,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     details: details.details,
     onDetail: details.setDetail,
     onTopicSourceSwitch: details.setAllowAsTopicSource,
-    replyingTo: replyTarget.data ? BUILD_REPLY_COPY.replying(replyTarget.data.title) : null,
+    answering,
   };
 
   /** G22: every typed edit still in its debounce, written now (the write guard holds it while the session is refused). */
@@ -447,7 +467,8 @@ export function ComposePage() {
   return (
     <>
       <SeoHead title="Compose" description="Write your build." path="/compose" noIndex />
-      <ComposeView {...viewProps} />
+      {/* This screen has no window to choose in: posting a build that answers a topic posts its reply too, as it always has. */}
+      <ComposeView {...viewProps} onPublish={() => viewProps.onPublish({ reply: true })} />
     </>
   );
 }

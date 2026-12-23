@@ -138,7 +138,7 @@ describe("OpenBuildsFeedPage", () => {
     expect(listMySpaces).not.toHaveBeenCalled();
     expect(screen.queryByRole("tablist")).toBeNull();
     fireEvent.click(document.querySelector('[data-visual-slot="btn-primary"]') as HTMLElement);
-    await waitFor(() => expect(where).toBe("?redirect=%2Fopenbuilds%3Fopen%3D1"));
+    await waitFor(() => expect(where).toBe("?redirect=%2Fopenbuilds%3Fopen%3D1%26new%3D1"));
   });
 
   it("Post opens the window for a signed-in reader", async () => {

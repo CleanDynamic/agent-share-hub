@@ -118,7 +118,7 @@ AG-02 to AG-05 run in order. AG-06 and AG-08 can run in parallel once AG-05 has 
 
    The harness's own mode is stored with its plain line. The old four `APPROVAL_MODES` still read old payloads, labelled as they were.
 8. **Limits are typed.**
-   - "At most 3 review cycles", "At most 50 tool calls", time, spend.
+   - "At most 3 times", "At most 50 tool calls", time, spend. "Times" fits any condition: "Until the tests pass, at most 3 times." "Review cycles" is only for a reviewer sending work back (AG-08's Review and improve).
    - When a run stops is separate from when its schedule ends.
 
 ## Words this series changes
@@ -132,4 +132,4 @@ Add these to CONNECTIVITY.md in AG-00.
 | Runs in | Where it ran |
 | Built in this session | Made in this session |
 | Orchestration pattern | How they worked together |
-| At most n rounds | A typed limit: "At most 3 review cycles" |
+| At most n rounds | A typed limit: "At most 3 times"; "At most 3 review cycles" only where a reviewer sends work back |

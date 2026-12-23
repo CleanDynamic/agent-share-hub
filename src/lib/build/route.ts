@@ -12,6 +12,7 @@ import { toolFor } from "@/lib/tools/registry";
 import type { CustomEntry } from "./customEntry";
 import { effectiveSettings } from "./effectiveSettings";
 import { CONNECTION_MARK_COPY, type SessionGroup, type Step, type ToolConnection } from "./graph";
+import { partsOfConnection, type ConnectionParts } from "./connectionParts";
 import { refKey, toolRefOf, type RouteLink, type RouteRef } from "./routeShape";
 
 /** What a route is read against: the build's steps and sessions, and the names of the pieces that are not steps. */
@@ -29,13 +30,18 @@ export interface RouteStop extends RouteLink {
   /** The Tool tile it names; null for a tool named without one. */
   nodeId: string | null;
   custom: CustomEntry | null;
+  /** AG-06: how it was connected, in four parts. */
+  parts?: ConnectionParts;
 }
 
 const allSteps = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...allSteps(step.children), ...allSteps(step.sentWith ?? [])]);
 
+const tilesOf = (build: RouteBuild): Map<string, Step> => new Map(allSteps(build.steps).filter((candidate) => candidate.kind === "tool").map((tile) => [tile.id, tile]));
+
 /** A link worked out against the build; null when the tile it names has gone. What the link itself says wins over its tile. */
 function stopOf(link: RouteLink, tiles: ReadonlyMap<string, Step>, names: Readonly<Record<string, string>>): RouteStop | null {
-  if (typeof link.ref !== "string") return { ...link, name: link.ref.name, toolId: null, nodeId: null, custom: link.ref };
+  const said = link.connection ? { parts: partsOfConnection(link.connection, link.runs_at) } : null;
+  if (typeof link.ref !== "string") return { ...link, ...said, name: link.ref.name, toolId: null, nodeId: null, custom: link.ref };
   const tile = tiles.get(link.ref);
   if (tile || names[link.ref]) {
     const name = tile?.tool ?? names[link.ref] ?? tile?.title ?? tile?.defaultTitle ?? "";
@@ -45,10 +51,11 @@ function stopOf(link: RouteLink, tiles: ReadonlyMap<string, Step>, names: Readon
     const connection = link.connection ?? app?.connection ?? undefined;
     const runsAt = link.runs_at ?? (same ? app?.runsAt : null) ?? undefined;
     const server = link.server ?? (same ? app?.server : undefined);
-    return { ...link, ...(connection ? { connection } : null), ...(runsAt ? { runs_at: runsAt } : null), ...(server ? { server } : null), name, toolId: toolFor(name)?.id ?? null, nodeId: link.ref, custom: app?.custom ?? null };
+    const parts = same && app?.parts ? app.parts : partsOfConnection(connection, runsAt, name);
+    return { ...link, ...(Object.keys(parts).length > 0 ? { parts } : null), ...(connection ? { connection } : null), ...(runsAt ? { runs_at: runsAt } : null), ...(server ? { server } : null), name, toolId: toolFor(name)?.id ?? null, nodeId: link.ref, custom: app?.custom ?? null };
   }
   const tool = toolFor(link.ref);
-  return tool ? { ...link, name: tool.name, toolId: tool.id, nodeId: null, custom: null } : null;
+  return tool ? { ...link, ...said, name: tool.name, toolId: tool.id, nodeId: null, custom: null } : null;
 }
 
 /** The Tool tiles a step uses, each once: its inputs, then the tiles sent with it, then what an agent could call. */
@@ -73,9 +80,24 @@ export function readRouteOf(step: Step, build: RouteBuild): RouteLink[] {
 
 /** A step's route, outermost first. Empty when the step names no harness and no tool. */
 export function routeOf(step: Step, build: RouteBuild): RouteStop[] {
-  const tiles = new Map(allSteps(build.steps).filter((candidate) => candidate.kind === "tool").map((tile) => [tile.id, tile]));
+  const tiles = tilesOf(build);
   const links = step.route && step.route.length > 0 ? step.route : readRouteOf(step, build);
   return links.flatMap((link) => stopOf(link, tiles, build.names ?? {}) ?? []);
+}
+
+/** RT-08: the tools these steps went through, each once by its name and connection, in the order used; inside them too. */
+export function toolsUsedIn(steps: readonly Step[], build: RouteBuild): RouteStop[] {
+  const tiles = tilesOf(build);
+  const out = new Map<string, RouteStop>();
+  for (const step of allSteps(steps)) {
+    const links = step.route?.length ? step.route.filter((link) => link.role !== "harness") : toolTilesOf(step).map((ref): RouteLink => ({ role: "tool", ref }));
+    for (const link of links) {
+      const stop = stopOf(link, tiles, build.names ?? {});
+      const key = stop ? `${stop.name.toLowerCase()}|${stop.connection ?? ""}` : "";
+      if (stop && !out.has(key)) out.set(key, stop);
+    }
+  }
+  return [...out.values()];
 }
 
 /** Whether two routes say the same. */

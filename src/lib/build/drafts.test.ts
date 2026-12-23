@@ -39,7 +39,7 @@ describe("listDraftsWithSessions", () => {
 
     expect(fromTable.mock.calls.map((c) => c[0])).toEqual(["builds"]);
     expect(select).toHaveBeenCalledTimes(1);
-    expect(select).toHaveBeenCalledWith("id, title, updated_at, session_count");
+    expect(select).toHaveBeenCalledWith("id, title, updated_at, session_count, source_title_at_fork");
     expect(calls).toEqual([
       ["eq", "creator_id", "u1"],
       ["eq", "status", "draft"],

@@ -24,29 +24,29 @@ describe("a team agent's answers, one at a time", () => {
   it("changing only when it starts leaves its finish and how many at once following the team", () => {
     const payload = { starts: [{ on: "asked" }] };
     expect(ownedOf(payload)).toEqual({ starts: true, finishes: false, atOnce: false });
-    expect(agentBehaviourOf(payload, TEAM)).toEqual({ starts: [{ on: "asked" }], finishes: { how: "goal" }, atOnce: 3 });
-    expect(agentStep(teamOf(payload)).behaviour).toEqual({ starts: [{ on: "asked" }], finishes: { how: "goal" }, atOnce: 3 });
+    expect(agentBehaviourOf(payload, TEAM)).toEqual({ starts: [{ on: "asked" }], finishes: { ends: ["condition"], condition: "A goal was reached" }, atOnce: 3 });
+    expect(agentStep(teamOf(payload)).behaviour).toEqual({ starts: [{ on: "asked" }], finishes: { ends: ["condition"], condition: "A goal was reached" }, atOnce: 3 });
   });
 
   it("changing the team's finish afterwards reaches the agent", () => {
     const step = agentStep(teamOf({ starts: [{ on: "asked" }] }, { ...TEAM, finishes: { how: "condition", detail: "the tests pass" } }));
-    expect(step.behaviour?.finishes).toEqual({ how: "condition", detail: "the tests pass" });
+    expect(step.behaviour?.finishes).toEqual({ ends: ["condition"], condition: "the tests pass" });
     expect(step.behaviour?.atOnce).toBe(3);
   });
 
   it("the stored patch takes off each key it follows and keeps each it owns", () => {
-    const said: AgentBehaviour = { starts: [{ on: "asked" }], finishes: { how: "goal" }, atOnce: 3 };
-    expect(behaviourPatch(said, { starts: true, finishes: false, atOnce: false })).toEqual({ starts: [{ on: "asked" }], finishes: null, at_once: null });
+    const said: AgentBehaviour = { starts: [{ on: "asked" }], finishes: { ends: ["condition"], condition: "A goal was reached" }, atOnce: 3 };
+    expect(behaviourPatch(said, { starts: true, finishes: false, atOnce: false })).toEqual({ starts: [{ on: "asked" }], schedule_ends: null, finishes: null, at_once: null });
     // Its own "One" is 1; following the count while both others are its own is 0.
     expect(behaviourPatch({ ...said, atOnce: null }, { starts: true, finishes: false, atOnce: true }).at_once).toBe(1);
     expect(behaviourPatch(said, { starts: true, finishes: true, atOnce: false }).at_once).toBe(0);
     expect(ownedOf({ starts: [{ on: "asked" }], finishes: { how: "once" }, at_once: 0 })).toEqual({ starts: true, finishes: true, atOnce: false });
-    expect(agentBehaviourOf({ starts: [{ on: "asked" }], at_once: 1 }, TEAM)).toEqual({ starts: [{ on: "asked" }], finishes: { how: "goal" }, atOnce: null });
+    expect(agentBehaviourOf({ starts: [{ on: "asked" }], at_once: 1 }, TEAM)).toEqual({ starts: [{ on: "asked" }], finishes: { ends: ["condition"], condition: "A goal was reached" }, atOnce: null });
   });
 
   it("Use the team's answer puts back one answer and writes nothing for the other two", () => {
     const payload = { starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "once" }, at_once: 2 };
-    const next: AgentBehaviour = { starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "goal" }, atOnce: 2 };
+    const next: AgentBehaviour = { starts: [{ on: "event", detail: "A new ticket" }], finishes: { ends: ["condition"], condition: "A goal was reached" }, atOnce: 2 };
     expect(teamAgentChanges(payload, next, { starts: true, finishes: false, atOnce: true })).toEqual({ finishes: null });
     expect(agentBehaviourOf({ starts: payload.starts, at_once: 2 }, TEAM)).toEqual(next);
   });
@@ -57,7 +57,7 @@ describe("a team agent's answers, one at a time", () => {
     expect(ownedOf(payload)).toEqual({ starts: true, finishes: true, atOnce: true });
     const before = agentBehaviourOf(payload);
     expect(agentBehaviourOf(payload, TEAM)).toEqual(before);
-    expect(agentStep(teamOf(payload)).behaviour).toEqual({ starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "once" }, atOnce: null });
+    expect(agentStep(teamOf(payload)).behaviour).toEqual({ starts: [{ on: "event", detail: "A new ticket" }], finishes: { ends: ["returns"] }, atOnce: null });
     expect(teamAgentChanges(payload, before, { starts: true, finishes: true, atOnce: true })).toBeNull();
     // Changing its start alone leaves its other keys as stored.
     expect(teamAgentChanges(payload, { ...before, starts: [{ on: "asked" }] }, { starts: true, finishes: true, atOnce: true })).toEqual({ starts: [{ on: "asked" }] });

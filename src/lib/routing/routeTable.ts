@@ -138,6 +138,15 @@ export const ROUTE_TABLE: Record<string, RouteEntry> = {
     },
     Placeholder: BuildsPlaceholder,
   },
+  /* CN-08 H27: a topic's page. Its slug is read by the taxonomy, which comes with the page's own chunk, so nothing starts before it. */
+  topicPage: {
+    key: "topicPage",
+    pattern: "/topics/:slug",
+    signedIn: false,
+    load: () => import("@/pages/site/builds/TopicPage"),
+    prefetch: () => undefined,
+    Placeholder: BuildsPlaceholder,
+  },
   openbuilds: {
     key: "openbuilds",
     pattern: SITE_NAV.openbuilds,

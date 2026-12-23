@@ -104,6 +104,8 @@ export interface AttachedPiece {
   buildTitle?: string | null;
   /** The builder's handle, for the credit line. */
   builder?: string | null;
+  /** CN-09 H23: the work was edited after the post that carries it. */
+  changed?: boolean;
 }
 
 export const PIECE_COPY = {
@@ -164,8 +166,11 @@ const textOf = (value: unknown): string => (typeof value === "string" ? value : 
 const snapshotOf = (attachment: PostAttachment): Record<string, unknown> => attachment.snapshot ?? {};
 const sourceOf = (snapshot: Record<string, unknown>): Record<string, unknown> => (snapshot.source && typeof snapshot.source === "object" ? (snapshot.source as Record<string, unknown>) : {});
 
+/** CN-09 H23: whether any of these steps, read as they are now, was edited after `since`. */
+const editedAfter = (nodes: readonly (CardNode | undefined)[], since: string | undefined): boolean => Boolean(since) && nodes.some((node) => Boolean(node?.updated_at) && Date.parse(node?.updated_at as string) > Date.parse(since as string));
+
 /** One attachment as the card draws it, or null when what it names cannot be read (it is then left out). */
-export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeId">, attachment: PostAttachment, work: CardWork, signed: ReadonlyMap<string, string>): CardAttachment | null {
+export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeId"> & { createdAt?: string }, attachment: PostAttachment, work: CardWork, signed: ReadonlyMap<string, string>): CardAttachment | null {
   const key = `${post.id}:${attachment.position}`;
   const facts = attachment.buildId ? work.builds.get(attachment.buildId) : undefined;
   const nodes = attachment.buildId ? (work.nodes.get(attachment.buildId) ?? []) : [];
@@ -243,6 +248,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         suggestion,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
+        changed: !suggestion && editedAfter([node], post.createdAt),
         // CS-16: the step whole, for the tile drawn before (or without) the live read: a code step keeps its lines, as on the build page.
         raw: suggestion ? null : node ? { type: node.type, title: node.title, payload: node.payload ?? { text: node.text ?? "" } } : attachment.snapshot ? snapshot : null,
       },
@@ -277,6 +283,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         raw: attachment.snapshot ? snapshot : null,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
+        changed: published && size === "session" && editedAfter(nodes.filter((node) => node.session === pieceKey), post.createdAt),
       },
     };
   }

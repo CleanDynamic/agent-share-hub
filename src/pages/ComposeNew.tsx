@@ -66,6 +66,7 @@ import { createBuild, getBuildHeader } from "@/lib/build";
 import {
   MAX_RAW_TEXT_CHARS,
   keepEverything,
+  NO_SELECTIONS,
   materialiseProposal,
   requestProposal,
   type IntakeArrival,
@@ -75,6 +76,7 @@ import {
 } from "@/lib/build/intake";
 import {
   detectExportSource,
+  isHarnessExport,
   readDroppedFile,
   requestLovableProposal,
   type ExportSource,
@@ -100,6 +102,8 @@ import { IntakeProposal } from "@/components/compose/IntakeProposal";
 import { withLooseChoices, type LooseChoices } from "@/lib/build/proposalGroups";
 import { WaitingImports, importToolName } from "@/components/compose/WaitingImports";
 import { importSendLine } from "@/lib/build/importProvenance";
+import { addReadSession } from "@/lib/build/addSession";
+import { landsAsSession, sessionProposal } from "@/lib/build/importRun";
 import {
   ImportDestination,
   type DestinationPreset,
@@ -150,7 +154,7 @@ const DRAFT_TITLE = "Untitled build";
  * .json or .zip. The extension only decides whether the file is worth opening —
  * what it IS, is decided by reading it.
  */
-const ACCEPTED_EXTENSIONS = [".txt", ".md", ".markdown", ".text", ".json", ".zip"];
+const ACCEPTED_EXTENSIONS = [".txt", ".md", ".markdown", ".text", ".json", ".jsonl", ".zip"];
 
 type Stage =
   | { name: "idle" }
@@ -204,6 +208,21 @@ type Stage =
             destination: ImportDestinationChoice;
           };
     };
+
+/** RT-10: where a text goes. JSON that no one marker decides is asked about only when none of the readers knows it either. */
+async function sourceOf(text: string): Promise<ExportSource> {
+  const source = detectExportSource(text);
+  return source === "ambiguous" && (await isHarnessExport(text).catch(() => false)) ? "transcript" : source;
+}
+
+/** RT-10: the proposal with only what the builder kept, for the session it becomes. */
+function keptOf(proposal: TranscriptProposal, selection: IntakeSelectionState): TranscriptProposal {
+  return {
+    ...proposal,
+    events: proposal.events.filter((event) => selection.eventOrdinals.has(event.ordinal)),
+    nodes: proposal.nodes.filter((node) => selection.nodeLocalIds.has(node.local_id)),
+  };
+}
 
 function looksAcceptable(file: File): boolean {
   const name = file.name.toLowerCase();
@@ -526,7 +545,7 @@ export default function ComposeNew() {
         const proposal =
           source === "lovable"
             ? await requestLovableProposal(buildId, rawText, sourceLabel)
-            : await requestProposal(buildId, rawText, sourceLabel);
+            : sessionProposal(await requestProposal(buildId, rawText, sourceLabel));
         busyRef.current = false;
         setSelection(keepEverything(proposal));
         setLooseChoices(new Map());
@@ -628,8 +647,8 @@ export default function ComposeNew() {
     async (file: File) => {
       if (!looksAcceptable(file)) {
         setError(
-          `${file.name} is not a file this reads. Drop a .txt or .md transcript, a Lovable ` +
-            `export as .json or .zip, or paste the text.`
+          `${file.name} is not a file this reads. Drop a .txt or .md transcript, a chat ` +
+            `export as .json, .jsonl or .zip, or paste the text.`
         );
         return;
       }
@@ -642,7 +661,7 @@ export default function ComposeNew() {
         return;
       }
 
-      const source = detectExportSource(contents);
+      const source = await sourceOf(contents);
       if (source === "ambiguous") {
         // Asked once, and nothing about the answer is kept.
         setError(null);
@@ -650,9 +669,9 @@ export default function ComposeNew() {
         return;
       }
 
-      // Only a transcript goes back into the textarea. A Lovable export is
-      // machine JSON, and filling the paste box with it would be noise.
-      if (source === "transcript") setText(contents);
+      // Only a transcript goes back into the textarea. An export is machine
+      // JSON, and filling the paste box with it would be noise.
+      if (source === "transcript" && detectExportSource(contents) === "transcript" && !/^\s*[{[]/.test(contents)) setText(contents);
       await takeTranscript(contents, file.name, source);
     },
     [takeTranscript]
@@ -692,6 +711,14 @@ export default function ComposeNew() {
         if (destination.kind === "existing") joined = destination.title;
       } else {
         buildId = stage.origin.buildId;
+        // RT-10: a harness's own session lands in the composer as a session, with what it ran on.
+        const kept = keptOf(withLooseChoices(stage.proposal, looseChoices), selection);
+        if (landsAsSession(kept)) {
+          await addReadSession(buildId, kept);
+          await materialiseProposal(buildId, stage.proposal, { ...NO_SELECTIONS, title: selection.title, outcome: selection.outcome });
+          navigate(`/compose/${buildId}`, { replace: true });
+          return;
+        }
         counts = await materialiseProposal(buildId, withLooseChoices(stage.proposal, looseChoices), selection);
 
         // The repo path only. builds.repo_url and the proposal's made_with are
@@ -727,7 +754,7 @@ export default function ComposeNew() {
       setWriting(false);
       setError(messageOf(cause, "Couldn't save that. Nothing was lost. Try again."));
     }
-  }, [goToWorkspace, selection, stage, looseChoices, reuseAnswers]);
+  }, [goToWorkspace, navigate, selection, stage, looseChoices, reuseAnswers]);
 
   const skipProposal = useCallback(() => {
     if (stage.name !== "review") return;
@@ -975,6 +1002,7 @@ export default function ComposeNew() {
           looseChoices={looseChoices}
           onLooseChoice={(key, choice) => setLooseChoices((before) => new Map(before).set(key, choice))}
           onConfirm={confirm}
+          session={stage.origin.kind === "parsed" && landsAsSession(stage.proposal)}
           onSkip={skipProposal}
           isWriting={isWriting}
           error={error}
@@ -1023,7 +1051,7 @@ export default function ComposeNew() {
     },
   };
 
-  const readPasted = () => {
+  const readPasted = async () => {
     // A GitHub URL pasted into the transcript box is still a repository. Feeding one line to parse-transcript would read
     // it as a whole session and propose nothing worth keeping.
     const pasted = text.trim();
@@ -1032,7 +1060,7 @@ export default function ComposeNew() {
       return;
     }
 
-    const source = detectExportSource(text);
+    const source = await sourceOf(text);
     if (source === "ambiguous") {
       setError(null);
       setStage({ name: "asking", rawText: text, sourceLabel: "pasted text" });
@@ -1063,7 +1091,7 @@ export default function ComposeNew() {
             setText(value);
             if (error) setError(null);
           }}
-          onReadPasted={readPasted}
+          onReadPasted={() => void readPasted()}
           repoUrl={repoUrl}
           onRepoUrl={(value) => {
             setRepoUrl(value);
@@ -1141,7 +1169,7 @@ export default function ComposeNew() {
           />
 
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button variant="primary" size={32} onClick={readPasted} disabled={busy}>
+            <Button variant="primary" size={32} onClick={() => void readPasted()} disabled={busy}>
               Read it
             </Button>
           </div>
@@ -1165,7 +1193,7 @@ export default function ComposeNew() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".txt,.md,.markdown,.text,.json,.zip,text/plain,text/markdown,application/json,application/zip"
+              accept=".txt,.md,.markdown,.text,.json,.jsonl,.zip,text/plain,text/markdown,application/json,application/zip"
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 // Cleared so choosing the same file twice fires change again.

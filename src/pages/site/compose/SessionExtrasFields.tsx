@@ -48,7 +48,6 @@ export const EXTRAS_COPY = {
   watching: "Supervised",
   background: "Ran in the background",
   time: "How long it ran",
-  timeHint: "Minutes",
   tokens: "Tokens used",
   trace: "Trace link",
   traceHint: "https only",

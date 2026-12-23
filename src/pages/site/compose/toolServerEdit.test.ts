@@ -27,3 +27,27 @@ describe("editing a tool's server and models", () => {
     expect(h.onExtras).toHaveBeenCalledWith("t1", { server: null });
   });
 });
+
+describe("AG-06: editing a connection's four parts", () => {
+  it("writes nothing for an old tool saved unchanged", () => {
+    for (const payload of [{ connection: "mcp", runs_at: "web" }, { connection: "manual" }, { connection: "automation" }, {}]) {
+      const before = view(payload);
+      const h = handlers();
+      saveTool(before, toolCurrent(before), h);
+      expect(h.onToolConnection).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sends the parts only when they say other than the choice fills, and reads them back", () => {
+    const before = view({ connection: "mcp", runs_at: "web" });
+    const parts = { called_as: "mcp", ran_at: "remote", signed_in_with: "oauth" } as const;
+    const h = handlers();
+    saveTool(before, { ...toolCurrent(before), parts }, h);
+    expect(h.onToolConnection).toHaveBeenCalledWith("t1", "mcp", "web", parts);
+    const after = view({ connection: "mcp", runs_at: "web", ...parts });
+    expect(toolCurrent(after).parts).toEqual(parts);
+    const again = handlers();
+    saveTool(after, toolCurrent(after), again);
+    expect(again.onToolConnection).not.toHaveBeenCalled();
+  });
+});

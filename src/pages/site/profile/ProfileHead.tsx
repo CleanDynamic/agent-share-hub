@@ -8,11 +8,14 @@
    picture on the pictures.
 
    Then the name as the page's h1 (31/36 Geist 600), the meta line (15 Text 3; the follower counts underlined links), the
-   one line (15), and the record line ("12 builds"). A PRIVATE profile you don't follow: the head and one sentence. */
+   one line (15), and the record line ("rebuilt from 6 times"), only where the owner hides "What others did with it". A PRIVATE profile you don't follow: the head and one sentence. */
 
 import type { CSSProperties, ReactNode } from "react";
 
+import { Bell, BellRing } from "lucide-react";
+
 import { Avatar } from "@/components/brand/Avatar";
+import { Icon } from "@/components/brand/Icon";
 import { PostControl, PostPrimary } from "@/components/post/postControls";
 import { cropInCell } from "@/components/post/media/cropStyle";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -52,6 +55,8 @@ export interface ProfileHeadProps {
   followBusy?: boolean;
   onFollow: () => void;
   onUnfollow: () => void;
+  /** CN-09 H13: whether the reader asked to hear about this person's new builds. Absent: the bell is not drawn. */
+  notices?: { on: boolean; busy?: boolean; onChange: (on: boolean) => void };
   onMessage: () => void;
   onEdit: () => void;
   onCopyLink: () => void;
@@ -72,6 +77,7 @@ export const HEAD_COPY = {
   follow: "Follow",
   following: "Following",
   message: "Message",
+  notify: "Notify me of new builds",
   more: "More for this profile",
   copyLink: "Copy link",
   report: "Report",
@@ -164,6 +170,12 @@ export function ProfileHead(props: ProfileHeadProps) {
     </>
   ) : (
     <>
+      {/* CN-09 H13: the bell stands before Follow, in More's button. */}
+      {props.notices && !props.privateLine ? (
+        <PostControl round aria-label={HEAD_COPY.notify} title={HEAD_COPY.notify} aria-pressed={props.notices.on} disabled={props.notices.busy} data-testid="profile-notify" onClick={() => props.notices?.onChange(!props.notices.on)}>
+          <Icon lucide={props.notices.on ? BellRing : Bell} glyph={props.notices.on ? undefined : "bell"} size={18} />
+        </PostControl>
+      ) : null}
       {following ? (
         <PostControl aria-pressed onClick={props.onUnfollow} disabled={props.followBusy}>
           {HEAD_COPY.following}

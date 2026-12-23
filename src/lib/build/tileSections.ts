@@ -11,6 +11,10 @@
 // SW-10: a list window opens on its main input, so Details does too: a system prompt's Text before its Name, a decision's
 // Questions before its model, a dataset's Source first, and a result's URL before its output type.
 
+import { ANSWER_COPY, answerStatesOf, hidesValue, type AgentStated, type TeamStated } from "@/lib/agents/answerSource";
+import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
+import { TOOL_OF_FORMAT } from "@/lib/agents/builtInTools";
+import { VERSION_COPY } from "./agentVersions";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
@@ -20,18 +24,23 @@ import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
 import { asksHowRun, modelRunLine } from "@/lib/build/modelRun";
 import { goalLine } from "@/lib/build/making";
-import { HELPER_JOB_LABEL } from "@/lib/build/helpers";
+import { HELPERS_LABEL, HELPER_JOB_LABEL } from "@/lib/build/helpers";
 import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
 import { modelLabel } from "@/lib/models/registry";
-import { toolName } from "@/lib/tools/registry";
+import { categoriesOf } from "@/lib/tools/builtInTools";
+import { toolFor, toolName } from "@/lib/tools/registry";
+import { CALLED_AS_LABEL, PARTS_COPY, RAN_AT_LABEL, SIGNED_IN_LABEL, partsOf, storedPartsOf, throughLabel, type PART_KEYS } from "./connectionParts";
+import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
 import { CONNECTION_LABEL, wordCount } from "@/lib/build/graph";
 import {
   AGENT_PATTERN_LABEL,
   CHECK_METHOD_LABEL,
-  CHECK_REVIEWER_LABEL,
+  checkReviewerText,
   EFFORT_LABEL,
   SCORING_LABEL,
+  TOGETHER_LABEL,
   TOOL_PERMISSION_LABEL,
   agentExtrasOf,
   checkExtrasOf,
@@ -84,6 +93,8 @@ export type SectionValue =
   | { type: "prose"; text: string; count: string | null; muted?: boolean; copy?: boolean; code?: boolean; /** The words a reader changes, as ranges of `text`. */ changes?: readonly { start: number; end: number }[] }
   | { type: "rows"; rows: { label: string; value: string }[]; count: string | null }
   | { type: "list"; items: ListItem[]; count: string | null }
+  /** RT-08: the step's route, a logo with each name and how a tool was connected. */
+  | { type: "route"; rows: RouteRow[]; count: string | null }
   | { type: "chips"; chips: string[]; count: string | null }
   | { type: "links"; items: ListItem[]; count: string | null };
 
@@ -120,6 +131,7 @@ const rows = (pairs: readonly (readonly [string, string | null | undefined])[], 
   const kept = pairs.flatMap(([label, value]) => (nothing(value) ? [] : [{ label, value: (value as string).trim() }]));
   return kept.length === 0 ? null : { type: "rows", rows: kept, count };
 };
+const routeRows = (route: readonly RouteRow[]): SectionValue | null => (route.length === 0 ? null : { type: "route", rows: [...route], count: null });
 const one = (label: string, value: string | null | undefined): SectionValue | null => rows([[label, value]]);
 const chips = (items: readonly string[], count: string | null = null): SectionValue | null => {
   const kept = items.map((item) => item.trim()).filter(Boolean);
@@ -144,7 +156,7 @@ const tiles = (n: number) => noun(n, "step");
 /** The "Uses" rows: what the tile takes in. */
 function usesOf(tile: DetailsView, build: BuildFacts): SectionValue | null {
   if (!("uses" in tile) || tile.uses.length === 0) return null;
-  const items = tile.uses.map((row) => ({ ...refItem(build, row.use.node_id, row.label), ...(build.ref(row.use.node_id) ? null : { detail: row.sub }) }));
+  const items = tile.uses.map((row) => ({ ...refItem(build, row.use.node_id, row.label), ...(build.ref(row.use.node_id) ? (row.version ? { detail: row.version } : null) : { detail: [row.sub, row.version].filter(Boolean).join(" · ") }) }));
   return { type: "links", items, count: tiles(items.length) };
 }
 
@@ -207,7 +219,7 @@ const S = (key: string, label: string, hint: string, read: SectionDef["read"], r
 
 const RUNTIME = {
   runsWhen: S("runsWhen", "Only when", "Only when a decision above it went a certain way", runtimeReaders.runsWhen),
-  helpers: S("helpers", "Helpers", "Models that summarise history or extract fields", runtimeReaders.helpers),
+  helpers: S("helpers", HELPERS_LABEL, "Models that summarise history or extract fields", runtimeReaders.helpers),
   definedIn: S("definedIn", "Defined in", "", runtimeReaders.definedIn),
   trace: S("trace", "Trace link", "https only", runtimeReaders.trace),
   install: S("install", "How to install", "As typed", runtimeReaders.install),
@@ -236,7 +248,7 @@ const PROMPT: readonly SectionDef[] = [
     labelOf: (tile) => replyLabelOf(replyKindOf(payloadOf(tile).reply_kind)),
   },
   OUTPUTS,
-  S("model", "Model", "The model that answered", (tile) => (tile.kind === "prompt" && tile.typed ? one("Model", tile.model) : null)),
+  S("model", ROUTE_VIEW_COPY.label, "The harness, the tools and the models it went through", (tile) => (tile.kind !== "prompt" ? null : tile.route ? routeRows(tile.route) : tile.typed ? one("Model", tile.model) : null)),
   MODEL_RUN,
   S("settings", "Model settings", "", (tile) => {
     const settings = settingsOf(payloadOf(tile).settings);
@@ -303,9 +315,9 @@ const CHECK: readonly SectionDef[] = [
     const method = checkExtrasOf(payloadOf(tile)).method;
     return method ? one("Test method", CHECK_METHOD_LABEL[method]) : null;
   }),
-  S("reviewer", "Reviewer", "Builder, user or client", (tile) => {
-    const reviewer = checkExtrasOf(payloadOf(tile)).reviewer;
-    return reviewer ? one("Reviewer", CHECK_REVIEWER_LABEL[reviewer]) : null;
+  S("reviewer", "Reviewer", "Builder, user, client or a model", (tile) => {
+    const reviewer = checkReviewerText(checkExtrasOf(payloadOf(tile)));
+    return reviewer ? one("Reviewer", reviewer) : null;
   }),
   S("scoring", "Scoring method", "Pass or fail, metric vs target, rating, A/B", (tile) => {
     const scoring = checkExtrasOf(payloadOf(tile)).scoring;
@@ -372,6 +384,19 @@ const FILE: readonly SectionDef[] = [
   S("outputs", "Outputs", "The steps that take it in", outputsOf),
 ];
 
+/** AG-06: the parts of a connection its choice does not already say. */
+function partRows(payload: Record<string, unknown>): [string, string | null][] {
+  const parts = storedPartsOf(payload);
+  const fills = partsOf({ ...payload, called_as: null, through: null, ran_at: null, signed_in_with: null });
+  const more = (key: (typeof PART_KEYS)[number]) => JSON.stringify(parts[key]) !== JSON.stringify(fills[key]);
+  return [
+    [PARTS_COPY.called_as, parts.called_as && more("called_as") ? CALLED_AS_LABEL[parts.called_as] : null],
+    [PARTS_COPY.through, parts.through && more("through") ? throughLabel(parts.through) : null],
+    [PARTS_COPY.ran_at, parts.ran_at && more("ran_at") ? RAN_AT_LABEL[parts.ran_at] : null],
+    [PARTS_COPY.signed_in_with, parts.signed_in_with && more("signed_in_with") ? SIGNED_IN_LABEL[parts.signed_in_with] : null],
+  ];
+}
+
 const TOOL: readonly SectionDef[] = [
   S("tool", "Tool", "External app the model used", (tile) => {
     if (tile.kind !== "tool") return null;
@@ -380,9 +405,9 @@ const TOOL: readonly SectionDef[] = [
     if (!custom?.link && !custom?.made_by) return one("Tool", tile.service);
     return rows([["Tool", tile.service], ["Link", custom.link ?? null], ["Made by", custom.made_by === "maker" ? "The app's maker" : custom.made_by === "other" ? "Someone else" : null]]);
   }, true),
-  S("connected", "Connection method", "MCP server, native integration, custom code and 6 more", (tile) => {
+  S("connected", "Connection method", "MCP server, native integration, custom code and 5 more", (tile) => {
     if (tile.kind !== "tool" || !tile.connection) return null;
-    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null]]);
+    return rows([["Connection method", CONNECTION_LABEL[tile.connection]], ["Where it ran", tile.connection === "mcp" ? (tile.runsAt === "web" ? "Remote (HTTP)" : tile.runsAt === "local" ? "Local (stdio)" : null) : null], ...partRows(payloadOf(tile))]);
   }),
   S("did", "Actions performed", "", (tile) => (tile.kind === "tool" ? prose(tile.scopes) : null)),
   S("permissions", "Permissions", "Read only or read and write, and whose account", (tile) => {
@@ -400,15 +425,29 @@ const TOOL: readonly SectionDef[] = [
 ];
 
 const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
-  S("model", team ? "Team" : "Models", team ? "" : "The main model, and up to three more with their roles", (tile) => {
+  {
+    ...S("model", team ? "Team" : "Models", team ? "" : "The main model, and up to three more with their roles", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
+    if (tile.route) return routeRows(tile.route);
     if (tile.kind === "agent" && tile.setup) {
       return rows([[HARNESS_COPY.label, tile.setup.harness ? (toolName(tile.setup.harness) ?? tile.setup.harness) : tile.setup.builtInCode ? HARNESS_COPY.builtInCode : HARNESS_COPY.notSaid], ...tile.setup.models.map((row, at) => [at === 0 ? "Model" : `Model ${at + 1}`, `${row.model ? modelLabel(row.model) : ""} · ${row.role}`] as const)]);
     }
     return rows([["In", tile.parent], ["Model", tile.model]]);
-  }, !team),
+    }, !team),
+    labelOf: (tile) => ((tile.kind === "agent" && tile.route) ? ROUTE_VIEW_COPY.label : team ? "Team" : "Models"),
+  },
   S("instructions", "System instructions", "", (tile) => (tile.kind === "agent" ? prose(tile.instructions, wordsCount(tile.instructions.split(/\s+/).filter(Boolean).length)) : null)),
-  S("tools", "Available tools", "Apps the agent can call", (tile) => (tile.kind === "agent" ? chips(tile.setup?.tools ?? [], noun(tile.setup?.tools.length ?? 0, "app")) : null)),
+  S("tools", "Available tools", "Apps the agent can call", (tile) => {
+    if (tile.kind !== "agent") return null;
+    // AG-03: its harness's own tools first; they are no app of the build.
+    // AG-06: said by their plain categories, with what it was recorded using; the native names stay in its window and its calls.
+    const payload = payloadOf(tile);
+    const file = agentFileOf(payload);
+    const harness = toolFor(tile.setup?.harness)?.id ?? (file ? TOOL_OF_FORMAT[file.format] : null) ?? null;
+    const own = categoriesOf(harness, [...builtInToolsOf(payload), ...toolUsesOf(payload.tools_used).map((use) => use.name)]);
+    const apps = tile.setup?.tools ?? [];
+    return chips([...own, ...apps], [own.length > 0 ? TOOLS_USED_COPY.builtIn : null, apps.length > 0 || own.length === 0 ? noun(apps.length, "app") : null].filter(Boolean).join(" · "));
+  }),
   // SW-07 P4: in the Agent progression's words, read through `agentBehaviourOf`; an old agent that ran once when asked says nothing.
   S("starts", "When it starts", "", (tile) => {
     if (tile.kind !== "agent" && tile.kind !== "team") return null;
@@ -421,10 +460,10 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,
   RUNTIME.helpers,
-  S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
+  S("limits", "Other limits", "What the numbered limits do not say, such as what it must not do. One per line.", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
   S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
-  S("pattern", "Orchestration pattern", "Sequential, lead and delegates, parallel then merge, writer and reviewer", (tile) => {
+  S("pattern", TOGETHER_LABEL, "One after another, assigned by a coordinator, in parallel, reviewed or in one conversation", (tile) => {
     const pattern = patternOf(payloadOf(tile).pattern);
     return team && pattern ? one("Pattern", AGENT_PATTERN_LABEL[pattern]) : null;
   }),
@@ -434,6 +473,8 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   }),
   USES,
   OUTPUTS,
+  /* AG-02: the step's note: the builder's description, and what one run did differently from the agent's setup. */
+  S("stepNote", "Note", "The builder's own words about the step", (tile) => (tile.kind === "agent" ? prose(tile.note ?? "") : null)),
   RUNTIME.runsWhen,
   ...(team ? [] : [RUNTIME.definedIn, RUNTIME.trace, RUNTIME.install, RUNTIME.shape]),
   RUNTIME.buildCost,
@@ -626,17 +667,30 @@ export function sectionsOf(kind: TileKind): readonly SectionDef[] {
 }
 
 /** UX-02 P9: sections read from the tile, not asked for: never named as not set. */
-const READ_ONLY = new Set(["file", "place"]);
+const READ_ONLY = new Set(["file", "place", "stepNote"]);
+
+/** AG-04: the section that says each of an agent's or a team's answers, for one answered with a state in place of a value. */
+const STATED_SECTION: Partial<Record<string, AgentStated | TeamStated>> = { model: "where", instructions: "instructions", tools: "tools", starts: "starts", memory: "memory", output: "output", pattern: "pattern" };
+const statedSection = (tile: DetailsView, key: string, label: string): SectionValue | null => {
+  if (tile.kind !== "agent" && tile.kind !== "team") return null;
+  const question = STATED_SECTION[key];
+  // A team's first section is where it is, not its model.
+  const state = question && !(tile.kind === "team" && question === "where") ? answerStatesOf(payloadOf(tile))[question] : undefined;
+  return state && hidesValue(state) ? one(label, ANSWER_COPY.state[state]) : null;
+};
 
 /** What a tile holds, section by section, in order; an empty section is left out and named in `notSet`. */
 export function readSections(tile: DetailsView, build: BuildFacts): { sections: ReadSection[]; notSet: string[] } {
   const sections: ReadSection[] = [];
   const notSet: string[] = [];
   for (const def of sectionsOf(tile.kind)) {
-    const value = def.read(tile, build);
+    const value = statedSection(tile, def.key, def.label) ?? def.read(tile, build);
     if (value) sections.push({ key: def.key, label: def.labelOf?.(tile) ?? def.label, value });
     else if (!READ_ONLY.has(def.key)) notSet.push(def.label);
   }
+  /* RT-08: the route leads. The build format's fields stand in `sectionsOf`'s order, so only the reading moves it. */
+  const route = sections.findIndex((section) => section.value.type === "route");
+  if (route > 0) sections.unshift(...sections.splice(route, 1));
   return { sections, notSet };
 }
 
@@ -669,7 +723,7 @@ export function headOf(tile: DetailsView): TileHead {
       // WD-14: where it sits, as the window says it ("Code 3.2 · Sent with Step 3"); the language and length are the mono line's.
       return { ...named(tile.title ?? tile.filename, tile.defaultTitle), line: join(`Code ${tile.number}`, tile.inside?.role === "sent" && tile.inside.ownerNumber ? `Sent with Step ${tile.inside.ownerNumber}` : tile.inside?.role === "made" && tile.inside.ownerNumber ? `Made by Step ${tile.inside.ownerNumber}` : null), tool: tile.tool, model: tile.model };
     case "check":
-      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null), tool: null, model: null };
+      return { ...named(tile.title, tile.defaultTitle), line: join(`Check ${tile.number}`, tile.check.passed !== null && tile.check.total !== null ? `${tile.check.passed} of ${tile.check.total} passed` : null, tile.usedVersion ? `Agent ${tile.usedVersion}` : null), tool: null, model: null };
     case "decision":
       return { ...named(tile.title, tile.defaultTitle), line: join(`Decision ${tile.number}`, "works in the app"), tool: null, model: null };
     case "file":
@@ -678,7 +732,7 @@ export function headOf(tile: DetailsView): TileHead {
       return { title: tile.service, untitled: false, line: join(tile.number ? `Tool ${tile.number}` : "Tool", tile.connection ? CONNECTION_LABEL[tile.connection] : null), tool: tile.service, model: null };
     case "agent":
     case "team":
-      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.parent ?? tile.model), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
+      return { ...named(tile.name, tile.defaultName), line: join(`${tile.kind === "team" ? "Team" : "Agent"} ${tile.number}`, tile.version ? VERSION_COPY.short(tile.version) : null, tile.parent ?? (tile.sessionReach ? ANSWER_COPY.session(tile.sessionReach.number) : null)), tool: tile.kind === "agent" ? (tile.setup?.harness ?? null) : null, model: null };
     case "result":
       return { title: tile.summary || tile.url || "Result", untitled: !(tile.summary || tile.url), line: join(tile.number ? `Result ${tile.number}` : "Result"), tool: null, model: null };
     case "system_prompt":

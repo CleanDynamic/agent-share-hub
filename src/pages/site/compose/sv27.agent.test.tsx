@@ -119,26 +119,16 @@ describe("How did it run?", () => {
 });
 
 describe("Approvals", () => {
-  it("saves each mode; reviewer asks for a model; Not said stores nothing", () => {
-    for (const mode of ["full", "risky", "every", "reviewer"] as const) expect(cleanExtras("agent_config", approvalsPatch(mode, "haiku-5-5"))).toEqual({ approval_mode: mode, reviewer_model: mode === "reviewer" ? "haiku-5-5" : null });
-    expect(cleanExtras("agent_config", approvalsPatch(null))).toEqual({ approval_mode: null, reviewer_model: null });
-    const onExtras = fields();
-    choose("Approvals", "AI reviewer, then asks you when unsure");
-    expect(screen.getByRole("textbox", { name: "Reviewer model" })).toBeTruthy();
-    type("Reviewer model", "Haiku 5.5");
-    expect(onExtras).toHaveBeenLastCalledWith("a1", { reviewer_model: "Haiku 5.5" });
-    choose("Approvals", "Not said");
-    expect(onExtras).toHaveBeenLastCalledWith("a1", { approval_mode: null, reviewer_model: null });
+  it("an earlier agent's mode still stores and reads; none stores nothing", () => {
+    for (const mode of ["full", "risky", "every", "reviewer"] as const) expect(cleanExtras("agent_config", approvalsPatch(mode, "haiku-5-5"))).toEqual({ approval_mode: mode, reviewer_model: mode === "reviewer" ? "haiku-5-5" : null, own_mode: null });
+    expect(cleanExtras("agent_config", approvalsPatch(null))).toEqual({ approval_mode: null, reviewer_model: null, own_mode: null });
   });
 });
 
-describe("SW-06a P2: an agent runtime's approvals label", () => {
-  it("is the one label function's plain label, even in a harness that names its modes: no harness name, no calls this", () => {
+describe("AG-09 Part 4: an agent runtime's approvals", () => {
+  it("is no choice here: the Agent progression asks it in the harness's own words", () => {
     fields({ harness: "claude-code" });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Approvals" }), { key: "Enter" });
-    const options = screen.getAllByRole("menuitemradio").map((item) => item.textContent ?? "");
-    expect(options).toEqual(["Full access, never asks", "Asks before risky actions", "Asks before every action", "AI reviewer, then asks you when unsure", "Not said"]);
-    for (const option of options) expect(option).not.toMatch(/calls this|Claude Code|acceptEdits| · /);
+    expect(screen.queryByRole("button", { name: "Approvals" })).toBeNull();
   });
 });
 
@@ -172,13 +162,13 @@ describe("Roles in a team", () => {
 
 describe("Team patterns", () => {
   it("save handoff and group", () => {
-    expect(AGENT_PATTERNS).toEqual(["sequential", "lead", "parallel", "review", "handoff", "group"]);
+    expect(AGENT_PATTERNS).toEqual(["sequential", "lead", "parallel", "delegate", "review", "handoff", "group"]);
     expect(cleanExtras("team", { pattern: "handoff" })).toEqual({ pattern: "handoff" });
     expect(cleanExtras("team", { pattern: "group" })).toEqual({ pattern: "group" });
     expect(patternOf("swarm")).toBeNull();
     expect(AGENT_PATTERN_LABEL.handoff).toBe("Agents hand off to each other");
     expect(AGENT_PATTERN_LINE.handoff).toBe("LangGraph calls this a swarm.");
-    expect(AGENT_PATTERN_LABEL.group).toBe("Agents talk in one group chat");
+    expect(AGENT_PATTERN_LABEL.group).toBe("Discuss in one conversation");
   });
 });
 

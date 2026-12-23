@@ -74,7 +74,7 @@ import { DM_MONO, FIGTREE, textStep } from "@/lib/theme/type";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { ROUTE, TEXT_LINK_BOX } from "./tileRecipes";
-import { AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
+import { AREA_LINE, AREA_MIN_HEIGHT, GROWS, useGrowingArea } from "./growingArea";
 export { GrowArea, useGrowingArea } from "./growingArea";
 export { useOptionalSections } from "./useOptionalSections";
 import { PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
@@ -727,6 +727,8 @@ export function FieldInput({ phone, mono = false, width, headline = false, onFoc
 }
 
 export interface FieldAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "style"> {
+  /** AG-03: never taller than `rows`: a whole file is pasted in it, and what was read from it is under it. It scrolls inside; the notepad shows it whole. */
+  capped?: boolean;
   phone: boolean;
   rows: number;
   mono?: boolean;
@@ -789,7 +791,7 @@ export const PHONE_TITLE_FIELD = 36;
  * The title is shared with the notepad: editing one edits the other. An untitled box shows nowhere else.
  */
 /* `placeholder` is accepted so callers compile and is not drawn: a box in a modal is empty. */
-export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, ...rest }: FieldAreaProps) {
+export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, onBlur, title, onTitleChange, ref, placeholder: _placeholder, tapOpens = false, under, capped = false, ...rest }: FieldAreaProps) {
   const focus = useFocused<HTMLTextAreaElement>(onFocus, onBlur);
   const box = useRef<HTMLTextAreaElement | null>(null);
   useGrowingArea(box, typeof rest.value === "string" ? rest.value : undefined);
@@ -867,7 +869,7 @@ export function FieldArea({ phone, rows, mono = false, titled = true, onFocus, o
                 },
               }
             : null)}
-          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
+          style={areaStyle(phone, rows, { paddingRight: 40, ...(mono ? { ...DATA_FACE, fontSize: phone ? 16 : 13 } : null), ...(capped ? { maxHeight: rows * AREA_LINE + 2 * 8 + 2, overflowY: "auto" } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
         />
         <button
           ref={expand}
@@ -947,7 +949,7 @@ export interface PickerFieldButtonProps extends Omit<ButtonHTMLAttributes<HTMLBu
 
 /** The picker field as a button that opens a menu: the value or the placeholder, then the chevron. */
 export function PickerFieldButton({ value, placeholder, phone, open, style, ...rest }: PickerFieldButtonProps) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled: rest.disabled });
+  const { state, handlers } = useInteractive<HTMLButtonElement>(rest, { disabled: rest.disabled }); // its own handlers run too: a menu opens on the press
   return (
     <button type="button" aria-haspopup="menu" aria-expanded={open} {...rest} {...handlers} style={{ ...pickerFieldStyle(phone, state, !value), ...ring(state.focusVisible), ...style }}>
       <span style={ELLIPSIS}>{value || placeholder}</span>
@@ -1190,10 +1192,12 @@ export interface OptionGridProps<V extends string> {
   columns?: number;
   /** A row around it already names the group: draw no group of its own. */
   bare?: boolean;
+  /** AG-08: a long name takes a second line, each option 48 tall, in place of an ellipsis. */
+  wraps?: boolean;
 }
 
 /** Three equal columns of left-aligned, one-line options (two on a phone). */
-export function OptionGrid<V extends string>({ label, items, chosen, onPick, phone, multiple = false, columns = 3, bare = false }: OptionGridProps<V>) {
+export function OptionGrid<V extends string>({ label, items, chosen, onPick, phone, multiple = false, columns = 3, bare = false, wraps = false }: OptionGridProps<V>) {
   const cols = phone ? Math.min(columns, 2) : columns;
   return (
     <div
@@ -1204,13 +1208,13 @@ export function OptionGrid<V extends string>({ label, items, chosen, onPick, pho
       style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: space[2], minWidth: 0 }}
     >
       {items.map((item) => (
-        <OptionButton key={item.value} label={item.label} mark={item.mark} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} onPick={() => onPick(item.value)} />
+        <OptionButton key={item.value} label={item.label} mark={item.mark} chosen={chosen.includes(item.value)} disabled={item.disabled} phone={phone} wraps={wraps} onPick={() => onPick(item.value)} />
       ))}
     </div>
   );
 }
 
-function OptionButton({ label, mark, chosen, disabled, phone, onPick }: { label: string; mark?: ReactNode; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
+function OptionButton({ label, mark, chosen, disabled, phone, wraps, onPick }: { wraps: boolean; label: string; mark?: ReactNode; chosen: boolean; disabled?: boolean; phone: boolean; onPick: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled });
   return (
     <button
@@ -1233,6 +1237,7 @@ function OptionButton({ label, mark, chosen, disabled, phone, onPick }: { label:
         border: `1px solid ${t.windowBorder}`,
         ...type(textStep.meta, 400, t.text2),
         ...ELLIPSIS,
+        ...(wraps ? { height: "auto", minHeight: space[12], padding: `${space[1]}px ${space[3]}px`, whiteSpace: "normal" } : null),
         cursor: disabled ? "default" : "pointer",
         ...(state.hovered && !chosen ? { background: hoverFill(), color: t.text } : null),
         ...(chosen ? { ...SELECTED, color: t.text } : null),
@@ -1550,9 +1555,9 @@ export function FactList({ children }: { children: ReactNode }) {
 
 /** WD-02 (Part 3): a fact is a row of key and value. One key width per window (`FACT_KEY`, 128), the key a field label, the value at body size, a hairline between rows. */
 export const FACT_KEY = 128;
-export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean }) {
+export function FactRow({ label, children, first = false, testId, keyWidth = FACT_KEY, mono = false, rowTestId, question }: { label: string; children: ReactNode; first?: boolean; testId?: string; keyWidth?: number; mono?: boolean; rowTestId?: string; /** AG-04: the question a review's row is of. */ question?: string }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
+    <div data-testid={rowTestId} data-question={question} style={{ display: "grid", gridTemplateColumns: `${keyWidth}px minmax(0, 1fr)`, alignItems: "baseline", columnGap: space[3], padding: `${space[2]}px 0`, minWidth: 0, ...(first ? null : { borderTop: `1px solid ${t.hairline}` }) }}>
       <dt style={{ ...LABEL, margin: 0 }}>{label}</dt>
       <dd data-testid={testId} style={{ margin: 0, ...(mono ? { ...type(textStep.meta, 400, t.text, 20), fontFamily: DM_MONO } : type(textStep.body, 400, t.text, 20)), overflowWrap: "anywhere", minWidth: 0 }}>
         {children}

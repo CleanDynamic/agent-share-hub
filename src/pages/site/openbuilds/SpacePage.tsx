@@ -16,7 +16,7 @@ import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
-import { getSpaceCrowd, hidePost, joinSpace, listFoundSpaces, listHiddenWork, listPostCards, listSpaceRedirects, movePost, pinPost, spaceExtrasLive, unhidePost, unpinPost, type CardsPage } from "@/lib/openbuilds";
+import { getSpaceCrowd, hidePost, joinSpace, listFoundSpaces, listHiddenWork, listPostCards, listSpaceRedirects, listSpaceWork, movePost, pinPost, spaceExtrasLive, unhidePost, unpinPost, type CardsPage } from "@/lib/openbuilds";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { PlaceholderTitle } from "@/components/pagestate/PlaceholderTitle";
@@ -25,11 +25,12 @@ import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { FEED_PAGE, markSeen, mySpacesKey } from "./openBuildsFeedModel";
 import type { FeedItem } from "./OpenBuildsFeedView";
 import type { PostingWindow } from "./PostingWindows";
-import { ORDER_LINE, SPACE_COPY, foundSpacesKey, readSpaceTab, spaceCrowdKey, spaceDay, spaceMeta, spacePostsKey, spaceRedirectsKey, spaceSearch } from "./spaceModel";
-import { hiddenWorkKey, spaceSharedWorkOf } from "./sharedWork";
+import { ORDER_LINE, SPACE_COPY, foundSpacesKey, readSpaceTab, spaceCrowdKey, spaceDay, spaceMeta, spacePostsKey, spaceRedirectsKey, spaceSearch, spaceWorkKey } from "./spaceModel";
+import { hiddenWorkKey, spaceWorkOf } from "./sharedWork";
 import { SpaceView } from "./SpaceView";
 import { PostControl } from "@/components/post/postControls";
 import { screenError } from "@/lib/auth/authMessages";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
@@ -67,7 +68,9 @@ export default function SpacePage() {
   /* CM-10: the posts moved out of this space, the other spaces a moderator can move one to, and the pieces a moderator hid. */
   const redirects = useQuery({ queryKey: spaceRedirectsKey(space?.id ?? ""), queryFn: () => listSpaceRedirects(space!.id), enabled: space !== null });
   const others = useQuery({ queryKey: foundSpacesKey, queryFn: listFoundSpaces, enabled: moderator && crowd.data?.about != null });
-  const feedIds = (feed.data?.pages ?? []).flatMap((page) => page.posts.map((post) => post.id));
+  /* CN-06 H9: Work is read when its tab is open. */
+  const work = useQuery({ queryKey: spaceWorkKey(space?.id ?? ""), queryFn: () => listSpaceWork(space!.id), enabled: space !== null && tab === "shared" });
+  const feedIds = (work.data?.posts ?? []).map((post) => post.id);
   const hiddenWork = useQuery({ queryKey: ["posts", "listHiddenWork", ...feedIds], queryFn: () => listHiddenWork(feedIds), enabled: viewerId !== null && feedIds.length > 0 && spaceExtrasLive() === true });
 
   const arriving = authLoading || crowd.isPending || (space !== null && feed.isPending);
@@ -85,7 +88,10 @@ export default function SpacePage() {
   const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
 
   const join = async () => {
-    if (!viewerId) return signIn();
+    if (!viewerId) {
+      if (space) finishAfterSignIn("join", space.id);
+      return signIn();
+    }
     if (!space) return;
     try {
       await joinSpace(space.id);
@@ -96,6 +102,8 @@ export default function SpacePage() {
       toast.error(screenError(error, JOIN_SPACE_FAILED, false));
     }
   };
+
+  useFinishAction("join", space?.id, viewerId !== null, () => void join());
 
   /* ── moderation: shown at once, put back if refused ── */
 
@@ -155,7 +163,9 @@ export default function SpacePage() {
   });
   const engagement = useEngagement(buildIds);
   const items: FeedItem[] = posts.map(({ post, extras }) => {
-    const card = toCardData(post, contextFor(extras));
+    const drawn = toCardData(post, contextFor(extras));
+    /* CN-13: the page says this space; a card names only the others it is in (F6). */
+    const card = { ...drawn, spaces: drawn.spaces.filter((entry) => entry.slug !== space?.slug) };
     return {
       card,
       engagement: card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined,
@@ -179,11 +189,7 @@ export default function SpacePage() {
   });
 
   const hiddenSet = new Set((hiddenWork.data ?? []).map((entry) => hiddenWorkKey(entry.postId, entry.position)));
-  const shared = spaceSharedWorkOf(
-    posts.filter(({ post }) => post.hiddenBy === null).map(({ post, extras }) => ({ post: { ...post, replies: [] }, extras: { work: extras.work, facts: new Map() } })),
-    now,
-    hiddenSet,
-  );
+  const workCards = work.data ? spaceWorkOf(work.data, now, hiddenSet) : [];
   const about = crowd.data?.about ?? null;
   /* CM-10: the people who run the space, and its moderators once CM-10 is applied (they keep its information). */
   const canSettings = Boolean(crowd.data && (crowd.data.runs || (crowd.data.role === "moderator" && about !== null)));
@@ -221,7 +227,7 @@ export default function SpacePage() {
           }
           info={about?.info ?? null}
           about={{ examples: about?.examples ?? [], notFor: about?.notFor ?? "", created }}
-          shared={shared}
+          work={{ read: work, cards: workCards }}
           redirects={redirects.data ?? []}
           tab={tab === "settings" && !canSettings ? "posts" : tab}
           onTab={(next) => setParams(spaceSearch(params, next), { replace: true })}

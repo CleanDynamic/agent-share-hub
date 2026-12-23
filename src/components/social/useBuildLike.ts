@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateEngagement } from "@/hooks/useEngagement";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { likeBuild, unlikeBuild, type EngagementCounts } from "@/lib/social";
 
 type Pending = { liked?: boolean; likes?: number };
@@ -25,7 +26,10 @@ export function useBuildLike(build: { id: string }, counts: EngagementCounts | n
   const shownLikes = likes === null ? null : Math.max(0, likes + (optimistic?.likes ?? 0));
 
   const toggleLike = async () => {
-    if (!isLoggedIn) return signIn();
+    if (!isLoggedIn) {
+      finishAfterSignIn("like", build.id);
+      return signIn();
+    }
     if (busy) return;
     const next = !shownLiked;
     setBusy(true);
@@ -40,6 +44,11 @@ export function useBuildLike(build: { id: string }, counts: EngagementCounts | n
       setBusy(false);
     }
   };
+
+  /* CN-12: a Like pressed signed out is finished once this reader's own likes are in, so one they had given is not counted twice. */
+  useFinishAction("like", build.id, isLoggedIn && counts !== null, () => {
+    if (!shownLiked) void toggleLike();
+  });
 
   return { liked: shownLiked, likes: shownLikes, toggleLike };
 }

@@ -6,10 +6,11 @@
 // guessed. A harness whose documentation could not be read has no entry and is not offered. Claude Code's entry matches what
 // `setupFolder.ts` writes. PURE data and two readers.
 
+import type { ToolMode } from "@/lib/tools/modes";
 import { toolFor } from "@/lib/tools/registry";
 
 import { monthWord } from "./harnessFacts";
-import { APPROVAL_LABEL, APPROVALS_COPY, type ApprovalMode, type Sandbox } from "./agentFields";
+import { APPROVAL_LABEL, APPROVALS_COPY, type AgentFields, type ApprovalMode, type Sandbox } from "./agentFields";
 
 export interface HarnessEntry {
   /** The registry tool id. */
@@ -192,6 +193,16 @@ export const skillFolder = (entry: HarnessEntry, name: string): string | null =>
 export function approvalLabel(mode: ApprovalMode, harness?: string | null): string {
   const own = harness ? harnessEntry(harness)?.approvalModes?.[mode] : undefined;
   return own ? APPROVALS_COPY.withHarness(APPROVAL_LABEL[mode], own) : APPROVAL_LABEL[mode];
+}
+
+/** AG-05: a harness's own modes (`tools/modes.ts`), or none. */
+export const modesOf = (harness: string | null | undefined): readonly ToolMode[] => toolFor(harness)?.modes ?? [];
+
+/** AG-05: what an agent could do without asking, as text: its harness's own word and that mode's line, "acceptEdits: Edits files without asking. ..."; one of the four by its label. Null when it says neither. */
+export function agentApprovalText({ approvalMode, ownMode }: Pick<AgentFields, "approvalMode" | "ownMode">): string | null {
+  if (!ownMode) return approvalMode ? APPROVAL_LABEL[approvalMode] : null;
+  const line = modesOf(ownMode.harness).find((mode) => mode.name === ownMode.name)?.line;
+  return line ? `${ownMode.name}: ${line}` : ownMode.name;
 }
 
 /** SW-06a P2: the harness's note on a mode, said under the label: "Claude Code: it blocks risky actions rather than asking, …". Null with no harness or no note. */

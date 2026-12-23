@@ -54,12 +54,12 @@ SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its in
 | Sent with it | The tiles sent with the instruction | attachments (on screen) |
 | Output | What came back from the step | result (one per build) |
 | Setup | What was in place for a whole session | context |
-| Built in this session | Agents, teams and other pieces a session made | children |
+| Made in this session | Agents, teams and other pieces a session made | Built in this session, children |
 | Trigger | The event that started a step with no words, such as a new ticket | run |
 | Describe it | The optional first screen of a window that asks one question per screen; the builder's own words fill the answers it finds | AI fill |
 | progression | A window that asks one question per screen. A word for code and prompts only, never on screen | wizard (on screen) |
 
-SW-05: the instruction is a Prompt for every harness, and a step started by an event with no words is a Trigger, its event as its title (`STEP_KIND_COPY` in `src/lib/build/stepKind.ts`). Setup sits on the session's head; what a session built sits below its steps, unnumbered, "Made by Step 3" (`placementOf` in `src/lib/build/placement.ts`). A piece without a number is named by its title and where it sits: "Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup" (`pieceLabel`).
+SW-05: the instruction is a Prompt for every harness, and a step started by an event with no words is a Trigger, its event as its title (`STEP_KIND_COPY` in `src/lib/build/stepKind.ts`). Setup sits on the session's head; what a session made sits below its steps, unnumbered, "v1, made in Step 3" (AG-01) (`placementOf` in `src/lib/build/placement.ts`). A piece without a number is named by its title and where it sits: "Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup" (`pieceLabel`).
 
 "Part" means only a group of sessions. The comments panel today labels any node "on part 7" (from `numberParts`); that is the old meaning and must go. A comment on a step says "on Step 4", on a session "on Session 2", on a part "on Part 1 · Design".
 
@@ -77,6 +77,18 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Through | A tool on the route, in the details panel ("Through: GitHub · MCP · Remote") |
 | Subagent | An agent a step started, with its own model and conversation, drawn as a part of the step |
 | Another model, another MCP server | The entries a maker adds when the registry doesn't list it |
+
+### Agents and teams (AG series)
+
+These replace the older words in the last column. AG-00 changed the words here; each screen changes in the AG prompt that redraws it, so until AG-09 a screen may still say the older one. "Made in this session", in the table of pieces above, replaces "Built in this session" the same way.
+
+| Word | Means | Replaces |
+| --- | --- | --- |
+| Supporting model calls | Models an agent called for one small job: summarise, compress, extract, classify or decide | Helpers |
+| Tasks | What an agent was asked to do, each with what it delivered and where it went | Jobs (an agent's) |
+| Where it ran | The harness, framework or code an agent ran in | Runs in |
+| How they worked together | Who sent what to whom in a team, who took over, and what repeated or waited | Orchestration pattern |
+| At most 3 times | A limit that says what it counts: times, tool calls, minutes, spend; review cycles only where a reviewer sends work back | At most n rounds |
 
 ### Step windows (WD series)
 

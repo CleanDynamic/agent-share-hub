@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { updateEngagement } from "@/hooks/useEngagement";
 import { LIBRARY_SAVED_KEY, requestAddToCollection } from "@/components/library/addToCollection";
 import { copyToClipboard } from "@/lib/deepLink";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { isPermissionError } from "@/lib/errors/permission";
 import { SocialError, saveBuild, unsaveBuild } from "@/lib/social";
 import { siteUrl } from "@/lib/site";
@@ -46,10 +47,13 @@ export function useSaveAndShare(build: SaveAndShareBuild, saved: boolean) {
     toast(isPermissionError(error) ? "You don't have access to this." : "Something went wrong.");
   };
 
-  const toggleSave = async () => {
-    if (!isLoggedIn) return signIn();
+  const toggleSave = async (to?: boolean) => {
+    if (!isLoggedIn) {
+      finishAfterSignIn("save", build.id);
+      return signIn();
+    }
     if (busy) return;
-    const next = !shownSaved;
+    const next = to ?? !shownSaved;
     setBusy(true);
     setOptimistic(next);
     try {
@@ -69,6 +73,9 @@ export function useSaveAndShare(build: SaveAndShareBuild, saved: boolean) {
       setBusy(false);
     }
   };
+
+  // CN-12: a Save pressed signed out is finished after signing in.
+  useFinishAction("save", build.id, isLoggedIn, () => void toggleSave(true));
 
   const share = async () => {
     const url = siteUrl(`/b2/${build.slug}`);

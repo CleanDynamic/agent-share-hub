@@ -95,6 +95,8 @@ export interface PostViewProps {
   sharedWork?: ReactNode;
   /** CM-09: Notifications sits between the space and Shared work. Absent: not drawn (signed out, or before the migration). */
   side: { space: PostSideSpace | null; shared: readonly PostSideShared[]; notifications?: ReactNode };
+  /** CN-06 H10: where Answer with a build goes (the composer, with this post as the draft's origin). */
+  answerTo?: string;
   /** MC-14: "Mostly written with AI. Reviewed and posted by @maya", under the post, when its author labelled it so. */
   aiLabel?: string;
 }
@@ -223,7 +225,7 @@ export function PostView(view: PostViewProps) {
         </nav>
       ) : null}
 
-      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
+      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} answerTo={view.answerTo} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
       {view.aiLabel ? (
         <p data-testid="post-ai-label" style={{ ...words(13, t.label), marginTop: 8 }}>
           {view.aiLabel}

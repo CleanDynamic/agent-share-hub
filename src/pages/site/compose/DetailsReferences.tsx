@@ -49,6 +49,10 @@ export function useReferenceSection(to: string | null | undefined): { section: R
 }
 
 const PANEL = REFS_PANEL;
+/** AG-07: what the section is called in the link it stands behind. */
+export const referencesName = (section: ReferenceSection): string =>
+  section.state === "linked" ? COPY.linkedText : section.state === "group" ? COPY.groupHead : section.linked ? `${COPY.colourHead}, ${COPY.linkedText.toLowerCase()}` : COPY.colourHead;
+
 const SMALL_LABEL: CSSProperties = words(textStep.meta, 400, t.label, 18);
 
 function LinkedBlock({ linked, colour, number, label, onGoTo, top }: { linked: LinkedWords & { to: string }; colour: string | null; number: string; label: boolean; onGoTo?: (to: string) => void; top: number }) {

@@ -40,6 +40,7 @@ import {
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
+import { teamWorkKeysOf } from "./teamLinks";
 import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
@@ -100,8 +101,12 @@ import { customEntryOf, labelOf, type CustomEntry } from "./customEntry";
 import type { EvidencePayload } from "./evidenceKinds";
 import { partOfOf, runsWhereOf, type PartOf } from "./codePart";
 import { serverOf, toolModelsOf, type ToolServer } from "./toolServer";
-import { modelsAcross } from "./modelChanges";
-import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
+import { PART_KEYS, connectionOfParts, partsOfConnection, runsAtOfParts, storedPartsOf, type ConnectionParts } from "./connectionParts";
+import { redactEntry } from "./mcpConfig";
+import { toolUsesOf, type ToolUse } from "./toolsUsed";
+import { modelsAcross, switchesOf } from "./modelChanges";
+import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
+import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
 import { ShownError } from "@/lib/auth/authMessages";
@@ -133,6 +138,8 @@ export type UseKind = "output" | "file" | "tool";
 export interface Use {
   kind: UseKind;
   node_id: string;
+  /** AG-01, an agent's output only: the version of the agent it used. Absent: the version now. */
+  agent_version?: number;
 }
 
 /** CA-04 P6: "goal" ran until a goal was reached; "script" ran from a script or GitHub, its command or workflow as the detail. */
@@ -206,6 +213,12 @@ export interface Step {
   /** SV-30 P9, code only: what it belongs to, and where it runs. */
   partOf?: PartOf;
   runsWhere?: string;
+  /** AG-01, an agent only: the version its setup is at, when it has had more than one (`agentVersions.ts`). Absent: 1. */
+  version?: number;
+  /** AG-01: the earlier version of an agent each input used, by the agent's id: "v1", or "v1, not kept". */
+  usedVersions?: Readonly<Record<string, string>>;
+  /** The same for the agent a prompt sits in or a check tested. */
+  usedVersion?: string;
   /** CA-02 P5, an agent only: the tool it ran in, by name (or as typed); null when it names none. */
   harness?: string | null;
   /** SV-27: the agent is built in the maker's own code (no harness), as the maker said (`payload.built_in_code`). */
@@ -299,6 +312,8 @@ export interface Step {
   limits?: string[];
   output?: string;
   sample?: string;
+  /** AG-08, a team only: what it stores of how it worked together, as stored (`teamLinks.ts` reads it). Absent when it says nothing. */
+  teamWork?: Record<string, unknown>;
   /** CA-15 P7, a team only: how its agents work together (`payload.pattern`). */
   pattern?: AgentPattern;
   /** SV-28 P1, a team only: the rules every agent in it follows (`payload.system_prompt`). Drawn in the team's head, unnumbered. */
@@ -330,6 +345,8 @@ export interface Step {
   /** RT-05: who served the model (`payload.served_by`), and the model that answered (`payload.ran_as`), when the maker said. */
   servedBy?: RouteRef;
   ranAs?: string;
+  /** AG-06: the harness's own tools it used (`payload.tools_used`), by their native names. */
+  toolsUsed?: ToolUse[];
 }
 
 /** CA-12 P7: a tool tile's facts. */
@@ -350,6 +367,8 @@ export interface ToolTileFacts {
   /** RT-04: which MCP server it went through, and the models it ran. Absent when not said. */
   server?: ToolServer;
   models?: (string | CustomEntry)[];
+  /** AG-06: the connection's four parts, when they were stored; else they are read from `connection` (`partsOf`). */
+  parts?: ConnectionParts;
 }
 
 /** CA-12 P8: the kinds of file a tile draws a mark for. */
@@ -412,6 +431,8 @@ export interface CheckFacts {
   /** CA-15 P5: how it was tested, who judged it, how it was scored, the model and version tested, and the evidence kept. Each absent when not given. */
   method?: CheckMethod;
   reviewer?: CheckReviewer;
+  /** AG-05: the model, when a model reviewed it. */
+  reviewerModel?: string;
   scoring?: CheckScoring;
   modelTested?: CheckModelTested;
   evidence?: CheckEvidence;
@@ -460,6 +481,10 @@ export interface SessionGroup {
   models?: string[];
   /** RT-06: the models its subagents ran on, as labels, and how many subagents ran on each. Absent when it started none. */
   subagents?: { model: string | null; count: number }[];
+  /** RT-08: each change of model part way, with the step it began at. Absent when it never changed. */
+  switches?: { model: string; from: string }[];
+  /** RT-08: the models its prompts named for themselves, as labels, that are none of the session's. Absent when there are none. */
+  stepModels?: string[];
   /** SW-06a P1: an imported session whose model the builder picked (`sessions_meta[key].model`), which wins over the import's. */
   ownModel?: boolean;
   /** SW-06a P1: with `ownModel`, the model the import gave, as a label: its prompts still carry it, and it is no override of theirs. */
@@ -493,8 +518,9 @@ export interface SessionGroup {
 export const TYPED_HERE = "typed here";
 
 export const TITLE_MAX = 80;
-export const RUNS_COUNT_MIN = 2;
-export const RUNS_COUNT_MAX = 20;
+/** AG-08: how many ran at once is any whole number; a count says what it counts, so nothing caps it. */
+export const RUNS_COUNT_MIN = 1;
+export const RUNS_COUNT_MAX = Number.MAX_SAFE_INTEGER;
 export const UNTIL_DETAIL_MAX = 80;
 export const WHEN_DETAIL_MAX = 60;
 export const MANUAL_TOOL_MAX = 40;
@@ -587,7 +613,9 @@ export function usesOf(node: Pick<BuildNode, "payload">): Use[] {
     const key = `${kind}:${nodeId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ kind: kind as UseKind, node_id: nodeId });
+    // AG-01: the version of the agent it used stays with the input through every rewrite of the list.
+    const version = entry.agent_version;
+    out.push({ kind: kind as UseKind, node_id: nodeId, ...(typeof version === "number" && Number.isInteger(version) && version > 0 ? { agent_version: version } : null) });
   }
   return out;
 }
@@ -637,10 +665,6 @@ export function parseRuns(value: unknown): Runs | null {
   }
   return runs;
 }
-
-/** CA-03 P3: "Again until a condition was met" can say how many times at most, written into its detail. */
-export const AT_MOST_MIN = 1;
-export const AT_MOST_MAX = 20;
 
 const AT_MOST = /\s*·\s*at most (\d+) times?$/;
 
@@ -771,7 +795,7 @@ const isStepNode = (node: Pick<BuildNode, "type"> & { payload?: unknown }): bool
 
 /**
  * SW-05 (README Decisions 3, 13, 16): the kinds a session can make as its output. One the builder set up and used is a step; one whose
- * `payload.made_by` is set was made by the session and is "Built in this session", unnumbered, below the session's steps.
+ * `payload.made_by` is set was made by the session and is "Made in this session", unnumbered, below the session's steps.
  */
 export const BUILT_KINDS: ReadonlySet<StepKind> = new Set<StepKind>(["agent", "team", "retrieval", "decision"]);
 
@@ -919,7 +943,7 @@ export function toolRefsOf(payload: Record<string, unknown>): string[] {
 }
 
 /** The agent-only facts of a step (CA-02 P5, CA-03 P6); an old agent with none of them reads as it always did. */
-function agentFacts(payload: Payload): Pick<Step, "harness" | "builtInCode" | "models" | "toolRefs" | "memory" | "memoryTidy" | "changesEachRound" | "limits" | "output" | "sample"> {
+function agentFacts(payload: Payload): Pick<Step, "version" | "harness" | "builtInCode" | "models" | "toolRefs" | "memory" | "memoryTidy" | "changesEachRound" | "limits" | "output" | "sample"> {
   const harness = stringOf(payload.harness)?.trim();
   const models = agentModelsOf(payload);
   const toolRefs = toolRefsOf(payload);
@@ -927,6 +951,7 @@ function agentFacts(payload: Payload): Pick<Step, "harness" | "builtInCode" | "m
   const memoryTidy = stringOf(payload.memory_tidy)?.trim().slice(0, MEMORY_TIDY_MAX);
   const changesEachRound = stringOf(payload.changes_each_round)?.trim().slice(0, CHANGES_EACH_ROUND_MAX);
   return {
+    ...(versionOf(payload) > 1 ? { version: versionOf(payload) } : null),
     harness: harness ? (toolName(harness) ?? harness) : null,
     ...(!harness && payload.built_in_code === true ? { builtInCode: true } : null),
     ...(models.length > 1 ? { models } : null),
@@ -1231,6 +1256,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "agent" ? agentFacts(payload) : null),
     ...(kind === "prompt" && promptModelsOf(payload).length > 0 ? { models: promptModelsOf(payload) } : null),
     ...(kind === "prompt" || kind === "agent" || kind === "code" ? routeFactsOf(payload) : null),
+    ...(kind === "team" && teamWorkKeysOf(payload) ? { teamWork: teamWorkKeysOf(payload) as Record<string, unknown> } : null),
     ...(kind === "team" && patternOf(payload.pattern) ? { pattern: patternOf(payload.pattern) as AgentPattern } : null),
     ...(kind === "team" || kind === "agent" ? teamFactsOf(kind, payload) : null),
     ...(kind === "manual" && gateOf(payload) ? { gate: gateOf(payload) as Gate } : null),
@@ -1248,7 +1274,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),
-    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null), ...(serverOf(payload.server) ? { server: serverOf(payload.server) as ToolServer } : null), ...(toolModelsOf(payload.models).length > 0 ? { models: toolModelsOf(payload.models) } : null) } } : null),
+    ...(kind === "tool" ? { app: { ...toolConnectionOf(node), ...(Object.keys(storedPartsOf(payload)).length > 0 ? { parts: storedPartsOf(payload) } : null), scopes: stringOf(payload.scopes)?.trim() ?? null, ...toolExtrasOf(payload), ...(toolAccessOf(payload).account ? { account: toolAccessOf(payload).account as ToolAccount } : null), ...(customEntryOf(payload.service) ? { custom: customEntryOf(payload.service) as CustomEntry } : null), ...(serverOf(payload.server) ? { server: serverOf(payload.server) as ToolServer } : null), ...(toolModelsOf(payload.models).length > 0 ? { models: toolModelsOf(payload.models) } : null) } } : null),
     ...(kind === "file" ? { fileFacts: fileFactsOf(payload) } : null),
     ...(kind === "file" ? { filename: stringOf(payload.title)?.trim() || null, mediaId: stringOf(payload.media_id) } : null),
     ...(kind === "file" && payload.unplaced === true && !node.parent_id ? { unplaced: true as const } : null),
@@ -1267,11 +1293,12 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
 }
 
 /** RT-05: a step's own route, who served its model and which model answered, each only when stored. */
-function routeFactsOf(payload: Payload): Pick<Step, "route" | "servedBy" | "ranAs"> {
+function routeFactsOf(payload: Payload): Pick<Step, "route" | "servedBy" | "ranAs" | "toolsUsed"> {
+  const toolsUsed = toolUsesOf(payload.tools_used);
   const route = routeLinksOf(payload.route);
   const servedBy = servedByOf(payload.served_by);
   const ranAs = ranAsOf(payload.ran_as);
-  return { ...(route.length > 0 ? { route } : null), ...(servedBy ? { servedBy } : null), ...(ranAs ? { ranAs } : null) };
+  return { ...(route.length > 0 ? { route } : null), ...(servedBy ? { servedBy } : null), ...(ranAs ? { ranAs } : null), ...(toolsUsed.length > 0 ? { toolsUsed } : null) };
 }
 
 /** SV-28: a team's instructions, workspace and example run; an agent's handoffs, output rules and rules followed. Each only when said. */
@@ -1443,6 +1470,25 @@ export function buildSteps(tree: readonly NodeTree[]): Step[] {
   return withCodeViews(buildStepsBare(tree), tree);
 }
 
+/** AG-01: each step with the earlier version of an agent it used; the same steps when no agent has had more than one. */
+function withUsedVersions(steps: Step[], tree: readonly NodeTree[]): Step[] {
+  const nodes = new Map(treeNodes(tree).map((node) => [node.id, node] as const));
+  const agents = new Map([...nodes].filter(([, node]) => isVersioned(node) && versionOf(node.payload) > 1));
+  if (agents.size === 0) return steps;
+  const read = (step: Step): Step => {
+    const node = nodes.get(step.id);
+    const said = node ? usedLinesOf(node, agents) : null;
+    return {
+      ...step,
+      ...(said && Object.keys(said.inputs).length > 0 ? { usedVersions: said.inputs } : null),
+      ...(said?.own ? { usedVersion: said.own } : null),
+      children: step.children.map(read),
+      ...(step.sentWith ? { sentWith: step.sentWith.map(read) } : null),
+    };
+  };
+  return steps.map(read);
+}
+
 /**
  * The steps as `buildSteps` reads them, before the code views are worked out. The code views read step numbers, which come from the
  * groups, which come from the steps: this is the one the groups read, so the three cannot loop.
@@ -1452,7 +1498,7 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   const owners = attachmentOwners(tree);
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`).
   const top = byPosition(tree.filter((node) => node.parent_id === null && isStepNode(node) && !owners.has(node.id) && !sitsOffSteps(node)));
-  return withAttachments(withPipeline(withWaits(withReach(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0))), tree, top.map((node) => node.id))), tree, owners);
+  return withAttachments(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), tree, owners);
 }
 
 /**
@@ -1878,6 +1924,12 @@ export function sessionGroups(
     const mine = group.stepNumbers.flatMap((number) => stepsByNumber.get(number) ?? []);
     const across = modelsAcross(group.model, mine, extras.model_changes);
     if (across.length > 0) group.models = across;
+    const switches = switchesOf(group.model, mine, extras.model_changes);
+    if (switches.length > 0) group.switches = switches;
+    const sessionsOwn = new Set([group.model, group.importModel, ...across].map((model) => (model ?? "").toLowerCase()));
+    const own = mine.filter((step) => step.kind === "prompt").flatMap((step) => [step.settings?.model || step.model, ...(step.models ?? []).filter((row) => row.role !== SUBAGENT_ROLE).map((row) => row.model)]);
+    const stepModels = [...new Set(own.flatMap((model) => (model ? [modelLabel(model) || model] : [])))].filter((model) => !sessionsOwn.has(model.toLowerCase()));
+    if (group.model && stepModels.length > 0) group.stepModels = stepModels;
     const started = mine.flatMap(subagentsIn);
     if (started.length > 0) {
       const counts = new Map<string | null, number>();
@@ -2109,7 +2161,7 @@ export async function dismissSentWith(node: BuildNode, key: string): Promise<Bui
 
 /**
  * How an agent or a team runs (CONCEPT §3). "When I asked" (once) is no `runs` at all.
- * Several at the same time needs a count of 2 to 20; the others take one short line.
+ * Several at the same time needs a count, any whole number; the others take one short line.
  */
 export async function setRuns(node: BuildNode, runs: Runs | null): Promise<BuildNode> {
   if (node.type !== AGENT_TYPE && node.type !== TEAM_TYPE) throw refuse("setRuns", "Only an agent or a team has a way it starts.");
@@ -2128,7 +2180,7 @@ function runsPayload(operation: string, runs: Runs | null | undefined): Json | n
   if (runs.how === "parallel") {
     const count = runs.count;
     if (typeof count !== "number" || !Number.isInteger(count) || count < RUNS_COUNT_MIN || count > RUNS_COUNT_MAX) {
-      throw refuse(operation, `Several at the same time is ${RUNS_COUNT_MIN} to ${RUNS_COUNT_MAX} at a time.`);
+      throw refuse(operation, "Several at the same time is a whole number from 1.");
     }
     next.count = count;
   } else if (runs.how === "goal") {
@@ -2182,8 +2234,9 @@ export interface AgentSetup {
  */
 function setupPayload(operation: string, model: string, { harness, builtInCode, models, toolRefs, memory, memoryTidy, changesEachRound }: AgentSetup): Payload {
   const main = model.trim();
-  if (!main) throw refuse(operation, "An agent needs a model.");
-  const out: Payload = { model: main };
+  // AG-02: an agent whose model nobody was asked for is kept without one, a team's first agent too (AG-08).
+  if (!main && models && models.length > 0) throw refuse(operation, "An agent needs a model.");
+  const out: Payload = main ? { model: main } : {};
   const named = harness?.trim();
   if (named) {
     if (named.length > HARNESS_MAX) throw refuse(operation, `Harness: ${HARNESS_MAX} characters max`);
@@ -2248,8 +2301,12 @@ export interface SubagentInput extends SubagentFacts {
   model?: string | null;
 }
 
+/** AG-02: whether work an agent did can go inside this step. */
+export const takesSubagent = (tree: readonly NodeTree[], id: string): boolean => nestHomeRefusal(tree, id, AGENT_TYPE) === null;
+
 /** RT-06 Part 2: a subagent, inside the step (or the subagent) that started it. */
-export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, returned, messages }: SubagentInput): Promise<BuildNode> {
+export async function addSubagent(buildId: string, tree: readonly NodeTree[], parentId: string, { title, model, ...facts }: SubagentInput): Promise<BuildNode> {
+  const { returned, messages } = facts;
   const why = nestHomeRefusal(tree, parentId, AGENT_TYPE);
   if (why) throw refuse("addSubagent", why);
   const name = titleOrNull(title);
@@ -2260,15 +2317,15 @@ export async function addSubagent(buildId: string, tree: readonly NodeTree[], pa
   return placeChildNode(buildId, tree, parentId, {
     type: AGENT_TYPE,
     title: name,
-    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentFactsOf({ returned, messages }) } as unknown as Json,
+    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentPatch(subagentFactsOf(subagentPatch(facts))) } as unknown as Json,
   });
 }
 
-/** A team is never empty: it is made holding one agent, which `model` and the setup describe: the agent that leads it. */
+/** A team is never empty: it is made holding one agent, which `model` and the setup describe. Being first does not make it the lead (AG-08). */
 export async function addTeam(
   buildId: string,
   tree: readonly NodeTree[],
-  { name, model, instructions, session, runs, leadName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; leadName?: string | null } & AgentSetup,
+  { name, model, instructions, session, runs, agentName, ...setup }: { name?: string | null; model: string; instructions?: string; session?: string | null; runs?: Runs | null; agentName?: string | null } & AgentSetup,
 ): Promise<{ team: BuildNode; agent: BuildNode }> {
   await requireLiveType("addTeam", TEAM_TYPE);
   const title = titleOrNull(name);
@@ -2276,10 +2333,10 @@ export async function addTeam(
   const keys = setupPayload("addTeam", model, setup);
   const start = runsPayload("addTeam", runs);
   const team = await placeTopNode(buildId, tree, { type: TEAM_TYPE, title, payload: { ...(session ? { session } : null), ...(start ? { runs: start } : null) } as Json });
-  // SW-08 P1: the lead keeps the name it was given in the Team progression; null shows its default title, as before.
-  const lead = titleOrNull(leadName);
-  if (lead && lead.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
-  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: lead, payload: { system_prompt: instructions ?? "", ...keys } as Json });
+  // SW-08 P1: its first agent keeps the name it was given in the Team progression; null shows its default title, as before.
+  const first = titleOrNull(agentName);
+  if (first && first.length > TITLE_MAX) throw refuse("addTeam", `Title: ${TITLE_MAX} characters max`);
+  const agent = await placeChildNode(buildId, [], team.id, { type: AGENT_TYPE, title: first, payload: { system_prompt: instructions ?? "", ...keys } as Json });
   return { team, agent };
 }
 
@@ -2510,7 +2567,8 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
   if (node.type !== AGENT_TYPE) throw refuse("setAgentSetup", "Only an agent names what ran it.");
   const keys = setupPayload("setAgentSetup", model, setup);
   let payload: Payload = { ...payloadOf(node) };
-  payload.model = keys.model;
+  if (keys.model) payload.model = keys.model;
+  else delete payload.model;
   if ("harness" in setup || "builtInCode" in setup) {
     if (keys.harness) payload.harness = keys.harness;
     else delete payload.harness;
@@ -2544,6 +2602,24 @@ export async function setAgentSetup(node: BuildNode, { model, ...setup }: { mode
     else delete payload.changes_each_round;
   }
   return upsertNode(withPayload(node, payload));
+}
+
+/**
+ * AG-01: a save changed an agent's setup: `before` is its payload as the save found it. When a step used that setup or `changedIn`
+ * says where it changed (`keepsVersion`), it goes to `previous` and the version rises; what names the agent and had not said a
+ * version keeps the one it used. Resolves with every row written, the agent first; none when the setup is as it was or not kept.
+ */
+export async function keepAgentVersion(node: BuildNode, tree: readonly NodeTree[], before: unknown, changedIn: string | null): Promise<BuildNode[]> {
+  if (!isVersioned(node)) return [];
+  const payload = payloadOf(node);
+  const next = withNewVersion(before, payload, changedIn);
+  if (next === payload || !keepsVersion(treeNodes(tree), node.id, versionOf(payload), changedIn)) return [];
+  const rows = [await upsertNode(withPayload(node, next as Payload))];
+  for (const other of treeNodes(tree)) {
+    const kept = other.id === node.id ? null : withAgentVersion(other, node.id, versionOf(payload));
+    if (kept) rows.push(await upsertNode(withPayload(other as unknown as BuildNode, kept as Payload)));
+  }
+  return rows;
 }
 
 /**
@@ -3369,9 +3445,11 @@ export interface ToolTileInput {
   /** RT-04: which MCP server it went through, and the models it ran (`toolServer.ts`). */
   server?: ToolServer | null;
   models?: readonly (string | CustomEntry)[];
+  /** AG-06: the connection's four parts, when More detail said other than the choice fills. */
+  parts?: ConnectionParts;
 }
 
-export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom, server, models }: ToolTileInput): Promise<BuildNode> {
+export async function addToolTile(buildId: string, tree: readonly NodeTree[], { service, connection, scopes, session, permissions, plan, setup, alternatives, runsAt, account, custom, server, models, parts }: ToolTileInput): Promise<BuildNode> {
   const entry = customEntryOf(custom);
   const name = entry ? entry.name : service.trim();
   if (!name) throw refuse("addToolTile", "A tool needs its application.");
@@ -3381,6 +3459,7 @@ export async function addToolTile(buildId: string, tree: readonly NodeTree[], { 
   const payload: Payload = { service: entry ? (entry as unknown as Json) : name, step: true };
   if (connection) payload.connection = connection;
   if (connection === "mcp" && runsAt && TOOL_RUNS_AT.includes(runsAt)) payload.runs_at = runsAt;
+  putParts(payload, parts ?? partsOfConnection(connection, runsAt, name));
   if (did) payload.scopes = did;
   if (session) payload.session = session;
   let extras: Record<string, Json | null>;
@@ -3906,9 +3985,20 @@ export const TOOL_RUNS_AT: readonly ToolRunsAt[] = ["web", "local"];
 /** How a tool was connected, and where an MCP server ran, as saved; null for what was never said. */
 export function toolConnectionOf(node: Pick<BuildNode, "payload">): { connection: ToolConnection | null; runsAt: ToolRunsAt | null } {
   const payload = payloadOf(node);
-  const connection = TOOL_CONNECTIONS.includes(payload.connection as ToolConnection) ? (payload.connection as ToolConnection) : null;
-  const runsAt = connection === "mcp" && TOOL_RUNS_AT.includes(payload.runs_at as ToolRunsAt) ? (payload.runs_at as ToolRunsAt) : null;
+  // AG-06: worked out from the four parts when only they were stored.
+  const connection = TOOL_CONNECTIONS.includes(payload.connection as ToolConnection) ? (payload.connection as ToolConnection) : connectionOfParts(storedPartsOf(payload));
+  const runsAt = connection === "mcp" ? (TOOL_RUNS_AT.includes(payload.runs_at as ToolRunsAt) ? (payload.runs_at as ToolRunsAt) : runsAtOfParts(storedPartsOf(payload))) : null;
   return { connection, runsAt };
+}
+
+/** AG-06: the four parts on an integration's payload, in place of any there. */
+function putParts(payload: Payload, parts: ConnectionParts): void {
+  const kept = storedPartsOf(parts as Record<string, unknown>);
+  for (const key of PART_KEYS) {
+    const value = kept[key];
+    if (value) payload[key] = (typeof value === "string" ? value : redactEntry(value).entry) as unknown as Json;
+    else delete payload[key];
+  }
 }
 
 /** The tools an MCP server's tool was seen calling, with how many times (`payload.tools_used`), most used first. Never typed. */
@@ -3924,9 +4014,10 @@ export function toolsUsedOf(node: Pick<BuildNode, "payload">): { name: string; c
 /**
  * Say how a tool was connected: built into the app, an MCP server, or the maker's own code (`payload.connection`), and
  * for an MCP server whether it ran at a web address or on the maker's computer (`payload.runs_at`). Null takes the
- * answer off; `runs_at` goes when the tool is not an MCP server.
+ * answer off; `runs_at` goes when the tool is not an MCP server. AG-06: the connection's four parts are stored beside it, as
+ * `parts` says them, else as the choice fills them.
  */
-export async function setToolConnection(node: BuildNode, connection: ToolConnection | null, runsAt: ToolRunsAt | null = null): Promise<BuildNode> {
+export async function setToolConnection(node: BuildNode, connection: ToolConnection | null, runsAt: ToolRunsAt | null = null, parts?: ConnectionParts): Promise<BuildNode> {
   if (node.type !== TOOL_TYPE) throw refuse("setToolConnection", "Only a tool is connected.");
   if (connection !== null && !TOOL_CONNECTIONS.includes(connection)) throw refuse("setToolConnection", "That is not a way to connect a tool.");
   if (runsAt !== null && !TOOL_RUNS_AT.includes(runsAt)) throw refuse("setToolConnection", "That is not where a server is hosted.");
@@ -3937,6 +4028,7 @@ export async function setToolConnection(node: BuildNode, connection: ToolConnect
   else delete payload.runs_at;
   // RT-04: only an MCP connection goes through a server.
   if (connection !== "mcp") delete payload.server;
+  putParts(payload, parts ?? partsOfConnection(connection, runsAt, stringOf(payload.service)));
   return upsertNode(withPayload(node, payload));
 }
 

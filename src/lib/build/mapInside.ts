@@ -12,7 +12,7 @@ import { slotsOf, type MapGeometry, type Measure } from "./mapGeometry";
 import { boxOfTile, MAP_LAYOUT_COPY, MAP_LIMITS, MAP_TILE_PARTS, updateBox, type MapBox, type MapLayout, type MapTilePart, type TreeOptions, type TreeResult } from "./mapLayout";
 import { allowedTileSlots, type OrderFacts } from "./mapOrder";
 import { DATASET_USE_LABEL, datasetAccessLine, datasetStructureLine } from "./sourceTiles";
-import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, EFFORT_LABEL } from "./tileExtras";
+import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, EFFORT_LABEL, checkReviewerText } from "./tileExtras";
 
 /** The deepest a tile can be indented. */
 export const MAX_INDENT = 3;
@@ -209,7 +209,7 @@ export function settingsRowsOf(step: Step): { label: string; value: string }[] {
       break;
     case "check":
       add("Method", step.check?.method ? CHECK_METHOD_LABEL[step.check.method] : null);
-      add("Judged by", step.check?.reviewer ? CHECK_REVIEWER_LABEL[step.check.reviewer] : null);
+      add("Judged by", step.check ? checkReviewerText(step.check) : null);
       break;
     case "tool":
       add("Connection", step.app?.connection ? CONNECTION_LABEL[step.app.connection] : null);

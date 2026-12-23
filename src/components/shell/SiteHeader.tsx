@@ -12,15 +12,15 @@
 
 import { SITE_NAME } from "@/lib/site";
 import { Bell, Monitor, Moon, Search, Sun } from "lucide-react";
-import { lazy, memo, startTransition, Suspense, useEffect, useState, type CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/brand/Button";
 import { Icon } from "@/components/brand/Icon";
 import { IconButton } from "@/components/brand/IconButton";
 import { BEAVER_RATIO, BeaverLogo } from "./BeaverLogo";
-import { HeaderJumpSearch } from "./HeaderJumpSearch";
+import { HeaderJumpSearch, type FindResults } from "./HeaderJumpSearch";
 import type { PostingWindow } from "@/pages/site/openbuilds/PostingWindows";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -71,6 +71,8 @@ export interface SiteHeaderViewProps {
   /** Search submit. Defaults to nothing (the compare page). */
   onSearch?: (query: string) => boolean | void;
   searchInitial?: string;
+  /** CN-08: what the search finds as it is typed. */
+  onFind?: FindResults;
   onCreate?: (kind: "build" | "import" | "post" | "connect") => void;
 }
 
@@ -171,6 +173,7 @@ function RefinedSiteHeaderView({
   onNewBuild,
   onSearch,
   searchInitial,
+  onFind,
   onCreate,
 }: SiteHeaderViewProps) {
   const full = useMinWidth(FULL_MIN);
@@ -229,7 +232,7 @@ function RefinedSiteHeaderView({
 
       <span style={{ flexGrow: 1 }} />
 
-      {searchField ? <HeaderJumpSearch signedIn={signedIn} width={full ? 340 : searchFull ? 300 : 220} initialValue={searchInitial} onSubmit={onSearch ?? (() => undefined)} /> : <IconButton icon={Search} glyph="search" boxed={false} label="Search" size={32} data-hover-fill="" onClick={() => setSearchOpen(true)} style={ROUND} />}
+      {searchField ? <HeaderJumpSearch signedIn={signedIn} width={full ? 340 : searchFull ? 300 : 220} initialValue={searchInitial} onSubmit={onSearch ?? (() => undefined)} find={onFind} /> : <IconButton icon={Search} glyph="search" boxed={false} label="Search" size={32} data-hover-fill="" onClick={() => setSearchOpen(true)} style={ROUND} />}
 
       <LazyCreateMenu onChoose={(kind) => { if (!viewer) onSignIn(); else if (onCreate) onCreate(kind); else if (kind === "build") onNewBuild(); }} />
 
@@ -311,6 +314,11 @@ function SiteHeaderContainer() {
     staleTime: 60_000,
   });
   const search = useGallerySearch();
+  const queryClient = useQueryClient();
+  const find = useCallback(
+    (query: string) => queryClient.fetchQuery({ queryKey: ["header-search", query], queryFn: async () => (await import("@/lib/search/headerResults")).findHeaderResults(query), staleTime: 30_000 }),
+    [queryClient],
+  );
   const [params] = useSearchParams();
   const [posting, setPosting] = useState<PostingWindow | null>(null);
 
@@ -349,6 +357,7 @@ function SiteHeaderContainer() {
       }}
       newBuildSecondary={pathname.startsWith("/compose/")}
       onSearch={search}
+      onFind={find}
       searchInitial={isBuildsPath(pathname) ? (params.get("q") ?? "") : ""}
     />
     {posting && <Suspense fallback={null}><PostingWindows window={posting} onClose={() => setPosting(null)} onReopen={setPosting} /></Suspense>}

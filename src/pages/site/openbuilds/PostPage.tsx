@@ -67,6 +67,7 @@ const WORK_COPY_SENT = { report: "Reported. The space's moderators will look at 
 import { CompareWindow } from "./CompareWindow";
 import { compareKey, compareOf, parseCompareKey } from "./compareModel";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
+import { refreshUnseen } from "@/lib/watch/threadOpened";
 import { markPostRead, readPostFollow, setPostFollow, type FollowLevel, type PostFollow } from "@/lib/openbuilds/follows";
 import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
 import { PostNotifications } from "./PostNotifications";
@@ -90,6 +91,7 @@ import {
   type ThreadContext,
 } from "./postModel";
 import { screenError } from "@/lib/auth/authMessages";
+import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const EMPTY_EXTRAS: PostPageExtras = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: null };
@@ -205,7 +207,10 @@ export default function PostPage() {
   };
 
   const like = async (postId: string, on: boolean) => {
-    if (!viewerId) return signIn();
+    if (!viewerId) {
+      finishAfterSignIn("likePost", id, postId);
+      return signIn();
+    }
     const key = postExtrasKey(id, viewerId);
     const was = qc.getQueryData<PostPageExtras>(key);
     const undo = patch(postId, (entry) => ({ ...entry, likeCount: Math.max(0, entry.likeCount + (on ? 1 : -1)) }));
@@ -235,7 +240,10 @@ export default function PostPage() {
   };
 
   const join = async (on: boolean) => {
-    if (!viewerId) return signIn();
+    if (!viewerId) {
+      if (crowd) finishAfterSignIn("join", crowd.space.id);
+      return signIn();
+    }
     if (!crowd) return;
     try {
       await (on ? joinSpace(crowd.space.id) : leaveSpace(crowd.space.id));
@@ -245,6 +253,13 @@ export default function PostPage() {
     }
   };
 
+  /* CN-12: a Like or a Join pressed signed out is finished here, once this reader's own likes and spaces are in. */
+  const own = thread !== null && viewerId !== null && extras.isSuccess && !extras.isPlaceholderData;
+  useFinishAction("likePost", id, own, (postId) => {
+    if (typeof postId === "string" && !data.liked.has(postId)) void like(postId, true);
+  });
+  useFinishAction("join", crowd?.space.id, own, () => void join(true));
+
   const shown = thread ? withoutHidden(thread) : null;
   /* CM-09 Part 3: the reader's level on this post, once following is live; opening it moves where Continue reading starts. */
   const rootId = thread?.rootId ?? "";
@@ -252,8 +267,9 @@ export default function PostPage() {
   const followRead = useQuery({ queryKey: followKey, queryFn: () => readPostFollow(rootId), enabled: rootId.length > 0 && viewerId !== null && !authLoading, staleTime: 60_000 });
   const followLive = followRead.data?.live === true;
   useEffect(() => {
-    if (followLive && rootId) void markPostRead(rootId).catch((error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
-  }, [followLive, rootId]);
+    // CN-09 H15: and everything that says "new" about this post is read again, so it is new nowhere.
+    if (followLive && rootId) void markPostRead(rootId).then(() => refreshUnseen(qc), (error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
+  }, [followLive, rootId, qc]);
   const fresh = useNewReplies(rootId, viewerId);
   const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
@@ -594,6 +610,7 @@ export default function PostPage() {
               }
               crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }, ...(crowd ? [{ label: crowd.space.name, to: `/openbuilds/spaces/${crowd.space.slug}` }] : [])]}
               card={card}
+              answerTo={viewerId ? buildReplyHref(shown.id) : signInTo}
               aiLabel={data.labelled?.has(shown.id) ? aiLabelLine(shown.author?.handle ?? null) : undefined}
               engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
               renderTile={renderTile}

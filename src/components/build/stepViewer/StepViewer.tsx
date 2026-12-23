@@ -148,6 +148,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
         ...pageKit,
         onComment: (target) => (onClose(), pageKit.onComment(target)),
         onSuggest: (id) => (onClose(), pageKit.onSuggest(id)),
+        onShareOutput: pageKit.onShareOutput && ((id) => (onClose(), pageKit.onShareOutput?.(id))),
       },
     [pageKit, onClose],
   );
@@ -161,7 +162,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   );
 
   const say = useCallback((words: string) => void toast(words), []);
-  const ctx = useMemo<StepCardContext>(() => ({ phone, parts: { steps, groups, names, outputs }, onGo: goTo, say }), [phone, steps, groups, names, outputs, goTo, say]);
+  const ctx = useMemo<StepCardContext>(() => ({ phone, parts: { steps, groups, names, outputs, tree }, onGo: goTo, say }), [phone, tree, steps, groups, names, outputs, goTo, say]);
   const last = items[items.length - 1];
   const layout: StepLayoutProps = {
     source,
@@ -248,7 +249,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
           </Dialog.Root>
           <StepWindowKitProvider kit={kit}>
             <FullPromptWindow steps={steps} groups={groups} openId={prompt} mode="reader" names={names} outputs={outputs} onClose={() => setPrompt(null)} onGo={goTo} onCloseAutoFocus={backToCard} />
-            <PartWindow steps={steps} groups={groups} names={names} outputs={outputs} open={part} onClose={() => setPart(null)} onGo={goTo} setupItems={view.setupItems} built={built} results={view.results} onCloseAutoFocus={backToCard} />
+            <PartWindow tree={tree} steps={steps} groups={groups} names={names} outputs={outputs} open={part} onClose={() => setPart(null)} onGo={goTo} setupItems={view.setupItems} built={built} results={view.results} onCloseAutoFocus={backToCard} />
           </StepWindowKitProvider>
         </PieceActionsProvider>
       </StepViewerGoProvider>

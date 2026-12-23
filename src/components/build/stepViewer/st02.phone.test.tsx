@@ -175,6 +175,15 @@ describe("the step viewer on the phone", () => {
     expect(at(viewer).getAttribute("data-viewer-current")).toBe(last);
   });
 
+  it("an agent says its instructions and when it starts once, then the blocks its window reads (AG-07)", () => {
+    const card = now(open(N[22])).querySelector<HTMLElement>("[data-step-card]")!;
+    expect(card.querySelectorAll("[data-step-words]")).toHaveLength(1);
+    expect(within(card).getAllByTestId("step-runs")).toHaveLength(1);
+    expect(within(card).queryByRole("button", { name: "Show the instructions" })).toBeNull();
+    expect(card.querySelector('[data-row="Starts"]')).toBeNull();
+    expect(within(card).getAllByTestId("agent-block").length).toBeGreaterThan(0);
+  });
+
   it("a swipe that ends over the button it began on is not a press of it", () => {
     const viewer = open();
     const chip = within(now(viewer)).getByRole("button", { name: /^Step 9, / });

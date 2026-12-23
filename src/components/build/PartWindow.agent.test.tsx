@@ -49,10 +49,14 @@ function open(definedIn: string[]) {
   return { onGo };
 }
 
+/** AG-07: what is not in the four blocks is behind one link that names it. */
+const openMore = () => fireEvent.click(screen.getByRole("button", { name: /^\d+ more: / }));
+
 describe("an agent's window (CA-13 P5 to P7)", () => {
   it("shows where it runs, a trace link, each helper in full with before and after worked out, and the answer shape", () => {
     open(["code1"]);
-    expect(screen.getByText("Ran in LangChain Deep Agents")).toBeTruthy();
+    expect(screen.getByText("LangChain Deep Agents")).toBeTruthy();
+    openMore();
     const trace = screen.getByTestId("trace-link") as HTMLAnchorElement;
     expect(trace.target).toBe("_blank");
     expect(screen.getAllByTestId("helper-body")).toHaveLength(3);
@@ -63,26 +67,27 @@ describe("an agent's window (CA-13 P5 to P7)", () => {
     expect(screen.getByRole("button", { name: "Copy the setting" })).toBeTruthy();
   });
 
-  it("with a 'defined in' Code tile, the main button copies that tile's real code and the starting point is second", async () => {
+  it("with a 'defined in' Code tile, Copy setup copies that tile's real code (AG-09)", async () => {
     const { onGo } = open(["code1"]);
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: /Defined in kitchen_agent\.py/ }));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: "code1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Copy the code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy setup" }));
     await waitFor(() => expect(written).toBe("agent = create_deep_agent()"));
-    expect(screen.getByRole("button", { name: "Copy as a starting point" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy instructions" }));
+    await waitFor(() => expect(written).toBe("Run the kitchen."));
   });
 
-  it("with none, 'Copy as a starting point' is the only button and says it was written from the page", async () => {
+  it("with none, no setup is offered in its place: only what the agent has (AG-09)", () => {
     open([]);
-    expect(screen.queryByRole("button", { name: "Copy the code" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Copy as a starting point" }));
-    await waitFor(() => expect(written).toContain("create_deep_agent("));
-    expect(written).toContain("ScaledownSummarizationMiddleware");
-    expect(screen.getByText(/not the builder's own code/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy instructions" })).toBeTruthy();
+    for (const name of ["Copy setup", "Copy task input", "Copy setup checklist", "Copy as a starting point"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    expect(screen.queryByText(/Made from the recorded details/)).toBeNull();
   });
 
   it("copies the setting for the Claude API as output_config.format", async () => {
     open([]);
+    openMore();
     fireEvent.click(screen.getByRole("button", { name: "Copy the setting" }));
     await waitFor(() => expect(written).toContain("output_config"));
     expect(JSON.parse(written).output_config.format.type).toBe("json_schema");

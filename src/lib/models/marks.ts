@@ -62,6 +62,21 @@ export const MODEL_MARKS: Readonly<Record<Lab, MarkKey | null>> = {
   "Black Forest Labs": "flux",
   Ideogram: "ideogram",
   Higgsfield: "higgsfield",
+  "Mistral AI": "mistral-color",
+  Cohere: "cohere-color",
+  Amazon: "nova-color",
+  Reka: "reka",
+  "Pika Labs": "pika",
+  Lightricks: "lightricks",
+  Recraft: "recraft",
+  Runway: "runway",
+  "Leonardo.Ai": null,
+  Krea: "krea",
+  Luma: "luma-color",
+  "Stability AI": "stability-color",
+  AI21: "ai21",
+  Baidu: "wenxin-color",
+  Tencent: "hunyuan-color",
 };
 
 const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
@@ -89,6 +104,20 @@ const LAB_MARKS: Readonly<Record<string, MarkKey>> = {
   minimax: "minimax-color",
   "black forest labs": "bfl",
   ideogram: "ideogram",
+  "mistral ai": "mistral-color",
+  cohere: "cohere-color",
+  amazon: "nova-color",
+  reka: "reka",
+  "pika labs": "pika",
+  lightricks: "lightricks",
+  recraft: "recraft",
+  runway: "runway",
+  krea: "krea",
+  luma: "luma-color",
+  "stability ai": "stability-color",
+  ai21: "ai21",
+  baidu: "wenxin-color",
+  tencent: "hunyuan-color",
 };
 
 /** LG-03: the stack value an id or a label names, and its logo; a value with no logo, or no value, is null. */

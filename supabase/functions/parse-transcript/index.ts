@@ -7,6 +7,10 @@
 // propose against, and everything else it returns is a suggestion the intake
 // surface (NS-P14) will let a creator accept, edit or throw away.
 //
+// RT-10: the text may also be a file a harness exported, or several of them as
+// one bundle. `_shared/intake/read-file.ts` takes secrets out before anything
+// reads it, then routes it to the reader whose format it is.
+//
 // AUTHENTICATION. verify_jwt = true in supabase/config.toml, deliberately.
 // Several of the seed functions in this repo are configured verify_jwt = false
 // and are therefore publicly invokable; that is a known defect and not a
@@ -29,7 +33,9 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { withCors } from "../_shared/cors.ts";
-import { MAX_RAW_TEXT_CHARS, parseTranscript } from "../_shared/intake/parsers/transcript.ts";
+import { MAX_RAW_TEXT_CHARS } from "../_shared/intake/parsers/transcript.ts";
+import { readIntakeFile } from "../_shared/intake/read-file.ts";
+import { TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
 
 // CORS comes from ../_shared/cors.ts: `withCors` replaces the headers on every answer below.
 const corsHeaders: Record<string, string> = {};
@@ -137,13 +143,20 @@ async function handle(req: Request): Promise<Response> {
       return fail("That build does not exist or is not yours to draft against.", 403);
     }
 
-    const result = parseTranscript(raw_text, {
-      session_id: crypto.randomUUID(),
-      source_hint: hint,
-    });
+    // RT-10: the kinds of piece the database holds, so none is proposed that it would refuse. Unread, none is assumed.
+    const { data: live } = await supabase.from("node_types").select("key").in("key", [...TILE_RULE_KINDS]);
+    const read = readIntakeFile(
+      raw_text,
+      { session_id: crypto.randomUUID(), source_hint: hint },
+      new Set((live ?? []).map((row: { key: string }) => row.key)),
+    );
+    if (read.kind === "refused") {
+      return fail("Couldn't read that archive. It holds too many files, or a file that can't be opened.", 400);
+    }
+    if (read.kind === "empty") return fail(read.why, 422);
 
     // A proposal. Nothing above wrote, and nothing below writes.
-    return respond(result, 200);
+    return respond(read.result, 200);
   } catch (error) {
     console.error("parse-transcript:", error);
     return fail("parse-transcript failed.", 500);

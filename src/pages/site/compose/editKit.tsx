@@ -8,7 +8,7 @@
 import { useState } from "react";
 
 import { InputsSection, OutputsSection } from "@/components/build/EdgeSections";
-import { MADE_FILE_NAME_MAX, TITLE_MAX, type RuntimePatch } from "@/lib/build/graph";
+import { MADE_FILE_NAME_MAX, TITLE_MAX, type AgentModel, type RuntimePatch } from "@/lib/build/graph";
 import { EDGES_COPY, type EdgeRow } from "@/lib/build/stepEdges";
 
 import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
@@ -16,6 +16,7 @@ import type { GoesRow, InputOption, MakesRow, UseRow } from "./detailsModel";
 import { Block, BlockHead, FieldInput, FileButton, FileLine, Hint, Inline, LabelText, PANEL_LIST, PickerFieldButton, RecipeButton, Row, SegmentedField, Tag, TagList, TextLink } from "./modalRecipes";
 import { modelLabel } from "@/lib/models/registry";
 import { harnessTool, modelMenu } from "@/lib/tools/modelRules";
+import type { ModelLink } from "@/lib/tools/routeModels";
 
 import { rowFromView, useStepEdges } from "./editEdges";
 import { ModelPicker } from "./ModelPicker";
@@ -452,7 +453,7 @@ export interface PromptSession {
  * session reads the session's until it names one, F37), How it was run (a model on the maker's own computer, or with open
  * weights), Uses, Makes and Goes into. The window saves as it goes, so these call their handlers as they are used, as Details did.
  */
-export function PromptEdits({ view, handlers, phone, session, hideModel = false, part = "all" }: { view: Extract<DetailsView, { kind: "prompt" }>; /** WD-04: the window puts Inputs first, then its content, Outputs, and the settings last; "all" is every part in the old order. */ part?: "all" | "inputs" | "outputs" | "settings"; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null; /** SW-01 P2: the window draws the session's line (`SessionSettingsLine`) in place of Model. */ hideModel?: boolean }) {
+export function PromptEdits({ view, handlers, phone, session, hideModel = false, part = "all", route, roles }: { /** RT-07: the step's route and its models, for the model picker. */ route?: readonly ModelLink[]; roles?: readonly AgentModel[]; view: Extract<DetailsView, { kind: "prompt" }>; /** WD-04: the window puts Inputs first, then its content, Outputs, and the settings last; "all" is every part in the old order. */ part?: "all" | "inputs" | "outputs" | "settings"; handlers: PromptEditHandlers; phone: boolean; session?: PromptSession | null; /** SW-01 P2: the window draws the session's line (`SessionSettingsLine`) in place of Model. */ hideModel?: boolean }) {
   const [openModel, setOpenModel] = useState(0);
   const tool = view.tool ?? session?.tool ?? null;
   const fromSession = !view.model && session?.model ? session.model : null;
@@ -472,7 +473,7 @@ export function PromptEdits({ view, handlers, phone, session, hideModel = false,
       {hideModel ? null : (
       <Block label={PROMPT_EDIT_COPY.model}>
         <BlockHead label={PROMPT_EDIT_COPY.model} />
-        <ModelPicker tool={tool} value={view.model} onChange={(model) => handlers.onModel(view.id, model)} phone={phone} name="Model" openSignal={openModel} anyWithoutTool field />
+        <ModelPicker tool={tool} route={route} roles={roles} value={view.model} onChange={(model) => handlers.onModel(view.id, model)} phone={phone} name="Model" openSignal={openModel} anyWithoutTool field />
         {fromSession ? (
           <Hint testId="model-from-session">{PROMPT_EDIT_COPY.fromSession(modelLabel(fromSession))}</Hint>
         ) : !view.model && !session && asksModel ? (

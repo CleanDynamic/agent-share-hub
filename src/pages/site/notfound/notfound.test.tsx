@@ -12,7 +12,7 @@ vi.mock("@/lib/errors/report", () => ({ reportError: (...args: unknown[]) => rep
 
 import NotFoundPage, { NotFoundHere } from "./NotFoundPage";
 import { NotFoundView } from "./NotFoundView";
-import { hintFor, NOT_FOUND_LINE, NOT_FOUND_TITLE, shownPath } from "./notFoundModel";
+import { hintFor, NOT_FOUND_LINE, NOT_FOUND_TITLE, shownPath, wordsOf } from "./notFoundModel";
 
 beforeEach(() => reportError.mockClear());
 
@@ -35,6 +35,16 @@ describe("the model", () => {
   it("cuts the shown path to 60 characters", () => {
     expect([...shownPath("/" + "a".repeat(200))].length).toBe(60);
     expect(shownPath("/short")).toBe("/short");
+  });
+});
+
+describe("the search field (CN-12)", () => {
+  it("holds the words of the address, and searches the Builds page with them", () => {
+    expect(wordsOf("/b2/invoice-reader-app")).toBe("invoice reader app");
+    page("/b2/invoice-reader-app");
+    const field = screen.getByRole("searchbox");
+    expect(field).toHaveValue("invoice reader app");
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
   });
 });
 

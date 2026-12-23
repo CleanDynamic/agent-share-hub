@@ -319,7 +319,7 @@ export function LibraryCollections({ read, items, current, hrefFor, onNew, empty
 /* ── main: the changes ── */
 
 /** Run-based change kinds are gone; what is left is what happened to a saved thing. */
-const CHANGE_WORD: Record<ChangeTag, string> = { EDITED: "Edited", REMOVED: "Removed", REBUILD: "Rebuilt" };
+const CHANGE_WORD: Record<ChangeTag, string> = { EDITED: "Edited", REMOVED: "Removed" };
 
 export function LibraryChanges({ figure, parts, to, rows }: LibraryChangesProps) {
   const phone = useIsPhone();

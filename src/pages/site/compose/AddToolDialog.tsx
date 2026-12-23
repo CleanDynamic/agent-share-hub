@@ -3,7 +3,7 @@
    Since SW-07 it is the Tool progression (`ProgressionWindow`): one question per screen, then the review.
 
    1. Which tool? Any tool (RT-02), the build's own first, then the tools that do the job ("Select a tool"). Required: Next waits.
-   2. How was it connected? The nine ways (`CONNECTION_LABEL`), the six most used first and "Show all 9" for the rest, in the
+   2. How was it connected? The nine ways (`CONNECTION_LABEL`), the six most used first and "Show all 8" for the rest, in the
       choice grid. For an MCP server, a second control on the same screen: Local (stdio) or Remote (HTTP), stored where an MCP
       server's place always was (`payload.runs_at`: `local`, `web`).
       RT-04: under it, "Which server": the tool's own, or another by its link (`toolServer.ts`, `payload.server`).
@@ -34,6 +34,7 @@ import { foundOption, foundText, preparedDescription, type Found } from "@/lib/b
 import { CONNECTION_LABEL, TOOL_CONNECTIONS, TOOL_RUNS_AT, TOOL_SCOPES_MAX, type ToolConnection, type ToolRunsAt } from "@/lib/build/graph";
 import { TOOL_ALTERNATIVES_MAX, TOOL_PLAN_MAX, TOOL_SETUP_LINE_MAX, TOOL_SETUP_MAX, linesOf, type ToolPermission } from "@/lib/build/tileExtras";
 import { TOOL_ACCESSES, TOOL_ACCESS_LABEL, TOOL_ACCOUNTS, TOOL_ACCOUNT_LABEL, accessOfPermission, type ToolAccess, type ToolAccount } from "@/lib/build/toolAccess";
+import { connectionAfter, connectionLine, partsOfConnection, runsAtOfParts, sameParts, PARTS_COPY, type ConnectionParts } from "@/lib/build/connectionParts";
 import { isOfficial, ownServerOf, serverFromLink, toolModelChoices, toolModelName, type ToolServer } from "@/lib/build/toolServer";
 import { saveCustomEntry } from "@/lib/build/customEntries";
 import { CUSTOM_LINK_MAX, CUSTOM_NAME_MAX, labelOf, type CustomEntry, type CustomMadeBy } from "@/lib/build/customEntry";
@@ -49,6 +50,7 @@ import type { EditMode } from "./ModalFrame";
 import { Alert, Block, BlockHead, FieldArea, FieldInput, FoundRow, Hint, OptionGrid, PickerFieldButton, RemovableTag, Row, SegmentedField, TagList, TextLink } from "./modalRecipes";
 import { AppMark, ROUTE } from "./tileRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
+import { ConnectionPartsFields } from "./ConnectionPartsFields";
 import { ServerField } from "./ServerField";
 import { ToolPicker, type PickerExtra } from "./ToolPicker";
 import { PICKER_JOBS } from "./toolPickerModel";
@@ -86,7 +88,7 @@ export const TOOL_DIALOG_COPY = {
     account: "Whose account did it use?",
     needs: "What does it need?",
   },
-  /** "Show all 9": the three ways after the six most used. */
+  /** "Show all 8": the three ways after the six most used. */
   showAll: (n: number) => `Show all ${n}`,
   transport: "Where the server ran",
   transportLocal: "Local (stdio)",
@@ -104,6 +106,8 @@ export const TOOL_DIALOG_COPY = {
   setupCount: (n: number) => `${n} setup ${n === 1 ? "step" : "steps"}`,
   alternativesAnswer: (names: readonly string[]) => `Alternatives: ${names.join(", ")}`,
   moreDetail: "More detail",
+  /** AG-06: the four parts, folded. */
+  lessDetail: "Less detail",
   /** RT-03: a server the registry doesn't list, and a pasted config. */
   anotherServer: "Add another MCP server",
   pasteConfig: "Paste an MCP config",
@@ -147,7 +151,8 @@ export function inputOfServer(server: FoundServer): AddToolInput {
 /** The nine ways a tool was connected, in the words the tile uses. */
 export const CONNECTION_CHOICES: readonly { value: ToolConnection; label: string }[] = TOOL_CONNECTIONS.map((value) => ({ value, label: CONNECTION_LABEL[value] }));
 
-/** SW-07 P1: the six most used ways come first; the rest wait for "Show all 9". */
+/** SW-07 P1: the six most used ways come first; the rest wait for "Show all 8". */
+const CHOICES_ORDER = TOOL_CONNECTIONS;
 export const CONNECTIONS_SHOWN = 6;
 
 /** RT-04: the models shown before "Show all n". */
@@ -185,6 +190,8 @@ export interface AddToolInput {
   server?: ToolServer | null;
   /** RT-04: the models it ran, by id, or whole when custom; absent when none was said. */
   models?: (string | CustomEntry)[];
+  /** AG-06: the connection's four parts, when More detail said other than the choice fills. */
+  parts?: ConnectionParts;
 }
 
 export interface AddToolDialogProps {
@@ -218,6 +225,7 @@ interface Held {
   own: boolean;
   link: string;
   models: (string | CustomEntry)[];
+  parts: ConnectionParts | null;
 }
 
 function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<AddToolDialogProps, "onAdd" | "inBuild" | "seed" | "edit" | "start"> & { onClose: () => void; phone: boolean }) {
@@ -225,6 +233,9 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const [picked, setPicked] = useState<string | null>(seed?.service ?? null);
   const [connection, setConnection] = useState<ToolConnection | null>(seed?.connection ?? null);
   const [runsAt, setRunsAt] = useState<ToolRunsAt | null>(seed?.runsAt ?? null);
+  /** AG-06: the four parts as More detail said them; null while they are what the choice fills. */
+  const [said, setSaid] = useState<ConnectionParts | null>(seed?.parts ?? null);
+  const [detail, setDetail] = useState(false);
   const [did, setDid] = useState(seed?.scopes ?? "");
   const [access, setAccess] = useState<ToolAccess | null>(first.access);
   const [account, setAccount] = useState<ToolAccount | null>(first.account);
@@ -261,7 +272,17 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   };
   const chooseConnection = (next: ToolConnection | null) => {
     setConnection(next);
+    setSaid(null);
     setOwn(next === "mcp");
+  };
+  /** AG-06: where the server ran is one of the four; the other three stay as said. */
+  const chooseRunsAt = (next: ToolRunsAt | null) => {
+    setRunsAt(next);
+    setSaid((now) => {
+      if (!now) return null;
+      const { ran_at: _was, ...rest } = now;
+      return { ...rest, ...partsOfConnection("mcp", next) };
+    });
   };
 
   /** SW-09: found answers into the controls; the questions they answered. */
@@ -308,6 +329,17 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
   const linkedServer = linked && seedServer && link === (seedServer.link ?? seedServer.name) ? seedServer : linked?.server;
   const server: ToolServer | null = !asksServer ? null : linkedServer ? { ...linkedServer, ...(runsAt ? { runs_at: runsAt } : null) } : ownServer && own ? { official: true } : null;
   const choicesOfModels = custom ? null : toolModelChoices(picked);
+  /* AG-06: the choice and its four parts are one answer: either side follows the other. */
+  const fills = partsOfConnection(connection, runsAt, service);
+  const parts = said ?? fills;
+  const chooseParts = (next: ConnectionParts) => {
+    const how = connectionAfter(next, connection);
+    if (how !== connection) setOwn(how === "mcp");
+    setConnection(how);
+    setRunsAt(runsAtOfParts(next));
+    if (how && CHOICES_ORDER.indexOf(how) >= CONNECTIONS_SHOWN) setAll(true);
+    setSaid(next);
+  };
   const input = (): AddToolInput => ({
     service,
     connection,
@@ -321,10 +353,11 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     ...(custom ? { custom: { ...custom, ...(connection === "mcp" && runsAt ? { runs_at: runsAt } : null) } } : null),
     ...(server ? { server } : null),
     ...(models.length > 0 ? { models } : null),
+    ...(sameParts(parts, fills) ? null : { parts }),
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all, custom, own, link, models });
+  const snapshot = (): Held => ({ picked, connection, runsAt, did, access, account, plan, setup, alternatives, all, custom, own, link, models, parts: said });
   const restore = (held: Held) => {
     setPicked(held.picked);
     setConnection(held.connection);
@@ -340,6 +373,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     setOwn(held.own);
     setLink(held.link);
     setModels(held.models);
+    setSaid(held.parts);
   };
 
   /** RT-03: a server by hand: question 1 becomes its rows, MCP server chosen. */
@@ -376,7 +410,9 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
 
   const transport = connection === "mcp" && runsAt ? TRANSPORTS.find((entry) => entry.value === runsAt)?.label : null;
   const needs = [plan.trim() || null, steps.length > 0 ? TOOL_DIALOG_COPY.setupCount(steps.length) : null, alternatives.length > 0 ? TOOL_DIALOG_COPY.alternativesAnswer(alternatives) : null].filter(Boolean).join(" · ");
-  const choices = all ? CONNECTION_CHOICES : CONNECTION_CHOICES.slice(0, CONNECTIONS_SHOWN);
+  // AG-06: copying by hand is a Manual step, so it is offered only on a tool that already says it.
+  const offered = CONNECTION_CHOICES.filter((choice) => choice.value !== "manual" || connection === "manual" || seed?.connection === "manual");
+  const choices = all ? offered : offered.slice(0, CONNECTIONS_SHOWN);
 
   /** RT-04: a model's stored value as a choice's key: its id, or a custom model's name. */
   const keyOf = (model: string | CustomEntry): string => labelOf(model) ?? "";
@@ -444,7 +480,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
                 <FieldInput id={`${uid}-server-link`} phone={phone} value={custom?.link ?? ""} maxLength={CUSTOM_LINK_MAX} placeholder={TOOL_DIALOG_COPY.server.linkPlaceholder} onChange={(event) => setServer({ link: event.target.value })} />
               </Row>
               <Row id={`${uid}-server-at`} label={TOOL_DIALOG_COPY.server.ranAt} group phone={phone} noRule column={ROUTE.labelColumn}>
-                <SegmentedField<ToolRunsAt> label={TOOL_DIALOG_COPY.server.ranAt} phone={phone} items={TRANSPORTS} value={runsAt} onChange={(next) => setRunsAt((current) => (current === next ? null : next))} />
+                <SegmentedField<ToolRunsAt> label={TOOL_DIALOG_COPY.server.ranAt} phone={phone} items={TRANSPORTS} value={runsAt} onChange={(next) => chooseRunsAt(runsAt === next ? null : next)} />
               </Row>
               <Row id={`${uid}-server-by`} label={TOOL_DIALOG_COPY.server.madeBy} group phone={phone} noRule column={ROUTE.labelColumn}>
                 <SegmentedField<CustomMadeBy> label={TOOL_DIALOG_COPY.server.madeBy} phone={phone} items={madeByItems} value={custom?.made_by ?? null} onChange={(next) => setServer({ made_by: custom?.made_by === next ? undefined : next })} />
@@ -523,7 +559,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
     {
       id: "connection",
       title: TOOL_DIALOG_COPY.questions.connection,
-      answer: connection ? [CONNECTION_LABEL[connection], transport, server && !isOfficial(server) ? server.name : null].filter(Boolean).join(" · ") : null,
+      answer: said && !sameParts(said, fills) ? [connectionLine(said), server && !isOfficial(server) ? server.name : null].filter(Boolean).join(" · ") || null : connection ? [CONNECTION_LABEL[connection], transport, server && !isOfficial(server) ? server.name : null].filter(Boolean).join(" · ") : null,
       render: () => (
         <>
           <Block noRule testId="tool-connection">
@@ -532,7 +568,7 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
             {all ? null : (
               <span>
                 <TextLink phone={phone} onClick={() => setAll(true)}>
-                  {TOOL_DIALOG_COPY.showAll(CONNECTION_CHOICES.length)}
+                  {TOOL_DIALOG_COPY.showAll(offered.length)}
                 </TextLink>
               </span>
             )}
@@ -561,6 +597,15 @@ function Form({ onAdd, onClose, phone, inBuild = [], seed, edit, start }: Pick<A
               ))}
             </Row>
           ) : null}
+          <Block noRule={!detail} testId="connection-detail">
+            <span>
+              <TextLink phone={phone} aria-expanded={detail} onClick={() => setDetail((now) => !now)}>
+                {detail ? TOOL_DIALOG_COPY.lessDetail : TOOL_DIALOG_COPY.moreDetail}
+              </TextLink>
+            </span>
+            {detail ? <ConnectionPartsFields parts={parts} onChange={chooseParts} phone={phone} /> : null}
+            <Hint>{PARTS_COPY.byHand}</Hint>
+          </Block>
         </>
       ),
     },

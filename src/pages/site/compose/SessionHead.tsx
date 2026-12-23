@@ -34,6 +34,8 @@ import { TextButton } from "./composeControls";
 import { DragHandle, useNestSession, useNestSessionDrag } from "./listNest";
 import { ImportingTag } from "./ImportingPieces";
 import { ToolMark } from "./refinedPieces";
+import type { RouteStop } from "@/lib/build/route";
+import { SessionTools } from "./RouteLine";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { markFor } from "@/lib/models/marks";
 import { menuItem, menuSurface, text, tnum } from "./refinedStyles";
@@ -44,7 +46,7 @@ import { PICKER_JOBS } from "./toolPickerModel";
 import { RemoveRow, useReason } from "./removePieces";
 import { useBuildSelectionContext } from "./useBuildSelection";
 import { useCrossfade } from "./buildMotion";
-import { size } from "@/lib/theme/space";
+import { size, space } from "@/lib/theme/space";
 import { iconButtonSide } from "./modalRecipes";
 
 import { DM_MONO, textStep } from "@/lib/theme/type";
@@ -52,6 +54,7 @@ import { FAST, STANDARD, prefersReducedMotion } from "@/lib/theme/motion";
 import { EMPTY } from "@/lib/copy/copy";
 import { BottomSheet } from "@/components/shell/BottomSheet";
 import { PLACEMENT_COPY, SETUP_ROW_NAMES, type SetupEntry } from "@/lib/build/placement";
+import { TeammateOf } from "./RouteLine";
 import { DotLine } from "./refinedPieces";
 import { BuildsLink } from "@/components/build/BuildsLink";
 import { harnessHref } from "@/lib/build/buildsLinks";
@@ -61,8 +64,6 @@ export const SESSION_HEAD_COPY = {
   /** SV-05 P3: an import that wrote fewer tiles than its session has prompts. */
   imported: (have: number, of: number) => `${have} of ${of} prompts imported`,
   retry: "Retry",
-  /** F55: the word is "step"; the icon shows the plus. */
-  addToThis: "Add step",
   /** F48: a session with no harness: a button that opens the harness choice. */
   chooseHarness: "Choose harness",
   moveUp: "Move up",
@@ -111,6 +112,8 @@ export interface SessionHeadProps {
   phone: boolean;
   /** How many tiles the session holds. */
   tiles: number;
+  /** RT-08: the tools its steps used, drawn after its harness. */
+  tools?: readonly RouteStop[];
   /** TR-01: how many outputs its steps made, counted apart from its steps. */
   outputs?: number;
   collapsed: boolean;
@@ -251,7 +254,7 @@ const PHONE_DATE = { fontFamily: DM_MONO, fontSize: 13, color: t.label } as cons
 /** CA-15b: the session line's facts, 12.5 `--label`. */
 const quiet = (colour: string) => ({ ...SESSION_META, color: colour, ...tnum, whiteSpace: "nowrap" as const, flexShrink: 0 });
 
-export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, setupEntries, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
+export function SessionHead({ session, tools, phone, tiles, outputs = 0, collapsed, controls, onToggle, first, last, canMove, ops, readerMenu, readerExtra, onOpenWindow, onOpenSetup, setupEntries, onPickApp, onColour, onEdit, inBuild = [], editable, part, importing = false, numberDigits = 1 }: SessionHeadProps) {
   /* CA-22 P4: the folded head's count crossfades when a tile joins or leaves. */
   const countRef = useCrossfade<HTMLSpanElement>(tiles);
   const conversation = usePieceCountsLine("session", session.key);
@@ -393,6 +396,7 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
         ) : null}
         {/* CA-19 P5: a member of a named group says so, just before the session's menu. */}
         <MemberLabel to={refTo({ kind: "session", id: session.key })} />
+        <TeammateOf session={session.key} />
         {session.colour && onColour && editable ? (
           <ColourButton what={`Session ${session.number}`} colour={session.colour} size={phone ? 30 : 22} onPick={(anchor) => onColour(anchor)} />
         ) : null}
@@ -442,7 +446,7 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
           {session.tool !== NO_APP && markFor({ tool: session.tool }) ? <ModelMark tool={session.tool} size={mark} /> : <Glyph name="layers" size={size.icon} />}
         </span>
         <span style={SESSION_ROW_LINES}>
-          {named}
+          {tools?.length ? <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: space[3], minWidth: 0 }}>{named}<SessionTools tools={tools} /></span> : named}
           {session.title ? (
             <span data-testid="session-title-text" {...fullText(session.title)} style={SESSION_ROW_TITLE}>
               <FindHit text={session.title} />
@@ -469,6 +473,7 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
         ) : null}
         {readerExtra}
         <MemberLabel to={refTo({ kind: "session", id: session.key })} />
+        <TeammateOf session={session.key} />
         {phone && collapsed ? null : readerMenu}
         <IconButton
           style={{ ...iconButtonSide(phone), transform: open ? "rotate(180deg)" : "none", transition: prefersReducedMotion() ? "none" : `transform ${FAST}ms ${STANDARD}` }}
@@ -558,6 +563,7 @@ export function SessionHead({ session, phone, tiles, outputs = 0, collapsed, con
           <ToolMark tool={session.tool} size={20} />
         )}
         {named}
+        <SessionTools tools={tools} />
         {importing ? <ImportingTag /> : null}
         {phone ? <div data-testid="session-head-meta" style={{ order: 3, flex: "1 1 100%", display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, minWidth: 0, paddingLeft: 40 }}>{metaRow}</div> : metaRow}
         {maker ? (

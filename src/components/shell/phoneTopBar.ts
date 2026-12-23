@@ -40,6 +40,8 @@ export function phoneBarFor(pathname: string): PhoneBarSpec {
   if (PRIMARY_ROUTES.has(path)) return { left: "account", centre: logo, right: "search" };
   /* 29f: Builds names itself in the bar; its views and table controls sit in More, before Search. */
   if (path === SITE_NAV.gallery || path === "/gallery") return { left: "account", centre: title("Builds"), right: "search", extra: "more" };
+  /* CN-08: a topic's page is Builds under a name its heading says; the views and table controls are in More there too. */
+  if (path.startsWith("/topics/")) return { left: "back", centre: none, right: "search", extra: "more", backTo: SITE_NAV.gallery };
   if (path === SITE_NAV.activity) return { left: "account", centre: title("Activity"), right: "markAll" };
 
   // Sign in, consent, onboarding.

@@ -249,6 +249,7 @@ export const ALLOW: Record<string, Record<string, string>> = {
   "bare-join": {
     "src/pages/site/openbuilds/SpaceView.tsx|Join": "prompt 20 Part C: the phone space head's small Join; named \"Join <space>\" for screen readers",
     "src/pages/site/openbuilds/FindSpacesWindow.tsx|Join": "CM-10: each space's Join in Find spaces, beside the space's name; named \"Join <space>\" for screen readers",
+    "src/pages/site/openbuilds/SpacesPanel.tsx|Join": "CN-06: each space's Join in OpenBuilds' right panel, beside the space's name; named \"Join <space>\" for screen readers",
   },
   "empty-stop": {
     "src/pages/site/settings/AppsView.tsx|No access listed": "a value in an app's hint, beside \"Can access: …\"; not an empty state",

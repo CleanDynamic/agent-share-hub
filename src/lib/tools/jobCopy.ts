@@ -50,6 +50,9 @@ const MAIN_ORDER: readonly JobNumber[] = [2, 1, 8, 7, 6, 9];
 /** The connection jobs, which always come last. */
 const CONNECTION_JOBS: readonly JobNumber[] = [3, 4, 5];
 
+/** RT-09: a row stays short, however many ways in a product has. */
+const CONNECTIONS_SHOWN = 3;
+
 type Made = keyof typeof JOB_COPY.makes;
 
 const MADE_ORDER: readonly Made[] = ["text", "image", "video", "audio"];
@@ -80,7 +83,7 @@ function connectionPart(tool: Pick<Tool, "jobs">): string | null {
   if (has(4)) words.push(JOB_COPY.mcp);
   else if (has(3)) words.push(JOB_COPY.mcpClient);
   for (const way of has(5)?.connections ?? []) words.push(JOB_COPY.connection[way]);
-  return words.length ? words.join(", ") : null;
+  return words.length ? words.slice(0, CONNECTIONS_SHOWN).join(", ") : null;
 }
 
 /** One job's words, or null for a connection job (those are `connectionPart`'s). */
@@ -100,7 +103,9 @@ function jobPart(tool: LineTool, job: JobNumber): string | null {
 function lineOf(tool: LineTool, asked: readonly JobNumber[]): string {
   if (tool.status === "retired") return tool.retired ? JOB_COPY.retired(tool.retired) : "";
   const has = (job: JobNumber) => tool.jobs.some((each) => each.job === job);
-  const first = asked.find((job) => has(job) && !CONNECTION_JOBS.includes(job));
+  const wanted = asked.find((job) => has(job) && !CONNECTION_JOBS.includes(job));
+  // RT-09: a product with a model list of its own (Higgsfield) says what it makes, not that it also routes.
+  const first = wanted === 6 && has(2) && tool.models.mode === "fixed" ? 2 : wanted;
   const main = MAIN_ORDER.find(has);
   const parts = [first, main].filter((job, at, all): job is JobNumber => job !== undefined && all.indexOf(job) === at).map((job) => jobPart(tool, job));
   return [...parts, connectionPart(tool)].filter((part): part is string => Boolean(part)).join(JOB_COPY.join);

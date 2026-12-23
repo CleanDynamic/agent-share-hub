@@ -112,8 +112,8 @@ describe("Add › Code (CA-02 P7)", () => {
     fireEvent.click(screen.getByRole("button", { name: /, Generated with$/ }));
     fireEvent.change(screen.getByRole("combobox", { name: "Find a tool" }), { target: { value: "cursor" } });
     fireEvent.click(screen.getByRole("option", { name: "Cursor" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Opus 5" }));
+    fireEvent.click(screen.getByRole("button", { name: "model" }));
+    fireEvent.click(screen.getByRole("option", { name: "Opus 5" }));
     fireEvent.click(add());
     expect(props.onAdd).toHaveBeenCalledWith({
       steps: [{ source: "export const a = 1;\nexport const b = 2;\n", language: "ts", filename: "app.ts" }],

@@ -26,7 +26,7 @@ describe("groupedBuild (SW-00)", () => {
     expect(steps.map((step) => [step.number, step.id, step.kind])).toEqual([
       ["1", "g1", "prompt"],
       ["2", "g8", "prompt"],
-      // SW-05: the agent Step 2 built (g10) is Built in this session and the dependency repository (g19) is setup: neither is numbered.
+      // SW-05: the agent Step 2 built (g10) is Made in this session and the dependency repository (g19) is setup: neither is numbered.
       ["3", "g11", "check"],
       ["4", "g14", "prompt"],
     ]);

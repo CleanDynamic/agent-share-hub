@@ -22,9 +22,10 @@
 // Every string kept is the file's own. Nothing is summarised or obeyed.
 // =============================================================================
 
-import type { ParseResult, ParseWarning, ProposedNode, SourceRef } from "../envelope.ts";
+import type { ParseResult, ProposedNode, SourceRef } from "../envelope.ts";
 import { redactSecrets } from "../../redact/index.ts";
 import { noteLoss } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { ReaderReading } from "../reader.ts";
 import type { Completeness } from "./pieces.ts";
 
@@ -202,8 +203,10 @@ export function sourceEnvelope<Format extends string, Source extends string>(arg
   nodes: ProposedNode<Source>[];
   text: string;
   reading: ReaderReading;
+  /** RT-10: the tool the file is from, by the site's id. */
+  harness?: string;
 }): ParseResult<Format, Source, "prompt"> {
-  const warnings: ParseWarning[] = args.reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(args.reading);
   return {
     events: [],
     nodes: args.nodes,
@@ -223,5 +226,6 @@ export function sourceEnvelope<Format extends string, Source extends string>(arg
       proposed_outcome: null,
     },
     warnings,
+    ...(args.harness ? { capture: { harness: args.harness, kind: "export_file" as const, format: args.format, version: null } } : {}),
   };
 }

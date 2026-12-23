@@ -102,7 +102,18 @@ export interface SubagentFacts {
   returned?: string;
   /** The messages in its own conversation. */
   messages?: number;
+  /** AG-01: what it was asked, in a line. */
+  sent?: string;
+  /** AG-01: the session of this build it had as its own, by key: a teammate's. */
+  teammate?: string;
+  /** AG-01: a remote agent whose own steps can't be seen. */
+  notShared?: true;
 }
+
+/** AG-01: how a subagent says its insides can't be seen (`payload.internals`). */
+export const INTERNALS_NOT_SHARED = "not_shared";
+/** Said on its tile and beside its box. A state of the record, not a failure. */
+export const INTERNALS_COPY = { notShared: "Internals not shared" } as const;
 
 const messagesOf = (value: unknown): number | null => (typeof value === "number" && Number.isInteger(value) && value > 0 && value <= SUBAGENT_MESSAGES_MAX ? value : null);
 
@@ -113,12 +124,36 @@ export const isSubagentNode = (node: { type: string; parent_id?: string | null; 
 export function subagentFactsOf(payload: Raw): SubagentFacts {
   const returned = said(payload.returned, RETURNED_MAX);
   const messages = messagesOf(payload.messages);
-  return { ...(returned ? { returned } : null), ...(messages ? { messages } : null) };
+  const sent = said(payload.sent, RETURNED_MAX);
+  const teammate = said(payload.teammate_session, SESSION_KEY_MAX);
+  return {
+    ...(returned ? { returned } : null),
+    ...(messages ? { messages } : null),
+    ...(sent ? { sent } : null),
+    ...(teammate ? { teammate } : null),
+    ...(payload.internals === INTERNALS_NOT_SHARED ? { notShared: true as const } : null),
+  };
+}
+
+const SESSION_KEY_MAX = 200;
+
+/** AG-01: what a subagent's window changed, under the keys its node stores. A key left out of `facts` is left as it is. */
+export function subagentPatch(facts: Partial<Record<"returned" | "sent" | "teammate", string | null>> & { messages?: number | null; notShared?: boolean }): Record<string, unknown> {
+  return {
+    ...("returned" in facts ? { returned: facts.returned } : null),
+    ...("messages" in facts ? { messages: facts.messages } : null),
+    ...("sent" in facts ? { sent: facts.sent } : null),
+    ...("teammate" in facts ? { teammate_session: facts.teammate } : null),
+    ...("notShared" in facts ? { internals: facts.notShared ? INTERNALS_NOT_SHARED : null } : null),
+  };
 }
 
 registerCleaners("agent_config", {
   returned: (value) => said(value, RETURNED_MAX) || null,
   messages: (value) => messagesOf(value),
+  sent: (value) => said(value, RETURNED_MAX) || null,
+  teammate_session: (value) => said(value, SESSION_KEY_MAX) || null,
+  internals: (value) => (value === INTERNALS_NOT_SHARED ? INTERNALS_NOT_SHARED : null),
 });
 
 /** What a step holds, in the order it is numbered: its parts as they are, then its subagents. */

@@ -5,6 +5,7 @@
      checklist-recommended  only recommended items open (the Card, and two sessions with no app)
      confirm                nothing open: Publish goes straight to Confirm
      published              a build published 2 days ago; its options menu holds Copy link and Unpublish…
+   `&answering=1` (CN-07): the build answers a topic, so Confirm offers Post and reply, then Post.
    Unpublish… returns the page to a draft, in memory. Nothing is written anywhere. */
 
 import { useMemo, useState } from "react";
@@ -18,6 +19,7 @@ import { DetailsPanel } from "@/pages/site/compose/DetailsPanel";
 import { SandboxView } from "@/pages/site/compose/SandboxView";
 import { SourcesPanel } from "@/pages/site/compose/SourcesPanel";
 
+import { ANSWERING_NOTE } from "./frameChrome";
 import type { DesignPageProps } from "./KitPages";
 
 const noop = () => undefined;
@@ -63,6 +65,7 @@ export default function Ca25Demo({ fit = "board", state = "populated" }: DesignP
       fit={fit}
       {...base}
       title={show === "checklist-full" ? "" : "Bakery homepage"}
+      answering={params.has("answering") ? ANSWERING_NOTE : null}
       lens="list"
       onLens={noop}
       published={published ? { slug: "bakery-homepage-p2m8z4" } : null}

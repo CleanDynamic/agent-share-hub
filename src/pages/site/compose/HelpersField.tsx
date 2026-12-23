@@ -1,8 +1,8 @@
-/* CA-13 P6, CA-15 P7: "Helpers", on an agent: in Details and in the Add agent dialog.
+/* CA-13 P6, CA-15 P7: supporting model calls, on an agent: in Details and in the Add agent dialog.
 
-   The list of supporting models as chips with a Remove each, then "Add a helper": the job first, then the provider (ScaleDown,
+   The list of supporting models as chips with a Remove each, then "Add a supporting model call": the job first, then the provider (ScaleDown,
    TypeSafe or typed), then that job's few fields in sentence case, and under all of them an optional "What it did on the
-   run". The percentage a helper made smaller is never typed: it is worked out from the before and after. */
+   run". The percentage one made smaller is never typed: it is worked out from the before and after. */
 
 import { useId, useState } from "react";
 
@@ -10,7 +10,7 @@ import { Button } from "@/components/brand/Button";
 import { Checkbox } from "@/components/brand/Checkbox";
 import { Segmented } from "@/components/brand/Segmented";
 import { HelperChips } from "@/components/build/RuntimeChips";
-import { HELPER_JOB_LABEL, HELPER_JOBS, HELPERS_MAX, helpersRefusal, type Helper, type HelperDid, type HelperJob } from "@/lib/build/helpers";
+import { HELPERS_LABEL, HELPER_JOB_LABEL, HELPER_JOBS, HELPERS_MAX, helpersRefusal, type Helper, type HelperDid, type HelperJob } from "@/lib/build/helpers";
 import { t } from "@/lib/theme/tokens";
 
 import { Field, TextButton } from "./composeControls";
@@ -134,10 +134,10 @@ export interface HelpersFieldProps {
 }
 
 export const HELPERS_COPY = {
-  title: "Helpers",
-  add: "Add a helper",
-  addThis: "Add helper",
-  remove: (n: number) => `Remove helper ${n}`,
+  title: HELPERS_LABEL,
+  add: "Add a supporting model call",
+  addThis: "Add this call",
+  remove: (n: number) => `Remove supporting model call ${n}`,
 } as const;
 
 export function HelpersField({ helpers, toolNames, decisions, phone, onChange, bare = false }: HelpersFieldProps) {
@@ -173,10 +173,10 @@ export function HelpersField({ helpers, toolNames, decisions, phone, onChange, b
       {open ? (
         <div role="group" aria-label={HELPERS_COPY.add} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 12, background: t.inset, border: `1px solid ${t.tileBorder}`, borderRadius: 6 }}>
           <Field id="helper-job" label="Job" group>
-            <PickMenu label="Job of the helper" phone={phone} value={d.job} options={HELPER_JOBS.map((job) => ({ value: job, label: HELPER_JOB_LABEL[job] }))} onChange={(job) => set({ ...blank(), job, provider: job === "decide" ? "typesafe" : "scaledown" })} />
+            <PickMenu label="Job of the supporting model call" phone={phone} value={d.job} options={HELPER_JOBS.map((job) => ({ value: job, label: HELPER_JOB_LABEL[job] }))} onChange={(job) => set({ ...blank(), job, provider: job === "decide" ? "typesafe" : "scaledown" })} />
           </Field>
           <Field id="helper-provider" label="Provider" group>
-            <Segmented<string> label="Provider of the helper" size={phone ? 50 : 32} fontSize={textStep.meta} items={PROVIDERS} value={d.provider} onChange={(provider) => set({ provider })} />
+            <Segmented<string> label="Provider of the supporting model call" size={phone ? 50 : 32} fontSize={textStep.meta} items={PROVIDERS} value={d.provider} onChange={(provider) => set({ provider })} />
           </Field>
           {d.provider === "typed" ? <input aria-label="Provider name" type="text" value={d.typedProvider} maxLength={40} onChange={(e) => set({ typedProvider: e.target.value })} style={typedField(phone)} /> : null}
           {d.job === "summarize" ? (

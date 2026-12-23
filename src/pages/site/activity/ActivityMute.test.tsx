@@ -10,7 +10,7 @@ import { activityFixture } from "@/dev/fixtures/activity";
 import { ActivityView, type ActivityViewProps } from "./ActivityView";
 import type { ActivityGroup, ActivityRow } from "./activityModel";
 
-const mount = (over: Partial<ActivityViewProps> = {}) => {
+const mount = (over: Partial<ActivityViewProps> = {}, first: Partial<ActivityRow> = {}) => {
   const base = activityFixture();
   const row = (id: string, over: Partial<ActivityRow>): ActivityRow => ({
     id,
@@ -30,7 +30,7 @@ const mount = (over: Partial<ActivityViewProps> = {}) => {
     ...over,
   });
   const groups: ActivityGroup[] = [
-    { day: "Today", rows: [row("r1", {}), row("r2", { kind: "rebuilt", why: "You saved this build", muted: true }), row("r3", { buildId: null, why: null })] },
+    { day: "Today", rows: [row("r1", first), row("r2", { kind: "rebuilt", why: "You saved this build", muted: true }), row("r3", { buildId: null, why: null })] },
   ];
   return render(
     <MemoryRouter>
@@ -40,10 +40,24 @@ const mount = (over: Partial<ActivityViewProps> = {}) => {
 };
 
 describe("Activity rows (CS-11)", () => {
-  it("says why each row is there, and that a muted build is muted", () => {
+  it("says why a row is there in its menu, not on the row, and that a muted build is muted (CN-09 H14)", () => {
     mount({ onMute: vi.fn() });
-    const whys = screen.getAllByTestId("activity-why").map((node) => node.textContent);
-    expect(whys).toEqual(["Your build", "You saved this build · Muted"]);
+    expect(screen.queryByTestId("activity-why")).toBeNull();
+    expect(screen.getAllByTestId("activity-muted").map((node) => node.textContent)).toEqual([" · Muted"]);
+    fireEvent.keyDown(screen.getAllByTestId("activity-row-menu")[0], { key: "Enter" });
+    expect(within(document.body).getByTestId("activity-why").textContent).toBe("Your build");
+  });
+
+  it("offers Mute this thread where the row's thread is known, above the build's (CN-09 H14)", () => {
+    const onMuteThread = vi.fn();
+    const thread = { kind: "post" as const, key: "p1", muted: false };
+    mount({ onMute: vi.fn(), onMuteThread }, { thread, buildId: null });
+    fireEvent.keyDown(screen.getAllByTestId("activity-row-menu")[0], { key: "Enter" });
+    expect(within(document.body).queryByTestId("activity-mute")).toBeNull();
+    const item = within(document.body).getByTestId("activity-mute-thread");
+    expect(item.textContent).toBe("Mute this thread");
+    fireEvent.click(item);
+    expect(onMuteThread).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }), true);
   });
 
   it("offers Mute on the row's menu beside its link, and not on a row about no build", () => {

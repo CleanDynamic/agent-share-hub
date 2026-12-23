@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { useSayCopied } from "@/components/build/justCopied";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePartCommentCounts } from "@/hooks/useBuildComments";
 import { useSavedPieces } from "@/hooks/useSavedPieces";
@@ -32,6 +33,7 @@ export interface StepActions {
 export function useStepActions(build: StepViewerBuild): StepActions {
   const { user, isLoggedIn } = useAuth();
   const navigate = useNavigate();
+  const sayCopied = useSayCopied();
   const live = usePartCommentCounts(build.id, build.published).data;
   const saved = useSavedPieces(build.id, build.published);
   const builder = Boolean(user?.id && user.id === build.builderId);
@@ -48,7 +50,11 @@ export function useStepActions(build: StepViewerBuild): StepActions {
         else signIn(to);
       },
       onCopy: (item) => {
-        void navigator.clipboard?.writeText(copyTextOf(item.entry)).then(() => toast(DONE.copied));
+        void navigator.clipboard?.writeText(copyTextOf(item.entry)).then(() => {
+          toast(DONE.copied);
+          // CN-12: the step's tile then offers "Share what you got".
+          sayCopied(item.id);
+        });
       },
       isSaved: (id) => saved?.isSaved("step", id) ?? false,
       onSave: (id) => {
@@ -56,5 +62,5 @@ export function useStepActions(build: StepViewerBuild): StepActions {
         else if (!isLoggedIn) signIn(`${buildPath(build.slug)}${at(id)}`);
       },
     };
-  }, [build.id, build.slug, builder, isLoggedIn, live, navigate, saved]);
+  }, [build.id, build.slug, builder, isLoggedIn, live, navigate, saved, sayCopied]);
 }

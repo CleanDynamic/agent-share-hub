@@ -68,7 +68,7 @@ const DATASET_WINDOW_AS: Record<string, string> = {
 
 /** SW-07: Details' section, and the question of a progression that asks it. */
 /** SW-08 P1: the Team progression: a team's agents are its first question (an agent's Inside is its prompts, under More detail). */
-const TEAM_REVIEW_AS: Record<string, string> = { Inside: "Which agents are in it?" };
+const TEAM_REVIEW_AS: Record<string, string> = { Inside: "Which agents are in it?", Agents: "Which agents are in it?", Access: "Workspace" };
 const PROGRESSION_REVIEW_AS: Record<string, string> = {
   Tool: "Which tool?",
   "Connection method": "How was it connected?",
@@ -95,18 +95,18 @@ const PROGRESSION_REVIEW_AS: Record<string, string> = {
   "Model tested": "Which model and version?",
   // SW-07 P2: the Agent progression.
   "System instructions": "What is it called, and what is it for?",
-  "Team instructions": "How do they work together?",
+  "Team instructions": "Which agents are in it?",
   "When it starts": "When does it start?",
   Models: "What can it use?",
   Harness: "What can it use?",
   "Available tools": "What can it use?",
-  Memory: "What can it use?",
-  Helpers: "What can it use?",
+  Memory: "What does it remember between sessions?",
+  "Supporting model calls": "What can it use?",
   Approvals: "What could it do without asking?",
-  Limits: "What did it produce?",
+  "Other limits": "What else limits it?",
   "Output and destination": "What did it produce?",
-  "Sample transcript": "What did it produce?",
-  "Orchestration pattern": "How do they work together?",
+  "Sample transcript": "What does its work look like?",
+  "How they worked together": "How did they work together?",
 };
 
 /** SW-06: Details' session section, and the question or More detail field of the Session progression that holds it. */

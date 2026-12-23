@@ -1,4 +1,4 @@
-// SW-05 Part 1 and Part 3: the Setup row under a session's facts line, and Built in this session below its steps, on the List.
+// SW-05 Part 1 and Part 3: the Setup row under a session's facts line, and Made in this session below its steps, on the List.
 
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -58,26 +58,26 @@ describe("the Setup row (SW-05 Part 1)", () => {
   });
 });
 
-describe("Built in this session (SW-05 Part 3)", () => {
-  it("draws each built piece below the session's steps, unnumbered, with Made by Step n, which selects that step", () => {
+describe("Made in this session (SW-05 Part 3)", () => {
+  it("draws each built piece below the session's steps, unnumbered, with the step it was made in, which selects that step", () => {
     const { props } = list((base, key) => {
       const maker = base.steps[0];
-      const piece: BuiltPiece = { step: agent("b1", "Ticket router"), madeBy: { id: maker.id, number: maker.number }, session: key };
+      const piece: BuiltPiece = { step: agent("b1", "Ticket router"), madeBy: { id: maker.id, number: maker.number }, session: key, version: 1 };
       return { built: { [key]: [piece] } };
     });
     const section = screen.getByTestId("built-in-session");
-    expect(within(section).getByTestId("built-label").textContent).toBe("Built in this session");
+    expect(within(section).getByTestId("built-label").textContent).toBe("Made in this session");
     const tile = within(section).getByTestId("built-tile");
-    expect(tile.getAttribute("aria-label")).toBe(`Agent · Made by Step ${props.steps[0].number}: Ticket router`);
+    expect(tile.getAttribute("aria-label")).toBe(`Agent · v1, made in Step ${props.steps[0].number}: Ticket router`);
     expect(within(tile).queryByTestId("inner-card-number")).toBeNull();
-    fireEvent.click(within(tile).getByRole("button", { name: new RegExp(`Made by Step ${props.steps[0].number}`) }));
+    fireEvent.click(within(tile).getByRole("button", { name: new RegExp(`made in Step ${props.steps[0].number}`) }));
     expect(props.onSelect).toHaveBeenCalledWith(props.steps[0].id);
     fireEvent.click(tile);
     expect(props.onSelect).toHaveBeenCalledWith("b1");
   });
 
-  it("says Built in Session n when no step names it", () => {
+  it("says Made in Session n when no step names it", () => {
     list((_, key) => ({ built: { [key]: [{ step: agent("b2", "Support team"), madeBy: null, session: key }] } }));
-    expect(screen.getByTestId("built-tile").getAttribute("aria-label")).toBe("Agent · Built in Session 1: Support team");
+    expect(screen.getByTestId("built-tile").getAttribute("aria-label")).toBe("Agent · Made in Session 1: Support team");
   });
 });

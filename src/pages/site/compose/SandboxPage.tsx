@@ -26,6 +26,8 @@
 import { labelOf } from "@/lib/build/customEntry";
 import { HELP_LINE_COPY, HelpRequestsProvider, SHARE_UPDATED_BODY } from "@/components/build/HelpRequestLine";
 import { createReply } from "@/lib/openbuilds/posts";
+import { BuildConnectionsProvider, type BuildConnections } from "@/components/build/BuildConnections";
+import { useDatasetUse } from "@/hooks/useDatasetUse";
 import { listHelpRequests } from "@/lib/openbuilds/connections";
 import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
@@ -46,7 +48,7 @@ import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepTitle, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -90,6 +92,7 @@ import { useClassificationCard } from "./useClassificationCard";
 import { useStoredBuildCounts, useStoredModelsUsed } from "./useStoredBuildCounts";
 import { windowOrder } from "@/lib/build/windowPlace";
 import { effectiveSettings, modelsRunOn } from "@/lib/build/effectiveSettings";
+import { routeOf } from "@/lib/build/route";
 import { storedCountsOf } from "@/lib/build/buildCounts";
 import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
 import { AddMenu, SandboxView, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
@@ -112,6 +115,8 @@ import type { AddRepoDialog as AddRepoDialogImpl } from "./AddRepoDialog";
 import type { AddSystemPromptDialog as AddSystemPromptDialogImpl } from "./AddSystemPromptDialog";
 import type { DecisionInput } from "@/lib/build/graph";
 import { DEFAULT_AGENT_MODEL, type AddAgentInput, type AgentSeed } from "./AddAgentDialog";
+import type { AgentPathsData } from "./AgentPathFields";
+import { agentChangeWrites, agentCurrent, editTitle } from "./tileEdits";
 import { AddAgentOrTeamDialog, type AddTeamInput } from "./AddTeamDialog";
 import { ADD_FLASH_MS, BuildList, partName, type AddAsAgentInput, type PendingAdd } from "./BuildList";
 import { useComposerScrollPadding } from "./composeChrome";
@@ -126,7 +131,8 @@ import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
-import { builtBySession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { teammateSessions } from "@/lib/build/teammates";
+import { madeInSession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -137,8 +143,10 @@ import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
 import { MAP_COPY, SessionMapColumn, NoMap } from "./SessionMap";
 import type { SessionMapPanel as SessionMapPanelImpl } from "./SessionMapPanel";
+import { teamConnections, teamLinksOf } from "@/lib/build/teamLinks";
 import { makerMapOf, mapViewOf, type MapSettings } from "@/lib/build/making";
 import { MAP_EDIT_COPY, mapEditPatch, type MapEdit } from "@/lib/build/mapEdits";
+import { addressedStep, landWhenDrawn, mapTileOf, useSelectionAddress } from "@/pages/site/build/selectionAddress";
 import { MomentMap } from "@/pages/site/build/MomentMap";
 import { stepsViewOf } from "@/pages/site/build/stepsViewOf";
 import { suggestUses } from "@/lib/build/suggest";
@@ -163,6 +171,7 @@ import { BoxTitleSinkContext } from "./modalRecipes";
 import { BuildHistoryContext, useBuildHistory } from "./useBuildHistory";
 import { useUseThis } from "./useUseThis";
 import { useSourceChange } from "./useSourceChange";
+import { CopyChangesProvider } from "./copyChanged";
 import { rowOf } from "./useComposeNodes";
 import { ComposeDnd } from "./ComposeDnd";
 import type { IncomingAdd } from "./useBuildSorting";
@@ -185,6 +194,7 @@ import { scrollToShow } from "./pageScroll";
 import { MotionChannel, MotionChannelContext } from "./listMotion";
 import { BASE, scrollBehavior } from "@/lib/theme/motion";
 import type { Drawn } from "@/lib/build/buildSelection";
+import { VERSION_COPY } from "@/lib/build/agentVersions";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { GroupLabelsProvider } from "./groupLabels";
@@ -255,6 +265,8 @@ const PUBLISH_OFFLINE = "You're offline. Post when you reconnect.";
 /** The later of two moments, either of which may be missing. */
 /** SV-07 P3: where a jump tab puts a session's head: this far below the sticky header. */
 const JUMP_GAP = 24;
+/** How long "Readers can still see v1" stays, long enough to press Remove; the agent's window has Remove for good. */
+const VERSION_NOTICE_MS = 20_000;
 
 /** SV-26 P3: these windows load the first time they open, or at idle once the composer is ready (lazyWindow.tsx). */
 const AddManualStepDialog = lazyWindow<ComponentProps<typeof AddManualStepDialogImpl>>(() => import("./AddManualStepDialog").then((m) => ({ default: m.AddManualStepDialog })), (p) => p.open);
@@ -397,7 +409,10 @@ function SandboxPageBody() {
     await flushThread();
     return true;
   }, [flushThread]);
-  const onPublish = useCallback(() => viewProps.onPublish(), [viewProps]);
+  /* CN-07: "in 3 other builds" on a dataset's tile. Nothing else of the build page's connections is said here. */
+  const datasetIn = useDatasetUse(buildId, nodes.tree);
+  const connections = useMemo<BuildConnections>(() => ({ save: null, usedIn: new Map(), datasetIn }), [datasetIn]);
+  const onPublish = useCallback((options?: { reply?: boolean }) => viewProps.onPublish(options), [viewProps]);
   /* CA-23: the one pending-writes count, and whether there is a connection. The write guard holds writes while there is none. */
   useConnectionWatch();
   /* CA-23 P4: two tabs (or two devices) on one build. What each clash is called and where it falls is said once the page knows its tiles (`describeClash`, below). */
@@ -433,6 +448,8 @@ function SandboxPageBody() {
 
   const [lens, setLens] = useState<SandboxLens>("list");
   const onLens = useCallback((next: SandboxLens) => setLens(next), []);
+  /** CN-11: the lens last landed on, for the selected step to come into view on the one switched to. */
+  const lensWas = useRef<SandboxLens>("list");
 
   /* CA-21 P7: the session on its way, for the List to open a lane for and fill; it lets go when its animation is over. */
   const [arriving, setArriving] = useState<Arriving | null>(null);
@@ -536,10 +553,10 @@ function SandboxPageBody() {
 
   /* ── agents and teams (UI-P69) ── */
 
-  const teamType = useNodeType(compose.nodeTypes, "team");
-  const teamsAvailable = Boolean(teamType?.is_active);
   const [addAgentOpen, setAddAgentOpen] = useState(false);
   /** CA-13 P1, P2: Add › Decision, disabled until the `decision` node type is live. */
+  /** AG-02: a build can't hold a team until the site's `team` type is switched on. */
+  const teamsAvailable = Boolean(useNodeType(compose.nodeTypes, "team")?.is_active);
   const decisionType = useNodeType(compose.nodeTypes, "decision");
   const decisionAvailable = Boolean(decisionType?.is_active);
   const [addDecisionOpen, setAddDecisionOpen] = useState(false);
@@ -594,6 +611,12 @@ function SandboxPageBody() {
   const [addManualOpen, setAddManualOpen] = useState<boolean | "approval">(false);
   /** CA-03 P5: Add › Check. */
   const [addCheckOpen, setAddCheckOpen] = useState(false);
+  /** AG-05: the Check window, opened on an agent whose work a model reviewed. */
+  const [reviewed, setReviewed] = useState<{ id: string; model: string | null } | null>(null);
+  const addReviewer = useCallback((id: string, model: string | null) => {
+    setReviewed({ id, model });
+    setAddCheckOpen(true);
+  }, []);
   /** CA-02 P6: Add › Tool names its tool first. */
   const [addToolOpen, setAddToolOpen] = useState(false);
   /** CA-02 P7: Add › Code, and "Keep it as code" with the text pasted into Typed here, which waits to hear it was saved. */
@@ -646,7 +669,10 @@ function SandboxPageBody() {
   /** "Name a file it makes": the prompt whose Makes field Details opens, and when it was asked. */
   const [focusMakes, setFocusMakes] = useState<{ id: string; at: number } | null>(null);
   const onAddPromptFocus = useCallback((): boolean => {
-    if (lens !== "list") flushSync(() => onLens("list"));
+    if (lens !== "list") {
+      lensWas.current = "list"; // The field comes into view here, not the selected step.
+      flushSync(() => onLens("list"));
+    }
     /* CA-14 P5: the prompt box stands inside the session being added to; it is opened in this tap (flushSync), so the
        field exists to take focus before the tap ends and an iPhone raises its keyboard. */
     flushSync(() => promptOpenRef.current?.());
@@ -704,7 +730,7 @@ function SandboxPageBody() {
     [steps, groupOutputsByStep],
   );
   /* SW-05: what each session built (below its steps) and each session's Setup row, worked out from the stored nodes. */
-  const builtBySessionKey = useMemo(() => Object.fromEntries(builtBySession(tree, steps)), [tree, steps]);
+  const builtBySessionKey = useMemo(() => Object.fromEntries(madeInSession(tree, steps)), [tree, steps]);
   /** SW-05a Part 4: the setup item whose read-only window is open (no setup kind has a window of its own). */
   const [setupOpen, setSetupOpen] = useState<string | null>(null);
   const setupItemsShown = useMemo(() => setupItemViews(tree, sessionNumbersOf(tree, madeShown as Making, steps)), [tree, madeShown, steps]);
@@ -764,7 +790,10 @@ function SandboxPageBody() {
   }, []);
   /* CS-04 P2: Edit on a step in the build page's window opens the composer at it (`?step=<node id>`): selected once, then scrolled in. */
   const [composeParams] = useSearchParams();
-  const wantedStep = composeParams.get("step");
+  /* CN-11: or at the step its own address names, which the last selection left there. */
+  const [openedAt] = useState(addressedStep);
+  const wantedStep = openedAt ?? composeParams.get("step");
+  useSelectionAddress(selectedId);
   const wantedDone = useRef(false);
   useEffect(() => {
     if (!wantedStep || wantedDone.current || steps.length === 0) return;
@@ -780,6 +809,14 @@ function SandboxPageBody() {
     tile.scrollIntoView?.({ block: "nearest" });
     setReveal(null);
   }, [reveal, steps, tree]);
+  /* CN-11: switching between List and Map keeps the selected step in view, in the middle on both. */
+  useEffect(() => {
+    if (lensWas.current === lens) return;
+    lensWas.current = lens;
+    if (!selectedId) return;
+    return landWhenDrawn(() => (lens === "list" ? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(selectedId)}"], [data-node-id="${CSS.escape(selectedId)}"]`) : mapTileOf(selectedId)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lens]);
   const onNameMade = useCallback((stepId: string) => {
     select(stepId);
     setFocusMakes({ id: stepId, at: Date.now() });
@@ -1396,6 +1433,8 @@ function SandboxPageBody() {
   const [editId, setEditId] = useState<string | null>(null);
   /** Synth 09: the text box a tile's titled row asked to open in the notepad, with the tile's window under it. */
   const [editBox, setEditBox] = useState<string | null>(null);
+  /** The window opens at one question: AG-07, the panel's Answer (its output); AG-08, a team's sentence (how they worked together). */
+  const [openAt, setOpenAt] = useState<"output" | "together" | null>(null);
   /** SV-28 P7: the agent or team whose setup prompt is shown; copying it loads the assembler on the click. */
   /* CM-04: the post keeps what it was given; "Share the updated version" adds a reply with the piece as it is now (a draft's, a copy). */
   const shareUpdated = useCallback(
@@ -1438,23 +1477,23 @@ function SandboxPageBody() {
   const copySetup = (text: string) => void navigator.clipboard?.writeText(text).then(() => buildHistory.notify(DONE.setupCopied, { undo: false }), () => undefined);
   const onSetupPrompt = (id: string, how: "copy" | "show") =>
     how === "show" ? setPromptFor(id) : void import("@/lib/build/setupPrompt").then((m) => copySetup(m.setupPromptOf(id, { tree: nodes.current(), showCost: true }).text));
-  const editView = useMemo(
-    () =>
-      editId
-        ? resolveView({
-            selectedId: editId,
-            steps,
-            groups,
-            tree,
-            sources: sourceSessionRows,
-            sourceFiles: sourceFileRows,
-            promptsState: sessions.promptsState,
-            intoResult: listFacts.intoResult,
-            media: mediaFacts,
-          })
-        : null,
-    [editId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+  /** A tile as its own window reads it. */
+  const viewOf = useCallback(
+    (id: string) =>
+      resolveView({
+        selectedId: id,
+        steps,
+        groups,
+        tree,
+        sources: sourceSessionRows,
+        sourceFiles: sourceFileRows,
+        promptsState: sessions.promptsState,
+        intoResult: listFacts.intoResult,
+        media: mediaFacts,
+      }),
+    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
   );
+  const editView = useMemo(() => (editId ? viewOf(editId) : null), [editId, viewOf]);
   /* Synth 09: the tile's own window starts from its box titles and writes them back when it is saved. */
   const editTitles = useMemo(() => {
     const step = editId ? findStepIn(steps, editId) : null;
@@ -1475,12 +1514,15 @@ function SandboxPageBody() {
   const openTile = useCallback(
     (id: string) => {
       select(id);
+      setOpenAt(null);
       const part = allParts(steps).find((candidate) => candidate.id === id);
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
       else setEditId(id);
     },
     [steps, select],
   );
+  const editTogether = useCallback((id: string) => { openTile(id); setOpenAt("together"); }, [openTile]);
+  const answerOutput = useMemo(() => (selectedId ? () => { openTile(selectedId); setOpenAt("output"); } : undefined), [selectedId, openTile]);
   /** F11: "Open prompt" selects the prompt it opens. */
   const openPrompt = useCallback(
     (id: string) => {
@@ -1637,6 +1679,14 @@ function SandboxPageBody() {
     },
     [prompts, afterWrite, settleSeed, sessionToWrite, select],
   );
+
+  /** AG-01: a version kept on a posted build is public, so the save says so, with Remove beside it. */
+  const posted = (build as { status?: string } | null)?.status !== undefined && (build as { status?: string } | null)?.status !== "draft";
+  const onKeepVersion = async (id: string, before: unknown, changedIn: string | null) => {
+    const kept = await prompts.keepVersion(id, before, changedIn);
+    if (kept === null || !posted) return;
+    toast(VERSION_COPY.readersSee(kept), { duration: VERSION_NOTICE_MS, action: { label: VERSION_COPY.remove, onClick: () => void track(VERSION_COPY.removed(kept), () => prompts.removeVersion(id, kept)) } });
+  };
 
   /** SW-08 P1: a team, made with every agent the Team progression added; then it is selected, as an agent is. */
   const onAddTeam = useCallback(
@@ -2691,8 +2741,7 @@ function SandboxPageBody() {
   };
 
   /* ── CA-17 P4: the map of sessions ── */
-  const published = (build as { status?: string } | null)?.status !== undefined && (build as { status?: string } | null)?.status !== "draft";
-  const mapSettings = makerMapOf(made, published);
+  const mapSettings = makerMapOf(made, posted);
   const mapModel = useMemo(() => sessionMapFor({ groups, steps, files: mapFiles, making: madeShown }), [groups, steps, mapFiles, madeShown]);
   /** The map's selected session: a session's key held in the page's selection (a link to a session selects it too). */
   const mapSelected = selectedId && mapModel.sessions.some((session) => session.key === selectedId) ? selectedId : null;
@@ -2746,12 +2795,14 @@ function SandboxPageBody() {
     },
     [buildId, edits, buildHistory, nodes, queryClient],
   );
+  /* CN-11: the Map selects what the List and Details do. */
+  const mapSelection = useMemo(() => ({ selectedId, select }), [selectedId, select]);
   const mapColumn =
     mapSettings && mapActive ? (
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} /> : null}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} selection={mapSelection} /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),
@@ -2763,14 +2814,17 @@ function SandboxPageBody() {
     );
   /* SV-27 P10: Sessions or Architecture. The Map stays open to a build with deployment tiles even under two sessions; the choice
      is stored through the making writer (`making.map.view`) and changes at once. The architecture view is its own chunk. */
+  const placed = deploymentTiles.length > 0 || steps.some((step) => step.kind === "retrieval" || step.kind === "decision");
+  // AG-08: a team's connections are drawn between its agents' boxes, which only the Architecture view has.
+  const teamConnected = !placed && steps.some((step) => step.kind === "team" && teamConnections(teamLinksOf(step.teamWork, step.children.filter((child) => child.kind === "agent").map((agent) => agent.id))).length > 0);
   const architectureColumn =
-    mapSettings && (deploymentTiles.length > 0 || steps.some((step) => step.kind === "retrieval" || step.kind === "decision")) ? (
+    mapSettings && (placed || teamConnected) ? (
       <Suspense fallback={mapColumn}>
-        <MapViews made={made} sessions={savedGroups.length} tree={tree} direction={mapSettings.direction} sessionsMap={mapColumn} onView={(view) => changeMap({ ...mapSettings, view })} onOpen={select} />
+        <MapViews made={made} teamOnly={!placed} sessions={savedGroups.length} tree={tree} direction={mapSettings.direction} sessionsMap={mapColumn} onView={(view) => changeMap({ ...mapSettings, view })} onOpen={select} />
       </Suspense>
     ) : null;
   // MS-05: the canvas takes the panel's width in the Sessions view; the Architecture view keeps the panel beside it.
-  const architectureShown = Boolean(architectureColumn) && mapViewOf(made, true, savedGroups.length) === "architecture";
+  const architectureShown = Boolean(architectureColumn) && mapViewOf(made, placed, savedGroups.length) === "architecture";
   const mapPanel = mapSettings && mapActive && architectureShown ? <SessionMapPanel model={mapModel} selected={mapSelected} onOpenInBuild={openInBuild} onOpenTile={openTileInBuild} /> : null;
 
   /** The handlers Details had, which its tiles' windows now call (CA-18). */
@@ -2852,8 +2906,8 @@ function SandboxPageBody() {
       setCodePlace({ role: "manual", stepId: manualId, stepNumber: steps.find((candidate) => candidate.id === manualId)?.number ?? null });
       setAddCodeOpen(true);
     },
-    onAddTeamAgent: (teamId, input) => {
-      void prompts.addAgentOrTeam({ ...input, kind: "agent", parentId: teamId }).then((id) => id && afterWrite());
+    onAddTeamAgents: (teamId, agents, work) => {
+      void prompts.addTeamAgentsOf(teamId, agents, work).then(afterWrite);
     },
     onToggleSessionPrompt: (session, row, on) => {
       if (on) {
@@ -2877,6 +2931,7 @@ function SandboxPageBody() {
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
     onAgentNotes: prompts.setAgentNotes,
+    onAgentVersion: onKeepVersion,
     onSessionTogether: (key, keys) => void onSessionTogether(key, keys),
     onDownload: (id) => void download(id),
     onFields: prompts.setFields,
@@ -2922,7 +2977,7 @@ function SandboxPageBody() {
     return track(sentence, async () => prompts.move(id, by)).then(() => setSessionSaid(said));
   };
   const subagentHome = subagentIn ? windowOrder(steps).find((step) => step.id === subagentIn.id) : undefined;
-  const subagentStep = subagentHome ? { id: subagentHome.id, number: subagentHome.number, tool: effectiveSettings({ steps, groups }, subagentHome.id)?.tool ?? null } : null;
+  const subagentStep = subagentHome ? { id: subagentHome.id, number: subagentHome.number, tool: effectiveSettings({ steps, groups }, subagentHome.id)?.tool ?? null, route: routeOf(subagentHome, { steps, groups, names: listFacts.names }) } : null;
   const stepOf = {
     // F16: a prompt added from the composer says "Prompt added" with Undo (the history's notice, six seconds).
     prompt: (input: Parameters<typeof onAddPrompt>[0]) => track(ADDED.prompt, () => onAddPrompt(input), { notice: COMPOSER_ADDED_COPY.prompt }),
@@ -2967,6 +3022,58 @@ function SandboxPageBody() {
     dropOnStep: asStep((id: string) => `Attached a file to ${whatIs(id)}`, onDropOnStep),
     setup: asStep("Added setup files", addSetup),
   };
+  /** AG-03: the session a new agent goes into: its approvals are followed, and a file that names no model ran on its. */
+  const agentGroup = addAgentOpen && currentSession ? groups.find((group) => groupKey(group) === currentSession) : undefined;
+  const agentSession = agentGroup && !agentGroup.implicit ? { number: agentGroup.number, mode: agentGroup.extras?.approval_mode ?? null, harness: agentGroup.tool, model: agentGroup.model } : null;
+  /** AG-02: what Add an agent knows of the build, worked out only while it is open: the agents a change can be of, the steps work can go inside, and where each is saved. */
+  const agentPaths: AgentPathsData | undefined = addAgentOpen
+    ? {
+        agents: windowOrder(steps)
+          .filter((step) => step.kind === "agent" && !step.subagent)
+          .map((step) => ({
+            id: step.id,
+            label: `${step.number} · ${stepTitle(step)}`,
+            current: () => {
+              const found = viewOf(step.id);
+              return found?.kind === "agent" ? agentCurrent(found) : null;
+            },
+          })),
+        steps: windowOrder(steps)
+          .filter((step) => step.number)
+          .map((step) => ({
+            id: step.id,
+            label: `${stepLabel(step.number)} · ${stepTitle(step)}`,
+            holds: takesSubagent(tree, step.id),
+            tool: effectiveSettings({ steps, groups }, step.id)?.tool ?? null,
+            route: routeOf(step, { steps, groups, names: listFacts.names }),
+          })),
+        sessions: teammateSessions(groups),
+        // AG-03: an AGENTS.md is no agent; it goes in as the file it is.
+        onAddFile: (file) => void asStep(ADDED.file, () => addOneFile(file, "add", null, null, true))().then((node) => {
+          if (!node) return;
+          select(node.id);
+          afterWrite();
+        }),
+        onChangeAgent: (id, input, changedIn, run) => {
+          const found = viewOf(id);
+          if (found?.kind !== "agent") return;
+          const writes = agentChangeWrites(found, input, changedIn, detailsStepped, run?.filled);
+          select(id);
+          const words = run?.words;
+          if (writes.length === 0 && !words) return;
+          void track(`Saved ${editTitle(found)}`, async () => {
+            for (const write of writes) write();
+            if (words) await prompts.addNote(id, words);
+          });
+        },
+        onAddInside: (stepId, input) =>
+          void stepOf.subagent(stepId, input).then((id) => {
+            if (!id) return;
+            select(id);
+            afterWrite();
+          }),
+      }
+    : undefined;
 
   /* UX-02 P3: a row of Sources dropped on the List. A file is written through P1's path (or inside the step it was let go over); a
      session through the + path, then put where it was dropped by the same move a dragged session makes, in the same step, so one
@@ -3205,10 +3312,12 @@ function SandboxPageBody() {
         }}
       />
       <RemovedKeysProvider buildId={buildId}>
+      <BuildConnectionsProvider value={connections}>
       <HelpRequestsProvider requests={helpRequests.data} onShare={shareUpdated}>
       <PartRegistryProvider registry={registry}>
       <GroupLabelsProvider making={makingDrawn} onOpen={referenceActions.openGroup}>
       <DetailsReferencesProvider value={detailsRefs}>
+      <CopyChangesProvider tree={nodes.tree} buildId={buildId} parentBuildId={build?.parent_build_id ?? null}>
       {/* UX-02 P3: one drag context round Sources and the List, so a row of Sources can be dropped on the build. */}
       <ComposeDnd phone={phone}>
       <SandboxView
@@ -3258,10 +3367,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} plan={plan} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} />
+          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3272,6 +3381,7 @@ function SandboxPageBody() {
             phone={phone}
             steps={steps}
             costGroups={groups}
+            groups={groups}
             dividers={dividerRows}
             emptySessions={emptySessions}
             onPickApp={(key, tool) => void onPickApp(key, tool)}
@@ -3289,6 +3399,7 @@ function SandboxPageBody() {
             onRemove={actions.removeTile}
             onAddAgentPrompt={stepOf.agentPrompt}
             onAddAgentTo={(teamId) => void stepOf.agentTo(teamId)}
+            onEditTogether={editTogether}
             onAddFromLibrary={onAddFromLibraryTo}
             onAttach={pickForStep}
             onNameMade={onNameMade}
@@ -3428,10 +3539,12 @@ function SandboxPageBody() {
         mapAvailable={mapAvailable}
       />
       </ComposeDnd>
+      </CopyChangesProvider>
       </DetailsReferencesProvider>
       </GroupLabelsProvider>
       </PartRegistryProvider>
       </HelpRequestsProvider>
+      </BuildConnectionsProvider>
       </RemovedKeysProvider>
       {library ? (
         <Suspense fallback={null}>
@@ -3448,9 +3561,12 @@ function SandboxPageBody() {
         open={addAgentOpen}
         onOpenChange={onAgentDialog}
         nextNumber={steps.length + 1}
-        teamsAvailable={teamsAvailable}
+       
         seed={agentSeed}
         inBuild={inBuild}
+        paths={agentPaths}
+        inherited={{ session: agentSession }}
+        teamsAvailable={teamsAvailable}
         onAdd={(input) => void stepOf.agent(input)}
         onAddTeam={(input) => void stepOf.team(input)}
       />
@@ -3485,7 +3601,7 @@ function SandboxPageBody() {
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
-      <AddCheckDialog open={addCheckOpen} onOpenChange={setAddCheckOpen} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={testedStepOf(steps, afterStep?.id ?? null)} />
+      <AddCheckDialog open={addCheckOpen} onOpenChange={(open) => { setAddCheckOpen(open); if (!open) setReviewed(null); }} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={reviewed?.id ?? testedStepOf(steps, afterStep?.id ?? null)} reviewedBy={reviewed} />
       <AddCodeWhereDialog
         open={addCodeWhereOpen}
         onOpenChange={setAddCodeWhereOpen}
@@ -3511,7 +3627,7 @@ function SandboxPageBody() {
         }}
       />
       <BoxTitleSinkContext.Provider value={editTitles}>
-        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} teamsAvailable={teamsAvailable} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} onClose={() => { setEditId(null); setEditBox(null); }} />
+        <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} onNavigate={openTile} openAt={openAt} onClose={() => { setEditId(null); setEditBox(null); setOpenAt(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
       <BoxTitleSinkContext.Provider value={promptTitles}>
@@ -3553,6 +3669,7 @@ function SandboxPageBody() {
       </BoxTitleSinkContext.Provider>
       <AddSubagentDialog
         into={subagentStep}
+        sessions={teammateSessions(groups)}
         onClose={() => {
           if (subagentIn?.from === "window") openPrompt(subagentIn.id);
           setSubagentIn(null);
@@ -3591,6 +3708,7 @@ function SandboxPageBody() {
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
       <PartWindow
+        tree={nodes.tree}
         steps={steps}
         groups={groups}
         names={listFacts.names}
