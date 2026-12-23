@@ -37,7 +37,7 @@ import { COMMENTS_KEY, PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { groupKey, groupOfStep, nestRefusal, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { Making } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
-import { buildCounts, readerBuilt, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
+import { buildCounts, readerBuilt, readerMade, readerMap, readerResults, readerSteps, whatYouNeed } from "@/lib/build/readerSteps";
 import { builtBySession, madeOutputs, setupEntriesOf } from "@/lib/build/placement";
 import type { BuildRecord, NodeTree } from "@/lib/build/types";
 import type { LibrarySavedItem } from "@/lib/library/savedItems";
@@ -80,6 +80,8 @@ export function stepsViewOf(tree: readonly NodeTree[], making: Making): BuildSte
     steps: reading,
     // SW-05: Session 2's built agent and its Setup row.
     built: readerBuilt(tree as NodeTree[], making, new Map()),
+    // TR-03: the pieces inside each step, as the build page's own view has them, so an address finds one.
+    made: readerMade(tree as NodeTree[], making, new Map()),
     setup: Object.fromEntries(setupEntriesOf(tree as NodeTree[])),
     results: readerResults(tree as NodeTree[], new Map()),
     need: whatYouNeed(reading, tree as NodeTree[], making, new Map()),
