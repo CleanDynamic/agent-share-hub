@@ -52,7 +52,7 @@ export const CONFIGURATION_COPY = {
   /** CA-15 P12: the words the agent modal asks these with. */
   instructions: "System instructions",
   tools: "Available tools",
-  limits: "Limits",
+  limits: "Other limits",
   output: "Output and destination",
   sample: "Sample transcript",
   none: "·",

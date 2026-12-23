@@ -22,7 +22,7 @@ interface DirectoryInput {
   files?: readonly { id: string; name: string; madeBy?: string | null }[];
   /** TR-02: what each step brought back, as the List draws it (`readerMap`). Absent: worked out from `files`. */
   outputs?: Readonly<Record<string, readonly GroupOutputRef[]>>;
-  /** SW-05: what each session built, named "Ticket router · Built in Session 2". */
+  /** SW-05: what each session built, named "Ticket router · Made in Session 2". */
   built?: readonly ReaderBuilt[];
   /** SW-05: each session's setup, by its key, named "CLAUDE.md · Session 2 setup". */
   setup?: Readonly<Record<string, readonly SetupEntry[]>>;

@@ -12,11 +12,12 @@
 
    PURE. The page says which part is open (`open`, a link's `to`) and what going to another part does. */
 
+import { sessionModelsOf } from "@/lib/build/sessionFacts";
 import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
 import { SETUP_WINDOW_COPY, type SetupItemView } from "@/lib/build/setupWindow";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { Button } from "@/components/brand/Button";
 import { CodeLines } from "@/components/code/CodeLines";
@@ -31,17 +32,22 @@ import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type 
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
-import { partFieldsOf } from "./partFields";
+import { partFieldsOf, type PartField } from "./partFields";
+import { AgentPanelBlock, PanelLink } from "./AgentPanelBlock";
+import { AgentCopies } from "./AgentCopies";
+import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, panelFromStep } from "@/lib/build/agentPanel";
+import type { NodeTree } from "@/lib/build/types";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
-import { agentCopy, agentSpecOf, definedInTiles, definesOf } from "@/lib/build/agentCode";
+import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
-import { beforeAfterLine, helperChip, helperSavingsLine, markTool, providerLabel, type Helper } from "@/lib/build/helpers";
+import { HELPERS_LABEL, beforeAfterLine, helperChip, helperSavingsLine, markTool, providerLabel, type Helper } from "@/lib/build/helpers";
 import { LinkLines } from "@/components/build/LinkLines";
 import { TileCostLines } from "@/components/build/CostLines";
+import { tileCostLines } from "@/lib/build/costView";
 import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, questionTypeLabel, sourceNote, sureOf } from "@/lib/build/decision";
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { refKindOf } from "@/lib/build/postRefs";
@@ -72,6 +78,10 @@ export const PART_WINDOW_COPY = {
   instructions: "System instructions",
   models: "Models",
   tools: "Available tools",
+  /** AG-07: what an agent's window keeps behind its last link, as the link names it. */
+  inputs: "Inputs",
+  outputs: "Outputs",
+  costs: "Costs",
   agents: "Its agents",
   tested: "Test description",
   passing: "Pass criteria",
@@ -92,6 +102,8 @@ export const PART_WINDOW_COPY = {
 } as const;
 
 export interface PartWindowProps {
+  /** AG-07: the build's tiles, for an agent's sources, states and access. Absent: an agent says what its step says. */
+  tree?: readonly NodeTree[];
   steps: readonly Step[];
   groups: readonly SessionGroup[];
   /** File and tool names by node id. */
@@ -199,12 +211,18 @@ function FieldRows({ step, names }: { step: Step; names: Readonly<Record<string,
   return (
     <>
       {rows.map((row) => (
-        <section key={row.key} data-testid="part-field" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <FieldRow key={row.key} row={row} />
+      ))}
+    </>
+  );
+}
+
+function FieldRow({ row }: { row: PartField }) {
+  return (
+        <section data-testid="part-field" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <h3 style={{ ...text(textStep.meta, 500, t.text2), margin: 0 }}>{row.label}</h3>
           <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{row.value}</p>
         </section>
-      ))}
-    </>
   );
 }
 
@@ -273,7 +291,7 @@ async function copyText(words: string): Promise<boolean> {
 /** SW-08 P3: a check's place line, "Tests Step 2", read through `pieceLabel`'s rules so it follows the renumbering. */
 function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
   const label = step.kind === "check" && step.check?.tests ? testsLabelOfSteps(step.check.tests, steps, groups) : null;
-  return label ? STEP_ANSWERS_COPY.testsLine(label) : null;
+  return label ? [STEP_ANSWERS_COPY.testsLine(label), step.usedVersion ? `Agent ${step.usedVersion}` : null].filter(Boolean).join(" · ") : null;
 }
 
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
@@ -296,43 +314,6 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
             </Button>
           </div>
         </>
-      );
-    case "agent": {
-      const models = step.models?.length ? step.models.map((entry) => [modelLabel(entry.model) || entry.model, entry.role].filter(Boolean).join(" · ")) : step.model ? [modelLabel(step.model) || step.model] : [];
-      const tools = (step.toolRefs ?? []).map((id) => names[id]).filter(Boolean);
-      return (
-        <>
-          <Facts facts={[step.harness ? `Ran in ${step.harness}` : null].filter((fact): fact is string => Boolean(fact))} />
-          {step.traceUrl ? <TraceLink url={step.traceUrl} /> : null}
-          <AgentRuntimeBody step={step} props={props} say={say} />
-          <Section label={PART_WINDOW_COPY.instructions}>
-            <TextWell label={PART_WINDOW_COPY.instructions}>{step.text}</TextWell>
-          </Section>
-          <Section label={PART_WINDOW_COPY.starts}>
-            <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px" }}>{triggerLine(step)}</p>
-          </Section>
-          {models.length ? (
-            <Section label={PART_WINDOW_COPY.models}>
-              <Facts facts={models} />
-            </Section>
-          ) : null}
-          {tools.length ? (
-            <Section label={PART_WINDOW_COPY.tools}>
-              <Facts facts={tools} />
-            </Section>
-          ) : null}
-        </>
-      );
-    }
-    case "team":
-      return (
-        <Section label={PART_WINDOW_COPY.agents}>
-          <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
-            {step.children.map((agent) => (
-              <GoRow key={agent.id} number={agent.number} title={stepTitle(agent)} kind="Agent" onGo={() => props.onGo(refTo({ kind: "node", id: agent.id }))} />
-            ))}
-          </div>
-        </Section>
       );
     case "check": {
       const check = step.check;
@@ -398,73 +379,122 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
   }
 }
 
-/* ── an agent's runtime side (CA-13 P5 to P7) ── */
+/* ── an agent or a team (AG-07) ── */
 
-/** Defined in, each helper in full, the answer shape, and Copy: the maker's code when there is one, a labelled starting point when not. */
-function AgentRuntimeBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
-  const parts = allParts(props.steps);
+/** What `partFieldsOf` adds that the four blocks already say. */
+const SAID_IN_BLOCKS = new Set(["starts", "scheduleEnds", "finishes", "atOnce", "limits", "output", "pattern", "instructions", "workspace"]);
+
+/**
+ * AG-07 Part 4: the panel's four blocks, as a reader reads them: no Answer link, and nothing that is "Not recorded". Everything else
+ * the window says of it (`more`, then its own fields) stands behind one link at the end that names it. Copy stays in sight.
+ */
+function AgentBody({ step, props, say, more }: { step: Step; props: PartWindowProps; say: (words: string) => void; more: readonly { name: string; node: ReactNode }[] }) {
+  const [open, setOpen] = useState(false);
   const names = props.names ?? {};
-  const tiles = definedInTiles(step, parts);
-  const helpers = step.helpers ?? [];
-  const decisionName = (id: string) => {
-    const found = parts.find((part) => part.id === id);
-    return found ? stepTitle(found) : undefined;
-  };
-  const copy = helpers.length || tiles.length || step.harness ? agentCopy(agentSpecOf(step, names), tiles, decisionName) : null;
-  const done = (words: string) => void copyText(words).then((ok) => say(ok ? PART_WINDOW_COPY.copied : COPY_TEXT_FAILED));
-  const shape = step.outputShape;
-  const fragment = shape ? shapeFragment(shape) : null;
+  const reader = props.audience !== "maker";
+  const parts = allParts(props.steps);
+  const panel = agentPanelOf(panelFromStep(step, { steps: props.steps, groups: props.groups, names, tree: props.tree }), { reader, numberOf: (id) => parts.find((part) => part.id === id)?.number });
+  const rest = [
+    ...more,
+    ...(step.traceUrl ? [{ name: "Trace link", node: <TraceLink url={step.traceUrl} /> }] : []),
+    ...agentRuntimeParts(step, props, say),
+    ...partFieldsOf(step, names).filter((row) => !SAID_IN_BLOCKS.has(row.key)).map((row) => ({ name: row.label, node: <FieldRow row={row} /> })),
+  ];
   return (
     <>
-      {tiles.length ? (
-        <Section label="Defined in">
-          <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
-            {tiles.map((tile) => (
-              <GoRow key={tile.id} number={parts.find((part) => part.id === tile.id)?.number ?? ""} title={`Defined in ${tile.name}`} kind="Code" onGo={() => props.onGo(refTo({ kind: "node", id: tile.id }))} />
-            ))}
+      {blocksOf(panel, reader).map((block) => (
+        <section key={block} data-testid="agent-block" data-section={block} aria-label={AGENT_PANEL_COPY.blocks[block]} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <h3 data-section-head="" style={SECTION_TITLE}>{AGENT_PANEL_COPY.blocks[block]}</h3>
+          <div>
+            <AgentPanelBlock panel={panel} block={block} onSelect={(id) => props.onGo(refTo({ kind: "node", id }))} />
           </div>
-        </Section>
-      ) : null}
-      {helpers.length ? (
-        <Section label="Helpers">
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {helpers.map((helper, index) => (
-              <HelperBody key={`${helper.job}-${index}`} helper={helper} decisionName={decisionName} />
-            ))}
-            {helperSavingsLine(helpers) ? <span style={text(textStep.meta, 400, t.text2)}>{helperSavingsLine(helpers)}</span> : null}
-          </div>
-        </Section>
-      ) : null}
-      {shape ? (
-        <Section label="Answer shape">
-          <Facts facts={[SHAPE_HOW_LABEL[shape.how], shape.where ?? null].filter((fact): fact is string => Boolean(fact))} />
-          {shape.schema ? <CodeLines text={shape.schema} testId="shape-schema" label="Schema" /> : null}
-          {shape.sample ? <CodeLines text={shape.sample} testId="shape-sample" label="Sample" /> : null}
-          {fragment?.text ? (
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => done(fragment.text)}>
-                Copy the setting
-              </Button>
-            </div>
-          ) : null}
-        </Section>
-      ) : null}
-      {copy ? (
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          {copy.code ? (
-            <Button style={BUTTON_PAD_SMALL_TEXT} variant="primary" size={32} fontSize={textStep.meta} onClick={() => done(copy.code!.text)}>
-              {copy.code.label}
-            </Button>
-          ) : null}
-          <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => done(copy.start.text)}>
-            {copy.start.label}
-          </Button>
+        </section>
+      ))}
+      <AgentCopies step={step} parts={parts} tree={props.tree} say={say} />
+      {rest.length > 0 ? (
+        <div data-testid="agent-more">
+          <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>
+            {open ? AGENT_PANEL_COPY.less : AGENT_PANEL_COPY.more(rest.map((part) => part.name))}
+          </PanelLink>
         </div>
       ) : null}
-      {copy ? <span style={text(textStep.meta, 400, t.label)}>{copy.start.note}.</span> : null}
+      {open ? rest.map((part) => <Fragment key={part.name}>{part.node}</Fragment>) : null}
     </>
   );
 }
+
+/* ── an agent's runtime side (CA-13 P5 to P7) ── */
+
+/** Defined in, each supporting model call in full and the answer shape, each with its name. */
+function agentRuntimeParts(step: Step, props: PartWindowProps, say: (words: string) => void): { name: string; node: ReactNode }[] {
+  const parts = allParts(props.steps);
+  const tiles = definedInTiles(step, parts);
+  const helpers = step.helpers ?? [];
+  const done = (words: string) => void copyText(words).then((ok) => say(ok ? PART_WINDOW_COPY.copied : COPY_TEXT_FAILED));
+  const shape = step.outputShape;
+  const fragment = shape ? shapeFragment(shape) : null;
+  return [
+    ...(tiles.length > 0
+      ? [
+          {
+            name: "Defined in",
+            node: (
+              <Section label="Defined in">
+                <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
+                  {tiles.map((tile) => (
+                    <GoRow key={tile.id} number={parts.find((part) => part.id === tile.id)?.number ?? ""} title={`Defined in ${tile.name}`} kind="Code" onGo={() => props.onGo(refTo({ kind: "node", id: tile.id }))} />
+                  ))}
+                </div>
+              </Section>
+            ),
+          },
+        ]
+      : []),
+    ...(helpers.length > 0
+      ? [
+          {
+            name: HELPERS_LABEL,
+            node: (
+              <Section label={HELPERS_LABEL}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                  {helpers.map((helper, index) => (
+                    <HelperBody key={`${helper.job}-${index}`} helper={helper} decisionName={(id) => decisionNameIn(parts, id)} />
+                  ))}
+                  {helperSavingsLine(helpers) ? <span style={text(textStep.meta, 400, t.text2)}>{helperSavingsLine(helpers)}</span> : null}
+                </div>
+              </Section>
+            ),
+          },
+        ]
+      : []),
+    ...(shape
+      ? [
+          {
+            name: "Answer shape",
+            node: (
+              <Section label="Answer shape">
+                <Facts facts={[SHAPE_HOW_LABEL[shape.how], shape.where ?? null].filter((fact): fact is string => Boolean(fact))} />
+                {shape.schema ? <CodeLines text={shape.schema} testId="shape-schema" label="Schema" /> : null}
+                {shape.sample ? <CodeLines text={shape.sample} testId="shape-sample" label="Sample" /> : null}
+                {fragment?.text ? (
+                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                    <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => done(fragment.text)}>
+                      Copy the setting
+                    </Button>
+                  </div>
+                ) : null}
+              </Section>
+            ),
+          },
+        ]
+      : []),
+  ];
+}
+
+const decisionNameIn = (parts: readonly Step[], id: string): string | undefined => {
+  const found = parts.find((part) => part.id === id);
+  return found ? stepTitle(found) : undefined;
+};
 
 /** One helper in full: its job and provider, its settings, and what it did (with Certainty where it scored something). */
 function HelperBody({ helper, decisionName }: { helper: Helper; decisionName: (id: string) => string | undefined }) {
@@ -594,7 +624,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
   const tiles = props.steps.filter((step) => group.stepNumbers.includes(step.number));
   const setup = props.setupCounts?.[key];
   /* LC-06 (R1): the title and place line say the harness and the date, and the footer counts the comments, so the facts say the model alone. */
-  const facts = [group.model].filter((fact): fact is string => Boolean(fact));
+  const facts = [sessionModelsOf(group)].filter((fact): fact is string => Boolean(fact));
   const sections = sessionReaderSections({ tool: group.tool, extras: group.extras, goal: group.goal, run: group.run });
   return (
     <>
@@ -662,7 +692,7 @@ function SetupItemBody({ item }: { item: SetupItemView }) {
   );
 }
 
-/** WD-00 follow-up: where a built piece was built: "Built in Session 2 setup", or "Built in this session" when its session has no number. */
+/** WD-00 follow-up: where a built piece was built: "Made in Session 2 setup", or "Made in this session" when its session has no number. */
 function builtPlace(piece: BuiltPiece, groups: readonly SessionGroup[]): string {
   const number = piece.session ? groups.find((group) => groupKey(group) === piece.session)?.number : undefined;
   return number ? PLACEMENT_COPY.builtInSetup(number) : PLACEMENT_COPY.builtHeading;
@@ -740,7 +770,7 @@ function PartWindowBody(props: PartWindowProps) {
           ? resultTypeLine(result.facts)
           : (setupItem?.place ?? "");
   const place = built
-    ? // WD-00 follow-up: "Built in Session 2 setup · Made by Step 2".
+    ? // WD-00 follow-up: "Made in Session 2 setup · Made by Step 2".
       [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
     : step
       ? windowPlaceLineOf(step, props.groups)
@@ -764,6 +794,16 @@ function PartWindowBody(props: PartWindowProps) {
       : null;
   const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[step.id] ?? []) : null;
   const openPiece = (id: string) => props.onGo(refTo({ kind: "node", id }));
+  /** What stands around a step's own content, each with its name: an agent's window keeps them behind its last link. */
+  const cost = step ? tileCostLines(step, props.audience ?? "reader", props.groups) : null;
+  const around: { name: string; node: ReactNode }[] = !step
+    ? []
+    : [
+        ...(edges && edges.inputs.length > 0 ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
+        ...(step.runsWhen ? [{ name: "Only when", node: <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} /> }] : []),
+        ...(cost && (cost.build || cost.run || cost.daily) ? [{ name: PART_WINDOW_COPY.costs, node: <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> }] : []),
+        ...(edges && edges.outputs.length > 0 ? [{ name: PART_WINDOW_COPY.outputs, node: <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> }] : []),
+      ];
   const sessionIds = group ? props.steps.filter((entry) => group.stepNumbers.includes(entry.number)).map((entry) => entry.id) : [];
   /** WD-01 (Decision 4): the footer's one action. */
   const action = readerKit && (step || result) ? (
@@ -834,15 +874,17 @@ function PartWindowBody(props: PartWindowProps) {
               {step && readerKit ? <CreditLine credit={step.credit} /> : null}
             </WindowHeader>
             <div data-testid="part-body" style={partBody(phone)}>
-              {/* WD-04: Inputs first, as the tile's top tabs read; Outputs after the content, as its bottom tabs read. */}
-              {edges && edges.inputs.length > 0 ? <InputsSection stepId={(step as Step).id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> : null}
-              {step?.runsWhen ? (
-                <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} />
-              ) : null}
-              {step ? <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> : null}
-              {step ? <TileBody step={step} props={props} say={say} /> : null}
-              {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
-              {edges && edges.outputs.length > 0 ? <OutputsSection stepId={(step as Step).id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> : null}
+              {step && (step.kind === "agent" || step.kind === "team") ? (
+                <AgentBody key={step.id} step={step} props={props} say={say} more={around} />
+              ) : (
+                <>
+                  {/* WD-04: Inputs first, as the tile's top tabs read; Outputs after the content, as its bottom tabs read. */}
+                  {around.filter((part) => part.name !== PART_WINDOW_COPY.outputs).map((part) => <Fragment key={part.name}>{part.node}</Fragment>)}
+                  {step ? <TileBody step={step} props={props} say={say} /> : null}
+                  {step ? <FieldRows step={step} names={props.names ?? {}} /> : null}
+                  {around.find((part) => part.name === PART_WINDOW_COPY.outputs)?.node}
+                </>
+              )}
               {step ? <PartOfSection step={step} steps={props.steps} onGo={props.onGo} /> : null}
               {group ? <SessionBody group={group} props={props} /> : null}
               {result ? <ResultBody result={result} steps={props.steps} onGo={props.onGo} /> : null}

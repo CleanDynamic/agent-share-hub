@@ -453,7 +453,10 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     if (!isObj(link) || typeof link.from !== "string" || typeof link.to !== "string") continue;
     if (!held.has(link.from) || !held.has(link.to)) continue;
     const to = rows.nodes.find((n) => n.key === link.to) as DraftNode;
-    to.uses.push({ kind: kindOfKey.get(link.from) === "tool" ? "tool" : "output", key: link.from });
+    // CN-07: a file (or code) a step made is used as a file, so the step that reads it has its tag and the maker its "Used in".
+    const from = rows.nodes.find((n) => n.key === link.from) as DraftNode;
+    const madeFile = from.made_by !== null && (from.type === "document" || from.type === "code");
+    to.uses.push({ kind: kindOfKey.get(link.from) === "tool" ? "tool" : madeFile ? "file" : "output", key: link.from });
   }
   for (const n of rows.nodes) n.tried_with = n.tried_with.filter((k) => held.has(k));
 

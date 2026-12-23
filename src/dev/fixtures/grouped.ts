@@ -9,7 +9,7 @@
 //     stored file, so the dev page draws its name and kind, never "Not imported";
 //   - a reply is `payload.reply`; a file a step made is a File node with `made_by` (`madeByOf`);
 //   - a commit is one of the session's output links (`sessions_meta[key].outputs`), because a step has no outputs of its own;
-//   - an agent the session built names the prompt that built it (`made_by`, SW-05), so it is Built in this session;
+//   - an agent the session built names the prompt that built it (`made_by`, SW-05), so it is Made in this session;
 //   - a repository installed as a dependency is setup by its Usage (SW-05), drawn in Session 2's Setup row;
 //   - the repository a session worked in is its own copy (`ownCopy`), because setup has no kind for a repository; CLAUDE.md
 //     is a setup item (`payload.setup`, setup.ts).
@@ -143,7 +143,7 @@ export const groupedTree: NodeTree[] = [
     "Build the router",
     [node("g9", "code", { source: GROUPED_TRACEBACK, language: "other", session: S[1] }, 1, "Traceback", [], "g8")],
   ),
-  // SW-05: the agent Step 2 built: `made_by` names the prompt, so it is Built in this session, not a numbered step.
+  // SW-05: the agent Step 2 built: `made_by` names the prompt, so it is Made in this session, not a numbered step.
   node("g10", "agent_config", { system_prompt: "Read each new ticket and send it to billing, delivery or product. Ask a person when unsure.", harness: "claude-code", model: "Sonnet 5.5", session: S[1], made_by: "g8" }, 7, "Ticket router"),
   node(
     "g11",

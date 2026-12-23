@@ -82,9 +82,25 @@ export interface FeedPostProps {
    * places. The item frame holds the padding. Absent: the post as before (the Gallery, the profile, the composer's preview).
    */
   x?: XSize;
+  /** CN-05 H6: why the card is in the reader's feed, after the time in the meta. */
+  reason?: string | null;
+  /** CN-05 H3: the post's text when the build was posted in answer to a topic: "Answers ‘…’". */
+  answers?: string | null;
 }
 
 const column: CSSProperties = { minWidth: 0 };
+
+/** CN-05: shrinks before its neighbours, by enough that theirs rounds to nothing (a hair's shrink would already cut a name with an ellipsis). */
+const GIVES_WAY = "0 100000 auto";
+
+/** CN-05 H3: a thread under "Answers ‘…’". A heading that is the build's name gives its place (the build line says the name); any other opening stays, under it. */
+function answeringPosts(posts: readonly Post[], answers: string, title: string): Post[] {
+  const [first, ...rest] = posts;
+  const opening = first?.content[0];
+  const named = opening?.type === "heading" && (opening.content ?? []).map((part) => ("text" in part ? part.text : "")).join("").trim() === title;
+  const heading: Post["content"][number] = { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: answers }] };
+  return [{ ...first, content: [heading, ...(first?.content ?? []).slice(named ? 1 : 0)] }, ...rest];
+}
 
 /** The author column's width and the gap to the content: where the thread's connector runs. */
 /** The lines of a feed post's first paragraph before Show more: the post is cut here until the reader opens it. */
@@ -107,6 +123,8 @@ export function FeedPost({
   phoneFeed = false,
   onMore,
   x,
+  reason,
+  answers,
 }: FeedPostProps) {
   const windowPhone = useIsPhone();
   const phone = x ? x === "phone" : phoneFeed || (phoneOverride ?? windowPhone);
@@ -131,7 +149,7 @@ export function FeedPost({
     () => [
       {
         content: [
-          { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: title }] },
+          { type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: answers ?? title }] },
           ...(cover
             ? [
                 {
@@ -154,9 +172,9 @@ export function FeedPost({
         ],
       },
     ],
-    [build, cover, title],
+    [answers, build, cover, title],
   );
-  const posts = threaded ? threadPosts : titlePosts;
+  const posts = useMemo(() => (threaded ? (answers ? answeringPosts(threadPosts, answers, title) : threadPosts) : titlePosts), [threaded, threadPosts, titlePosts, answers, title]);
 
   // Show more: the thread opens at once; the pictures of the later posts are asked for once, signed and cached.
   const { phase, rest, restState, open, close, warm, retry } = useThreadRest({ buildId: build.id, enabled: threaded && threadPosts.length > 1, preview });
@@ -244,9 +262,11 @@ export function FeedPost({
           <QuietLink to={profileHref} testId="feed-author-name" reach={phone} style={{ flex: "0 1 auto", maxWidth: "70%", ...xName(x), ...ellipsis }} colour={t.text}>
             {name}
           </QuietLink>
-          <span style={{ display: "flex", flex: "0 1 auto", minWidth: 0, fontFamily: FIGTREE, ...xMeta(x), color: t.label }}>
+          {/* CN-05: where the row is short, the reason gives way first, then the handle; the name keeps its place. */}
+          <span style={{ display: "flex", flex: reason ? GIVES_WAY : "0 1 auto", minWidth: 0, fontFamily: FIGTREE, ...xMeta(x), color: t.label }}>
             {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
             {age ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · ${age}` : age}</span> : null}
+            {reason ? <span data-testid="card-reason" style={{ ...ellipsis, flex: GIVES_WAY, whiteSpace: "pre" }}>{` · ${reason}`}</span> : null}
           </span>
           {onMore ? <span style={{ flex: 1 }} /> : null}
           {onMore ? <MoreButton onPress={onMore} box={xm.moreBox} hit={xm.moreHit} /> : null}

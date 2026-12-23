@@ -1,9 +1,16 @@
-/* CS-10 — /dev/kit/pages/connected?shot=post&view=openbuilds[&as=builder][&answered=1].
+/* CS-10 — /dev/kit/pages/connected?shot=post&view=openbuilds[&as=builder][&answered=1][&refs=1|twin].
 
    An OpenBuilds post about the bakery build with: an attached step (the composer's tile, its origin line and the piece menu), a
    reply that suggests an edit to it (marked against the step as it was, with Use this for the builder: `as=builder`), a reply that
    attaches a session, and the post marked Answered (`answered=1`). DEV ONLY: reached through ConnectedDemo, nothing is fetched. */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useMemo, type ReactNode } from "react";
+
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { withLinks } from "@/components/post/postCardModel";
+import { seedBakery } from "@/dev/fixtures/connectedRecord";
+import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { PostView } from "@/pages/site/openbuilds/PostView";
 import { PieceStateProvider } from "@/components/post/pieceStateContext";
 import type { CardAttachment, PostCardData } from "@/components/post/postCardModel";
@@ -60,22 +67,46 @@ const replies: ReplyItem[] = [
   reply("r2", KOFI, "Here is the session that worked for me.", [{ kind: "line", key: "r2:0", text: "Session 2 · Claude Code · 3 prompts" }]),
 ];
 
-export function ConnectedPostShot({ builder, answered }: { builder: boolean; answered: boolean }) {
+/* CN-04, `&refs=1`: the post's text names Step 4, the first reply pastes a link to the step the post attaches (so its card stands under
+   the attached one, to compare), and the real reply box is at the foot, its list opened by typing "Step 4". */
+const LINKED_REPLY = "Same fix here, with the theme in one file. https://openbuilds.ai/b2/bakery-homepage#node-b4";
+const linkedCard: PostCardData = { ...card, text: "[Step 4 · Build the homepage](/b2/bakery-homepage#node-b4) scatters the colours. Is there a better way to say it?" };
+
+function ReferenceShot({ children }: { children: ReactNode }) {
+  const client = useMemo(() => {
+    const made = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false, staleTime: Infinity } } });
+    seedBakery(made);
+    return made;
+  }, []);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+export function ConnectedPostShot({ builder, answered, refs = null, bare = false, changed = false }: { /** CN-09 H23: the attached step was edited after the post. */ changed?: boolean; builder: boolean; answered: boolean; refs?: string | null; /** CN-06: the post attaches nothing. */ bare?: boolean }) {
+  const phone = useIsPhone();
+  // `refs=twin` attaches the same step to that reply as well, to measure one card against the other.
+  const attached = piece({ postId: "r3", text: WAS });
+  const twin: CardAttachment[] = refs === "twin" ? [{ ...attached, piece: { ...attached.piece, buildTitle: "Bakery homepage", builder: "maya" } }] : [];
+  const linked = withLinks("r3", LINKED_REPLY, twin);
+  const items = refs ? [reply("r3", KOFI, linked.text, linked.attachments), replies[1]] : replies;
+  const box = <ReplyBox pageId="post-1" rootId="post-1" parentId="post-1" about={null} onRemoveAbout={none} signInTo="/login" draftTitle="Reply" buildSlug="bakery-homepage" bar={phone} />;
   const state: PieceState = { ready: true, answered: new Set(answered ? ["post-1"] : []), used: new Map() };
-  return (
+  const view = (
     <PieceStateProvider value={state}>
         <PostView
           crumbs={[{ label: "OpenBuilds", to: "/openbuilds" }]}
-          card={card}
+          card={changed ? { ...card, attachments: card.attachments.map((entry) => (entry.kind === "step" ? { ...entry, piece: { ...entry.piece, changed: true } } : entry)) } : refs ? linkedCard : bare ? { ...card, attachments: [] } : card}
+          answerTo="/compose/new?reply=post-1"
+          replyBox={refs ? { at: "foot", node: box } : undefined}
           answered={builder ? { on: answered, onToggle: none } : undefined}
           tab="thread"
           onTab={none}
-          replies={replies.length}
+          replies={items.length}
           shared={0}
-          thread={{ items: replies, filter: null }}
+          thread={{ items, filter: null }}
           actions={{ onReply: none, onLike: none, onPin: none, onUnpin: none, onHide: none, branchHref: () => "#" }}
           side={{ space: null, shared: [] }}
         />
     </PieceStateProvider>
   );
+  return refs ? <ReferenceShot>{view}</ReferenceShot> : view;
 }

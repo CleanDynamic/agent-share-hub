@@ -5,6 +5,7 @@
 //
 // THE QUERY NEVER LEAVES IN AN ERROR (neoscale-error-monitoring, Privacy): a failure names the read and the database's code only.
 
+import { plainWords } from "@/lib/references/references";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/openbuilds/types";
 
@@ -38,7 +39,7 @@ export const likePattern = (query: string): string => `%${query.trim().replace(/
 
 /** A topic's first line, cut with an ellipsis. */
 export function firstLine(body: string | null | undefined): string {
-  const line = (body ?? "").split("\n").map((part) => part.trim()).find(Boolean) ?? "";
+  const line = plainWords(body ?? "").split("\n").map((part) => part.trim()).find(Boolean) ?? "";
   return line.length > TOPIC_TITLE_MAX ? `${line.slice(0, TOPIC_TITLE_MAX - 1).trimEnd()}…` : line;
 }
 

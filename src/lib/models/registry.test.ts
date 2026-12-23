@@ -102,7 +102,7 @@ describe("registry", () => {
     expect(ids.filter((id) => OLD_IDS.includes(id))).toEqual(OLD_IDS);
     expect(MODEL_VERSIONS[0].id).toBe("sonnet-5-5");
     expect(MODEL_VERSIONS.filter((m) => m.isNew).map((m) => m.id)).toEqual([
-      "sonnet-5-5", "opus-5-5", "fable-5-1", "gpt-6-1-sol", "muse-wonder", "jev",
+      "sonnet-5-5", "opus-5-5", "fable-5-1", "gpt-6-1-sol", "gemini-4-carbon", "muse-wonder", "jev",
     ]);
     for (const m of MODEL_VERSIONS) expect(LABS).toContain(m.lab);
   });

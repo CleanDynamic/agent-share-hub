@@ -10,6 +10,7 @@
 // Costs are always said as "about". A cost read from a Claude Code result file is in the file's own currency (US
 // dollars) and is shown in it; it is never converted, because no rate is known here.
 
+import { modelChangesOf, type ModelChange } from "./modelChanges";
 import { ACCESS_SYSTEMS, ENVIRONMENTS, ISOLATIONS, accessLine, accessOf, environmentLine, type AccessEntry, type Environment, type Isolation } from "./sessionAccess";
 import { reviewLine, reviewOf, reviewRefusal, type SessionReview } from "./sessionReview";
 import { outputsCountLine, outputsOf, outputsRefusal, type OutputLink } from "./sessionOutputs";
@@ -68,6 +69,29 @@ export interface SessionExtras {
   from_original?: boolean;
   /** SW-09: the builder's own words about the session (Describe it's description), as a step's note is a node's `note`. */
   note?: string;
+  /** RT-06: the steps from which the session ran on another model. */
+  model_changes?: ModelChange[];
+  /** RT-10: how an imported session was got. For the importer; never shown to readers. */
+  captured?: Captured;
+}
+
+/** RT-10, Decision 10: where an import came from, and which version of the export it read. */
+export interface Captured {
+  how: "export_file" | "session_log" | "paste" | "share_page";
+  format: string;
+  version?: string;
+}
+
+const CAPTURED_HOW = ["export_file", "session_log", "paste", "share_page"] as const;
+const CAPTURED_MAX = 60;
+
+function capturedOf(value: unknown): Captured | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const how = CAPTURED_HOW.find((known) => known === raw.how);
+  const format = typeof raw.format === "string" ? raw.format.trim().slice(0, CAPTURED_MAX) : "";
+  const version = typeof raw.version === "string" ? raw.version.trim().slice(0, CAPTURED_MAX) : "";
+  return how && format ? { how, format, ...(version ? { version } : null) } : undefined;
 }
 
 export const RUN_KEYS = ["messages", "compactions"] as const;
@@ -105,7 +129,7 @@ export const MODEL_ID_MAX = 80;
 /** A session over this many words is "long". */
 export const LONG_SESSION_WORDS = 100_000;
 
-const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note"] as const;
+const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note", "model_changes", "captured"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -163,6 +187,10 @@ export function extrasOf(entry: unknown): SessionExtras {
   const review = reviewOf(entry.review);
   if (review) out.review = review;
   if (entry.from_original === true) out.from_original = true;
+  const changes = modelChangesOf(entry.model_changes);
+  if (changes.length > 0) out.model_changes = changes;
+  const captured = capturedOf(entry.captured);
+  if (captured) out.captured = captured;
   return out;
 }
 
@@ -235,6 +263,10 @@ export const FACTS_COPY = {
   tokens: (tokens: number) => (tokens >= 1_000_000 ? `${(Math.round(tokens / 100_000) / 10).toString()} million tokens` : `${tokens.toLocaleString("en-GB")} tokens`),
   cached: "Later prompts cost less, because the start is reused.",
   background: "Ran in the background",
+  /** RT-06: "Haiku 5.5 for 2 subagents". */
+  subagents: (model: string, count: number) => `${model} for ${count.toLocaleString("en-GB")} ${count === 1 ? "subagent" : "subagents"}`,
+  /** RT-08: "then Sonnet 5.5 from Step 4". */
+  switched: (model: string, from: string) => `then ${model} from Step ${from}`,
   /** SV-30 P1. */
   effort: (effort: Effort) => `Reasoning effort: ${EFFORT_LABEL[effort].toLowerCase()}`,
 } as const;
@@ -247,6 +279,23 @@ export function modelWithId(display: string | null | undefined, id: string | nul
   return name || modelId || null;
 }
 
+const listed = (parts: readonly string[]): string => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? ""));
+
+/**
+ * RT-06: every model a session ran on: "Opus 5.5 (claude-opus-5-5), then Sonnet 5.5 from Step 4 and Haiku 5.5 for 2 subagents", a model
+ * one of its prompts named after the session's own. Null when there is no more to say than the head does.
+ */
+export function sessionModelsLine({ extras = {}, model = null, models = [], subagents = [], switches = [], stepModels = [] }: Pick<FactsInput, "extras" | "model" | "models" | "subagents" | "switches" | "stepModels">): string | null {
+  const theirs = subagents.filter((entry) => entry.model);
+  if (!extras.model_id && theirs.length === 0 && switches.length === 0 && stepModels.length === 0) return null;
+  const first = modelWithId(model, extras.model_id);
+  const later = switches.length > 0 ? switches.map((change) => FACTS_COPY.switched(change.model, change.from)) : models.filter((name) => name !== model);
+  return listed([...(first ? [first] : []), ...later, ...stepModels, ...theirs.map((entry) => FACTS_COPY.subagents(entry.model as string, entry.count))]) || null;
+}
+
+/** RT-06: the model in a session's head, every one of them when it changed part way: "Opus 5.5, Sonnet 5.5". */
+export const sessionModelsOf = (group: { model: string | null; models?: readonly string[] }): string | null => (group.models?.length ? group.models.join(", ") : group.model);
+
 /** The words of a session, to the nearest thousand: it is said as "about". */
 export const roundedWords = (words: number): number => Math.round(words / 1000) * 1000;
 
@@ -256,6 +305,12 @@ export interface FactsInput {
   words?: number;
   /** SV-30 P1: the session's display model name, so a model ID is said beside it. */
   model?: string | null;
+  /** RT-06: every model it ran on when it changed part way, and what its subagents ran on (`SessionGroup`). */
+  models?: readonly string[];
+  subagents?: readonly { model: string | null; count: number }[];
+  /** RT-08: each change with the step it began at, and the models its prompts named for themselves (`SessionGroup`). */
+  switches?: readonly { model: string; from: string }[];
+  stepModels?: readonly string[];
   /** SV-30 P6: what the import showed (its turns, its compaction summaries), used where the maker gave no figure. */
   run?: RunFacts;
 }
@@ -264,7 +319,7 @@ export interface FactsInput {
  * The one optional line under a session head: the parts that exist (SV-30: with the model ID, effort and where it ran; the rest are `sessionDetailLines`), joined with " · ", or null. A maker sees all of
  * it; a reader sees the cost, the tokens and the cached sentence only when the maker ticked Show readers.
  */
-export function sessionFactsLine({ extras = {}, words = 0, model = null, run = {} }: FactsInput, audience: "maker" | "reader"): string | null {
+export function sessionFactsLine({ extras = {}, words = 0, model = null, models, subagents, switches, stepModels }: FactsInput, audience: "maker" | "reader"): string | null {
   const total = Math.max(words, extras.words ?? 0);
   const costShown = audience === "maker" || extras.showCost === true;
   const parts: string[] = [];
@@ -277,7 +332,8 @@ export function sessionFactsLine({ extras = {}, words = 0, model = null, run = {
     if (cost.length > 0) parts.push(cost.join(" and "));
     if (extras.cached) parts.push(FACTS_COPY.cached);
   }
-  if (extras.model_id) parts.push(modelWithId(model, extras.model_id) as string);
+  const ran = sessionModelsLine({ extras, model, models, subagents, switches, stepModels });
+  if (ran) parts.push(ran);
   if (extras.effort) parts.push(FACTS_COPY.effort(extras.effort));
   const environment = environmentLine(extras);
   if (environment) parts.push(environment);

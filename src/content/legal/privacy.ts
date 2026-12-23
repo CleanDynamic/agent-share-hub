@@ -305,6 +305,7 @@ export const privacy: LegalText = {
             ["The address you signed up with (pending_verification_email)", "Session storage", "To name it on the Check your inbox screen", "Until you confirm it, sign out or close the sign-in window"],
             ["Your sign-up details (signup_draft)", "Session storage", "To keep your name, username and email if you leave the form to read these pages. Your password is never kept.", "Until you come back to the form, or close the tab"],
             ["Where you were (ob-return-place)", "Session storage", "To put you back on the page you were reading after you sign in", "10 minutes, and used once"],
+            ["What you were doing (signin:finish:v1)", "Session storage", "To finish what you pressed before signing in, such as Save, once you have signed in", "30 minutes, and used once"],
             ["Theme (bg-theme)", "Local storage", "To remember Light or Dark", "Until you clear your browser"],
             ["A copy of pages you have read (bg-kept-cache)", "The browser's database (IndexedDB)", "So pages open quickly and can still be read offline", "Up to 24 hours. Removed when you sign out, or when someone else signs in on this device"],
             ["Changes made while offline (bg:pending:…)", "Local storage", "To hold your edits to a build until they reach our servers, so a reload loses nothing", "Until they have been saved"],

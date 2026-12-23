@@ -13,17 +13,18 @@ import { evidenceText } from "./evidenceKinds";
 import {
   AGENT_PATTERN_LABEL,
   CHECK_METHOD_LABEL,
-  CHECK_REVIEWER_LABEL,
   EFFORT_LABEL,
   SCORING_LABEL,
   TOOL_PERMISSION_LABEL,
   agentExtrasOf,
   checkExtrasOf,
+  checkReviewerText,
   patternOf,
   settingsOf,
   toolExtrasOf,
   variableNamesIn,
   variablesOf,
+  TOGETHER_LABEL,
 } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
@@ -62,16 +63,16 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Variables", lines: described });
   } else if (step.kind === "agent") {
     const extras = agentExtrasOf(raw);
-    add({ label: "Limits", lines: extras.limits ?? [] });
+    add({ label: "Other limits", lines: extras.limits ?? [] });
     add({ label: "Output and destination", text: extras.output });
     add({ label: "Sample transcript", text: extras.sample, mono: true });
   } else if (step.kind === "team") {
     const pattern = patternOf(raw.pattern);
-    add({ label: "Orchestration pattern", text: pattern ? AGENT_PATTERN_LABEL[pattern] : "" });
+    add({ label: TOGETHER_LABEL, text: pattern ? AGENT_PATTERN_LABEL[pattern] : "" });
   } else if (step.kind === "check") {
     const extras = checkExtrasOf(raw);
     add({ label: "Test method", text: extras.method ? CHECK_METHOD_LABEL[extras.method] : "" });
-    add({ label: "Reviewer", text: extras.reviewer ? CHECK_REVIEWER_LABEL[extras.reviewer] : "" });
+    add({ label: "Reviewer", text: checkReviewerText(extras) ?? "" });
     add({ label: "Scoring method", text: extras.scoring ? joined(SCORING_LABEL[extras.scoring.how], extras.scoring.how === "metric" ? extras.scoring.target : null) : "" });
     add({ label: "Model tested", text: extras.modelTested ? joined(extras.modelTested.model, extras.modelTested.version) : "" });
     add({ label: "Where to see it", text: evidenceText(extras.evidence) });

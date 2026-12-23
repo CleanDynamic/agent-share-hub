@@ -253,7 +253,7 @@ describe("draftsModel", () => {
 
   it("a session aimed at a draft ends its meta with it and leads its menu with it", () => {
     const aimed = { ...sessionsFixture[0], targetBuildId: "d3" };
-    expect(sessionMeta(aimed, draftsFixture, now)).toBe("2 Oct · for Inbox triage v2");
+    expect(sessionMeta(aimed, draftsFixture, now)).toBe("Claude · 2 Oct · for Inbox triage v2");
     expect(menuItems(aimed, draftsFixture)[0]).toMatchObject({ kind: "target", label: "Add to Inbox triage v2" });
   });
 

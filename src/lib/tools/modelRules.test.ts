@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { offeredTextModels } from "@/lib/models/registry";
 
-import { DEFAULT_ROLES, OWN_CODE, SUGGESTED, fitsStep, harnessTool, hiddenModelName, modelMenu, modelRoles, nextModelAfterToolChange, pairCheck, startingModel, type PairCheck } from "./modelRules";
-import type { StepKey } from "./registry";
+import { DEFAULT_ROLES, OWN_CODE, SUGGESTED, harnessTool, hiddenModelName, modelMenu, modelRoles, nextModelAfterToolChange, pairCheck, startingModel, type PairCheck } from "./modelRules";
 
 const ids = (menu: ReturnType<typeof modelMenu>) => (menu.state === "options" ? menu.groups.flatMap((group) => group.models.map((m) => m.id)) : []);
 
@@ -83,32 +82,6 @@ describe("pairCheck", () => {
   });
 });
 
-describe("fitsStep", () => {
-  const table: [string | null, StepKey, boolean][] = [
-    ["hermes-agent", "prompt", false],
-    ["hermes-agent", "agent", true],
-    ["manus", "prompt", false],
-    ["n8n", "file", true],
-    ["n8n", "prompt", true],
-    ["zapier", "prompt", false],
-    ["claude", "prompt", true],
-    ["claude-code", "code", true],
-    ["claude", "code", false],
-    ["gmail", "tool", true],
-    ["gmail", "prompt", false],
-    ["sora", "prompt", false],
-    ["sora", "manual", false],
-    ["My own script", "prompt", true],
-    ["My own script", "agent", true],
-    ["My own script", "code", true],
-    ["My own script", "manual", true],
-    [null, "prompt", true],
-  ];
-  it.each(table)("%s on %s is %s", (tool, step, expected) => {
-    expect(fitsStep(tool, step)).toBe(expected);
-  });
-});
-
 describe("nextModelAfterToolChange", () => {
   it("clears a model the new tool does not offer, and keeps one it does", () => {
     expect(nextModelAfterToolChange("chatgpt", "Opus 5.5")).toEqual({ model: null, cleared: true });
@@ -157,7 +130,7 @@ describe("an agent's harness", () => {
   it("starts an agent on the preferred model when the harness offers it, else on its first", () => {
     expect(startingModel(null, "Sonnet 5.5")).toBe("Sonnet 5.5");
     expect(startingModel("hermes-agent", "Sonnet 5.5")).toBe("Sonnet 5.5");
-    expect(startingModel("codex", "Sonnet 5.5")).toBe("GPT-6.1 Sol");
+    expect(startingModel("codex", "Sonnet 5.5")).toBe("GPT-6.3 Astra");
     expect(startingModel("manus", "Sonnet 5.5")).toBe("Manus");
     expect(startingModel("v0", "Sonnet 5.5")).toBeNull();
   });

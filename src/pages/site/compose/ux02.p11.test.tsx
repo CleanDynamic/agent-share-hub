@@ -14,7 +14,6 @@ import { AddSystemPromptDialog } from "./AddSystemPromptDialog";
 /** [file in src/pages/site/compose, the example value]. A provider() call in DeploymentDialog passes its placeholder. */
 export const EXAMPLE_PLACEHOLDERS: readonly [string, string][] = [
   ["AgentRuntimeFields.tsx", "OpenRouter"],
-  ["AgentRuntimeFields.tsx", "Haiku 5.5"],
   ["AgentRuntimeFields.tsx", "GPT, Gemini"],
   ["AgentRuntimeFields.tsx", "GOV.UK style guide"],
   ["ComposeView.tsx", "Fox poster"],

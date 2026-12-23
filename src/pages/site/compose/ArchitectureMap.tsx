@@ -2,7 +2,7 @@
    lines in `--line`, labels in Geist Mono 10 `--label`, and the dot grid; no new look and no motion. A box opens its tile.
    Read only on the build page. Its own chunk: fetched when the Map's Architecture view is asked for. */
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 import { Segmented } from "@/components/brand/Segmented";
 import { layoutArchitecture, type ArchDirection } from "@/lib/build/architectureMap";
@@ -24,12 +24,19 @@ const PAD = 16;
 
 export function ArchitectureMap({ tree, direction, onOpen }: ArchitectureMapProps) {
   const map = layoutArchitecture(tree, direction);
+  const arrow = `arch-arrow-${useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   const width = map.width + PAD * 2;
   const height = map.height + PAD * 2;
   return (
     <div data-testid="architecture-map" role="group" aria-label="Architecture" style={MAP_SCROLL}>
       <div style={{ position: "relative", width, height, backgroundImage: `radial-gradient(${t.dotGrid} 1px, transparent 1px)`, backgroundSize: "16px 16px" }}>
         <svg aria-hidden="true" width={width} height={height} style={{ position: "absolute", inset: 0 }}>
+          <defs>
+            {/* AG-08: which way a team's connection goes. */}
+            <marker id={arrow} viewBox="0 0 8 8" refX={8} refY={4} markerWidth={8} markerHeight={8} orient="auto">
+              <path d="M1 1 L8 4 L1 7" fill="none" stroke={t.label} strokeWidth={1} />
+            </marker>
+          </defs>
           {map.frames.map((frame) => (
             <rect key={frame.host} x={frame.x + PAD} y={frame.y + PAD} width={frame.w} height={frame.h} rx={10} fill="none" stroke={t.line} strokeWidth={1} />
           ))}
@@ -37,8 +44,12 @@ export function ArchitectureMap({ tree, direction, onOpen }: ArchitectureMapProp
             <g key={`${line.from}>${line.to}>${line.label}`}>
               {/* SV-28: a handoff's condition is the line's tooltip; a mention with no handoff rule is dotted. */}
               {line.when ? <title>{`${line.label} when ${line.when}`}</title> : null}
-              <line x1={line.x1 + PAD} y1={line.y1 + PAD} x2={line.x2 + PAD} y2={line.y2 + PAD} stroke={t.line} strokeWidth={1} strokeDasharray={line.dotted ? "2 3" : undefined} data-testid={line.dotted ? "arch-line-dotted" : undefined} />
-              <text x={(line.x1 + line.x2) / 2 + PAD} y={(line.y1 + line.y2) / 2 + PAD - 4} textAnchor="middle" fontFamily={FIGTREE} fontSize={textStep.meta} fill={t.label}>
+              {line.path ? (
+                <polyline points={line.path.map(([x, y]) => `${x + PAD},${y + PAD}`).join(" ")} fill="none" stroke={t.line} strokeWidth={1} markerEnd={`url(#${arrow})`} data-testid="team-connection" />
+              ) : (
+                <line x1={line.x1 + PAD} y1={line.y1 + PAD} x2={line.x2 + PAD} y2={line.y2 + PAD} stroke={line.arrow ? t.label : t.line} strokeWidth={1} markerEnd={line.arrow ? `url(#${arrow})` : undefined} strokeDasharray={line.dotted ? "2 3" : undefined} data-testid={line.arrow ? "team-connection" : line.dotted ? "arch-line-dotted" : undefined} />
+              )}
+              <text x={(line.label_at?.x ?? (line.x1 + line.x2) / 2) + PAD} y={(line.label_at?.y ?? (line.y1 + line.y2) / 2 - 4) + PAD} textAnchor={line.label_at && direction === "horizontal" ? "start" : "middle"} fontFamily={FIGTREE} fontSize={textStep.meta} fill={t.label}>
                 {line.label}
               </text>
             </g>
@@ -81,8 +92,8 @@ export function ArchitectureMap({ tree, direction, onOpen }: ArchitectureMapProp
  * and is stored through the making writer (`onView`, `making.map.view`); with none stored, a build with deployment tiles and one
  * session opens on Architecture.
  */
-export function MapViews({ made, sessions, tree, direction, sessionsMap, onView, onOpen }: { made: unknown; sessions: number; tree: readonly NodeTree[]; direction: ArchDirection; sessionsMap: ReactNode; onView: (view: MapView) => void; onOpen?: (id: string) => void }) {
-  const view = mapViewOf(made, true, sessions);
+export function MapViews({ made, sessions, tree, direction, sessionsMap, teamOnly = false, onView, onOpen }: { teamOnly?: boolean; made: unknown; sessions: number; tree: readonly NodeTree[]; direction: ArchDirection; sessionsMap: ReactNode; onView: (view: MapView) => void; onOpen?: (id: string) => void }) {
+  const view = mapViewOf(made, !teamOnly, sessions);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <Segmented<MapView>

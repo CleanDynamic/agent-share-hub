@@ -46,7 +46,6 @@ export const CODE_INSIDE_COPY = {
   attachCode: "Attach code",
   remove: "Remove",
   sources: { paste: "Paste code", upload: "Upload files", step: "From an earlier step", repo: "From the repository" },
-  sourceLines: { paste: "Type or paste it here", upload: "Kept together in this step", step: "A file a step in this build made", repo: "A file in a repository at a fixed version" },
   fromRepo: (commit: string) => (commit ? `Read from the repository at commit ${commit}` : "Read from the repository"),
   repoLine: (repo: string, path: string, commit: string) => [repo, path, commit ? `commit ${commit}` : null].filter(Boolean).join(" · "),
 } as const;

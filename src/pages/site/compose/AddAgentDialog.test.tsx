@@ -1,9 +1,9 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddAgentDialog, AGENT_DIALOG_COPY, DEFAULT_AGENT_MODEL, type AddAgentDialogProps, type AgentCurrent } from "./AddAgentDialog";
 import { withHarness } from "./AgentSetupFields";
-import { next, openQuestion, questionTitle } from "./progressionKit";
+import { next, openQuestion, questionTitle, reviewLines } from "./progressionKit";
 
 let phone = false;
 beforeEach(() => {
@@ -15,8 +15,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(over: Partial<AddAgentDialogProps> = {}) {
-  const props: AddAgentDialogProps = { open: true, onOpenChange: vi.fn(), nextNumber: 4, teamsAvailable: true, onAdd: vi.fn(), ...over };
+function openAny(over: Partial<AddAgentDialogProps> = {}) {
+  const props: AddAgentDialogProps = { open: true, onOpenChange: vi.fn(), nextNumber: 4, onAdd: vi.fn(), ...over };
   render(<AddAgentDialog {...props} />);
   return props;
 }
@@ -31,8 +31,11 @@ function toReview() {
 }
 const added = (props: AddAgentDialogProps) => vi.mocked(props.onAdd!).mock.calls[0][0];
 
-describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
-  it("asks its questions one a screen, the name first and required, with no run or runs in any title", () => {
+describe("every question, as an agent added inside a team is asked them (SW-07 P2)", () => {
+  // AG-02: any other agent says first what is being recorded (AddAgentPaths.test.tsx).
+  const open = (over: Partial<AddAgentDialogProps> = {}) => openAny({ kindFixed: true, ...over });
+
+  it("asks its questions one a screen, the name first and required; what ends each run is the one title that says run", () => {
     open();
     expect(questionTitle()).toBe(Q.name);
     expect(nextButton().disabled).toBe(true);
@@ -44,15 +47,8 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
       if (!screen.queryByTestId("progression-review")) titles.push(questionTitle());
     }
     expect(titles).toEqual([Q.name, Q.starts, Q.finishes, Q.uses, Q.approvals, Q.produced]);
-    expect(titles.join(" ")).not.toMatch(/\bruns?\b/i);
+    expect(titles.filter((title) => title !== Q.finishes).join(" ")).not.toMatch(/\bruns?\b/i);
     expect(screen.getAllByTestId("review-row").length).toBeGreaterThanOrEqual(6);
-  });
-
-  it("keeps Single agent or Multi-agent team on the first screen, the team disabled while teams are not live", () => {
-    open({ teamsAvailable: false });
-    expect(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.one) }).getAttribute("aria-checked")).toBe("true");
-    expect((screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) }) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.getByText("Not available yet")).toBeTruthy();
   });
 
   it("hands back today's payload for the answers both give: the name trimmed, the default model, no runs", () => {
@@ -60,7 +56,7 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     named("  Order checker ");
     toReview();
     save();
-    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [] });
+    expect(props.onAdd).toHaveBeenCalledWith({ kind: "agent", name: "Order checker", model: DEFAULT_AGENT_MODEL, harness: null, tools: [], from: { name: { from: "you" }, model: { from: "you" } } });
     expect(props.onOpenChange).toHaveBeenCalledWith(false);
   });
 
@@ -72,9 +68,15 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "On a schedule" }));
     fireEvent.change(screen.getByLabelText("Schedule"), { target: { value: "Mondays 07:00" } });
     next();
-    fireEvent.click(screen.getByRole("radio", { name: "When a condition is met" }));
+    // AG-09: a schedule's end is its own question.
+    expect(questionTitle()).toBe(Q.scheduleEnds);
+    fireEvent.click(screen.getByRole("radio", { name: "On a date" }));
+    fireEvent.change(screen.getByLabelText("The date"), { target: { value: "31 January 2027" } });
+    next();
+    fireEvent.click(screen.getByRole("checkbox", { name: "A condition is met" }));
     fireEvent.change(screen.getByLabelText("The condition"), { target: { value: "the menu is approved" } });
-    fireEvent.change(screen.getByLabelText("At most"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "A limit is reached" }));
+    fireEvent.change(screen.getByLabelText("At most: number of times"), { target: { value: "3" } });
     next();
     expect(questionTitle()).toBe(Q.atOnce);
     fireEvent.click(screen.getByRole("radio", { name: "Several" }));
@@ -85,7 +87,7 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     expect(added(props)).toMatchObject({
       purpose: "Writes the weekly menu",
       runs: { how: "schedule", detail: "Mondays 07:00" },
-      behaviour: { starts: [{ on: "schedule", detail: "Mondays 07:00" }], finishes: { how: "condition", detail: "the menu is approved", at_most: 3 }, atOnce: 4 },
+      behaviour: { starts: [{ on: "schedule", detail: "Mondays 07:00" }], scheduleEnds: { how: "date", detail: "31 January 2027" }, finishes: { ends: ["condition", "limit"], condition: "the menu is approved", limits: [{ n: 3, of: "times" }] }, atOnce: 4 },
     });
   });
 
@@ -95,6 +97,8 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     next();
     fireEvent.click(screen.getByRole("checkbox", { name: "When I asked" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "All the time, in the background" }));
+    next();
+    expect(questionTitle()).toBe(Q.scheduleEnds);
     next();
     next();
     expect(questionTitle()).toBe(Q.uses);
@@ -119,7 +123,7 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     const props = open();
     named("Checker");
     toReview();
-    openQuestion(Q.produced);
+    openQuestion(Q.sample);
     fireEvent.change(screen.getByLabelText("Trace link"), { target: { value: "http://example.com/x" } });
     expect(screen.getByTestId("agent-refusal").textContent).toBe("A trace link starts with https://.");
     next();
@@ -127,20 +131,80 @@ describe("Add › Agent, the Agent progression (SW-07 P2)", () => {
     expect(props.onAdd).not.toHaveBeenCalled();
   });
 
-  it("hands back limits, output and the sample transcript, and a team's pattern only for a team", () => {
+  it("hands back limits, output and the sample transcript", () => {
     const props = open();
-    fireEvent.click(screen.getByRole("radio", { name: new RegExp(AGENT_DIALOG_COPY.team) }));
-    expect((screen.getByLabelText("Name") as HTMLInputElement).placeholder).toBe("Team 4");
     named("Review team");
     toReview();
+    openQuestion(Q.limits);
+    fireEvent.change(screen.getAllByLabelText("Other limits").find((node) => node.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never merges\n\n Stops after 20 steps " } });
+    next();
     openQuestion(Q.produced);
-    fireEvent.change(screen.getAllByLabelText("Limits").find((node) => node.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never merges\n\n Stops after 20 steps " } });
     fireEvent.change(screen.getByLabelText("Output and destination"), { target: { value: " A pull request review " } });
+    next();
+    openQuestion(Q.sample);
     fireEvent.change(screen.getAllByLabelText("Sample transcript").find((node) => node.tagName === "TEXTAREA") as HTMLElement, { target: { value: "User: hi" } });
-    fireEvent.click(within(screen.getByTestId("choice-grid")).getByRole("button", { name: "Writer and reviewer" }));
     next();
     save();
-    expect(added(props)).toMatchObject({ kind: "team", limits: ["Never merges", "Stops after 20 steps"], output: "A pull request review", sample: "User: hi", pattern: "review" });
+    expect(added(props)).toMatchObject({ kind: "agent", limits: ["Never merges", "Stops after 20 steps"], output: "A pull request review", sample: "User: hi" });
+  });
+
+  it("supporting model calls, other limits and the sample are never asked: they are under More detail (AG-09)", () => {
+    open();
+    named("Checker");
+    toReview();
+    for (const title of [Q.helpers, Q.limits, Q.sample]) {
+      expect(reviewLines(title)).toEqual([]);
+      expect(reviewLines(title, "aside-row").length).toBeGreaterThan(0);
+    }
+    // Nor is what it remembers, while it starts only when asked.
+    expect(reviewLines(Q.memory)).toEqual([]);
+    openQuestion(Q.starts);
+    fireEvent.click(screen.getByRole("checkbox", { name: "When something happened" }));
+    next();
+    expect(reviewLines(Q.memory).length).toBe(1);
+    // A schedule's end is asked only of a schedule.
+    expect(reviewLines(Q.scheduleEnds)).toEqual([]);
+  });
+
+  it("a limit's number is asked only once it says a limit ends it, and review cycles only where a reviewer sends work back (AG-09)", () => {
+    const units = () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: /^What the limit counts/ }), { key: "Enter" });
+      return screen.getAllByRole("menuitemradio").map((entry) => entry.textContent);
+    };
+    const limit = () => {
+      named("Checker");
+      next();
+      next();
+      expect(questionTitle()).toBe(Q.finishes);
+      expect(screen.queryByTestId("run-limits")).toBeNull();
+      fireEvent.click(screen.getByRole("checkbox", { name: "A limit is reached" }));
+      expect(screen.getByTestId("run-limits")).toBeTruthy();
+    };
+    open();
+    limit();
+    expect(units()).not.toContain("review cycles");
+    cleanup();
+    open({ inherited: { team: { label: "Team 3", behaviour: { starts: [], finishes: null, atOnce: null }, reviews: true } } });
+    named("Checker");
+    next();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "A limit is reached" }));
+    expect(units()).toContain("review cycles");
+  });
+
+  it("a harness whose modes are not known is answered in its own word, never one of the four (AG-09)", () => {
+    const props = open({ seed: { harness: "hermes-agent", instructions: "Triage my inbox" } });
+    named("Inbox");
+    toReview();
+    openQuestion(Q.approvals);
+    expect(screen.queryByRole("radiogroup", { name: AGENT_DIALOG_COPY.approvals })).toBeNull();
+    fireEvent.change(screen.getByLabelText(AGENT_DIALOG_COPY.modeName), { target: { value: "confirm writes" } });
+    next();
+    expect(reviewLines(Q.approvals)[0]).toContain("confirm writes");
+    save();
+    expect(added(props)).toMatchObject({ ownMode: { harness: "hermes-agent", name: "confirm writes" } });
+    expect(added(props).approval ?? null).toBeNull();
   });
 
   it("opens with Add as an agent's host and text", () => {
@@ -181,13 +245,13 @@ const OLD: AgentCurrent = {
   pattern: null,
   helpers: [],
   purpose: "",
-  behaviour: { starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "once" }, atOnce: null },
+  behaviour: { starts: [{ on: "event", detail: "A new ticket" }], finishes: { ends: ["returns"] }, atOnce: null },
   approval: null,
 };
 
 function edit(over: Partial<AddAgentDialogProps> = {}) {
   const onSave = vi.fn();
-  open({ current: OLD, edit: { title: "Step 2", onSave } as unknown as AddAgentDialogProps["edit"], ...over });
+  openAny({ current: OLD, edit: { title: "Step 2", onSave } as unknown as AddAgentDialogProps["edit"], ...over });
   return onSave;
 }
 
@@ -198,12 +262,12 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     const rows = screen.getAllByTestId("review-row").map((row) => row.textContent ?? "");
     expect(rows.join(" ")).toContain("Ticket router");
     expect(rows.join(" ")).toContain("When something happened");
-    expect(rows.join(" ")).toContain("Once");
+    expect(rows.join(" ")).toContain("It returns its output");
     expect(rows.join(" ")).toContain("A label on each ticket");
   });
 
   it("a team agent opens questions 2 to 4 on the team's answers, with Change", () => {
-    const onSave = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { how: "once" }, atOnce: null } } } });
+    const onSave = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { ends: ["returns"] }, atOnce: null } } } });
     // SW-07a P1: the review reads "From the team: …" for each answer it follows.
     expect(screen.getAllByText(/^From the team: /).length).toBeGreaterThan(0);
     openQuestion(Q.starts);
@@ -213,7 +277,7 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     save();
     expect(onSave.mock.calls[0][0].owned).toEqual({ starts: false, finishes: false, atOnce: false });
     cleanup();
-    const changed = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { how: "once" }, atOnce: null } } } });
+    const changed = edit({ current: { ...OLD, behaviour: null }, inherited: { team: { label: "Team 3", behaviour: { starts: [{ on: "schedule", detail: "Hourly" }], finishes: { ends: ["returns"] }, atOnce: null } } } });
     openQuestion(Q.starts);
     fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change }));
     expect((screen.getByRole("checkbox", { name: "On a schedule" }) as HTMLInputElement).checked).toBe(true);
@@ -224,7 +288,7 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
   });
 
   it("SW-07a P1: changing only when it starts leaves its finish and how many at once following the team", () => {
-    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { how: "goal" as const }, atOnce: 3 } };
+    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { ends: ["condition" as const], condition: "the menu is full" }, atOnce: 3 } };
     const onSave = edit({ current: { ...OLD, behaviour: null, owned: { starts: false, finishes: false, atOnce: false } }, inherited: { team } });
     openQuestion(Q.starts);
     fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change }));
@@ -232,39 +296,37 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     next();
     // Its finish still follows the team, with its own Change.
     openQuestion(Q.finishes);
-    expect(screen.getByTestId("agent-from-team").textContent).toContain("When a goal is reached");
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("Until the menu is full");
     expect(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change })).toBeTruthy();
     next();
     openQuestion(Q.atOnce);
     expect(screen.getByTestId("agent-from-team").textContent).toContain("Several at the same time · 3");
     next();
-    const rows = screen.getAllByTestId("review-row").map((row) => row.textContent ?? "");
-    expect(rows.find((row) => row.includes(Q.starts))).toContain(AGENT_DIALOG_COPY.changedHere);
-    expect(rows.find((row) => row.includes(Q.finishes))).toContain("From the team: When a goal is reached");
-    expect(rows.find((row) => row.includes(Q.atOnce))).toContain("From the team: Several at the same time · 3");
+    expect(reviewLines(Q.starts)[0]).toContain(AGENT_DIALOG_COPY.changedHere);
+    expect(reviewLines(Q.finishes)[0]).toContain("From the team: Until the menu is full");
+    expect(reviewLines(Q.atOnce)[0]).toContain("From the team: Several at the same time · 3");
     save();
     expect(onSave.mock.calls[0][0].owned).toEqual({ starts: true, finishes: false, atOnce: false });
     expect(onSave.mock.calls[0][0].behaviour.starts.map((entry: { on: string }) => entry.on)).toEqual(["asked", "schedule"]);
   });
 
   it("SW-07a P1: Use the team's answer puts back one answer and leaves the other two", () => {
-    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { how: "goal" as const }, atOnce: 3 } };
-    const own = { starts: [{ on: "event" as const, detail: "A new ticket" }], finishes: { how: "once" as const }, atOnce: 2 };
+    const team = { label: "Team 3", behaviour: { starts: [{ on: "schedule" as const, detail: "Hourly" }], finishes: { ends: ["condition" as const], condition: "the menu is full" }, atOnce: 3 } };
+    const own = { starts: [{ on: "event" as const, detail: "A new ticket" }], finishes: { ends: ["returns" as const] }, atOnce: 2 };
     const onSave = edit({ current: { ...OLD, behaviour: own, owned: { starts: true, finishes: true, atOnce: true } }, inherited: { team } });
     openQuestion(Q.finishes);
     fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.useTeam }));
-    expect(screen.getByTestId("agent-from-team").textContent).toContain("When a goal is reached");
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("Until the menu is full");
     next();
     save();
     const saved = onSave.mock.calls[0][0];
     expect(saved.owned).toEqual({ starts: true, finishes: false, atOnce: true });
-    expect(saved.behaviour).toEqual({ starts: [{ on: "event", detail: "A new ticket" }], finishes: { how: "goal" }, atOnce: 2 });
+    expect(saved.behaviour).toEqual({ starts: [{ on: "event", detail: "A new ticket" }], finishes: { ends: ["condition"], condition: "the menu is full" }, atOnce: 2 });
   });
 
   it("SW-07a answer 2: an agent with no session and no approvals reads Not recorded on the review", () => {
     edit();
-    const row = screen.getAllByTestId("review-row").find((candidate) => candidate.textContent?.includes(Q.approvals));
-    expect(row?.textContent).toContain("Not recorded");
+    expect(reviewLines(Q.approvals)[0]).toContain("Not recorded");
   });
 
   it("approvals read From Session n until Change for this agent", () => {
@@ -272,9 +334,11 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     openQuestion(Q.approvals);
     expect(screen.getByTestId("agent-from-session").textContent).toMatch(/^From Session 2: /);
     fireEvent.click(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change }));
-    expect(screen.getByRole("radiogroup", { name: AGENT_DIALOG_COPY.approvals })).toBeTruthy();
+    // AG-09: no harness is recorded, so there are no words to offer; the answer is typed once it says where it ran.
+    expect(screen.queryByRole("radiogroup", { name: AGENT_DIALOG_COPY.approvals })).toBeNull();
+    expect(screen.getByText(AGENT_DIALOG_COPY.modeNeedsHarness)).toBeTruthy();
     next();
     save();
-    expect(onSave.mock.calls[0][0].approval).toBe("risky");
+    expect(onSave.mock.calls[0][0].approval ?? null).toBeNull();
   });
 });

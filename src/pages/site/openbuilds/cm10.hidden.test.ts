@@ -3,9 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CardBuildFacts } from "@/lib/openbuilds/cardWork";
+import type { Post } from "@/lib/openbuilds/types";
 
 import { NOW, attachment, entry } from "./postModel.fixtures";
-import { hiddenWorkKey, sharedWorkOf, spaceSharedWorkOf } from "./sharedWork";
+import { hiddenWorkKey, sharedWorkOf, spaceWorkOf, type SpaceWorkRead } from "./sharedWork";
 
 const facts = (id: string, title: string): CardBuildFacts => ({ id, slug: id, title, madeWith: "Claude Code", status: "published", published_at: "2026-10-01T00:00:00Z" });
 const extras = { work: { builds: new Map([["b1", facts("b1", "The scorer")], ["b2", facts("b2", "Kit's screener")]]), nodes: new Map() }, facts: new Map() };
@@ -19,16 +20,17 @@ describe("hidden work", () => {
     expect(sharedWorkOf(post, extras, NOW, new Set([hiddenWorkKey("p1", 0)])).map((card) => card.title)).toEqual(["Kit's screener"]);
   });
 
-  it("a hidden post takes its pieces out of the space's Shared work", () => {
-    const both = [{ post, extras }, { post: other, extras }];
-    expect(spaceSharedWorkOf(both, NOW).map((card) => [card.title, card.postId])).toEqual([["The scorer", "p1"], ["Kit's screener", "p1"]]);
-    const hidden = [{ post: { ...post, hiddenBy: "mod" }, extras }, { post: other, extras }];
-    expect(spaceSharedWorkOf(hidden, NOW).map((card) => [card.title, card.postId])).toEqual([["Kit's screener", "p2"]]);
+  const read = (posts: Post[]): SpaceWorkRead => ({ topics: new Map([["p1", { heading: "Which scorer?", replies: 1 }], ["p2", { heading: "Show yours", replies: 0 }]]), posts, extras: { work: extras.work, digests: new Map() } });
+  const flat = [post, { ...post.replies[0], rootId: "p1" }, other].map((entry) => ({ ...entry, rootId: entry.rootId }));
+
+  it("a hidden post takes its pieces out of the space's Work", () => {
+    expect(spaceWorkOf(read(flat), NOW).map((card) => card.heading)).toEqual(["Kit's screener", "The scorer"]);
+    expect(spaceWorkOf(read(flat.map((entry) => (entry.id === "p1" ? { ...entry, hiddenBy: "mod" } : entry))), NOW).map((card) => card.heading)).toEqual(["Kit's screener"]);
   });
 
   it("the same piece hidden in every place it appears is gone from the space", () => {
     const hiddenEverywhere = new Set([hiddenWorkKey("r1", 0), hiddenWorkKey("p2", 0)]);
-    expect(spaceSharedWorkOf([{ post, extras }, { post: other, extras }], NOW, hiddenEverywhere).map((card) => card.title)).toEqual(["The scorer"]);
+    expect(spaceWorkOf(read(flat), NOW, hiddenEverywhere).map((card) => card.heading)).toEqual(["The scorer"]);
   });
 });
 

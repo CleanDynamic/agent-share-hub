@@ -10,6 +10,7 @@
  * a team's agents keep n.1 and on as they always have, so what an agent or team made is numbered after them.
  */
 
+import { ROUTE_VIEW_COPY } from "./routeView";
 import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import type { BuildNode, NodeTree } from "./types";
@@ -77,7 +78,7 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const results = new Map<string, NodeTree[]>();
   const makers = makersOf(tree);
   for (const node of nodes) {
-    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Built in this session, not an output. TR-02: files,
+    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Made in this session, not an output. TR-02: files,
     // code, commands and text are (`makersOf`).
     const maker = makers.get(node.id);
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
@@ -149,7 +150,11 @@ export const STEP_GROUP_COPY = {
 } as const;
 
 /** What the tiles inside a step are called: a check's are its test cases; anything else's were sent with it. */
-export const insideLabelOf = (step: Pick<Step, "kind">, count: number): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.attached(count));
+export const insideLabelOf = (step: Pick<Step, "kind">, count: number, subagents = 0): string => {
+  if (step.kind === "check") return STEP_GROUP_COPY.testCases;
+  // RT-08: a subagent worked inside the step; it was not attached to it.
+  return [count > subagents ? STEP_GROUP_COPY.attached(count - subagents) : null, subagents > 0 ? ROUTE_VIEW_COPY.count(subagents) : null].filter(Boolean).join(" · ") || STEP_GROUP_COPY.attached(count);
+};
 
 /** A piece a step made, as the List draws it inside the step: its number, its name and the line over it. */
 export interface GroupOutput {

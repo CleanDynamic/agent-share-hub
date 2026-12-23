@@ -17,7 +17,7 @@ let queue: (typeof response)[] = [];
 
 function builder() {
   const self: Record<string, unknown> = {};
-  for (const method of ["select", "in", "or", "overlaps", "contains", "order", "limit", "range", "eq", "gte", "lt", "lte", "ilike"]) {
+  for (const method of ["select", "in", "or", "overlaps", "contains", "order", "limit", "range", "eq", "gte", "lt", "lte", "ilike", "neq"]) {
     self[method] = (...args: unknown[]) => {
       calls.push({ method, args });
       return self;
@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-import { getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
+import { countBuildsTable, datasetUseCounts, getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
 
 const call = (method: string) => calls.filter((entry) => entry.method === method);
@@ -311,5 +311,59 @@ describe("the four new columns' data", () => {
     expect(call("select")[1].args[0]).not.toContain("step_count");
     expect(page.countsLive).toBe(false);
         expect(page.builds[0]).toMatchObject({ likeCount: 2, patterns: [] });
+  });
+});
+
+describe("CN-07: builds holding a dataset", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const clause = [`id.eq.${A},source_ref->>node_id.eq.${A}`, { referencedTable: "dataset_nodes" }];
+
+  it("joins the builds that hold it or a copy, on the list and on its count", async () => {
+    await listBuildsTable({ dataset: A });
+    expect(call("select")[0].args[0]).toContain("dataset_nodes:build_nodes!build_nodes_build_id_fkey!inner(id)");
+    expect(call("or").map((entry) => entry.args)).toContainEqual(clause);
+    calls = [];
+    await countBuildsTable({ dataset: A });
+    expect(call("select")[0].args[0]).toContain("dataset_nodes:build_nodes!build_nodes_build_id_fkey!inner(id)");
+    expect(call("or").map((entry) => entry.args)).toContainEqual(clause);
+  });
+
+  it("joins nothing without one, and never puts a value that is not an id in the request", async () => {
+    await listBuildsTable();
+    expect(call("select")[0].args[0]).not.toContain("dataset_nodes");
+    calls = [];
+    await listBuildsTable({ dataset: "x),status.eq.draft" });
+    expect(call("or").some((entry) => String(entry.args[0]).includes("status.eq.draft"))).toBe(false);
+  });
+
+  it("counts the other builds: the one the tile is on is left out, and a dataset in none is absent", async () => {
+    response = { data: [], error: null, count: 2 };
+    expect([...(await datasetUseCounts("here", [{ id: "t1", dataset: A }, { id: "t2", dataset: A }]))]).toEqual([["t1", 2], ["t2", 2]]);
+    expect(call("neq").map((entry) => entry.args)).toEqual([["id", "here"]]);
+    response = { data: [], error: null, count: 0 };
+    expect((await datasetUseCounts("here", [{ id: "t1", dataset: A }])).size).toBe(0);
+  });
+});
+
+describe("RT-11: the search reads custom names", () => {
+  const searched = () => call("or").map((entry) => String(entry.args[0])).filter((clause) => clause.startsWith("title.ilike"));
+
+  it("asks for the name as it is compared, on the list and on its count", async () => {
+    await listBuildsTable({ query: "Night-Ledger v1.5 (beta)" });
+    await countBuildsTable({ query: "Night-Ledger v1.5 (beta)" });
+    expect(searched()).toHaveLength(2);
+    for (const clause of searched()) expect(clause).toMatch(/,custom_names\.ilike\.%nightledgerv15beta%$/);
+  });
+
+  it("matches one character as a whole name", async () => {
+    await listBuildsTable({ query: "Q." });
+    expect(searched()[0]).toContain("custom_names.ilike.%|q|%");
+  });
+
+  it("without the migration, searches as it did, keeps the stored counts, and doesn't ask for the names again", async () => {
+    queue = [{ data: [], error: { code: "42703", message: "column builds.custom_names does not exist" }, count: null }];
+    expect((await listBuildsTable({ query: "night ledger" })).countsLive).toBe(true);
+    await countBuildsTable({ query: "night ledger" });
+    expect(searched().map((clause) => clause.includes("custom_names"))).toEqual([true, false, false]);
   });
 });

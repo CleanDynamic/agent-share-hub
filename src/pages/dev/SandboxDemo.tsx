@@ -57,6 +57,7 @@ import { SourcesPanel } from "@/pages/site/compose/SourcesPanel";
 import type { ThreadDoc } from "@/lib/build/thread";
 import type { ComposeThread } from "@/pages/site/compose/useComposeThread";
 
+import { ANSWERING_NOTE } from "./frameChrome";
 import type { DesignPageProps } from "./KitPages";
 import LinksDemo from "./LinksDemo";
 import MovingDemo from "./MovingDemo";
@@ -178,6 +179,7 @@ function ShapesDemo({ fit = "board", state = "populated" }: DesignPageProps) {
         fit={fit}
         {...sandboxViewProps(which, state)}
         {...(shape ? { title: SHAPES[shape].title } : null)}
+        answering={params.has("answering") ? ANSWERING_NOTE : null}
         lens={params.get("lens") === "map" ? "map" : "list"}
         mapAvailable={Boolean(team) || params.get("lens") === "map" || sandboxViewProps(which, state).mapAvailable}
         list={<BuildList {...list} phone={phone} onOpenPrompt={setOpen} onSelect={phone ? selection.selectTile : list.onSelect} />}
@@ -196,7 +198,7 @@ function ShapesDemo({ fit = "board", state = "populated" }: DesignPageProps) {
         phoneExtras={phone ? phoneExtrasOf(list.steps, team ? [] : sandboxGroups(which)) : undefined}
         post={<PostTab thread={thread} phone={phone} draft={{ build: null, title: sandboxViewProps(which, state).title, maker: { id: "dev-maker", name: "Sam Rivera", handle: "sam", avatar: null } }} />}
       />
-      <AddAgentDialog open={dialog === "agent"} onOpenChange={(next) => setDialog(next ? "agent" : null)} nextNumber={list.steps.length + 1} teamsAvailable onAdd={() => undefined} />
+      <AddAgentDialog open={dialog === "agent"} onOpenChange={(next) => setDialog(next ? "agent" : null)} nextNumber={list.steps.length + 1} onAdd={() => undefined} />
       <AddManualStepDialog open={dialog === "manual"} onOpenChange={(next) => setDialog(next ? "manual" : null)} after={null} available onAdd={() => undefined} />
       <AddToolDialog open={dialog === "tool"} onOpenChange={(next) => setDialog(next ? "tool" : null)} onAdd={() => undefined} />
       <AddCodeDialog open={dialog === "code"} onOpenChange={(next) => setDialog(next ? "code" : null)} onAdd={() => undefined} />

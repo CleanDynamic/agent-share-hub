@@ -5,6 +5,7 @@
    puts them back like any other edit. Only then is the comment marked used (`markSuggestionUsed`, the builder's own function, a no-op
    until the migration is applied; the credit on the step stands either way). Keep mine writes nothing and leaves the suggestion open. */
 
+import { plainWords } from "@/lib/references/references";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -14,6 +15,7 @@ import type { NodeTree } from "@/lib/build";
 import type { Step } from "@/lib/build/graph";
 import { creditOf } from "@/lib/build/credit";
 import { USE_THIS_COPY, attachedIdsOf, creditPayload, liveGroupOf, pairSuggestion, planOf, resultOf, tileVersionsOf, versionsOf, type Choice, type GroupPlan, type Takes } from "@/lib/build/useThis";
+import { STEP_USE_COPY, parseStepUseId, readStepToUse, stepUseCredit, stepUseWords } from "@/lib/build/stepUse";
 import { parseReplyUseId, markReplySuggestionUsed, replySuggestionAsComment } from "@/lib/openbuilds/pieceState";
 import { getComment, markSuggestionUsed } from "@/lib/social";
 
@@ -43,7 +45,11 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
   const [gone, setGone] = useState<string | null>(null);
   /* SW-03a P2: Take or Leave for each change to the group; Take by default. */
   const [takes, setTakes] = useState<Takes>({});
-  const comment = useQuery({ queryKey: ["use-this-comment", wanted], queryFn: () => (parseReplyUseId(wanted) ? replySuggestionAsComment(wanted as string) : getComment(wanted as string)), enabled: Boolean(wanted && buildId), staleTime: 0 });
+  /* CN-12: Use this on Compare names a step of another build, in a suggestion's shape. */
+  const ofStep = parseStepUseId(wanted) !== null;
+  const other = useQuery({ queryKey: ["use-this-step", wanted], queryFn: () => readStepToUse(wanted as string, buildId as string, tree), enabled: Boolean(ofStep && buildId && tree.length > 0), staleTime: Infinity });
+  const suggested = useQuery({ queryKey: ["use-this-comment", wanted], queryFn: () => (parseReplyUseId(wanted) ? replySuggestionAsComment(wanted as string) : getComment(wanted as string)), enabled: Boolean(wanted && buildId && !ofStep), staleTime: 0 });
+  const comment = ofStep ? { data: other.data?.comment ?? null, isPending: other.isPending } : suggested;
 
   const close = useCallback(() => {
     const next = new URLSearchParams(params);
@@ -96,6 +102,11 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
       if (!words) return close();
       setBusy(true);
       try {
+        const from = ofStep ? other.data : null;
+        if (from) {
+          await track(STEP_USE_COPY.took(place, from.build), () => take(node.id, words, stepUseCredit(from)));
+          return close();
+        }
         const usedAt = new Date().toISOString();
         await track(`Used @${who}'s suggestion on ${place}`, () => take(node.id, words, creditPayload(row, usedAt)));
         // The write reports its own failure and resolves either way: only a step that holds this credit is marked used.
@@ -113,7 +124,7 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
         setBusy(false);
       }
     },
-    [row, node, versions, place, who, track, take, current, close, queryClient, buildId],
+    [row, node, versions, place, who, ofStep, other.data, track, take, current, close, queryClient, buildId],
   );
 
   if (!wanted || comment.isPending) return null;
@@ -128,9 +139,10 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
       badge={step ? String(step.number) : "·"}
       who={who}
       suggestedAt={row?.createdAt}
-      note={gone ?? (row?.body || null)}
+      note={gone ?? (row?.body ? plainWords(row.body) : null)}
       busy={busy}
       phone={phone}
+      words={other.data && place ? stepUseWords(place, other.data.build) : undefined}
       onChoose={(choice) => void choose(choice)}
       onClose={close}
     />

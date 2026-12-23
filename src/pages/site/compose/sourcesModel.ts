@@ -12,7 +12,7 @@
 
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { sentAgainOf } from "@/lib/build/attachments";
-import { sessionDetailLines, sessionFactsLine, togetherLine } from "@/lib/build/sessionFacts";
+import { sessionDetailLines, sessionFactsLine, sessionModelsOf, togetherLine } from "@/lib/build/sessionFacts";
 import { attachmentOwners, FILE_TYPE, groupKey, groupKind, makersOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { detectExportSource } from "@/lib/build/lovable";
 import { goalLine, toolLabel } from "@/lib/build/making";
@@ -239,7 +239,7 @@ export function shortDate(iso: string | null | undefined): string {
 }
 
 /** CA-05 P2: the line under a session's head. */
-const factsOf = (group: SessionGroup, audience: "maker" | "reader"): string | null => sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, run: group.run }, audience);
+const factsOf = (group: SessionGroup, audience: "maker" | "reader"): string | null => sessionFactsLine({ extras: group.extras, words: group.longWords, model: group.model, models: group.models, subagents: group.subagents, switches: group.switches, stepModels: group.stepModels, run: group.run }, audience);
 
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children)]);
 
@@ -284,7 +284,7 @@ export function sourceSessions(
     const came = turns.filter((step) => group.stepNumbers.includes(step.number) || (kind === "import" && step.sessionId === group.sessionId));
     const mine = came.filter((step) => !step.summary);
     // `sessionGroups` has already turned the client and the model into their labels.
-    const model = group.model;
+    const model = sessionModelsOf(group);
     const when = kind === "legacy" ? "" : shortDate(group.startedAt);
     return {
       key,

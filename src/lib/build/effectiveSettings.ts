@@ -13,8 +13,10 @@
 // PURE.
 
 import { agentFieldsOf, type ApprovalMode } from "./agentFields";
-import { groupKind, groupOfStep, stepLabel, type SessionGroup, type Step } from "./graph";
+import { groupKind, groupOfStep, stepLabel, type AgentModel, type SessionGroup, type Step } from "./graph";
+import { changedAt } from "./modelChanges";
 import { extrasOf } from "./sessionFacts";
+import { MAIN_ROLE } from "./stepModels";
 import { EFFORTS, type Effort } from "./tileExtras";
 import { modelLabel } from "@/lib/models/registry";
 
@@ -81,7 +83,8 @@ export function effectiveSettings({ steps, groups }: SettingsSource, nodeId: str
   const group = groupOfStep(groups, top) ?? null;
   // An old build's run of typed prompts is no session: each prompt names its own model.
   const session = group && groupKind(group) !== "legacy" ? group : null;
-  const sessionModel = session?.model ? modelLabel(session.model) : null;
+  const firstModel = session?.model ? modelLabel(session.model) : null;
+  let sessionModel = firstModel;
   const sessionEffort = session?.extras?.effort && session.extras.effort !== "default" ? session.extras.effort : null;
 
   let model = sessionModel;
@@ -93,9 +96,20 @@ export function effectiveSettings({ steps, groups }: SettingsSource, nodeId: str
   // SW-06a P1: an imported prompt carries the import's model in `payload.model`; once the builder changes the session's, that is
   // still what the session ran on, not the prompt's own change.
   const importModel = session?.importModel ?? null;
+  // RT-06: so it is after a recorded change of model, when an imported prompt still carries the model the session began on.
+  const changes = session?.extras?.model_changes;
+  const began = changes && session && groupKind(session) === "import" ? firstModel : null;
+  const switchAt = (from: Step) => {
+    const next = changedAt(from, changes);
+    if (!next) return;
+    model = sessionModel = next;
+    modelFrom = "session";
+    delete carriedFrom.model;
+  };
   const apply = (from: Step, kind: "carried" | "step") => {
     const stored = ownModelOf(from);
-    const own = stored && importModel && !from.settings?.model && same(stored, importModel) ? null : stored;
+    const inherited = [importModel, began].some((name) => name !== null && same(stored, name));
+    const own = stored && inherited && !from.settings?.model ? null : stored;
     if (own && !same(own, model)) {
       model = own;
       modelFrom = kind;
@@ -117,11 +131,14 @@ export function effectiveSettings({ steps, groups }: SettingsSource, nodeId: str
     for (const number of session.stepNumbers) {
       if (number === top.number) break;
       const earlier = byNumber.get(number);
+      if (earlier) switchAt(earlier);
       if (earlier?.kind === "prompt") apply(earlier, "carried");
     }
+    switchAt(top);
   }
   // A piece inside a step reads the steps it sits in first; a prompt above it carries.
-  for (const outer of path) if (outer.kind === "prompt") apply(outer, "carried");
+  // RT-06: and what a subagent holds ran on the subagent's model.
+  for (const outer of path) if (outer.kind === "prompt" || outer.subagent) apply(outer, "carried");
   apply(step, "step");
 
   return {
@@ -137,6 +154,13 @@ export function effectiveSettings({ steps, groups }: SettingsSource, nodeId: str
   };
 }
 
+/** RT-06: a step's models with their roles, the model it ran on first; one row when it used no other. */
+export function modelsOnStep(source: SettingsSource, step: Step): AgentModel[] {
+  const others = (step.models ?? []).filter((row) => row.role !== MAIN_ROLE);
+  const main = step.models?.find((row) => row.role === MAIN_ROLE)?.model ?? effectiveSettings(source, step.id)?.model ?? ownModelOf(step);
+  return main ? [{ model: main, role: MAIN_ROLE }, ...others] : others;
+}
+
 /** Every model a build's steps and sessions ran on, as labels, once each, in order: for `models_used`. */
 export function modelsRunOn(source: SettingsSource, excluded: readonly string[] = []): string[] {
   const out: string[] = [];
@@ -144,10 +168,14 @@ export function modelsRunOn(source: SettingsSource, excluded: readonly string[] 
     if (!model || excluded.some((name) => same(name, model)) || out.some((name) => same(name, model))) return;
     out.push(model);
   };
-  for (const group of source.groups) if (groupKind(group) !== "legacy" && !group.implicit) add(group.model ? modelLabel(group.model) : null);
+  for (const group of source.groups) if (groupKind(group) !== "legacy" && !group.implicit) [group.model, ...(group.models ?? [])].forEach((model) => add(model ? modelLabel(model) : null));
   const walk = (list: readonly Step[]) => {
     for (const step of list) {
-      if (step.kind === "prompt" || step.kind === "agent") add(effectiveSettings(source, step.id)?.model ?? null);
+      if (step.kind === "prompt" || step.kind === "agent") {
+        add(effectiveSettings(source, step.id)?.model ?? null);
+        // RT-06: and a prompt's other models. (An agent's others were never counted here.)
+        if (step.kind === "prompt") for (const row of step.models ?? []) add(modelLabel(row.model) || row.model);
+      }
       walk([...step.children, ...(step.sentWith ?? [])]);
     }
   };

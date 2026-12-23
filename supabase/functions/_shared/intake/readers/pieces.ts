@@ -9,6 +9,8 @@
 //   a plan or to-do list        -> a `text` node, `variant: "plan"`
 //   a file it wrote or edited   -> a `code` node; a later edit of the same path
 //                                  is a new version linked to the earlier one
+//   a subagent it started       -> an `agent_config` node, `subagent: true`
+//                                  (RT-06), before the work the subagent did
 //
 // None of these is ever a step. A piece is tied to its step by
 // `source_ref.index`: the step's own turn, which is how `materialiseProposal`
@@ -32,6 +34,11 @@ import type { ReaderReading } from "../reader.ts";
 
 /** As the transcript and Lovable readers cut a reply. */
 export const RESPONSE_SUMMARY_CHARS = 240;
+/** RT-06: as the app cuts what a subagent returned (`RETURNED_MAX`). */
+const RETURNED_CHARS = 300;
+/** RT-10: the most different tools one step names, and the longest name. */
+const TOOLS_PER_STEP = 40;
+const TOOL_NAME_CHARS = 120;
 
 /** The tile rule's three kinds of missing text, as stored per piece. */
 export interface Completeness {
@@ -67,6 +74,23 @@ export interface PlanPiece {
   at: string | null;
   ref: Partial<SourceRef>;
   subagent?: string | null;
+}
+
+/** RT-06: a subagent whose own transcript the source holds. */
+export interface SubagentPiece {
+  agent_id: string;
+  title?: string | null;
+  /** What it was asked to do, as the call gave it. */
+  task?: string | null;
+  model?: string | null;
+  /** The first line of what it returned. */
+  returned?: string | null;
+  /** The messages in its own conversation: what was sent to it and what it wrote. */
+  messages: number;
+  at: string | null;
+  ref: Partial<SourceRef>;
+  /** The subagent that started it, when the step's own harness did not. */
+  started_by?: string | null;
 }
 
 export interface CodePiece {
@@ -236,6 +260,19 @@ export class SessionDraft<Source extends string> {
     if (this.#step && text.trim()) this.#step.payload.response_summary = text.slice(0, RESPONSE_SUMMARY_CHARS);
   }
 
+  /** RT-10: a tool the harness called in the open step, by name; the same tool again is counted. Nothing before the first prompt. */
+  tool(name: string, from: { server?: string | null; outside?: boolean; subagent?: string | null } = {}): void {
+    const said = name.trim().slice(0, TOOL_NAME_CHARS);
+    if (this.#step === null || said === "") return;
+    const server = from.server?.trim().slice(0, TOOL_NAME_CHARS) || undefined;
+    const tools = (this.#step.payload.tools ??= []);
+    const held = tools.find((t) => t.name === said && t.server === server && t.subagent === (from.subagent ?? undefined));
+    if (held) held.calls += 1;
+    else if (tools.length < TOOLS_PER_STEP) {
+      tools.push({ name: said, calls: 1, ...(server ? { server } : {}), ...(!server && from.outside ? { outside: true as const } : {}), ...(from.subagent ? { subagent: from.subagent } : {}) });
+    }
+  }
+
   /** The step open now, to place a later piece in it (a subagent's work, read when its call returns). */
   get openStep(): ProposedEvent<Source, "prompt"> | null {
     return this.#step;
@@ -382,6 +419,19 @@ export class SessionDraft<Source extends string> {
     const id = this.#push("code", filename, payload, index, piece.ref);
     this.#codeByPath.set(piece.path, id);
     return id;
+  }
+
+  subagent(piece: SubagentPiece): string {
+    const { index, order } = this.#place();
+    const payload: Record<string, unknown> = { order, subagent: true, agent_id: piece.agent_id, system_prompt: piece.task ?? "" };
+    if (piece.model) payload.model = piece.model;
+    if (piece.returned) payload.returned = piece.returned.slice(0, RETURNED_CHARS);
+    if (piece.messages > 0) payload.messages = piece.messages;
+    if (piece.started_by) payload.started_by = piece.started_by;
+    const completeness = this.#completeness({ secrets_removed: secretsIn(piece.task, piece.returned) });
+    if (completeness) payload.completeness = completeness;
+    if (piece.at) payload.recorded_at = piece.at;
+    return this.#push("agent_config", piece.title ?? null, payload, index, piece.ref);
   }
 
   #push(type: string, title: string | null, payload: Record<string, unknown>, index: number, ref: Partial<SourceRef>): string {

@@ -6,11 +6,12 @@
    word "Suggestion" or "Used" after the kind). The builder of the step sees Use this under it, which opens CS-08's flow on their own
    build; the credit lands on that build. */
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PostControl } from "@/components/post/postControls";
 import { PieceView } from "@/components/build/PieceView";
+import { ChangedSince } from "@/components/build/pieceParts";
 import { useAuth } from "@/contexts/AuthContext";
 import type { PieceRef } from "@/components/build/pieceActions";
 import type { CardNode } from "@/lib/openbuilds/cardWork";
@@ -75,7 +76,7 @@ function HiddenWorkNotice({ postId, position, hidden }: { postId: string; positi
   );
 }
 
-export function AttachedStep({ attachment, phone = false }: { attachment: StepAttachment; phone?: boolean }) {
+export function AttachedStep({ attachment, phone = false, after }: { attachment: StepAttachment; phone?: boolean; /** CN-06: a link after "Open in the build". */ after?: ReactNode }) {
   const { piece } = attachment;
   const { user } = useAuth();
   const state = usePieceState();
@@ -128,6 +129,9 @@ export function AttachedStep({ attachment, phone = false }: { attachment: StepAt
         mark={piece.suggestion ? (used ? WORK_COPY.used : WORK_COPY.suggestion) : undefined}
         marked={piece.suggestion ? (marked && marked.length > 0 ? marked : null) : undefined}
         phone={phone}
+        after={after}
+        /* CN-09 H23: the tile is drawn as it is now and "Open in" leads to it, so the line carries no link of its own. */
+        note={piece.changed ? <ChangedSince words={WORK_COPY.changedSincePost} name={piece.place} to={null} /> : undefined}
         /* A plain step keeps the menu of its own tile; the head's menu is for a session, a part and a suggestion. */
         menu={size === "step" && !piece.suggestion ? null : <PieceMenu size={size} piece={ref} viewerIsBuilder={isBuilder} phone={phone} />}
       />

@@ -276,8 +276,8 @@ describe("the Session progression", () => {
 describe("SW-06a: the session's model is a choice", () => {
   const modelRow = () => within(dialog()).getAllByTestId("review-row")[1];
   const pick = (name: string) => {
-    fireEvent.keyDown(within(dialog()).getByRole("button", { name: /^model/ }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitemradio", { name }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: /^model/ }));
+    fireEvent.click(screen.getByRole("option", { name }));
   };
 
   it("an imported session opens on the review, its model From the import", () => {

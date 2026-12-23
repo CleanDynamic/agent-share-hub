@@ -7,9 +7,9 @@ import { PART_OF_LABEL } from "@/lib/build/codePart";
 import type { Step } from "@/lib/build/graph";
 import { MERGE_LABEL, WORKSPACE_COPY } from "@/lib/build/teamFields";
 import { modelRunLine } from "@/lib/build/modelRun";
-import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, CHECK_REVIEWER_LABEL, SCORING_LABEL } from "@/lib/build/tileExtras";
+import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, SCORING_LABEL, TOGETHER_LABEL, checkReviewerText } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
-import { atOnceLabel, finishLabel, startLabel } from "@/lib/build/agentBehaviour";
+import { BEHAVIOUR_COPY, atOnceLabel, finishLabel, scheduleEndLabel, startLabel } from "@/lib/build/agentBehaviour";
 import { TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, accessOfPermission } from "@/lib/build/toolAccess";
 
 export interface PartField {
@@ -40,10 +40,10 @@ export const PART_FIELD_COPY = {
   /** SW-07 P2: an agent's purpose and behaviour, in the Agent progression's words. */
   purpose: "What it is for",
   starts: "When it starts",
-  finishes: "When it finishes",
+  finishes: BEHAVIOUR_COPY.finishes,
   atOnce: "How many at once",
   handoffs: "Hands off to",
-  pattern: "How the agents work together",
+  pattern: TOGETHER_LABEL,
   teamInstructions: "Team instructions",
   workspace: "Shared workspace",
   exampleRun: "Example transcript",
@@ -72,6 +72,7 @@ export function partFieldsOf(step: Step, names: Readonly<Record<string, string>>
   if (step.kind === "agent" || step.kind === "team") {
     add("purpose", PART_FIELD_COPY.purpose, step.purpose);
     add("starts", PART_FIELD_COPY.starts, step.behaviour?.starts.map(startLabel).join(", "));
+    add("scheduleEnds", BEHAVIOUR_COPY.scheduleEnds, step.behaviour?.scheduleEnds ? scheduleEndLabel(step.behaviour.scheduleEnds) : null);
     add("finishes", PART_FIELD_COPY.finishes, step.behaviour?.finishes ? finishLabel(step.behaviour.finishes) : null);
     add("atOnce", PART_FIELD_COPY.atOnce, step.behaviour && step.behaviour.atOnce !== null ? atOnceLabel(step.behaviour.atOnce) : null);
   }
@@ -112,7 +113,7 @@ export function partFieldsOf(step: Step, names: Readonly<Record<string, string>>
     case "check": {
       const check = step.check;
       add("method", PART_FIELD_COPY.method, check?.method ? CHECK_METHOD_LABEL[check.method] : null);
-      add("reviewer", PART_FIELD_COPY.reviewer, check?.reviewer ? CHECK_REVIEWER_LABEL[check.reviewer] : null);
+      add("reviewer", PART_FIELD_COPY.reviewer, check ? checkReviewerText(check) : null);
       add("scoring", PART_FIELD_COPY.scoring, check?.scoring ? [SCORING_LABEL[check.scoring.how], check.scoring.target].filter(Boolean).join(" · ") : null);
       add("model", PART_FIELD_COPY.modelTested, check?.modelTested ? [modelLabel(check.modelTested.model) || check.modelTested.model, check.modelTested.version].filter(Boolean).join(" · ") : null);
       add("evidence", PART_FIELD_COPY.evidence, check?.evidence ? [check.evidence.name, check.evidence.url].filter(Boolean).join(" · ") : null);

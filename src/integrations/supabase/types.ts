@@ -3329,6 +3329,40 @@ export type Database = {
           },
         ]
       }
+      custom_entries: {
+        Row: {
+          created_at: string
+          fields: NonNullable<Json>
+          id: string
+          kind: string
+          last_used_at: string
+          name: string
+          normalised_name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          kind: string
+          last_used_at?: string
+          name: string
+          normalised_name: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          kind?: string
+          last_used_at?: string
+          name?: string
+          normalised_name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_challenges: {
         Row: {
           challenge_key: string
@@ -7682,6 +7716,40 @@ export type Database = {
           },
         ]
       }
+      topic_follows: {
+        Row: {
+          created_at: string
+          slug: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          slug: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          slug?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topic_follows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "topic_follows_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       topic_reads: {
         Row: {
           root_id: string
@@ -8206,6 +8274,16 @@ export type Database = {
           count: number | null
           facet: string | null
           text: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      custom_entry_names: {
+        Row: {
+          kind: string | null
+          makers: number | null
+          name: string | null
+          normalised_name: string | null
         }
         ComputedFields: never
         Relationships: []

@@ -73,7 +73,7 @@ vi.mock("@/lib/build/draftFiles", () => ({ refusePrivateFiles: () => Promise.res
 
 import Compose from "@/pages/Compose";
 import { NOTE_REQUIRED_REASON, NO_CHANGES_REASON } from "@/lib/build";
-import { RebuildSection } from "./RebuildSection";
+import { RebuildSection as Section } from "./RebuildSection";
 import { changeKindColour } from "@/components/brand/RebuildCredit";
 import { staticDoc, styleOf } from "@/test/tokenStyle";
 
@@ -156,6 +156,14 @@ const plainRecord = () => {
     },
   };
 };
+
+/** CN-04: the note's box looks up builds and people, so the section needs a query client. */
+const noteClient = new QueryClient();
+const RebuildSection = (props: Parameters<typeof Section>[0]) => (
+  <QueryClientProvider client={noteClient}>
+    <Section {...props} />
+  </QueryClientProvider>
+);
 
 function renderCompose() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

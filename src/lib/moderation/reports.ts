@@ -14,6 +14,7 @@
 // the one-line target summaries in at most two requests, one for the builds
 // and one for the comments, each only when the page holds a target of its kind.
 
+import { plainWords } from "@/lib/references/references";
 import { pieceAddress } from "@/lib/build/addresses";
 import {
   SocialError,
@@ -220,7 +221,7 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
     } else if (row.target_type === "openbuild_post") {
       const post = postById.get(row.target_id);
       postKind = post ? (post.parent_id === null ? "topic" : "reply") : null;
-      const firstLine = (post?.body ?? "").trim().split("\n")[0] ?? "";
+      const firstLine = plainWords(post?.body ?? "").trim().split("\n")[0] ?? "";
       summary = post
         ? post.parent_id === null
           ? { text: `Post: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}` }
@@ -231,7 +232,7 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
       const on = first(comment?.build);
       summary = comment
         ? {
-            text: `“${excerpt(comment.body)}”${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
+            text: `“${excerpt(plainWords(comment.body))}”${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
             href: on ? pieceAddress(on.slug, { kind: "comment", id: row.target_id }) : null,
           }
         : { text: "A comment that is no longer there", href: null };

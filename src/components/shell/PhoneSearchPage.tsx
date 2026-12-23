@@ -4,7 +4,7 @@
 // group as `PhoneRow`s.
 //
 // The search is the repo's own: the query is tidied by `normaliseQuery`; builds are matched by `listGallery({ query })` (which
-// calls `search_build_ids`), topics and people by `lib/search/phoneSearch.ts`. Enter opens /builds?q=... exactly as the desktop
+// calls `search_build_ids`), steps by `lib/build/stepSearch.ts` (CN-08), topics and people by `lib/search/phoneSearch.ts`. Enter opens /builds?q=... exactly as the desktop
 // field does. A kind with no match draws no heading, unless nothing matched at all ("0 builds"). A dialog, so focus stays
 // inside, Escape closes, and focus returns to the Search button.
 
@@ -18,6 +18,7 @@ import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { PhoneRow } from "@/components/phone/PhoneRow";
 import { listGallery } from "@/lib/build/gallery";
 import { normaliseQuery, SEARCH_MAX } from "@/lib/build/search";
+import { searchSteps } from "@/lib/build/stepSearch";
 import { groupHeading, PHONE_SEARCH_LIMIT, searchPeople, searchTopics } from "@/lib/search/phoneSearch";
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 import { ring } from "@/lib/theme/controls";
@@ -63,6 +64,7 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
     staleTime: 30_000,
   });
   const topics = useQuery({ queryKey: ["phone-search", "topics", typed], queryFn: () => searchTopics(typed as string), enabled: on, staleTime: 30_000 });
+  const steps = useQuery({ queryKey: ["phone-search", "steps", typed], queryFn: () => searchSteps(typed as string), enabled: on, staleTime: 30_000 });
   const people = useQuery({ queryKey: ["phone-search", "people", typed], queryFn: () => searchPeople(typed as string), enabled: on, staleTime: 30_000 });
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -72,12 +74,13 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
 
   const buildRows = typed !== null ? (builds.data?.builds ?? []) : [];
   const buildCount = builds.data?.total ?? buildRows.length;
+  const stepRows = typed !== null ? (steps.data?.rows ?? []) : [];
   const topicRows = typed !== null ? (topics.data?.rows ?? []) : [];
   const topicCount = topics.data?.total ?? topicRows.length;
   const peopleRows = typed !== null ? (people.data?.rows ?? []) : [];
   const peopleCount = people.data?.total ?? peopleRows.length;
-  const settled = typed !== null && !builds.isPending && !topics.isPending && !people.isPending;
-  const none = settled && buildRows.length + topicRows.length + peopleRows.length === 0;
+  const settled = typed !== null && !builds.isPending && !steps.isPending && !topics.isPending && !people.isPending;
+  const none = settled && buildRows.length + stepRows.length + topicRows.length + peopleRows.length === 0;
 
   return (
     <>
@@ -142,6 +145,13 @@ function SearchBody({ open, onOpenChange, input }: { open: boolean; onOpenChange
           <Group heading={groupHeading(buildCount, "build", "builds")}>
             {buildRows.map((build) => (
               <PhoneRow key={build.id} title={build.title} line={build.outcome ?? undefined} to={`/b2/${build.slug}`} trail={{ kind: "chevron" }} />
+            ))}
+          </Group>
+        ) : null}
+        {stepRows.length > 0 ? (
+          <Group heading={groupHeading(steps.data?.total ?? stepRows.length, "step", "steps")}>
+            {stepRows.map((step) => (
+              <PhoneRow key={step.id} title={step.title} line={step.line} to={step.href} trail={{ kind: "chevron" }} />
             ))}
           </Group>
         ) : null}

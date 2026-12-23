@@ -33,9 +33,9 @@ const TOOL_LABELS: Record<string, string> = Object.fromEntries(
 /** The clients `toolLabel` knows, in order: what a prompt written by hand can name as its tool (DATA §2). */
 export const TOOL_CLIENTS: readonly { client: string; label: string }[] = Object.entries(TOOL_LABELS).map(([client, label]) => ({ client, label }));
 
-/** The tool a client adds to Made with, or null for one that names none (web, unknown). */
+/** The tool a client adds to Made with, or null for one that names none (web, unknown). RT-10: a client can be any harness's id. */
 export function toolLabel(client: string | null | undefined): string | null {
-  return client ? (TOOL_LABELS[client] ?? null) : null;
+  return client ? (TOOL_LABELS[client] ?? TOOLS.find((tool) => tool.id === client)?.name ?? null) : null;
 }
 
 export interface MakingSession {
@@ -338,7 +338,7 @@ export function mapOf(making: unknown): MapSettings | null {
 
 /**
  * SV-27 P10: the view the Map opens on: the stored one, else Architecture for a build with deployment tiles and one session,
- * else Sessions.
+ * else Sessions. AG-08: a build that has the switch only for its team's connections opens on Sessions, as it did.
  */
 export function mapViewOf(making: unknown, hasDeployment: boolean, sessions: number): MapView {
   const stored = mapOf(making)?.view;

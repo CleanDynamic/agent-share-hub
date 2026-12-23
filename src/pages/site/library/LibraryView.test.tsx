@@ -77,11 +77,10 @@ describe("LibraryView", () => {
   it("leads with the changes: the figure as the heading, then a Card each, with no run-based kinds", () => {
     view();
     const changes = screen.getByTestId("library-changes");
-    expect(within(changes).getByRole("heading", { level: 2, name: "3 changes" })).toBeInTheDocument();
+    expect(within(changes).getByRole("heading", { level: 2, name: "2 changes" })).toBeInTheDocument();
     expect(within(changes).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
       "Summary on one promptEdited · 1 line changed · 2d",
-      "Tone checker agentRemoved · build unpublished, your snapshot kept · 3d",
-      "Account research briefRebuilt · rebuilt by @dax · 5h",
+      "Tone checker agentRemoved · your saved copy is kept",
     ]);
     expect(within(changes).getByRole("link", { name: "Open all changes" })).toBeInTheDocument();
     expect(changes.textContent).not.toMatch(/RUN|STALE|reproduc|confirmed/i);

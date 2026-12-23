@@ -13,11 +13,15 @@
    A PROMPT FROM A SESSION is refused when it is already in the build, and
    while it is on its way, so a double press adds it once. */
 
+import type { AgentFile } from "@/lib/agents/agentSource";
+import type { AnswerFroms, AnswerStates } from "@/lib/agents/answerSource";
 import type { ReplyKind } from "@/lib/build/replyKind";
+import type { ConnectionParts } from "@/lib/build/connectionParts";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { previousWithout, versionOf } from "@/lib/build/agentVersions";
 
 import { addMadeWithTools, newSessionKey, setSessionMeta, type SessionMeta } from "@/lib/build/making";
 import { toolName } from "@/lib/tools/registry";
@@ -43,11 +47,13 @@ import {
   addSentTile,
 } from "@/lib/build/composePrompts";
 import { addAttachmentUses, addFile, addSentAgain, keepAsOwnStep, makeSetupOf, placeFile, removeSentAgain, MADE_FILE_NAME_MAX, orderAttachments, setFileMedia } from "@/lib/build/graph";
-import { filesByHash, itemsOfPrompt } from "@/lib/build/importGroups";
+import { filesByHash, itemsOfPrompt, madeFilesNamed, madeNamesOfSession } from "@/lib/build/importGroups";
 import { ATTACHMENTS_MAX, namedFilesOf, sentAgainOf, type SentAgain } from "@/lib/build/attachments";
 import type { GroupPlan } from "@/lib/build/useThis";
 import {
   addAgent,
+  addSubagent,
+  type SubagentInput,
   addAgentPrompt,
   addDecision,
   setDecision,
@@ -59,6 +65,7 @@ import {
   addCode,
   CHECK_TYPE,
   CODE_TYPE,
+  TOOL_TYPE,
   addManualStep,
   addResult,
   addTeam,
@@ -78,6 +85,10 @@ import {
   type DatasetInput,
   type RepoInput,
   addUse,
+  buildSteps,
+  inputRefusal,
+  addRouteTool,
+  dropRouteRefs,
   dismissSuggestion,
   madeFileNamesOf,
   madeFilesOf,
@@ -92,6 +103,7 @@ import {
   setNodeFields,
   setInstructions,
   setManualFields,
+  keepAgentVersion,
   setAgentSetup,
   setRuns,
   setStepSession,
@@ -126,6 +138,7 @@ import {
 import { keptCases } from "@/pages/site/compose/CheckCasesField";
 import type { SessionPrompt, SessionSummary } from "@/lib/build/sessions";
 import { codeWriteFor } from "@/lib/build/codePlaces";
+import { dropFromRoutes } from "@/lib/build/removeNodes";
 import type { CodeSuggestion } from "@/lib/build/sentWithSuggest";
 
 import { addedToast, importNumbers, parsePromptDragData, promptSourceLine } from "./composeModel";
@@ -135,9 +148,10 @@ import type { RunsWhen } from "@/lib/build/decision";
 import type { Helper } from "@/lib/build/helpers";
 import type { AgentPattern } from "@/lib/build/tileExtras";
 import { behaviourPatch, type AgentBehaviour } from "@/lib/build/agentBehaviour";
-import type { OnFinish } from "@/lib/build/stepAnswers";
-import type { Workspace } from "@/lib/build/teamFields";
-import type { ApprovalMode } from "@/lib/build/agentFields";
+import type { AtOnceCounts } from "./AddAgentDialog";
+import { swapAgents, withoutGone, workPatch, type TeamWork } from "@/lib/build/teamLinks";
+import { agentsOfTeam, type Workspace } from "@/lib/build/teamFields";
+import type { ApprovalMode, OwnMode } from "@/lib/build/agentFields";
 import type { ModelRun } from "@/lib/build/modelRun";
 import { rowOf, type ComposeNodes } from "./useComposeNodes";
 import { showMadeWithIn } from "./useComposeSessions";
@@ -228,21 +242,35 @@ export interface AgentInput extends AgentSetupInput {
   /** SW-07 P2: what it is for, when it starts and finishes and how many at once, and its own approvals. */
   purpose?: string;
   behaviour?: AgentBehaviour | null;
+  /** AG-08: how many were allowed at once, and whether one at a time was said. */
+  counts?: AtOnceCounts;
   approval?: ApprovalMode | null;
+  /** AG-05: the same answer as its harness names it. */
+  ownMode?: OwnMode | null;
+  /** AG-03: its harness's own tools, and the file it was read from. */
+  builtInTools?: string[];
+  file?: AgentFile;
+  /** AG-04: where each answer came from, and the questions answered with a state. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
   /** SW-08 P1: an agent added inside this team. */
   parentId?: string | null;
 }
 
-/** SW-08 P1: a team, with every agent in it (the lead first) and the team's own answers. */
+/** SW-08 P1: a team, with every agent in it, in order, and the team's own answers. */
 export interface TeamInput {
   name: string | null;
   purpose?: string;
   instructions?: string;
-  agents: readonly AgentInput[];
+  /** Each with the key its team's sentences name it by (AG-08). */
+  agents: readonly (AgentInput & { key?: string })[];
   pattern?: AgentPattern | null;
+  work?: TeamWork;
   workspace?: Workspace | null;
   behaviour?: AgentBehaviour | null;
-  onFinish?: OnFinish | null;
+  /** AG-04. */
+  from?: AnswerFroms;
+  states?: AnswerStates;
   session?: string | null;
 }
 
@@ -270,6 +298,8 @@ export interface ComposePrompts {
   setAgentNotes: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
   /** SW-09: a step's note, written once it is added (Describe it's description). */
   setNote: (id: string, note: string) => Promise<void>;
+  /** AG-02: a line added under a step's note. */
+  addNote: (id: string, line: string) => Promise<void>;
   /** CA-05 P8: how a model was run; null takes it off. */
   setModelRun: (id: string, run: ModelRun | null) => void;
   /** CA-05 P7: the runs of a check. */
@@ -329,6 +359,8 @@ export interface ComposePrompts {
   addPiece: (kind: "tool" | "result", name?: string) => Promise<string | null>;
   /** CA-12 P7: a tool as a tile in a session: the app, how it was connected, what it did. Resolves the new node's id. */
   addToolTile: (input: ToolTileInput) => Promise<string | null>;
+  /** RT-06: a subagent inside a step; resolves with its id. */
+  addSubagentTo: (parentId: string, input: SubagentInput) => Promise<string | null>;
   /** SV-27 P7: a deployment tile (Host, Memory, Channel ...); resolves its id, or null if it failed. */
   addDeploymentTile: (input: DeploymentTileInput) => Promise<string | null>;
   /** SV-27 P7: change a deployment tile's fields. */
@@ -342,8 +374,14 @@ export interface ComposePrompts {
   /** UI-P69: add an agent, or a team holding one agent; resolves the new step's id (null if it failed). */
   addAgentOrTeam: (input: AgentInput) => Promise<string | null>;
   addTeamOf: (input: TeamInput) => Promise<string | null>;
+  /** AG-08: agents added to a team that is there, then the sentences that name them. */
+  addTeamAgentsOf: (teamId: string, agents: TeamInput["agents"], work: Partial<TeamWork> | null) => Promise<void>;
   /** CA-02 P5: change what an agent ran in, its models or the tools it can use. */
   setAgent: (id: string, setup: AgentSetupInput) => void;
+  /** AG-01: keep the setup an agent had before a save, with the step that changed it. */
+  keepVersion: (id: string, before: unknown, changedIn: string | null) => Promise<number | null>;
+  /** AG-01: takes a kept version out, as it is stored now. */
+  removeVersion: (id: string, version: number) => Promise<void>;
   /** CA-13 P2: Add › Decision. Resolves the new tile's id, or null if it failed. */
   addDecisionTile: (input: DecisionInput) => Promise<string | null>;
   /** CA-13 P2: change a decision's settings. */
@@ -570,9 +608,10 @@ export function useComposePrompts({
     nodes.record(fileId, null);
   };
 
-  /** Before a step goes: what it brought back goes too (TR-02: files, code, commands and text). */
+  /** Before a step goes: what it brought back goes too (TR-02: files, code, commands and text), and (RT-05) every route lets go of the Tool tiles going with it. */
   const dropMadeFiles = async (stepId: string) => {
     const within = new Set(idsWithin(findNode(nodes.current(), stepId)));
+    await dropFromRoutes(nodes, [...within]);
     for (const [fileId, maker] of makersOf(nodes.current())) {
       if (within.has(maker) && !within.has(fileId)) await dropFile(fileId);
     }
@@ -645,6 +684,10 @@ export function useComposePrompts({
         // stored before they did reads the names the turn's marker left.
         const items = prompt.items ?? itemsOfPrompt({ text: prompt.text });
         const sent = items.filter((item) => item.role === "sent").slice(0, ATTACHMENTS_MAX);
+        // CN-07 (H34): what an earlier step made and this one reads, by content or by name: an input, as a whole session's import has it.
+        const reads = new Set(madeFilesNamed(namedFilesOf(prompt.text).text, madeNamesOfSession(nodes.current(), sessionId), sent.map((item) => item.name)));
+        const made = madeFilesOf(nodes.current());
+        const takes = (fileId: string) => inputRefusal(node.id, [], { kind: "file", node_id: fileId }, buildSteps(nodes.current()), made) === null;
         if (sent.length > 0) {
           const ids: string[] = [];
           // SW-04a: a file this build already holds (the same content), sent again: a link to it, never a second copy.
@@ -652,6 +695,10 @@ export function useComposePrompts({
           const links: SentAgain[] = [];
           for (const [at, item] of sent.entries()) {
             const first = item.hash ? known.get(item.hash) : undefined;
+            if (first && made.has(first) && takes(first)) {
+              reads.add(first);
+              continue;
+            }
             if (first) {
               links.push({ node_id: first, at });
               continue;
@@ -665,6 +712,10 @@ export function useComposePrompts({
           if (fresh && ids.length > 0) nodes.record(node.id, await addAttachmentUses(rowOf(fresh), ids));
           fresh = findNode(nodes.current(), node.id);
           if (fresh && links.length > 0) nodes.record(node.id, await addSentAgain(rowOf(fresh), links));
+        }
+        for (const id of reads) {
+          const fresh = takes(id) ? findNode(nodes.current(), node.id) : null;
+          if (fresh) nodes.record(node.id, await addUse(rowOf(fresh), { kind: "file", node_id: id }, buildSteps(nodes.current()), made));
         }
         for (const item of items.filter((candidate) => candidate.role === "made")) {
           const file = await writeMadeFile(build, nodes.current(), { stepId: node.id, name: item.name.slice(0, MADE_FILE_NAME_MAX) });
@@ -758,6 +809,7 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
+  const addNote = (id: string, line: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, [node.note?.trim(), line].filter(Boolean).join("\n")));
   const setNoteOf = (id: string, note: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, note));
   const setModelRunOf = (id: string, run: ModelRun | null) =>
     void writeStep(id, "Couldn't save how the model was set up. Try again.", (node) => setModelRun(node, run));
@@ -938,16 +990,20 @@ export function useComposePrompts({
     ...(session ? { session } : null),
   });
   /** SW-07 P2: what the step is for, and when it starts and finishes. */
-  const saidOf = ({ purpose, behaviour }: Pick<AgentInput, "purpose" | "behaviour">) => ({
+  const saidOf = ({ purpose, behaviour, counts }: Pick<AgentInput, "purpose" | "behaviour" | "counts">) => ({
     ...(purpose?.trim() ? { purpose: purpose.trim() } : null),
     ...(behaviour ? Object.fromEntries(Object.entries(behaviourPatch(behaviour)).filter(([, value]) => value !== null)) : null),
+    ...(counts?.one ? { at_once: 1 } : null),
+    ...(counts && counts.limit !== null ? { at_once_limit: counts.limit } : null),
   });
+  const answersOf = ({ from, states }: Pick<AgentInput, "from" | "states">) => ({ ...(from && Object.keys(from).length > 0 ? { answer_from: from } : null), ...(states && Object.keys(states).length > 0 ? { answer_state: states } : null) });
   /** CA-13 P6, CA-15 P7: what an agent says beyond its setup, written to the agent itself (the one that leads a team, too). */
   const dressAgent = async (agent: BuildNode, input: AgentInput, own: boolean): Promise<BuildNode> => {
-    const { helpers, traceUrl, limits, output, sample, approval } = input;
+    const { helpers, traceUrl, limits, output, sample, approval, ownMode, builtInTools, file } = input;
+    const answers = answersOf(input);
     let made = agent;
     if (helpers?.length || traceUrl) made = await setRuntimeFields(made, { ...(helpers?.length ? { helpers } : null), ...(traceUrl ? { traceUrl } : null) });
-    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(own ? saidOf(input) : null) };
+    const extras = { ...(limits?.length ? { limits } : null), ...(output?.trim() ? { output } : null), ...(sample?.trim() ? { sample } : null), ...(approval ? { approval_mode: approval } : null), ...(ownMode ? { own_mode: ownMode } : null), ...(builtInTools?.length ? { built_in_tools: builtInTools } : null), ...(file ? { agent_file: file } : null), ...answers, ...(own ? saidOf(input) : null) };
     return Object.keys(extras).length > 0 ? setExtras(made, extras) : made;
   };
 
@@ -973,34 +1029,56 @@ export function useComposePrompts({
       return made.id;
     }, null);
 
-  /** SW-08 P1: Add › Agent › Multi-agent team: the team, its lead first, then each agent inside it, then the team's own answers. */
-  const addTeamOf = ({ name, purpose, instructions, agents, pattern, workspace, behaviour, onFinish, session }: TeamInput) =>
+  /** SW-08 P1: Add › Agent › Multi-agent team: the team and its first agent, then each agent inside it, then the team's own answers. */
+  const addTeamOf = ({ name, purpose, instructions, agents, pattern, work, workspace, behaviour, from, states, session }: TeamInput) =>
     attempt("Couldn't add the team. Try again.", async () => {
-      const [lead, ...others] = agents;
-      if (!lead) return null;
+      const [first, ...others] = agents;
+      if (!first) return null;
       const build = await latest.current.ensureBuild();
-      const leadRefs = await toolRefsFor(build, lead.tools ?? []);
-      const { team, agent } = await addTeam(build, nodes.current(), { name, model: lead.model, leadName: lead.name, ...agentSetupOf(lead, leadRefs, session) });
+      const firstRefs = await toolRefsFor(build, first.tools ?? []);
+      const { team, agent } = await addTeam(build, nodes.current(), { name, model: first.model, agentName: first.name, ...agentSetupOf(first, firstRefs, session) });
       const teamExtras = {
         ...(pattern ? { pattern } : null),
         ...(instructions?.trim() ? { system_prompt: instructions.trim() } : null),
         ...(workspace ? { workspace } : null),
-        ...(onFinish ? { on_finish: onFinish } : null),
         ...saidOf({ purpose, behaviour }),
+        ...answersOf({ from, states }),
       };
       const made = Object.keys(teamExtras).length > 0 ? await setExtras(team, teamExtras) : team;
       nodes.record(made.id, made);
-      const ledBy = await dressAgent(agent, lead, true);
-      nodes.record(ledBy.id, ledBy);
-      noteTool(build, lead.harness);
+      const dressed = await dressAgent(agent, first, true);
+      nodes.record(dressed.id, dressed);
+      noteTool(build, first.harness);
+      const ids = new Map(first.key ? [[first.key, dressed.id]] : []);
       for (const other of others) {
         const refs = await toolRefsFor(build, other.tools ?? []);
         const placed = await dressAgent(await addAgent(build, nodes.current(), { name: other.name, model: other.model, parentId: made.id, ...agentSetupOf(other, refs, null) }), other, true);
         nodes.record(placed.id, placed);
         noteTool(build, other.harness);
+        if (other.key) ids.set(other.key, placed.id);
       }
+      // AG-08: how they worked together, once every agent its sentences name is there.
+      const said = work ? workPatch(swapAgents(work, (id) => ids.get(id) ?? id)) : {};
+      const there = findNode(nodes.current(), made.id);
+      if (Object.keys(said).length > 0) nodes.record(made.id, await setExtras(there ? rowOf(there) : made, said, nodes.current()));
       return made.id;
     }, null);
+
+  /** AG-08: agents added in the Team window, one after another, then what the team says that names them. Each is its own write, so
+      one never waits for the queue it is in. */
+  const addTeamAgentsOf = async (teamId: string, agents: TeamInput["agents"], work: Partial<TeamWork> | null): Promise<void> => {
+    const ids = new Map<string, string>();
+    for (const agent of agents) {
+      const id = await addAgentOrTeam({ ...agent, kind: "agent", parentId: teamId });
+      if (id && agent.key) ids.set(agent.key, id);
+    }
+    if (!work) return;
+    await writeStep(teamId, "Couldn't save how they worked together. Try again.", (team) => {
+      // An agent that could not be added leaves its sentences out: nothing points at nobody.
+      const members = agentsOfTeam(nodes.current(), teamId).map((agent) => agent.id);
+      return setExtras(team, withoutGone(swapAgents(work, (id) => ids.get(id) ?? id) as Record<string, unknown>, members), nodes.current());
+    });
+  };
 
   /** CA-13 P2: Add › Decision. */
   const addDecisionTile = (input: DecisionInput) =>
@@ -1040,6 +1118,19 @@ export function useComposePrompts({
       nodes.record(node.id, await setAgentSetup(rowOf(node), { model, harness: harness ?? null, builtInCode: !harness && builtInCode === true, models: models ?? [], toolRefs, ...(memory !== undefined ? { memory } : null) }));
       noteTool(build, harness);
     }, undefined);
+
+  /** AG-01: the last write of a save that changed an agent's setup: the setup it had is kept when it matters. Resolves with the version kept. */
+  const keepVersion = (id: string, before: unknown, changedIn: string | null): Promise<number | null> =>
+    attempt("Couldn't keep the version before this one. Try again.", async () => {
+      const node = findNode(nodes.current(), id);
+      if (!node) return null;
+      const kept = versionOf(node.payload);
+      const rows = await keepAgentVersion(rowOf(node), nodes.current(), before, changedIn);
+      for (const row of rows) nodes.record(row.id, row);
+      return rows.length > 0 ? kept : null;
+    }, null);
+  const removeVersion = (id: string, version: number) =>
+    writeStep(id, "Couldn't remove the version. Try again.", (node) => setExtras(node, { previous: previousWithout(node.payload, version) }, nodes.current()));
 
   const setInstructionsOf = (agentId: string, text: string) =>
     void writeStep(agentId, "Couldn't save the instructions. Try again.", (node) => setInstructions(node, text));
@@ -1129,9 +1220,17 @@ export function useComposePrompts({
       async () => {
         const build = latest.current.buildId;
         if (!build) return false;
+        const moved = findNode(nodes.current(), id);
         for (const move of await nestStep(build, nodes.current(), id, parentId, index)) {
           const node = findNode(nodes.current(), move.id);
           if (node) nodes.record(node.id, { ...rowOf(node), parent_id: move.parent_id, position: move.position });
+        }
+        // RT-05: a Tool tile moved in or out of a step joins or leaves that step's own route.
+        if (moved?.type === TOOL_TYPE && moved.parent_id !== parentId) {
+          const from = moved.parent_id ? findNode(nodes.current(), moved.parent_id) : null;
+          if (from && !usesOf(from).some((use) => use.node_id === id)) nodes.record(from.id, await dropRouteRefs(rowOf(from), new Set([id])));
+          const to = parentId ? findNode(nodes.current(), parentId) : null;
+          if (to) nodes.record(to.id, await addRouteTool(rowOf(to), id));
         }
         return true;
       },
@@ -1147,8 +1246,17 @@ export function useComposePrompts({
     }, undefined);
   const ignoreSentWith = (stepId: string, key: string) => void writeStep(stepId, "Suggestion not ignored", (node) => dismissSentWith(node, key));
 
-  const setConnection = (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) =>
-    void writeStep(id, "Couldn't save the connection. Try again.", (node) => setToolConnection(node, connection, runsAt));
+  /** RT-06: a subagent inside the step that started it. */
+  const addSubagentTo = (parentId: string, input: SubagentInput) =>
+    attempt("Couldn't add the subagent. Try again.", async () => {
+      const build = await latest.current.ensureBuild();
+      const created = await addSubagent(build, nodes.current(), parentId, input);
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
+
+  const setConnection = (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null, parts?: ConnectionParts) =>
+    void writeStep(id, "Couldn't save the connection. Try again.", (node) => setToolConnection(node, connection, runsAt, parts));
 
   const setManual = (id: string, fields: { tool?: string; text?: string; media_id?: string | null; where?: ManualWhere | null; lines?: readonly string[] }) =>
     void writeStep(id, "Couldn't save the manual step. Try again.", async (node) => {
@@ -1180,5 +1288,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, addAgentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

@@ -170,7 +170,9 @@ import type {
 } from "../_shared/intake/index.ts";
 import { intakeRegistry } from "../_shared/intake/readers/index.ts";
 import { redactSecrets } from "../_shared/redact/index.ts";
+import { alwaysStored, CLIENT_NAMES, KNOWN_CLIENTS } from "../_shared/clients.ts";
 import { findReuseManifests } from "../_shared/intake/reuse.ts";
+import { nothingReadBecause } from "../_shared/intake/losses.ts";
 import { prepareSend } from "../_shared/intake/bundle-redact.ts";
 import type { BundleRefusal } from "../_shared/intake/bundle.ts";
 import { heldPiecesWarning, holdUnregistered, TILE_RULE_KINDS } from "../_shared/intake/readers/pieces.ts";
@@ -271,6 +273,8 @@ import {
   composeLive,
   CREATE_DRAFT_DESCRIPTION,
   ERR_COMPOSE_NOT_LIVE,
+  ERR_REBUILD_OF,
+  REBUILD_NOT_CREDITED,
   ERR_COMPOSED_DRAFT_NOT_FOUND,
   ERR_DRAFT_TOO_LARGE,
   ERR_NO_SCOPE,
@@ -438,8 +442,8 @@ export interface CallerIdentity {
 // Shared shapes and helpers
 // -----------------------------------------------------------------------------
 
-/** The six clients the import_sessions CHECK admits. Anything else is unknown. */
-const KNOWN_CLIENTS = ["claude", "claude-code", "chatgpt", "cursor", "web", "unknown"] as const;
+/** Postgres: a value a CHECK refuses. */
+const CHECK_VIOLATION = "23514";
 
 /**
  * What the connector's own sweep may expire. A parsed import stays its creator's. MC-02's states that never
@@ -542,10 +546,10 @@ function page(offset: number, returned: number, total: number | null) {
   return { total_count, has_more, next_offset: has_more ? offset + returned : null };
 }
 
-/** A client name outside the six the CHECK admits is a value to normalise. */
+/** A client name outside the list (`_shared/clients.ts`) is a value to normalise. */
 function normaliseClient(client: string | undefined): string | null {
   if (client === undefined) return null;
-  return (KNOWN_CLIENTS as readonly string[]).includes(client) ? client : "unknown";
+  return KNOWN_CLIENTS.includes(client) ? client : "unknown";
 }
 
 /** The one path convention. The first segment is the owner; the policies read it. */
@@ -1056,9 +1060,6 @@ const CheckBuildOutput = z.object({
 /** The step node types a draft's steps are stored as (draft.ts STEP_TYPE). */
 const STEP_NODE_TYPES = ["prompt", "manual_step", "eval_run"] as const;
 
-/** The connected tools a send can name, by name, for "Composed by …". */
-const CLIENT_NAMES: Record<string, string> = { claude: "Claude", "claude-code": "Claude Code", chatgpt: "ChatGPT", cursor: "Cursor" };
-
 const Uuid = z.string().uuid();
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, "64 lower-case hex characters");
 
@@ -1084,9 +1085,14 @@ const CreateDraftInput = z
       .optional()
       .describe("The ids of bundles the build was composed from, when the plugin sent them. Kept with the sources."),
     client: z
-      .enum(KNOWN_CLIENTS)
+      .enum(KNOWN_CLIENTS as [string, ...string[]])
       .optional()
-      .describe('The connected tool composing it: "claude", "claude-code", "chatgpt", "cursor", "web" or "unknown".'),
+      .describe('The connected tool composing it, by its id, e.g. "claude", "gemini-cli" or "opencode". "unknown" when it is not listed.'),
+    rebuild_of: z
+      .string()
+      .max(500)
+      .optional()
+      .describe('The posted build this work was made from, by its address, e.g. "https://openbuilds.ai/b2/invoices-to-sheets". The draft is then a rebuild of it, credited.'),
   })
   .strict();
 
@@ -1107,6 +1113,7 @@ const CreateDraftOutput = z.object({
   secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })).describe("Secrets removed before anything was stored, by kind and count."),
   not_stored: z.array(NotStoredOutput).describe("Pieces the site cannot hold yet. Tell the builder."),
   sources_linked: z.number().int().describe("Sources of the builder's that the draft now points at."),
+  rebuild_of: z.string().nullable().describe("The address of the posted build the draft is a rebuild of, once it is credited. Null when none was named, or it could not be."),
 });
 
 const DraftPatchInput = z
@@ -1859,7 +1866,7 @@ const BeginImportInput = z
       .string()
       .max(64)
       .optional()
-      .describe('Which tool is sending, e.g. "claude", "claude-code", "chatgpt", "cursor" or "web".'),
+      .describe('Which tool the session is from, by its id, e.g. "claude-code", "gemini-cli", "opencode", "goose" or "copilot-cli".'),
     model: z
       .string()
       .max(64)
@@ -2098,7 +2105,7 @@ export function routeImport(
 
   // THE FALLBACK, on `unrecognised` and nothing else. `source_only` is a
   // recognised file with a known problem and is returned as it stands.
-  if (result.outcome === READ_OUTCOME.UNRECOGNISED) {
+  if (result.outcome === READ_OUTCOME.UNRECOGNISED && nothingReadBecause(result.reading) === null) {
     const readers = registry.readers();
     const fallback = readers[readers.length - 1];
     if (fallback && fallback.id !== best.reader.id) {
@@ -2941,7 +2948,7 @@ export function buildServer(
       // MC-12: a source that is not a session (a notebook, a workflow) is kept with what its reader filled;
       // one that filled nothing is still the wrong file.
       if (result.outcome === READ_OUTCOME.SOURCE_ONLY && !filledSource(result)) return await failWith(ERR_UNPARSEABLE, "source_only");
-      if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(ERR_UNRECOGNISED, "unrecognised");
+      if (result.outcome === READ_OUTCOME.UNRECOGNISED) return await failWith(nothingReadBecause(result.reading) ?? ERR_UNRECOGNISED, "unrecognised");
 
       // MC-11: pieces of a kind the registry does not hold yet wait in the kept
       // source; the reader's account of what it could not read goes beside.
@@ -2968,12 +2975,14 @@ export function buildServer(
         turn_count: envelope.summary.turn_count,
         declared_turns: row.declared_turns,
       });
+      const named = unpackHint(row.source_hint).client;
       const parsedResult = {
         ...measured,
         // MC-03: the facts of the send, beside the reader's envelope, which is otherwise unchanged.
         // MC-11: and the reading, when the reader gave one.
         // MC-12: and, for a source that is not a session, that it was read as one.
-        proposal: { ...envelope, provenance, ...(result.reading ? { reading } : {}), ...readAs(result) },
+        // RT-10: and the tool it named, when the row could only say "unknown". Stored, never returned.
+        proposal: { ...envelope, provenance: { ...provenance, ...(named ? { client: named } : {}) }, ...(result.reading ? { reading } : {}), ...readAs(result) },
         source_session_id: result.source_session_id ?? null,
       };
 
@@ -2992,7 +3001,7 @@ export function buildServer(
       const { data: done, error: doneError } = keep
         ? await completeImportWithSource(supabase, importId, lease, parsedResult, {
           title: sourceTitle(result.envelope.summary.proposed_title?.value, hint),
-          tool: toolOf(result.reader.id, row.client),
+          tool: toolOf(result.reader.id, named ?? row.client),
           entries: prepared.bundled
             ? prepared.entries
             : [{ name: entryName(hint), media_type: "text/plain", size: byteLength(redacted), sha256: contentHash }],
@@ -3278,15 +3287,26 @@ export function buildServer(
 
       // MC-02. One transaction: reuse a live fingerprint, bind the target to
       // the caller, count the ceilings and open, under one lock.
-      const { data: opened, error } = await beginImport(supabase, {
-        client: normaliseClient(client),
+      const sender = normaliseClient(client);
+      const asked = {
+        client: sender,
         model: model?.trim() || null,
         source_hint: storedHint,
         fingerprint: fingerprint ?? null,
         declared_turns: declared_turns ?? null,
         declared_chars: declared_chars ?? null,
         target_build_id: target_build_id ?? null,
-      });
+      };
+      let { data: opened, error } = await beginImport(supabase, asked);
+      // RT-10. The CHECK takes the new clients once its migration is applied. Until then the import is stored as
+      // "unknown", and its real id waits in the packed hint for finish to put in the proposal.
+      if (pipeFailure(error).code === CHECK_VIOLATION && sender !== null && !alwaysStored(sender)) {
+        ({ data: opened, error } = await beginImport(supabase, {
+          ...asked,
+          client: "unknown",
+          source_hint: packHint(source_hint ?? null, source_kind ?? null, declared_coverage ?? null, sender),
+        }));
+      }
       if (!error && opened) return respond(opened, opened.reused === true);
       // EX-P13. A ceiling refusal is the ONE database error whose message is
       // safe, and required, to hand back untouched: the trigger raises the
@@ -3658,8 +3678,11 @@ export function buildServer(
       outputSchema: CreateDraftOutput,
       annotations: write,
     },
-    guard("openbuilds_create_draft", async ({ document, idempotency_key, source_ids, bundles, client }) => {
+    guard("openbuilds_create_draft", async ({ document, idempotency_key, source_ids, bundles, client, rebuild_of }) => {
       if (!scopeAllows(caller.scopes)) return fail(ERR_NO_SCOPE);
+      // CN-12: read before anything is stored, so a wrong address costs nothing.
+      const source = rebuild_of === undefined ? null : readBuildRef(rebuild_of);
+      if (rebuild_of !== undefined && !(source && "slug" in source)) return fail(ERR_REBUILD_OF);
       const { doc, chars, error: readError } = readDocument(document);
       if (chars > MAX_COMPOSED_CHARS) return fail(errDocumentTooLarge(chars));
       if (readError) return fail(checkReceipt(checkBuild(document)));
@@ -3690,6 +3713,13 @@ export function buildServer(
       }
       const made = data as { build_id: string; revision: number; reused: boolean; skipped: Array<{ key: string | null; kind: string; why: string }>; sources?: string[] };
       const link = reviewUrl(made.build_id);
+      // CN-12: the draft is stored either way; the credit is asked for after, and a refusal is said, never hidden.
+      let credited: string | null = null;
+      if (source && "slug" in source) {
+        const { data: from, error: creditError } = await callFn("credit_composed_rebuild", { _draft_id: made.build_id, _slug: source.slug });
+        if (composeFailure(creditError).code === "BGBLK") return fail(ERR_REVOKED);
+        if (from && !creditError) credited = buildLink(source.slug);
+      }
       const output = {
         draft_id: made.build_id,
         revision: made.revision,
@@ -3701,6 +3731,7 @@ export function buildServer(
         secrets_removed: findings,
         not_stored: made.skipped ?? [],
         sources_linked: made.sources?.length ?? 0,
+        rebuild_of: credited,
       };
       const by = Object.entries(checked.counts.by_source).filter(([, n]) => n > 0).map(([s, n]) => `${fmt(n)} ${s.replace(/_/g, " ")}`).join(", ");
       const lines = [
@@ -3711,6 +3742,7 @@ export function buildServer(
         `Revision ${made.revision} · ${checked.counts.sessions} sessions · ${checked.counts.steps} steps · ${checked.counts.pieces} pieces · ` +
           `${fmt(checked.counts.values)} values${by ? ` (${by})` : ""} · ${checked.gaps.length} gaps`,
       ];
+      if (source) lines.push(credited ? `A rebuild of ${credited}, credited.` : REBUILD_NOT_CREDITED);
       if (findings.length) lines.push(`Secrets removed: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
       if (output.not_stored.length) {
         lines.push(`Not stored yet, because ${SITE_NAME} does not hold these kinds: ${output.not_stored.map((s) => `${s.kind}${s.key ? ` (${s.key})` : ""}`).join(", ")}. Tell the builder.`);

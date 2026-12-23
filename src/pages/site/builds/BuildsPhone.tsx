@@ -56,6 +56,8 @@ function ChipRemove({ name, value, onRemove }: { name: string; value: string; on
 /** Chips 32 tall, radius 8, Card fill, the name in Text 2 and the value in Text; then Clear all as a ghost. */
 export function PhoneActiveFilters({ chips, onRemove, onClearAll }: { chips: readonly TableChip[]; onRemove: (key: string) => void; onClearAll: () => void }) {
   const clear = useInteractive<HTMLButtonElement>();
+  /* CN-08: with nothing filtered there is nothing to clear, as on a computer. */
+  if (chips.length === 0) return null;
   return (
     <div role="group" aria-label="Active filters" data-focus-list="" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, padding: `12px ${PHONE_MARGIN}px 0` }}>
       {chips.map((chip) => (

@@ -9,7 +9,7 @@
    THE VIEW IS IN THE ADDRESS (`?view=maps`). Each segment of the switch is a link to the same page with the new view, so
    the old content stays until the new arrives, and pointing at one fetches that view's code. */
 
-import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { createContext, forwardRef, useContext, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import { MobileIcon } from "@/components/brand/MobileIcon";
@@ -155,12 +155,31 @@ export function ViewSwitch({ view, hrefFor, onIntent, more = true }: { view: Gal
   );
 }
 
+/** CN-08 H27: a topic's page is Builds with the topic's name for a heading, where the count stands, and Follow after the view switch.
+    Every view's head and loading state read it, so none is told apart. Null: Builds itself. */
+export const TopicHeadContext = createContext<{ name: string; action: ReactNode } | null>(null);
+
 /** The head: the count as a 20/600 fact ("120 builds", or "34 of 120 builds" when filtered) and the view switch at the right.
     The page's h1, "Builds", is for screen readers only: the nav item already names the page. `parts` is kept so callers compile;
     only its first piece, the count, is drawn. */
 export function BuildsHead({ figure, parts, switcher, updating }: { figure: ReactNode; parts: readonly FigurePart[]; switcher: ReactNode; updating?: boolean }) {
   const phone = useIsPhone();
+  const topic = useContext(TopicHeadContext);
   const count = parts[0]?.text;
+  if (topic) {
+    return (
+      <>
+        {phone ? switcher : null}
+        <div data-testid="builds-head" style={{ display: "flex", flexWrap: phone ? "nowrap" : "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: phone ? "16px 16px 8px" : "20px 20px 8px" }}>
+          <h1 data-testid="topic-name" style={{ margin: 0, minWidth: 0, ...text(20, 600, t.text, { lineHeight: "24px" }), overflowWrap: "anywhere", ...(updating ? { opacity: 0.5 } : null) }}>
+            {topic.name}
+          </h1>
+          {phone ? null : switcher}
+          {topic.action}
+        </div>
+      </>
+    );
+  }
   return (
     <div data-testid="builds-head" style={phone ? { display: "contents" } : { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "20px 20px 8px" }}>
       {phone ? switcher : null}

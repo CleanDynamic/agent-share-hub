@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { FOLLOW_DEFAULTS, readPostFollow, setPostFollow } from "@/lib/openbuilds/follows";
+import { setWatch } from "@/lib/watch/watchStore";
 
 /* CS-11: Mute. A reader's own rows in build_mutes (20261206120000_cs11_notifications.sql). Until it is applied the table is not
    there: a read says nobody is muted, and a write says it could not. The table is not in the generated types until then. */
@@ -21,4 +23,12 @@ export async function muteBuild(userId: string, buildId: string): Promise<void> 
 export async function unmuteBuild(userId: string, buildId: string): Promise<void> {
   const { error } = await table().delete().eq("user_id", userId).eq("build_id", buildId);
   if (error) throw error;
+}
+
+/** CN-09 H14: mute one thread, or hear it again: a build's at its address, a post's on its row. Heard again is what taking part in it
+    gives: Everything on a build's thread, the level it began at on a post. */
+export async function muteThread(thread: { kind: "build" | "post"; key: string }, on: boolean): Promise<void> {
+  if (thread.kind === "build") return setWatch(thread.key, on ? "muted" : "everything");
+  const { follow } = await readPostFollow(thread.key);
+  await setPostFollow(thread.key, { level: on ? "muted" : FOLLOW_DEFAULTS[follow?.reason ?? "followed"] }, follow);
 }

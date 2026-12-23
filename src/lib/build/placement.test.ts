@@ -1,4 +1,4 @@
-// SW-05: where each kind sits (Part 2), Built in this session (Part 3), one word for the instruction (Part 4), and the rest of the
+// SW-05: where each kind sits (Part 2), Made in this session (Part 3), one word for the instruction (Part 4), and the rest of the
 // site reading the one placement (Part 5).
 
 import { describe, expect, it } from "vitest";
@@ -58,7 +58,7 @@ describe("where each kind sits (SW-05 Part 2)", () => {
     expect(sits("m1")).toEqual({ sits: "output", step: "p1" });
   });
 
-  it("an agent the builder set up is a step; one with made_by is Built in this session, with the step that made it", () => {
+  it("an agent the builder set up is a step; one with made_by is Made in this session, with the step that made it", () => {
     expect(sits("a1")).toEqual({ sits: "step" });
     expect(sits("a2")).toEqual({ sits: "built", session: S, madeBy: "p2" });
     expect(sits("r1")).toEqual({ sits: "built", session: S, madeBy: "p2" });
@@ -123,25 +123,25 @@ describe("where each kind sits (SW-05 Part 2)", () => {
   });
 });
 
-describe("Built in this session (SW-05 Part 3)", () => {
+describe("Made in this session (SW-05 Part 3)", () => {
   it("lists each session's built pieces in stored order, with the step its made_by names", () => {
     const built = builtBySession(groupedTree).get(groupedMaking.session_order?.[1] ?? "") ?? [];
     expect(built.map((piece) => [piece.step.id, piece.step.number, piece.madeBy])).toEqual([["g10", "", { id: "g8", number: "2" }]]);
-    expect(builtLine(built[0], 2)).toBe("Made by Step 2");
-    expect(builtLine({ madeBy: null }, 2)).toBe("Built in Session 2");
+    expect(builtLine(built[0], 2)).toBe("v1, made in Step 2");
+    expect(builtLine({ madeBy: null }, 2)).toBe("Made in Session 2");
   });
 
-  it("says Made by on each built kind", () => {
+  it("says the step each kind was made in", () => {
     const tree = [
       node("p", "prompt", { text: "go", session: S }, 1),
       ...(["agent_config", "team", "retrieval_config", "decision"] as const).map((type, i) => node(`b${i}`, type, { session: S, made_by: "p", ...(type === "retrieval_config" ? { step: true } : null) }, i + 2, null, [], type)),
     ];
     const built = builtBySession(tree).get(S) ?? [];
     expect(built.map((piece) => [piece.step.kind, builtLine(piece, 1)])).toEqual([
-      ["agent", "Made by Step 1"],
-      ["team", "Made by Step 1"],
-      ["retrieval", "Made by Step 1"],
-      ["decision", "Made by Step 1"],
+      ["agent", "v1, made in Step 1"],
+      ["team", "made in Step 1"],
+      ["retrieval", "made in Step 1"],
+      ["decision", "made in Step 1"],
     ]);
   });
 
@@ -207,7 +207,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
   it("names every kind of piece with pieceLabel", () => {
     expect(pieceLabel(groupedTree, "g8", numberOf)).toBe("Step 2");
     expect(pieceLabel(groupedTree, "g9", numberOf)).toBe("Step 2.1");
-    expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Built in Session 2");
+    expect(pieceLabel(groupedTree, "g10", numberOf)).toBe("Ticket router · Made in Session 2");
     expect(pieceLabel(groupedTree, "g7", numberOf)).toBe("CLAUDE.md · Session 2 setup");
     expect(pieceLabel(groupedTree, "g19", numberOf)).toBe("owner/ticket-tools · Session 2 setup");
     expect(pieceLabel(groupedTree, "nope", numberOf)).toBeNull();
@@ -218,7 +218,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
     const top = buildSteps(groupedTree);
     const groups = sessionGroups(top, [], {}, sessionsMetaOf(groupedMaking), sessionOrderOf(groupedMaking), storedWorkstreamsOf(groupedMaking));
     const directory = buildPieceDirectory({ steps, groups, making: groupedMaking, build: { id: "b", slug: "s" }, built: readerBuilt(groupedTree, groupedMaking), setup: Object.fromEntries(setupEntriesOf(groupedTree)) });
-    expect(directory.get({ kind: "step", id: "g10" })?.name).toBe("Ticket router · Built in Session 2");
+    expect(directory.get({ kind: "step", id: "g10" })?.name).toBe("Ticket router · Made in Session 2");
     expect(directory.get({ kind: "step", id: "g7" })?.name).toBe("CLAUDE.md · Session 2 setup");
     // A setup item is not a step to pick an output from.
     expect(directory.steps.some((view) => view.key.kind === "step" && view.key.id === "g7")).toBe(false);
@@ -227,7 +227,7 @@ describe("the rest of the site reads the one placement (SW-05 Part 5)", () => {
   it("a notification's words name a number as a step and a piece by its name", () => {
     expect(stepPhrase("4")).toBe("Step 4");
     expect(stepPhrase("4.2")).toBe("Step 4.2");
-    expect(stepPhrase("Ticket router · Built in Session 2")).toBe("Ticket router · Built in Session 2");
+    expect(stepPhrase("Ticket router · Made in Session 2")).toBe("Ticket router · Made in Session 2");
   });
 
   it("the piece menu on a setup item leaves out Add to a draft and Rebuild from here", () => {

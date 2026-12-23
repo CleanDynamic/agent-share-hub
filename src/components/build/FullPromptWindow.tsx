@@ -52,6 +52,7 @@ import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
+import { routeOf, type RouteBuild } from "@/lib/build/route";
 import { REPLY_KINDS, REPLY_KIND_COPY, replyLabelOf, type ReplyKind } from "@/lib/build/replyKind";
 import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
@@ -73,12 +74,16 @@ import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { ModelPicker } from "@/pages/site/compose/ModelPicker";
+import { PromptModelsField, listsModels } from "@/pages/site/compose/PromptModelsField";
+import { RanAsFields } from "@/pages/site/compose/RanAsFields";
+import { RouteField } from "@/pages/site/compose/RouteField";
+import { ToolsUsedField } from "@/pages/site/compose/ToolsUsedField";
 import { DetailRows } from "@/pages/site/compose/OptionalRows";
 import { HideButton, HiddenRow, HideScope, HideSection } from "@/pages/site/compose/HideOptional";
 import type { OptionalSectionSpec } from "@/lib/build/optionalSections";
 import { OptionalField, summaryOf } from "@/pages/site/compose/OptionalSection";
 import { EYEBROW } from "@/pages/site/compose/refinedStyles";
-import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
+import { Block, BlockHead, Count, FactList, FactRow, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_PAD, MODAL_WIDTH, ModalInset, useModalInset, RecipeButton, Row, SegmentedField, TextLink, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, areaStyle, bodyStyle, BUTTON_PAD, BUTTON_PAD_SMALL_TEXT, LAYER, scrimAt, stepSheetStyle, windowPlacement } from "@/pages/site/compose/modalRecipes";
 import { windowEyebrowOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 
 import type { PromptView } from "@/pages/site/compose/DetailsPanel";
@@ -93,6 +98,7 @@ import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
 import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
+import { ShareWhatYouGot, useSayCopied } from "./justCopied";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
@@ -148,6 +154,8 @@ export interface FullPromptWindowProps {
   onRemoveAttachment?: (id: string, fileId: string) => void;
   /** Maker mode: an attachment's note or captured day. */
   onAttachmentExtras?: (fileId: string, patch: Record<string, unknown>) => void;
+  /** RT-06, maker mode: "Add a subagent", which opens its own window. Absent: no row. */
+  onAddSubagent?: (id: string) => void;
   /** Maker mode: crop or blur an attached picture. */
   onEditPicture?: (attachment: Attachment) => void;
 }
@@ -164,6 +172,7 @@ export const FULL_PROMPT_COPY = {
   saved: DONE.saved,
   previous: "Previous step",
   next: "Next step",
+  addSubagent: "Add a subagent",
   readerChanges: "A reader changes this",
   keepAsWritten: "Keep as written",
   prompt: "Prompt",
@@ -703,6 +712,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const [said, say] = useAnnouncer();
   /** CS-04 P2: the build page's kit (credit, conversation, Suggest an edit or Edit); the composer has none. */
   const kit = useStepWindowKit();
+  const sayCopied = useSayCopied();
   const readerKit = mode === "reader" ? kit : null;
   /** CS-04 P2: an action that opens the page's comment box or the composer closes this window and leaves focus to that. */
   const leave = () => {
@@ -716,13 +726,19 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const textRef = useRef<HTMLDivElement>(null);
   const { settings, continuesAfter, previous, next, place, name, instructions, tool, model, uses, group, inSession, sessionTotal } = bodyFacts(props, step, prompts);
 
+  /** RT-07: the step's route, for the models its pickers offer. */
+  const routeBuild: RouteBuild = { steps: props.steps, groups: props.groups ?? [], names: props.names };
+  const route = mode === "maker" ? routeOf(step, routeBuild) : [];
+
   // Opening puts focus on the text box.
   useEffect(() => {
     textRef.current?.focus();
   }, []);
 
   const copy = async () => {
-    say((await copyText(bracketed(step.text, step.changes))) ? FULL_PROMPT_COPY.copied : COPY_TEXT_FAILED);
+    const done = await copyText(bracketed(step.text, step.changes));
+    say(done ? FULL_PROMPT_COPY.copied : COPY_TEXT_FAILED);
+    if (done && readerKit) sayCopied(step.id);
   };
 
   const quiet = geist(11.5, 400, t.label);
@@ -890,6 +906,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
                   {existing ? FULL_PROMPT_COPY.keepAsWritten : FULL_PROMPT_COPY.readerChanges}
                 </RecipeButton>
               ) : null}
+              {readerKit ? <ShareWhatYouGot id={step.id} onOpen={leave} /> : null}
               <RecipeButton small phone={phone} aria-label={FULL_PROMPT_COPY.copyAria(name)} onClick={() => void copy()}>
                 {FULL_PROMPT_COPY.copy}
               </RecipeButton>
@@ -914,6 +931,13 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
             </HideSection>
           ) : null}
+          {maker && props.onAddSubagent && step.kind === "prompt" && !isInstructions(step) ? (
+            <Block>
+              <TextLink phone={phone} onClick={() => props.onAddSubagent?.(step.id)}>
+                {FULL_PROMPT_COPY.addSubagent}
+              </TextLink>
+            </Block>
+          ) : null}
           {mode === "reader" ? null : sentWithBlock ? <HideSection id="partof">{sentWithBlock}</HideSection> : null}
           {!isInstructions(step) && step.kind === "prompt" ? (
             <Sec scoped={drawn.response} id="response">
@@ -932,6 +956,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               stored={step.settings ?? null}
               storedModel={step.model}
               continuesAfter={continuesAfter}
+              route={route}
+              roles={step.models}
               phone={phone}
               facts={FULL_PROMPT_COPY.facts}
               onSettings={(next) => props.onExtras?.(step.id, { settings: next })}
@@ -945,9 +971,27 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               const view = props.details?.(step.id);
               // F37: the session the prompt sits in, so Model can read the session's model; a legacy group of typed prompts is no session.
               const session = group && groupKind(group) !== "legacy" ? { tool: group.tool ?? null, model: group.model ?? null } : null;
-              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine} /> : null;
+              return view ? <PromptEdits key={`edits-${step.id}`} view={view} part="settings" handlers={props.handlers as PromptEditHandlers} phone={phone} session={session} hideModel={sessionLine || Boolean(props.onExtras && listsModels(step))} route={route} roles={step.models} /> : null;
             })()
           ) : null}
+          {/* RT-06: the prompt's other models, under its own. */}
+          {hideOn && drawn.facts && props.onExtras && step.kind === "prompt" ? (
+            <PromptModelsField
+              key={`models-${step.id}`}
+              step={step}
+              tool={tool}
+              phone={phone}
+              main={sessionLine ? undefined : { model, onChange: (next) => props.handlers?.onModel(step.id, next) }}
+              route={route}
+              onChange={(models) => props.onExtras?.(step.id, { models })}
+            />
+          ) : null}
+          {/* RT-07: the model that answered and who served it, beside the model. */}
+          {hideOn && drawn.facts && props.onExtras ? <RanAsFields key={`ran-as-${step.id}`} step={step} build={routeBuild} model={model} tool={tool} route={route} date={group?.startedAt ?? null} phone={phone} onChange={(patch) => props.onExtras?.(step.id, patch)} /> : null}
+          {/* RT-05: the route, under the model. */}
+          {hideOn && drawn.facts && props.onExtras ? <RouteField key={`route-${step.id}`} step={step} build={routeBuild} phone={phone} onChange={(route) => props.onExtras?.(step.id, { route })} /> : null}
+          {/* AG-06: the harness's own tools it used. */}
+          {hideOn && drawn.facts && props.onExtras ? <ToolsUsedField key={`tools-${step.id}`} step={step} build={routeBuild} phone={phone} onChange={(uses) => props.onExtras?.(step.id, { tools_used: uses })} /> : null}
           </Sec>
           {extras ? (
             <HideSection id="extras">

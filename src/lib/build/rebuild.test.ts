@@ -1075,7 +1075,7 @@ describe("Δ lines for built pieces and setup items (SW-05a Part 3)", () => {
     (draftNode(draft, "n-router").payload as Record<string, unknown>).system_prompt = "Route tickets by urgency";
     (draftNode(draft, "n-claude").payload as Record<string, unknown>).text = "Be briefer";
     const lines = texts(source, draft);
-    expect(lines).toContain("Changed Ticket router · Built in Session 1");
+    expect(lines).toContain("Changed Ticket router · Made in Session 1");
     expect(lines).toContain("Changed CLAUDE.md · Session 1 setup");
   });
 
@@ -1086,10 +1086,10 @@ describe("Δ lines for built pieces and setup items (SW-05a Part 3)", () => {
       node({ id: "d:n-refund", type: "decision", title: "Refund or not", payload: { session: S, made_by: "d:n-plan" } }, null, 5),
       node({ id: "d:n-skill", type: "document", title: "review-kit", payload: { title: "review-kit", setup: { session: S, kind: "skill" } } }, null, 6),
     );
-    expect(texts(source, added)).toEqual(expect.arrayContaining(["Added Refund or not · Built in Session 1", "Added review-kit · Session 1 setup"]));
+    expect(texts(source, added)).toEqual(expect.arrayContaining(["Added Refund or not · Made in Session 1", "Added review-kit · Session 1 setup"]));
     const removed = forkOf(source);
     removed.tree = removed.tree.filter((one) => one.id !== "d:n-router" && one.id !== "d:n-claude");
-    expect(texts(source, removed)).toEqual(expect.arrayContaining(["Removed Ticket router · Built in Session 1", "Removed CLAUDE.md · Session 1 setup"]));
+    expect(texts(source, removed)).toEqual(expect.arrayContaining(["Removed Ticket router · Made in Session 1", "Removed CLAUDE.md · Session 1 setup"]));
   });
 
   it("a change set made before SW-05a, with no names, reads as before", () => {
@@ -1098,6 +1098,6 @@ describe("Δ lines for built pieces and setup items (SW-05a Part 3)", () => {
     (draftNode(draft, "n-router").payload as Record<string, unknown>).system_prompt = "Route tickets by urgency";
     const changes = changeSet(source, draft);
     const old = { ...changes, places: changes.places ? { ...changes.places, named: undefined } : undefined };
-    expect(serialiseChangeSet(old).map((line) => line.text).some((text) => text.includes("Built in Session"))).toBe(false);
+    expect(serialiseChangeSet(old).map((line) => line.text).some((text) => text.includes("Made in Session"))).toBe(false);
   });
 });

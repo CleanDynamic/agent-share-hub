@@ -6,7 +6,7 @@
    and a title the maker did not type stays the default. */
 
 import { labelOf } from "@/lib/build/customEntry";
-import { agentBehaviourOf } from "@/lib/build/agentBehaviour";
+import { sessionReachOf, teamBehaviourOf } from "@/lib/build/agentPanel";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { parentNumberOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import {
@@ -60,6 +60,8 @@ import { testsChoicesOf } from "@/lib/build/placement";
 import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
 import { lineCount } from "./codeModel";
 import { codeInsideOf, earlierChoicesOf, manualCodeOf } from "@/lib/build/codeInside";
+import type { RouteBuild } from "@/lib/build/route";
+import { modelsLineOf, routeFactsOf, routeRowsOf } from "@/lib/build/routeView";
 import type { BuildFacts } from "@/lib/build/tileSections";
 import { shortDate, type SourceFile, type SourceSession } from "./sourcesModel";
 
@@ -83,6 +85,7 @@ export interface ViewContext {
 }
 
 /** Every step, and (CA-04 P2) every tile sent with one, parents first. */
+const noteOf = (tree: readonly NodeTree[], id: string): string | null => findNode(tree, id)?.note?.trim() || null;
 const flatten = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, ...flatten(step.children), ...flatten(step.sentWith ?? [])]);
 
 /** CA-04 P2: what a tile inside another says in its eyebrow. */
@@ -121,6 +124,8 @@ export function pieces(tree: readonly NodeTree[], files: readonly SourceFile[]):
   return { files: fileRows, tools: toolRows, byId };
 }
 
+const routeBuildOf = (ctx: ViewContext, all: ReturnType<typeof pieces>): RouteBuild => ({ steps: ctx.steps, groups: ctx.groups, names: Object.fromEntries(Object.values(all.byId).map((piece) => [piece.id, piece.name])) });
+
 function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>): PromptView {
   const instructions = step.id.endsWith(":instructions");
   const group = groupOfStep(ctx.groups, step);
@@ -130,6 +135,9 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
   // CA-04 P1: a prompt typed into a session (one made here, or an imported one) reads as that session's.
   const inSession = Boolean(group) && groupKind(group as SessionGroup) !== "legacy";
   const model = step.model ? modelLabel(step.model) : null;
+  // RT-08: its route, and every model it used, as the session's line names them.
+  const facts = instructions ? null : routeFactsOf(step, routeBuildOf(ctx, all));
+  const main = model ?? (inSession ? facts?.model : null) ?? null;
   const when = inSession && group ? shortDate(group.startedAt) : "";
   // SV-27 P4: the build's Host tiles, for Where and the line's GPUs.
   const hosts = runHostsOf(ctx.tree);
@@ -142,11 +150,12 @@ function promptView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
     title: step.title,
     defaultTitle: step.defaultTitle,
     editable: !instructions,
-    ...(instructions ? null : { place: stepLabel(step.number) }),
+    ...(instructions ? null : { place: [stepLabel(step.number), step.usedVersion].filter(Boolean).join(" · ") }),
     sessionLine: instructions ? "Instructions" : typed && !inSession ? (tool ?? "Prompt") : [number ? `Session ${number}` : "Session", tool].filter(Boolean).join(" · "),
-    detailLine: instructions ? "" : [model ? modelRunLine(model, step.modelRun, { host: runHost }) : null, when].filter(Boolean).join(" · "),
+    detailLine: instructions ? "" : [facts ? modelsLineOf(facts, main ? modelRunLine(main, step.modelRun, { host: runHost }) : null) : null, when].filter(Boolean).join(" · "),
     typed,
     model,
+    ...(facts ? { route: routeRowsOf(facts) } : null),
     // CA-02 P8: the tool a typed prompt names, as saved, for its model menu and the note on a pair that breaks the rules.
     ...(typed ? { tool: step.tool } : null),
     text: step.text,
@@ -247,6 +256,7 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     number: step.number,
     title: step.title,
     defaultTitle: step.defaultTitle,
+    ...(step.usedVersion ? { usedVersion: step.usedVersion } : null),
     check: step.check ?? { tested: step.text, passing: "", onFail: null, passed: null, total: null, runAt: null },
     evalChoices: evalChoicesOf(ctx.steps, step.uses.find((use) => use.kind === "output")?.node_id),
     // SW-08 P3: what it can say it tested, with the build's numbers; never itself.
@@ -259,18 +269,11 @@ function checkView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
 
 /** SW-07 P2: the session's approvals, as an agent's window opens on them. */
 const sessionApprovalOf = (group: SessionGroup | undefined): Pick<AgentView, "sessionApproval"> | null =>
-  group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode } } : null;
-
-/** SW-07 P3: an agent inside a team follows the team's answers to questions 2 to 4: "From Team 3". */
-function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): Pick<AgentView, "teamBehaviour"> | null {
-  if (step.kind !== "agent") return null;
-  const team = flatten(steps).find((candidate) => candidate.kind === "team" && candidate.children.some((child) => child.id === step.id));
-  if (!team) return null;
-  const node = findNode(tree, team.id);
-  return { teamBehaviour: { label: `Team ${team.number}`, behaviour: agentBehaviourOf(node ? payloadOf(node) : { runs: team.runs }) } };
-}
+  group?.extras?.approval_mode ? { sessionApproval: { number: group.number, mode: group.extras.approval_mode, harness: group.tool } } : null;
 
 function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>): AgentView {
+  // AG-07: what it ran in and on, its own or its session's, for the panel's Setup.
+  const ran = step.kind === "agent" ? routeRowsOf(routeFactsOf(step, routeBuildOf(ctx, all))) : undefined;
   return {
     kind: step.kind === "team" ? "team" : "agent",
     ...insideOf(step),
@@ -279,10 +282,14 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     name: step.title,
     defaultName: step.defaultTitle,
     model: step.model ? modelLabel(step.model) : null,
+    ...(step.kind === "agent" && !step.subagent ? { version: step.version ?? 1 } : null),
+    ...(step.subagent || (step.kind === "agent" && step.route?.length) ? { route: ran } : null),
+    ...(ran ? { ran } : null),
     ...(step.modelRun ? { modelRun: step.modelRun } : null),
     ...(runHostsOf(ctx.tree).length > 0 ? { runHosts: runHostsOf(ctx.tree) } : null),
     // SV-27: the build's tiles, for the agent's deployment fields, worked out in their own chunk when its window opens.
     deploymentTree: ctx.tree,
+    ...(step.kind === "agent" && noteOf(ctx.tree, step.id) ? { note: noteOf(ctx.tree, step.id) as string } : null),
     ...(step.kind === "agent" && step.memoryTidy ? { memoryTidy: step.memoryTidy } : null),
     ...(step.kind === "agent" && step.changesEachRound ? { changesEachRound: step.changesEachRound } : null),
     runs: step.runs,
@@ -293,7 +300,8 @@ function agentView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>)
     ...(groupOfStep(ctx.groups, step)?.goal ? { sessionGoal: true } : null),
     // SW-07 P2, P3: what it follows until it changes it: its session's approvals, and (inside a team) the team's answers.
     ...sessionApprovalOf(groupOfStep(ctx.groups, step)),
-    ...teamBehaviourOf(step, ctx.steps, ctx.tree),
+    sessionReach: sessionReachOf(groupOfStep(ctx.groups, step)),
+    teamBehaviour: teamBehaviourOf(step, ctx.steps, ctx.tree),
     // SV-28 P1: a team's instructions are its own (`payload.system_prompt`).
     instructions: step.kind === "agent" ? step.text : (step.teamInstructions ?? ""),
     parent: parentLine(step.id, ctx.steps),

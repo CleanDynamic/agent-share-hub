@@ -1,5 +1,5 @@
 // SV-28 Part 7: the setup prompt. One plain-text instruction a reader gives their own harness to recreate an agent or a team,
-// assembled from the tiles' fields by this pure function. No model call: the same build gives the same text.
+// assembled from the tiles' fields by this pure function; its first line says so (AG-09). No model call: the same build gives the same text.
 //
 // The text runs in a fixed order (Harness, Model, Instructions, Context file, Skills, MCP servers, Tools, Output rules, Rules
 // followed, Jobs, Knowledge base, Deployment, How it runs, Approvals and sandbox, Limits, Team, Approvals between steps, Example
@@ -12,15 +12,18 @@
 // servers do not carry over and are listed in `notCarried`. A target harness (Part 8) renames the files after its entry and lists
 // each field it has no documented equivalent for.
 
+import { leadOf, teamHarnessOf, teamSentences } from "./teamLinks";
 import { labelOf } from "@/lib/build/customEntry";
-import { runsOfPayload } from "@/lib/build/agentBehaviour";
+import { BEHAVIOUR_COPY, agentBehaviourOf, hasBehaviourKeys, runsOfPayload, scheduleEndLabel } from "@/lib/build/agentBehaviour";
+import { limitLabel } from "@/lib/build/runLimit";
+import { MADE_FROM_DETAILS } from "@/lib/build/agentCode";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
 
 import { APPROVAL_MODES, agentFieldsOf, type ApprovalMode, type Sandbox } from "./agentFields";
 import { deploymentTilesOf, providerName, type DeploymentTile } from "./deployment";
 import { buildSteps, type Step, wordCount } from "./graph";
-import { FIELD_WORDS, harnessEntry, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
+import { FIELD_WORDS, agentApprovalText, harnessEntry, notCarriedLine, skillFolder, type HarnessEntry } from "./harnessMap";
 import { precisionWord } from "./modelRun";
 import { hasPipelineSetup, pipelineSections } from "./pipelineSetup";
 import { PART_INSTRUCTION } from "./codePart";
@@ -92,9 +95,9 @@ const APPROVAL_WORDS: Record<ApprovalMode, string> = { full: "Let it act without
 const SANDBOX_WORDS: Record<Sandbox, string> = { none: "Work directly on the host, with no sandbox", container: "Work in a container", vm: "Work in a virtual machine", vendor: "Work in the vendor's cloud" };
 const PATTERN_WORDS: Record<string, string> = {
   sequential: "that work one after another",
-  lead: "led by the first, who hands work to the others",
   parallel: "that work at the same time, then merge their work",
   review: "where one writes and another reviews",
+  delegate: "where the first gives a task to another and gets the result back",
   handoff: "that hand work to each other",
   group: "that talk in one group chat",
 };
@@ -365,7 +368,12 @@ function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, 
   const own = agentFieldsOf(payload);
   const fields = approvals && approvals !== own.approvalMode ? { ...own, approvalMode: approvals, reviewerModel: approvals === "reviewer" ? own.reviewerModel : undefined } : own;
   const out: string[] = [];
-  if (fields.approvalMode) {
+  // AG-05: the agent's own mode, in its harness's word, unless its session says another; in another harness the four's words stand in for it.
+  if (fields === own && own.ownMode && (!entry || toolFor(own.ownMode.harness)?.id === entry.harness)) {
+    out.push(`Approvals in ${toolName(own.ownMode.harness) ?? own.ownMode.harness}: ${agentApprovalText(own)}`.replace(/\.?$/, "."));
+  } else if (fields === own && own.ownMode && !own.approvalMode && entry) {
+    into.notCarried.push(notCarriedLine("approvalModes", entry));
+  } else if (fields.approvalMode) {
     const own = entry?.approvalModes?.[fields.approvalMode];
     const note = entry?.approvalNotes?.[fields.approvalMode];
     // A reviewer model the harness's own reviewer cannot use does not carry over; said under Doesn't carry over, not in the text.
@@ -382,8 +390,17 @@ function approvalLines(payload: Raw, entry: HarnessEntry | null, into: Collect, 
   return out;
 }
 
+/** AG-09: when its schedule ends and each limit it holds, then its other limits as written. How many times "until" goes round is said in `runsLine`. */
+function limitLines(payload: Raw): string[] {
+  const { finishes, scheduleEnds } = hasBehaviourKeys(payload) ? agentBehaviourOf(payload) : { finishes: null, scheduleEnds: undefined };
+  const typed = (finishes?.limits ?? []).filter((limit) => limit.of !== "times" || !finishes?.ends.includes("condition")).map(limitLabel);
+  const written = Array.isArray(payload.limits) ? (payload.limits as unknown[]).map(str).filter(Boolean) : [];
+  return [...(scheduleEnds ? [`${BEHAVIOUR_COPY.scheduleEnds}: ${lowerFirst(scheduleEndLabel(scheduleEnds))}`] : []), ...typed, ...written].map(sentence);
+}
+const harnessOfMember = (member: NodeTree) => ({ id: member.id, harness: str(payloadOf(member).harness) });
+
 /** The lines an agent takes in a team's block. */
-function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly NodeTree[], into: Collect): string {
+function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly NodeTree[], into: Collect, own: readonly (string | null)[] | null): string {
   const p = payloadOf(node);
   const name = agentLabel(node);
   const instructions = str(p.system_prompt);
@@ -392,7 +409,8 @@ function agentBlock(node: NodeTree, members: readonly NodeTree[], all: readonly 
   const handoffs = handoffsOf(p).map((rule) => `Hands off to ${agentLabel(members.find((member) => member.id === rule.to))} when ${rule.when.replace(/[.]$/, "")}${rule.needs_approval ? ", after a person approves" : ""}.`);
   const model = modelLabel(str(p.model));
   const tools = toolsLine(p, all);
-  return [head, ...handoffs, model ? `Model: ${model}.` : null, tools].filter(Boolean).join(" ");
+  // AG-08: with no lead recorded, each agent says its own setup (`own`); nothing at the top stands for it.
+  return [head, ...handoffs, ...(own ?? [model ? `Model: ${model}.` : null]), tools].filter(Boolean).join(" ");
 }
 
 /** The whole setup prompt for an agent or a team. */
@@ -414,8 +432,10 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const members = team ? all.filter((entry) => entry.parent_id === node.id && entry.type === "agent_config").sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) : [];
   const ids = [node.id, ...members.map((member) => member.id)];
   const p = payloadOf(node);
-  const lead = team ? (members[0] ?? node) : node;
-  const ownHarness = str(payloadOf(lead).harness) || str(p.harness);
+  const leadId = team ? leadOf(p, members.map((member) => member.id)) : null;
+  /** Whose setup the prompt opens with: the agent, or the team's lead where one is said. */
+  const lead = team ? (members.find((member) => member.id === leadId) ?? null) : node;
+  const ownHarness = (team ? teamHarnessOf(p, members.map(harnessOfMember)) : str(p.harness)) || str(p.harness);
   // Part 8: the files follow a target harness's entry only when one is asked for; the maker's own setup keeps its own names.
   const entry = harness ? harnessEntry(harness) : null;
   const tiles = tilesFor(deploymentTilesOf(tree), ids);
@@ -432,16 +452,17 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
     const product = toolName(ownHarness) ?? ownHarness;
     const runs = runsOfPayload(p) ?? {};
     add(`In ${product}, set this goal: ${sentence(str(runs.detail) || str(p.system_prompt).split("\n")[0] || "the goal the maker set")}`);
-    add(toolsLine(payloadOf(lead), all));
+    if (lead) add(toolsLine(payloadOf(lead), all));
+    else add(...members.map((member) => (toolsLine(payloadOf(member), all) ? `${agentLabel(member)}: ${toolsLine(payloadOf(member), all)}` : null)));
     add(...approvalLines(p, null, into, approvals));
     const items = setupItemsOf(tree as NodeTree[]).filter((item) => item.agent && ids.includes(item.agent));
     for (const kind of ["instructions", "skill", "server"] as const) if (items.some((item) => item.kind === kind)) into.notCarried.push(`${kind === "instructions" ? FIELD_WORDS.contextFile : kind === "skill" ? FIELD_WORDS.skillsDir : FIELD_WORDS.mcpConfig}: ${product} is hosted by its vendor, so files are not set up by hand`);
     return finish(sections, into);
   }
 
-  // A team's harness is its lead agent's; a framework may sit on the team itself.
-  add(harnessLine(team ? ({ ...node, payload: { ...p, ...payloadOf(lead), framework: str(payloadOf(lead).framework) || str(p.framework) } } as NodeTree) : node, tiles, entry));
-  add(...modelLines(lead === node ? node : lead, all, tiles));
+  // A team's harness is its lead's where one is said; a framework may sit on the team itself.
+  add(harnessLine(team && lead ? ({ ...node, payload: { ...p, ...payloadOf(lead), framework: str(payloadOf(lead).framework) || str(p.framework) } } as NodeTree) : node, tiles, entry));
+  if (lead) add(...modelLines(lead, all, tiles));
   if (!team && str(p.system_prompt)) {
     sections.push(`Give it these instructions:\n\n${fence(str(p.system_prompt))}`);
     noteVariables(into, str(p.system_prompt));
@@ -456,19 +477,31 @@ export function setupPromptOf(target: AgentOrTeam, build: Pick<BuildRecord, "tre
   const memberName = (agentId: string) => (team && members.some((member) => member.id === agentId) ? agentLabel(members.find((member) => member.id === agentId)) : null);
   add(...deploymentLines(tiles.filter((tile) => tile.kind !== "knowledge_base" && tile.kind !== "host" && tile.kind !== "inference_server"), into, memberName));
   add(runsLine(p, tiles));
-  add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into, approvals));
-  const limits = Array.isArray(payloadOf(lead).limits) ? (payloadOf(lead).limits as unknown[]).map(str).filter(Boolean) : [];
-  add(...limits.map(sentence));
+  if (lead) {
+    add(...approvalLines(team ? { ...payloadOf(lead), ...p } : p, entry, into, approvals));
+    add(...limitLines(payloadOf(lead)));
+  }
+  /** One agent's own harness, model, approvals and limits, where no lead's stand for the team. */
+  const setupOf = (member: NodeTree) => [
+    entry ? null : harnessLine(member, [], null),
+    ...modelLines(member, all, tiles),
+    ...approvalLines({ ...payloadOf(member), ...p }, entry, into, sessionApprovals(tree as NodeTree[], sessions, member.id)?.mode),
+    ...limitLines(payloadOf(member)),
+  ];
 
   /* Team: the pattern, the team's instructions, each agent's block, the workspace. */
   if (team) {
     const pattern = str(p.pattern);
-    add(`Create ${count(members.length)} ${members.length === 1 ? "agent" : "agents"}${PATTERN_WORDS[pattern] ? ` ${PATTERN_WORDS[pattern]}` : ""}.`);
+    const how = pattern === "lead" && lead ? `led by ${agentLabel(lead)}, who hands work to the others` : PATTERN_WORDS[pattern];
+    add(`Create ${count(members.length)} ${members.length === 1 ? "agent" : "agents"}${how ? ` ${how}` : ""}.`);
+    // AG-08: how they work together, a sentence each. An earlier team's pattern is already in the line above.
+    const happens = Array.isArray(p.links) || p.decides || p.lead || p.output ? teamSentences(p, members.map((member) => member.id), (id) => agentLabel(members.find((member) => member.id === id))) : [];
+    if (happens.length > 0) sections.push(`Have them work together like this:\n\n${happens.map((line) => `- ${line}`).join("\n")}`);
     if (str(p.system_prompt)) {
       sections.push(`Give every agent these team instructions:\n\n${fence(str(p.system_prompt))}`);
       noteVariables(into, str(p.system_prompt));
     }
-    sections.push(members.map((member) => agentBlock(member, members, all, into)).join("\n"));
+    sections.push(members.map((member) => agentBlock(member, members, all, into, lead ? null : setupOf(member))).join("\n"));
     for (const member of members) {
       for (const section of rulesSections(payloadOf(member))) sections.push(`${agentLabel(member)}: ${section}`);
       for (const section of jobSections(flatSteps.find((step) => step.id === member.id), all, into)) sections.push(`${agentLabel(member)}, ${lowerFirst(section)}`);
@@ -536,7 +569,7 @@ function codePartSections(steps: readonly Step[]): string[] {
 function finish(sections: string[], into: Collect): SetupPrompt {
   const variables = [...into.variables.entries()].map(([name, description]) => ({ name, description }));
   if (variables.length > 0) sections.push(variables.map((variable) => `Replace {${variable.name}}${variable.description ? ` (${lowerFirst(variable.description)})` : ""} before running.`).join("\n"));
-  return { text: sections.join("\n\n"), variables, secrets: into.secrets, notCarried: [...new Set(into.notCarried)] };
+  return { text: (sections.length > 0 ? [MADE_FROM_DETAILS, ...sections] : []).join("\n\n"), variables, secrets: into.secrets, notCarried: [...new Set(into.notCarried)] };
 }
 
 /** Why Copy setup prompt is off, or null when it can copy: an agent with no instructions whose harness is not vendor-hosted. */
@@ -548,8 +581,7 @@ export function setupPromptRefusal(target: AgentOrTeam, build: Pick<BuildRecord,
   // SV-29 P8: a pipeline tile copies when the build has something of a pipeline to say.
   if (PIPELINE_TYPES.has(node.type)) return hasPipelineSetup(buildSteps(build.tree as NodeTree[])) ? null : SETUP_PROMPT_COPY.needsInstructions;
   const members = node.type === "team" ? all.filter((entry) => entry.parent_id === id && entry.type === "agent_config") : [];
-  const lead = members[0] ?? node;
-  if (isVendorHosted(str(payloadOf(lead).harness))) return null;
+  if (isVendorHosted(node.type === "team" ? teamHarnessOf(node.payload, members.map(harnessOfMember)) : str(payloadOf(node).harness))) return null;
   const said = [node, ...members].some((entry) => str(payloadOf(entry).system_prompt));
   return said ? null : SETUP_PROMPT_COPY.needsInstructions;
 }

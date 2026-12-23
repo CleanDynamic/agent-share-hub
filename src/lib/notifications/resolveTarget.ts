@@ -1,3 +1,4 @@
+import { plainWords } from "@/lib/references/references";
 import { pieceAddress } from "@/lib/build/addresses";
 import { supabase } from "@/integrations/supabase/client";
 import { replyHref, topicHref } from "@/components/post/postCardModel";
@@ -95,6 +96,8 @@ const BUILD_MESSAGES: Record<BuildNotificationKind, string> = {
   suggestion: "suggested an edit",
   suggestion_used: "used your suggestion",
   piece_used: "used a step of your build",
+  mentioned: "mentioned you",
+  step_edited: "edited a step after using your suggestion",
 };
 
 export function isBuildNotificationKind(kind: string): kind is BuildNotificationKind {
@@ -245,7 +248,7 @@ export async function resolveNotificationTargets(
       out.set(trackedRowKey("post", row.id), {
         id: row.id,
         type: "post",
-        title: words.trim().split("\n")[0]?.slice(0, 140) || null,
+        title: plainWords(words).trim().split("\n")[0]?.slice(0, 140) || null,
         slug: null,
         extra: { root_id: row.root_id },
       });

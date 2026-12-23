@@ -34,6 +34,7 @@ import {
   changeKindColour,
   summaryWindow,
 } from "@/components/brand/RebuildCredit";
+import { useReferenceField } from "@/components/references/useReferenceField";
 import { Textarea } from "@/components/ui/textarea";
 import { chipType } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
@@ -154,6 +155,8 @@ export function RebuildSection({
   /** Generated rather than hardcoded: an id written by hand is an id that
    *  collides the first time two of these are mounted at once. */
   const noteId = useId();
+  /* CN-04: the note can name a build or a person. The rebuild itself is still a draft, so it has no step anyone could open. */
+  const reference = useReferenceField({ value: note, onChange: onNoteChange });
 
   const { shown, hidden, collapsible } = summaryWindow(lines, expanded);
 
@@ -217,17 +220,20 @@ export function RebuildSection({
           the placeholder in `--text2` — all of it the kit's, none of it
           restated here. It was a hand-rolled 2.5%-white film with a 10px
           radius that belonged to no step of the scale. */}
+      <div style={{ position: "relative" }}>
       <Textarea
         id={noteId}
         data-testid="rebuild-note"
-        value={note}
-        onChange={(event) => onNoteChange(event.target.value)}
+        {...reference.field}
+        onBlur={reference.close}
         placeholder={NOTE_PLACEHOLDER}
         rows={2}
         required
         aria-required="true"
-        style={{ minWidth: 0, resize: "vertical" }}
+        style={{ display: "block", minWidth: 0, resize: "vertical" }}
       />
+      {reference.list}
+      </div>
 
       {reply ? (
         <label data-testid="rebuild-reply" style={{ ...labelText, color: t.text, display: "flex", alignItems: "center", gap: 8 }}>

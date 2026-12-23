@@ -7,9 +7,9 @@
 // NOTHING SAVED IS EVER REWRITTEN. `pairCheck` only says whether a saved pair keeps the rules; an unknown tool or
 // model is "unknown" and never an error.
 
-import { MODEL_VERSIONS, normaliseModel, offeredTextModels, type Lab, type ModelVersion } from "@/lib/models/registry";
+import { MODEL_VERSIONS, isSuggestedModel, normaliseModel, offeredTextModels, type Lab, type ModelVersion } from "@/lib/models/registry";
 
-import { TOOLS, toolFor, type StepKey, type Tool } from "./registry";
+import { TOOLS, toolFor, type Tool } from "./registry";
 
 /** The heading of the first group of an "any" menu. */
 export const SUGGESTED = "Suggested";
@@ -111,13 +111,6 @@ export function pairCheck(toolRaw: string | null | undefined, modelRaw: string |
   }
 }
 
-/** Whether a tool can be named on this Add item. A typed tool we do not know fits every step; a retired one fits none. */
-export function fitsStep(toolRaw: string | null | undefined, step: StepKey): boolean {
-  if (!typed(toolRaw)) return true;
-  const tool = toolOf(toolRaw);
-  return tool ? tool.steps.includes(step) : true;
-}
-
 /**
  * The model to keep once the tool changes. A model the new tool does not offer, does not run or does not show is
  * cleared, and so is a stand-in that only meant something to the old tool (a tier, or a tool's own name). No tool
@@ -165,6 +158,10 @@ export function startingModel(harness: string | null | undefined, preferred: str
   const menu = modelMenu(tool);
   if (menu.state === "hidden") return hiddenModelName(tool);
   if (menu.state !== "options") return null;
-  if (pairCheck(tool, preferred) === "ok" || pairCheck(tool, preferred) === "unknown") return preferred;
-  return menu.groups[0]?.models[0]?.name ?? null;
+  // RT-09: a list that also takes your own key (Codex) does not offer every model: it starts on one it lists.
+  const listed = menu.groups.flatMap((group) => group.models);
+  const wanted = normaliseModel(preferred);
+  if (!wanted || toolOf(tool)?.models.mode !== "fixed" || listed.some((version) => version.id === wanted.id)) return preferred;
+  // RT-07: a retired model is never the one a new agent starts on.
+  return listed.find(isSuggestedModel)?.name ?? null;
 }

@@ -31,10 +31,11 @@ function phone() {
 }
 
 describe("the choice budget", () => {
-  it("a visitor's profile has one primary, Follow, and at most three head actions", () => {
+  // CN-09 H13 adds the bell before Follow.
+  it("a visitor's profile has one primary, Follow, and at most four head actions", () => {
     render(wrap(<ProfileView {...profileFixture("populated", false)} />));
     expect([...primaries()].map((button) => button.textContent)).toEqual(["Follow"]);
-    expect(within(screen.getByTestId("profile-actions")).getAllByRole("button").length).toBeLessThanOrEqual(3);
+    expect(within(screen.getByTestId("profile-actions")).getAllByRole("button").length).toBeLessThanOrEqual(4);
   });
 
   it("your own profile has no primary: Edit profile is a control", () => {
@@ -81,7 +82,7 @@ describe("on a phone (mobile prompt 26 Part A)", () => {
     expect(avatar.style.borderRadius).toBe("18px");
     expect((avatar.parentElement as HTMLElement).style.marginTop).toBe("-40px");
     const actions = within(screen.getByTestId("profile-actions")).getAllByRole("button");
-    expect(actions.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Follow", "Message"]);
+    expect(actions.map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Notify me of new builds", "Follow", "Message"]);
     const feed = screen.getByTestId("profile-feed");
     const side = screen.getByTestId("profile-side");
     expect(feed.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

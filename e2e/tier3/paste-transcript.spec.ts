@@ -36,7 +36,7 @@ import { writeFileSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 
 import { parseLovable } from "../../supabase/functions/_shared/intake/parsers/lovable.ts";
-import { parseTranscript } from "../../supabase/functions/_shared/intake/parsers/transcript.ts";
+import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 
 const PROJECT_REF = "zybdotagjwektucfdkri";
 const USER = "11111111-0000-4000-8000-000000000013";
@@ -345,7 +345,9 @@ async function stubParsers(page: Page, db: Db, calls: ParseCall[]) {
         typeof body.source_hint === "string" ? body.source_hint.trim().slice(0, MAX_SOURCE_HINT_CHARS) : null,
     };
     const rawText = String(body.raw_text ?? "");
-    return reply(200, fn === "parse-lovable" ? parseLovable(rawText, options) : parseTranscript(rawText, options));
+    if (fn === "parse-lovable") return reply(200, parseLovable(rawText, options));
+    const read = readIntakeFile(rawText, options, new Set());
+    return read.kind === "read" ? reply(200, read.result) : reply(400, { error: "refused" });
   });
 }
 
@@ -531,7 +533,7 @@ for (const viewport of WIDTHS) {
       await openIntake(page, db, calls);
 
       await page.getByLabel("Paste a transcript").fill(TRANSCRIPT);
-      await page.getByRole("button", { name: "Read it" }).click();
+      await page.getByRole("button", { name: "Read it", exact: true }).click();
 
       // THE REVIEW. What the parser found, said the way the page says it.
       await expect(page.getByRole("heading", { name: "Here is what it found" })).toBeVisible();
@@ -547,10 +549,10 @@ for (const viewport of WIDTHS) {
       seen.review = await proposal(page).innerText();
 
       // THE CLAIM. Everything kept: two prompts and three parts.
-      await page.getByRole("button", { name: "Add 5 to the draft" }).click();
+      await page.getByRole("button", { name: /^(Add 5 to the draft|Make the build)$/ }).click();
       await expect(page).toHaveURL(new RegExp(`/compose/${buildId}$`));
       await expect(arrival(page)).toContainText(
-        "3 items are in your tray and 2 prompts are in the sequence — drag from the tray into the build to place them."
+        "3 items are in your tray and 2 prompts are in the sequence. Drag from the tray into the build to place them."
       );
 
       // Written: each prompt as a step, verbatim, and each part unplaced.
@@ -578,7 +580,7 @@ for (const viewport of WIDTHS) {
       await openIntake(page, db, calls);
 
       await page.getByLabel("Paste a transcript").fill(LOVABLE_EXPORT);
-      await page.getByRole("button", { name: "Read it" }).click();
+      await page.getByRole("button", { name: "Read it", exact: true }).click();
 
       await expect(page.getByRole("heading", { name: "Here is what it found" })).toBeVisible();
       await proposal(page).getByRole("button", { name: "Show all 3" }).click();
@@ -594,7 +596,7 @@ for (const viewport of WIDTHS) {
       seen.review = await proposal(page).innerText();
 
       // Three steps (two prompts and a deploy) and two parts (the file and the live app).
-      await page.getByRole("button", { name: "Add 5 to the draft" }).click();
+      await page.getByRole("button", { name: /^(Add 5 to the draft|Make the build)$/ }).click();
       await expect(page).toHaveURL(new RegExp(`/compose/${buildId}$`));
       await expect(arrival(page)).toBeVisible();
 

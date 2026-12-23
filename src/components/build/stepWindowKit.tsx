@@ -30,6 +30,8 @@ export interface StepWindowKit {
   onComment: (target: WindowTarget) => void;
   /** CS-07 makes it open the piece to edit in the box; until then it opens the comment box set to the step. */
   onSuggest: (id: string) => void;
+  /** CN-12: a comment on the step with an output attached ("Share what you got", after Copy). Absent: not offered. */
+  onShareOutput?: (id: string) => void;
   /** Opens the composer at this step. Absent: no Edit. */
   onEdit?: (id: string) => void;
   /** Rebuild from this session. Absent: not drawn. */

@@ -3,11 +3,13 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Button } from "@/components/brand/Button";
+import { useAuth } from "@/contexts/AuthContext";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { differenceSentence, matchSteps, shareRoot, totalsOf, totalsRows, type CompareSide } from "@/lib/build/compare";
+import { stepUseId } from "@/lib/build/stepUse";
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { getBuildBySlug, type BuildRecord } from "@/lib/build";
 import { sessionOrderOf, sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
@@ -31,6 +33,8 @@ export function sideOf(record: BuildRecord): CompareSide {
 
 export function ComparePage() {
   const { slug = "", otherSlug = "" } = useParams<{ slug: string; otherSlug: string }>();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const mine = useQuery<BuildRecord | null>({ queryKey: ["build", "getBuildBySlug", slug], queryFn: () => getBuildBySlug(slug), enabled: Boolean(slug), staleTime: STALE_TIME, refetchOnWindowFocus: false });
   const theirs = useQuery<BuildRecord | null>({ queryKey: ["build", "getBuildBySlug", otherSlug], queryFn: () => getBuildBySlug(otherSlug), enabled: Boolean(otherSlug), staleTime: STALE_TIME, refetchOnWindowFocus: false });
   useCrumbTitle(mine.data ? "Compare" : mine.isPending ? null : "Not found");
@@ -53,7 +57,24 @@ export function ComparePage() {
     return <RebuildViewNotice line="These two are not builds of the same thing." detail="Compare is only offered for builds in the same family of rebuilds." action={<Link to={`/b2/${slug}`}><Button variant="secondary" size={36} fontSize={13}>Back to the build</Button></Link>} />;
   }
   if (!view) return null;
-  return <CompareView a={{ title: view.a.title, to: `/b2/${slug}` }} b={{ title: view.b.title, to: `/b2/${otherSlug}` }} rows={view.rows} totals={view.totals} sentence={view.sentence} />;
+  /* CN-12: Use this puts the other build's step in place of the reader's matching one, through the composer's own panel. */
+  const builds = { a: mine.data.build, b: theirs.data.build };
+  const onUse = (side: "a" | "b", row: { a: { id: string } | null; b: { id: string } | null }) => {
+    const own = side === "a" ? "b" : "a";
+    const [taken, into] = [row[side], row[own]];
+    if (!taken || !into || !user || builds[own].creator_id !== user.id) return null;
+    return () => navigate(`/compose/${builds[own].id}?use=${encodeURIComponent(stepUseId(into.id, taken.id))}`);
+  };
+  return (
+    <CompareView
+      a={{ title: view.a.title, to: `/b2/${slug}`, buildId: builds.a.id }}
+      b={{ title: view.b.title, to: `/b2/${otherSlug}`, buildId: builds.b.id }}
+      rows={view.rows}
+      totals={view.totals}
+      sentence={view.sentence}
+      onUse={onUse}
+    />
+  );
 }
 
 export default ComparePage;

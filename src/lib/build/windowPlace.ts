@@ -46,9 +46,9 @@ export const windowKindOf = (step: Pick<Step, "kind" | "trigger"> & Partial<Pick
 const insideStepOf = (step: Pick<Step, "number" | "inside"> & Partial<Pick<Step, "codeView">>): string | null => step.codeView?.madeBy?.number ?? parentNumberOf(step);
 
 /** Line 1: "Step 4 · Prompt"; TR-02: "4.2 · Code · Step 4" for a piece inside a step. */
-export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView">>): string {
+export function windowEyebrowOf(step: Pick<Step, "number" | "kind" | "trigger" | "inside" | "id"> & Partial<Pick<Step, "codeView" | "usedVersion">>): string {
   const inside = insideStepOf(step);
-  return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null].filter(Boolean).join(" · ");
+  return [step.number ? (inside ? step.number : stepLabel(step.number)) : null, isInstructions(step) ? null : windowKindOf(step), inside ? STEP_GROUP_COPY.partOf(inside) : null, step.kind === "check" ? null : step.usedVersion].filter(Boolean).join(" · ");
 }
 
 /** Line 3: "Session 1 · Claude Code · 2 Nov 2026 · Step 1 of 9". Empty when the step sits in no session. */

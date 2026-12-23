@@ -17,7 +17,7 @@ import { MODEL_VERSIONS } from "@/lib/models/registry";
 import { build, nodes } from "../../../../e2e/build-page/build";
 import { NeedPanel } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
-import { NeedIcon, needKinds, needLine, noteGroupOf, plainType } from "./needIcon";
+import { NeedIcon, NeedName, needKinds, needLine, noteGroupOf, plainType } from "./needIcon";
 import { readerViewOf } from "./readerView";
 
 afterEach(cleanup);
@@ -74,8 +74,12 @@ describe("NeedIcon", () => {
     expect(markFor({ tool: "GitHub" })).toBe("github");
     expect(markFor({ tool: "Cloudflare" })).toBe("cloudflare-color");
   });
-  it("shows the MCP mark for an MCP server with no brand, and a letter for a tool with no logo", () => {
-    expect(mark({ title: "Desk ledger", detail: "", kind: "tool", mcp: true })).toBe("mcp");
+  it("RT-08: marks how a tool was connected after its name, and never in place of its logo; a tool with no logo keeps its letter", () => {
+    expect(mark({ title: "GitHub", detail: "", kind: "tool", mcp: true, connection: "mcp" })).toBe("github");
+    const ledger = icon({ title: "Desk ledger", detail: "", kind: "tool", mcp: true, connection: "mcp" });
+    expect(ledger.querySelector("[data-mark]")).toBeNull();
+    expect(ledger.textContent).toBe("D");
+    expect(render(<NeedName row={{ title: "Desk ledger", connection: "mcp" }} />).container.textContent).toBe("Desk ledgerMCP");
     /* LG-02: Stripe has its logo now; Gamma is still missing in logos.csv. */
     const tile = icon({ title: "gamma", detail: "", kind: "tool" });
     expect(tile.querySelector("[data-mark]")).toBeNull();

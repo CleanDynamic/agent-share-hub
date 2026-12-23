@@ -14,6 +14,10 @@ They make 251 rows in `logos.csv` (16 December 2026).
 | add | 137 | A logo exists: in the Lobe pack at 1.107.0, or as a file in `files/` |
 | missing | 39 | No open library has a mark; the file has to come from the company |
 
+RT-09 added 90 rows at the end of `logos.csv` for the December 2026 research's products and model makers (note `RT-09`): 27 add, 55 has it,
+8 missing. The missing ones are Leonardo.Ai, Freepik, Conductor, Conductor Cloud, Browserbase, Base44 backend, ScaleDown Agent and
+Letta Code. HeyGen, already missing above, is now in the tool list too.
+
 ## The files
 
 | Where | What |

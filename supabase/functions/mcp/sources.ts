@@ -24,6 +24,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database.types.ts";
+import { CLIENT_NAMES } from "../_shared/clients.ts";
 
 type Client = SupabaseClient<Database>;
 
@@ -51,20 +52,12 @@ const READER_TOOL: Record<string, string> = {
   // MC-12: a notebook is Jupyter's or Colab's; the reader's id does not say which, so the send's client names it.
 };
 
-/** The connected tool a send named at begin (the six the import_sessions CHECK admits). */
-const CLIENT_TOOL: Record<string, string> = {
-  claude: "Claude",
-  "claude-code": "Claude Code",
-  chatgpt: "ChatGPT",
-  cursor: "Cursor",
-};
-
 /**
  * The tool a source came from: the reader's harness when it names one, else the connected tool the send named, else
  * null. Nothing maps an OAuth client_id to a name yet (design/audits/mc/mc-05-before.md); the id is stored beside it.
  */
 export function toolOf(readerId: string, client: string | null | undefined): string | null {
-  return READER_TOOL[readerId] ?? CLIENT_TOOL[client ?? ""] ?? null;
+  return READER_TOOL[readerId] ?? CLIENT_NAMES[client ?? ""] ?? null;
 }
 
 /** One line, at most SOURCE_TITLE_MAX characters, or null. */

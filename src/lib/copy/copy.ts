@@ -26,6 +26,7 @@ export type Thing =
   | "this profile"
   | "your activity"
   | "posts"
+  | "steps"
   | "your spaces"
   | "this space"
   | "this post"

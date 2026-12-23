@@ -42,6 +42,7 @@ import {
 } from "@/lib/build";
 import { mapOf, partLabelsOf, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making, type MakingSession } from "@/lib/build/making";
 import type { PortableCost } from "@/lib/build/portable";
+import type { BuiltPiece } from "@/lib/build/placement";
 import type { NeedGroup, ReaderBuilt, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
 import { setupEntriesOf, type SetupEntry } from "@/lib/build/placement";
 import type { BylineLink } from "./bylineLinks";
@@ -249,6 +250,8 @@ export interface BuildViewerView {
  * the place of the anatomy, the part viewer and the timeline.
  */
 export interface BuildStepsView {
+  /** AG-07: the build's tiles, for an agent's window. Absent: it says what its step says. */
+  tree?: readonly NodeTree[];
   steps: readonly ReaderStep[];
   /** SV-28 P7: an agent's or team's setup prompt, assembled on the click (its module loads then); null when it has none. */
   setupPrompt?: (id: string) => Promise<string | null>;
@@ -281,6 +284,8 @@ export interface BuildStepsView {
   madeBy?: Readonly<Record<string, string>>;
   /** SW-05 Part 3: what each session built, drawn below its steps, unnumbered. */
   built?: readonly ReaderBuilt[];
+  /** AG-01: the agents each session changed. */
+  changed?: readonly BuiltPiece[];
   /** WD-14: the code each step made. It opens a window and no List or Map draws it. */
   madeCode?: readonly ReaderBuilt[];
   /** SW-05 Part 1: each session's Setup row, by the session's key. */

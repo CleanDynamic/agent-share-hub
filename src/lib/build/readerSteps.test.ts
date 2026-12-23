@@ -134,7 +134,7 @@ describe("readerSteps · B1 the bakery", () => {
     expect(bare(need[0].rows)).toEqual([
       { title: "ChatGPT", detail: "GPT-6 Astra · step 1", kind: "harness", model: "GPT-6 Astra", where: "Step 1" },
       { title: "Claude", detail: "Opus 5.5 · step 2", kind: "harness", model: "Opus 5.5", where: "Step 2" },
-      { title: "Gemini 4 Argon", detail: "step 3", kind: "model", model: null, where: "Step 3" },
+      { title: "Gemini", detail: "Gemini 4 Argon · step 3", kind: "harness", model: "Gemini 4 Argon", where: "Step 3" },
       { title: "Claude Code", detail: "Sonnet 5.5 · steps 4–5", kind: "harness", model: "Sonnet 5.5", where: "Steps 4–5" },
       { title: "Vercel", detail: "an account" },
     ]);

@@ -22,6 +22,7 @@
    between `--hairline-module` dividers 28 wide. Build becomes a module (`flex: 999 1 560px`) holding its head, the
    Map's legend, the map well and its footer line. */
 
+import { PostedLine } from "./PostedLine";
 import type { Attachment } from "@/lib/build/attachments";
 import { DEPLOYMENT_GROUP_HEAD, deploymentMenuEntries, type DeploymentKind } from "@/lib/build/deployment";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -42,6 +43,8 @@ import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { PHONE_TILE_RADIUS } from "./modalRecipes";
+import { CrumbNoteLine } from "@/components/shell/Breadcrumb";
+import type { CrumbNote } from "@/components/shell/breadcrumbTrail";
 import { headerHeight } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { PANEL_GAP } from "@/components/shell/pageGrid";
@@ -134,8 +137,8 @@ export interface PublishPanel {
 }
 
 export interface SandboxViewProps extends CardProps {
-  /** CM-06 Part 4: "Replying to '<post title>'", a bar above the build while it is made in reply to a post. */
-  replyingTo?: string | null;
+  /** CN-07 (H10): the topic the build answers. The frame says it after the breadcrumb; a phone, which has none, says it above the list. */
+  answering?: CrumbNote | null;
   fit?: "board" | "content";
   status: ComposeStatus;
   onRetry: () => void;
@@ -161,7 +164,7 @@ export interface SandboxViewProps extends CardProps {
   published: ComposePublished | null;
   publishing: boolean;
   /** Writes the build live. With `publish` set, it runs once the checklist is clear and the maker has said Publish. */
-  onPublish: () => void;
+  onPublish: (options?: { reply?: boolean }) => void;
   /** CA-25: the Publish checklist. Absent, Publish runs `onPublish` at once. */
   publish?: PublishPanel;
   /** CA-25 P3: `published_at`, for "Published 2 days ago". */
@@ -1249,7 +1252,7 @@ function SandboxBody(props: SandboxViewProps) {
     <PublishChecklist open={checklistOpen} checklist={props.publish.checklist} pictures={props.publish.pictures} onClose={() => setChecklistOpen(false)} onAction={onChecklistAction} onPublish={openConfirm} />
   ) : null;
   const confirmWindow = props.publish ? (
-    <PublishConfirm open={confirming !== null} title={props.title.trim()} rows={confirming ?? []} onCancel={() => setConfirming(null)} onPublish={() => props.onPublish()} />
+    <PublishConfirm open={confirming !== null} title={props.title.trim()} rows={confirming ?? []} answering={Boolean(props.answering)} onCancel={() => setConfirming(null)} onPublish={(reply) => props.onPublish({ reply })} />
   ) : null;
 
   const statusLine = (
@@ -1308,20 +1311,9 @@ function SandboxBody(props: SandboxViewProps) {
   );
 
   const banner = published ? (
-    <div
-      role="status"
-      data-testid="sandbox-published"
-      style={{ padding: "8px 12px", borderRadius: 6, background: t.evidenceFill, ...text(textStep.meta, 400, t.text), display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 4 }}
-    >
-      <span>Posted. It is in the Gallery now.</span>
-      <Link to={`/b2/${published.slug}`} style={{ ...text(textStep.meta, 500, t.text), textDecoration: "underline", textUnderlineOffset: 3 }}>
-        See it
-      </Link>
-    </div>
-  ) : props.replyingTo ? (
-    <div data-testid="sandbox-replying" style={{ padding: "8px 12px", borderRadius: 6, background: t.control, ...text(textStep.meta, 400, t.text) }}>
-      {props.replyingTo}
-    </div>
+    <PostedLine slug={published.slug} told={published.told} />
+  ) : phone && props.answering ? (
+    <CrumbNoteLine note={props.answering} />
   ) : null;
 
   /* CA-24 P3: every panel stands in its own boundary, so one that fails alone leaves the others as they are. */
@@ -1449,7 +1441,8 @@ function SandboxBody(props: SandboxViewProps) {
         checklist={props.publish?.checklist ?? null}
         pictures={props.publish?.pictures}
         prepare={props.publish?.prepare}
-        onPublish={() => (props.publish ? props.onPublish() : latest.current.onPublish())}
+        answering={Boolean(props.answering)}
+        onPublish={(reply) => (props.publish ? props.onPublish({ reply }) : latest.current.onPublish({ reply }))}
         onChecklistAction={(item) => onChecklistAction(item)}
         previewTo={previewTo}
         publishedOptions={publishedOptions}

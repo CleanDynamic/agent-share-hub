@@ -21,6 +21,7 @@ const SPECIAL: Record<string, (what: string) => string> = {
   onAddPicture: (what) => `Added a picture to ${what}`,
   onUseAsCover: () => "Used a picture as the cover",
   onToggleSessionPrompt: () => "Changed the prompts from a session",
+  onAgentVersion: (what) => `Kept a version of ${what}`,
   onInstructions: (what) => `Changed the instructions of ${what}`,
   onSessionTogether: (what) => `Changed what ${what} was used together with`,
 };
@@ -49,5 +50,6 @@ export const ADDED = {
   part: "Added a part",
   promptToAgent: "Added a prompt to an agent",
   agentToTeam: "Added an agent to a team",
+  subagent: "Added a subagent",
   nested: "Moved a step",
 } as const;

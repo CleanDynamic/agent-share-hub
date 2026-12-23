@@ -17,8 +17,6 @@ import { valueOf } from "./taxonomy";
 /** The words the window puts under a result (the Results section of `01-proposed-editor.jpg`). */
 export const RESULT_MARK_COPY = {
   main: "Main result",
-  showsBuild: "Shows the build",
-  alongTheWay: "Made along the way",
 } as const;
 
 export interface ResultMarks {

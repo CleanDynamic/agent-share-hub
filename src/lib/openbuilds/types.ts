@@ -24,6 +24,8 @@ export const POSTS_MAX = 50;
 
 /** The one shape of a query key in this module: ['posts', '<fn>', ...args]. */
 export const postKey = (fn: string, ...args: readonly unknown[]) => ["posts", fn, ...args] as const;
+/** CN-09: every reader's Your threads, to read them again when a post is opened. */
+export const yourThreadsKeyRoot = ["posts", "listYourThreads"] as const;
 
 export type SpaceWhoCanPost = "anyone" | "members" | "invite";
 /** CM-01: nothing ranks. A space's posts are newest first, by when they were posted. The column can still hold `most_replied` or `pinned_first` (UX-04's check allows them); both read as newest. */

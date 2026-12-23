@@ -53,6 +53,8 @@ describe("LC-02 words", () => {
     expect(STEP_GROUP_COPY.attached(3)).toBe("3 attached");
     expect(insideLabelOf({ kind: "prompt" }, 3)).toBe("3 attached");
     expect(insideLabelOf({ kind: "check" }, 3)).toBe("Test cases");
+    expect(insideLabelOf({ kind: "prompt" }, 3, 2)).toBe("1 attached · 2 subagents");
+    expect(insideLabelOf({ kind: "prompt" }, 1, 1)).toBe("1 subagent");
     expect(STEP_GROUP_COPY.outputsHeading(1)).toBe("Output");
     expect(STEP_GROUP_COPY.outputsHeading(2)).toBe("2 outputs");
   });

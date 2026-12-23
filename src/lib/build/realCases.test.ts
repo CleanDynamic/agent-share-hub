@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { REAL_CASES } from "./realCases";
+import { REAL_CASES, type RealCase } from "./realCases";
 
 const RESEARCH = path.resolve(__dirname, "../../../design/reference/routes/research");
 const lines = (table: string): string[] => readFileSync(path.join(RESEARCH, table), "utf8").split("\n");
@@ -22,6 +22,14 @@ describe("RT-00 real cases", () => {
       expect(row, `${each.id}: ${each.source.table} row ${each.source.row}`).toBeTruthy();
       expect(row, each.id).toContain(each.source.url);
     }
+  });
+
+  // RT-11: `RealCase` asks for a source, but a cast or a plain object gets past the type.
+  it("fails when a case is added without its source", () => {
+    const sourceless = (cases: readonly { id: string; source?: Partial<RealCase["source"]> & { row?: number; url?: string } }[]) =>
+      cases.filter(({ source }) => !(source?.table === "README" ? source.path : source?.table && source.row && source.url?.startsWith("https://"))).map((each) => each.id);
+    expect(sourceless(REAL_CASES)).toEqual([]);
+    expect(sourceless([...REAL_CASES, { id: "no-source" }, { id: "no-link", source: { table: "combinations.csv", row: 4 } }])).toEqual(["no-source", "no-link"]);
   });
 
   it("every case names a product and its jobs, numbered 1 to 9", () => {

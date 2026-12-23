@@ -24,6 +24,11 @@ vi.mock("@/lib/openbuilds", async (original) => ({ ...(await original<typeof imp
 const getBuildFeed = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/feed/getBuildFeed", async (original) => ({ ...(await original<typeof import("@/lib/feed/getBuildFeed")>()), getBuildFeed }));
 
+const readFeedAnswers = vi.hoisted(() => vi.fn(async () => new Map()));
+vi.mock("@/lib/feed/answers", () => ({ readFeedAnswers }));
+const readReaderTies = vi.hoisted(() => vi.fn(async () => ({ followed: new Set<string>(), saved: new Set<string>() })));
+vi.mock("@/lib/feed/cardReasons", async (original) => ({ ...(await original<typeof import("@/lib/feed/cardReasons")>()), readReaderTies }));
+
 type Props = {
   requests: { status: string; data?: Array<{ id: string; title: string; detail: string }> };
   stillOpenScope?: string;
@@ -184,5 +189,31 @@ describe("Home · UX-08 P3: Still open", () => {
     mount();
     await waitFor(() => expect(getBuildFeed).toHaveBeenCalled());
     expect(listPosts).not.toHaveBeenCalled();
+  });
+});
+
+describe("Home · CN-05: one act, one card, and why it is here", () => {
+  const REPLY = {
+    kind: "reply_group", key: "reply_group:t1", at: "2026-10-01T00:00:05Z", postId: "t1",
+    root: { author: { id: "m1", handle: "maya", name: "Maya", avatarUrl: null }, body: "Keeping layouts consistent", createdAt: "2026-09-30T00:00:00Z", replyCount: 1 },
+    reply: { id: "r1", author: { id: "c1", handle: "sun", name: "Sun", avatarUrl: null }, body: "", at: "2026-10-01T00:00:05Z" },
+    newReplyCount: null,
+  };
+  type Item = { key: string; answers?: string | null; reason?: string | null };
+  const drawn = () => (seen.props?.feed.items ?? []) as unknown as Item[];
+
+  it("draws a build posted as an answer once, with the topic and its space, and says Following on another", async () => {
+    getBuildFeed.mockResolvedValue({ items: [row("a", "2026-10-01T00:00:00Z"), row("b", "2026-09-01T00:00:00Z", { creator_id: "c2" })], postItems: [REPLY], nextBefore: null });
+    readFeedAnswers.mockResolvedValue(new Map([["a", { rootId: "t1", replyId: "r1", topic: "Keeping layouts consistent", space: "Design systems" }]]));
+    readReaderTies.mockResolvedValue({ followed: new Set(["c1", "c2"]), saved: new Set() });
+    mount();
+    await waitFor(() => expect(drawn().map((item) => [item.key.split(":")[1], item.answers, item.reason])).toEqual([["a", "Keeping layouts consistent", "Design systems"], ["b", null, "Following"]]));
+  });
+
+  it("keeps the reply's own card when no build of the feed came with it", async () => {
+    getBuildFeed.mockResolvedValue({ items: [row("a", "2026-10-01T00:00:00Z")], postItems: [REPLY], nextBefore: null });
+    readFeedAnswers.mockResolvedValue(new Map());
+    mount();
+    await waitFor(() => expect(drawn()).toHaveLength(2));
   });
 });

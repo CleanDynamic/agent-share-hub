@@ -19,7 +19,8 @@ Plan file. For every field the Agent and Team progressions can store, list:
 
 ## Part 2: typed limits and stopping
 
-- A limit stores its kind and number: review cycles, model turns, tool calls, minutes, spend, retries, nesting depth, agents at once. It reads "At most 3 review cycles".
+- A limit stores its kind and number: times, review cycles, model turns, tool calls, minutes, spend, retries, nesting depth, agents at once. It reads "At most 3 times". "Review cycles" is offered only where a reviewer sends work back (AG-08's Review and improve).
+- An old `at_most`, which read "at most 3 rounds", is kind "times".
 - "When does it finish?" becomes two questions, each asked only when it applies:
   - "What ends each run?":
     - it returns its output;

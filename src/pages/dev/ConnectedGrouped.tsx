@@ -436,7 +436,7 @@ export function GroupedCommentsShot({ view, phone }: { view: BuildStepsView; pho
 
 /**
  * SW-05a Part 3: the Δ line of a rebuild of the grouped build that changed only the agent Session 2 built, as the rebuild's
- * credit box draws it. The line names the agent by `pieceLabel` ("Ticket router · Built in Session 2"), not by its title alone.
+ * credit box draws it. The line names the agent by `pieceLabel` ("Ticket router · Made in Session 2"), not by its title alone.
  */
 export function Sw05aDeltaShot() {
   const credit = useMemo(() => {

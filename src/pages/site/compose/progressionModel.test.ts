@@ -64,6 +64,17 @@ describe("progressionModel", () => {
     expect(shareDone(QUESTIONS, {}, REVIEW)).toBe(1);
   });
 
+  it("AG-02: a screen that picks the questions is not one of them, and what is not asked is not counted", () => {
+    const lead = [{ id: "recording", title: "What are you recording?", lead: true }, ...QUESTIONS, { id: "more", title: "More", aside: true }];
+    expect(startScreen(lead, {}, false)).toBe("recording");
+    expect(nextScreen(lead, {}, "goal")).toBe(REVIEW);
+    expect(positionOf(lead, {}, "harness")).toEqual({ at: 1, total: 3 });
+    expect(shareDone(lead, {}, "recording")).toBeCloseTo(1 / 4);
+    expect(shareDone(lead.slice(0, 1), {}, "recording")).toBe(0);
+    expect(reviewRows(lead, {}, () => null).map((row) => row.id)).toEqual(["harness", "where", "goal"]);
+    expect(previousScreen(lead, {}, "harness")).toBe("recording");
+  });
+
   it("lists one review row per question asked; an empty answer is Not recorded, with no source", () => {
     const answers: Record<string, string | null> = { harness: "Claude Code", where: "  ", goal: null };
     const rows = reviewRows(QUESTIONS, {}, (id) => answers[id] ?? null, (id) => (id === "harness" ? PROGRESSION_COPY.fromImport : PROGRESSION_COPY.fromImport));

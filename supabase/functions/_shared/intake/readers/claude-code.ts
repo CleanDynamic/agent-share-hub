@@ -38,13 +38,15 @@
 // Pure: a bundle in, an envelope out. Nothing here acts on what it reads.
 // =============================================================================
 
-import type { ParseOptions, ParseResult, ParseWarning, ProposedEvent, ProposedItem, SourceRef } from "../envelope.ts";
+import type { ParseOptions, ParseResult, ProposedEvent, ProposedItem, SourceRef } from "../envelope.ts";
 import { entryNamed, entryText } from "../bundle.ts";
 import type { SourceBundle } from "../bundle.ts";
 import { sha256Text } from "../content-hash.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
+import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { SessionDraft } from "./pieces.ts";
+import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
 
 export const READER_VERSION = "1.0.0";
@@ -266,7 +268,27 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
   } else if (name !== "Task" && name !== "Agent") {
     ctx.counts.otherTools += 1;
   }
+  // RT-10: every call by its name; an MCP tool with the server its name carries.
+  const mcp = mcpName(name);
+  draft.tool(mcp?.name ?? name, { server: mcp?.server, subagent: sub });
   if (id) ctx.pending.set(id, { localId, name, input, step: draft.openStep });
+}
+
+/** RT-06: a subagent's own model, and the messages in its transcript: each one sent to it, and each one it wrote, once. */
+function conversationOf(lines: Line[]): { model: string | null; messages: number } {
+  let model: string | null = null;
+  const seen = new Set<string>();
+  for (const { rec, index } of lines) {
+    const message = isRec(rec.message) ? rec.message : {};
+    if (rec.type === "assistant") {
+      const ran = str(message.model);
+      if (ran && ran !== "<synthetic>") model ??= ran;
+      seen.add(`a:${str(message.id) ?? str(rec.uuid) ?? index}`);
+    } else if (rec.type === "user" && !arr(message.content).some((block) => isRec(block) && block.type === "tool_result")) {
+      seen.add(`u:${str(rec.uuid) ?? index}`);
+    }
+  }
+  return { model, messages: seen.size };
 }
 
 function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: string | null): void {
@@ -322,7 +344,20 @@ function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: st
       return;
     }
     ctx.readSubagents.add(entry.name);
-    draft.within(pending.step, () => walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, jsonLines(entryText(entry)).lines));
+    const { lines } = jsonLines(entryText(entry));
+    draft.within(pending.step, () => {
+      draft.subagent({
+        agent_id: agentId,
+        title: str(pending.input.description),
+        task: str(pending.input.prompt),
+        ...conversationOf(lines),
+        returned: text.split("\n").map((said) => said.trim()).find((said) => said !== "") ?? null,
+        at,
+        ref: ref(ctx, line, id),
+        started_by: ctx.subagent,
+      });
+      walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, lines);
+    });
   }
 }
 
@@ -520,7 +555,7 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
   }
   if (sessionIds.size > 1) reading.grouping_doubts.push(`The log names ${sessionIds.size} session ids; it was read as one session.`);
 
-  const warnings: ParseWarning[] = reading.known_losses.map((l) => ({ code: l.code, message: `${l.count} × ${l.code.replace(/_/g, " ")}` }));
+  const warnings = lossWarnings(reading);
   const envelope: ParseResult<DetectedFormat, Source, "prompt"> = {
     events: draft.events,
     nodes: draft.nodes,
@@ -540,6 +575,7 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
       proposed_outcome: null,
     },
     warnings,
+    capture: { harness: "claude-code", kind: "session_log", format, version: version },
     session_events: draft.sessionEvents,
   };
   return {

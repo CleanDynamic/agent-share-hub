@@ -7,12 +7,13 @@
  *   File, code, command or text a step made          an output of that step (TR-02, `makersOf`: `payload.made_by`, or its nesting)
  *   Repository                                       by its Usage (`isSetupRepoNode`): setup, else a step or sent with one
  *   Agent or team set up and used                    a step, numbered
- *   Agent, team, retrieval, decision with made_by    Built in this session, unnumbered, below the session's steps
+ *   Agent, team, retrieval, decision with made_by    Made in this session, unnumbered, below the session's steps
  *   Manual step, check                               a step of its own
  *   Setup item (`payload.setup`)                     the session's setup
  *   Result                                           the build's result
  */
 
+import { VERSION_COPY, agentVersionsOf, isVersioned } from "./agentVersions";
 import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
 import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
@@ -33,11 +34,13 @@ export type Placement =
 
 export const PLACEMENT_COPY = {
   setup: "Setup",
-  builtHeading: "Built in this session",
+  builtHeading: "Made in this session",
   madeBy: (number: string) => `Made by Step ${number}`,
-  builtIn: (session: number) => `Built in Session ${session}`,
+  /** AG-01: after a made piece's name: "Ticket router · v1, made in Step 2". A piece with no versions says only the step. */
+  madeIn: (number: string) => `made in Step ${number}`,
+  builtIn: (session: number) => `Made in Session ${session}`,
   /** WD-00 follow-up: a built piece's place line in its window. */
-  builtInSetup: (session: number) => `Built in Session ${session} setup`,
+  builtInSetup: (session: number) => `Made in Session ${session} setup`,
   setupOf: (session: number) => `Session ${session} setup`,
   more: (n: number) => `and ${n} more`,
   repository: "GitHub repository",
@@ -149,6 +152,10 @@ export interface BuiltPiece {
   madeBy: { id: string; number: string } | null;
   /** The session it was built in, by key; null when it says none. */
   session: string | null;
+  /** AG-01, an agent only: the version this entry is about: the first where it was made, a later one where it was changed. */
+  version?: number;
+  /** AG-01: this entry is a change to the agent, not its making; `madeBy` is then the step that changed it. */
+  changed?: true;
 }
 
 /** What each session built, by the session's key, in stored order. A piece with no session is listed under "". */
@@ -160,8 +167,45 @@ export function builtBySession(tree: readonly NodeTree[], steps: readonly Step[]
   for (const { step, madeBy } of builtSteps(tree)) {
     const maker = madeBy ? numberOf.get(madeBy) : undefined;
     const session = step.session ?? maker?.session ?? null;
-    out.set(session ?? "", [...(out.get(session ?? "") ?? []), { step, madeBy: madeBy && maker ? { id: madeBy, number: maker.number } : null, session }]);
+    out.set(session ?? "", [...(out.get(session ?? "") ?? []), { step, madeBy: madeBy && maker ? { id: madeBy, number: maker.number } : null, session, ...(step.kind === "agent" ? { version: 1 } : null) }]);
   }
+  return out;
+}
+
+/**
+ * AG-01: each change to an agent, by the session of the step that changed it, in the order the versions came: "v2, changed in
+ * Step 7". Worked out from the agent's own node, which holds the only copy. A change whose step is gone, or was never said, is
+ * listed nowhere.
+ */
+export function changedBySession(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Map<string, BuiltPiece[]> {
+  const places = new Map<string, { step: Step; session: string }>();
+  const walk = (list: readonly Step[], session: string) =>
+    list.forEach((step) => {
+      const own = step.session ?? session;
+      places.set(step.id, { step, session: own });
+      walk(step.children, own);
+      walk(step.sentWith ?? [], own);
+    });
+  walk(steps, "");
+  const built = new Map(builtSteps(tree).map((entry) => [entry.step.id, entry.step]));
+  const out = new Map<string, BuiltPiece[]>();
+  for (const node of flat(tree)) {
+    if (!isVersioned(node)) continue;
+    const step = places.get(node.id)?.step ?? built.get(node.id);
+    if (!step) continue;
+    for (const entry of [...agentVersionsOf(node.payload).previous].reverse()) {
+      const at = entry.changedIn ? places.get(entry.changedIn) : undefined;
+      if (!at?.step.number) continue;
+      out.set(at.session, [...(out.get(at.session) ?? []), { step, madeBy: { id: at.step.id, number: at.step.number }, session: at.session || null, version: entry.version + 1, changed: true }]);
+    }
+  }
+  return out;
+}
+
+/** AG-01: "Made in this session": what a session made, then the agents it changed. */
+export function madeInSession(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Map<string, BuiltPiece[]> {
+  const out = new Map(builtBySession(tree, steps));
+  for (const [session, pieces] of changedBySession(tree, steps)) out.set(session, [...(out.get(session) ?? []), ...pieces]);
   return out;
 }
 
@@ -173,14 +217,18 @@ export function madeCodePieces(tree: readonly NodeTree[], steps: readonly Step[]
   return madeCodeSteps(tree).map(({ step, madeBy }) => ({ step, madeBy: madeBy && numberOf.has(madeBy) ? { id: madeBy, number: numberOf.get(madeBy) as string } : null, session: step.session ?? null }));
 }
 
-/** The place line of a piece a session built: "Made by Step 3", or "Built in Session 2" when no step names it. */
-export const builtLine = (piece: Pick<BuiltPiece, "madeBy">, sessionNumber: number | null): string =>
-  piece.madeBy ? PLACEMENT_COPY.madeBy(piece.madeBy.number) : sessionNumber ? PLACEMENT_COPY.builtIn(sessionNumber) : PLACEMENT_COPY.builtHeading;
+/** AG-01: what follows a made piece's name: "v1, made in Step 3", "v2, changed in Step 7", or "Made in Session 2" when no step names it. */
+export const builtLine = (piece: Pick<BuiltPiece, "madeBy" | "version" | "changed">, sessionNumber: number | null): string =>
+  piece.madeBy
+    ? piece.version
+      ? (piece.changed ? VERSION_COPY.changedIn : VERSION_COPY.madeIn)(piece.version, piece.madeBy.number)
+      : PLACEMENT_COPY.madeIn(piece.madeBy.number)
+    : sessionNumber ? PLACEMENT_COPY.builtIn(sessionNumber) : PLACEMENT_COPY.builtHeading;
 
 
 /**
  * README Decision 17: the one name to point at a piece. A numbered piece is "Step 4" or "Step 4.2"; a piece built in a session is
- * "Ticket router · Built in Session 2"; a setup item is "CLAUDE.md · Session 2 setup"; anything else is its own title.
+ * "Ticket router · Made in Session 2"; a setup item is "CLAUDE.md · Session 2 setup"; anything else is its own title.
  * `sessionNumber` gives a session's number by its key (the build's session order).
  */
 export function pieceLabel(
@@ -205,7 +253,7 @@ export function pieceLabel(
 }
 
 /**
- * SW-05a Part 3: the pieceLabel of every piece that has no step number: what a session built ("Ticket router · Built in Session 2")
+ * SW-05a Part 3: the pieceLabel of every piece that has no step number: what a session built ("Ticket router · Made in Session 2")
  * and each setup item or repository placed as setup ("CLAUDE.md · Session 2 setup"). Δ lines and Line up steps name them by it.
  */
 export function offStepLabels(tree: readonly NodeTree[], making?: Making | null): Record<string, string> {
@@ -250,7 +298,7 @@ export interface TestsChoice {
 
 /**
  * SW-08 P3: what a check can say it tested: every piece of the build with its number ("Step 2 · Plan the router", "Step 3.1 · Lead"),
- * what a session built ("Ticket router · Built in Session 2"), then each session ("Session 2 · Claude Code"). Never another check.
+ * what a session built ("Ticket router · Made in Session 2"), then each session ("Session 2 · Claude Code"). Never another check.
  */
 export function testsChoicesOf(tree: readonly NodeTree[], groups: readonly SessionGroup[], steps: readonly Step[] = buildSteps(tree)): TestsChoice[] {
   const numberOf = numberIn(groups);
@@ -272,7 +320,7 @@ export function testsChoicesOf(tree: readonly NodeTree[], groups: readonly Sessi
   return out;
 }
 
-/** SW-08 P4: "Step 2", "Ticket router · Built in Session 2" or "Session 2", through `pieceLabel`. */
+/** SW-08 P4: "Step 2", "Ticket router · Made in Session 2" or "Session 2", through `pieceLabel`. */
 export function testsLabelIn(tree: readonly NodeTree[], groups: readonly SessionGroup[], tested: Tested | null, steps: readonly Step[] = buildSteps(tree)): string | null {
   const numberOf = numberIn(groups);
   const stepGroups = stepGroupsOf(steps, tree);
@@ -281,7 +329,7 @@ export function testsLabelIn(tree: readonly NodeTree[], groups: readonly Session
 
 /**
  * SW-08 P4: the same words where only the drawn steps are at hand (a step's window on the build page): a numbered piece is
- * "Step 2", a piece a session built is "Ticket router · Built in Session 2", a session "Session 2".
+ * "Step 2", a piece a session built is "Ticket router · Made in Session 2", a session "Session 2".
  */
 export function testsLabelOfSteps(tested: Tested | null, steps: readonly Step[], groups: readonly SessionGroup[]): string | null {
   const numberOf = numberIn(groups);

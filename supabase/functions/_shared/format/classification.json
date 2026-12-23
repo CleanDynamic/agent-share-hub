@@ -1045,6 +1045,346 @@
     {
       "id": "model-apis-gateways-and-inference-providers.modal",
       "label": "Modal"
+    },
+    {
+      "id": "ai-applications.antigravity-cli",
+      "label": "Antigravity CLI"
+    },
+    {
+      "id": "applications.antigravity-sdk",
+      "label": "Antigravity SDK"
+    },
+    {
+      "id": "ai-applications.gemini-cli",
+      "label": "Gemini CLI"
+    },
+    {
+      "id": "ai-applications.opencode",
+      "label": "OpenCode"
+    },
+    {
+      "id": "ai-applications.amp",
+      "label": "Amp"
+    },
+    {
+      "id": "ai-applications.cline",
+      "label": "Cline"
+    },
+    {
+      "id": "ai-applications.kiro",
+      "label": "Kiro"
+    },
+    {
+      "id": "ai-applications.kiro-cli",
+      "label": "Kiro CLI"
+    },
+    {
+      "id": "ai-applications.kiro-crew",
+      "label": "Kiro Crew"
+    },
+    {
+      "id": "ai-applications.goose",
+      "label": "Goose"
+    },
+    {
+      "id": "ai-applications.aider",
+      "label": "Aider"
+    },
+    {
+      "id": "ai-applications.claude-in-chrome",
+      "label": "Claude in Chrome"
+    },
+    {
+      "id": "ai-applications.krea",
+      "label": "Krea"
+    },
+    {
+      "id": "applications.together-ai",
+      "label": "Together AI"
+    },
+    {
+      "id": "applications.together-dedicated",
+      "label": "Together dedicated inference"
+    },
+    {
+      "id": "ai-applications.pika",
+      "label": "Pika"
+    },
+    {
+      "id": "ai-applications.pika-agent",
+      "label": "Pika Agent"
+    },
+    {
+      "id": "ai-applications.elevencreative",
+      "label": "ElevenCreative"
+    },
+    {
+      "id": "ai-applications.elevenagents",
+      "label": "ElevenAgents"
+    },
+    {
+      "id": "ai-applications.meshy",
+      "label": "Meshy"
+    },
+    {
+      "id": "ai-applications.tripo-studio",
+      "label": "Tripo Studio"
+    },
+    {
+      "id": "ai-applications.ltx-desktop",
+      "label": "LTX Desktop"
+    },
+    {
+      "id": "ai-applications.recraft-studio",
+      "label": "Recraft Studio"
+    },
+    {
+      "id": "ai-applications.langsmith-managed-agents",
+      "label": "LangSmith Managed Agents"
+    },
+    {
+      "id": "applications.openai-api",
+      "label": "OpenAI API"
+    },
+    {
+      "id": "applications.claude-api",
+      "label": "Claude API"
+    },
+    {
+      "id": "applications.gemini-api",
+      "label": "Gemini API"
+    },
+    {
+      "id": "applications.meta-model-api",
+      "label": "Meta Model API"
+    },
+    {
+      "id": "applications.mistral-cloud",
+      "label": "Mistral Cloud"
+    },
+    {
+      "id": "applications.reka-gateway",
+      "label": "Reka Gateway"
+    },
+    {
+      "id": "ai-applications.qwen-code",
+      "label": "Qwen Code"
+    },
+    {
+      "id": "ai-applications.qwen-studio",
+      "label": "Qwen Studio"
+    },
+    {
+      "id": "ai-applications.grok-build",
+      "label": "Grok Build"
+    },
+    {
+      "id": "ai-applications.grok-bot",
+      "label": "Grok Bot"
+    },
+    {
+      "id": "ai-applications.roo-code",
+      "label": "Roo Code"
+    },
+    {
+      "id": "ai-applications.roo-code-cloud",
+      "label": "Roo Code Cloud"
+    },
+    {
+      "id": "ai-applications.roomote",
+      "label": "Roomote"
+    },
+    {
+      "id": "ai-applications.chatgpt-cloud-browser",
+      "label": "ChatGPT cloud browser"
+    },
+    {
+      "id": "ai-applications.chatgpt-desktop-browser",
+      "label": "ChatGPT desktop browser"
+    },
+    {
+      "id": "ai-applications.chatgpt-chrome-extension",
+      "label": "ChatGPT Chrome extension"
+    },
+    {
+      "id": "ai-applications.comet",
+      "label": "Comet"
+    },
+    {
+      "id": "ai-applications.perplexity-computer",
+      "label": "Perplexity Computer"
+    },
+    {
+      "id": "applications.perplexity-api",
+      "label": "Perplexity API"
+    },
+    {
+      "id": "applications.fal",
+      "label": "fal"
+    },
+    {
+      "id": "ai-applications.leonardo-ai",
+      "label": "Leonardo.Ai"
+    },
+    {
+      "id": "ai-applications.freepik",
+      "label": "Freepik"
+    },
+    {
+      "id": "ai-applications.runway",
+      "label": "Runway"
+    },
+    {
+      "id": "applications.runway-dev",
+      "label": "Runway Dev"
+    },
+    {
+      "id": "ai-applications.claude-console",
+      "label": "Claude Console"
+    },
+    {
+      "id": "ai-applications.claude-managed-agents",
+      "label": "Claude Managed Agents"
+    },
+    {
+      "id": "applications.amazon-bedrock",
+      "label": "Amazon Bedrock"
+    },
+    {
+      "id": "ai-applications.bedrock-agentcore",
+      "label": "Amazon Bedrock AgentCore"
+    },
+    {
+      "id": "applications.agentcore-browser",
+      "label": "AgentCore Browser"
+    },
+    {
+      "id": "applications.agentcore-code-interpreter",
+      "label": "AgentCore Code Interpreter"
+    },
+    {
+      "id": "applications.gemini-platform",
+      "label": "Gemini platform"
+    },
+    {
+      "id": "ai-applications.google-ai-studio-build",
+      "label": "Google AI Studio Build"
+    },
+    {
+      "id": "applications.microsoft-foundry",
+      "label": "Microsoft Foundry"
+    },
+    {
+      "id": "ai-applications.foundry-agent-service",
+      "label": "Foundry Agent Service"
+    },
+    {
+      "id": "ai-applications.conductor",
+      "label": "Conductor"
+    },
+    {
+      "id": "ai-applications.conductor-cloud",
+      "label": "Conductor Cloud"
+    },
+    {
+      "id": "applications.browserbase",
+      "label": "Browserbase"
+    },
+    {
+      "id": "ai-applications.cursor-cloud-agents",
+      "label": "Cursor Cloud Agents"
+    },
+    {
+      "id": "ai-applications.copilot-cli",
+      "label": "GitHub Copilot CLI"
+    },
+    {
+      "id": "ai-applications.copilot-cloud-agent",
+      "label": "GitHub Copilot cloud agent"
+    },
+    {
+      "id": "ai-applications.codex-cloud",
+      "label": "Codex cloud"
+    },
+    {
+      "id": "applications.codex-app-server",
+      "label": "Codex App Server"
+    },
+    {
+      "id": "applications.openai-agents-api",
+      "label": "OpenAI Agents API"
+    },
+    {
+      "id": "ai-applications.devin-local",
+      "label": "Devin Local"
+    },
+    {
+      "id": "ai-applications.devin-cli",
+      "label": "Devin CLI"
+    },
+    {
+      "id": "applications.base44-backend",
+      "label": "Base44 backend"
+    },
+    {
+      "id": "applications.comfy",
+      "label": "Comfy"
+    },
+    {
+      "id": "applications.canva-dev-mcp",
+      "label": "Canva Dev MCP"
+    },
+    {
+      "id": "applications.scaledown-agent",
+      "label": "ScaleDown Agent"
+    },
+    {
+      "id": "applications.shopify-shop-mcp",
+      "label": "Shopify Shop MCP"
+    },
+    {
+      "id": "applications.twilio-labs-mcp",
+      "label": "Twilio Labs MCP"
+    },
+    {
+      "id": "applications.grafana-mcp",
+      "label": "Grafana MCP server"
+    },
+    {
+      "id": "applications.tailscale-aperture",
+      "label": "Tailscale Aperture"
+    },
+    {
+      "id": "ai-applications.adobe-firefly",
+      "label": "Adobe Firefly"
+    },
+    {
+      "id": "ai-applications.heygen",
+      "label": "HeyGen"
+    },
+    {
+      "id": "ai-applications.zcode",
+      "label": "ZCode"
+    },
+    {
+      "id": "ai-applications.autoclaw",
+      "label": "AutoClaw"
+    },
+    {
+      "id": "ai-applications.letta-code",
+      "label": "Letta Code"
+    },
+    {
+      "id": "ai-applications.netlify-agent-runners",
+      "label": "Netlify Agent Runners"
+    },
+    {
+      "id": "ai-applications.google-stitch",
+      "label": "Google Stitch"
+    },
+    {
+      "id": "ai-applications.deepseek-harness",
+      "label": "DeepSeek Harness"
     }
   ]
 }

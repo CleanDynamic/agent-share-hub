@@ -14,3 +14,7 @@
 
 - [ ] Preview "nothing loading" — confirmed app renders in sandbox; feed empty because preview session is signed out. Pending user confirmation of symptom.
 - [x] "Enable Supabase" — Lovable Cloud (Supabase) is already connected and healthy (auth + database reachable). No action needed.
+
+- [x] Apply RT-03, RT-10 and RT-11 unchanged in order; verified byte-identical copies, schema, access settings and refreshed types.
+- [x] Deploy unchanged parse-transcript and parse-lovable; both refuse signed-out calls with 401. Existing MCP discovery returns 200.
+- [ ] Updated MCP deployment awaits app publication; direct deployment is not supported on this project.

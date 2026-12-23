@@ -7,11 +7,16 @@
 
    A prompt opens in `FullPromptWindow`; a session is `SessionDialog`; this takes every other kind that has a window. */
 
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { VERSION_COPY, agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
+import { subagentPatch } from "@/lib/build/stepModels";
+import { teammateSessions } from "@/lib/build/teammates";
 import { asksHowRun } from "@/lib/build/modelRun";
+import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { routeOf } from "@/lib/build/route";
 import { windowNeighboursOf, windowOrder, windowPlaceLineOf } from "@/lib/build/windowPlace";
 
 import { AddAgentDialog } from "./AddAgentDialog";
@@ -27,6 +32,7 @@ import { AddRetrievalDialog } from "./AddRetrievalDialog";
 import { AddDecisionDialog } from "./AddDecisionDialog";
 import { AddManualStepDialog } from "./AddManualStepDialog";
 import { AddRepoDialog } from "./AddRepoDialog";
+import { SubagentFields } from "./AddSubagentDialog";
 import { AddResultDialog } from "./AddResultDialog";
 import { AddSystemPromptDialog } from "./AddSystemPromptDialog";
 import { AddToolDialog } from "./AddToolDialog";
@@ -41,10 +47,12 @@ import { EditEdges } from "./editEdges";
 import { EDGES_COPY } from "@/lib/build/stepEdges";
 import { GoesBlock, InsideBlock, MakesBlock, PicturesBlock, RuntimeBlocks, SummaryRow, TitleRow, ToolsUsedBlock, TrainedBlock, UsesBlock } from "./editKit";
 import { ModelRunFields } from "./ModelRunFields";
-import { Block, type WindowNav } from "./modalRecipes";
+import { PickMenu } from "./PickMenu";
+import { Block, FileLine, PANEL_LIST, Row, type WindowNav } from "./modalRecipes";
 import { SessionDialog } from "./SessionDialog";
 import { TeamWorkFields } from "./TeamWorkFields";
 import {
+  payloadOf,
   agentCurrent,
   checkCurrent,
   codeCurrent,
@@ -61,6 +69,7 @@ import {
   saveAgent,
   saveCheck,
   saveTeam,
+  setupBefore,
   teamCurrent,
   saveCode,
   saveDatasetPatch,
@@ -73,6 +82,10 @@ import {
   systemPromptCurrent,
   toolCurrent,
 } from "./tileEdits";
+import { ModelRoute } from "./ModelPicker";
+import { RanAsFields } from "./RanAsFields";
+import { RouteField } from "./RouteField";
+import { ToolsUsedField } from "./ToolsUsedField";
 import { useFlushWhenSessionInQuestion } from "./useFlushWhenSessionInQuestion";
 
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
@@ -83,8 +96,6 @@ export interface TileEditDialogProps {
   handlers: DetailsHandlers;
   inBuild?: readonly string[];
   onClose: () => void;
-  /** The tool and file pieces the window offers as inputs are in the view; a team's agents too. */
-  teamsAvailable?: boolean;
   /** WD-01: the build's steps and sessions, for the place line and the neighbours. Absent: the header has neither. */
   steps?: readonly Step[];
   groups?: readonly SessionGroup[];
@@ -92,10 +103,12 @@ export interface TileEditDialogProps {
   names?: Readonly<Record<string, string>>;
   /** WD-01: previous or next: open that tile's window. Absent: no arrows. */
   onNavigate?: (id: string) => void;
+  /** Open an agent's or a team's window at one question: its output (AG-07), or how a team worked together (AG-08). */
+  openAt?: "output" | "together" | null;
 }
 
 /** WD-01: what the header needs from the page: its steps and sessions, and how to open a neighbour. */
-const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "onNavigate">>({});
+const EditPlace = createContext<Pick<TileEditDialogProps, "steps" | "groups" | "names" | "onNavigate">>({});
 
 /** WD-01: an edit window's header: the tile's name as its title, "1.1 · Dataset · Step 1" above it, the place line under it,
     and the tiles either side in List order. */
@@ -111,6 +124,66 @@ function useEditHead(view: DetailsView): { id?: string; title: string; eyebrow: 
   return { id: id ?? undefined, title: editName(view), eyebrow: editEyebrow(view), place, nav: near ? { previous: side(near.previous), next: side(near.next) } : null };
 }
 
+/** RT-05, RT-07: a step's route, the model that answered and who served it, for the windows of an agent and of code; the prompt window draws its own. */
+function RouteEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
+  const { steps, groups, names } = useContext(EditPlace);
+  const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  if (!steps || !step || !onExtras) return null;
+  const build = { steps, groups: groups ?? [], names };
+  const settings = effectiveSettings(build, id);
+  return (
+    <>
+      <RanAsFields step={step} build={build} model={step.model ?? settings?.model ?? null} tool={step.harness ?? settings?.tool ?? null} route={routeOf(step, build)} date={settings?.session?.startedAt ?? null} phone={phone} onChange={(patch) => onExtras(id, patch)} />
+      <RouteField step={step} build={build} phone={phone} onChange={(route) => onExtras(id, { route })} />
+      <ToolsUsedField step={step} build={build} phone={phone} onChange={(uses) => onExtras(id, { tools_used: uses })} />
+    </>
+  );
+}
+
+/** RT-06: what a subagent returned and its own messages, in its edit window. */
+function SubagentEdit({ id, phone, onExtras }: { id: string; phone: boolean; onExtras: DetailsHandlers["onExtras"] }) {
+  const { steps, groups } = useContext(EditPlace);
+  const step = steps ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+  if (!step?.subagent || !onExtras) return null;
+  return <SubagentFields facts={step.subagent} sessions={teammateSessions(groups ?? [])} phone={phone} onChange={(facts) => onExtras(id, subagentPatch(facts))} />;
+}
+
+/** AG-01: the step a change to this agent happened in, asked beside the change, and the versions kept, each of which can be taken out. */
+function VersionEdit({ view, phone, changedIn, onChangedIn, onExtras }: { view: V<"agent" | "team">; phone: boolean; changedIn: string | null; onChangedIn: (id: string) => void; onExtras: DetailsHandlers["onExtras"] }) {
+  const uid = useId();
+  const { steps } = useContext(EditPlace);
+  const [kept, setKept] = useState(() => agentVersionsOf(payloadOf(view)).previous);
+  const choices = steps ? windowOrder(steps).filter((step) => step.number && step.id !== view.id) : [];
+  return (
+    <>
+      {choices.length > 0 ? (
+        <Row id={`${uid}-changed`} label={VERSION_COPY.changedField} hint={VERSION_COPY.changedHint} group phone={phone}>
+          <PickMenu<string> id={`${uid}-changed`} label={VERSION_COPY.changedField} options={choices.map((step) => ({ value: step.id, label: `${stepLabel(step.number)} · ${stepTitle(step)}` }))} value={changedIn} onChange={onChangedIn} placeholder={VERSION_COPY.noStep} phone={phone} field />
+        </Row>
+      ) : null}
+      {onExtras && kept.length > 0 ? (
+        <Row id={`${uid}-versions`} label={VERSION_COPY.heading} group top phone={phone}>
+          <div data-testid="edit-versions" style={PANEL_LIST}>
+            {kept.map((entry) => (
+              <FileLine
+                key={entry.version}
+                name={VERSION_COPY.short(entry.version)}
+                removeLabel={VERSION_COPY.removeLabel(entry.version)}
+                phone={phone}
+                onRemove={() => {
+                  const next = kept.filter((row) => row.version !== entry.version);
+                  setKept(next);
+                  onExtras(view.id, { previous: previousOf(next) });
+                }}
+              />
+            ))}
+          </div>
+        </Row>
+      ) : null}
+    </>
+  );
+}
+
 /** The kinds this window takes. */
 export const EDITABLE_KINDS: readonly DetailsView["kind"][] = ["manual", "code", "check", "decision", "tool", "agent", "team", "result", "system_prompt", "dataset", "retrieval", "repo", "session"];
 
@@ -123,6 +196,8 @@ interface Session {
   h: DetailsHandlers;
   /** Run the queued writes. */
   flush: () => void;
+  /** AG-01: whether a write is waiting. */
+  waiting: () => boolean;
   /** Close, dropping what is queued. */
   discard: (open: boolean) => void;
 }
@@ -155,6 +230,7 @@ function useEditing(handlers: DetailsHandlers, onClose: () => void, view?: Detai
         for (const run of writes) run();
       });
     },
+    waiting: () => buffer.size > 0,
     discard: (open) => {
       if (open) return;
       buffer.clear();
@@ -287,6 +363,7 @@ function CodePromptEdit({ view, handlers, inBuild, onClose }: TileEditDialogProp
         },
         after: () => (
           <>
+            <RouteEdit id={view.id} phone={phone} onExtras={h.onExtras} />
             {inputs(view, h, phone, true)}
             <RuntimeBlocks view={view} phone={phone} handlers={h} />
           </>
@@ -353,19 +430,20 @@ function DecisionEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps 
 }
 
 /** SW-08 P1: a team's window is the Team progression; its agents are its first question, what only this window has is under More detail. */
-function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+function TeamEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
   const { h, flush, discard } = useEditing(handlers, onClose, view);
   return (
     <AddTeamDialog
       open
+      start={openAt === "output" ? "finish" : openAt === "together" ? "together" : undefined}
       onOpenChange={discard}
       nextNumber={Number.parseInt(view.number, 10) || 1}
       inBuild={inBuild}
       current={teamCurrent(view)}
       agents={view.insideRows}
-      canAddAgents={Boolean(handlers.onAddTeamAgent)}
+      canAddAgents={Boolean(handlers.onAddTeamAgents)}
       edit={{
         ...head,
         onSave: (input) => {
@@ -376,7 +454,7 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
           <>
             <Block noRule>
               <Suspense fallback={null}>
-                <AgentRuntimeSection id={view.id} tree={view.deploymentTree ?? []} kind="team" phone={phone} harness={null} builtInCode={false} tools={[]} inTeam={false} approvals={false} onExtras={h.onExtras} onOpenTile={h.onSelect} onAddDeployment={h.onAddDeployment} />
+                <AgentRuntimeSection id={view.id} tree={view.deploymentTree ?? []} kind="team" phone={phone} harness={null} builtInCode={false} tools={[]} inTeam={false} onExtras={h.onExtras} onOpenTile={h.onSelect} onAddDeployment={h.onAddDeployment} />
               </Suspense>
               <TeamWorkFields id={view.id} tree={view.deploymentTree ?? []} phone={phone} onExtras={h.onExtras} exampleOnly />
             </Block>
@@ -389,20 +467,23 @@ function TeamEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
   );
 }
 
-function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
+function AgentEdit({ view, handlers, inBuild, onClose, openAt }: TileEditDialogProps & { view: V<"agent" | "team"> }) {
   const head = useEditHead(view);
   const phone = useIsPhone();
-  const { h, flush, discard } = useEditing(handlers, onClose, view);
+  const { h, flush, discard, waiting } = useEditing(handlers, onClose, view);
   const current = agentCurrent(view);
+  // AG-01: a change to the setup makes a new version, once the save's own writes are in; a subagent is one run and has none.
+  const versioned = view.kind === "agent" && view.version !== undefined;
+  const [changedIn, setChangedIn] = useState<string | null>(null);
   // SW-07 P2: the Agent progression. When it starts and finishes, how many at once and its approvals are questions of their own;
   // what only this window has is under More detail on the review.
   const channels = view.deploymentTree ? runChannelsOf(deploymentTilesOf(view.deploymentTree)).map((channel) => ({ id: channel.id, name: channel.name })) : [];
   return (
     <AddAgentDialog
       open
+      start={openAt === "output" ? "produced" : undefined}
       onOpenChange={discard}
       nextNumber={Number.parseInt(view.number, 10) || 1}
-      teamsAvailable={teamsAvailable}
       inBuild={inBuild}
       current={current}
       inherited={{ session: view.sessionApproval ?? null, team: view.kind === "agent" ? (view.teamBehaviour ?? null) : null, channels }}
@@ -414,11 +495,14 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
         },
         onSave: (input) => {
           saveAgent(view, input, h);
+          if (versioned && waiting()) h.onAgentVersion?.(view.id, setupBefore(view, input), changedIn);
           flush();
         },
         after: (input) => (
           <>
             {view.kind === "agent" && h.onModelRun && asksHowRun(input.harness, input.model) ? <ModelRunFields id={view.id} run={view.modelRun ?? null} hosts={view.runHosts} phone={phone} onChange={(run) => h.onModelRun?.(view.id, run)} /> : null}
+            {view.kind === "agent" ? <RouteEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
+            {view.kind === "agent" ? <SubagentEdit id={view.id} phone={phone} onExtras={h.onExtras} /> : null}
             {/* SV-28: SV-27's and SV-28's fields take the window's inset, as a Block from modalRecipes. */}
             <Block>
               {/* SV-27 P5: framework, compatible models, model routing, sandbox, role, tool permissions, the Deployment line. Approvals are question 6. */}
@@ -432,7 +516,6 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
                 builtInCode={!input.harness && input.builtInCode === true}
                 tools={input.tools ?? []}
                 inTeam={Boolean(view.parent)}
-                approvals={false}
                 onExtras={h.onExtras}
                 onOpenTile={h.onSelect}
                 onAddDeployment={h.onAddDeployment}
@@ -441,6 +524,7 @@ function AgentEdit({ view, handlers, inBuild, teamsAvailable = true, onClose }: 
               {/* SV-28 P5: a team's shared workspace and example run. */}
               {view.kind === "team" ? <TeamWorkFields id={view.id} tree={view.deploymentTree ?? []} phone={phone} onExtras={h.onExtras} /> : null}
             </Block>
+            {versioned && h.onAgentVersion ? <VersionEdit view={view} phone={phone} changedIn={changedIn} onChangedIn={setChangedIn} onExtras={h.onExtras} /> : null}
             <InsideBlock label={view.inside} rows={view.insideRows} phone={phone} handlers={h} />
             {inputs(view, h, phone, false)}
             <RuntimeBlocks view={view} phone={phone} handlers={h} />
@@ -584,13 +668,21 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 /** The window for the selected tile, in edit mode. */
 export function TileEditDialog(props: TileEditDialogProps) {
   const { view, steps, groups, names, onNavigate } = props;
-  const place = useMemo(() => ({ steps, groups, onNavigate }), [steps, groups, onNavigate]);
+  const place = useMemo(() => ({ steps, groups, names, onNavigate }), [steps, groups, names, onNavigate]);
   const edges = useMemo(() => ({ steps, names }), [steps, names]);
+  const id = view && "id" in view ? view.id : null;
+  /** RT-07: the step's route, for the model fields inside the forms. */
+  const route = useMemo(() => {
+    const step = steps && id ? windowOrder(steps).find((candidate) => candidate.id === id) : undefined;
+    return step && steps ? routeOf(step, { steps, groups: groups ?? [], names }) : undefined;
+  }, [steps, groups, names, id]);
   if (!view) return null;
   return (
     <EditPlace.Provider value={place}>
       <EditEdges.Provider value={edges}>
-        <TileEditWindow {...props} view={view} />
+        <ModelRoute.Provider value={route}>
+          <TileEditWindow {...props} view={view} />
+        </ModelRoute.Provider>
       </EditEdges.Provider>
     </EditPlace.Provider>
   );
