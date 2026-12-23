@@ -246,3 +246,20 @@ describe("BF-14: match in the address", () => {
     // BuildsPage's BF-14 tests and matchOf in buildsModel.
   });
 });
+
+describe("CL-08: every list's keys, and Tools' All selected", () => {
+  const KEYS = ["stack:data-storage.supabase", "tool-role:authentication", "action:sends-nothing", "ai-when-used:no-ai-needed-when-used"];
+
+  it("round-trips the keys and tools=all, and leaves Any out", () => {
+    const params = parseGalleryParams(new URLSearchParams([...KEYS.map((key) => ["f", key]), ["tools", "all"]]));
+    expect(params.facets).toEqual(KEYS);
+    expect(params.toolsAll).toBe(true);
+    expect(parseGalleryParams(new URLSearchParams(galleryHref(params).split("?")[1]))).toEqual(params);
+    expect(galleryHref({ ...params, toolsAll: undefined })).not.toContain("tools=");
+    expect(parseGalleryParams(new URLSearchParams("tools=some"))).not.toHaveProperty("toolsAll");
+  });
+
+  it("drops a key no list has", () => {
+    expect(parseGalleryParams(new URLSearchParams([["f", "action:reads-files"], ["f", "field:nope"], ["f", "plain"]])).facets).toBeUndefined();
+  });
+});

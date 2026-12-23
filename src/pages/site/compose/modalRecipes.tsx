@@ -701,6 +701,8 @@ export interface FieldInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
   width?: number;
   /** WD-01: a window's title as a field: its words at the title's 20/500, the field as tall as they need. */
   headline?: boolean;
+  /** CL-08: how far in the words start, past a glyph drawn over the field. */
+  inset?: number;
   ref?: Ref<HTMLInputElement>;
 }
 
@@ -711,7 +713,7 @@ export interface FieldInputProps extends Omit<InputHTMLAttributes<HTMLInputEleme
 export const PLACEHOLDER_CLASS = "placeholder:text-[color:var(--label)]";
 
 /** A field: 32 tall, the well, radius 8 (44 and 16px on a phone). */
-export function FieldInput({ phone, mono = false, width, headline = false, onFocus, onBlur, type: kind = "text", ...rest }: FieldInputProps) {
+export function FieldInput({ phone, mono = false, width, headline = false, inset, onFocus, onBlur, type: kind = "text", ...rest }: FieldInputProps) {
   const focus = useFocused<HTMLInputElement>(onFocus, onBlur);
   return (
     <input
@@ -721,7 +723,7 @@ export function FieldInput({ phone, mono = false, width, headline = false, onFoc
       data-focused={focus.focused || undefined}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      style={fieldStyle(phone, { ...(mono ? { ...DATA_FACE, fontVariantNumeric: "tabular-nums" } : null), ...(width ? { width, maxWidth: "100%" } : null), ...(headline ? { fontSize: textStep.title, fontWeight: 500, lineHeight: "28px", height: size.control + space[2] } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
+      style={fieldStyle(phone, { ...(mono ? { ...DATA_FACE, fontVariantNumeric: "tabular-nums" } : null), ...(width ? { width, maxWidth: "100%" } : null), ...(inset ? { paddingLeft: inset } : null), ...(headline ? { fontSize: textStep.title, fontWeight: 500, lineHeight: "28px", height: size.control + space[2] } : null), ...(focus.focused ? FIELD_FOCUS : { outline: "none" }) })}
     />
   );
 }
@@ -1336,7 +1338,7 @@ export const BUTTON_PAD: CSSProperties = { padding: `0 ${space[3]}px` };
 export const BUTTON_PAD_SMALL_TEXT: CSSProperties = { ...BUTTON_PAD, fontSize: textStep.meta };
 
 /** A text link: 12.5 `--text2`, underlined 3 below in `--label` at half strength. */
-export function TextLink({ children, onClick, phone = false, disabled, ...aria }: { children: ReactNode; onClick: () => void; phone?: boolean; disabled?: boolean; "aria-label"?: string }) {
+export function TextLink({ children, onClick, phone = false, disabled, ...aria }: { children: ReactNode; onClick: () => void; phone?: boolean; disabled?: boolean; "aria-label"?: string; "aria-expanded"?: boolean }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>({}, { disabled });
   return (
     <button

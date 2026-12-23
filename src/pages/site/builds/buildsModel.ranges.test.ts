@@ -8,7 +8,7 @@ import { activeChips, histogramOf, medianOf, panelSections, tableFooter, toggled
 import type { RangeSection } from "./BuildsFiltersView";
 
 const params = (search: string) => parseGalleryParams(new URLSearchParams(search));
-const STATE = { facets: [], shapes: [], open: false, counts: null, patterns: null, order: "count" as const };
+const STATE = { facets: [], shapes: [], open: false, counts: null, patterns: null };
 
 describe("histogramOf", () => {
   it("makes twelve bars, the tallest full height, with the cap's builds in the last", () => {
@@ -128,71 +128,14 @@ describe("the proof (SV-23 P2)", () => {
 describe("the groups", () => {
   const ALL = { ...STATE, counts: { "field:education": 2 }, patterns: [], spread: { reproductions: new Map(), rebuilds: new Map(), likes: new Map(), steps: new Map(), sessions: new Map() }, worksOn: [{ model: { id: "opus-5-5", name: "Opus 5.5" }, builds: 3 }] as never };
 
-  it("every section carries its group, and the groups are Classification, Use, Structure and OpenBuilds in that order", () => {
+  it("every section carries its group, and the groups are About the build, Rebuilds and likes, Structure in that order", () => {
     const sections = panelSections(ALL);
-    const groups = sections.map((section) => section.group);
-    expect([...new Set(groups)]).toEqual(["Classification", "Rebuilds and likes", "Structure", "OpenBuilds"]);
+    expect([...new Set(sections.map((section) => section.group))]).toEqual(["About the build", "Rebuilds and likes", "Structure"]);
     const of = (group: string) => sections.filter((section) => section.group === group).map((section) => section.id);
-    expect(of("Classification")).toHaveLength(16);
-    expect(of("Classification")).toContain("model");
-    expect(of("Classification")).toContain("stack");
-    expect(of("Rebuilds and likes")).toEqual(["rebuilds", "likes"]);
-    /* Patterns has no value yet, so it follows the rest of Structure (Part 2). */
+    expect(of("About the build")).toEqual(["built", "field", "stack", "rebuild", "actions", "ai-when-used", "model"]);
+    expect(of("Rebuilds and likes")).toEqual(["rebuilds", "likes", "open"]);
+    /* Patterns has no value yet, so it follows the rest of Structure. */
     expect(of("Structure")).toEqual(["shape", "steps", "sessions", "pattern"]);
-    expect(of("OpenBuilds")).toEqual(["open"]);
-  });
-
-  it('no section is of kind "closed"', () => {
-    expect(panelSections(ALL).every((section) => ["word", "range", "scale"].includes(section.kind))).toBe(true);
-    expect(panelSections(ALL).find((section) => section.id === "autonomy")?.kind).toBe("scale");
-  });
-});
-
-/* ── BF-07 P2 (A4, A5) ── */
-
-describe("fixed places", () => {
-  const counts = { "field:education": 2 };
-
-  it("within a group, filters that have nothing to choose come after those that have", () => {
-    const classification = panelSections({ ...STATE, counts }).filter((section) => section.group === "Classification");
-    const ids = classification.map((section) => section.id);
-    expect(ids.slice(0, 2)).toEqual(["field", "autonomy"]);
-    const emptyAt = classification.findIndex((section) => section.kind === "word" && section.options.length === 0);
-    expect(classification.slice(emptyAt).every((section) => section.kind === "word" && section.options.length === 0)).toBe(true);
-    /* Stable otherwise: the empty ones keep the taxonomy's order among themselves. */
-    expect(ids.slice(emptyAt, emptyAt + 3)).toEqual(["task", "setting", "built"]);
-  });
-
-  it("Field is not special: it is drawn like any other filter", () => {
-    const sections = panelSections({ ...STATE, counts });
-    const field = sections.find((section) => section.id === "field");
-    const task = sections.find((section) => section.id === "task");
-    expect(field).toMatchObject({ kind: "word", group: "Classification" });
-    expect(Object.keys(field!).sort()).toEqual(Object.keys(task!).sort());
-    expect(sections.filter((section) => section.id === "field")).toHaveLength(1);
-  });
-});
-
-/* ── BF-07 P4 (A7) ── */
-
-describe("one order", () => {
-  const counts = { "field:education": 2, "field:law": 9, "field:agriculture": 4, "cost:needs-a-paid-plan": 3, "cost:free-plans-are-enough": 1 };
-
-  it("choosing A to Z orders every checklist by name; scales keep their own order", () => {
-    const labels = (order: "az" | "count", id: string) => (panelSections({ ...STATE, counts, order }).find((section) => section.id === id) as unknown as { options: { label: string }[] }).options.map((option) => option.label);
-    const byName = labels("az", "field");
-    expect(byName).toEqual([...byName].sort((a, b) => a.localeCompare(b)));
-    const byCount = labels("count", "field");
-    expect(byCount[0]).toMatch(/^Law/);
-    expect(labels("az", "cost")).toEqual(labels("count", "cost"));
-    expect(labels("az", "cost")[0]).toMatch(/^Free plans/);
-    expect(panelSections({ ...STATE, counts, order: "az" }).find((section) => section.id === "cost")).toMatchObject({ order: "scale" });
-  });
-
-  it("each checklist carries what it holds, for the right of its name", () => {
-    const sections = panelSections({ ...STATE, counts, facets: ["field:law"] });
-    expect(sections.find((section) => section.id === "field")).toMatchObject({ value: expect.stringMatching(/^Law/) });
-    expect(sections.find((section) => section.id === "shape")).toMatchObject({ value: "Any" });
   });
 });
 

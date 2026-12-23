@@ -36,7 +36,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-import { countBuildsTable, datasetUseCounts, getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackClause } from "@/lib/build/gallery";
+import { countBuildsTable, datasetUseCounts, getCountSpread, getModelCounts, listBuildsTable, resetBuildsCountColumns, stackAllClause, stackClause } from "@/lib/build/gallery";
 import { MODEL_VERSIONS, modelLabel } from "@/lib/models/registry";
 
 const call = (method: string) => calls.filter((entry) => entry.method === method);
@@ -106,6 +106,32 @@ describe("listBuildsTable", () => {
     const clause = call("or").map((entry) => entry.args[0] as string).find((value) => value.startsWith("facets.ov"));
     expect(clause).toBe(stackClause(["stack:ai-applications.claude-code"]));
     expect(clause).toContain('made_with.ov.{"Claude Code"');
+  });
+
+  it('CL-08: "All selected" asks for every tool with one cs clause, or for made_with naming each; one tool is as it was', async () => {
+    const two = ["stack:ai-applications.claude-code", "stack:data-storage.supabase"];
+    const clauses = () => call("or").map((entry) => entry.args[0] as string).filter((value) => value.startsWith("facets."));
+    await listBuildsTable({ facets: two, toolsAll: true });
+    expect(clauses()).toEqual([stackAllClause(two)]);
+    expect(clauses()[0]).toMatch(/^facets\.cs\.\{"stack:ai-applications\.claude-code","stack:data-storage\.supabase"\}/);
+    expect(clauses()[0]).not.toContain("facets.ov");
+    calls = [];
+    await listBuildsTable({ facets: two });
+    expect(clauses()).toEqual([stackClause(two)]);
+    calls = [];
+    await listBuildsTable({ facets: two.slice(0, 1), toolsAll: true });
+    expect(clauses()).toEqual([stackClause(two.slice(0, 1))]);
+  });
+
+  it("CL-08: made_with stands in for All only when every key names a tool", () => {
+    expect(stackAllClause(["stack:ai-applications.claude-code", "stack:ai-applications.cursor"])).toMatch(/,and\(made_with\.ov\.\{[^}]+\},made_with\.ov\.\{[^}]+\}\)$/);
+    expect(stackAllClause(["stack:ai-applications.claude-code", "stack:languages.sql"])).not.toContain("made_with");
+  });
+
+  it("CL-08: a role and an action are lists of their own, each ANDed with the tool", async () => {
+    await listBuildsTable({ facets: ["stack:data-storage.supabase", "tool-role:authentication", "action:sends-nothing", "action:nonsense"] });
+    expect(call("or").some((entry) => String(entry.args[0]).startsWith("facets.ov"))).toBe(true);
+    expect(call("overlaps").map((entry) => entry.args)).toEqual([["facets", ["tool-role:authentication"]], ["facets", ["action:sends-nothing"]]]);
   });
 
   it("UX-08 P4: the Still open lens and filter read has_open_ask (an open request or a still-open topic), not an inner join", async () => {

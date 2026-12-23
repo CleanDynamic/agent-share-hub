@@ -15,8 +15,7 @@ import { WorksWithPicker } from "@/components/WorksWithPicker";
 import { emptyClassification } from "@/lib/classify/facets";
 import { markFor } from "@/lib/models/marks";
 import { toolFor } from "@/lib/tools/registry";
-import { PhoneCheckRow } from "@/pages/site/builds/BuildsPhone";
-import { facetOptions } from "@/pages/site/builds/buildsModel";
+import { aboutSections } from "@/pages/site/builds/filterLists";
 import { ClassificationPicker } from "@/pages/site/compose/ClassificationPicker";
 import { ChosenValue } from "@/pages/site/compose/classificationPieces";
 
@@ -115,12 +114,11 @@ describe("LG-03: the old picker's names", () => {
 });
 
 describe("LG-03: the places", () => {
-  it("Builds filters: the Harness checklist carries each value's id, and the phone row draws its logo", () => {
-    const options = facetOptions("stack", { "stack:languages.python": 3, "stack:languages.sql": 1 }, [], "az");
+  it("Builds filters: Tools carries each value's id, and no other filter does", () => {
+    const sections = aboutSections({ "stack:languages.python": 3, "stack:languages.sql": 1, "field:law": 2 }, [], false);
+    const options = sections.find((section) => section.id === "stack")!.options;
     expect(options.find((option) => option.key === "stack:languages.python")?.stack).toBe("languages.python");
-    expect(facetOptions("field", {}, [], "az").every((option) => option.stack === undefined)).toBe(true);
-    render(<PhoneCheckRow label="Python" stack="languages.python" checked={false} onChange={() => undefined} />);
-    expect(document.querySelector("[data-mark='python']")).not.toBeNull();
+    expect(sections.filter((section) => section.id !== "stack").flatMap((section) => section.options).every((option) => option.stack === undefined)).toBe(true);
   });
 
   it("classification chips: a chosen stack value draws its logo before its name; a missing one draws none", () => {

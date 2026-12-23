@@ -13,6 +13,7 @@ import { signIn } from "../pagestate/network";
 import { draftSeed } from "../map-visualiser/composer";
 import { MAP_VISUALISER_BUILDS } from "../fixtures/map-visualiser";
 import { servePictures } from "../fixtures/map-visualiser/storage";
+import { visionBuildsCounts } from "../../src/dev/fixtures/vision/builds-counts";
 
 test.skip(process.env.CL_FRAMES !== "1", "Set CL_FRAMES=1 to take the classification frames.");
 
@@ -131,5 +132,44 @@ for (const [name, viewport] of [["1440", { width: 1440, height: 1500 }], ["390",
     await page.getByTestId("classification-window-body").waitFor();
     await page.waitForTimeout(800);
     await shot(page, `cl07-reader-${name}`);
+  });
+}
+
+/* CL-08: the Filters window and the phone's sheet, to read beside `02-proposed-filters.jpg`. */
+for (const [name, width, height] of [["1440", 1440, 2000], ["390", 390, 844]] as const) {
+  test(`CL-08 the filters at ${name}`, async ({ browser }) => {
+    test.setTimeout(110_000);
+    const phone = width < 768;
+    const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: "dark", ...(phone ? { isMobile: true, hasTouch: true } : null) });
+    const page = await ctx.newPage();
+    if (phone) {
+      /* The phone's button is in the bar's More sheet, which only the real page has: its counts are the sample's. */
+      await page.route(/\/rest\/v1\//, (route) => {
+        const counted = route.request().url().includes("/rpc/classification_facets");
+        return route.fulfill({ status: 200, contentType: "application/json", headers: { "content-range": "*/18" }, body: JSON.stringify(counted ? Object.entries(visionBuildsCounts).map(([value, count]) => ({ value, count })) : []) });
+      });
+      await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+      await page.goto("/builds?f=field:marketing-and-sales&f=stack:ai-applications.claude-code&f=action:sends-nothing", { waitUntil: "load" });
+      await page.getByRole("button", { name: "More", exact: true }).first().click();
+    } else await page.goto("/dev/kit/pages/vision-builds-table?theme=dusk&viewport=desktop", { waitUntil: "load" });
+    await page.getByRole("button", { name: /^Filters/ }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Filters" });
+    await expect(dialog.getByRole("heading", { name: /^Result/ })).toBeVisible();
+    await page.waitForTimeout(500);
+    await shot(page, `cl-08-filters-${name}`);
+    await dialog.getByRole("button", { name: /^Techniques/ }).click();
+    await dialog.getByRole("heading", { name: /^Techniques/ }).scrollIntoViewIfNeeded();
+    await shot(page, `cl-08-filters-${name}-more`);
+    const find = dialog.getByRole("searchbox", { name: "Find a filter" });
+    await find.fill("LoRA");
+    await expect(dialog.getByRole("checkbox", { name: /Training an adapter/ })).toBeVisible();
+    await shot(page, `cl-08-filters-${name}-lora`);
+    await find.fill("Supabase auth");
+    await expect(dialog.getByRole("checkbox", { name: /Supabase · Authentication/ })).toBeVisible();
+    await find.fill("");
+    await dialog.getByRole("button", { name: /^Rebuilds and likes/ }).click();
+    await page.waitForTimeout(200);
+    await shot(page, `cl-08-filters-${name}-rebuilds`);
+    await ctx.close();
   });
 }

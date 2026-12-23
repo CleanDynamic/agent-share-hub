@@ -4,9 +4,9 @@
 
 import type { BuildShape } from "@/lib/build/types";
 
-import { CONSEQUENTIAL } from "./actionFacts";
+import { ACTION_COPY, CONSEQUENTIAL } from "./actionFacts";
 import { emptyClassification, readClassification } from "./record";
-import { ancestorsOf, DERIVED_FACETS, isList, valueOf, type List } from "./taxonomy";
+import { ancestorsOf, DERIVED_FACETS, isKnown, isList, valueOf, type List } from "./taxonomy";
 import { DECLARED_LISTS, isCustomEntry, type Classification, type DeclaredListKey, type Entry, type Provenance } from "./types";
 
 export const CUSTOM_PREFIX = "custom:";
@@ -74,6 +74,7 @@ export function computeFacets(c: Classification): string[] {
   for (const list of derivedLists) {
     if (!isList(list)) continue;
     const shown = shownValues(c, list);
+    if (shown.provenance === "derived" && BUILDER_ONLY.includes(list)) continue;
     const relations = shown.provenance === "derived" ? c.derived[list]?.relations : undefined;
     for (const id of shown.values) if (relations?.[id] !== "mentioned") addWithAncestors(out, list, id);
   }
@@ -88,6 +89,23 @@ export function computeFacets(c: Classification): string[] {
 export const ACTION_KEY = "action";
 export const SENDS_NOTHING = "sends-nothing";
 
+/** CL-08 (Decision 9): what a rebuild needs is only ever the builder's answer. A worked-out value here writes no key. */
+export const BUILDER_ONLY: readonly List[] = ["code-changes", "payment", "setup"];
+
+/** CL-08: the words of an `action:` key, or null for one that is not a filter. */
+export function actionLabel(id: string): string | null {
+  if (id === SENDS_NOTHING) return ACTION_COPY.sendsNothing;
+  const group = CONSEQUENTIAL.find((one) => one === id);
+  return group ? ACTION_COPY.group[group] : null;
+}
+
+/** CL-08: a key the filters may ask `facets` for: a value of any list, or one of the `action:` keys. */
+export function isFacetKey(key: string): boolean {
+  const at = key.indexOf(":");
+  if (at < 1) return false;
+  const [list, id] = [key.slice(0, at), key.slice(at + 1)];
+  return list === ACTION_KEY ? actionLabel(id) !== null : isList(list) && isKnown(list, id);
+}
 
 const SHAPE_OF_BUILT: Record<string, BuildShape> = {
   "web-app": "app",

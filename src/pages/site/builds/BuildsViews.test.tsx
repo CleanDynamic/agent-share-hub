@@ -52,10 +52,10 @@ describe("the filter panel", () => {
   it("draws a checklist as checkboxes with their labels, and reports a toggle", () => {
     const onToggleOption = vi.fn();
     drawFilters((p) => ({ ...p, filters: { ...p.filters, onToggleOption } }));
-    const sales = screen.getByRole("checkbox", { name: /Sales/ }) as HTMLInputElement;
+    const sales = screen.getByRole("checkbox", { name: /Marketing and sales/ }) as HTMLInputElement;
     expect(sales.checked).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Education/ }));
-    expect(onToggleOption).toHaveBeenCalledWith("field", "education");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Finance and investing/ }));
+    expect(onToggleOption).toHaveBeenCalledWith("field", "field:finance");
   });
 
   it("draws a number filter as two sliders that move with the keyboard and say what they hold", () => {
@@ -63,10 +63,10 @@ describe("the filter panel", () => {
     drawFilters((p) => ({ ...p, filters: { ...p.filters, onRange } }), "Rebuilds and likes");
     const from = screen.getByRole("slider", { name: "Rebuilds from" });
     expect(from.getAttribute("aria-valuetext")).toBe("3 or more");
-    expect(screen.getByRole("slider", { name: "Rebuilds to" }).getAttribute("aria-valuetext")).toBe("40 or more");
+    expect(screen.getByRole("slider", { name: "Rebuilds to" }).getAttribute("aria-valuetext")).toBe("no limit");
     from.focus();
     fireEvent.keyDown(from, { key: "ArrowRight" });
-    expect(onRange).toHaveBeenCalledWith("rebuilds", [4, 40]);
+    expect(onRange).toHaveBeenCalledWith("rebuilds", [4, 20]);
   });
 
   it("hides the histogram from screen readers and gives the group its words", () => {
@@ -74,15 +74,6 @@ describe("the filter panel", () => {
     expect(screen.getByRole("group", { name: "Rebuilds, 3 or more" })).toBeTruthy();
   });
 
-  it("keeps a scale in the taxonomy's order, says so, and toggles a segment", () => {
-    const onToggleSegment = vi.fn();
-    drawFilters((p) => ({ ...p, filters: { ...p.filters, onToggleSegment } }));
-    const autonomy = screen.getByRole("region", { name: "Autonomy" });
-    expect(within(autonomy).getByText("Scale order")).toBeTruthy();
-    fireEvent.click(within(autonomy).getByRole("button", { name: "Fully autonomous" }));
-    expect(onToggleSegment).toHaveBeenCalledWith("autonomy", "fully-autonomous");
-    expect(within(autonomy).getByRole("button", { name: "AI suggests and you approve" }).getAttribute("aria-pressed")).toBe("true");
-  });
 });
 
 describe("the Table", () => {
@@ -90,7 +81,7 @@ describe("the Table", () => {
     const onClearAll = vi.fn();
     draw((p) => ({ ...p, table: { ...p.table!, onClearAll } }));
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["All", "Rebuilt34", "Still open9"]);
-    expect(screen.getByRole("button", { name: "Remove filter Field" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove filter Subject" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(onClearAll).toHaveBeenCalled();
   });
@@ -420,8 +411,8 @@ describe("the Table without the rail", () => {
     fireEvent.click(button);
     const dialog = screen.getByRole("dialog", { name: "Filters" });
     expect(within(dialog).getByTestId("builds-filters")).toBeTruthy();
-    expect(within(dialog).getByRole("checkbox", { name: /Sales/ })).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(within(dialog).getByRole("checkbox", { name: /Marketing and sales/ })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
