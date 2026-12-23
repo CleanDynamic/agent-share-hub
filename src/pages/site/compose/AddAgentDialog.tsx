@@ -17,21 +17,22 @@
       today.
    2. When does it start? Checkboxes, any number: When I asked, On a schedule (the schedule line), When something happened (the
       event line), From a script or GitHub, All the time in the background. Stored as `starts`.
-   3. When does it finish? Once, When a condition is met (the condition line), When a goal is reached, It keeps going; At most a
-      number of times for the condition and the goal. Stored as `finishes`.
-   4. How many at once? One, or several with a count (2 to 20). Asked only when it starts on a schedule, an event or a script.
-      Stored as `at_once`.
-   5. What can it use? Where it runs, its models, its tools, memory and the helper models.
+   3. When does the schedule end? (AG-09) Asked only when it starts on a schedule or all the time. Stored as `schedule_ends`.
+      What ends each run? Any number of ends, each with what it needs; a limit is a kind and a number. Stored as `finishes`.
+   4. How many at once? One, or several with a count. Asked only when it starts on a schedule, an event or a script. Stored as
+      `at_once`.
+   5. What can it use? Where it runs, its models and its tools. What it remembers is asked only of one that starts on its own.
    6. What could it do without asking? Approvals, opened on the session's answer ("From Session 2: Asks before risky actions")
       with Change for this agent, which writes the agent's own `approval_mode`.
-   7. What did it produce? Output and destination, limits, the sample transcript and (adding) a trace link; a team's pattern.
+   7. What did it produce? Output and destination; a team's pattern.
+   Supporting model calls, other limits, and the sample transcript and trace link are never asked: they are under More detail.
 
    An agent inside a team (Step 3.1) opens questions 2 to 4 on the team's answers, with Change. The old `payload.runs` is read
    through `agentBehaviourOf` and kept as it was; a new agent also writes its nearest `runs`, so its payload is today's plus the
    new keys. "Add as an agent" (CA-02 P4) opens it with the tool as where it runs and the prompt's text as the instructions.
    Nothing here asks for, shows or stores a secret. */
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ANSWER_COPY, fromLabel, hidesValue, statedAnswer, withoutNotShared, type AgentAnswer, type AgentStated, type AnswerFrom, type AnswerFroms, type AnswerStates } from "@/lib/agents/answerSource";
 import { Checkbox } from "@/components/brand/Checkbox";
@@ -40,9 +41,7 @@ import { readAgentFile, type AgentFileRead } from "@/lib/agents/agentFiles";
 import { AGENT_FILE_COPY, agentFileLabel, type AgentFile } from "@/lib/agents/agentSource";
 import {
   AGENT_STARTS,
-  AGENT_FINISHES,
-  FINISHES_LABEL,
-  FINISH_DETAIL_MAX,
+  RUN_ENDS,
   PURPOSE_MAX,
   START_DETAIL_MAX,
   STARTS_LABEL,
@@ -52,8 +51,12 @@ import {
   thisTimeLine,
   atOnceLabel,
   finishLabel,
-  finishTakesAtMost,
+  finishesOf,
+  scheduleEndLabel,
+  scheduleEndOf,
   startLabel,
+  asksScheduleEnd,
+  startsOnItsOwn,
   ALL_OWNED,
   NONE_OWNED,
   mergeBehaviour,
@@ -61,12 +64,12 @@ import {
   type AgentBehaviour,
   type BehaviourOwned,
   type AgentFinish,
-  type AgentFinishHow,
   type AgentStart,
+  type ScheduleEnd,
   type StartEntry,
 } from "@/lib/build/agentBehaviour";
-import { APPROVAL_LABEL, APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode, type OwnMode } from "@/lib/build/agentFields";
-import { AT_MOST_MAX, AT_MOST_MIN, TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
+import { APPROVAL_LABEL, APPROVAL_MODES, APPROVALS_COPY, OWN_MODE_MAX, type ApprovalMode, type OwnMode } from "@/lib/build/agentFields";
+import { TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
 import { HARNESS_MAP, approvalLabel, modesOf } from "@/lib/build/harnessMap";
 import { HELPERS_LABEL, type Helper } from "@/lib/build/helpers";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
@@ -90,6 +93,7 @@ import { HelpersField } from "./HelpersField";
 import type { EditMode } from "./ModalFrame";
 import { BODY_TEXT, Block, BlockHead, FieldArea, FieldInput, HINT, Hint, Inline, NARROW, PANEL_LIST, RemovableTag, Row, TagList, TextLink } from "./modalRecipes";
 import { ModelPicker } from "./ModelPicker";
+import { FinishesField, ScheduleEndField } from "./RunEndFields";
 import { CountField } from "./TeamTogether";
 import { PickMenu } from "./PickMenu";
 import { AGENT_PATHS, PASTED_ASKS, PROGRESSION_COPY, type AgentPath, type ReviewEntry } from "./progressionModel";
@@ -115,13 +119,6 @@ export const AGENT_DIALOG_COPY = {
   listensFor: "What it listens for",
   listensForPlaceholder: "The support inbox",
   channels: "Channels that start it",
-  finishes: "When it finishes",
-  condition: "The condition",
-  conditionPlaceholder: "the review has no changes",
-  ongoing: "The ongoing goal",
-  ongoingPlaceholder: "Keep the docs current",
-  atMost: "At most",
-  times: "times",
   atOnce: BEHAVIOUR_COPY.ranAtOnce,
   atOnceLimit: BEHAVIOUR_COPY.atOnceLimit,
   notRecorded: TEAM_WORK_COPY.notRecorded,
@@ -139,10 +136,16 @@ export const AGENT_DIALOG_COPY = {
   changedHere: "Changed for this agent",
   /** AG-05: over a harness's own modes. */
   ownModes: (harness: string) => `${harness}'s own modes.`,
+  /** AG-09: a harness whose modes are not known here is answered in its own word. */
+  modeName: "What it was set to",
+  modeNameHint: (harness: string) => `In ${harness}'s own words.`,
+  modeNameCode: "In your code's own words.",
+  modePlaceholder: "ask before writing",
+  modeNeedsHarness: "Say where it ran first. What it could do is named by the harness.",
   sessionUsed: (n: number, mode: string) => `Session ${n} used ${mode}.`,
-  limits: "Limits",
-  limitsLine: "Steps, budget, time, prohibited actions",
-  limitsPlaceholder: "One per line",
+  limits: "Other limits",
+  limitsLine: "What the numbered limits do not say, such as what it must not do. One per line.",
+  limitsPlaceholder: "Never sends a letter without a person's yes",
   output: "Output and destination",
   outputLine: "Format and destination",
   outputPlaceholder: "Menu document in the shared drive",
@@ -164,11 +167,17 @@ export const AGENT_DIALOG_COPY = {
   questions: {
     name: "What is it called, and what is it for?",
     starts: "When does it start?",
-    finishes: "When does it finish?",
+    scheduleEnds: "When does the schedule end?",
+    finishes: "What ends each run?",
     atOnce: "How many ran at once?",
     uses: "What can it use?",
     approvals: "What could it do without asking?",
     produced: "What did it produce?",
+    memory: "What does it remember between sessions?",
+    /** AG-09: never asked; under More detail. */
+    helpers: "Which other models did it call?",
+    limits: "What else limits it?",
+    sample: "What does its work look like?",
   },
   /** AG-03: the harness's own tools, which are no app of the build. */
   builtInTools: "Built-in tools",
@@ -185,12 +194,13 @@ export const AGENT_DIALOG_COPY = {
     harness: "Harness",
     model: "Model",
     starts: "Starts",
-    finishes: "Finishes",
+    scheduleEnds: "Schedule ends",
+    finishes: "Ends each run",
     atOnce: "At once",
     tools: "Tools",
     memory: "Memory",
     helpers: HELPERS_LABEL,
-    limits: "Limits",
+    limits: "Other limits",
     approvals: "Without asking",
     made: "Made",
     transcript: "Transcript",
@@ -209,10 +219,10 @@ export const AGENT_DIALOG_COPY = {
     inside: "Its own work",
   },
   toolsAnswer: (n: number) => `${n} ${n === 1 ? "tool" : "tools"}`,
-  helpersAnswer: (n: number) => `${n} ${n === 1 ? "helper" : "helpers"}`,
+  helpersAnswer: (n: number) => `${n} ${n === 1 ? "supporting model call" : "supporting model calls"}`,
   limitsAnswer: (n: number) => `${n} ${n === 1 ? "limit" : "limits"}`,
   moreDetail: "More detail",
-  limitsTooMany: `Limits: ${LIMITS_MAX} max, one per line`,
+  limitsTooMany: `Other limits: ${LIMITS_MAX} max, one per line`,
   limitTooLong: `Each limit: ${LIMIT_LINE_MAX} characters max`,
 } as const;
 
@@ -316,7 +326,7 @@ export interface AgentInherited {
   /** Its session's approvals: "From Session 2: Asks before risky actions". AG-03: adding, the session it goes into, with what that session ran in and on. */
   session?: { number: number; mode?: ApprovalMode | null; harness?: string | null; model?: string | null } | null;
   /** Its team's behaviour, for an agent inside a team: "From Team 3". */
-  team?: { label: string; behaviour: AgentBehaviour } | null;
+  team?: { label: string; behaviour: AgentBehaviour; /** AG-09: a reviewer in it sends work back. */ reviews?: boolean } | null;
   /** The build's Channel tiles that can start it. */
   channels?: readonly { id: string; name: string }[];
 }
@@ -349,6 +359,9 @@ export interface AddAgentDialogProps {
   teamsAvailable?: boolean;
 }
 
+/** AG-09: what a file says of memory, as the file says it. */
+const fileMemoryLine = (said: string): string => `memory: ${said}`;
+
 /** The model a new agent starts on. */
 export const DEFAULT_AGENT_MODEL = MODEL_VERSIONS[0].name;
 
@@ -373,9 +386,9 @@ interface Held {
   instructions: string;
   setup: AgentSetupValue;
   starts: StartEntry[];
+  scheduleEnds: ScheduleEnd | null;
   finishes: AgentFinish | null;
   atOnce: number | null;
-  atMost: string;
   count: string;
   atOnceLimit: LinkCount | null;
   oneSaid: boolean;
@@ -437,47 +450,6 @@ export function StartsField({ starts, onChange, phone }: { starts: StartEntry[];
   );
 }
 
-/** SW-08 P1: how it finishes, its line and At most so many rounds; the Agent progression's and the Team progression's. */
-export function FinishesField({ name, finishes, onChange, atMost, onAtMost, phone }: { name: string; finishes: AgentFinish | null; onChange: (next: AgentFinish | null) => void; atMost: string; onAtMost: (next: string) => void; phone: boolean }) {
-  return (
-    <>
-      <ChoiceRows<AgentFinishHow>
-        label={AGENT_DIALOG_COPY.finishes}
-        name={name}
-        phone={phone}
-        value={finishes?.how ?? ("" as AgentFinishHow)}
-        onChange={(how) => onChange({ how, ...(finishes?.how === how && finishes.detail ? { detail: finishes.detail } : null) })}
-        rows={AGENT_FINISHES.map((how) => ({ value: how, label: FINISHES_LABEL[how] }))}
-      />
-      {finishes?.how === "condition" || finishes?.how === "ongoing" ? (
-        <FieldInput
-          phone={phone}
-          aria-label={finishes.how === "condition" ? AGENT_DIALOG_COPY.condition : AGENT_DIALOG_COPY.ongoing}
-          value={finishes.detail ?? ""}
-          maxLength={FINISH_DETAIL_MAX[finishes.how]}
-          placeholder={finishes.how === "condition" ? AGENT_DIALOG_COPY.conditionPlaceholder : AGENT_DIALOG_COPY.ongoingPlaceholder}
-          onChange={(event) => onChange({ ...finishes, detail: event.target.value })}
-        />
-      ) : null}
-      {finishTakesAtMost(finishes?.how) ? (
-        <Inline>
-          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.atMost}</span>
-          <FieldInput phone={phone} width={NARROW.count} inputMode="numeric" aria-label={AGENT_DIALOG_COPY.atMost} value={atMost} maxLength={2} onChange={(event) => onAtMost(event.target.value.replace(/[^0-9]/g, ""))} />
-          <span style={BODY_TEXT}>{AGENT_DIALOG_COPY.times}</span>
-        </Inline>
-      ) : null}
-    </>
-  );
-}
-
-/** The finish as it is saved: At most only where it takes one, and nothing empty. */
-export function finishToSave(finishes: AgentFinish | null, atMost: string): AgentFinish | null {
-  if (!finishes) return null;
-  const n = whole(atMost, AT_MOST_MIN, AT_MOST_MAX);
-  const finish = { ...finishes, ...(finishTakesAtMost(finishes.how) && n !== null ? { at_most: n } : { at_most: undefined }) };
-  return Object.fromEntries(Object.entries(finish).filter(([, value]) => value !== undefined && value !== "")) as unknown as AgentFinish;
-}
-
 /** What a question's `shownWhen` reads. */
 interface Answers {
   starts: StartEntry[];
@@ -489,13 +461,16 @@ const SEVERAL = 2;
 const NO_BEHAVIOUR: AgentBehaviour = { starts: [], finishes: null, atOnce: null };
 const NEW_AGENT = "new";
 
+/** AG-09: what no path asks: each is under More detail. */
+const NEVER_ASKED = ["helpers", "limits", "sample"] as const;
+
 /** AG-02: every answer an agent can have; those its path does not ask are under More detail. */
 const asidesOf = (path: AgentPath, isThere: boolean): readonly string[] => {
   if (path === "inside") return ["insideMore"];
-  const all = ["named", "instructions", "starts", "finishes", "atOnce", "where", "tools", "memory", "approvals", "produced"];
+  const all = ["named", "instructions", "starts", "scheduleEnds", "finishes", "atOnce", "where", "tools", "memory", "approvals", "produced", ...NEVER_ASKED];
   // "What it was called" and "which agent" already hold its name; what changed already holds the setup.
   if (path === "used") return all.filter((id) => id !== "named");
-  if (path === "change") return ["changedIn", "named", "atOnce", "memory", "produced"];
+  if (path === "change") return ["changedIn", "named", "atOnce", "memory", "produced", ...NEVER_ASKED];
   return isThere ? ["changedIn", ...all] : all;
 };
 
@@ -536,7 +511,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [starts, setStarts] = useState<StartEntry[]>(first?.starts ?? []);
   const [finishes, setFinishes] = useState<AgentFinish | null>(first?.finishes ?? null);
   const [atOnce, setAtOnce] = useState<number | null>(first?.atOnce ?? null);
-  const [atMost, setAtMost] = useState(first?.finishes?.at_most !== undefined ? String(first.finishes.at_most) : "");
+  const [scheduleEnds, setScheduleEnds] = useState<ScheduleEnd | null>(first?.scheduleEnds ?? null);
   const [count, setCount] = useState(String(first?.atOnce ?? SEVERAL));
   const [atOnceLimit, setAtOnceLimit] = useState<LinkCount | null>(current?.counts?.limit ?? null);
   /** One at a time is an answer only where it was given: an agent of a team made it its own, any other says so. */
@@ -548,7 +523,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const [ownMode, setOwnMode] = useState<OwnMode | null>(current?.ownMode ?? null);
   const sameTool = (a: string | null | undefined, b: string | null | undefined): boolean => Boolean(a && b && (toolFor(a)?.id ?? a) === (toolFor(b)?.id ?? b));
   const modes = modesOf(setup.harness);
-  const ownHere = ownMode && sameTool(ownMode.harness, setup.harness) ? ownMode : null;
+  /** AG-09: whose word a mode is: its harness's, or its own code's. */
+  const modeHarness = setup.harness ?? (setup.builtInCode ? AGENT_SETUP_COPY.ownCode : null);
+  const ownHere = ownMode && (ownMode.harness === modeHarness || sameTool(ownMode.harness, setup.harness)) ? ownMode : null;
   const approvalHere = ownMode && !ownHere ? null : approval;
   /** It follows its session's approvals until Change. */
   const [followSession, setFollowSession] = useState(Boolean(session) && !current?.approval && !current?.ownMode);
@@ -573,6 +550,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const giving = useRef<AnswerFroms | null>(current ? (current.from ?? {}) : null);
   const off = (key: AgentStated): boolean => hidesValue(states[key]);
   const fromFile = path === "made" && Boolean(file) && !everything;
+  /** AG-09: a file that names what the agent remembers ("memory: project") has it asked, as the word alone does not say what is kept. */
+  const fileMemory = useMemo(() => (fromFile && file?.text ? (readAgentFile(file.text, { path: file.path, as: file.format }).read?.memory ?? null) : null), [fromFile, file]);
+  const reviews = Boolean(team?.reviews);
 
   /** SW-09: found answers into the controls; the questions they answered. A model the harness does not offer is dropped. */
   const applyFound = (found: Found): string[] => {
@@ -593,9 +573,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       setFollowTeam((now) => ({ ...now, starts: false }));
       ids.push("starts");
     }
-    const how = foundOption(found, "finishes", AGENT_FINISHES);
+    const how = foundOption(found, "finishes", RUN_ENDS);
     if (how) {
-      setFinishes({ how });
+      setFinishes({ ends: [how] });
       setFollowTeam((now) => ({ ...now, finishes: false }));
       ids.push("finishes");
     }
@@ -606,10 +586,11 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       setSetup((now) => ({ ...now, ...(harnessSaid ? { harness, builtInCode: undefined } : null), ...(model ? { models: [{ model, role: now.models[0]?.role ?? "main" }, ...now.models.slice(1)] } : null) }));
       ids.push("where");
     }
-    const mode = foundOption(found, "approval", APPROVAL_MODES);
-    if (mode) {
-      setApproval(mode);
-      setOwnMode(null);
+    // AG-09: said in one of the four, kept in the harness's own word for it; with none, it is still to answer.
+    const mode = modesOf(harness).find((entry) => entry.reads === foundOption(found, "approval", APPROVAL_MODES));
+    if (mode?.reads && harness) {
+      setApproval(mode.reads);
+      setOwnMode({ harness, name: mode.name });
       setFollowSession(false);
       ids.push("approvals");
     }
@@ -629,16 +610,19 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const ready = off("where") || setupReady(setup) || (modelless && !modelAsked);
   const parts = useAgentSetupFields({ value: setup, onChange: setSetup, phone, inBuild, dialog: true, bare: true });
   const limitLines = linesOf(limits);
-  const why = traceRefusal(trace) ?? (limitLines.length > LIMITS_MAX ? AGENT_DIALOG_COPY.limitsTooMany : limitLines.some((entry) => entry.length > LIMIT_LINE_MAX) ? AGENT_DIALOG_COPY.limitTooLong : null);
+  const traceWhy = traceRefusal(trace);
+  const limitsWhy = (limitLines.length > LIMITS_MAX ? AGENT_DIALOG_COPY.limitsTooMany : limitLines.some((entry) => entry.length > LIMIT_LINE_MAX) ? AGENT_DIALOG_COPY.limitTooLong : null);
+  const why = traceWhy ?? limitsWhy;
   const toolNames = setup.tools.map((tool) => toolName(tool) ?? tool);
   const defaultName = `${kind === "team" ? "Team" : "Agent"} ${nextNumber}`;
 
   const behaviour = (): AgentBehaviour | null => {
-    const cleaned = off("finishes") ? null : finishToSave(finishes, atMost);
+    const cleaned = off("finishes") ? null : finishesOf(finishes);
     const kept = (off("starts") ? [] : starts).map((entry) => ({ on: entry.on, ...(entry.detail?.trim() ? { detail: entry.detail.trim() } : null) }));
     const several = !off("at_once") && (asksAtOnce(kept) || hadAtOnce) ? atOnce : null;
     if (!team && kept.length === 0 && !cleaned && several === null) return null;
-    return { starts: kept, finishes: cleaned, atOnce: several };
+    const ends = asksScheduleEnd(kept) && !off("schedule_ends") ? scheduleEndOf(scheduleEnds) : null;
+    return { starts: kept, finishes: cleaned, atOnce: several, ...(ends ? { scheduleEnds: ends } : null) };
   };
   const nearestRuns = (said: AgentBehaviour | null): Runs | undefined => {
     if (!said) return undefined;
@@ -661,10 +645,14 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       tools: held([builtInTools, setup.tools], builtInTools.length + setup.tools.length === 0),
       approvals: followSession && session ? null : (ownHere?.name ?? approvalHere),
       starts: held(said?.starts, !said?.starts.length || (Boolean(team) && followTeam.starts)),
+      schedule_ends: held(said?.scheduleEnds, !said?.scheduleEnds || (Boolean(team) && followTeam.starts)),
       finishes: held(said?.finishes, !said?.finishes || (Boolean(team) && followTeam.finishes)),
       at_once: held(said?.atOnce, (said?.atOnce ?? null) === null || (Boolean(team) && followTeam.atOnce)),
-      memory: held([setup.memory?.trim(), helpers], !setup.memory?.trim() && helpers.length === 0),
-      output: held([output.trim(), limitLines, transcript.trim(), trace.trim()], !output.trim() && limitLines.length === 0 && !transcript.trim() && !trace.trim()),
+      memory: setup.memory?.trim() || null,
+      helpers: held(helpers, helpers.length === 0),
+      limits: held(limitLines, limitLines.length === 0),
+      output: output.trim() || null,
+      sample: held([transcript.trim(), trace.trim()], !transcript.trim() && !trace.trim()),
     };
   };
   const QUESTION_OF: Partial<Record<AgentAnswer, AgentStated>> = { purpose: "name", harness: "where", model: "where" };
@@ -690,6 +678,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     const runs = edit || loaded ? undefined : nearestRuns(said);
     const shared = file ? (withoutNotShared({ agent_file: file }, states).agent_file as AgentFile) : null;
     const where = off("where");
+    // An answer to a question that no longer applies goes with it.
+    const { schedule_ends: ending, ...others } = states;
+    const kept: AnswerStates = ending && asksScheduleEnd(starts) ? { ...others, schedule_ends: ending } : others;
     return {
       kind,
       name: off("name") ? null : name.trim() || null,
@@ -700,15 +691,11 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ...(!off("instructions") && instructions.trim() ? { instructions } : null),
       ...(runs ? { runs } : null),
       ...(!off("memory") && setup.memory?.trim() ? { memory: setup.memory.trim() } : null),
-      ...(!off("memory") && helpers.length ? { helpers } : null),
-      ...(!off("output")
-        ? {
-            ...(limitLines.length ? { limits: limitLines } : null),
-            ...(output.trim() ? { output: output.trim() } : null),
-            ...(transcript.trim() ? { sample: transcript.trim() } : null),
-            ...(trace.trim() ? { traceUrl: trace.trim() } : null),
-          }
-        : null),
+      ...(!off("helpers") && helpers.length ? { helpers } : null),
+      ...(!off("limits") && limitLines.length ? { limits: limitLines } : null),
+      ...(!off("output") && output.trim() ? { output: output.trim() } : null),
+      ...(!off("sample") && transcript.trim() ? { sample: transcript.trim() } : null),
+      ...(!off("sample") && trace.trim() ? { traceUrl: trace.trim() } : null),
       ...(kind === "team" && pattern ? { pattern } : null),
       ...(!off("name") && purpose.trim() ? { purpose: purpose.trim() } : null),
       ...(said ? { behaviour: said } : null),
@@ -719,7 +706,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ...((edit || loaded) && channels.length > 0 ? { channels } : null),
       ...(!off("tools") && builtInTools.length > 0 ? { builtInTools } : null),
       ...(shared ? { file: shared } : null),
-      ...(Object.keys(states).length > 0 ? { states } : null),
+      ...(Object.keys(kept).length > 0 ? { states: kept } : null),
     };
   };
   const saved = (): AddAgentInput => ({ ...input(), from: froms() });
@@ -731,7 +718,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   });
   const opened = useRef(JSON.stringify(input()));
 
-  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, finishes, atOnce, atMost, count, atOnceLimit, oneSaid, followTeam, approval, ownMode, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
+  const snapshot = (): Held => ({ name, purpose, instructions, setup, starts, scheduleEnds, finishes, atOnce, count, atOnceLimit, oneSaid, followTeam, approval, ownMode, followSession, channels, helpers, limits, output, trace, transcript, pattern, facts, insideModel, changedIn, builtInTools, file, states });
   const restore = (held: Held) => {
     setName(held.name);
     setPurpose(held.purpose);
@@ -740,7 +727,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setStarts(held.starts);
     setFinishes(held.finishes);
     setAtOnce(held.atOnce);
-    setAtMost(held.atMost);
+    setScheduleEnds(held.scheduleEnds);
     setCount(held.count);
     setAtOnceLimit(held.atOnceLimit);
     setOneSaid(held.oneSaid);
@@ -776,7 +763,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setStarts(from?.behaviour?.starts ?? []);
     setFinishes(from?.behaviour?.finishes ?? null);
     setAtOnce(from?.behaviour?.atOnce ?? null);
-    setAtMost(from?.behaviour?.finishes?.at_most !== undefined ? String(from.behaviour.finishes.at_most) : "");
+    setScheduleEnds(from?.behaviour?.scheduleEnds ?? null);
     setCount(from?.behaviour?.atOnce ? String(from.behaviour.atOnce) : String(SEVERAL));
     setApproval(from?.approval ?? null);
     setOwnMode(from?.ownMode ?? null);
@@ -828,17 +815,21 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setBuiltInTools(read?.builtInTools ?? []);
     // A file that names no model runs on its session's.
     const sessionModel = read && inSession?.harness && toolFor(inSession.harness)?.id === read.harness ? inSession.model : null;
-    setSetup((now) => (read ? { harness: read.harness, models: [{ model: read.model?.name ?? sessionModel ?? null, role: "main" }], tools: read.tools, ...(now.memory ? { memory: now.memory } : null) } : firstSetup(seed)));
+    const { memory: _held, ...before } = froms();
+    // What the last file said it remembers goes with it.
+    const kept = _held?.from === "file" ? "" : (setup.memory ?? "");
+    const memory = read?.memory ? fileMemoryLine(read.memory) : kept;
+    setSetup(() => (read ? { harness: read.harness, models: [{ model: read.model?.name ?? sessionModel ?? null, role: "main" }], tools: read.tools, ...(memory ? { memory } : null) } : firstSetup(seed)));
     setApproval(read?.approval ?? null);
     setOwnMode(read?.mode ? { harness: read.harness, name: read.mode } : null);
     setFollowSession(Boolean(session) && !read?.mode);
     // AG-04: each answer the file gave. A harness that is its session's is the session's; the others the builder gave stay theirs.
-    const { name: _n, purpose: _p, instructions: _i, harness: _h, model: _m, tools: _t, approvals: _a, ...rest } = froms();
+    const { name: _n, purpose: _p, instructions: _i, harness: _h, model: _m, tools: _t, approvals: _a, ...rest } = before;
     const fromSession = inSession ? ({ from: "session", session: inSession.number } as const) : null;
     const theirs = { from: "file" } as const;
     const sameHarness = Boolean(read && inSession?.harness && toolFor(inSession.harness)?.id === read.harness);
     giving.current = read
-      ? { ...rest, name: theirs, purpose: theirs, instructions: theirs, harness: sameHarness && fromSession ? fromSession : theirs, model: read.model || !sessionModel || !fromSession ? theirs : fromSession, tools: theirs, approvals: theirs }
+      ? { ...rest, name: theirs, purpose: theirs, instructions: theirs, harness: sameHarness && fromSession ? fromSession : theirs, model: read.model || !sessionModel || !fromSession ? theirs : fromSession, tools: theirs, approvals: theirs, ...(read.memory ? { memory: theirs } : _held && _held.from !== "file" ? { memory: _held } : null) }
       : rest;
   };
   const pathBefore = useRef<AgentPath | null>(null);
@@ -869,11 +860,11 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const followTeamFor = (key: keyof BehaviourOwned) => {
     if (!team) return;
     const said = team.behaviour;
-    if (key === "starts") setStarts(said.starts);
-    if (key === "finishes") {
-      setFinishes(said.finishes);
-      setAtMost(said.finishes?.at_most !== undefined ? String(said.finishes.at_most) : "");
+    if (key === "starts") {
+      setStarts(said.starts);
+      setScheduleEnds(said.scheduleEnds ?? null);
     }
+    if (key === "finishes") setFinishes(said.finishes);
     if (key === "atOnce") {
       setAtOnce(said.atOnce);
       setCount(said.atOnce ? String(said.atOnce) : String(SEVERAL));
@@ -903,7 +894,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     ) : null;
 
   const startsAnswer = starts.length > 0 ? starts.map(startLabel).join(", ") : null;
-  const finishesAnswer = finishes ? finishLabel({ ...finishes, ...(finishTakesAtMost(finishes.how) && whole(atMost, AT_MOST_MIN, AT_MOST_MAX) !== null ? { at_most: whole(atMost, AT_MOST_MIN, AT_MOST_MAX) as number } : null) }) : null;
+  const finish = finishesOf(finishes);
+  const finishesAnswer = finish ? finishLabel(finish) : null;
+  const scheduleEnd = scheduleEndOf(scheduleEnds);
+  const scheduleEndsAnswer = scheduleEnd ? scheduleEndLabel(scheduleEnd) : null;
   const atOnceAnswer = [atOnce !== null ? atOnceLabel(atOnce) : oneSaid || (team && !followTeam.atOnce) ? AGENT_DIALOG_COPY.oneAtOnce : null, atOnceLimit !== null ? AGENT_DIALOG_COPY.limitOf(countWords(atOnceLimit)) : null].filter(Boolean).join(" · ") || null;
   /** SW-07a P1: the review says "From the team: Once" for an answer it follows, its own answer with "Changed for this agent" else. */
   const reviewOf = (key: keyof BehaviourOwned, answer: string | null) =>
@@ -926,10 +920,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     setup.harness ? (toolName(setup.harness) ?? setup.harness) : setup.builtInCode ? AGENT_SETUP_COPY.ownCode : null,
     isTeam ? null : setup.models.map((row) => modelLabel(row.model) || row.model).filter(Boolean).join(", ") || null,
     toolNames.length + builtInTools.length > 0 ? AGENT_DIALOG_COPY.toolsAnswer(toolNames.length + builtInTools.length) : null,
-    setup.memory?.trim() ? `${AGENT_DIALOG_COPY.memory}: ${setup.memory.trim()}` : null,
-    helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null,
   ].filter(Boolean).join(" · ");
-  const producedAnswer = [output.trim() || null, limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, transcript.trim() ? AGENT_DIALOG_COPY.sample : null, trace.trim() || null, kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null].filter(Boolean).join(" · ");
+  const producedAnswer = [output.trim() || null, kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null].filter(Boolean).join(" · ");
 
   /** AG-04: a question's controls, with Not shared and the other states under them. */
   const withState = (key: AgentStated, label: string, controls: ReactNode): ReactNode => (
@@ -972,6 +964,95 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         </TagList>
       </>
     ) : null;
+
+  /** AG-09: asked of one that starts on its own; kept in sight where it was answered before. */
+  const memoryScreen: ProgressionScreen<Answers> = {
+    id: "memory",
+    title: AGENT_DIALOG_COPY.questions.memory,
+    // A file's own word for it is an answer still to look at.
+    ...(fileMemory && setup.memory === fileMemoryLine(fileMemory) ? { answered: false } : null),
+    answer: statedAnswer(setup.memory?.trim() || null, states.memory),
+    render: () =>
+      withState(
+        "memory",
+        ROWS.memory,
+        <Block label={AGENT_DIALOG_COPY.memory} noRule testId="agent-memory">
+          <BlockHead label={AGENT_DIALOG_COPY.memory} />
+          <Hint>{AGENT_DIALOG_COPY.memoryLine}</Hint>
+          {parts.memory}
+          {edit?.slots?.memory}
+        </Block>,
+      ),
+  };
+  const scheduleEndsScreen: ProgressionScreen<Answers> = {
+    id: "scheduleEnds",
+    title: AGENT_DIALOG_COPY.questions.scheduleEnds,
+    shownWhen: (answers) => asksScheduleEnd(answers.starts),
+    answer: states.schedule_ends ? statedAnswer(null, states.schedule_ends) : team && followTeam.starts ? (scheduleEndsAnswer ? AGENT_DIALOG_COPY.fromTheTeam(scheduleEndsAnswer) : null) : scheduleEndsAnswer,
+    render: () =>
+      withState("schedule_ends", ROWS.scheduleEnds, followingTeam("starts", scheduleEndsAnswer) ?? (
+        <Block noRule testId="agent-schedule-ends">
+          <ScheduleEndField name={`${uid}-schedule-ends`} value={scheduleEnds} onChange={setScheduleEnds} phone={phone} />
+        </Block>
+      )),
+  };
+  /** AG-09: never asked. One that is answered is in its group of the review too. */
+  const neverAsked: ProgressionScreen<Answers>[] = [
+    {
+      id: "helpers",
+      title: AGENT_DIALOG_COPY.questions.helpers,
+      answer: statedAnswer(helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null, states.helpers),
+      render: () =>
+        withState(
+          "helpers",
+          ROWS.helpers,
+          <Block noRule testId="agent-helpers">
+            <HelpersField helpers={helpers} toolNames={toolNames} decisions={[]} phone={phone} onChange={setHelpers} bare />
+          </Block>,
+        ),
+    },
+    {
+      id: "limits",
+      title: AGENT_DIALOG_COPY.questions.limits,
+      answer: statedAnswer(limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, states.limits),
+      render: () =>
+        withState(
+          "limits",
+          ROWS.limits,
+          <Block noRule testId="agent-limits">
+            <Hint>{AGENT_DIALOG_COPY.limitsLine}</Hint>
+            <FieldArea phone={phone} aria-label={AGENT_DIALOG_COPY.limits} rows={3} value={limits} placeholder={AGENT_DIALOG_COPY.limitsPlaceholder} onChange={(event) => setLimits(event.target.value)} />
+            {limitsWhy ? <Hint testId="agent-refusal">{limitsWhy}</Hint> : null}
+          </Block>,
+        ),
+    },
+    {
+      id: "sample",
+      title: AGENT_DIALOG_COPY.questions.sample,
+      answer: statedAnswer([transcript.trim() ? AGENT_DIALOG_COPY.sample : null, trace.trim() || null].filter(Boolean).join(" · ") || null, states.sample),
+      render: () =>
+        withState(
+          "sample",
+          ROWS.transcript,
+          <Block noRule label={AGENT_DIALOG_COPY.sample} testId="agent-sample">
+            {edit ? null : (
+              <Row id={`${uid}-trace`} label={AGENT_DIALOG_COPY.trace} phone={phone} noRule>
+                <FieldInput phone={phone} id={`${uid}-trace`} inputMode="url" value={trace} onChange={(event) => setTrace(event.target.value)} />
+              </Row>
+            )}
+            {traceWhy ? <Hint testId="agent-refusal">{traceWhy}</Hint> : null}
+            <BlockHead label={AGENT_DIALOG_COPY.sample} htmlFor={`${uid}-sample`} />
+            <FieldArea phone={phone} id={`${uid}-sample`} rows={4} mono maxLength={SAMPLE_MAX} value={transcript} placeholder={AGENT_DIALOG_COPY.transcriptPlaceholder} onChange={(event) => setTranscript(event.target.value)} />
+            <Hint>{AGENT_DIALOG_COPY.keyNames}</Hint>
+          </Block>,
+        ),
+    },
+  ];
+  // The window of an agent that is there has its supporting model calls in a block of its own.
+  const asides = neverAsked
+    .filter((screen) => !((edit || loaded) && screen.id === "helpers"))
+    .map((screen): ProgressionScreen<Answers> => ({ ...screen, aside: true, grouped: screen.answer !== null }));
+  const memoryAsked = startsOnItsOwn(starts) || Boolean(current?.setup.memory?.trim() || current?.states?.memory);
 
   const full: ProgressionScreen<Answers>[] = [
     {
@@ -1019,6 +1100,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
           </Block>
         )),
     },
+    scheduleEndsScreen,
     {
       id: "finishes",
       title: AGENT_DIALOG_COPY.questions.finishes,
@@ -1026,8 +1108,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       render: () =>
         withState("finishes", ROWS.finishes, followingTeam("finishes", finishesAnswer) ?? (
           <Block noRule testId="agent-finishes">
-            <FinishesField name={`${uid}-finishes`} finishes={finishes} onChange={setFinishes} atMost={atMost} onAtMost={setAtMost} phone={phone} />
-            {finishes?.how === "condition" ? edit?.slots?.changes : null}
+            <FinishesField finishes={finishes} onChange={setFinishes} reviews={reviews} phone={phone} />
+            {finishes?.ends.includes("condition") ? edit?.slots?.changes : null}
             {backToTeam("finishes")}
           </Block>
         )),
@@ -1111,27 +1193,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
               {parts.tools}
             </Block>,
           )}
-          {withState(
-            "memory",
-            ROWS.memory,
-            <>
-              <Block label={AGENT_DIALOG_COPY.memory} testId="agent-memory">
-                <BlockHead label={AGENT_DIALOG_COPY.memory} />
-                <Hint>{AGENT_DIALOG_COPY.memoryLine}</Hint>
-                {parts.memory}
-                {edit?.slots?.memory}
-              </Block>
-              {edit ? null : (
-                <Block label={AGENT_DIALOG_COPY.helpers} testId="agent-helpers">
-                  <BlockHead label={AGENT_DIALOG_COPY.helpers} />
-                  <HelpersField helpers={helpers} toolNames={toolNames} decisions={[]} phone={phone} onChange={setHelpers} bare />
-                </Block>
-              )}
-            </>,
-          )}
         </>
       ),
     },
+    ...(isTeam ? [] : [memoryAsked ? memoryScreen : { ...memoryScreen, aside: true }]),
     {
       id: "approvals",
       title: AGENT_DIALOG_COPY.questions.approvals,
@@ -1154,10 +1219,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
             <span>
               <TextLink
                 phone={phone}
-                onClick={() => {
-                  setFollowSession(false);
-                  setApproval((now) => now ?? session.mode);
-                }}
+                onClick={() => setFollowSession(false)}
               >
                 {AGENT_DIALOG_COPY.change}
               </TextLink>
@@ -1165,7 +1227,27 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
           </Block>
         ) : (
           <Block noRule testId="agent-approvals">
-            <ChoiceRows<ApprovalMode> label={AGENT_DIALOG_COPY.approvals} name={`${uid}-approvals`} phone={phone} value={approvalHere ?? ("" as ApprovalMode)} onChange={(picked) => { setApproval(picked); setOwnMode(null); }} rows={APPROVAL_MODES.map((mode) => ({ value: mode, label: approvalLabel(mode, setup.harness) }))} />
+            {approvalHere && !ownHere ? <span style={HINT}>{APPROVALS_COPY.recordedAs(APPROVAL_LABEL[approvalHere])}</span> : null}
+            {modeHarness ? (
+              <>
+                <Row id={`${uid}-mode`} label={AGENT_DIALOG_COPY.modeName} phone={phone} noRule>
+                  <FieldInput
+                    phone={phone}
+                    id={`${uid}-mode`}
+                    value={ownHere?.name ?? ""}
+                    maxLength={OWN_MODE_MAX}
+                    placeholder={AGENT_DIALOG_COPY.modePlaceholder}
+                    onChange={(event) => {
+                      setOwnMode(event.target.value ? { harness: modeHarness, name: event.target.value } : null);
+                      setApproval(null);
+                    }}
+                  />
+                </Row>
+                <Hint>{setup.harness ? AGENT_DIALOG_COPY.modeNameHint(toolName(setup.harness) ?? setup.harness) : AGENT_DIALOG_COPY.modeNameCode}</Hint>
+              </>
+            ) : (
+              <Hint>{AGENT_DIALOG_COPY.modeNeedsHarness}</Hint>
+            )}
           </Block>
         )),
     },
@@ -1176,21 +1258,9 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       render: () => (
         <>
           {isTeam ? null : withState("output", ROWS.made,
-            <>
-              <Row id={`${uid}-output`} label={AGENT_DIALOG_COPY.output} phone={phone} noRule>
-                <FieldInput phone={phone} id={`${uid}-output`} maxLength={OUTPUT_MAX} value={output} placeholder={AGENT_DIALOG_COPY.outputPlaceholder} onChange={(event) => setOutput(event.target.value)} />
-              </Row>
-              <Block label={AGENT_DIALOG_COPY.limits} testId="agent-limits">
-                <BlockHead label={AGENT_DIALOG_COPY.limits} htmlFor={`${uid}-limits`} />
-                <FieldArea phone={phone} id={`${uid}-limits`} rows={3} value={limits} placeholder={AGENT_DIALOG_COPY.limitsPlaceholder} onChange={(event) => setLimits(event.target.value)} />
-              </Block>
-              <Block label={AGENT_DIALOG_COPY.sample} testId="agent-sample">
-                <BlockHead label={AGENT_DIALOG_COPY.sample} />
-                {edit ? null : <FieldInput phone={phone} aria-label={AGENT_DIALOG_COPY.trace} inputMode="url" value={trace} onChange={(event) => setTrace(event.target.value)} />}
-                <FieldArea phone={phone} rows={4} mono aria-label={AGENT_DIALOG_COPY.transcript} maxLength={SAMPLE_MAX} value={transcript} placeholder={AGENT_DIALOG_COPY.transcriptPlaceholder} onChange={(event) => setTranscript(event.target.value)} />
-                <Hint>{AGENT_DIALOG_COPY.keyNames}</Hint>
-              </Block>
-            </>,
+            <Row id={`${uid}-output`} label={AGENT_DIALOG_COPY.output} phone={phone} noRule>
+              <FieldInput phone={phone} id={`${uid}-output`} maxLength={OUTPUT_MAX} value={output} placeholder={AGENT_DIALOG_COPY.outputPlaceholder} onChange={(event) => setOutput(event.target.value)} />
+            </Row>,
           )}
           {kind === "team" ? (
             <Block label={AGENT_DIALOG_COPY.pattern} noRule={isTeam} testId="agent-pattern">
@@ -1198,10 +1268,10 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
               <ChoiceGrid<AgentPattern> label={AGENT_DIALOG_COPY.pattern} items={TEAM_LAYOUTS.map((value) => ({ value, label: AGENT_PATTERN_LABEL[value] }))} value={pattern} onChange={setPattern} phone={phone} columns={2} allowClear />
             </Block>
           ) : null}
-          {why ? <Hint testId="agent-refusal">{why}</Hint> : null}
         </>
       ),
     },
+    ...(isTeam ? [] : asides),
   ];
 
   const asked = (id: string) => full.find((question) => question.id === id) as ProgressionScreen<Answers>;
@@ -1235,7 +1305,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const changed = was
     ? AGENT_CHANGES.filter((change) => {
         // AG-04: a state put on or taken off is a change too.
-        const stated: readonly AgentStated[] = change === "behaviour" ? ["starts", "finishes"] : [change];
+        const stated: readonly AgentStated[] = change === "behaviour" ? ["starts", "schedule_ends", "finishes"] : [change];
         if (stated.some((key) => states[key] !== was.states?.[key])) return true;
         if (change === "instructions") return instructions !== was.instructions;
         if (change === "where") return !same([setup.harness, setup.builtInCode === true, setup.models], [was.setup.harness, was.setup.builtInCode === true, was.setup.models]);
@@ -1259,29 +1329,12 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     { id: "tools", title: R.tools, answer: statedAnswer([...builtInTools, ...toolNames].join(", ") || null, states.tools), render: () => withState("tools", ROWS.tools, toolsBlock()) },
     asked("approvals"),
     path === "ownRun" || fromFile ? { ...asked("starts"), title: R.ownStarts } : asked("starts"),
-    path === "ownRun" ? { ...asked("finishes"), title: R.ownFinishes } : asked("finishes"),
+    scheduleEndsScreen,
+    asked("finishes"),
     asked("atOnce"),
     asked("produced"),
-    {
-      id: "memory",
-      title: R.memory,
-      answer: statedAnswer([setup.memory?.trim() || null, helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null].filter(Boolean).join(" · ") || null, states.memory),
-      render: () => withState("memory", ROWS.memory,
-        <>
-          <Block label={AGENT_DIALOG_COPY.memory} noRule testId="agent-memory">
-            <BlockHead label={AGENT_DIALOG_COPY.memory} />
-            <Hint>{AGENT_DIALOG_COPY.memoryLine}</Hint>
-            {parts.memory}
-          </Block>
-          {loaded ? null : (
-            <Block label={AGENT_DIALOG_COPY.helpers} testId="agent-helpers">
-              <BlockHead label={AGENT_DIALOG_COPY.helpers} />
-              <HelpersField helpers={helpers} toolNames={toolNames} decisions={[]} phone={phone} onChange={setHelpers} bare />
-            </Block>
-          )}
-        </>,
-      ),
-    },
+    memoryScreen,
+    ...asides,
     {
       id: "which",
       title: R.which,
@@ -1328,7 +1381,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
         <ChangedField
           open={AGENT_CHANGES.filter((change) => changing.includes(change) || changed.includes(change))}
           onOpen={setChanging}
-          fields={{ instructions: () => withState("instructions", ROWS.instructions, instructionsBlock()), where: () => withState("where", ROWS.model, whereBlocks()), tools: () => withState("tools", ROWS.tools, toolsBlock()), approvals: asked("approvals").render, behaviour: () => <>{asked("starts").render()}{asked("finishes").render()}</> }}
+          fields={{ instructions: () => withState("instructions", ROWS.instructions, instructionsBlock()), where: () => withState("where", ROWS.model, whereBlocks()), tools: () => withState("tools", ROWS.tools, toolsBlock()), approvals: asked("approvals").render, behaviour: () => <>{asked("starts").render()}{asksScheduleEnd(starts) ? <><BlockHead label={AGENT_DIALOG_COPY.questions.scheduleEnds} />{scheduleEndsScreen.render()}</> : null}{asked("finishes").render()}</> }}
         />
       ),
     },
@@ -1409,7 +1462,6 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     line("model", "setup", setup.models.map((row) => modelLabel(row.model) || row.model).filter(Boolean).join(", ") || null, "model", "where"),
   ];
   const toolsLine = () => line("tools", "work", [...builtInTools, ...toolNames].join(", ") || null, "tools", "tools");
-  const memoryLines = (): ReviewEntry[] => [line("memory", "work", setup.memory?.trim() || null, setup.memory?.trim() || off("memory") ? "memory" : null, "memory"), ...(off("memory") ? [] : some(line("helpers", "work", helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null, "memory")))];
   const behaviourLine = (id: "starts" | "finishes" | "atOnce", key: "starts" | "finishes" | "at_once") => {
     const said = asked(id);
     return { ...line(id, "work", null, key, undefined, said.source), answer: said.answer, ...(team && followTeam[id] && !states[key] ? { source: null } : null) };
@@ -1424,23 +1476,20 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     named: nameLines,
     instructions: () => [instructionsLine()],
     where: whereLines,
-    uses: () => [...whereLines(), toolsLine(), ...memoryLines()],
+    uses: () => [...whereLines(), toolsLine()],
     tools: () => [toolsLine()],
-    memory: memoryLines,
+    memory: () => [line("memory", "work", setup.memory?.trim() || null, "memory", "memory")],
+    helpers: () => [line("helpers", "work", helpers.length > 0 ? AGENT_DIALOG_COPY.helpersAnswer(helpers.length) : null, "helpers", "helpers")],
+    limits: () => [line("limits", "work", limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, "limits", "limits")],
+    sample: () => (off("sample") || (!transcript.trim() && !trace.trim()) ? [line("transcript", "output", null, "sample", "sample")] : [...some(line("transcript", "output", transcript.trim() ? ROWS.added : null, "sample")), ...some(line("trace", "output", trace.trim() || null, "sample"))]),
     starts: () => [behaviourLine("starts", "starts")],
+    scheduleEnds: () => [{ ...line("scheduleEnds", "work", null, "schedule_ends"), answer: scheduleEndsScreen.answer, ...(team && followTeam.starts ? { source: null } : null) }],
     finishes: () => [behaviourLine("finishes", "finishes")],
     atOnce: () => [behaviourLine("atOnce", "at_once")],
     approvals: () => [line("approvals", "access", modeSaid, "approvals", "approvals", session && followSession && !off("approvals") ? ANSWER_COPY.session(session.number) : null)],
     produced: () => [
       line("made", "output", output.trim() || null, "output", "output"),
-      ...(off("output")
-        ? []
-        : [
-            ...some(line("limits", "output", limitLines.length > 0 ? AGENT_DIALOG_COPY.limitsAnswer(limitLines.length) : null, "output")),
-            ...some(line("transcript", "output", transcript.trim() ? ROWS.added : null, "output")),
-            ...some(line("trace", "output", trace.trim() || null, "output")),
-            ...some(line("pattern", "work", kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null, null)),
-          ]),
+      ...some(line("pattern", "work", kind === "team" && pattern ? AGENT_PATTERN_LABEL[pattern] : null, null)),
     ],
     which: () => [line("agent", "setup", agentPicked?.label ?? null, null)],
     whichOrNew: () => [line("agent", "setup", isNew ? name.trim() || null : (agentPicked?.label ?? null), null)],
@@ -1483,9 +1532,15 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       ),
   };
   const screenOf = (id: string) => pathScreens.find((screen) => screen.id === id) as ProgressionScreen<Answers>;
-  const asks: readonly string[] = fromFile ? PASTED_ASKS : path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
+  /** Every question the path can ask; the two that wait for an answer are asked once it calls for them. */
+  const canAsk: readonly string[] = fromFile ? PASTED_ASKS : path && path !== "team" ? AGENT_PATHS[path].flatMap((id) => (path === "ownRun" && id === "finishes" ? [id, "whose"] : [id])) : [];
+  const waits = (id: string): boolean => (id === "scheduleEnds" && !asksScheduleEnd(starts)) || (id === "memory" && fromFile && !startsOnItsOwn(starts) && !fileMemory);
+  const asks = canAsk.filter((id) => !waits(id));
   /** AG-03: what the file leaves to answer, in the order it is asked. */
-  const left = asks.map(screenOf).filter((screen) => !(screen.answered ?? screen.answer !== null));
+  const unanswered = (screen: ProgressionScreen<Answers>): boolean => !(screen.answered ?? screen.answer !== null);
+  const left = asks.map(screenOf).filter(unanswered);
+  /** AG-09: those that wait for what starts it, while that is still to answer. */
+  const waiting = left.some((screen) => screen.id === "starts") ? canAsk.filter(waits).map(screenOf).filter(unanswered).length : 0;
   const paste: ProgressionScreen<Answers> = {
     id: "recording",
     title: PASTE_FILE_COPY.title,
@@ -1494,8 +1549,8 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     required: true,
     answer: null,
     back: closePaste,
-    primary: { label: PROGRESSION_COPY.next, disabled: !file, queue: left.map((screen) => screen.id) },
-    render: () => <AgentFileField file={pasted} result={readAgentFile(pasted.text, pasted)} left={file ? left.map((screen) => screen.title) : []} onChange={applyFile} onAddFile={paths?.onAddFile ? (picked) => { paths.onAddFile?.(picked); onClose(); } : undefined} phone={phone} />,
+    primary: { label: PROGRESSION_COPY.next, disabled: !file, queue: canAsk.map(screenOf).filter(unanswered).map((screen) => screen.id) },
+    render: () => <AgentFileField file={pasted} result={readAgentFile(pasted.text, pasted)} left={file ? left.map((screen) => screen.title) : []} waiting={waiting} onChange={applyFile} onAddFile={paths?.onAddFile ? (picked) => { paths.onAddFile?.(picked); onClose(); } : undefined} phone={phone} />,
   };
   const recording: ProgressionScreen<Answers> = {
     id: "recording",
@@ -1506,7 +1561,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
     ...(path === "team" ? { primary: { label: PROGRESSION_COPY.next, onClick: () => onTeam?.() } } : null),
     render: () => <RecordingField name={`${uid}-recording`} value={path} onChange={record} data={paths} teams={onTeam ? (teamsAvailable ? "on" : "off") : "none"} onPaste={openPaste} phone={phone} />,
   };
-  const asking: ProgressionScreen<Answers>[] = everything ? (file || current?.file ? [...full, sourceScreen] : full) : [pasting ? paste : recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).map((id): ProgressionScreen<Answers> => ({ ...screenOf(id), aside: true, required: false })), ...(fromFile ? [sourceScreen] : [])];
+  const asking: ProgressionScreen<Answers>[] = everything ? (file || current?.file ? [...full, sourceScreen] : full) : [pasting ? paste : recording, ...asks.map(screenOf), ...(path ? asidesOf(path, Boolean(loaded)) : []).filter((id) => !asks.includes(id)).flatMap((id): ProgressionScreen<Answers>[] => (screenOf(id) ? [{ ...screenOf(id), aside: true, required: false }] : [])), ...(fromFile ? [sourceScreen] : [])];
 
   const questions = asking.map((screen) => (linesFor[screen.id] ? { ...screen, rows: linesFor[screen.id]() } : screen));
 
@@ -1527,7 +1582,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
       more={more}
       moreLabel={AGENT_DIALOG_COPY.moreDetail}
       grouped
-      note={states.instructions === "not_shared" ? ANSWER_COPY.notEnough : null}
+      note={why ?? (states.instructions === "not_shared" ? ANSWER_COPY.notEnough : null)}
       snapshot={snapshot}
       restore={restore}
       isDirty={() => JSON.stringify(input()) !== opened.current || (path === "inside" && (stepId !== null || facts !== NO_ANSWERS || insideModel !== null))}
@@ -1545,19 +1600,19 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
             const said = behaviour() ?? NO_BEHAVIOUR;
             const changes = run.differs.length > 0 && agentChanged === "agent";
             // An answer the run did not give leaves the agent's as it is, whichever was said.
-            const kept = changes ? { ...run.behaviour, ...(run.differs.includes("starts") ? { starts: said.starts } : null), ...(run.differs.includes("finishes") ? { finishes: said.finishes } : null) } : run.behaviour;
+            const kept = changes ? { ...run.behaviour, ...(run.differs.includes("starts") ? { starts: said.starts, scheduleEnds: said.scheduleEnds } : null), ...(run.differs.includes("finishes") ? { finishes: said.finishes } : null) } : run.behaviour;
             // AG-04: an answer this run did not give the agent keeps the agent's own state and where it was from.
             const from = froms();
             const stated = { ...states };
-            for (const key of ["starts", "finishes"] as const) {
-              const empty = key === "starts" ? run.behaviour.starts.length === 0 : !run.behaviour.finishes;
-              if (run.filled.includes(key) || (changes && run.differs.includes(key)) || (empty && !was?.states?.[key])) continue;
+            for (const [answer, key] of [["starts", "starts"], ["scheduleEnds", "schedule_ends"], ["finishes", "finishes"]] as const) {
+              const empty = answer === "starts" ? run.behaviour.starts.length === 0 : !run.behaviour[answer];
+              if (run.filled.includes(answer) || (changes && run.differs.includes(answer)) || (empty && !was?.states?.[key])) continue;
               delete from[key];
               delete stated[key];
               if (was?.from?.[key]) from[key] = was.from[key];
               if (was?.states?.[key]) stated[key] = was.states[key];
             }
-            paths?.onChangeAgent(loaded.id, { ...input(), from, states: stated, behaviour: kept }, changedIn, { filled: run.filled, words: changes ? null : thisTimeLine(said, run.differs) || null });
+            paths?.onChangeAgent(loaded.id, { ...input(), from, states: stated, behaviour: kept }, changedIn, { filled: [...run.filled, ...(setup.memory?.trim() && !was?.setup.memory?.trim() ? ["memory" as const] : [])], words: changes ? null : thisTimeLine(said, run.differs) || null });
           }
           onClose();
           return;

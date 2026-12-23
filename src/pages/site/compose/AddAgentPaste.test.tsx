@@ -44,7 +44,7 @@ describe("Paste its file (AG-03 Part 2)", () => {
     expect(primary().disabled).toBe(true);
     paste(FILE);
     expect(readRows()).toEqual(["Estate letter drafter", "Haiku 5.5", "Read, Write · built in", "9 words"]);
-    expect(screen.getByText("2 left to answer")).toBeTruthy();
+    expect(screen.getByText("2 to 4 left to answer")).toBeTruthy();
     expect(left()).toEqual(["What starts it?", "What did it produce?"]);
   });
 
@@ -57,6 +57,9 @@ describe("Paste its file (AG-03 Part 2)", () => {
     expect(box().value).toBe(FILE);
     fireEvent.click(primary());
     fireEvent.click(screen.getByRole("checkbox", { name: "When something happened" }));
+    next();
+    // AG-09: it starts on its own, so what it remembers is asked too, though it was not when Next was pressed.
+    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.memory);
     next();
     expect(questionTitle()).toBe("What did it produce?");
     next();
@@ -75,11 +78,40 @@ describe("Paste its file (AG-03 Part 2)", () => {
     );
   });
 
+  it("a file that names memory has it asked, with the file's word filled in; another file takes it back (AG-09)", () => {
+    const props = open();
+    paste(FILE.replace("tools: Read", "memory: project\ntools: Read"));
+    expect(left()).toEqual(["What starts it?", AGENT_DIALOG_COPY.questions.memory, "What did it produce?"]);
+    paste(FILE);
+    expect(left()).toEqual(["What starts it?", "What did it produce?"]);
+    paste(FILE.replace("tools: Read", "memory: project\ntools: Read"));
+    fireEvent.click(primary());
+    next();
+    expect(questionTitle()).toBe(AGENT_DIALOG_COPY.questions.memory);
+    next();
+    next();
+    fireEvent.click(screen.getByTestId("progression-save"));
+    expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ memory: "memory: project", from: expect.objectContaining({ memory: { from: "file" } }) }));
+  });
+
+  it("a schedule has its end asked straight after it, though it was not on the list when Next was pressed (AG-09)", () => {
+    open();
+    paste(FILE);
+    fireEvent.click(primary());
+    fireEvent.click(screen.getByRole("checkbox", { name: "On a schedule" }));
+    const titles = [];
+    while (!screen.queryByTestId("progression-review")) {
+      next();
+      if (!screen.queryByTestId("progression-review")) titles.push(questionTitle());
+    }
+    expect(titles).toEqual([AGENT_DIALOG_COPY.questions.scheduleEnds, AGENT_DIALOG_COPY.questions.memory, "What did it produce?"]);
+  });
+
   it("what a file does not say is asked: no session, no model, no instructions", () => {
     open({ inherited: null });
     paste("---\nname: helper\nmodel: inherit\ncolor: red\n---\n");
     expect(left()).toEqual(["What are its instructions?", "Where did it work, and on which model?", "Which tools could it use?", "What could it do without asking?", "What starts it?", "What did it produce?"]);
-    expect(screen.getByText(PASTE_FILE_COPY.left(6))).toBeTruthy();
+    expect(screen.getByText(PASTE_FILE_COPY.left(6, 8))).toBeTruthy();
   });
 
   it("one that names no model ran on its session's", () => {
@@ -164,7 +196,7 @@ describe("kept with the agent (AG-03 Part 3)", () => {
   it("the panel says its source, and copies its instructions and setup from the file", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator), { clipboard: { writeText } }));
-    const tree = [{ id: "a1", type: "agent_config", parent_id: null, title: "Drafter", payload: { agent_file: { format: "claude-code", text: FILE } }, children: [] }] as never;
+    const tree = [{ id: "a1", type: "agent_config", parent_id: null, position: 1, title: "Drafter", payload: { agent_file: { format: "claude-code", text: FILE } }, children: [] }] as never;
     render(<AgentTeamDetails id="a1" kind="agent" tree={tree} />);
     fireEvent.click(screen.getByRole("button", { name: "1 more: agent file" }));
     const source = screen.getByTestId("details-source");
@@ -172,9 +204,9 @@ describe("kept with the agent (AG-03 Part 3)", () => {
     expect(screen.queryByTestId("details-source-text")).toBeNull();
     fireEvent.click(within(source).getByRole("button", { name: "More detail" }));
     expect(screen.getByTestId("details-source-text").textContent).toBe(FILE);
-    fireEvent.click(within(source).getByRole("button", { name: "Copy instructions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy instructions" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("When a calculation is saved, draft a one-page letter."));
-    fireEvent.click(within(source).getByRole("button", { name: "Copy setup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy setup" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(FILE));
   });
 });

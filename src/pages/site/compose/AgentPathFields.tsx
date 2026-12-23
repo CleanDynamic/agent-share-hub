@@ -23,7 +23,8 @@ export const RECORDING_COPY = {
     inside: { label: "Work an agent did inside a step", line: "A subagent or a delegated task" },
     team: { label: "A team", line: "Agents working together" },
   } satisfies Record<AgentPath, { label: string; line: string }>,
-  count: (n: number) => `${n} ${n === 1 ? "question" : "questions"}`,
+  /** "4 questions"; AG-09: "5 or 6 questions", where one waits for an answer. */
+  count: (least: number, most = least) => `${least === most ? least : `${least} or ${most}`} ${most === 1 ? "question" : "questions"}`,
   noAgents: "This build has no agents yet",
   noSteps: "This build has no steps yet",
   /** The site's `team` type is not switched on. */
@@ -36,11 +37,9 @@ export const RECORDING_COPY = {
     instructions: "What are its instructions?",
     where: "Where did it work, and on which model?",
     tools: "Which tools could it use?",
-    memory: "What did it remember, and what helped it?",
     which: "Which agent?",
     whichOrNew: "Which agent was it?",
     ownStarts: "What starts it?",
-    ownFinishes: "What ends each run?",
     whose: "Did the agent change, or just this run?",
     changed: "What changed?",
     changedIn: "Which step changed it?",
@@ -53,7 +52,7 @@ export const RECORDING_COPY = {
   newAgent: "A new agent",
   /** A run that started or finished in another way than the agent it is of. */
   whose: {
-    agent: { label: "The agent changed", line: "It starts and finishes this way from now on" },
+    agent: { label: "The agent changed", line: "It starts and ends this way from now on" },
     run: { label: "Just this run", line: "Kept as words on its step. The agent stays as it is" },
   },
   changes: {
@@ -61,7 +60,7 @@ export const RECORDING_COPY = {
     where: "Where it ran and its model",
     tools: "Its tools",
     approvals: "What it could do without asking",
-    behaviour: "When it starts and finishes",
+    behaviour: "When it starts and what ends it",
   },
   changedInField: "Changed in",
   stepField: "Step",
@@ -89,7 +88,7 @@ export interface PathStep {
 
 /** A run of an agent that is there: what it filled in of the agent, which is no change to it, and what it did differently, for the step's note. */
 export interface RecordedRun {
-  filled: readonly RunAnswer[];
+  filled: readonly (RunAnswer | "memory")[];
   words: string | null;
 }
 
@@ -117,7 +116,7 @@ export function RecordingField({ name, value, onChange, data, teams, onPaste, ph
     .filter((path) => path !== "team" || teams !== "none")
     .map((path): ChoiceRow<AgentPath> => {
       const missing = why[path];
-      return { value: path, label: RECORDING_COPY.paths[path].label, line: missing || RECORDING_COPY.paths[path].line, end: RECORDING_COPY.count(pathCount(path)), disabled: Boolean(missing) };
+      return { value: path, label: RECORDING_COPY.paths[path].label, line: missing || RECORDING_COPY.paths[path].line, end: RECORDING_COPY.count(...pathCount(path)), disabled: Boolean(missing) };
     });
   return (
     <>

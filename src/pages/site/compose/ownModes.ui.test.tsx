@@ -93,11 +93,12 @@ describe("a harness's own modes", () => {
     expect(onSave.mock.calls[0]?.[0].ownMode).toBeUndefined();
   });
 
-  it("a harness with no sourced modes is asked the four, as before", () => {
+  it("a harness with no sourced modes is asked its own word for it, never the four (AG-09)", () => {
     edit({ setup: { ...AGENT.setup, harness: "n8n" } });
     openQuestion(Q.approvals);
     expect(screen.queryByTestId("agent-own-modes")).toBeNull();
-    expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((radio) => radio.value)).toEqual(["full", "risky", "every", "reviewer"]);
+    expect(screen.queryAllByRole("radio")).toEqual([]);
+    expect(screen.getByRole("textbox", { name: AGENT_DIALOG_COPY.modeName })).toBeTruthy();
   });
 });
 

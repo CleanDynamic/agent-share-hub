@@ -144,8 +144,13 @@ describe("the readers (AG-03 Part 1)", () => {
       mcpServers: ["linear", "playwright"],
       mode: "acceptEdits",
       approval: "risky",
+      memory: null,
       kept: ["color"],
     });
+  });
+
+  it("Claude Code's memory field is read, and is no longer only kept (AG-09)", () => {
+    expect(read("---\nname: a\nmemory: project\ncolor: red\n---\nGo.")).toMatchObject({ format: "claude-code", memory: "project", kept: ["color"] });
   });
 
   it("Codex", () => {
@@ -160,6 +165,7 @@ describe("the readers (AG-03 Part 1)", () => {
       skills: ["plain-english"],
       hooks: ["PreToolUse"],
       mcpServers: ["docs"],
+      memory: null,
       kept: ["nickname_candidates"],
     });
   });
@@ -180,6 +186,7 @@ describe("the readers (AG-03 Part 1)", () => {
       instructions: "# Planner\n\nWrite a plan.",
       hooks: ["sessionStart"],
       mcpServers: ["custom-mcp"],
+      memory: null,
       kept: ["target"],
     });
   });

@@ -28,7 +28,7 @@ const DRAFTER: AgentCurrent = {
   pattern: null,
   helpers: [],
   purpose: "Drafts letters",
-  behaviour: { starts: [{ on: "event", detail: "A calculation is saved" }], finishes: { how: "once" }, atOnce: null },
+  behaviour: { starts: [{ on: "event", detail: "A calculation is saved" }], finishes: { ends: ["returns"] }, atOnce: null },
   approval: null,
   channels: ["c1"],
 };
@@ -84,7 +84,7 @@ const ASKS: Record<Exclude<AgentPath, "team">, string[]> = {
   used: [R.work, R.where, Q.approvals, Q.produced],
   made: [Q.name, R.instructions, R.where, R.tools, Q.approvals],
   change: [R.which, R.changed],
-  ownRun: [R.whichOrNew, R.ownStarts, R.ownFinishes, Q.produced],
+  ownRun: [R.whichOrNew, R.ownStarts, Q.finishes, Q.memory, Q.produced],
   inside: [R.step, R.asked],
 };
 const ANSWERS = {
@@ -108,7 +108,7 @@ describe("What are you recording? (AG-02 Part 1)", () => {
     expect(questionTitle()).toBe(RECORDING_COPY.title);
     expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add an agent");
     expect(screen.getAllByTestId("choice-row").map((entry) => entry.textContent)).toEqual(
-      (Object.keys(AGENT_PATHS) as AgentPath[]).map((path) => `${RECORDING_COPY.paths[path].label}${RECORDING_COPY.paths[path].line}${AGENT_PATHS[path].length} questions`),
+      (Object.keys(AGENT_PATHS) as AgentPath[]).map((path) => `${RECORDING_COPY.paths[path].label}${RECORDING_COPY.paths[path].line}${path === "ownRun" ? "5 or 6" : AGENT_PATHS[path].length} questions`),
     );
     expect(screen.getAllByRole("radio").some((entry) => (entry as HTMLInputElement).checked)).toBe(false);
     expect(nextButton().disabled).toBe(true);
@@ -124,8 +124,8 @@ describe("What are you recording? (AG-02 Part 1)", () => {
     choose(path);
     const { titles, eyebrows } = walk(ANSWERS);
     expect(titles).toEqual(ASKS[path]);
-    expect(titles).toHaveLength(pathCount(path));
-    expect(eyebrows).toEqual(titles.map((_, at) => `Add an agent · Question ${at + 1} of ${pathCount(path)}`));
+    expect(titles).toHaveLength(pathCount(path)[0]);
+    expect(eyebrows).toEqual(titles.map((_, at) => `Add an agent · Question ${at + 1} of ${pathCount(path)[0]}`));
     // AG-04: each question it asked has a line in the four groups, and none of another question's.
     expect([...new Set(screen.getAllByTestId("review-row").map((entry) => entry.getAttribute("data-question")))].sort()).toEqual([...titles].sort());
     // What it did not ask is under More detail, and none of it was asked.
@@ -253,7 +253,7 @@ describe("where each path is saved", () => {
     });
 
     it.each([
-      ["The agent changed", { starts: [{ on: "schedule" }], finishes: { how: "once" } }, null],
+      ["The agent changed", { starts: [{ on: "schedule" }], finishes: { ends: ["returns"] } }, null],
       ["Just this run", DRAFTER.behaviour, "Started this time: On a schedule"],
     ])("that differs asks whose it was: %s", (answer, behaviour, words) => {
       const props = open();

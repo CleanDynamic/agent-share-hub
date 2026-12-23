@@ -63,7 +63,7 @@ export function readerFacts(step: Pick<Step, "kind" | "text"> & Partial<Pick<Ste
     add({ label: "Variables", lines: described });
   } else if (step.kind === "agent") {
     const extras = agentExtrasOf(raw);
-    add({ label: "Limits", lines: extras.limits ?? [] });
+    add({ label: "Other limits", lines: extras.limits ?? [] });
     add({ label: "Output and destination", text: extras.output });
     add({ label: "Sample transcript", text: extras.sample, mono: true });
   } else if (step.kind === "team") {

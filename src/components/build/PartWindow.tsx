@@ -34,6 +34,7 @@ import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
 import { partFieldsOf, type PartField } from "./partFields";
 import { AgentPanelBlock, PanelLink } from "./AgentPanelBlock";
+import { AgentCopies } from "./AgentCopies";
 import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, panelFromStep } from "@/lib/build/agentPanel";
 import type { NodeTree } from "@/lib/build/types";
 import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversation, WindowCommentCount, useStepWindowKit } from "./stepWindowKit";
@@ -41,7 +42,7 @@ import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
-import { agentCopy, agentSpecOf, definedInTiles, definesOf } from "@/lib/build/agentCode";
+import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
 import { HELPERS_LABEL, beforeAfterLine, helperChip, helperSavingsLine, markTool, providerLabel, type Helper } from "@/lib/build/helpers";
 import { LinkLines } from "@/components/build/LinkLines";
@@ -381,7 +382,7 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
 /* ── an agent or a team (AG-07) ── */
 
 /** What `partFieldsOf` adds that the four blocks already say. */
-const SAID_IN_BLOCKS = new Set(["starts", "finishes", "atOnce", "limits", "output", "pattern", "instructions", "workspace"]);
+const SAID_IN_BLOCKS = new Set(["starts", "scheduleEnds", "finishes", "atOnce", "limits", "output", "pattern", "instructions", "workspace"]);
 
 /**
  * AG-07 Part 4: the panel's four blocks, as a reader reads them: no Answer link, and nothing that is "Not recorded". Everything else
@@ -409,7 +410,7 @@ function AgentBody({ step, props, say, more }: { step: Step; props: PartWindowPr
           </div>
         </section>
       ))}
-      {step.kind === "agent" ? <AgentCopyRow step={step} props={props} say={say} /> : null}
+      <AgentCopies step={step} parts={parts} tree={props.tree} say={say} />
       {rest.length > 0 ? (
         <div data-testid="agent-more">
           <PanelLink expanded={open} onClick={() => setOpen((now) => !now)}>
@@ -494,30 +495,6 @@ const decisionNameIn = (parts: readonly Step[], id: string): string | undefined 
   const found = parts.find((part) => part.id === id);
   return found ? stepTitle(found) : undefined;
 };
-
-/** Copy: the maker's code when there is one, a labelled starting point when not. */
-function AgentCopyRow({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
-  const parts = allParts(props.steps);
-  const tiles = definedInTiles(step, parts);
-  if (!step.helpers?.length && tiles.length === 0 && !step.harness) return null;
-  const copy = agentCopy(agentSpecOf(step, props.names ?? {}), tiles, (id) => decisionNameIn(parts, id));
-  const done = (words: string) => void copyText(words).then((ok) => say(ok ? PART_WINDOW_COPY.copied : COPY_TEXT_FAILED));
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: space[2] }}>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        {copy.code ? (
-          <Button style={BUTTON_PAD_SMALL_TEXT} variant="primary" size={32} fontSize={textStep.meta} onClick={() => done(copy.code!.text)}>
-            {copy.code.label}
-          </Button>
-        ) : null}
-        <Button style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={32} fontSize={textStep.meta} onClick={() => done(copy.start.text)}>
-          {copy.start.label}
-        </Button>
-      </div>
-      <span style={text(textStep.meta, 400, t.label)}>{copy.start.note}.</span>
-    </div>
-  );
-}
 
 /** One helper in full: its job and provider, its settings, and what it did (with Certainty where it scored something). */
 function HelperBody({ helper, decisionName }: { helper: Helper; decisionName: (id: string) => string | undefined }) {

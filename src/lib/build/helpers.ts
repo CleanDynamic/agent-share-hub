@@ -110,11 +110,11 @@ export function helpersOf(raw: unknown): Helper[] {
 export function helpersRefusal(helpers: readonly Helper[]): string | null {
   if (helpers.length > HELPERS_MAX) return `${HELPERS_LABEL}: ${HELPERS_MAX} max`;
   for (const helper of helpers) {
-    if (!HELPER_JOBS.includes(helper.job)) return "A helper needs its job";
-    if (!helper.provider.trim()) return `The ${HELPER_JOB_LABEL[helper.job].toLowerCase()} helper needs its provider`;
-    if (helper.job === "extract" && (helper.fields ?? []).length === 0) return "The extract helper needs the fields to pull out";
-    if (helper.job === "classify" && (helper.labels ?? []).length === 0) return "The classify helper needs its labels";
-    if (helper.job === "decide" && !helper.questions) return "The decide helper needs a decision";
+    if (!HELPER_JOBS.includes(helper.job)) return "A supporting model call needs its job";
+    if (!helper.provider.trim()) return `The ${HELPER_JOB_LABEL[helper.job].toLowerCase()} call needs its provider`;
+    if (helper.job === "extract" && (helper.fields ?? []).length === 0) return "The extract call needs the fields to pull out";
+    if (helper.job === "classify" && (helper.labels ?? []).length === 0) return "The classify call needs its labels";
+    if (helper.job === "decide" && !helper.questions) return "The decide call needs a decision";
   }
   return null;
 }

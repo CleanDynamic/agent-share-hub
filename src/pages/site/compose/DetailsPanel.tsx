@@ -288,7 +288,7 @@ export interface AgentView extends InputsView {
   /** AG-05: what its session says it could reach, for the Access lines. */
   sessionReach?: SessionReach | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
-  teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
+  teamBehaviour?: { label: string; behaviour: AgentBehaviour; reviews?: boolean } | null;
 }
 
 export interface ResultView {
@@ -424,7 +424,7 @@ export interface DetailsHandlers {
   onRunsWhen?: (id: string, runsWhen: RunsWhen | null) => void;
   /** CA-13 P5 to P8: change a tile's helpers, "defined in", trace link, install line, answer shape or costs. Absent: they are not shown. */
   onRuntime?: (id: string, patch: RuntimePatch) => void;
-  /** CA-13 P6: "Read the helpers from code": the helpers, and the model and tools, as found in a create_deep_agent(...) call. */
+  /** CA-13 P6: "Read the supporting model calls from code": those calls, and the model and tools, as found in a create_deep_agent(...) call. */
   onReadHelpers?: (id: string, read: HelpersRead) => void;
   onRename: (id: string, title: string) => void;
   onOpenPrompt?: (id: string) => void;

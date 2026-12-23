@@ -39,14 +39,14 @@ export const ANSWER_COPY = {
 } as const;
 
 /** The answers of the Agent progression, and of the Team progression, that carry where they came from. */
-export const AGENT_ANSWERS = ["name", "purpose", "instructions", "harness", "model", "tools", "approvals", "starts", "finishes", "at_once", "memory", "output"] as const;
-export const TEAM_ANSWERS = ["name", "purpose", "instructions", "pattern", "workspace", "starts", "finishes", "on_finish"] as const;
+export const AGENT_ANSWERS = ["name", "purpose", "instructions", "harness", "model", "tools", "approvals", "starts", "schedule_ends", "finishes", "at_once", "memory", "helpers", "limits", "output", "sample"] as const;
+export const TEAM_ANSWERS = ["name", "purpose", "instructions", "pattern", "workspace", "starts", "schedule_ends", "finishes", "on_finish"] as const;
 export type AgentAnswer = (typeof AGENT_ANSWERS)[number];
 export type TeamAnswer = (typeof TEAM_ANSWERS)[number];
 
 /** The questions that can take a state. An agent's harness and model are one question. */
-export const AGENT_STATED = ["name", "instructions", "where", "tools", "approvals", "starts", "finishes", "at_once", "memory", "output"] as const;
-export const TEAM_STATED = ["name", "instructions", "pattern", "workspace", "starts", "finishes", "on_finish"] as const;
+export const AGENT_STATED = ["name", "instructions", "where", "tools", "approvals", "starts", "schedule_ends", "finishes", "at_once", "memory", "helpers", "limits", "output", "sample"] as const;
+export const TEAM_STATED = ["name", "instructions", "pattern", "workspace", "starts", "schedule_ends", "finishes", "on_finish"] as const;
 export type AgentStated = (typeof AGENT_STATED)[number];
 export type TeamStated = (typeof TEAM_STATED)[number];
 
@@ -87,10 +87,14 @@ const STORED_UNDER: Record<AgentStated, readonly string[]> = {
   tools: ["tools", "built_in_tools", "tool_permissions"],
   approvals: ["approval_mode", "own_mode", "reviewer_model"],
   starts: ["starts", "runs"],
+  schedule_ends: ["schedule_ends"],
   finishes: ["finishes"],
   at_once: ["at_once", "at_once_limit"],
-  memory: ["memory", "memory_tidy", "helpers"],
-  output: ["output", "output_rules", "output_shape", "limits"],
+  memory: ["memory", "memory_tidy"],
+  helpers: ["helpers"],
+  limits: ["limits"],
+  output: ["output", "output_rules", "output_shape"],
+  sample: ["sample"],
 };
 /** What an agent's file can say: one of these Not shared, and the file's text goes, since it says it too. */
 const IN_FILE: readonly AgentStated[] = ["name", "instructions", "where", "tools", "approvals"];

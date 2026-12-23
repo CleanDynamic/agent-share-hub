@@ -1092,7 +1092,8 @@ export function serialiseChangeSet(changes: ChangeSet): ChangeLine[] {
 /** SW-07 P4: the line for a change to one new key alone, by the piece's name. */
 const NEW_KEY_TEXT: Readonly<Record<string, (name: string) => string>> = {
   starts: (name) => `Changed when ${name} starts`,
-  finishes: (name) => `Changed when ${name} finishes`,
+  finishes: (name) => `Changed what ends each run of ${name}`,
+  schedule_ends: (name) => `Changed when the schedule of ${name} ends`,
   at_once: (name) => `Changed how many of ${name} at once`,
   purpose: (name) => `Changed what ${name} is for`,
   account: (name) => `Changed whose account ${name} used`,

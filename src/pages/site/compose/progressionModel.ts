@@ -31,18 +31,25 @@ export const AGENT_PATHS = {
   used: ["work", "where", "approvals", "produced"],
   made: ["named", "instructions", "where", "tools", "approvals"],
   change: ["which", "changed"],
-  ownRun: ["whichOrNew", "starts", "finishes", "produced"],
+  ownRun: ["whichOrNew", "starts", "scheduleEnds", "finishes", "memory", "produced"],
   inside: ["step", "asked"],
   team: ["agents", "together", "where", "when", "finish"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AgentPath = keyof typeof AGENT_PATHS;
 
-/** AG-03: what an agent read from its file is asked: the questions of one the builder made, then the two no file answers. */
-export const PASTED_ASKS = [...AGENT_PATHS.made, "starts", "produced"] as const;
+/** AG-09: the questions of a path that wait for an answer: a schedule's end, for one that starts on a schedule or all the time. */
+export const PATH_WAITS: readonly string[] = ["scheduleEnds"];
 
-/** How many questions follow an answer. */
-export const pathCount = (path: AgentPath): number => AGENT_PATHS[path].length;
+/** AG-03: what an agent read from its file is asked: the questions of one the builder made, then what no file answers. AG-09: when
+    its schedule ends and what it remembers only once the start, or the file, calls for them. */
+export const PASTED_ASKS = [...AGENT_PATHS.made, "starts", "scheduleEnds", "memory", "produced"] as const;
+
+/** How many questions follow an answer: the least, and the most once every one that waits is asked. */
+export const pathCount = (path: AgentPath): [least: number, most: number] => {
+  const asks: readonly string[] = AGENT_PATHS[path];
+  return [asks.filter((id) => !PATH_WAITS.includes(id)).length, asks.length];
+};
 
 /** The screen after the last question. */
 export const REVIEW = "review";

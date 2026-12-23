@@ -460,7 +460,7 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
   S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,
   RUNTIME.helpers,
-  S("limits", "Limits", "Steps, budget, time, prohibited actions", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
+  S("limits", "Other limits", "What the numbered limits do not say, such as what it must not do. One per line.", (tile) => numbered(agentExtrasOf(payloadOf(tile)).limits ?? [], "limit")),
   S("output", "Output and destination", "Format and destination", (tile) => prose(agentExtrasOf(payloadOf(tile)).output ?? "")),
   S("sample", "Sample transcript", "Transcript or trace of one session", (tile) => prose(agentExtrasOf(payloadOf(tile)).sample ?? "", null, { code: true, copy: true })),
   S("pattern", TOGETHER_LABEL, "One after another, assigned by a coordinator, in parallel, reviewed or in one conversation", (tile) => {

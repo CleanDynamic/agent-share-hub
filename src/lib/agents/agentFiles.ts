@@ -40,6 +40,8 @@ export interface AgentFileRead {
   /** AG-05: the mode it is given, by its harness's own name, and which of the four that is where the harness's docs say so. */
   mode: string | null;
   approval: ApprovalMode | null;
+  /** AG-09: what it says of memory, in the file's word: which of Claude Code's memory folders it keeps ("project"). */
+  memory: string | null;
   /** The fields nothing above holds, by name. */
   kept: string[];
 }
@@ -234,11 +236,11 @@ function tomlFields(raw: string): { fields: Field[]; lost: string[] } {
 
 /* ── the readers ── */
 
-type Role = "name" | "description" | "instructions" | "model" | "effort" | "tools" | "skills" | "hooks" | "mcpServers" | "approval";
+type Role = "name" | "description" | "instructions" | "model" | "effort" | "tools" | "skills" | "hooks" | "mcpServers" | "approval" | "memory";
 
 /** Which field of each format holds which answer. */
 const FIELDS: Record<AgentFileFormat, Record<string, Role>> = {
-  "claude-code": { name: "name", description: "description", model: "model", effort: "effort", tools: "tools", skills: "skills", hooks: "hooks", mcpServers: "mcpServers", permissionMode: "approval" },
+  "claude-code": { name: "name", description: "description", model: "model", effort: "effort", tools: "tools", skills: "skills", hooks: "hooks", mcpServers: "mcpServers", permissionMode: "approval", memory: "memory" },
   codex: { name: "name", description: "description", developer_instructions: "instructions", instructions: "instructions", model: "model", model_reasoning_effort: "effort", tools: "tools", skills: "skills", hooks: "hooks", mcp_servers: "mcpServers" },
   cursor: { name: "name", description: "description", model: "model", tools: "tools", skills: "skills", hooks: "hooks", mcpServers: "mcpServers" },
   copilot: { name: "name", description: "description", model: "model", tools: "tools", skills: "skills", hooks: "hooks", "mcp-servers": "mcpServers" },
@@ -352,6 +354,7 @@ function readAs(format: AgentFileFormat, sure: boolean, { fields, lost }: { fiel
     mcpServers: [...listOf(by.get("mcpServers")), ...(by.get("mcpServers")?.names ?? [])],
     mode: approval?.name ?? null,
     approval: approval?.reads ?? null,
+    memory: by.get("memory")?.value?.trim() || null,
     kept: [...new Set([...kept, ...lost.map((line) => (line.length > 40 ? `${line.slice(0, 40)}…` : line))])],
   };
 }

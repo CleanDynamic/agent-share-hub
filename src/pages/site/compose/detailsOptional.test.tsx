@@ -63,7 +63,7 @@ describe("the row builders say what each tile holds, with the modals' words (CA-
 
   it("an agent: Limits, Output and destination, Sample transcript; a team: How they worked together", () => {
     const agent = agentRows({ limits: ["Never deploys"], output: "Slack" }, false);
-    expect(agent.map((r) => r.name)).toEqual(["Limits", "Output and destination", "Sample transcript"]);
+    expect(agent.map((r) => r.name)).toEqual(["Other limits", "Output and destination", "Sample transcript"]);
     expect(agent[0].summary).toBe("Never deploys");
     expect(agent[2].summary).toBeNull();
     expect(agent[0].toPatch({ limits: "A\n\nB" })).toEqual({ limits: ["A", "B"] });
@@ -184,9 +184,10 @@ describe("the Optional section in a tile's window (CA-15 P11, CA-18 P2)", () => 
     expect(screen.getAllByText("Team instructions").length).toBeGreaterThan(0);
     cleanup();
     const { props } = windowFor([node("ag", "agent_config", { system_prompt: "Review", model: "Opus 5.5", limits: ["Never deploys"] })], "ag");
-    openQuestion("What did it produce?");
-    for (const name of ["Limits", "Output and destination", "Sample transcript"]) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    fireEvent.change(screen.getAllByLabelText("Limits").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never deploys\nNever emails" } });
+    // AG-09: the output is a question; the other two are under More detail.
+    for (const name of ["Other limits", "Made", "Transcript"]) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    openQuestion("What else limits it?");
+    fireEvent.change(screen.getAllByLabelText("Other limits").find((entry) => entry.tagName === "TEXTAREA") as HTMLElement, { target: { value: "Never deploys\nNever emails" } });
     saveProgression();
     expect(props.onExtras).toHaveBeenCalledWith("ag", { limits: ["Never deploys", "Never emails"] });
   });

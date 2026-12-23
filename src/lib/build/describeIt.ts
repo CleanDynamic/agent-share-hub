@@ -7,7 +7,7 @@
 // proves the two are equal. Nothing here is stored: a found answer becomes the builder's own answer when they press Save.
 
 import { APPROVAL_MODES } from "./agentFields";
-import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX } from "./agentBehaviour";
+import { AGENT_STARTS, PURPOSE_MAX, RUN_ENDS } from "./agentBehaviour";
 import { pairCheck } from "@/lib/tools/modelRules";
 
 import { removeKeys } from "./decisionImport";
@@ -89,7 +89,7 @@ export const DESCRIBE_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = 
     name: { type: "text", question: "name", max: TITLE_MAX },
     purpose: { type: "text", question: "name", max: PURPOSE_MAX },
     starts: { type: "enums", question: "starts", options: AGENT_STARTS },
-    finishes: { type: "enum", question: "finishes", options: AGENT_FINISHES },
+    finishes: { type: "enum", question: "finishes", options: RUN_ENDS },
     harness: { type: "text", question: "uses", max: NAMED_MAX },
     model: { type: "text", question: "uses", max: NAMED_MAX },
     approval: { type: "enum", question: "approvals", options: APPROVAL_MODES },
@@ -102,7 +102,7 @@ export const DESCRIBE_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = 
     happens: { type: "lines", question: "together", max: HAPPENS_MAX, each: LINK_TEXT_MAX },
     workspace: { type: "enum", question: "where", options: WORKSPACE_KINDS },
     starts: { type: "enums", question: "when", options: AGENT_STARTS },
-    finishes: { type: "enum", question: "when", options: AGENT_FINISHES },
+    finishes: { type: "enum", question: "when", options: RUN_ENDS },
     output: { type: "enum", question: "finish", options: OUTPUT_WAYS },
   },
   manual: {

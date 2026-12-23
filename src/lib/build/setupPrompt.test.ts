@@ -83,7 +83,7 @@ describe("setupPromptOf: what it says", () => {
     try {
       const tree = [node("v", 0, "agent_config", { harness: "manus", model: "m", system_prompt: "x", runs: { how: "ongoing", detail: "Find ten leads a week" }, tools: ["gmail"], tool_permissions: { gmail: "read" }, approval_mode: "every" }), node("k", 1, "document", { title: "leads", setup: { agent: "v", kind: "skill" }, skill: { name: "leads" } })];
       const out = setupPromptOf("v", { tree });
-      expect(out.text).toBe("In Manus, set this goal: Find ten leads a week.\n\nConnect Gmail (read only).\n\nAsk before every action.");
+      expect(out.text).toBe("Made from the recorded details. Not the builder's original.\n\nIn Manus, set this goal: Find ten leads a week.\n\nConnect Gmail (read only).\n\nAsk before every action.");
       expect(out.notCarried).toEqual(["Skills: Manus is hosted by its vendor, so files are not set up by hand"]);
       expect(setupPromptRefusal("v", { tree: [node("v", 0, "agent_config", { harness: "manus" })] })).toBeNull();
     } finally {
@@ -93,7 +93,7 @@ describe("setupPromptOf: what it says", () => {
 
   it("leaves out a section with nothing to say, and is off with no instructions", () => {
     const bare = [node("a", 0, "agent_config", { model: "opus-5-5", system_prompt: "Answer questions." })];
-    expect(setupPromptOf("a", { tree: bare }).text).toBe("Model: Opus 5.5.\n\nGive it these instructions:\n\n```\nAnswer questions.\n```");
+    expect(setupPromptOf("a", { tree: bare }).text).toBe("Made from the recorded details. Not the builder's original.\n\nModel: Opus 5.5.\n\nGive it these instructions:\n\n```\nAnswer questions.\n```");
     expect(setupPromptRefusal("a", { tree: [node("a", 0, "agent_config", { model: "m", system_prompt: "" })] })).toBe(SETUP_PROMPT_COPY.needsInstructions);
     expect(SETUP_PROMPT_COPY.copied).toBe("Setup prompt copied");
   });
@@ -137,7 +137,7 @@ describe("setupPromptOf: who leads a team (AG-08)", () => {
 
   it("an old team saved as \"The lead hands work to the others\": its first agent leads, by name", () => {
     const text = said({ pattern: "lead" });
-    expect(text).toMatch(/^Use Claude Code\./);
+    expect(text).toMatch(/^Made from the recorded details\. Not the builder's original\.\n\nUse Claude Code\./);
     expect(text).toContain("Create two agents led by Letter drafter, who hands work to the others.");
     expect(text).not.toContain("led by the first");
   });
@@ -157,13 +157,13 @@ describe("setupPromptOf: who leads a team (AG-08)", () => {
 
   it("a new team whose lead is its second agent opens with that agent's setup", () => {
     const text = said({ links: [], lead: "b" });
-    expect(text).toMatch(/^Use Codex\./);
+    expect(text).toMatch(/^Made from the recorded details.*\n\nUse Codex\./);
     expect(text).toContain("- Compliance reviewer leads the team.");
   });
 
   it("in another harness, names it once at the top", () => {
     const text = said({ pattern: "group" }, "openclaw");
-    expect(text).toMatch(/^Use OpenClaw\./);
+    expect(text).toMatch(/^Made from the recorded details.*\n\nUse OpenClaw\./);
     expect(text).not.toContain("Use Claude Code");
   });
 

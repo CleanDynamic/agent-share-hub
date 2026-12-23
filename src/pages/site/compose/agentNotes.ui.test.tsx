@@ -89,8 +89,8 @@ describe("The agent's window (CA-18: its notes are written there)", () => {
     render(<TileEditDialog view={view} handlers={handlers} onClose={vi.fn()} />);
     return handlers;
   }
-  // SW-07 P2: the agent's window is the Agent progression; memory is on What can it use?, the round's change on When does it finish?
-  const openRow = (name: string) => openQuestion(name === "Memory" ? "What can it use?" : "When does it finish?");
+  // SW-07 P2: the agent's window is the Agent progression; AG-09: memory is a question of its own, the round's change is on What ends each run?
+  const openRow = (name: string) => openQuestion(name === "Memory" ? "What does it remember between sessions?" : "What ends each run?");
   const save = () => saveProgression();
 
   it("asks How it tidies its notes under Memory, up to 120 characters", () => {

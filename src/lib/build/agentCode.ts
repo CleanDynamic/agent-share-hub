@@ -1,17 +1,18 @@
 // CA-13 Part 6: an agent's code, two ways, pure.
 //
-//   COPY. When the agent has a "defined in" Code tile the main button copies that tile's real code (rule 4). "Copy as a
-//   starting point" writes `create_deep_agent(model=…, tools=[…], middleware=[…])` from the chips, labelled as written from
-//   the settings on the page; it is the only button when there is no code. For any provider other than ScaleDown in Deep
-//   Agents it copies a plain description instead of guessing code. The site never invents a package name.
+//   WRITE. A starting point for the folder download and the run sequence: `create_deep_agent(model=…, tools=[…],
+//   middleware=[…])` from the chips, labelled as made from the recorded details. For any provider other than ScaleDown in Deep
+//   Agents it writes a plain description instead of guessing code. The site never invents a package name. What a reader copies
+//   from an agent is `agentCopies.ts` (AG-09).
 //
-//   READ. "Read the helpers from code" reads `create_deep_agent(...)` and its ScaleDown middleware, but only from literal
+//   READ. "Read the supporting model calls from code" reads `create_deep_agent(...)` and its ScaleDown middleware, but only from literal
 //   values; anything built from variables is listed as "Found, but set in code: fill this in". It never runs anything.
 
 import { HELPERS_MAX, helperChip, providerLabel, type Helper } from "./helpers";
 import { matchBracket, NotLiteral, PyReader, splitTopLevel, isCall, type Py } from "./pyLiteral";
 
-export const STARTING_POINT_NOTE = "Written from the settings on this page, not the builder's own code";
+/** AG-09: said of anything put together here from what was recorded: a starting point, a setup prompt, a setup checklist. */
+export const MADE_FROM_DETAILS = "Made from the recorded details. Not the builder's original.";
 
 export interface AgentSpec {
   name?: string | null;
@@ -34,7 +35,7 @@ export const startingPointIsCode = (spec: Pick<AgentSpec, "harness" | "helpers">
 
 /** A plain description of the setup, for a provider or framework the site will not guess code for. */
 export function agentDescription(spec: AgentSpec, decisionName?: (id: string) => string | undefined): string {
-  const lines = [`${STARTING_POINT_NOTE}.`, "", `Agent${spec.name ? ` '${spec.name}'` : ""}`, `Model: ${spec.model || "not given"}`];
+  const lines = [MADE_FROM_DETAILS, "", `Agent${spec.name ? ` '${spec.name}'` : ""}`, `Model: ${spec.model || "not given"}`];
   if (spec.harness) lines.push(`Works in: ${providerLabel(spec.harness)}`);
   if (spec.tools.length) lines.push(`Tools: ${spec.tools.join(", ")}`);
   if (spec.instructions?.trim()) lines.push("", "Instructions:", spec.instructions.trim());
@@ -72,7 +73,7 @@ export function agentStartingPoint(spec: AgentSpec, decisionName?: (id: string) 
   }
   const names = spec.tools.map(pyIdent);
   const lines = [
-    `# ${STARTING_POINT_NOTE}.`,
+    `# ${MADE_FROM_DETAILS}`,
     "# Set SCALEDOWN_API_KEY in your environment; never write the key into this file.",
     "# Import the ScaleDown middleware (and after_model) from the packages you installed for them.",
     "from deepagents import create_deep_agent",
@@ -87,19 +88,6 @@ export function agentStartingPoint(spec: AgentSpec, decisionName?: (id: string) 
     ")",
   ];
   return lines.join("\n");
-}
-
-/** What "Copy" gives for an agent: the maker's own code when a Code tile defines it, and the labelled starting point. */
-export interface AgentCopy {
-  code: { label: string; text: string } | null;
-  start: { label: string; text: string; note: string };
-}
-
-export function agentCopy(spec: AgentSpec, definedIn: readonly { name: string; text: string }[], decisionName?: (id: string) => string | undefined): AgentCopy {
-  return {
-    code: definedIn.length ? { label: "Copy the code", text: definedIn.length === 1 ? definedIn[0].text : definedIn.map((tile) => `# ${tile.name}\n${tile.text}`).join("\n\n") } : null,
-    start: { label: "Copy as a starting point", text: agentStartingPoint(spec, decisionName), note: STARTING_POINT_NOTE },
-  };
 }
 
 // --- reading ------------------------------------------------------------------

@@ -90,7 +90,7 @@ describe("harnessMap", () => {
 
   it("the setup prompt names the target harness and its own words for a mode", () => {
     const prompt = setupPromptOf("as-a1", { tree: assistantTree.map((node) => (node.id === "as-a1" ? { ...node, payload: { ...(node.payload as object), approval_mode: "full" } } : node)) as never }, "claude-code");
-    expect(prompt.text.startsWith("Use Claude Code on an always-on machine (Mac Mini).")).toBe(true);
+    expect(prompt.text.startsWith("Made from the recorded details. Not the builder's original.\n\nUse Claude Code on an always-on machine (Mac Mini).")).toBe(true);
     expect(prompt.text).toContain("Create CLAUDE.md with this content:");
     expect(prompt.text).toContain("Let it act without asking (in Claude Code: bypassPermissions).");
     expect(prompt.text).toContain("Add the skill inbox-zero in .claude/skills/inbox-zero/: sorts the inbox.");

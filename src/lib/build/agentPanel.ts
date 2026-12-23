@@ -16,25 +16,25 @@ import { toolFor, toolName } from "@/lib/tools/registry";
 import type { AgentSetupValue } from "@/pages/site/compose/AgentSetupFields";
 
 import { ACCESS_COPY, accessLinesOf, type AccessLine, type SessionReach } from "./accessLines";
-import { BEHAVIOUR_COPY, agentBehaviourOf, atOnceLimitOf, behaviourFromRuns, finishLabel, hasBehaviourKeys, mergeBehaviour, ownedOf, startLabel, type AgentBehaviour } from "./agentBehaviour";
+import { BEHAVIOUR_COPY, agentBehaviourOf, atOnceLimitOf, behaviourFromRuns, finishBeyondNormal, hasBehaviourKeys, mergeBehaviour, ownedOf, scheduleEndLabel, startLabel, type AgentBehaviour } from "./agentBehaviour";
 import { VERSION_COPY, agentVersionsOf } from "./agentVersions";
 import { groupOfStep, stepTitle, type Runs, type SessionGroup, type Step } from "./graph";
 import { HARNESS_COPY } from "./harnessWords";
 import { ROUTE_VIEW_COPY, routeFactsOf, routeRowsOf, type RouteRow } from "./routeView";
 import { WORKSPACE_COPY, agentLabel, workspaceLine, workspaceOf } from "./teamFields";
-import { TEAM_WORK_COPY, countWords, outputLine, teamSentences } from "./teamLinks";
+import { TEAM_WORK_COPY, countWords, outputLine, sendsWorkBack, teamLinksOf, teamSentences } from "./teamLinks";
 import { AGENT_PATTERN_LABEL, agentExtrasOf, patternOf } from "./tileExtras";
 import { toolUsesOf } from "./toolsUsed";
 import type { NodeTree } from "./types";
 
 export const AGENT_PANEL_COPY = {
   blocks: { setup: "Setup", access: ACCESS_COPY.heading, work: "Work", output: "Output" },
-  rows: { source: AGENT_FILE_COPY.source, harness: HARNESS_COPY.label, model: "Model", tools: "Tools", version: "Version", together: "How they worked together", workspace: WORKSPACE_COPY.label, starts: "Starts", finishes: "Finishes", atOnce: BEHAVIOUR_COPY.ranAtOnce, atOnceLimit: BEHAVIOUR_COPY.atOnceLimit, instructions: "Instructions" },
+  rows: { source: AGENT_FILE_COPY.source, harness: HARNESS_COPY.label, model: "Model", tools: "Tools", version: "Version", together: "How they worked together", workspace: WORKSPACE_COPY.label, starts: "Starts", scheduleEnds: "Schedule ends", finishes: "Ends each run", atOnce: BEHAVIOUR_COPY.ranAtOnce, atOnceLimit: BEHAVIOUR_COPY.atOnceLimit, instructions: "Instructions" },
   tasks: "Tasks",
   /** AG-08: a team's sentences. */
   happens: TEAM_WORK_COPY.what,
   agents: "Agents",
-  limits: "Limits",
+  limits: "Other limits",
   words: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "word" : "words"}`,
   showInstructions: "Show the instructions",
   hideInstructions: "Hide the instructions",
@@ -167,9 +167,8 @@ export function agentPanelOf(view: AgentPanelFrom, { numberOf, reader = false }:
   const follows = !team && view.teamBehaviour ? view.teamBehaviour : null;
   const behaviour = hasBehaviourKeys(payload) ? (follows ? mergeBehaviour(agentBehaviourOf(payload), follows.behaviour, ownedOf(payload)) : agentBehaviourOf(payload)) : view.runs ? behaviourFromRuns(view.runs) : follows ? follows.behaviour : null;
   const starts = (behaviour?.starts ?? []).map((entry, at) => (at === 0 ? startLabel(entry) : inLine(startLabel(entry)))).join(" or ");
-  const background = behaviour?.starts.some((entry) => entry.on === "background");
-  // Once is the normal case, and "All the time" already says it keeps going.
-  const ends = behaviour?.finishes && behaviour.finishes.how !== "once" && !(behaviour.finishes.how === "ongoing" && background && !behaviour.finishes.detail) ? finishLabel(behaviour.finishes) : null;
+  // Returning its output is the normal case, and "All the time" already says it keeps running.
+  const ends = finishBeyondNormal(behaviour);
   const owned = ownedOf(payload);
   const followed = (own: boolean): string | undefined => (follows && !own ? AGENT_PANEL_COPY.fromTeam(follows.label) : undefined);
   const stated = (state: ChosenState | undefined): boolean => Boolean(state && hidesValue(state));
@@ -178,6 +177,7 @@ export function agentPanelOf(view: AgentPanelFrom, { numberOf, reader = false }:
   const work: AgentPanel["work"] = {
     rows: [
       row("starts", L.starts, starts, said(froms.starts) ?? followed(owned.starts), states.starts),
+      ...(behaviour?.scheduleEnds || stated(states.schedule_ends) ? [row("scheduleEnds", L.scheduleEnds, behaviour?.scheduleEnds ? scheduleEndLabel(behaviour.scheduleEnds) : null, said(froms.schedule_ends) ?? followed(owned.starts), states.schedule_ends)] : []),
       ...(ends || stated(states.finishes) ? [row("finishes", L.finishes, ends, said(froms.finishes) ?? followed(owned.finishes), states.finishes)] : []),
       ...((behaviour && behaviour.atOnce !== null) || stated(atOnceState) ? [row("atOnce", L.atOnce, behaviour?.atOnce?.toLocaleString("en-GB"), said(froms.at_once) ?? followed(owned.atOnce), atOnceState)] : []),
       // AG-08: how many may run at once is kept apart from how many did.
@@ -187,8 +187,7 @@ export function agentPanelOf(view: AgentPanelFrom, { numberOf, reader = false }:
     instructions: stated(states.instructions) ? "" : view.instructions.trim(),
     inside: view.insideRows.length === 0 ? null : { label: team ? AGENT_PANEL_COPY.agents : AGENT_PANEL_COPY.tasks, items: view.insideRows.map(({ id, label }) => ({ id, number: label.split(" · ")[0] ?? "", name: label.split(" · ").slice(1).join(" · ") || label })) },
     happens: team && !stated(states.pattern) ? teamSentences(payload, view.insideRows.map((row) => row.id), agentName) : [],
-    // An agent's limits are asked with its output, so one Not shared covers both.
-    limits: stated(states.output) ? [] : (extras.limits ?? []),
+    limits: stated(states.limits) ? [] : (extras.limits ?? []),
   };
 
   const output = team ? row("output", AGENT_PANEL_COPY.blocks.output, outputLine(payload, agentName), said(froms.on_finish), states.on_finish) : row("output", AGENT_PANEL_COPY.blocks.output, extras.output, said(froms.output), states.output);
@@ -229,14 +228,15 @@ export const restOf = <T extends { key: string }>(sections: readonly T[]): T[] =
 export const sessionReachOf = (group: SessionGroup | undefined): SessionReach | null =>
   group && !group.implicit ? { number: group.number, harness: group.tool, mode: group.extras?.approval_mode ?? null, access: group.extras?.access, isolation: group.extras?.isolation } : null;
 
-/** SW-07 P3: the team an agent sits in, and its answers to when it starts and finishes. */
-export function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): { label: string; behaviour: AgentBehaviour } | null {
+/** SW-07 P3: the team an agent sits in, and its answers to when it starts and what ends it; AG-09: and whether a reviewer in it sends work back. */
+export function teamBehaviourOf(step: Step, steps: readonly Step[], tree: readonly NodeTree[]): { label: string; behaviour: AgentBehaviour; reviews?: true } | null {
   if (step.kind !== "agent") return null;
   const every = (list: readonly Step[]): Step[] => list.flatMap((entry) => [entry, ...every(entry.children)]);
   const team = every(steps).find((candidate) => candidate.kind === "team" && candidate.children.some((child) => child.id === step.id));
   if (!team) return null;
   const node = flat(tree).find((candidate) => candidate.id === team.id);
-  return { label: `Team ${team.number}`, behaviour: agentBehaviourOf(node?.payload ?? { runs: team.runs }) };
+  const reviews = sendsWorkBack(teamLinksOf(node?.payload, team.children.filter((child) => child.kind === "agent").map((child) => child.id)));
+  return { label: `Team ${team.number}`, behaviour: agentBehaviourOf(node?.payload ?? { runs: team.runs }), ...(reviews ? { reviews } : null) };
 }
 
 /** What the build page's window reads: the same facts as the composer's view, from the step and the build it is in. */

@@ -34,7 +34,7 @@ export const PASTE_FILE_COPY = {
   servers: "MCP servers",
   /** Fields the reader has no question for: named here, and kept in the file. */
   kept_fields: "Also in it",
-  left: (n: number) => `${n} left to answer`,
+  left: (least: number, most = least) => `${least === most ? least : `${least} ${most === least + 1 ? "or" : "to"} ${most}`} left to answer`,
   notSaved: (name: string) => `Not saved: the value of ${name}.`,
   notSavedKey: "Not saved: a key.",
   unreadable: "This isn't an agent file this can read. Paste the whole file, with the lines above the instructions.",
@@ -56,7 +56,7 @@ export interface PastedFile {
 }
 export const NO_FILE: PastedFile = { text: "", path: null, as: null };
 
-export function AgentFileField({ file, result, left, onChange, onAddFile, phone }: { file: PastedFile; result: AgentFileResult; left: readonly string[]; onChange: (next: PastedFile) => void; onAddFile?: (file: File) => void; phone: boolean }) {
+export function AgentFileField({ file, result, left, waiting, onChange, onAddFile, phone }: { file: PastedFile; result: AgentFileResult; left: readonly string[]; /** How many more an answer can call for. */ waiting: number; onChange: (next: PastedFile) => void; onAddFile?: (file: File) => void; phone: boolean }) {
   const uid = useId();
   const [failed, setFailed] = useState<string | null>(null);
   const { read, problem } = result;
@@ -123,8 +123,8 @@ export function AgentFileField({ file, result, left, onChange, onAddFile, phone 
       ) : null}
       {read ? <ReadRows read={read} /> : null}
       {read && left.length > 0 ? (
-        <Block label={PASTE_FILE_COPY.left(left.length)} noRule testId="left-to-answer">
-          <BlockHead label={PASTE_FILE_COPY.left(left.length)} />
+        <Block label={PASTE_FILE_COPY.left(left.length, left.length + waiting)} noRule testId="left-to-answer">
+          <BlockHead label={PASTE_FILE_COPY.left(left.length, left.length + waiting)} />
           <div>
             {left.map((title) => (
               <p key={title} data-testid="left-row" style={{ ...BODY_TEXT, margin: 0 }}>

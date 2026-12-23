@@ -44,12 +44,14 @@ test("a pasted file fills the agent, asks the rest, and stays with it", async ({
   await expect(page.getByTestId("read-from-file")).toContainText("Haiku 5.5");
   const left = await page.getByTestId("left-row").allTextContents();
   expect(left.slice(-2)).toEqual(["What starts it?", "What did it produce?"]);
-  await expect(page.getByText(`${left.length} left to answer`)).toBeVisible();
+  // AG-09: what it remembers, and when its schedule ends, wait for what starts it.
+  await expect(page.getByText(`${left.length} to ${left.length + 2} left to answer`)).toBeVisible();
   await page.waitForTimeout(400);
   await page.getByRole("dialog").screenshot({ path: test.info().outputPath("02.png") });
 
   await page.getByTestId("progression-primary").click();
-  for (const question of left) {
+  // It starts on its own, so what it remembers is asked too.
+  for (const question of [...left.slice(0, -1), "What does it remember between sessions?", ...left.slice(-1)]) {
     await expect(title(page)).toHaveText(question);
     if (question === "What starts it?") await page.getByRole("checkbox", { name: "When something happened" }).check({ force: true });
     await page.getByTestId("progression-next").click();
