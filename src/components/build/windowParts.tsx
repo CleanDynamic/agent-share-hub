@@ -5,11 +5,14 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { CodeLines } from "@/components/code/CodeLines";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { COMPLETENESS_COPY, secretLines, type Completeness } from "@/lib/build/completeness";
 import { groupOfStep, type SessionGroup, type Step } from "@/lib/build/graph";
 import { shortDay } from "@/lib/build/postRefs";
+import { VALUE_SOURCE_COPY } from "@/lib/build/valueSource";
+import { groupOfPiece } from "@/lib/build/windowPlace";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { WELL } from "@/lib/theme/refinedControl";
@@ -133,26 +136,54 @@ export function MissingRows({ missing, folded, kept, testId = "command-missing" 
       <FactRow label={COMPLETENESS_COPY.cut} testId="missing-cut">
         {missing.cut ? (missing.cut.lines === null ? COMPLETENESS_COPY.howMuchNotKnown : COMPLETENESS_COPY.lines(missing.cut.lines)) : missing.unknown ? COMPLETENESS_COPY.notRecorded : COMPLETENESS_COPY.none}
       </FactRow>
-      <FactRow label={COMPLETENESS_COPY.secrets} testId="missing-secrets">
+      <FactRow label={secrets.length > 0 ? COMPLETENESS_COPY.secretsCount(missing.secrets.reduce((sum, one) => sum + one.count, 0)) : COMPLETENESS_COPY.secrets} testId="missing-secrets">
         {secrets.length > 0 ? secrets.map((line) => <span key={line} style={{ display: "block" }}>{line}</span>) : COMPLETENESS_COPY.noneFound}
       </FactRow>
     </dl>
   );
 }
 
+/** An imported file of code can be thousands of lines: this many show until asked. */
+const ORIGINAL_LINES = 20;
+
 /** The day of the session a piece belongs to, as its source line says it. */
 export function sessionDayOf(step: Step, groups: readonly SessionGroup[]): string {
-  const group = groupOfStep(groups, step.madeIn ? { number: step.madeIn.number, sessionId: step.sessionId } : step);
+  const group = step.makerUnknown ? groupOfPiece(groups, step) : groupOfStep(groups, step.madeIn ? { number: step.madeIn.number, sessionId: step.sessionId } : step);
   return group ? shortDay(group.startedAt) : "";
 }
 
-/** "Imported session", "From the session log, 4 Nov". */
-export function SourceRow({ day, testId }: { day: string; testId: string }) {
+/** TR-09 Part 2: "Imported session", "From the session log, 4 Nov", and "Edited by the builder" when it was. Nothing for a piece made here. */
+export function SourceRow({ step, groups, testId, first }: { step: Step; groups: readonly SessionGroup[]; testId: string; first?: boolean }) {
+  const { source } = step;
+  if (!source) return null;
   return (
-    <FactRow label={COMMAND_COPY.source} testId={testId}>
-      {COMMAND_COPY.imported}
-      <span style={{ ...QUIET, display: "block" }}>{COMMAND_COPY.sessionLog(day)}</span>
+    <FactRow first={first} label={VALUE_SOURCE_COPY.source} testId={testId}>
+      {VALUE_SOURCE_COPY.title[source.from]}
+      <span style={{ ...QUIET, display: "block" }}>{source.from === "session" ? COMMAND_COPY.sessionLog(sessionDayOf(step, groups)) : VALUE_SOURCE_COPY.line[source.from]}</span>
+      {source.edited ? <span data-testid="source-edited" style={{ ...QUIET, display: "block" }}>{VALUE_SOURCE_COPY.edited}</span> : null}
     </FactRow>
+  );
+}
+
+/** What an imported piece said before the builder changed it, for its More details. */
+export const originalRows = (step: Step): { label: string; value: ReactNode }[] =>
+  (step.source?.original ?? []).map((one) => ({
+    label: one.label,
+    value: one.key === "source" ? <CodeLines text={one.value} maxLines={ORIGINAL_LINES} label={one.label} testId="original-code" /> : <span style={{ whiteSpace: "pre-wrap" }}>{one.value}</span>,
+  }));
+
+/** TR-09 Parts 1 and 2, for code and a file: what is missing from it, where it came from, and what it said before. Nothing for one made here, whole. */
+export function PieceRecord({ step, groups }: { step: Step; groups: readonly SessionGroup[] }) {
+  return (
+    <>
+      {step.missing ? <MissingRows testId="piece-missing" missing={step.missing} folded={0} kept={null} /> : null}
+      {step.source ? (
+        <dl style={RULED}>
+          <SourceRow first step={step} groups={groups} testId="piece-source" />
+        </dl>
+      ) : null}
+      <MoreDetails testId="piece-details" rows={originalRows(step)} />
+    </>
   );
 }
 

@@ -284,7 +284,7 @@ import {
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
 import { MenuRow } from "./MenuRow";
-import { UnplacedFiles } from "./UnplacedFiles";
+import { MAKER_UNKNOWN_COPY, UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { BuiltPieces } from "./BuiltPieces";
@@ -486,6 +486,10 @@ export interface BuildListProps {
   /** SW-04a: a file the reader could not place, sent with a step (`number` names it) or left as its own. Absent: such files are drawn as any step. */
   onSendUnplaced?: (fileId: string, stepId: string, number: string) => void;
   onLeaveUnplaced?: (fileId: string) => void;
+  /** TR-09 Part 3: what no recorded step made, by the session's key ("" for one that names none), drawn at the session's end. */
+  makerUnknown?: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** TR-09 Part 3: one of them moved into the step it came from (`number` names it). Absent: they are only shown. */
+  onPlaceInStep?: (id: string, stepId: string, number: string) => void;
   /** SV-28 P7: an agent's or a team's setup prompt, copied or shown. */
   onSetupPrompt?: (id: string, how: "copy" | "show") => void;
   /** CA-04 P2: whether a tile can go inside a step (`nestRefusal` says no to none of it). */
@@ -1339,13 +1343,13 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props:
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <TileOptions label={`${piece.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+        <TileOptions label={`${piece.number || stepTitle(piece)} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
           {props.onEditTile && EDITS_IN_COMPOSER.has(piece.kind) ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
           {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
-          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number)} phone={phone} onSelect={() => props.onRemove(piece.id)} />
+          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number || stepTitle(piece))} phone={phone} onSelect={() => props.onRemove(piece.id)} />
         </MenuContent>
       </Menu.Portal>
     </Menu.Root>
@@ -1412,7 +1416,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
     <div
       ref={cardRef}
       role="group"
-      aria-label={`${placeNameOf(output.number, kind)}: ${output.name}`}
+      aria-label={`${output.number ? placeNameOf(output.number, kind) : kind}: ${output.name}`}
       data-testid="output-tile"
       /* TR-04: `#node-<id>` of a piece scrolls to it (CS-02's address of a tile). */
       id={reader ? `step-${output.id}` : undefined}
@@ -3556,6 +3560,24 @@ export function BuildList(raw: BuildListProps) {
       />
     );
   };
+  /* TR-09 Part 3: what an import brought in and could not place inside a step, at the end of its session. One that names no session stands in the last. */
+  const lastHead = [...runs].reverse().find((run) => run.head)?.head?.key;
+  const drawMakerUnknown = (run: Run) => {
+    const key = run.head?.key;
+    const pieces = key ? [...(props.makerUnknown?.[key] ?? []), ...(key === lastHead ? (props.makerUnknown?.[""] ?? []) : [])] : [];
+    if (pieces.length === 0) return null;
+    return (
+      <UnplacedFiles
+        testId="maker-unknown"
+        words={props.onPlaceInStep ? MAKER_UNKNOWN_COPY : { ...MAKER_UNKNOWN_COPY, hint: undefined }}
+        files={pieces.map((piece) => ({ id: piece.id, name: piece.name, size: null }))}
+        targets={props.onPlaceInStep ? unplacedIn(run).kept.filter((step) => step.kind !== "file").map((step) => ({ id: step.id, number: step.number, title: stepTitle(step) })) : []}
+        phone={props.phone}
+        draw={(id) => pieces.filter((piece) => piece.id === id).map((piece) => <OutputTile key={id} output={piece} of={null} props={props} />)}
+        onSend={(id, stepId, number) => props.onPlaceInStep?.(id, stepId, number)}
+      />
+    );
+  };
   const drawRun = (run: Run, at: number, inPart: ListPart | null = null) => {
         const key = run.head?.key ?? null;
         const closed = key !== null && Boolean(props.onToggleCollapsed) && Boolean(props.collapsed?.has(key));
@@ -3613,6 +3635,7 @@ export function BuildList(raw: BuildListProps) {
                     <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} setup={props.setupEntries?.[run.head.key]} phone={props.phone} onOpenSetupItem={props.onOpenSetupItem} />
                     {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
                     {drawUnplaced(run)}
+                    {drawMakerUnknown(run)}
                     {/* SW-05 Part 3: what the session built, below its steps, unnumbered. */}
                     {props.built?.[run.head.key]?.length ? (
                       <BuiltPieces

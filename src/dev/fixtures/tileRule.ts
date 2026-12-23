@@ -11,14 +11,17 @@ import type { ThreadDoc } from "@/lib/build/thread";
 import type { NodeTree } from "@/lib/build/types";
 
 import { MAP_VISUALISER_BUILDS } from "../../../e2e/fixtures/map-visualiser";
+import { cliMissing } from "../../../e2e/fixtures/map-visualiser/missing";
 
-export const TILE_RULE_NAMES = ["cli", "newsletter"] as const;
+export const TILE_RULE_NAMES = ["cli", "newsletter", "missing"] as const;
 export type TileRuleName = (typeof TILE_RULE_NAMES)[number];
 
 /** The step each build opens on, by its title, and the session it sits in (1-based, as the page numbers it). */
 const OPENS_ON: Readonly<Record<TileRuleName, { step: string; session: number }>> = {
   cli: { step: "Write the schema from the audit", session: 3 },
   newsletter: { step: "Send the approved issue with its cover", session: 7 },
+  // TR-09: the CLI build with pieces cut by their source, a secret taken out, and one whose step was not recorded.
+  missing: { step: "Write the schema from the audit", session: 3 },
 };
 
 /** Neither build has a post of its own: the post group holds the build's outcome, one paragraph. */
@@ -27,7 +30,7 @@ const postOf = (outcome: string): ThreadDoc => ({ type: "doc", content: [{ type:
 const count = (n: number): string => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? String(n);
 
 function tileRuleBuildOf(name: TileRuleName) {
-  const one = MAP_VISUALISER_BUILDS[name];
+  const one = name === "missing" ? cliMissing : MAP_VISUALISER_BUILDS[name];
   const tree = nestNodes(one.nodes as never) as NodeTree[];
   const steps = buildSteps(tree);
   const making = one.build.making as unknown as Making;
@@ -58,7 +61,7 @@ function tileRuleBuildOf(name: TileRuleName) {
 
 export type TileRuleBuild = ReturnType<typeof tileRuleBuildOf>;
 
-/** Both builds, read once. */
-export const TILE_RULE_BUILDS: Readonly<Record<TileRuleName, TileRuleBuild>> = { cli: tileRuleBuildOf("cli"), newsletter: tileRuleBuildOf("newsletter") };
+/** Each build, read once. */
+export const TILE_RULE_BUILDS: Readonly<Record<TileRuleName, TileRuleBuild>> = { cli: tileRuleBuildOf("cli"), newsletter: tileRuleBuildOf("newsletter"), missing: tileRuleBuildOf("missing") };
 
 export const isTileRuleName = (value: string | null): value is TileRuleName => value !== null && (TILE_RULE_NAMES as readonly string[]).includes(value);

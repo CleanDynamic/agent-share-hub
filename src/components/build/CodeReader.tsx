@@ -11,7 +11,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
 import { mergeSaid, repeats, useSaidAbove } from "@/lib/build/saidAbove";
 import { CODE_INSIDE_COPY, patchOfChanges, resultingCodeOf, shownDiffLines } from "@/lib/build/codeInside";
-import type { Step } from "@/lib/build/graph";
+import type { SessionGroup, Step } from "@/lib/build/graph";
 import { copyText } from "@/lib/connect/copyText";
 import { COPY_CODE_FAILED } from "@/lib/copy/copy";
 import { space } from "@/lib/theme/space";
@@ -20,6 +20,8 @@ import { textStep } from "@/lib/theme/type";
 import { ChangesWell } from "@/pages/site/compose/CodeInsideDialog";
 import { FactRow, SECTION_TITLE, SegmentedField, TextLink } from "@/pages/site/compose/modalRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
+
+import { PieceRecord } from "./windowParts";
 
 const WELL: CSSProperties = { background: t.well, border: `1px solid ${t.wellBorder}`, boxShadow: t.wellShadow, borderRadius: 6, boxSizing: "border-box", padding: `${space[3]}px ${space[4]}px` };
 
@@ -58,7 +60,7 @@ function OpenRow({ name, detail, onOpen, testId }: { name: string; detail: strin
 type View = "changes" | "resulting";
 
 /** `codeShown`: the step viewer's card has drawn the lines, and its own lines say what made the code and where it is used, so neither is said again. */
-export function CodeReader({ step, onGo, say, codeShown = false }: { step: Step; onGo: (id: string) => void; say: (words: string) => void; codeShown?: boolean }) {
+export function CodeReader({ step, groups, onGo, say, codeShown = false }: { step: Step; groups: readonly SessionGroup[]; onGo: (id: string) => void; say: (words: string) => void; codeShown?: boolean }) {
   const phone = useIsPhone();
   const view = step.codeView;
   const [which, setWhich] = useState<View>("changes");
@@ -159,6 +161,7 @@ export function CodeReader({ step, onGo, say, codeShown = false }: { step: Step;
           <OpenRow name={step.filename ?? step.title ?? "Code"} detail={view.usedIn.length > 0 ? `${CODE_READER_COPY.usedIn(view.usedIn.map((use) => use.number).join(", "))} · Code` : CODE_READER_COPY.madeHere} onOpen={view.usedIn[0] ? () => onGo(view.usedIn[0].id) : undefined} testId="code-output-row" />
         </Group>
       ) : null}
+      <PieceRecord step={step} groups={groups} />
     </>
   );
 }

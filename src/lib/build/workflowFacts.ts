@@ -58,8 +58,6 @@ export interface WorkflowFacts {
   /** The file without its secrets, for Download JSON. Null: it is kept as an upload, or not kept. */
   text: string | null;
   mediaId: string | null;
-  /** It came out of a session's log, not as a file of its own. */
-  inSession: boolean;
   missing: Completeness;
 }
 
@@ -168,7 +166,6 @@ export function workflowFactsOf(payload: unknown, source?: unknown): WorkflowFac
     size: typeof p.size === "number" && p.size >= 0 ? p.size : text ? new TextEncoder().encode(text).length : null,
     text,
     mediaId: said(p.media_id),
-    inSession: isRecord(source) && typeof source.record_index === "number" && typeof source.entry !== "string",
     missing: completenessOf(p),
   };
 }
@@ -286,6 +283,8 @@ export interface FileInput {
   title: string;
   description: string | null;
   workflow: { platform: string; toUse: ToUseInput[] } | null;
+  /** TR-09: on an imported file the builder changed: false keeps that it was changed, and not what it said. */
+  keepOriginal?: boolean;
 }
 
 /** Why it cannot be kept, or null. */

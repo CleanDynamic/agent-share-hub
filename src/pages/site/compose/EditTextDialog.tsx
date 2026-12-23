@@ -28,6 +28,7 @@ export function EditTextDialog({ id, pieces, groups, onSave, onClose }: { id: st
       onOpenChange={(open) => !open && onClose()}
       plans={step ? plansBefore(pieces, step.number) : []}
       current={step?.written ?? null}
+      source={step?.source}
       edit={step ? { id: step.id, title: step.title ?? step.defaultTitle, eyebrow: windowEyebrowOf(step), place: windowPlaceLineOf(step, groups), onSave: (input) => onSave(step.id, input) } : undefined}
     />
   );

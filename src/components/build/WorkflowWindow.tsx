@@ -14,7 +14,7 @@ import { fileSize } from "@/pages/site/compose/detailsModel";
 import { FactRow, RecipeButton, SegmentedField } from "@/pages/site/compose/modalRecipes";
 
 import { pieceInputsOf, type TextReaderProps } from "./TextWindow";
-import { Goes, InputRows, NUMBER_CHIP, PIECE_GRID, QUIET, RULED, SourceRow, WORDS, WindowSection, sessionDayOf } from "./windowParts";
+import { Goes, InputRows, NUMBER_CHIP, PIECE_GRID, QUIET, RULED, MissingRows, MoreDetails, SourceRow, WORDS, WindowSection, originalRows } from "./windowParts";
 import { WorkflowGraph } from "./WorkflowGraph";
 
 type View = keyof typeof WORKFLOW_COPY.views;
@@ -66,6 +66,8 @@ export function WorkflowReader(props: WorkflowReaderProps) {
         ) : (
           <p data-testid="workflow-description" style={step.text.trim() ? WORDS : QUIET}>{step.text.trim() || WORKFLOW_COPY.noDescription}</p>
         )}
+        {/* TR-09: a file with only its secrets taken out says so in Credentials, with the node each came from. */}
+        {facts.missing.cut || facts.missing.unknown ? <MissingRows testId="workflow-missing" missing={facts.missing} folded={0} kept={null} /> : null}
       </WindowSection>
       {facts.toUse.length > 0 ? (
         <WindowSection testId="workflow-to-use" title={WORKFLOW_COPY.toUse} count={String(facts.toUse.length)}>
@@ -103,8 +105,9 @@ export function WorkflowReader(props: WorkflowReaderProps) {
               {removed.map((line) => <span key={line} style={{ ...QUIET, display: "block" }}>{line}</span>)}
             </FactRow>
           ) : null}
-          {facts.inSession ? <SourceRow day={sessionDayOf(step, groups)} testId="workflow-source" /> : <FactRow label={WORKFLOW_COPY.source} testId="workflow-source">{WORKFLOW_COPY.uploaded}</FactRow>}
+          {step.source ? <SourceRow step={step} groups={groups} testId="workflow-source" /> : <FactRow label={WORKFLOW_COPY.source} testId="workflow-source">{WORKFLOW_COPY.uploaded}</FactRow>}
         </dl>
+        <MoreDetails testId="workflow-details" rows={originalRows(step)} />
       </WindowSection>
     </>
   );

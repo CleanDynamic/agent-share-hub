@@ -55,7 +55,7 @@ import { serverOf, type ToolServer } from "./toolServer";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
 import { WORKFLOW_COPY, toUseLine, workflowFactsOf, type WorkflowFacts } from "./workflowFacts";
-import { builtBySession, changedBySession, madeOutputs, madePieces, setupEntriesOf, type BuiltPiece } from "./placement";
+import { builtBySession, changedBySession, madeOutputs, madePieces, setupEntriesOf, unplacedBySession, type BuiltPiece } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -947,6 +947,8 @@ export interface ReaderMapData {
   files: MapPieceLike[];
   /** TR-02: what each step brought back, by the step's id, numbered as the List draws it. */
   outputs?: Record<string, GroupOutput[]>;
+  /** TR-09 Part 3: what no recorded step made, by its session's key. */
+  makerUnknown?: Record<string, GroupOutput[]>;
 }
 
 export function readerMap(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderMapData {
@@ -957,6 +959,7 @@ export function readerMap(tree: readonly NodeTree[], making: Making | null | und
     groups: context.groups,
     files: mapPiecesOf([...context.files.values()].map((file) => ({ id: file.id, name: file.name, madeBy: file.madeBy, ...(numbers.has(file.id) ? { number: numbers.get(file.id) } : null) })), outputs),
     outputs,
+    makerUnknown: unplacedBySession(madePieces(tree, context.topSteps)),
   };
 }
 

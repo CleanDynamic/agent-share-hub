@@ -81,6 +81,23 @@ Deno.test("with the TR types live, commands and the plan are stored inside their
   assertEquals(rows.skipped.filter((k) => k.why === "no_node_type"), []);
 });
 
+Deno.test("TR-09: code or a file no step brought back says so, and stays on its session; one a step brought back does not", () => {
+  type Piece = { key: string; kind: string; role?: string };
+  type Session = { steps: { pieces: Piece[] }[]; pieces?: Piece[] };
+  const made = (p: Piece) => ["file", "code"].includes(p.kind) && p.role !== "sent";
+  const doc = iht() as { sessions: Session[] };
+  const session = doc.sessions.find((s) => s.steps.some((t) => t.pieces.some(made))) as Session;
+  const step = session.steps.find((t) => t.pieces.some(made)) as Session["steps"][number];
+  const piece = step.pieces.find(made) as Piece;
+  const before = draftOf(doc).nodes.find((n) => n.key === piece.key);
+  assert(before?.made_by);
+  assertEquals(before.payload.unplaced, undefined);
+  step.pieces = step.pieces.filter((p) => p !== piece);
+  session.pieces = [...(session.pieces ?? []), piece];
+  const loose = draftOf(doc).nodes.find((n) => n.key === piece.key);
+  assertEquals([loose?.payload.unplaced, loose?.made_by ?? null, loose?.parent ?? null], [true, null, null]);
+});
+
 Deno.test("the n8n example: the workflow is a File inside the step it came back with", () => {
   const rows = draftOf(n8n());
   const wf = rows.nodes.find((n) => n.type === "document" && n.payload.workflow);

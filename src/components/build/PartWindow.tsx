@@ -32,6 +32,7 @@ import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { CheckActions, CheckReader, checkWordsOf } from "@/components/build/CheckWindow";
 import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
 import { TextActions, TextReader } from "@/components/build/TextWindow";
+import { PieceRecord } from "@/components/build/windowParts";
 import { WorkflowActions, WorkflowReader, workflowFileLine } from "@/components/build/WorkflowWindow";
 import { groupKey, groupKind, KIND_NAME, metLine, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
@@ -311,7 +312,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
   const kind = refKindOf(step);
   switch (step.kind) {
     case "code":
-      if (step.codeView) return <CodeReader step={step} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.codeView) return <CodeReader step={step} groups={props.groups} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           <Facts facts={[step.filename, step.language, step.entrypoint ? "start reading here" : null].filter((fact): fact is string => Boolean(fact))} />
@@ -322,6 +323,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               {PART_WINDOW_COPY.copyCode}
             </Button>
           </div>
+          <PieceRecord step={step} groups={props.groups} />
         </>
       );
     case "check":
@@ -358,6 +360,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               </Button>
             </div>
           ) : null}
+          <PieceRecord step={step} groups={props.groups} />
         </>
       );
     case "command":
@@ -775,7 +778,7 @@ function PartWindowBody(props: PartWindowProps) {
   /* TR-03: a piece a step brought back is read as a step is: "5.4 · Command · Step 5" over its name, its session under it. */
   const inside = Boolean(built?.step.madeIn);
   const eyebrow = built
-    ? inside || (built.step.kind === "code" && built.step.number)
+    ? inside || built.step.makerUnknown || (built.step.kind === "code" && built.step.number)
       ? windowEyebrowOf(built.step)
       : refKindOf(built.step)
     : step
@@ -785,7 +788,9 @@ function PartWindowBody(props: PartWindowProps) {
         : result
           ? resultTypeLine(result.facts)
           : (setupItem?.place ?? "");
-  const place = built && !inside
+  const place = built?.step.makerUnknown
+    ? windowPlaceLineOf(built.step, props.groups)
+    : built && !inside
     ? // WD-00 follow-up: "Made in Session 2 setup · Made by Step 2".
       [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
     : step
@@ -829,7 +834,7 @@ function PartWindowBody(props: PartWindowProps) {
   const action = step?.command ? (
     /* TR-05: a command is copied, not edited. */
     <CommandActions facts={step.command} phone={phone} copy={copyAndSay} />
-  ) : step && (step.written || (step.kind === "file" && step.madeIn && (step.workflow || props.onEditPiece))) ? (
+  ) : step && (step.written || (step.kind === "file" && (step.madeIn || step.makerUnknown) && (step.workflow || props.onEditPiece))) ? (
     <>
       {editPiece ? (
         <RecipeButton phone={phone} data-testid="window-edit" onClick={() => { leave(); editPiece(step.id); }}>

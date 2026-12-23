@@ -138,7 +138,7 @@ import { EditFileDialog } from "./EditFileDialog";
 import { EditTextDialog } from "./EditTextDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
-import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf, unplacedBySession } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -734,6 +734,7 @@ function SandboxPageBody() {
   }, [madeFiles, madeNames]);
   /** TR-03: every piece a step brought back, read as a step is, for its own window. */
   const madeAsBuilt = useMemo(() => madePieces(tree, steps), [steps, tree]);
+  const makerUnknownByKey = useMemo(() => unplacedBySession(madeAsBuilt), [madeAsBuilt]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
@@ -1489,7 +1490,9 @@ function SandboxPageBody() {
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
       links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
+      loose={Object.values(makerUnknownByKey).flat().map((piece) => ({ id: piece.id, name: piece.name }))}
       onOpen={openLinked}
+      onShow={select}
     />
   ) : undefined;
   const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) ? { tool: composed.composedBy } : null;
@@ -3039,6 +3042,12 @@ function SandboxPageBody() {
         await prompts.keepOwnStep(fileId);
         afterWrite();
       }),
+    /* TR-09 Part 3: a piece whose producing step was not recorded, moved into the step it came from. */
+    placeInStep: (id: string, stepId: string, number: string) =>
+      track(`Moved ${whatIs(id)} into Step ${number}`, async () => {
+        await prompts.placeInStep(id, stepId);
+        afterWrite();
+      }),
     /* SW-05a Part 1: a choice from the drop menu, one edit with one Undo (`writeDropChoice`). */
     dropChoice: (drop: DropChoiceWrite) =>
       track(drop.sentence, async () => {
@@ -3452,6 +3461,8 @@ function SandboxPageBody() {
             setupChoiceOf={setupChoiceById}
             onSendUnplaced={(fileId, promptId, number) => void stepOf.sendUnplaced(fileId, promptId, number)}
             onLeaveUnplaced={(fileId) => void stepOf.leaveUnplaced(fileId)}
+            makerUnknown={makerUnknownByKey}
+            onPlaceInStep={(id, stepId, number) => void stepOf.placeInStep(id, stepId, number)}
             onSetupPrompt={onSetupPrompt}
             canNest={canNest}
             onMoveToSession={edits.onMoveTile}

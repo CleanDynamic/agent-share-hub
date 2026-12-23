@@ -31,7 +31,9 @@ import type { DetailsHandlers, DetailsView } from "./DetailsPanel";
 import { agentRows, checkRows, codeRows, repoRows, resultRows, systemPromptRows, toolRows, type ExtraRow } from "./detailsOptional";
 import { keptCases } from "./CheckCasesField";
 import { isCodeLanguage } from "./codeModel";
-import type { CodeLanguage } from "@/lib/build/graph";
+import type { CodeLanguage, CodeSourcePatch } from "@/lib/build/graph";
+import { completenessOf, type PastedPart } from "@/lib/build/completeness";
+import type { ValueSourceFacts } from "@/lib/build/valueSource";
 import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
@@ -164,8 +166,16 @@ export function codeCurrent(view: V<"code">): CodeSeed {
     filename: value("File path", "filename") || null,
     tool: value("Generated with", "tool") || null,
     model: value("Generated with", "model") || null,
+    part: completenessOf(payloadOf(view)).cut,
+    from: view.cameFrom,
   };
 }
+
+/** TR-09: the part and the tick, only when the window's answer is not what is stored. */
+const partPatch = (payload: Record<string, unknown>, from: ValueSourceFacts | null | undefined, input: { part?: PastedPart; keepOriginal?: boolean }, changed: boolean): CodeSourcePatch => ({
+  ...(input.part !== undefined && !same(completenessOf(payload).cut, input.part) ? { part: input.part } : null),
+  ...(from && input.keepOriginal === false && (changed || from.original.length > 0) ? { keepOriginal: false } : null),
+});
 
 /** WD-13: what the window for code inside a step starts with: the lines, the language as the builder picked it, and the facts read defensively. */
 export function codeInsideCurrent(view: V<"code">): CodeInsideSeed {
@@ -179,12 +189,14 @@ export function codeInsideCurrent(view: V<"code">): CodeInsideSeed {
     facts: codeFactsOf(payload),
     fromNode: line("from_node"),
     partNote: line("part_note"),
+    part: completenessOf(payload).cut,
+    from: view.cameFrom,
   };
 }
 
 /** WD-13: write what changed (the lines and language through `onCodeSource`, every other key through `onExtras`, a key left empty goes off). */
 export function saveCodeInside(view: V<"code">, input: CodeInsideInput, h: H): void {
-  const patch: { source?: string; language?: string } = {};
+  const patch: CodeSourcePatch = partPatch(payloadOf(view), view.cameFrom, input, input.source !== view.source);
   if (input.source !== view.source) patch.source = input.source;
   if (input.language !== (view.language ?? null)) patch.language = input.language;
   if (Object.keys(patch).length > 0) h.onCodeSource?.(view.id, patch);
@@ -395,7 +407,7 @@ export function saveManual(view: V<"manual">, input: AddManualStepInput, h: H): 
 export function saveCode(view: V<"code">, input: AddCodeInput, h: H): void {
   const step = input.steps[0];
   const before = codeCurrent(view);
-  const patch: { source?: string; language?: string } = {};
+  const patch: CodeSourcePatch = partPatch(payloadOf(view), view.cameFrom, input, step?.source !== before.source);
   if (step && step.source !== before.source) patch.source = step.source;
   if (step && step.language !== (view.language ?? null)) patch.language = step.language;
   if (Object.keys(patch).length > 0) h.onCodeSource?.(view.id, patch);

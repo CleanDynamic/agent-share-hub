@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { CODE_MAX } from "@/lib/build/graph";
 import { PLAN_ITEMS_MAX, PLAN_ITEM_MAX, PLAN_STATE_MAX, TEXT_COPY, TEXT_HEADING_MAX, approachOf, splitPlan, textRefusal, textWithout, type PlanItem, type TextFacts, type TextInput } from "@/lib/build/textFacts";
+import type { ValueSourceFacts } from "@/lib/build/valueSource";
 import { scanForSecrets } from "@/lib/secrets/scan";
 import { r } from "@/lib/theme/radius";
 import { size, space } from "@/lib/theme/space";
@@ -18,6 +19,7 @@ import { t } from "@/lib/theme/tokens";
 
 import { MODAL_COPY, ModalForm, ModalShell, type EditMode } from "./ModalFrame";
 import { Block, BlockHead, FieldArea, FieldInput, HINT, Hint, IconSquare, Inline, MODAL_WIDTH, MainInput, RecipeButton } from "./modalRecipes";
+import { KeepOriginalField, keepsOriginal } from "./KeepOriginalField";
 import { DetailRows } from "./OptionalRows";
 import { OptionalField, summaryOf } from "./OptionalSection";
 import { PastedPartField, TICK_LABEL } from "./PastedPartField";
@@ -59,11 +61,13 @@ export interface AddTextDialogProps {
   /** A text that is there. */
   current?: TextFacts | null;
   edit?: EditMode<TextInput>;
+  /** TR-09: where the text that is there came from, when it was imported. */
+  source?: ValueSourceFacts | null;
 }
 
 const rowsOf = (items: readonly string[]): Row[] => items.map((text, id) => ({ id, from: text, text, state: null }));
 
-function Form({ onAdd, onCancel, plans, current, edit, phone }: Pick<AddTextDialogProps, "onAdd" | "plans" | "current" | "edit"> & { onCancel: () => void; phone: boolean }) {
+function Form({ onAdd, onCancel, plans, current, edit, source, phone }: Pick<AddTextDialogProps, "onAdd" | "plans" | "current" | "edit" | "source"> & { onCancel: () => void; phone: boolean }) {
   const [text, setText] = useState(current ? approachOf(current) : "");
   const [isPlan, setIsPlan] = useState(Boolean(current?.plan));
   /** Null while the items follow the words. */
@@ -71,6 +75,7 @@ function Form({ onAdd, onCancel, plans, current, edit, phone }: Pick<AddTextDial
   const [revisionOf, setRevisionOf] = useState<string | null>(current?.plan?.revisionOf ?? null);
   const [heading, setHeading] = useState(current?.heading ?? "");
   const [part, setPart] = useState(current?.missing.cut ?? null);
+  const [keep, setKeep] = useState(keepsOriginal(source));
   const uid = useId();
 
   const rows = own ?? rowsOf(splitPlan(text).items);
@@ -83,7 +88,9 @@ function Form({ onAdd, onCancel, plans, current, edit, phone }: Pick<AddTextDial
     text: isPlan ? textWithout(text, rows.flatMap((row) => (row.from === null ? [] : [row.from]))) : text.trim(),
     plan: isPlan ? { items: rows.filter((row) => row.text.trim()).map(({ text, state }) => ({ text, state })), revisionOf } : null,
     part,
+    ...(source ? { keepOriginal: keep } : null),
   };
+  const saysOther = Boolean(current) && [input.heading ?? "", input.text, ...(input.plan?.items ?? []).map((item) => item.text)].join("\n") !== [current?.heading ?? "", approachOf(current as TextFacts), ...(current?.plan?.items ?? []).map((item) => item.text)].join("\n");
   const empty = !input.text && !input.plan?.items.length;
   const refused = empty ? null : textRefusal(input, CODE_MAX);
 
@@ -95,6 +102,7 @@ function Form({ onAdd, onCancel, plans, current, edit, phone }: Pick<AddTextDial
           <FieldArea phone={phone} rows={8} capped titled={false} id={`${uid}-text`} aria-label={TEXT_DIALOG_COPY.text} value={text} onChange={(event) => setText(event.target.value)} />
           {found.length > 0 ? <Hint testId="text-scan">{TEXT_DIALOG_COPY.scanFound(found)}</Hint> : null}
           <PastedPartField value={part} onChange={setPart} phone={phone} />
+          <KeepOriginalField source={source} changed={saysOther} value={keep} onChange={setKeep} phone={phone} />
         </Block>
       </MainInput>
       <Block>
@@ -145,7 +153,7 @@ function Form({ onAdd, onCancel, plans, current, edit, phone }: Pick<AddTextDial
   );
 }
 
-export function AddTextDialog({ open, onOpenChange, onAdd, plans, current = null, edit }: AddTextDialogProps) {
+export function AddTextDialog({ open, onOpenChange, onAdd, plans, current = null, edit, source }: AddTextDialogProps) {
   const phone = useIsPhone();
   const close = () => onOpenChange(false);
   const then = (keep: ((input: TextInput) => void) | undefined) => (input: TextInput) => {
@@ -154,7 +162,7 @@ export function AddTextDialog({ open, onOpenChange, onAdd, plans, current = null
   };
   return (
     <ModalShell open={open} onOpenChange={onOpenChange} title={edit?.title ?? TEXT_DIALOG_COPY.title} eyebrow={edit?.eyebrow ?? TEXT_DIALOG_COPY.eyebrow} place={edit?.place} width={MODAL_WIDTH.wide} testId={edit ? "edit-text-dialog" : "add-text-dialog"}>
-      <Form plans={plans} current={current} edit={edit && { ...edit, onSave: then(edit.onSave) }} onAdd={then(onAdd)} onCancel={close} phone={phone} />
+      <Form plans={plans} current={current} source={source} edit={edit && { ...edit, onSave: then(edit.onSave) }} onAdd={then(onAdd)} onCancel={close} phone={phone} />
     </ModalShell>
   );
 }

@@ -25,7 +25,9 @@ export const COMPLETENESS_COPY = {
   notRecorded: "Not recorded",
   allKept: (n: number) => (n === 1 ? "The one line was kept." : `All ${n.toLocaleString("en-GB")} lines were kept.`),
   someKept: (kept: number, of: number) => `${kept.toLocaleString("en-GB")} of ${of.toLocaleString("en-GB")} lines were kept.`,
-  howMuchNotKnown: "How much is not known",
+  howMuchNotKnown: "How much not known",
+  /** TR-09: the row's name says how many, whatever their kinds: "Secrets removed · 2". */
+  secretsCount: (n: number) => `Secrets removed · ${n.toLocaleString("en-GB")}`,
   secret: (label: string, count: number) => `${label.replace(/^./, (first) => first.toUpperCase())} · ${count}`,
 } as const;
 
@@ -40,6 +42,9 @@ export function completenessOf(payload: unknown): Completeness {
     .sort((a, b) => b.count - a.count);
   return { cut, secrets, unknown: said.unknown === true };
 }
+
+/** Whether the record says anything is missing, or that nobody knows: when a window with nothing folded has something to say. */
+export const isMissing = (missing: Completeness): boolean => Boolean(missing.cut) || missing.secrets.length > 0 || missing.unknown;
 
 /** What a structured file's credentials are called; the rest are the shared list's own labels, without their article. */
 const STRUCTURED: Readonly<Record<string, string>> = { authentication_header: "auth header", credential_value: "credential value" };

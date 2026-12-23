@@ -34,7 +34,6 @@ export interface TextFacts {
   /** Null for text that is not a plan. */
   plan: PlanFacts | null;
   /** It came from a session log or a file, not from the builder's hands. */
-  imported: boolean;
   /** Its line in that log, when the record says. */
   logLine: number | null;
   missing: Completeness;
@@ -111,7 +110,6 @@ export function textFactsOf(payload: unknown, source?: unknown): TextFacts {
           revisionOf: said(plan.revision_of),
         }
       : null,
-    imported: isRecord(source),
     logLine: isRecord(source) && typeof source.record_index === "number" ? source.record_index : null,
     missing: completenessOf(p),
   };
@@ -266,6 +264,8 @@ export interface TextInput {
   plan: { items: PlanItem[]; revisionOf: string | null } | null;
   /** "I pasted only part of it". */
   part: PastedPart;
+  /** TR-09: on an imported text the builder changed: false keeps that it was changed, and not what it said. */
+  keepOriginal?: boolean;
 }
 
 /** Why it cannot be kept, or null. */

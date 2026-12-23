@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { installFakeDb } from "../a11y/fakeDb";
 import { signIn } from "../pagestate/network";
 import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, seedFor } from "../fixtures/map-visualiser";
+import { missingSeed, MISSING_IDS } from "../fixtures/map-visualiser/missing";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { contactSheet, PICTURES } from "./sheet";
@@ -228,7 +229,7 @@ test.describe("the tile rule walk", () => {
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await draft.page.getByRole("button", { name: "Find in build" }).first().click();
     await draft.page.getByPlaceholder("Find in build").fill("× keeps comments in a v1");
-    await expect(draft.page.getByText("1 of 1")).toBeVisible();
+    await expect(draft.page.getByTestId("find-count")).toHaveText("1 of 1");
     await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`)).toBeInViewport();
     expect(draft.errors).toEqual([]);
     await draft.close();
@@ -579,7 +580,50 @@ test.describe("the tile rule walk", () => {
     expect(draft.errors).toEqual([]);
     await draft.close();
   });
-  test.fixme("TR-09: what is missing and where it came from", async () => {});
+  test("TR-09: what is missing and where it came from", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      // The command its source cut at 200 lines: Show all shows the 200, and the row still says what is not here.
+      const shown = await open(browser, missingSeed(), `/b2/${cli.build.slug}#node-${MISSING_IDS.command}`, phone);
+      const { page } = shown;
+      const command = page.locator(`[data-testid="output-tile"][data-skel-id="${MISSING_IDS.command}"]`);
+      await command.waitFor({ timeout: 60_000 });
+      const win = page.getByTestId("part-window");
+      if (!(await win.isVisible())) await command.getByRole("button", { name: "Open command" }).click();
+      await expect(win.getByTestId("missing-cut")).toHaveText("440 lines");
+      await win.getByTestId("command-missing").scrollIntoViewIfNeeded();
+      await frame(page, phone ? "tr-09-cut-390" : "tr-09-cut");
+      await win.getByRole("button", { name: /^Show all/ }).click();
+      await expect(win).toContainText("case-200.yaml loads");
+      await expect(win.getByTestId("missing-folded")).toContainText("200 of 640 lines were kept.");
+      await expect(win.getByTestId("missing-cut")).toHaveText("440 lines");
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: the piece with no recorded step moves into Step 4, its id unchanged, and Undo puts it back.
+    const draft = await open(browser, missingSeed("draft"), `/compose/${cli.build.id}`);
+    const { page } = draft;
+    await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    const section = page.getByTestId("maker-unknown");
+    const loose = page.locator(`[data-testid="output-tile"][data-skel-id="${MISSING_IDS.unplaced}"]`);
+    await bring(page, STEP_5, 200);
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.getByRole("heading", { name: "Producing step not recorded" })).toBeVisible();
+    await expect(section.locator(`[data-skel-id="${MISSING_IDS.unplaced}"]`)).toHaveCount(1);
+    await frame(page, "tr-09-unplaced");
+    await section.getByRole("combobox").selectOption({ label: "Step 4 · Write the schema from the audit" });
+    await section.getByRole("button", { name: "Move into Step 4" }).press("Enter");
+    await expect(section).toHaveCount(0);
+    await expect(loose).toHaveCount(1);
+    await expect(loose).toContainText("4.3");
+    await loose.scrollIntoViewIfNeeded();
+    await frame(page, "tr-09-moved");
+    await page.getByTestId("title-undo").click();
+    await expect(section).toHaveCount(1);
+    await expect(loose).toHaveCount(1);
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-10: the composer (10-composer-added-step, 11-composer-moved-piece, 12-composer-add)", async () => {});
   test.fixme("TR-11: phone and every width (13-phone-step, 14-phone-check)", async () => {});
   test.fixme("TR-12: words, cleanup, the full walk", async () => {});

@@ -40,6 +40,7 @@ import { t } from "@/lib/theme/tokens";
 import { fullText } from "@/lib/theme/truncate";
 
 import type { HelpersRead } from "@/lib/build/agentCode";
+import type { ValueSourceFacts } from "@/lib/build/valueSource";
 import type { RuntimePatch } from "@/lib/build/graph";
 import type { RuntimeView } from "./runtimeView";
 import type { DecisionDraft } from "@/lib/build/decisionDraft";
@@ -91,7 +92,7 @@ import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
 import { ROUTE, textLinkBox } from "./tileRecipes";
 import type { RunHostChoice } from "./ModelRunFields";
 import type { ConnectionParts } from "@/lib/build/connectionParts";
-import type { CheckCase, CheckFacts, CheckRun, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
+import type { CheckCase, CheckFacts, CheckRun, CodeSourcePatch, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
 import type { Gate } from "@/lib/build/teamFields";
 import type { AgentSetupValue } from "./AgentSetupFields";
 import type { OtherSession } from "./SessionExtrasFields";
@@ -328,6 +329,8 @@ export interface CodeView extends InputsView {
   inside?: CodeInside;
   /** WD-13: the code of this build "From an earlier step" can take. */
   earlierChoices?: readonly { id: string; name: string; source: string }[];
+  /** TR-09: where it came from, when it was imported. */
+  cameFrom?: ValueSourceFacts | null;
 }
 
 /** CA-03 P5: how the build checked its work. */
@@ -481,7 +484,7 @@ export interface DetailsHandlers {
   /** WD-13 Part 3: "Attach code" on a manual step's window: opens Add code, aimed at that step. Absent: it is not offered. */
   onAttachCode?: (manualId: string) => void;
   /** CA-18: a piece of code's lines and language, written for what changed. */
-  onCodeSource?: (id: string, patch: { source?: string; language?: string }) => void;
+  onCodeSource?: (id: string, patch: CodeSourcePatch) => void;
   /** CA-05 P5: the sessions this one ran at the same time as; the pairing is written both ways. Absent: the menu is not shown. */
   onSessionTogether?: (key: string, keys: string[]) => void;
   /** CA-04 P5: say how a tool was connected and where an MCP server ran. Absent: the choice rows are not shown. */

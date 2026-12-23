@@ -622,7 +622,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const maker = makerOf.get(id);
     return groupOfTile(steps, id) ?? (maker ? (groupOfTile(steps, maker) ?? maker) : null);
   };
-  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
+  /** TR-09 Part 3: the session that shows a piece whose producing step was not recorded; the last one when it names none. */
+  const unmadeIn = (id: string): string | undefined => {
+    const key = Object.entries(view.map?.makerUnknown ?? {}).find(([, pieces]) => pieces.some((piece) => piece.id === id))?.[0];
+    return key === "" ? sessions[sessions.length - 1]?.key : key;
+  };
+  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? unmadeIn(id);
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
@@ -825,7 +830,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const at = view.focus;
     if (!tileFocusKey || !at) return;
     const group = holderOf(at.id);
-    if (!group) return;
+    if (!group && !unmadeIn(at.id)) return;
     if (detailsShown) {
       select(at.id);
       return;
@@ -1019,6 +1024,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     reader: true,
     // SW-02 P2, TR-02: what each step brought back, inside it, numbered in its group.
     outputs: windowOutputs,
+    // TR-09: what an import could not place inside a step, at the end of its session.
+    makerUnknown: view.map?.makerUnknown,
     // SW-05: what each session built, below its steps; each session's Setup row, whose names open the session's window.
     built: builtList,
     setupEntries: view.setup,

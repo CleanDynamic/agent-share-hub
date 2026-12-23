@@ -15,6 +15,7 @@ import { r } from "@/lib/theme/radius";
 import { size, space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 
+import { KeepOriginalField, keepsOriginal } from "./KeepOriginalField";
 import { MODAL_COPY, ModalForm, ModalShell } from "./ModalFrame";
 import { Block, BlockHead, FieldArea, FieldInput, Hint, IconSquare, Inline, MODAL_WIDTH, MainInput, RecipeButton } from "./modalRecipes";
 import { TICK_LABEL } from "./PastedPartField";
@@ -58,6 +59,7 @@ function Form({ step, onSave, onCancel, phone }: { step: Step; onSave: (input: F
   const [isWorkflow, setIsWorkflow] = useState(Boolean(flow));
   const [platform, setPlatform] = useState(flow?.platform ?? "");
   const [rows, setRows] = useState<Row[]>((flow?.toUse ?? []).map((row, id) => ({ id, action: row.action, what: row.what, where: row.where ?? NO_NODE, note: row.storedNote ?? "" })));
+  const [keep, setKeep] = useState(keepsOriginal(step.source));
   const uid = useId();
   /** Read from the file: it stays the workflow it is, for the platform it is for. */
   const read = Boolean(flow && flow.nodes.length > 0);
@@ -67,7 +69,9 @@ function Form({ step, onSave, onCancel, phone }: { step: Step; onSave: (input: F
     title,
     description: description.trim() || null,
     workflow: isWorkflow ? { platform, toUse: rows.filter((row) => row.what.trim() || row.note.trim()).map(({ action, what, where, note }) => ({ action, what, ...(where ? { where } : null), ...(note.trim() ? { note } : null) })) } : null,
+    ...(step.source ? { keepOriginal: keep } : null),
   };
+  const saysOther = title.trim() !== (step.fileFacts?.name ?? "") || description.trim() !== step.text.trim();
   const missing = !title.trim() ? FILE_DIALOG_COPY.name : isWorkflow && !platform.trim() ? FILE_DIALOG_COPY.platform : null;
   const refused = missing ? null : fileRefusal(input);
   const found = scanForSecrets([description, ...rows.flatMap((row) => [row.what, row.note])].join("\n")).map((hit) => hit.kind);
@@ -81,6 +85,7 @@ function Form({ step, onSave, onCancel, phone }: { step: Step; onSave: (input: F
           <BlockHead label={FILE_DIALOG_COPY.description} htmlFor={`${uid}-about`} />
           <FieldArea phone={phone} rows={3} titled={false} id={`${uid}-about`} aria-label={FILE_DIALOG_COPY.description} value={description} onChange={(event) => setDescription(event.target.value)} />
           {found.length > 0 ? <Hint testId="file-scan">{FILE_DIALOG_COPY.scanFound(found)}</Hint> : null}
+          <KeepOriginalField source={step.source} changed={saysOther} value={keep} onChange={setKeep} phone={phone} />
         </Block>
       </MainInput>
       <Block>

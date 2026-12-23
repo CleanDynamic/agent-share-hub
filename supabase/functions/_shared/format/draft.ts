@@ -323,6 +323,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     // TR-07: and a workflow file's.
     if (payload.workflow) Object.assign(payload, workflowForStorage(payload));
     if (step !== null) payload.order = order;
+    // TR-09: no source records the step that made it, so it stands on its session until the builder moves it. Nothing is made up for it.
+    else if (type === "code" || type === "document") payload.unplaced = true;
     const title = str(name?.value) ?? (kind === "code" ? str(payload.filename) : null);
     node({
       key,

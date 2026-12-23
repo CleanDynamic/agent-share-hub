@@ -130,6 +130,6 @@ describe("the window (Part 3)", () => {
 
   it("a part the source cut is said, with what is not known", async () => {
     const win = await opened(withPayload(plan, { completeness: { cut_by_source: {} } }), plan.id);
-    expect(within(win).getByTestId("missing-cut").textContent).toBe("How much is not known");
+    expect(within(win).getByTestId("missing-cut").textContent).toBe("How much not known");
   });
 });

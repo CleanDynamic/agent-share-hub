@@ -27,6 +27,8 @@ import { copyText } from "@/lib/connect/copyText";
 import { scanForSecrets } from "@/lib/secrets/scan";
 import { r } from "@/lib/theme/radius";
 import { space } from "@/lib/theme/space";
+import type { PastedPart } from "@/lib/build/completeness";
+import type { ValueSourceFacts } from "@/lib/build/valueSource";
 import { t, tokenAlpha } from "@/lib/theme/tokens";
 import { DM_MONO, textStep } from "@/lib/theme/type";
 
@@ -34,8 +36,10 @@ import { CODE_DIALOG_COPY } from "./AddCodeDialog";
 import { fileInk } from "./canvasRecipes";
 import { codeLanguageFor, isCodeLanguage, lineCount, readCodeFile } from "./codeModel";
 import { HideButton, HiddenRow, HideScope, HideSection } from "./HideOptional";
+import { KeepOriginalField, keepsOriginal } from "./KeepOriginalField";
 import { MODAL_COPY, ModalForm, ModalShell, type EditMode } from "./ModalFrame";
 import { Block, BlockHead, FieldArea, FieldInput, FileButton, Hint, Inline, MODAL_WIDTH, SegmentedField, TextLink } from "./modalRecipes";
+import { PastedPartField } from "./PastedPartField";
 import { PickMenu } from "./PickMenu";
 
 /** What the window hands back: the lines, the language and every key it owns (a key left empty is taken off). */
@@ -45,6 +49,10 @@ export interface CodeInsideInput {
   languageSet: boolean;
   filename: string | null;
   extras: Record<string, unknown>;
+  /** TR-09 Part 4: "I pasted only part of it". */
+  part?: PastedPart;
+  /** TR-09 Part 2: on imported code the builder changed: whether what it said is kept. */
+  keepOriginal?: boolean;
 }
 
 export interface CodeInsideSeed {
@@ -56,6 +64,8 @@ export interface CodeInsideSeed {
   /** The build's own code or file it was taken from, and which part of the file it is (WD-13 keys). */
   fromNode: string | null;
   partNote: string | null;
+  part: PastedPart;
+  from?: ValueSourceFacts | null;
 }
 
 export interface EarlierChoice {
@@ -157,6 +167,8 @@ function Form({ inside, seed, earlierChoices = [], onOpen, edit, phone }: Pick<C
   const [changedNote, setChangedNote] = useState(facts.changedNote ?? "");
   const [needs, setNeeds] = useState(facts.needs ?? "");
   const [happened, setHappened] = useState(facts.whatHappened ?? "");
+  const [part, setPart] = useState<PastedPart>(seed.part);
+  const [keep, setKeep] = useState(keepsOriginal(seed.from));
   const [view, setView] = useState<View>("changes");
   const [wide, setWide] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -198,7 +210,7 @@ function Form({ inside, seed, earlierChoices = [], onOpen, edit, phone }: Pick<C
       });
     }
     if (made) Object.assign(extras, { changed_after: changedAfter, changed_note: changedAfter && changedAfter !== "none" ? changedNote.trim() || null : null });
-    edit.onSave({ source: notShared ? "" : source, language, languageSet: Boolean(chosen), filename: filename.trim() || null, extras });
+    edit.onSave({ source: notShared ? "" : source, language, languageSet: Boolean(chosen), filename: filename.trim() || null, extras, part: notShared ? seed.part : part, ...(seed.from ? { keepOriginal: keep } : null) });
   };
 
   const take = async (list: FileList | null) => {
@@ -257,7 +269,13 @@ function Form({ inside, seed, earlierChoices = [], onOpen, edit, phone }: Pick<C
     </BlockHead>
   );
 
-  const scan = <Hint testId="code-scan">{found.length > 0 ? CODE_DIALOG_COPY.scanFound(found) : CODE_DIALOG_COPY.scanClear}</Hint>;
+  const scan = (
+    <>
+      <Hint testId="code-scan">{found.length > 0 ? CODE_DIALOG_COPY.scanFound(found) : CODE_DIALOG_COPY.scanClear}</Hint>
+      {typed && !readOnly ? <PastedPartField value={part} onChange={setPart} phone={phone} /> : null}
+      <KeepOriginalField source={seed.from} changed={source !== seed.source} value={keep} onChange={setKeep} phone={phone} />
+    </>
+  );
 
   /* ── the code, as each place draws it ── */
   const codeBlock = (

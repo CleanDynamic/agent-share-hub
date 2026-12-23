@@ -20,6 +20,8 @@ import {
   groupOfStep,
   isCountedPrompt,
   shownGroups,
+  CODE_PROMPT_NAME,
+  isMakerUnknown,
   makersOf,
   RESULT_TYPE,
   stepLabel,
@@ -33,6 +35,7 @@ import {
   type SessionGroup,
   type Step,
 } from "@/lib/build/graph";
+import { valueSourceOf } from "@/lib/build/valueSource";
 import type { SessionPrompt } from "@/lib/build/sessions";
 import type { NodeTree } from "@/lib/build/types";
 import { modelLabel } from "@/lib/models/registry";
@@ -243,15 +246,16 @@ function codeView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>):
 /** WD-13 Part 2: code a step made is its output, not a step: it opens as the code it is. */
 function madeCodeView(node: NodeTree, ctx: ViewContext): CodeView | null {
   const inside = codeInsideOf(ctx.tree, node.id);
-  if (!inside || inside.role !== "made") return null;
+  const loose = isMakerUnknown(node, makersOf(ctx.tree));
+  if (!loose && inside?.role !== "made") return null;
   const payload = payloadOf(node);
   const source = typeof payload.source === "string" ? payload.source : "";
   return {
     kind: "code",
     id: node.id,
-    number: inside.number,
+    number: loose ? "" : (inside?.number ?? ""),
     title: node.title,
-    defaultTitle: inside.name,
+    defaultTitle: inside?.name ?? CODE_PROMPT_NAME,
     language: typeof payload.language === "string" ? payload.language : null,
     filename: typeof payload.filename === "string" ? payload.filename : null,
     source,
@@ -262,7 +266,7 @@ function madeCodeView(node: NodeTree, ctx: ViewContext): CodeView | null {
     options: [],
     goesInto: [],
     makes: [],
-    inside,
+    ...(inside && !loose ? { inside } : null),
     earlierChoices: earlierChoicesOf(ctx.tree, node.id),
   };
 }
@@ -538,7 +542,7 @@ export function resolveView(ctx: ViewContext): DetailsView | null {
   if (!found) return null;
   // CA-15 P11: what the node stores, for the Optional rows a tile shows.
   const node = ctx.selectedId ? findNode(ctx.tree, ctx.selectedId) : null;
-  const view = node && found.kind !== "session" ? { ...found, payload: payloadOf(node) } : found;
+  const view = node && found.kind !== "session" ? { ...found, payload: payloadOf(node), ...(found.kind === "code" ? { cameFrom: valueSourceOf(node.payload, node.source_ref) } : null) } : found;
   // CA-13: a runtime tile also carries when it runs.
   const step = flatten(ctx.steps).find((candidate) => candidate.id === ctx.selectedId);
   const all = piecesOf(ctx);

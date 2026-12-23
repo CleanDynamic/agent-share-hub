@@ -6,10 +6,11 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { stepLabel, type SessionGroup, type Step } from "@/lib/build/graph";
 import { stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { isMissing } from "@/lib/build/completeness";
 import { TEXT_COPY, approachOf, changeWords, copyAsFresh, copyAsRecorded, type PlanLink, type TextFacts } from "@/lib/build/textFacts";
 import { FactRow, RecipeButton } from "@/pages/site/compose/modalRecipes";
 
-import { Goes, InputRows, MissingRows, MoreDetails, NUMBER_CHIP, PIECE_GRID, PieceRow, QUIET, RULED, SourceRow, WORDS, WindowSection, logLineRows, sessionDayOf, type PieceRef } from "./windowParts";
+import { Goes, InputRows, MissingRows, MoreDetails, NUMBER_CHIP, PIECE_GRID, PieceRow, QUIET, RULED, SourceRow, WORDS, WindowSection, logLineRows, originalRows, type PieceRef } from "./windowParts";
 
 export interface TextReaderProps {
   step: Step;
@@ -60,7 +61,7 @@ export function TextReader(props: TextReaderProps) {
             <p style={QUIET}>{TEXT_COPY.noItems}</p>
           )
         ) : null}
-        {facts.missing.cut || facts.missing.secrets.length > 0 ? <MissingRows testId="text-missing" missing={facts.missing} folded={0} kept={null} /> : null}
+        {isMissing(facts.missing) ? <MissingRows testId="text-missing" missing={facts.missing} folded={0} kept={null} /> : null}
       </WindowSection>
       {plan && stated.length > 0 ? (
         <WindowSection testId="plan-states" title={TEXT_COPY.states}>
@@ -89,9 +90,9 @@ export function TextReader(props: TextReaderProps) {
               <Goes testId="text-came-open" label={COMMAND_COPY.opens(stepLabel(holder.number))} onOpen={() => onOpen(holder.id)}>{stepLabel(holder.number)}</Goes>
             </FactRow>
           ) : null}
-          {facts.imported ? <SourceRow day={sessionDayOf(step, groups)} testId="text-source" /> : null}
+          <SourceRow step={step} groups={groups} testId="text-source" />
         </dl>
-        <MoreDetails testId="text-details" rows={logLineRows(facts.logLine)} />
+        <MoreDetails testId="text-details" rows={[...originalRows(step), ...logLineRows(facts.logLine)]} />
       </WindowSection>
     </>
   );

@@ -32,7 +32,6 @@ export interface CommandFacts {
   /** The source said where it stood among what its step did. False: "Order not recorded". */
   ordered: boolean;
   /** It came from a session log, not from a person's hands. */
-  imported: boolean;
   /** Its line in that log, when the record says. */
   logLine: number | null;
   missing: Completeness;
@@ -69,7 +68,6 @@ export const COMMAND_COPY = {
   shell: "Shell",
   listedIn: "Listed in",
   source: "Source",
-  imported: "Imported session",
   sessionLog: (day: string) => (day ? `From the session log, ${day}` : "From the session log"),
   builder: "The builder",
   moreDetails: "More details",
@@ -122,7 +120,6 @@ export function commandFactsOf(payload: unknown, source?: unknown): CommandFacts
     outputLines: count(output.lines) ?? (text ? outputLinesOf(text).length : null),
     where: said(p.where),
     ordered: typeof p.order === "number",
-    imported: isRecord(source),
     logLine: isRecord(source) ? count(source.record_index) : null,
     missing: completenessOf(p),
   };

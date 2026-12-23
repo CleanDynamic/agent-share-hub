@@ -16,7 +16,7 @@ import { t } from "@/lib/theme/tokens";
 import { FactRow, RecipeButton, TextLink } from "@/pages/site/compose/modalRecipes";
 
 import { LinkPicker } from "./TriedSection";
-import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, logLineRows, sessionDayOf, type PieceRef } from "./windowParts";
+import { BOX, Goes, Head, InputRows, MissingRows, MoreDetails, PRE, QUIET, RULED, SECTION, SourceRow, WORDS, logLineRows, type PieceRef } from "./windowParts";
 
 export interface CommandReaderProps {
   step: Step;
@@ -132,7 +132,7 @@ export function CommandReader(props: CommandReaderProps) {
               <LinkPicker label={TRIED_COPY.addToCheck} find={TRIED_COPY.findCheck} rows={addTo.map((check) => ({ id: check.id, number: check.number, name: stepTitle(check), line: refKindOf(check) }))} onPick={(id) => onTried(id, [...(addTo.find((check) => check.id === id)?.check?.tried?.ids ?? []), step.id])} />
             </FactRow>
           ) : null}
-          {facts.imported ? <SourceRow day={sessionDayOf(step, groups)} testId="command-source" /> : null}
+          <SourceRow step={step} groups={groups} testId="command-source" />
         </dl>
         <MoreDetails testId="command-details" rows={[...(facts.shell ? [{ label: COMMAND_COPY.shell, value: facts.shell }] : []), ...logLineRows(facts.logLine)]} />
       </section>
