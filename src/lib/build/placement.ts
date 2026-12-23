@@ -14,9 +14,9 @@
  */
 
 import { VERSION_COPY, agentVersionsOf, isVersioned } from "./agentVersions";
-import { attachmentOwners, builtSteps, buildSteps, madeCodeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
+import { attachmentOwners, builtSteps, buildSteps, madeSteps, groupKey, stepLabel, stepTitle, type SessionGroup, sessionGroups, FILE_TYPE, CODE_TYPE, makersOf, OUTPUT_TYPES, isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeByOf, REPO_TYPE, RESULT_TYPE, repoUsagesOf, type Step } from "./graph";
 import { setupItemsOf, setupOfNode, SETUP_KIND_LABEL } from "./setup";
-import { groupPlaces, shownNumberOf, stepGroupsOf, type StepGroup } from "./stepGroups";
+import { groupOutputs, groupPlaces, shownNumberOf, stepGroupsOf, type GroupOutput, type StepGroup } from "./stepGroups";
 import { REPO_USAGE_LABEL } from "./sourceTiles";
 import { STEP_ANSWERS_COPY, testsLabel, type Tested } from "./stepAnswers";
 import type { NodeTree } from "./types";
@@ -209,12 +209,25 @@ export function madeInSession(tree: readonly NodeTree[], steps: readonly Step[] 
   return out;
 }
 
-/** WD-14: the code each step made, as pieces a window can open. Not built pieces: no List or Map draws them. */
-export function madeCodePieces(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): BuiltPiece[] {
-  const numberOf = new Map<string, string>();
-  const walk = (list: readonly Step[]) => list.forEach((step) => (numberOf.set(step.id, step.number), walk(step.children), walk(step.sentWith ?? [])));
-  walk(steps);
-  return madeCodeSteps(tree).map(({ step, madeBy }) => ({ step, madeBy: madeBy && numberOf.has(madeBy) ? { id: madeBy, number: numberOf.get(madeBy) as string } : null, session: step.session ?? null }));
+/**
+ * WD-14, TR-03: every piece a step brought back, numbered as the List numbers it ("4.2") and knowing the step it sits in: what a menu,
+ * a window, a copy and an address of one read. Code whose step is not in the build is here too, with no number; the List draws no such
+ * piece, and it still opens.
+ */
+export function madePieces(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): BuiltPiece[] {
+  const places = groupPlaces(stepGroupsOf(steps, tree));
+  const sessions = new Map(steps.map((step) => [step.id, step.session ?? null]));
+  return madeSteps(tree).flatMap(({ step }): BuiltPiece[] => {
+    const place = places.get(step.id);
+    if (!place || place.piece.role !== "output") return step.kind === "code" ? [{ step, madeBy: null, session: step.session ?? null }] : [];
+    const maker = { id: place.group.id, number: place.group.number };
+    return [{ step: { ...step, number: place.piece.number, madeIn: maker }, madeBy: maker, session: step.session ?? sessions.get(maker.id) ?? null }];
+  });
+}
+
+/** TR-03: what each step brought back, by the step's id, each with the piece itself: what the List draws inside the step. */
+export function madeOutputs(tree: readonly NodeTree[], steps: readonly Step[] = buildSteps(tree)): Record<string, GroupOutput[]> {
+  return groupOutputs(stepGroupsOf(steps, tree), new Map(madePieces(tree, steps).map((piece): [string, Step] => [piece.step.id, piece.step])));
 }
 
 /** AG-01: what follows a made piece's name: "v1, made in Step 3", "v2, changed in Step 7", or "Made in Session 2" when no step names it. */
@@ -282,8 +295,8 @@ export function sessionNumbersOf(tree: readonly NodeTree[], making: Making | nul
   return (key) => numbers.get(key) ?? null;
 }
 
-/** The words for what a notification names (`stepNameOf`): "Step 4" for a number, else the piece's name as it is. */
-export const stepPhrase = (name: string): string => (/^\d/.test(name) ? `Step ${name}` : name);
+/** The words for what a notification names (`stepNameOf`): "Step 4" for a step's number, else the piece's name as it is ("4.2 · Code · Step 4" already says its step). */
+export const stepPhrase = (name: string): string => (/^\d+(?![\d.])/.test(name) ? `Step ${name}` : name);
 
 /* ── SW-08: what a check tested ── */
 

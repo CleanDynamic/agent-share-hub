@@ -129,6 +129,12 @@ export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): s
 /** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
 export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
 
+/** TR-03: where a step or a piece is, said one way everywhere one is quoted, attached, saved or listed: "Step 4 · Prompt", "4.2 · Code · Step 4". */
+export const placeNameOf = (number: string, kind: string): string => {
+  const parent = parentNumberOf(number);
+  return parent ? [number, kind, stepLabel(parent)].join(" · ") : [stepLabel(number), kind].join(" · ");
+};
+
 /** SW-02's words. TR-02: a piece's place is its step, "4.2 · Code · Step 4". */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => stepLabel(number),
@@ -163,14 +169,16 @@ export interface GroupOutput {
   name: string;
   /** TR-02: "Code · TypeScript · 84 lines". Absent where only a file's name is known. */
   eyebrow?: string;
+  /** TR-03: the piece itself, read as a step is, where the page has the build's nodes: its tile is then a full card. Absent: its number, kind and name. */
+  step?: Step;
 }
 
-/** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
-export function groupOutputs(groups: readonly StepGroup[]): Record<string, GroupOutput[]> {
+/** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. `pieces` gives each its own step (`madeOutputs`). */
+export function groupOutputs(groups: readonly StepGroup[], pieces?: ReadonlyMap<string, Step>): Record<string, GroupOutput[]> {
   const out: Record<string, GroupOutput[]> = {};
   for (const group of groups) {
     const made = group.pieces.filter((piece) => piece.kind === "made");
-    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null) }));
+    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null), ...(pieces?.has(piece.id) ? { step: pieces.get(piece.id) as Step } : null) }));
   }
   return out;
 }

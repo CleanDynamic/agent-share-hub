@@ -15,7 +15,8 @@
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
 import { useSayCopied } from "@/components/build/justCopied";
-import { outputsOfFiles } from "@/lib/build/stepGroups";
+import { outputsOfFiles, placeNameOf } from "@/lib/build/stepGroups";
+import { refKindOf } from "@/lib/build/postRefs";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
@@ -201,10 +202,10 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     visit(steps);
     // SW-05: a piece a session built opens its window like any step.
     visit((view.built ?? []).map((piece) => piece.entry));
-    // WD-14: the code a step made opens its window too.
-    visit((view.madeCode ?? []).map((piece) => piece.entry));
+    // TR-03: every piece a step brought back opens its window too.
+    visit((view.made ?? []).map((piece) => piece.entry));
     return out;
-  }, [steps, view.built, view.madeCode]);
+  }, [steps, view.built, view.made]);
   /* Prompt 22: the Map is offered on a phone too, read only, in a well that pans and zooms. */
   const map = lens === "map" && view.mapAvailable;
   return { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map };
@@ -452,6 +453,8 @@ const TILE_KIND: Record<string, string> = { prompt: "Prompt", code: "Code", file
 export function stepHead(step: Step): { label: string; rest: string } {
   const [kind, ...more] = typeLineOf(step).split(" · ");
   const word = kind || TILE_KIND[step.kind] || step.kind;
+  // TR-03: a piece inside a step is named by its number and its step, "4.2 · Code · Step 4".
+  if (step.madeIn) return { label: placeNameOf(step.number, refKindOf(step)), rest: more.join(" · ") };
   return { label: step.number ? `Step ${step.number} · ${word}` : word, rest: more.join(" · ") };
 }
 
@@ -589,7 +592,7 @@ export const MAP_HINT_COPY = {
 
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   /** WD-00 follow-up: what each session built, so a built piece opens its window as a step does. */
-  const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
+  const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
   const { steps } = view;
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, toolOf, flat, map } = local;
@@ -615,7 +618,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** The session that holds a step, a tile inside one, or a piece a session built. */
   const topIds = useMemo(() => new Set(steps.map((entry) => entry.step.id)), [steps]);
-  const sessionHolding = (id: string) => sessions.find((session) => session.stepIds.includes(id))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
+  /** TR-03: the top-level step a piece is inside: by its nesting, or the step that brought it back. Null for a step of its own. */
+  const makerOf = useMemo(() => new Map((view.made ?? []).flatMap((piece): [string, string][] => (piece.madeBy ? [[piece.entry.step.id, piece.madeBy.id]] : []))), [view.made]);
+  const holderOf = (id: string): string | null => {
+    const maker = makerOf.get(id);
+    return groupOfTile(steps, id) ?? (maker ? (groupOfTile(steps, maker) ?? maker) : null);
+  };
+  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
@@ -696,7 +705,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const revealStep = (id: string) => {
     openHolders(id);
     // SW-03 P3 (README Decision 12): a tile inside a step has no card of its own: its group is scrolled to and rung.
-    const group = groupOfTile(steps, id);
+    const group = holderOf(id);
     // BP-03's look for the card until it is drawn: a part or a session that opens draws its tiles a frame or two later.
     window.cancelAnimationFrame(revealFrame.current);
     let tries = 0;
@@ -766,7 +775,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     mapWas.current = map;
     if (!selectedId) return;
     if (!map) return revealStep(selectedId);
-    return landWhenDrawn(() => mapTileOf(selectedId) ?? mapTileOf(groupOfTile(steps, selectedId) ?? ""));
+    return landWhenDrawn(() => mapTileOf(selectedId) ?? mapTileOf(holderOf(selectedId) ?? ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
   /* BP-07: the side column holds Details alone while the Map shows. */
@@ -795,7 +804,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   useEffect(() => {
     const at = view.focus;
     if (!tileFocusKey || !at) return;
-    const group = groupOfTile(steps, at.id);
+    const group = holderOf(at.id);
     if (!group) return;
     if (detailsShown) {
       select(at.id);

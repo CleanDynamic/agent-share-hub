@@ -821,7 +821,7 @@ function BuildPageBody() {
      for the tiles' feet and the heads. The counts are one request, started with the page (the comments themselves wait until the
      section is near). */
   const pieceDirectory = useMemo(
-    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, outputs: reader.map.outputs, built: reader.built, setup: reader.setup }) : null),
+    () => (build && reader ? buildPieceDirectory({ steps: reader.steps, groups: reader.map.groups ?? [], making: reader.making, build: { id: build.id, title: build.title, slug: build.slug }, files: reader.map.files, outputs: reader.map.outputs, made: reader.made, built: reader.built, setup: reader.setup }) : null),
     [build, reader],
   );
   /* CN-04: a piece's own address shares as that piece: its name, its words and its picture, else the build's cover. */

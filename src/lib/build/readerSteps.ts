@@ -9,7 +9,7 @@
 // suggest.ts. Only the uses the maker accepted are published.
 
 import { countsOfSteps } from "./stepAndOutputCounts";
-import { groupOutputs, stepGroupsOf, type GroupOutput } from "./stepGroups";
+import type { GroupOutput } from "./stepGroups";
 import { customEntryOf, labelOf } from "@/lib/build/customEntry";
 import { routeOf, type RouteStop } from "./route";
 import { ROUTE_VIEW_COPY } from "./routeView";
@@ -53,7 +53,7 @@ import {
 import { serverOf, type ToolServer } from "./toolServer";
 import { DECISION_TYPE } from "./decision";
 import { runtimeNeeds } from "./runtimeNeeds";
-import { builtBySession, changedBySession, madeCodePieces, setupEntriesOf, type BuiltPiece } from "./placement";
+import { builtBySession, changedBySession, madeOutputs, madePieces, setupEntriesOf, type BuiltPiece } from "./placement";
 import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItemsOf, type SetupItem, type SetupKind, type SetupLoaded, type SetupRule, type SetupServer } from "./setup";
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
@@ -847,10 +847,10 @@ export function readerChanged(tree: readonly NodeTree[], making: Making | null |
   return [...changedBySession(tree, contextFor(tree, making, media).topSteps).values()].flat();
 }
 
-/** WD-14: the code each step made, as the reader gets it: it opens a window, and no List or Map draws it. */
-export function readerMadeCode(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
+/** WD-14, TR-03: every piece a step brought back, as the reader gets it: the List draws it inside its step, and it opens a window like any step. */
+export function readerMade(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderBuilt[] {
   const context = contextFor(tree, making, media);
-  return madeCodePieces(tree, context.topSteps).map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
+  return madePieces(tree, context.topSteps).map((piece) => ({ entry: readerStep(piece.step, context, false), madeBy: piece.madeBy, session: piece.session }));
 }
 
 /** SV-27 P6: every setup as the reader gets it, by owner: a session's key, or `agent:<id>` for an agent's own setup. */
@@ -902,7 +902,7 @@ export interface ReaderMapData {
 
 export function readerMap(tree: readonly NodeTree[], making: Making | null | undefined, media: ReadonlyMap<string, ReaderMedia> = new Map()): ReaderMapData {
   const context = contextFor(tree, making, media);
-  const outputs = groupOutputs(stepGroupsOf(context.topSteps, tree));
+  const outputs = madeOutputs(tree, context.topSteps);
   const numbers = new Map(Object.values(outputs).flatMap((list) => list.map((one): [string, string] => [one.id, one.number])));
   return {
     groups: context.groups,

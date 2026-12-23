@@ -84,7 +84,9 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
-import { groupCountIds, insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { COMMAND_COPY, commandSampleOf } from "@/lib/build/commandFacts";
+import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -917,6 +919,7 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
+  if (step.inside && step.number.includes(".")) return placeNameOf(step.number, refKindOf(step));
   if (step.inside) return [step.number || null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
@@ -1199,24 +1202,94 @@ function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, head
   return headSaysIt ? { ink: fileInk(use.order, theme) } : { ink: fileInk(use.order, theme), usedIn: use.line };
 }
 
-/** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
-function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
-  const selected = props.selectedId === output.id;
+/** A made piece is not dragged, so its card tells no nesting where it is. */
+const NO_NEST = () => undefined;
+
+/** TR-03: the kinds a made piece has a window of its own to edit in, in the composer. A command and a text open read only (`SandboxPage`). */
+const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file"]);
+
+/** TR-03: a made piece's menu. A reader has the piece menu every step has (CS-05); the builder has Edit, its step, and Remove. */
+function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
+  const { phone } = props;
+  const openStep = () => of && props.onSelect(of.id);
+  if (props.reader) return <ReaderMenu step={piece} noun={refKindOf(piece)} phone={phone} inStep={of ? { number: of.number, onOpen: openStep } : undefined} />;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <TileOptions label={`${piece.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
+          {props.onEditTile && EDITS_IN_COMPOSER.has(piece.kind) ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
+          {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
+          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number)} phone={phone} onSelect={() => props.onRemove(piece.id)} />
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** TR-03: the sample inside a made piece: three numbered lines of code, a file's preview, a command's last lines, two lines of a text. Null: nothing past its title. */
+function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactNode {
+  if (piece.kind === "code") {
+    const lines = piece.text.replace(/(\r?\n)+$/, "").split(/\r?\n/);
+    /* WD-14: what is shared, and where it changes an earlier version, stays above the code; the line over the title has said the language and the length. */
+    const view = piece.codeView;
+    return (
+      <>
+        {view && (view.notShared || view.changes || view.changesOnly) ? <CodeMonoLine step={piece} /> : null}
+        <CodePartLine step={piece} />
+        {piece.text.trim() ? <SmallCodeWell text={piece.text} lines={full ? lines.length : CODE_TILE_LINES} label={`${KIND_NAME.code}: ${stepTitle(piece)}`} /> : null}
+      </>
+    );
+  }
+  if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
+  if (piece.kind === "command") {
+    const sample = piece.command ? commandSampleOf(piece.command) : [];
+    return sample.length > 0 ? (
+      <pre data-testid="command-output-sample" aria-label={COMMAND_COPY.output} style={{ margin: 0, padding: `${space[2]}px ${space[3]}px`, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: r.card, boxShadow: t.wellShadow, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, overflowX: "auto" }}>
+        <FindHit text={sample.join("\n")} />
+      </pre>
+    ) : null;
+  }
+  /* A text whose first line is its name does not say it twice. */
+  const words = piece.text.trim();
+  const title = stepTitle(piece);
+  const rest = words.startsWith(title) ? words.slice(title.length).trim() : words;
+  return rest ? <p data-testid="text-sample" style={wholeIf(full, { ...text(textStep.body, 400, t.text2), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 })}>{rest}</p> : null;
+}
+
+/**
+ * TR-03 (tile rule, "The card, for every kind"): a piece a step brought back, as a full card inside it: its number, its kind and two
+ * facts, its name, a short sample, its facts, one Open link and its menu. `of` is the step it is drawn in; null where it is drawn on
+ * its own (a quote, a post, Library). Where a page knows only a file's name (`output.step` absent) it is its number, kind and name.
+ */
+function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | null; props: BuildListProps }) {
+  const piece = output.step ?? null;
+  const { phone } = props;
+  const picked = usePicked(output.id);
+  const selected = props.selectedId === output.id || picked;
   const said = useSaidAbove();
   const focus = useItemRing(output.id);
+  const cardRef = useCardRef(output.id, NO_NEST);
   const full = useTileFull();
+  const eyebrow = piece ? cardLayoutOf(piece).eyebrow : output.eyebrow;
+  const kind = piece ? refKindOf(piece) : (output.eyebrow?.split(" · ")[0] ?? STEP_GROUP_COPY.output);
   /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
      "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
-  const label = output.eyebrow || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
+  const label = eyebrow || !of || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
   /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and says where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
-  const used = outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id);
+  const used = of ? outputUseOf(of, { steps: props.steps, names: props.names ?? {} }, props.outputs?.[of.id] ?? [], output.id) : null;
   const ink = used ? fileInk(used.order, theme) : null;
+  const sample = piece ? outputSample(piece, full, props) : null;
   return (
     <div
+      ref={cardRef}
       role="group"
-      aria-label={`${output.number} · ${output.eyebrow ?? STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      aria-label={`${placeNameOf(output.number, kind)}: ${output.name}`}
       data-testid="output-tile"
+      data-kind={piece?.kind}
       data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
       data-skel-id={output.id}
@@ -1225,26 +1298,49 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
       {...focus.bind}
       onClick={(event) => {
         event.stopPropagation();
-        props.onSelect(output.id);
+        if (piece) clickStep(props, output.id);
+        else props.onSelect(output.id);
       }}
+      onDoubleClick={props.reader && piece ? (event) => (event.stopPropagation(), props.onEditTile?.(output.id)) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           event.stopPropagation();
-          props.onSelect(output.id);
+          /* CS-02: on the build page Enter opens the piece's window, as a double click does. */
+          if (props.reader && piece && event.key === "Enter") props.onEditTile?.(output.id);
+          else props.onSelect(output.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(piece?.colour, selected), ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
-      {output.eyebrow ? <span data-testid="output-eyebrow" style={{ gridColumn: 3, ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{output.eyebrow}</span> : null}
-      {/* On a phone, where it is used goes under the name when both do not fit, so a long file name keeps its line. */}
-      <div style={{ ...ITEM_HEAD, ...(output.eyebrow ? { marginTop: -6 } : null), ...(props.phone ? { flexWrap: "wrap", rowGap: 2 } : null) }}>
-        <span data-output-title="" style={ink ? { ...ITEM_NAME, color: ink } : ITEM_NAME}>{output.name}</span>
-        {used ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), ...(props.phone ? null : { marginLeft: "auto" }), whiteSpace: "nowrap" }}>{used.line}</span> : null}
-        {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
+      {/* The number stands on the eyebrow's line, so the kind, the name and the sample share one left edge. */}
+      <div style={{ ...ITEM_HEAD, alignItems: "flex-start" }}>
+        <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column" }}>
+          {eyebrow ? <span data-testid="output-eyebrow" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{eyebrow}</span> : null}
+          <span data-output-title="" style={{ ...ITEM_NAME, ...(piece?.kind === "command" ? { fontFamily: DM_MONO, fontWeight: 400 } : null), ...(ink ? { color: ink } : null) }}><FindHit text={output.name} /></span>
+        </div>
+        {/* On a phone, where it is used goes under the name (the tail), so a long file name keeps its line. */}
+        {used && !phone ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", whiteSpace: "nowrap" }}>{used.line}</span> : null}
+        {label && of ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
+        {piece ? <CardColour step={piece} phone={phone} inMenu /> : null}
+        {piece ? <OutputMenu piece={piece} of={of} props={props} /> : null}
+      </div>
+      <div data-item-tail="" style={{ ...ITEM_BODY, display: "flex", flexDirection: "column", gap: 8 }}>
+        {used && phone ? <span data-used-in="" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px" }}>{used.line}</span> : null}
+        {piece ? (
+          <>
+            {/* The line above the title has said the kind and its facts (LC-04). */}
+            {sample ? <SaidAboveProvider said={{ ...said, kindLine: eyebrow }}>{sample}</SaidAboveProvider> : null}
+            <LinkLines lines={[...callsOf(piece.id, props.steps), ...definesOf(piece.id, props.steps)]} onOpen={props.onSelect} indent={0} />
+            <MentionedLine to={refTo({ kind: "node", id: piece.id })} phone={phone} />
+            <TileIndentContext.Provider value={0}>
+              <TileFoot step={piece} props={props} withGoes={false} facts={piece.kind === "command" ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
+            </TileIndentContext.Provider>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -1695,7 +1791,8 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
   const ids = groupCountIds(step, props.outputs);
-  const count = usePieceCount("node", ids);
+  /* TR-03: on the List every piece the step brought back is drawn as its own card with its own count, so the step does not count it again; the map draws no pieces and counts them all. */
+  const count = usePieceCount("node", onMap ? ids : groupCountIds(step));
   /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted.
      CN-03 H8, H15, H26: merged with where the step travelled, "2 new comments · 2 posts · 3 rebuilds", each a link; on the map only new comments and posts. */
   const parts = useCountRowParts({ count, used: step.credit?.kind === "suggested", ids, onMap });
@@ -3024,6 +3121,14 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
                         : step.kind === "check"
                           ? CheckCard
                           : ContainerCard;
+  /* TR-03: a piece a step brought back, drawn on its own (a quote, a post, Library), is the same tile it is inside its step. */
+  if (step.madeIn) {
+    return (
+      <TileFullScope id={step.id}>
+        <OutputTile output={{ id: step.id, number: step.number, name: stepTitle(step), step }} of={null} props={props} />
+      </TileFullScope>
+    );
+  }
   /* BP-04: on the build page each step carries its own Show all state to everything inside it. */
   return (
     <TileFullScope id={step.id}>

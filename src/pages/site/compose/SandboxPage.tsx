@@ -48,8 +48,8 @@ import { composeBuildQueryKey } from "@/hooks/useComposeBuild";
 import type { BuildNode, NodeTree } from "@/lib/build/types";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
-import { groupOutputs, sentTogetherOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
+import { sentTogetherOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, COMMAND_TYPE, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TEXT_TYPE, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
 import { addSetupFile, addSetupPlugin, addSetupRule, addSetupServer, addSetupWorkflow, isSetupPayload, needsText, routeSetupFiles, setNotShared, setupItemsOf, type DroppedFile, type SetupDraft } from "@/lib/build/setup";
@@ -133,7 +133,7 @@ import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
-import { madeInSession, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
+import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
@@ -724,7 +724,9 @@ function SandboxPageBody() {
     return out;
   }, [madeFiles, madeNames]);
   /** SW-02 P2: the files each step made, numbered in its group, drawn under it in the List. */
-  const groupOutputsByStep = useMemo(() => groupOutputs(stepGroupsOf(steps, tree)), [steps, tree]);
+  const groupOutputsByStep = useMemo(() => madeOutputs(tree, steps), [steps, tree]);
+  /** TR-03: every piece a step brought back, read as a step is, for its own window. */
+  const madeAsBuilt = useMemo(() => madePieces(tree, steps), [steps, tree]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
@@ -1521,10 +1523,13 @@ function SandboxPageBody() {
       select(id);
       setOpenAt(null);
       const part = allParts(steps).find((candidate) => candidate.id === id);
+      const type = part ? null : nodeIn(tree, id)?.type;
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
+      /* TR-03: a command and a text that came back open read only, in the window a reader has. */
+      else if (type === COMMAND_TYPE || type === TEXT_TYPE) setSetupOpen(id);
       else setEditId(id);
     },
-    [steps, select],
+    [steps, select, tree],
   );
   const editTogether = useCallback((id: string) => { openTile(id); setOpenAt("together"); }, [openTile]);
   const answerOutput = useMemo(() => (selectedId ? () => { openTile(selectedId); setOpenAt("output"); } : undefined), [selectedId, openTile]);
@@ -3128,7 +3133,7 @@ function SandboxPageBody() {
   );
 
   /* CA-27 P1: Find in build: what it reads is what the List is drawn from. */
-  const findTargets = useMemo(() => findTargetsOf({ steps, dividers: dividerRows, emptySessions, parts: partsModel ? { parts: partsModel.list } : undefined }), [steps, dividerRows, emptySessions, partsModel]);
+  const findTargets = useMemo(() => findTargetsOf({ steps, dividers: dividerRows, emptySessions, outputs: groupOutputsByStep, parts: partsModel ? { parts: partsModel.list } : undefined }), [steps, dividerRows, emptySessions, partsModel, groupOutputsByStep]);
   const isFolded = useCallback((key: string) => collapsedKeys.has(key) || Boolean(partsModel?.list.find((part) => part.view.key === key)?.view.collapsed), [collapsedKeys, partsModel]);
   /* Prompt 23: a phone finds too, from More (its List is always the list). */
   const find = useBuildFind({ targets: findTargets, isFolded, enabled: phone || lens === "list" });
@@ -3718,6 +3723,7 @@ function SandboxPageBody() {
         groups={groups}
         names={listFacts.names}
         outputs={groupOutputsByStep}
+        built={madeAsBuilt}
         open={links.openPart ?? (setupOpen ? `node:${setupOpen}` : null)}
         fromPost={links.fromPost}
         onBackToPost={links.backToPost}

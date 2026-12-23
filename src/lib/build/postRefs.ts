@@ -64,11 +64,14 @@ export const REF_KIND: Record<Step["kind"], string> = {
   system_prompt: "System prompt",
   dataset: "Dataset",
   repo: "GitHub repository",
+  retrieval: "Retrieval",
+  command: "Command",
+  text: "Text",
 } as Record<Step["kind"], string>;
 
 /** WD-14 (Decision 18): what a quote, a link or a row calls a step: code on its own is a "Code prompt", code inside a step is "Code". */
-export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside" | "codeView">>): string =>
-  step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
+export const refKindOf = (step: Pick<Step, "kind"> & Partial<Pick<Step, "inside" | "codeView" | "madeLine">>): string =>
+  step.madeLine ? step.madeLine.split(" · ")[0] : step.kind === "code" && (step.codeView ? step.codeView.role === "prompt" : !step.inside) ? "Code prompt" : (REF_KIND[step.kind] ?? "Prompt");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

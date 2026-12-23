@@ -38,7 +38,7 @@ export interface CompareViewProps {
   onUse?: (side: "a" | "b", row: CompareRow) => (() => void) | null;
 }
 
-const KIND: Record<Step["kind"], string> = { prompt: "Prompt", agent: "Agent", team: "Team", manual: "Manual step", code: "Code", check: "Check", file: "File", tool: "Tool", decision: "Decision", system_prompt: "System prompt", dataset: "Dataset", repo: "GitHub repository", retrieval: "Retrieval" };
+const KIND: Record<Step["kind"], string> = { prompt: "Prompt", agent: "Agent", team: "Team", manual: "Manual step", code: "Code", check: "Check", file: "File", tool: "Tool", decision: "Decision", system_prompt: "System prompt", dataset: "Dataset", repo: "GitHub repository", retrieval: "Retrieval", command: "Command", text: "Text" };
 
 const type = (px: 13 | 15 | 20, weight: 400 | 500 | 600, color: string) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: px === 20 ? "24px" : px === 15 ? "20px" : "16px", color });
 

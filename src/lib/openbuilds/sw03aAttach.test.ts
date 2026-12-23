@@ -1,8 +1,8 @@
 // SW-03a P4: the attach picker lists each step, then its tiles indented; a step attaches its group, a tile attaches itself.
 //
-// The claims: `labelAttachable` names a tile inside a step "Step 2.1 · Dataset · tickets.csv" beside its build (LC-08: never "Part of Step 2" beside it), and brings a step's
+// The claims: `labelAttachable` names a tile inside a step "2.1 · Dataset · Step 2 · tickets.csv" beside its build (LC-08: never "Part of Step 2" beside it), and brings a step's
 // tiles with it; the picker's order is each step then its tiles, indented by the output picker's own function; a draft's step is
-// copied with its group within the size limit, a tile alone with "Step 1"; and the post draws a tile as "Step 1.1".
+// copied with its group within the size limit, a tile alone with "Step 1"; and the post draws a tile as "1.1 · Dataset · Step 1".
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,8 +45,8 @@ describe("SW-03a P4: the picker's rows", () => {
     const labelled = await labelAttachable([work({})]);
     expect(labelled.map((one) => [one.label, one.context, one.number, one.partOf])).toEqual([
       ["Step 2 · Prompt · Sort the tickets", "Ticket router", "2", null],
-      ["Step 2.1 · Dataset · tickets.csv", "Ticket router", "2.1", "2"],
-      ["Step 2.2 · Code · rules.py", "Ticket router", "2.2", "2"],
+      ["2.1 · Dataset · Step 2 · tickets.csv", "Ticket router", "2.1", "2"],
+      ["2.2 · Code · Step 2 · rules.py", "Ticket router", "2.2", "2"],
     ]);
     // LC-08 (R1): a row whose own name says its step never says the step again beside it; it stays part of it (`partOf`).
     for (const one of labelled) expect(one.context).not.toMatch(/Part of Step/);
@@ -59,10 +59,10 @@ describe("SW-03a P4: the picker's rows", () => {
     expect(ordered.map(attachRowLabel)).toEqual([
       "Step 1 · Prompt · Read the inbox",
       "Step 2 · Prompt · Sort the tickets",
-      "    Step 2.1 · Dataset · tickets.csv",
-      "    Step 2.2 · Code · rules.py",
+      "    2.1 · Dataset · Step 2 · tickets.csv",
+      "    2.2 · Code · Step 2 · rules.py",
     ]);
-    expect(attachRowLabel(ordered[2])).toBe(outputChoiceLabel({ name: "Step 2.1 · Dataset · tickets.csv", badge: "2.1", title: null }));
+    expect(attachRowLabel(ordered[2])).toBe(outputChoiceLabel({ name: "2.1 · Dataset · Step 2 · tickets.csv", badge: "2.1", title: null }));
   });
 
   it("a tile found without its step stays where it was found", async () => {
@@ -108,11 +108,11 @@ describe("SW-03a P4: how the post draws them", () => {
   const cardWork: CardWork = { builds: new Map([["b1", { id: "b1", slug: "ticket-router", title: "Ticket router", made_with: null, status: "published", published_at: null, madeWith: null, builderId: "me", builder: "kit" }]]) as CardWork["builds"], nodes: new Map([["b1", nodes]]) };
   const attach = (nodeId: string | null, snapshot: Record<string, unknown> | null = null) => cardAttachment({ id: "post", stillOpen: false, aboutNodeId: null }, { position: 0, kind: "step", buildId: nodeId ? "b1" : null, nodeId, partKey: null, sessionKey: null, mediaPath: null, mediaKind: null, snapshot }, cardWork, new Map());
 
-  it("a tile inside a step is Step 2.1, inside Step 2", () => {
+  it("a tile inside a step is 2.1, in Step 2", () => {
     const drawn = attach("d1");
     if (drawn?.kind !== "step") throw new Error("not a step");
     expect(drawn.piece.badge).toBe("2.1");
-    expect(drawn.head).toMatch(/^Step 2\.1 · /);
+    expect(drawn.head).toMatch(/^2\.1 · .* · Step 2$/);
     expect(drawn.piece.snapshot.note).toBe("Step 2");
   });
 

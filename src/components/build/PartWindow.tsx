@@ -28,7 +28,8 @@ import { PLACEMENT_COPY, testsLabelOfSteps, type BuiltPiece } from "@/lib/build/
 import type { ReaderResult } from "@/lib/build/readerSteps";
 import { resultTypeLine } from "@/lib/build/tileLines";
 import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
-import { groupKey, groupKind, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { COMMAND_COPY, commandFooterOf } from "@/lib/build/commandFacts";
+import { groupKey, groupKind, KIND_NAME, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
@@ -109,7 +110,7 @@ export interface PartWindowProps {
   /** File and tool names by node id. */
   names?: Readonly<Record<string, string>>;
   /** WD-04: the files each step made, by step id: Outputs says "Made here" or where they are used. */
-  outputs?: Readonly<Record<string, readonly { id: string; name: string }[]>>;
+  outputs?: Readonly<Record<string, readonly { id: string; name: string; step?: Step }[]>>;
   /** The part that is open, as a link's `to`; null keeps the window closed. */
   open: string | null;
   /** Opened from a link in the post: the footer offers Back to the post. */
@@ -294,6 +295,22 @@ function testsLine(step: Step, steps: readonly Step[], groups: readonly SessionG
   return label ? [STEP_ANSWERS_COPY.testsLine(label), step.usedVersion ? `Agent ${step.usedVersion}` : null].filter(Boolean).join(" · ") : null;
 }
 
+/** TR-03: a command's window: the command, how it ended, and everything it printed that was kept, as text. TR-05 gives it its sections. */
+function CommandReader({ step }: { step: Step }) {
+  const facts = step.command;
+  return (
+    <>
+      <CodeLines text={step.text} testId="part-text" label={KIND_NAME.command} empty={PART_WINDOW_COPY.nothing} />
+      {facts ? <Facts facts={[...commandFooterOf(facts), facts.where].filter((fact): fact is string => Boolean(fact))} /> : null}
+      {facts?.output ? (
+        <Section label={COMMAND_COPY.output}>
+          <CodeLines text={facts.output} testId="command-output" label={COMMAND_COPY.output} />
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
 /** What the window draws for a tile: its eyebrow, its title, and the body that fits its kind. */
 function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; say: (words: string) => void }) {
   /* LC-05 (R1): the place line under the title already names the harness, so a prompt's facts do not say it again. */
@@ -357,6 +374,11 @@ function TileBody({ step, props, say }: { step: Step; props: PartWindowProps; sa
           ) : null}
         </>
       );
+    case "command":
+      return <CommandReader step={step} />;
+    case "text":
+      // TR-03: text that came back: its words, as they are.
+      return <TextWell label={kind}>{step.text}</TextWell>;
     case "manual":
       // CA-12 P10: where it was done, then its steps, then its picture.
       return <ManualTileBody step={step} />;
@@ -758,8 +780,10 @@ function PartWindowBody(props: PartWindowProps) {
   }, [shown, props.open]);
 
   /* WD-01 (Decision 5): line 1 the number and kind, line 3 the rest of the place line. */
+  /* TR-03: a piece a step brought back is read as a step is: "5.4 · Command · Step 5" over its name, its session under it. */
+  const inside = Boolean(built?.step.madeIn);
   const eyebrow = built
-    ? built.step.kind === "code" && built.step.number
+    ? inside || (built.step.kind === "code" && built.step.number)
       ? windowEyebrowOf(built.step)
       : refKindOf(built.step)
     : step
@@ -769,7 +793,7 @@ function PartWindowBody(props: PartWindowProps) {
         : result
           ? resultTypeLine(result.facts)
           : (setupItem?.place ?? "");
-  const place = built
+  const place = built && !inside
     ? // WD-00 follow-up: "Made in Session 2 setup · Made by Step 2".
       [builtPlace(built, props.groups), built.madeBy ? PLACEMENT_COPY.madeBy(built.madeBy.number) : null].filter(Boolean).join(" · ")
     : step
@@ -779,9 +803,9 @@ function PartWindowBody(props: PartWindowProps) {
         : "";
   const title = step ? stepTitle(step) : group ? sessionWindowTitle(group) : result ? result.title : (setupItem?.name ?? "");
   /** WD-01: previous and next in List order for a step, in the build's order for a session; a built piece, a result and a setup item have none. */
-  const nav: WindowNav | null = numbered
+  const nav: WindowNav | null = numbered || (inside && built)
     ? (() => {
-        const near = windowNeighboursOf(props.steps, numbered.id);
+        const near = windowNeighboursOf(props.steps, (numbered ?? built?.step)?.id as string, props.outputs);
         const side = (to: Step | null) => (to ? { label: [to.number, stepTitle(to)].filter(Boolean).join(" · "), go: () => props.onGo(refTo({ kind: "node", id: to.id })) } : null);
         return { previous: side(near.previous), next: side(near.next) };
       })()
@@ -898,7 +922,7 @@ function PartWindowBody(props: PartWindowProps) {
                     place={title}
                     credit={step?.credit}
                     phone={phone}
-                    button={{ label: result ? PART_WINDOW_COPY.commentResult : step ? STEP_WINDOW_COPY.comment : STEP_WINDOW_COPY.commentStep, aria: step ? STEP_WINDOW_COPY.commentOn(`Step ${step.number}`) : undefined, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
+                    button={{ label: result ? PART_WINDOW_COPY.commentResult : step ? STEP_WINDOW_COPY.comment : STEP_WINDOW_COPY.commentStep, aria: step ? STEP_WINDOW_COPY.commentOn(step.number.includes(".") ? step.number : `Step ${step.number}`) : undefined, onClick: () => { leave(); readerKit.onComment({ kind: "step", id: (step ?? result)?.id as string }); } }}
                   />
                 </div>
               ) : null}

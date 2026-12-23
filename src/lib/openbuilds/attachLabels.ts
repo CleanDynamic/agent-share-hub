@@ -4,9 +4,9 @@
 //   * Published work uses the reader's: "Step 3 · Code · Rubric", "Session 2 · Claude Code", "Part B · Support agent".
 //   * Another person's is credited: "@kit · Resume screener".
 
-import { kindOfNode } from "@/lib/build/graph";
+import { kindOfNode, madeKindOf } from "@/lib/build/graph";
 import { LIGHT_COLUMNS, lightNode, rowNumbersOf, type LightFields } from "@/lib/build/lightRows";
-import { outputChoiceLabel } from "@/lib/build/stepGroups";
+import { outputChoiceLabel, placeNameOf } from "@/lib/build/stepGroups";
 import { partLabelsOf, sessionsMetaOf, storedWorkstreamsOf, toolLabel } from "@/lib/build/making";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { workstreamLabel } from "@/lib/build/workstreams";
@@ -56,11 +56,19 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
   const makingOf = new Map(((making.data ?? []) as { id: string; making: unknown }[]).map((row) => [row.id, row.making]));
   const handleOf = new Map(((people.data ?? []) as { id: string; username: string | null }[]).map((row) => [row.id, row.username]));
 
-  /* SW-03a P4: a step brings the tiles inside it, so the picker can list each step and then its tiles under it. */
+  const numbered = new Map<string, ReturnType<typeof rowNumbersOf>>();
+  const numbersOf = (buildId: string) => {
+    const known = numbered.get(buildId) ?? rowNumbersOf(byBuild.get(buildId) ?? []);
+    numbered.set(buildId, known);
+    return known;
+  };
+  const numberIn = (buildId: string, id: string): string => numbersOf(buildId).get(id)?.number ?? "";
+
+  /* SW-03a P4, TR-03: a step brings the tiles inside it, sent with it or brought back, so the picker can list each step and then its tiles under it. */
   const seen = new Set(works.map((work) => `${work.buildId}|${work.nodeId}`));
   const expanded = works.flatMap((work) => {
     if (work.size !== "step" || !work.nodeId) return [work];
-    const inside = (byBuild.get(work.buildId) ?? []).filter((row) => row.parent_id === work.nodeId).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    const inside = (byBuild.get(work.buildId) ?? []).filter((row) => row.parent_id === work.nodeId || row.made_by === work.nodeId).sort((a, b) => numberIn(work.buildId, a.id).localeCompare(numberIn(work.buildId, b.id), "en", { numeric: true }) || (a.position ?? 0) - (b.position ?? 0));
     const tiles = inside.flatMap((row) => {
       const key = `${work.buildId}|${row.id}`;
       if (seen.has(key)) return [];
@@ -69,13 +77,6 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
     });
     return [work, ...tiles];
   });
-
-  const numbered = new Map<string, ReturnType<typeof rowNumbersOf>>();
-  const numbersOf = (buildId: string) => {
-    const known = numbered.get(buildId) ?? rowNumbersOf(byBuild.get(buildId) ?? []);
-    numbered.set(buildId, known);
-    return known;
-  };
 
   return expanded.map((work) => {
     const credit = work.origin === "others" ? (handleOf.get(work.makerId) ?? null) : null;
@@ -104,7 +105,7 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
     const place = work.nodeId ? (numbersOf(work.buildId).get(work.nodeId) ?? null) : null;
     const inner = place?.parent ? place : null;
     const row = place ? rows.find((candidate) => candidate.id === work.nodeId) : undefined;
-    const kindKey = row ? kindOfNode(lightNode(row)) : undefined;
+    const kindKey = row ? (kindOfNode(lightNode(row)) ?? madeKindOf(row)) : undefined;
     const kind = kindKey ? (REF_KIND[kindKey] ?? "Step") : "Step";
     const number = place?.number ?? null;
     const placed = { number, partOf: inner?.parent ?? null };
@@ -113,8 +114,9 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
       const head = number === null ? "Step" : [`Step ${number}`, kind, session ? `Session ${session}` : null].filter(Boolean).join(" · ");
       return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }
-    const head = number === null ? "Step" : `Step ${number} · ${kind}`;
-    // LC-08 (R1): a tile inside a step is named "Step 2.1 · …", indented under Step 2, so its side says the build as a step's does, not "Step 2" again.
+    // TR-03: a piece inside a step is named by where it is, "2.1 · Code · Step 2".
+    const head = number === null ? "Step" : placeNameOf(number, kind);
+    // LC-08 (R1): it is listed indented under Step 2, so its side says the build as a step's does, not "Step 2" again.
     return { ...work, ...placed, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
   });
 }

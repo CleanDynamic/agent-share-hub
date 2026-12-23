@@ -1,7 +1,8 @@
 import { buildSteps, nameWordsOf, type Step } from "@/lib/build/graph";
-import { groupPlaces, shownNumberOf, stepGroups } from "@/lib/build/stepGroups";
+import { refKindOf } from "@/lib/build/postRefs";
+import { groupPlaces, placeNameOf, shownNumberOf, stepGroups } from "@/lib/build/stepGroups";
 import { NODE_COLUMNS, nestNodes } from "@/lib/build/nodes";
-import { pieceLabel, sessionNumbersOf } from "@/lib/build/placement";
+import { madePieces, pieceLabel, sessionNumbersOf } from "@/lib/build/placement";
 import type { Making } from "@/lib/build/making";
 import type { BuildNode } from "@/lib/build/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,7 +34,7 @@ export function stepNumberOf(rows: readonly BuildNode[], nodeId: string): string
 }
 
 /**
- * SW-05 (README Decision 17): what a notification calls the node: its number and name ("4 · Build the homepage", "4.2 · router.ts";
+ * SW-05 (README Decision 17): what a notification calls the node: its number and name ("4 · Build the homepage", "4.2 · Code · Step 4";
  * LC-08, R3), or, for a piece without one, its name and where it sits ("Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup"). Null when the node is not in the build. Pure.
  */
 export function stepNameOf(rows: readonly BuildNode[], nodeId: string, making: unknown = null): string | null {
@@ -41,7 +42,10 @@ export function stepNameOf(rows: readonly BuildNode[], nodeId: string, making: u
   const tree = nestNodes(rows.filter((row) => row.position !== null).map((row) => ({ ...row })));
   if (number) {
     // LC-08 (R3): the step by its whole name, "4 · Build the homepage", as the List and its windows name it; `stepPhrase` adds "Step".
-    const step = findStep(buildSteps(tree), nodeId);
+    const steps = buildSteps(tree);
+    const step = findStep(steps, nodeId) ?? madePieces(tree, steps).find((piece) => piece.step.id === nodeId)?.step ?? null;
+    // TR-03: a piece inside a step by where it is, "4.2 · Code · Step 4", as every place that quotes one says it.
+    if (step && number.includes(".")) return placeNameOf(number, refKindOf(step));
     return step ? `${number} · ${nameWordsOf(step)}` : number;
   }
   return pieceLabel(tree, nodeId, sessionNumbersOf(tree, making as Making | null));
