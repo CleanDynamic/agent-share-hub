@@ -72,11 +72,14 @@ import { TextButton } from "@/pages/site/compose/composeControls";
 import { text, tnum } from "@/pages/site/compose/refinedStyles";
 import { size, space } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
-import { BUTTON_PAD_SMALL_TEXT, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, SECTION_TITLE, TITLE, WindowFooter, WindowHeader, scrimAt, stepSheetStyle, windowColumn, windowPlacement, type WindowNav } from "@/pages/site/compose/modalRecipes";
+import { BUTTON_PAD_SMALL_TEXT, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, SECTION_TITLE, TITLE, WINDOW_COPY, WindowFooter, WindowHeader, scrimAt, stepSheetStyle, windowColumn, windowPlacement, type WindowNav } from "@/pages/site/compose/modalRecipes";
 import { sessionWindowPlace, sessionWindowTitle, windowEyebrowOf, windowNeighboursOf, windowPlaceLineOf, windowPlaceSaidOf } from "@/lib/build/windowPlace";
 import { DONE, COPY_TEXT_FAILED, COPY_CODE_FAILED } from "@/lib/copy/copy";
 
 export const PART_WINDOW_COPY = {
+  /** TR-11: the two at a phone sheet's foot. */
+  back: "Back",
+  next: "Next",
   copyCode: "Copy code",
   copied: DONE.copied,
   download: "Download",
@@ -831,9 +834,21 @@ function PartWindowBody(props: PartWindowProps) {
   const editPiece = props.onEditPiece ?? (readerKit?.builder ? readerKit.onEdit : undefined);
   const copyAndSay = (words: string, done: string) => void copyText(words).then((ok) => say(ok ? done : COMMAND_COPY.copyFailed));
   /** WD-01 (Decision 4): the footer's one action. */
+  const done = (
+    <RecipeButton phone={phone} data-testid="window-done" onClick={props.onClose}>
+      {PART_WINDOW_COPY.done}
+    </RecipeButton>
+  );
   const action = step?.command ? (
-    /* TR-05: a command is copied, not edited. */
-    <CommandActions facts={step.command} phone={phone} copy={copyAndSay} />
+    /* TR-05: a command is copied. TR-10: in the composer, one inside a step is also edited. */
+    <>
+      {props.onEditPiece && step.kind === "command" ? (
+        <RecipeButton phone={phone} data-testid="window-edit" onClick={() => { leave(); props.onEditPiece?.(step.id); }}>
+          {STEP_WINDOW_COPY.edit}
+        </RecipeButton>
+      ) : null}
+      <CommandActions facts={step.command} phone={phone} copy={copyAndSay} />
+    </>
   ) : step && (step.written || (step.kind === "file" && (step.madeIn || step.makerUnknown) && (step.workflow || props.onEditPiece))) ? (
     <>
       {editPiece ? (
@@ -868,9 +883,7 @@ function PartWindowBody(props: PartWindowProps) {
       {SETUP_WINDOW_COPY.edit}
     </RecipeButton>
   ) : (
-    <RecipeButton phone={phone} data-testid="window-done" onClick={props.onClose}>
-      {PART_WINDOW_COPY.done}
-    </RecipeButton>
+    done
   );
 
   return (
@@ -980,7 +993,25 @@ function PartWindowBody(props: PartWindowProps) {
                 </>
               }
             >
-              {action}
+              {/* TR-11: on a phone Back and Next move through the steps and the pieces inside them, as in the prompt's window. A window
+                  with actions of its own has them on the line above. */}
+              {nav && phone ? (
+                <>
+                  {nav.next && action === done ? null : action}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: space[2], ...(action === done ? null : { flexBasis: "100%" }) }}>
+                    <RecipeButton variant="ghost" phone data-testid="part-back" aria-label={nav.previous ? `${WINDOW_COPY.previous}: ${nav.previous.label}` : WINDOW_COPY.noEarlier} disabled={!nav.previous} onClick={() => nav.previous?.go()}>
+                      {PART_WINDOW_COPY.back}
+                    </RecipeButton>
+                    {nav.next ? (
+                      <RecipeButton phone data-testid="part-next" aria-label={`${WINDOW_COPY.next}: ${nav.next.label}`} onClick={() => nav.next?.go()}>
+                        {PART_WINDOW_COPY.next}
+                      </RecipeButton>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                action
+              )}
             </WindowFooter>
           </div>
         </Dialog.Content>

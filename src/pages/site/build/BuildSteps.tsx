@@ -673,7 +673,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
     ) : null;
   /* CA-14 P6: a build with three sessions or more has the session list for its readers; it costs them nothing, so it is always on. */
-  const jumpItems = sessions.map((session) => ({ key: session.key, number: session.number, label: session.label, ...(partsModel ? { group: partsModel.titles.get(partsModel.partOf.get(session.key) ?? partsModel.list[0].view.key) } : null) }));
+  const jumpItems = sessions.map((session) => ({ key: session.key, number: session.number, label: session.label, ...(partsModel ? { group: partsModel.titles.get(partsModel.partOf.get(session.key) ?? partsModel.list[0].view.key) } : null), steps: steps.filter((entry) => session.stepIds.includes(entry.step.id)).map((entry) => ({ id: entry.step.id, number: entry.step.number, title: entry.title })) }));
   const headOf = (key: string) => document.querySelector<HTMLElement>(`[data-session-key="${key}"] [data-testid="session-head"]`);
   const inView = useCurrentSession(jumpItems.map((item) => item.key), headOf);
 
@@ -720,6 +720,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       else if (++tries < 30) revealFrame.current = window.requestAnimationFrame(land);
     };
     land();
+  };
+  /** TR-11: a step chosen in Contents: selected, its part and session opened, and brought into view, as its address does. */
+  const goToStep = (id: string) => {
+    if (detailsShown) select(id);
+    revealStep(id);
   };
   /* `#node-<id>` names a step (CS-06, SW Decision 12): it is revealed and rung. A part that is not a step is What you need's row. */
   const addressed = view.focus && !view.focus.head ? `${view.focus.id}:${view.focus.n}` : null;
@@ -1129,7 +1134,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       {/* MV-06: `MomentMap`'s bar says how above it, except on a phone, where the bar is its buttons alone. */}
       {map && (phone || !placesSessions(view)) ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}
       <CostStrip steps={steps.map((entry) => entry.step)} groups={view.groups ?? []} audience="reader" />
-      {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} /> : null}
+      {!map && jumpItems.length >= 3 ? <SessionJump items={jumpItems} current={inView} phone={phone} onJump={(key) => (unfold(key), jumpTo(headOf(key)))} onStep={goToStep} /> : null}
       {map ? (
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
           {placesSessions(view) ? (

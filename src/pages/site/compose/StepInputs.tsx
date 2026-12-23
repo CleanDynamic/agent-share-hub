@@ -2,7 +2,8 @@
    number ("config-by-command.md 2.1"). An input is never numbered again (tile rule Decision 2). A reference selects the piece it
    points at. The rows are `stepEdgesOf`'s, the ones the step's window reads. The Map draws its own tabs. */
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { linkRow } from "@/components/build/edgeLink";
@@ -48,16 +49,48 @@ function InputReference({ stepId, row, onSelect, phone }: { stepId: string; row:
   );
 }
 
+/** TR-11: how many inputs a phone's step shows before "3 more inputs". */
+export const PHONE_INPUTS = 3;
+
+/** TR-11: the inputs past the third, on a phone. Pressed, it goes and the rest are drawn in its place, the first of them focused. */
+function MoreInputs({ count, onShow }: { count: number; onShow: () => void }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  return (
+    <button
+      type="button"
+      data-testid="more-inputs"
+      onClick={(event) => {
+        event.stopPropagation();
+        onShow();
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+      {...handlers}
+      style={{ minHeight: size.touch, padding: 0, border: 0, borderRadius: r.control, background: "none", cursor: "pointer", ...text(textStep.meta, 400, t.text2), textDecoration: "underline", textUnderlineOffset: 3, ...ring(state.focusVisible) }}
+    >
+      {EDGES_COPY.moreInputs(count)}
+    </button>
+  );
+}
+
 /** The row itself; nothing for a step that takes nothing in, and nothing for a tile inside another step's. */
 export function StepInputs({ stepId, indent = 0 }: { stepId: string; indent?: number }) {
   const given = useContext(StepInputsContext);
+  const [all, setAll] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  const showAll = () => {
+    flushSync(() => setAll(true));
+    row.current?.querySelectorAll<HTMLElement>('[data-testid="step-input"]')[PHONE_INPUTS]?.focus({ preventScroll: true });
+  };
   if (!given || given.stepId !== stepId || given.rows.length === 0) return null;
+  const shown = given.phone && !all ? given.rows.slice(0, PHONE_INPUTS) : given.rows;
+  const more = given.rows.length - shown.length;
   return (
-    <div role="group" aria-label={EDGES_COPY.inputCount(given.rows.length)} data-testid="step-inputs" data-edge-step={stepId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: space[4], rowGap: given.phone ? 0 : space[1], minWidth: 0, paddingLeft: indent }}>
+    <div ref={row} role="group" aria-label={EDGES_COPY.inputCount(given.rows.length)} data-testid="step-inputs" data-edge-step={stepId} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: space[4], rowGap: given.phone ? 0 : space[1], minWidth: 0, paddingLeft: indent }}>
       <span style={{ ...text(textStep.meta, 400, t.text2), whiteSpace: "nowrap" }}>{EDGES_COPY.inputCount(given.rows.length)}</span>
-      {given.rows.map((row) => (
-        <InputReference key={row.key} stepId={stepId} row={row} onSelect={given.onSelect} phone={given.phone} />
+      {shown.map((entry) => (
+        <InputReference key={entry.key} stepId={stepId} row={entry} onSelect={given.onSelect} phone={given.phone} />
       ))}
+      {more > 0 ? <MoreInputs count={more} onShow={showAll} /> : null}
     </div>
   );
 }
