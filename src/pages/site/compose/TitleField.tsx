@@ -43,37 +43,40 @@ export function TitleField({ title, onTitle, live = false, testId, style }: { ti
       <h1 data-testid="sandbox-heading" className="sr-only">
         {untitled ? UNTITLED : kept}
       </h1>
-      <input
-        id={TITLE_FIELD_ID}
-        aria-label="Title"
-        data-testid={testId}
-        /* The global field rule's opt-out: the title sits on the page, with no field edge or well. */
-        data-notepad-field=""
-        value={draft}
-        placeholder={UNTITLED}
-        title={draft || undefined}
-        autoComplete="off"
-        enterKeyHint="done"
-        onFocus={(event) => {
-          editing.current = true;
-          setRefused(false);
-          handlers.onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          commit();
-          handlers.onBlur?.(event);
-        }}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") {
-            setDraft(kept);
-            editing.current = false;
-            event.currentTarget.blur();
-          }
-        }}
-        style={{ boxSizing: "border-box", width: "100%", minWidth: 0, margin: 0, padding: 0, border: 0, borderRadius: r.control, background: "transparent", color: t.text, textOverflow: "ellipsis", outline: "none", ...style, ...ring(state.focusVisible) }}
-      />
+      {/* index.css gives every input its parent's size (`font-size: inherit !important`), so the size is set here as well. */}
+      <div style={{ fontSize: style.fontSize, minWidth: 0 }}>
+        <input
+          id={TITLE_FIELD_ID}
+          aria-label="Title"
+          data-testid={testId}
+          /* The global field rule's opt-out: the title sits on the page, with no field edge or well. */
+          data-notepad-field=""
+          value={draft}
+          placeholder={UNTITLED}
+          title={draft || undefined}
+          autoComplete="off"
+          enterKeyHint="done"
+          onFocus={(event) => {
+            editing.current = true;
+            setRefused(false);
+            handlers.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            commit();
+            handlers.onBlur?.(event);
+          }}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") {
+              setDraft(kept);
+              editing.current = false;
+              event.currentTarget.blur();
+            }
+          }}
+          style={{ display: "block", boxSizing: "border-box", width: "100%", minWidth: 0, margin: 0, padding: 0, border: 0, borderRadius: r.control, background: "transparent", color: t.text, textOverflow: "ellipsis", outline: "none", ...style, ...ring(state.focusVisible) }}
+        />
+      </div>
       {refused ? <Alert>{LIVE_NEEDS_TITLE}</Alert> : null}
     </>
   );
