@@ -31,7 +31,8 @@ const jobs = Object.entries(BUILDS).flatMap(([build, find]) => SHOTS.flatMap((on
   // CHROMIUM names a browser other than the one the pinned Playwright expects (this container: /opt/pw-browsers/chromium).
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   let failed = false;
-  const queue = ["noon", "dusk"].flatMap((theme) => jobs.map((job) => ({ ...job, theme })));
+  // ONLY takes the pictures whose name holds it: ONLY=cli-list-noon.
+  const queue = ["noon", "dusk"].flatMap((theme) => jobs.map((job) => ({ ...job, theme }))).filter((job) => !process.env.ONLY || `${job.build}-${job.name}-${job.theme}-${job.width}`.includes(process.env.ONLY));
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const page = await browser.newPage({ viewport: { width: job.width, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
