@@ -1436,7 +1436,7 @@ function BuildPageBody() {
         classification={
           <ClassificationSection
             classification={classification.data?.live ? classification.data.classification : null}
-            // UX-03 P4: on their own build the maker sees what they left Not stated, and the way to fill it in.
+            // UX-03 P4: on their own build the maker sees what is Not recorded, and the way to fill it in.
             maker={viewerIsCreator ? { editHref: `/compose/${build.id}` } : undefined}
             window={{ title: build.title, slug: build.slug, handle: (record.maker?.username ?? "").trim() || null, stepOf: (id) => stepLinks.get(id) ?? null }}
           />

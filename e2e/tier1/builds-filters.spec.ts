@@ -258,17 +258,17 @@ test.describe("/builds filters", () => {
 
   const headNames = (page: Page) => page.locator('[aria-label="Builds table"] thead th').evaluateAll((heads) => heads.map((head) => (head.textContent ?? "").replace(/[↑↓2]/g, "")));
 
-  test("dragging the Subject head past Tools puts Subject after it, and no text is selected", async ({ page }, testInfo) => {
+  test("dragging the Subject head past Steps puts Subject after it, and no text is selected", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "desktop project only");
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, "/builds", answerWithBuilds);
     const field = page.locator('th[data-column="field"]');
-    const tools = page.locator('th[data-column="tools"]');
+    const steps = page.locator('th[data-column="steps"]');
     await expect(field).toBeVisible();
     const before = await headNames(page);
-    expect(before.indexOf("Subject")).toBe(before.indexOf("Tools") - 1);
+    expect(before.indexOf("Subject")).toBe(before.indexOf("Steps") - 1);
     const from = (await field.boundingBox())!;
-    const past = (await tools.boundingBox())!;
+    const past = (await steps.boundingBox())!;
     const y = from.y + from.height / 2;
     await page.mouse.move(from.x + from.width / 2, y);
     await page.mouse.down();
@@ -277,7 +277,7 @@ test.describe("/builds filters", () => {
     await page.mouse.up();
     await expect.poll(() => headNames(page)).toEqual(expect.arrayContaining(["Subject"]));
     const after = await headNames(page);
-    expect(after.indexOf("Subject")).toBe(after.indexOf("Tools") + 1);
+    expect(after.indexOf("Subject")).toBe(after.indexOf("Steps") + 1);
     expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
     expect(page.url()).not.toContain("by=field");
     await page.reload();
