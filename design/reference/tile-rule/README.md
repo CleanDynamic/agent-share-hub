@@ -31,7 +31,7 @@ Size, importance, being reused, or having a big window never make a piece a step
 6. **Command is a new node type, `command`.** A command the harness ran sits inside the step that asked for it, in the order the session recorded. When the source gives no order: "Order not recorded", never an order made up to look tidy. A command the builder ran by hand is a Manual step with `payload.command`, drawn with the Command look.
 7. **Text is a new node type, `text`, and Plan is its first variant** (`payload.variant: "plan"`). Not a File: an inline plan never lists under Files. Plans arrive from imports, and a builder can also make one by hand: Add step › Inside Step › Text, paste it, tick "This is a plan". There is no separate blank Plan form. States typed by hand are labelled "You said".
 8. **Workflow is a File with `payload.workflow`.** It keeps the File's storage and download, and is drawn with the Workflow look. It sits inside the step it came back with. Received from elsewhere, it is an input of the step that used it.
-9. **Check and its commands.** Stored once, on the Check: `payload.tried_with: [node id]`. The command's "Listed in" is worked out from it. Several Checks may list one command. The words are "Tried with" and "Listed in", never "Proves" or "Passed".
+9. **Check and its commands.** Stored once, on the Check: `payload.tried_with: [node id]`. The command's "Listed in" is worked out from it. Several Checks may list one command. The words are "Tried with" and "Listed in", never "Proves" or "Passed". A Check's own cases read "Met 14 of 14" (TR-08).
 10. **Two or more commands in a row fold** under "n commands". Display only: each keeps its number, menu and address. Opening a link to one, or a search hit inside one, opens the group.
 11. **Missing text is three facts, stored apart.** Folded here (view state, Show all brings it back), cut by the source (never captured), secrets removed (taken out on import). Stored per piece in `payload.completeness`. Folding is never stored.
 12. **Every kind can be made by hand.** Import is never the only way in. Text (and so Plan), Command, Workflow's To use it rows, a Check's commands and "cut by the source" each have a hand path in the composer (TR-06, TR-07, TR-08, TR-09, TR-10). Hand-made values are labelled "You said".
@@ -47,7 +47,7 @@ Size, importance, being reused, or having a big window never make a piece a step
 | Eyebrow | The kind and at most two short facts ("Code · TypeScript · 61 lines", "Workflow · n8n · 5 nodes") |
 | Title | The piece's name or the instruction's subject. A prompt with no title uses its first line |
 | Body | A short sample of the content, never the title again: up to two more prompt lines, three code lines, three nodes, two plan items, two output lines for a command that has something to read |
-| Footer | One line: the relation, what reuse needs, or the recorded circumstance ("Used in 5 and 7", "Connect Notion and Mailchimp", "Exit code 1 · 1.8 s · 31 lines"), then one Open link |
+| Footer | One line: the relation, what reuse needs, or the recorded circumstance ("Used in 5 and 7", "Connect Notion and Mailchimp", "Exit code 1 · 1.8 s · 31 lines"), then one Open link. On a phone the whole piece opens its window, so no link is drawn |
 | Menu | The seven items, on every piece inside a step too |
 
 A piece inside a step does not repeat "Made by Step 5": its place says it. The window's place line says it once ("Typed config for an open-source CLI · Step 5").
@@ -77,6 +77,7 @@ All additive. Old builds read as before. Keys are read through the existing payl
 command payload {
   made_by: node id,                 // the step that asked for it; absent for a hand-run command (Manual step)
   order: number | null,             // position in the step as recorded; null = Order not recorded
+  order_by?: "builder",             // the builder set the order; on any piece a step brought back (TR-10)
   command: string,
   shell?: string, where?: string,   // "project root", a folder label; never an absolute home path
   requested_by: "harness" | "builder", harness?: string,
@@ -94,6 +95,7 @@ text payload {
     kind: "proposed_approach" | "task_list",
     items: [{ text: string, recorded_state?: string }],   // the source's own words: "completed", "pending"
     states_from?: string, states_at?: string,              // "Claude Code's to-do list", "end of Session 3"
+    states_by?: "builder",                                 // typed by hand: "You said" (TR-06)
     revision_of?: node id
   },
   completeness?: Completeness
@@ -104,17 +106,22 @@ file payload, adds {
     platform: "n8n" | "make" | "zapier" | "comfyui" | string,
     nodes: [{ key, name, type, credential?: string }],     // credential NAME only
     edges?: [{ from, to, label? }],                         // only when read from the file, never guessed
-    to_use: [{ action: "connect" | "replace" | "install" | "supply" | "access", what: string, where?: node key, note?: string }],
+    to_use: [{ action: "connect" | "replace" | "install" | "supply" | "access", what: string, where?: node key, note?: string, by?: "builder" }],
     importable: boolean
   }
 }
 
 check payload, adds { tried_with?: [node id] }
 
+any piece payload, adds {
+  as_imported?: { [key]: string | null },  // what an import said before the builder changed it, less any secret; null = not kept (TR-09)
+  unplaced?: true                          // code or a file whose producing step was not recorded (TR-09)
+}
+
 Completeness { cut_by_source?: { lines?: number, bytes?: number }, secrets_removed?: [{ kind, count }], unknown?: boolean }
 ```
 
-The node type registry (`20260823130000_node_type_registry_seed.sql` and later) gains `command` and `text`. Written, not applied: until the rows are live, the code reads both kinds from fixtures and imports and draws them, and the composer does not offer them.
+The node type registry (`20260823130000_node_type_registry_seed.sql` and later) gains `command` and `text`. The `command` row was applied on 23 December 2026 (`drizzle/migrations/0107_tr05_command_type.sql`); `text` (`20270113120000_tr06_text_type.sql`) is written, not applied. Until a row is live, the code reads its kind from fixtures and imports and draws it, and the composer does not offer it.
 
 ## Words
 
@@ -129,10 +136,12 @@ Added to `design/prompts/cs-series/CONNECTIVITY.md` in TR-12, and used from TR-0
 | Piece number | `5.2`: the second piece inside Step 5 |
 | Inside Step n | Where a piece sits |
 | Before Step n | When a reader pastes, attaches or connects something ("Before you send it") |
+| Came back from | The step a piece came back from, where it is shown apart from that step |
 | Used in | Later steps that take this piece as an input |
 | Tried with / Listed in | A Check's commands / the Checks that list a command |
 | Order not recorded | The source gave no order inside the step |
-| Producing step not recorded | The source gave no step for a piece; the builder placed it |
+| Order set by the builder | The builder put the step's pieces in this order (TR-10) |
+| Producing step not recorded | The source gave no step for a piece; it has no number until the builder places it |
 | Folded here / Cut by the source / Secrets removed | The three kinds of missing text |
 | Recorded item states | A plan's states, in the source's own words |
 
@@ -141,5 +150,5 @@ Out: Made by (inside a step), Output as an eyebrow on its own, Proves, Passed, V
 ## Sample data the pictures show
 
 - **CLI fixture, Session 3 · Claude Code · The schema.** Step 4 Prompt "Write the schema from the audit", inputs 2.1 config-by-command.md and 3.1 config-issues.md; 4.1 Plan "One typed schema, then the commands" (4 items, revised in 5.1); 4.2 Code src/config/schema.ts. Step 5 Prompt "Add the migration from v1 files", input 4.2; 5.1 Plan revision; 5.2 Code src/config/migrate.ts; 3 commands: 5.3 `npx tsc --noEmit` (exit code 0, 3.2 s), 5.4 `npx vitest run test/migrate.test.ts` (exit code 1, 1.8 s, 31 lines), 5.5 the same (exit code 0, 1.7 s). Step 6 Check "Every v1 fixture loads", tried with 5.4 and 5.5. Build: 9 sessions, 17 steps.
-- **Newsletter fixture, Session 7 · n8n · Send.** Step 7 Prompt "Send the approved issue with its cover", inputs 3.1 issue-142.md and 5.1 cover-142.png; 7.1 Workflow "Send the issue", n8n, 5 nodes (Every Monday 07:00, Get the approved page, Approved?, Create campaign, Send campaign); to use it: connect Notion and Mailchimp, replace the database and audience IDs. Build: 7 sessions, 7 steps.
+- **Newsletter fixture, Session 7 · n8n · Send.** Step 7 Prompt "Send the approved issue with its cover", inputs 3.1 issue-142.md and 5.1 cover-142.png; 7.1 Workflow "Send the issue", n8n, 5 nodes (Every Monday 07:00, Get the approved page, Approved?, Create campaign, Send campaign); to use it: connect Notion and Mailchimp, replace the database and audience IDs. Build: 7 sessions, 7 steps. On the page the build reads 9 steps, because its RSS feed Tool and House style System prompt are stored as steps, so these are 9 and 9.1 there.
 - **Composer.** A step added before Step 5 ("Read the v1 fixtures before migrating", marked Added); the old Step 5 becomes 6, and a comment posted on 5.4 sits on 6.4.

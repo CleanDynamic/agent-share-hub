@@ -55,7 +55,7 @@ describe("LC-02 words", () => {
     expect(insideLabelOf({ kind: "check" }, 3)).toBe("Test cases");
     expect(insideLabelOf({ kind: "prompt" }, 3, 2)).toBe("1 attached · 2 subagents");
     expect(insideLabelOf({ kind: "prompt" }, 1, 1)).toBe("1 subagent");
-    expect(STEP_GROUP_COPY.outputsHeading(1)).toBe("Output");
+    expect(STEP_GROUP_COPY.outputsHeading(1)).toBe("1 output");
     expect(STEP_GROUP_COPY.outputsHeading(2)).toBe("2 outputs");
   });
 
@@ -70,10 +70,10 @@ describe("LC-02 words", () => {
 describe("LC-02 the List (R1, R2, R5)", () => {
   const outputs = { p1: [{ id: "o1", number: "1.3", name: "routing-plan.md" }] };
 
-  it("heads the attached items by their count and the output by 'Output'", () => {
+  it("heads the attached items by their count and the output by its own count", () => {
     list(buildSteps(tree()), { outputs });
     expect(screen.getByTestId("group-label-sent").textContent).toBe("2 attached");
-    expect(screen.getByTestId("group-label-output").textContent).toBe("Output");
+    expect(screen.getByTestId("group-label-output").textContent).toBe("1 output");
   });
 
   it("says no 'Part of Step' on an item inside its own step, and no 'Output' on the output item", () => {
@@ -81,7 +81,7 @@ describe("LC-02 the List (R1, R2, R5)", () => {
     for (const item of items()) expect(item.textContent).not.toMatch(/Part of Step/);
     const output = screen.getByTestId("output-tile");
     expect(within(output).queryByText("Output")).toBeNull();
-    expect(output.textContent).toBe("1.3routing-plan.md");
+    expect(output.textContent).toBe("1.3Filerouting-plan.md");
     // The number and kind are still said: the name for a reader keeps the step it is in.
     expect(output.getAttribute("aria-label")).toContain("· Step 1:");
   });

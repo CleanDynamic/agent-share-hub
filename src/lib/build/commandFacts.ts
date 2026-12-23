@@ -6,7 +6,7 @@
 
 import { toolName } from "@/lib/tools/registry";
 
-import { completenessOf, type Completeness } from "./completeness";
+import { completenessOf, withPart, type Completeness, type PastedPart } from "./completeness";
 
 export interface CommandFacts {
   /** The command itself. */
@@ -21,8 +21,12 @@ export interface CommandFacts {
   end: string;
   /** The exit code; null when it did not end with one, or none was recorded. */
   exitCode: number | null;
+  /** TR-10: how it ended, as it is stored. */
+  endKind: CommandEnd["kind"];
   /** "1.8 s"; null when the time was not recorded. */
   time: string | null;
+  /** The same, in milliseconds, for the screen that changes it. */
+  durationMs: number | null;
   /** What it printed; null when nothing was recorded. */
   output: string | null;
   /** How many lines it printed, as recorded; counted when the record holds the text and no number. */
@@ -31,6 +35,8 @@ export interface CommandFacts {
   where: string | null;
   /** The source said where it stood among what its step did. False: "Order not recorded". */
   ordered: boolean;
+  /** TR-10: the builder put the step's pieces in this order; nothing recorded it. */
+  orderedByBuilder: boolean;
   /** It came from a session log, not from a person's hands. */
   /** Its line in that log, when the record says. */
   logLine: number | null;
@@ -56,6 +62,9 @@ export const COMMAND_COPY = {
   ranIn: (where: string) => (where === "project root" ? "Run in the project root." : `In the folder ${where}.`),
   /** "Second of 3 commands in Step 5, in the order the session recorded." */
   place: (at: number, of: number, step: string) => (of === 1 ? `The only command in ${step}.` : `${ordinal(at)} of ${of.toLocaleString("en-GB")} commands in ${step}, in the order the session recorded.`),
+  /** TR-10: the same place, where the builder set the order. */
+  placeByBuilder: (at: number, of: number, step: string) => `${of === 1 ? `The only command in ${step}.` : `${ordinal(at)} of ${of.toLocaleString("en-GB")} commands in ${step}.`} ${COMMAND_COPY.orderByBuilder}.`,
+  orderByBuilder: "Order set by the builder",
   orderNotRecorded: "Order not recorded",
   showAll: "Show all",
   showLess: "Show less",
@@ -114,12 +123,15 @@ export function commandFactsOf(payload: unknown, source?: unknown): CommandFacts
     shell: said(p.shell),
     byHand: p.requested_by === "builder",
     exitCode,
+    endKind: exitCode !== null ? "exit" : end.kind === "interrupted" ? "interrupted" : "not_recorded",
     end: exitCode !== null ? COMMAND_COPY.exit(exitCode) : end.kind === "interrupted" ? COMMAND_COPY.interrupted : COMMAND_COPY.endNotRecorded,
+    durationMs: ms,
     time: ms === null ? null : COMMAND_COPY.seconds(ms),
     output: text,
     outputLines: count(output.lines) ?? (text ? outputLinesOf(text).length : null),
     where: said(p.where),
     ordered: typeof p.order === "number",
+    orderedByBuilder: p.order_by === "builder",
     logLine: isRecord(source) ? count(source.record_index) : null,
     missing: completenessOf(p),
   };
@@ -134,6 +146,59 @@ export function manualCommandOf(payload: unknown): CommandFacts | null {
   const held = isRecord(payload.command) ? { ...payload.command, command: payload.command.command ?? payload.command.text } : payload;
   const facts = commandFactsOf(held);
   return facts.line ? { ...facts, byHand: true } : null;
+}
+
+/* ── typed in by the builder (TR-10) ── */
+
+/** How a command ended, as the builder says it. */
+export type CommandEnd = { kind: "exit"; code: number } | { kind: "interrupted" } | { kind: "not_recorded" };
+
+/** A command as the builder types it in. */
+export interface CommandInput {
+  command: string;
+  /** What it printed, as pasted. */
+  output: string;
+  /** "I pasted only part of it". */
+  part: PastedPart;
+  end: CommandEnd;
+  durationMs: number | null;
+  /** The session's harness, by its stored name; null when the session names none. */
+  harness?: string | null;
+  /** TR-09: whether the imported words of a changed command are kept. */
+  keepOriginal?: boolean;
+}
+
+export const COMMAND_MAX = 2_000;
+export const COMMAND_OUTPUT_MAX = 100_000;
+/** What a shell can return. */
+export const EXIT_CODE_MAX = 255;
+
+/** Why a typed command cannot be saved, or null when it can. */
+export function commandRefusal({ command, output, end, durationMs }: CommandInput): string | null {
+  if (!command.trim()) return "A command needs its words.";
+  if (command.length > COMMAND_MAX) return `Command: ${COMMAND_MAX.toLocaleString("en-GB")} characters max`;
+  if (output.length > COMMAND_OUTPUT_MAX) return `Output: ${COMMAND_OUTPUT_MAX.toLocaleString("en-GB")} characters max`;
+  if (end.kind === "exit" && !(Number.isInteger(end.code) && end.code >= 0 && end.code <= EXIT_CODE_MAX)) return `An exit code is 0 to ${EXIT_CODE_MAX}.`;
+  if (durationMs !== null && !(Number.isFinite(durationMs) && durationMs >= 0)) return "A duration is a number of seconds.";
+  return null;
+}
+
+/** The keys a typed command stores. `was`: the payload of one that is there, whose other keys (its folder, its shell, its place) stay. */
+export function typedCommandOf(input: CommandInput, by: "harness" | "builder", was: Record<string, unknown> = {}): Record<string, unknown> {
+  const { output: _output, duration_ms: _duration, ...kept } = was;
+  const text = input.output.trim() ? input.output.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd() : "";
+  return withPart(
+    {
+      ...kept,
+      command: input.command.trim(),
+      requested_by: by,
+      ...(input.harness ? { harness: input.harness } : null),
+      end: input.end.kind === "exit" ? { kind: "exit", code: input.end.code } : { kind: input.end.kind },
+      ...(input.durationMs === null ? null : { duration_ms: Math.round(input.durationMs) }),
+      ...(text ? { output: { text, lines: outputLinesOf(text).length } } : null),
+    },
+    text ? input.part : null,
+  );
 }
 
 /** "Exit code 1", "1.8 s", "31 lines": the facts at the foot of a command's tile. By hand: "Ran by hand", its end and its time. */

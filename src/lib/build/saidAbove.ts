@@ -66,8 +66,6 @@ export type SaidLine =
   | { kind: "sentFrom"; harness: string }
   /** "Step 1" on an item inside Step 1. */
   | { kind: "partOf"; stepNumber: string }
-  /** "Output" on the output item inside its own step (R1: the group heading says it). */
-  | { kind: "outputItem"; stepNumber: string }
   /** "Last used 2 Nov 2026" under "since 2 Nov". */
   | { kind: "lastUsed" }
   /** "8 lines" over code shown in full. */
@@ -105,8 +103,6 @@ export function repeats(said: SaidAbove, line: SaidLine): boolean {
       return same(said.harness, line.harness);
     case "partOf":
       return said.stepNumber !== undefined && stepOf(said.stepNumber) === stepOf(line.stepNumber);
-    case "outputItem":
-      return said.stepNumber !== undefined && stepOf(said.stepNumber) === stepOf(line.stepNumber);
     case "lastUsed":
       return said.sinceShown === true;
     case "codeLines":
@@ -135,7 +131,6 @@ export const SAID_RULE: Record<SaidLine["kind"], string> = {
   generatedWith: "R1",
   sentFrom: "R1",
   partOf: "R1",
-  outputItem: "R1",
   lastUsed: "R1",
   codeLines: "R1",
   whatItBuilt: "R1",

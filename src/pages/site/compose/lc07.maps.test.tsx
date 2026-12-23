@@ -17,7 +17,7 @@ import { mapLayoutOf } from "@/lib/build/mapLayout";
 import { mapLinks, routeLines, type Point } from "@/lib/build/mapLines";
 import { startFromBuild } from "@/lib/build/mapStart";
 import { nestNodes } from "@/lib/build/nodes";
-import { everyStep, stepEdgesOf, takenOrderOf, topTabsOf } from "@/lib/build/stepEdges";
+import { everyStep, stepEdgesOf, takenOrderOf } from "@/lib/build/stepEdges";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
 import { MomentMap } from "@/pages/site/build/MomentMap";
 import ReaderMap from "@/pages/site/build/ReaderMap";
@@ -194,11 +194,11 @@ describe("LC-07 Part 3: an output's connector is in its colour (R4)", () => {
         continue;
       }
       coloured += 1;
-      // The tag on the step that takes it in, as the List draws it.
+      // The input's row on the step that takes it in, whose colour the line wears.
       const top = steps.find((one) => one.id === line.to) as Step;
       const taker = everyStep([top]).find((one) => one.uses.some((use) => use.node_id === line.carries)) as Step;
-      const tag = topTabsOf(stepEdgesOf(taker, ctx).inputs.filter((row) => row.id === line.carries), (n) => fileInk(n, canvasTheme))[0];
-      expect(el.getAttribute("stroke")).toBe(tag.colour);
+      const taken = stepEdgesOf(taker, ctx).inputs.find((row) => row.id === line.carries);
+      expect(el.getAttribute("stroke")).toBe(fileInk(taken?.order as number, canvasTheme));
       expect(el.getAttribute("data-output-order")).toBe(String(place));
       // The tile it leaves, when the line carries the tile itself, wears the same colour place, drawn in the tile's theme.
       // (A long build draws only the boxes near the screen, so a tile far down may not be drawn yet.)

@@ -43,14 +43,15 @@ A build has four sizes of piece, from largest to smallest. The repo already uses
 | Build | Everything someone made and shared: title, description, parts, sessions, steps, files, result | `builds`, with its node tree |
 | Part | A named group of sessions inside a build, for one stream of work ("Design", "Backend") | `part_key`, stored workstreams |
 | Session | One conversation in one harness, with its steps in order | `session_key` |
-| Step | One instruction sent to the session's harness, with the tiles sent with it and the outputs that came back. Numbered Step 1; a piece inside it is 1.1 | A group of nodes, headed by the instruction's `node_id` |
+| Step | One instruction sent to the session's harness (a prompt or a code prompt), or one thing the builder did by hand (a manual step, a check, an approval, or a command they ran). What was sent with it and what came back sit inside it. Numbered Step 1; a piece inside it is 1.1 | A group of nodes, headed by the instruction's `node_id` |
 | Piece | Any of the four, when a rule applies to all of them. A word for designers and prompts, not for the screen | |
 
 SW-02: a step is a group (`stepGroups` in `src/lib/build/stepGroups.ts`). Its instruction is the step, "Step 1"; each tile sent with it and then each output is 1.1, 1.2 and on (TR-02), and is still its own tile with its own window. A manual step and a check are steps of their own. A comment on a tile inside a step says "on Step 1.2".
 
 | Word | Means | Not |
 | --- | --- | --- |
-| Step 1.2 | The second piece inside Step 1 | a sub-step |
+| Step 1.2, or 1.2 on the piece itself | The piece number: the second piece inside Step 1. Worked out when drawn, never stored | a sub-step |
+| Inside Step n | Where a piece sits | Made by Step n, on a piece that is inside that step |
 | Sent with it | The tiles sent with the instruction | attachments (on screen) |
 | Output | What came back from the step | result (one per build) |
 | Setup | What was in place for a whole session | context |
@@ -78,6 +79,29 @@ SW-05: the instruction is a Prompt for every harness, and a step started by an e
 | Subagent | An agent a step started, with its own model and conversation, drawn as a part of the step |
 | Another model, another MCP server | The entries a maker adds when the registry doesn't list it |
 
+### Pieces inside a step (TR series)
+
+What makes something a step is the tile rule (`design/reference/tile-rule/README.md`): it was sent to the harness, or the builder did it by hand. Everything else sent or made during a step is a piece inside it, however large.
+
+| Word | Means | Not |
+| --- | --- | --- |
+| Command | A command run in a terminal, and what it printed | Test, Run |
+| Text | Text that came back from a step and is not a file | Note, Response |
+| Plan | A Text holding a proposed approach or a recorded task list | |
+| Workflow | A File holding an automation's nodes and what it needs to run | Automation |
+| Before Step n | When a reader pastes, attaches or connects something ("Before you send it") | Paste what step n gave you |
+| Came back from | The step a piece came back from, where the piece is shown apart from it: in its window, Details or a list of versions | Made by Step n |
+| Used in | The later steps that take this piece as an input | |
+| Tried with, Listed in | A Check's commands, and the Checks that list a command | Proves, Passed |
+| Order not recorded | The source gave no order inside the step | |
+| Order set by the builder | The builder put the pieces of a step in this order | |
+| Producing step not recorded | The source gave no step for a piece, so it has no number until the builder places it | Unassigned |
+| Folded here, Cut by the source, Secrets removed | The three kinds of missing text: hidden on this page, never captured, taken out on import | Truncated |
+| Recorded item states | A plan's states, in the source's own words | Completed, as a total |
+| Added, was 5.4 | In the composer, a step added since the page was opened, and the number a piece had then | New |
+
+"Output" is never the line over a piece: the line says its kind ("Code · TypeScript · 61 lines"). A count of them is "7 outputs".
+
 ### Agents and teams (AG series)
 
 These replace the older words in the last column. AG-00 changed the words here; each screen changes in the AG prompt that redraws it, so until AG-09 a screen may still say the older one. "Made in this session", in the table of pieces above, replaces "Built in this session" the same way.
@@ -103,7 +127,7 @@ These replace the older words in the last column. AG-00 changed the words here; 
 | Read from the file | A fact the browser worked out from the dataset's file | Worked out from the file |
 | Hide, Hide n optional, Hidden, Show all | Hiding empty optional sections in a builder window, and bringing them back | Collapse, Remove, Undo |
 | Code prompt | Code sent as the instruction: a step of its own | Code step |
-| Code | Code sent with a prompt, made by it, or written by hand in a manual step | Code step, snippet |
+| Code | Code sent with a prompt, that came back from it, or written by hand in a manual step | Code step, snippet |
 | Whole file, Part of a file, Changes to a file, Not sure | What a piece of code is | |
 | Changes, Resulting code | The difference from the earlier version, and this version in full | Diff (on screen) |
 | Changed after the AI wrote it? | Whether made code was edited before use: Used without changes, Changed by a person, Changed with more AI help, Changed by a person and AI, Not sure | Edited by me |

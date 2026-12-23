@@ -1,4 +1,4 @@
-// UX-02 P6: the Add step tile menu's layout. Prompt first; the rest grouped by the category of the node type each creates, from the
+// UX-02 P6, TR-10: the Add menu's layout. Steps, then the pieces inside a step; the rest grouped by the category of the node type each creates, from the
 // live registry, else the fallback table; a group of one has no head and stands after the headed groups; not-live entries are left
 // out; Deployment its own group; From Library last.
 
@@ -14,13 +14,17 @@ const ALL: LayoutEntry[] = [
   entry("decision", "decision"),
   entry("retrieval", "retrieval_config"),
   entry("system_prompt", "system_prompt"),
-  entry("file", "document"),
-  entry("dataset", "dataset"),
+  entry("file", "document", { inside: "5" }),
+  entry("dataset", "dataset", { inside: "5" }),
   entry("tool", "integration"),
-  entry("repo", "repo"),
+  entry("repo", "repo", { inside: "5" }),
   entry("manual", "manual_step"),
   entry("approval", "manual_step"),
-  entry("code", "code"),
+  entry("code_prompt", "code"),
+  entry("text", "text", { inside: "5" }),
+  entry("code", "code", { inside: "5" }),
+  entry("command", "command", { inside: "5" }),
+  entry("workflow", "document", { inside: "5" }),
   entry("check", "eval_run"),
   entry("result", "result"),
   entry("library", null),
@@ -28,59 +32,69 @@ const ALL: LayoutEntry[] = [
   entry("deploy:relay", "relay"),
 ];
 
+/** With no step to be inside: Text, Command and Workflow are not entries, and the rest are tiles of their own. */
+const LOOSE = ALL.filter((item) => !["text", "command", "workflow"].includes(item.key)).map((item) => ({ ...item, inside: undefined }));
+
 const keys = (list: readonly LayoutEntry[]) => list.map((item) => item.key);
 
 describe("UX-02 P6 · addMenuLayout", () => {
-  it("F40: the first screen is Prompt, Agent, Tool, File, Dataset, in that order, those that are live", () => {
-    expect(keys(addMenuLayout(ALL, undefined).primary)).toEqual(["prompt", "agent", "tool", "file", "dataset"]);
-    expect(keys(addMenuLayout(ALL.map((item) => (item.key === "dataset" ? { ...item, live: false } : item)), undefined).primary)).toEqual(["prompt", "agent", "tool", "file"]);
+  it("TR-10: the first screen is the steps, then the pieces inside the step, each in its order, those that are live", () => {
+    expect(keys(addMenuLayout(ALL, undefined).steps)).toEqual(["prompt", "manual", "code_prompt", "check", "approval"]);
+    expect(keys(addMenuLayout(ALL, undefined).inside)).toEqual(["text", "file", "code", "command", "workflow", "dataset", "repo"]);
+    const off = addMenuLayout(ALL.map((item) => (item.key === "command" || item.key === "text" ? { ...item, live: false } : item)), undefined);
+    expect(keys(off.inside)).toEqual(["file", "code", "workflow", "dataset", "repo"]);
+    expect(keys(addMenuLayout(LOOSE, undefined).inside)).toEqual([]);
+  });
+
+  it("keeps Agent, Tool, Retrieval, Decision, System prompt and Result where they were", () => {
+    const layout = addMenuLayout(ALL, undefined);
+    expect([...layout.groups.flatMap((group) => keys(group.entries)), ...keys(layout.loose)].sort()).toEqual(["agent", "decision", "result", "retrieval", "system_prompt", "tool"]);
+    expect(layout.library?.key).toBe("library");
   });
 
   it("groups the rest by the fallback table while the registry is not read", () => {
-    const layout = addMenuLayout(ALL, undefined);
+    const layout = addMenuLayout(LOOSE, undefined);
     expect(layout.groups.map((group) => [group.head, keys(group.entries)])).toEqual([
-      ["Artefact", ["code", "repo"]],
-      ["Evidence", ["result", "check"]],
-      ["Narrative", ["manual", "approval"]],
+      ["Configuration", ["agent", "tool"]],
+      ["Data", ["dataset", "retrieval"]],
+      ["Artefact", ["file", "code", "repo"]],
     ]);
-    // F40: no group holds both Check (Evidence) and Approval (Narrative), so Decision is listed with the ungrouped entries; Data is
-    // left with Retrieval and Instruction with System prompt, groups of one with no head.
-    expect(keys(layout.loose)).toEqual(["retrieval", "decision", "system_prompt"]);
+    // F40: Decision is listed with the ungrouped entries; Evidence is left with Result and Instruction with System prompt, groups of
+    // one with no head.
+    expect(keys(layout.loose)).toEqual(["result", "decision", "system_prompt"]);
     expect(layout.groups.flatMap((group) => keys(group.entries))).not.toContain("decision");
     expect(keys(layout.deployment)).toEqual(["deploy:host", "deploy:relay"]);
     expect(layout.library?.key).toBe("library");
   });
 
   it("leaves out entries that are not live, and a group with none", () => {
-    const off = ALL.map((item) => (["retrieval", "dataset", "system_prompt", "repo", "code"].includes(item.key) ? { ...item, live: false } : item));
+    const off = LOOSE.map((item) => (["retrieval", "dataset", "system_prompt", "repo", "code"].includes(item.key) ? { ...item, live: false } : item));
     const layout = addMenuLayout(off, undefined);
-    expect(layout.groups.map((group) => group.head)).toEqual(["Evidence", "Narrative"]);
+    expect(layout.groups.map((group) => group.head)).toEqual(["Configuration"]);
     expect(layout.groups.flatMap((group) => keys(group.entries))).not.toContain("retrieval");
-    expect(keys(layout.loose)).toEqual(["decision"]);
+    expect(keys(layout.loose)).toEqual(["file", "result", "decision"]);
   });
 
   it("keeps Check listed while it cannot be added", () => {
     const layout = addMenuLayout(ALL.map((item) => (item.key === "check" ? { ...item, enabled: false } : item)), undefined);
-    expect(layout.groups.find((group) => group.head === "Evidence")?.entries.map((item) => [item.key, item.enabled])).toEqual([
-      ["result", true],
-      ["check", false],
-    ]);
+    expect(layout.steps.map((item) => [item.key, item.enabled])).toContainEqual(["check", false]);
   });
 
   it("follows the live registry where it differs from the table", () => {
     // The registry puts Result in Narrative and Code in Data.
     const live = { ...ADD_CATEGORY_FALLBACK, result: "narrative", code: "data" };
-    const layout = addMenuLayout(ALL, live);
+    const layout = addMenuLayout(LOOSE, live);
     expect(layout.groups.map((group) => [group.head, keys(group.entries)])).toEqual([
-      ["Data", ["retrieval", "code"]],
-      ["Narrative", ["result", "manual", "approval"]],
+      ["Configuration", ["agent", "tool"]],
+      ["Data", ["dataset", "retrieval", "code"]],
+      ["Artefact", ["file", "repo"]],
     ]);
-    // Artefact is left with the repository alone and Evidence with Check alone: no head, after the headed groups.
-    expect(keys(layout.loose)).toEqual(["repo", "check", "decision", "system_prompt"]);
+    // Narrative is left with Result alone: no head, after the headed groups.
+    expect(keys(layout.loose)).toEqual(["result", "decision", "system_prompt"]);
   });
 
   it("an entry whose type the registry does not know goes by the table", () => {
-    const layout = addMenuLayout(ALL, { prompt: "instruction" });
+    const layout = addMenuLayout(LOOSE, { prompt: "instruction" });
     expect(layout.groups.map((group) => group.head)).toContain("Artefact");
   });
 });

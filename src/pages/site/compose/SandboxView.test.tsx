@@ -101,11 +101,11 @@ describe("SandboxView frame", () => {
     expect(screen.queryByText("Map is now available")).toBeNull();
   });
 
-  it("lists the twelve Add items in order, then From Library (SV-18), with no session in them (CA-12 P4, CA-15 P9); the three new tiles are live only once their node type is", () => {
-    expect(ADD_ITEMS.map((item) => item.name)).toEqual(["Prompt", "Agent", "Decision", "Retrieval", "System prompt", "File", "Dataset", "Tool", "GitHub repository", "Manual step", "Approval", "Code", "Check", "Result", "From Library"]);
-    expect(ADD_ITEMS.filter((item) => item.ready).map((item) => item.key)).toEqual(["prompt", "agent", "decision", "file", "tool", "manual", "approval", "code", "check", "result", "library"]);
+  it("lists the Add items in order, with the pieces that only go inside a step (TR-10), then From Library (SV-18), with no session in them (CA-12 P4, CA-15 P9); the three new tiles are live only once their node type is", () => {
+    expect(ADD_ITEMS.map((item) => item.name)).toEqual(["Prompt", "Agent", "Decision", "Retrieval", "System prompt", "File", "Dataset", "Tool", "Repository", "Manual step", "Approval", "Code prompt", "Code", "Check", "Text", "Command", "Workflow", "Result", "From Library"]);
+    expect(ADD_ITEMS.filter((item) => item.ready).map((item) => item.key)).toEqual(["prompt", "agent", "decision", "file", "tool", "manual", "approval", "code_prompt", "code", "check", "text", "command", "workflow", "result", "library"]);
     expect(ADD_ITEMS.find((item) => item.key === "code")?.line).toBe("Source code written or used");
-    expect(ADD_ITEMS.find((item) => item.key === "check")).toEqual({ key: "check", name: "Check", line: "Test of part of the build", ready: true });
+    expect(ADD_ITEMS.find((item) => item.key === "check")).toEqual({ key: "check", name: "Check", line: "How you tested part of the build", ready: true });
   });
 
   it("turns System prompt, Dataset and GitHub repository on when their node type is live and a handler is given (CA-15 P9)", () => {
@@ -121,7 +121,7 @@ describe("SandboxView frame", () => {
     const off = addEntries({ onAddCheck, checkable: false }).find((item) => item.key === "check");
     expect(off).toMatchObject({ name: "Check", line: "Add an agent or code first", enabled: false });
     const on = addEntries({ onAddCheck, checkable: true }).find((item) => item.key === "check");
-    expect(on).toMatchObject({ name: "Check", line: "Test of part of the build", enabled: true });
+    expect(on).toMatchObject({ name: "Check", line: "How you tested part of the build", enabled: true });
     on?.onSelect?.();
     expect(onAddCheck).toHaveBeenCalledTimes(1);
     expect(addEntries({ checkable: true }).find((item) => item.key === "check")?.enabled).toBe(false);
@@ -160,6 +160,7 @@ describe("the Add menu (UI-P69)", () => {
     const onAddAgent = vi.fn();
     addRow({ onAddAgent });
     fireEvent.keyDown(screen.getByTestId("add-to-session"), { key: "Enter" });
+    fireEvent.click(await screen.findByTestId("add-more-types"));
     const item = await screen.findByRole("menuitem", { name: /^Agent/ });
     expect(item.getAttribute("aria-disabled")).not.toBe("true");
     fireEvent.click(item);
@@ -169,6 +170,7 @@ describe("the Add menu (UI-P69)", () => {
   it("leaves Agent disabled when nothing opens the dialog", async () => {
     addRow();
     fireEvent.keyDown(screen.getByTestId("add-to-session"), { key: "Enter" });
+    fireEvent.click(await screen.findByTestId("add-more-types"));
     const item = await screen.findByRole("menuitem", { name: /^Agent/ });
     expect(item.getAttribute("aria-disabled")).toBe("true");
   });
@@ -198,9 +200,9 @@ describe("the Add menu holds exactly 15 items, all enabled (UI-P70, CA-02 P7, CA
       onAddFromLibrary: vi.fn(),
     });
     fireEvent.keyDown(screen.getByTestId("add-to-session"), { key: "Enter" });
-    // F40: five on the first screen, then More types and From Library; opened, every type.
+    // TR-10: the steps on the first screen (no step to be inside here, and Code prompt has no handler), then More types and From Library; opened, every type.
     const first = await screen.findAllByRole("menuitem");
-    expect(first.map((item) => item.firstChild?.textContent)).toEqual(["Prompt", "Agent", "Tool", "File", "Dataset", "More types", "From Library"]);
+    expect(first.map((item) => item.firstChild?.textContent)).toEqual(["Prompt", "Manual step", "Check", "Approval", "More types", "From Library"]);
     fireEvent.click(screen.getByTestId("add-more-types"));
     const items = (await screen.findAllByRole("menuitem")).filter((item) => item.getAttribute("data-testid") !== "add-more-types");
     expect(items).toHaveLength(15);
@@ -212,7 +214,6 @@ describe("the Add menu holds exactly 15 items, all enabled (UI-P70, CA-02 P7, CA
   it("lists Check disabled, saying why, when the build has nothing to check (CA-03 P5)", async () => {
     addRow({ onAddCheck: vi.fn(), checkable: false });
     fireEvent.keyDown(screen.getByTestId("add-to-session"), { key: "Enter" });
-    fireEvent.click(await screen.findByTestId("add-more-types"));
     const check = await screen.findByRole("menuitem", { name: /^Check/ });
     expect(check.getAttribute("aria-disabled")).toBe("true");
     expect(check.textContent).toBe("CheckAdd an agent or code first");
@@ -547,13 +548,16 @@ describe("CA-10 · on a phone, Add opens as a bottom sheet", () => {
     expect(within(sheet).queryByTestId("sheet-footer")).toBeNull();
     const rows = within(within(sheet).getByRole("group", { name: "Add" })).getAllByRole("button");
     const entries = addEntries(props);
-    expect(rows.map((row) => row.lastElementChild?.firstElementChild?.textContent)).toEqual(entries.map((item) => item.name));
-    expect(entries.slice(0, ADD_ITEMS.length).map((item) => item.name)).toEqual(ADD_ITEMS.map((item) => item.name));
+    const names = rows.map((row) => row.lastElementChild?.firstElementChild?.textContent);
+    // TR-10: grouped as on a computer, so the order is the groups'; every entry is there once.
+    expect([...names].sort()).toEqual(entries.map((item) => item.name).sort());
+    expect(within(sheet).getAllByTestId("add-group-head").map((head) => head.textContent)).toContain("Steps");
+    const rowOf = (name: string) => rows[names.indexOf(name)] as HTMLButtonElement;
     for (const row of rows) expect(row.style.minHeight).toBe("52px");
     // An entry not ready is at 40% and does nothing.
-    entries.forEach((item, at) => {
-      expect((rows[at] as HTMLButtonElement).disabled).toBe(!item.enabled);
-      expect(rows[at].style.opacity).toBe(item.enabled ? "1" : "0.4");
+    entries.forEach((item) => {
+      expect(rowOf(item.name).disabled).toBe(!item.enabled);
+      expect(rowOf(item.name).style.opacity).toBe(item.enabled ? "1" : "0.4");
     });
   });
 

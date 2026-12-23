@@ -56,7 +56,7 @@ describe("the code reader window (WD-14)", () => {
     expect(screen.getByTestId("code-line").textContent).toBe("Changes to Search.tsx · based on Step 1 · TypeScript (TSX)");
     expect(screen.getAllByTestId("code-change-line").length).toBeGreaterThan(0);
     const heads = [...win.querySelectorAll("[data-section-head]")].map((el) => el.textContent?.replace(/\s*·.*$/, ""));
-    expect(heads).toEqual(["Changes", "Made by", "Versions", "Outputs"]);
+    expect(heads).toEqual(["Changes", "Came back from", "Versions", "Outputs"]);
     expect(screen.getByTestId("code-changed-after").textContent).toBe("Changed by a person: Renamed the prop.");
     fireEvent.click(screen.getByText("Copy resulting code"));
     await waitFor(() => expect(written).toHaveLength(1));
@@ -69,7 +69,7 @@ describe("the code reader window (WD-14)", () => {
     fireEvent.click(screen.getByTestId("code-made-by-row"));
     expect(onGo).toHaveBeenCalledWith(refTo({ kind: "node", id: C.step3 }));
     const versions = screen.getAllByTestId("code-version-row");
-    expect(versions.map((row) => row.textContent)).toEqual(["Search.tsxVersion 1 · made by Step 1 · Code", "Search.tsxVersion 2 · this one · Code"]);
+    expect(versions.map((row) => row.textContent)).toEqual(["Search.tsxVersion 1 · from Step 1 · Code", "Search.tsxVersion 2 · this one · Code"]);
   });
 
   it("not shared shows the reason and the purpose, and has no Copy anywhere", () => {

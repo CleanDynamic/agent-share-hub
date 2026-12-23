@@ -14,7 +14,7 @@ export const STEP_VIEWER_COPY = {
   /** The four lines of what a step takes in and gives. */
   sentWith: "Sent with it",
   made: "Made",
-  madeBy: "Made by",
+  madeBy: "Came back from",
   usedIn: "Used in",
   /** The Result: the last item. */
   result: "Result",

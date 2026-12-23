@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { codeChoices, promptAbove, type PlaceStep } from "./codePlaces";
+import { codeChoices, insideChoices, promptAbove, type PlaceStep } from "./codePlaces";
 
 const steps: PlaceStep[] = [
   { id: "a", number: "1", kind: "prompt" },
   { id: "b", number: "2", kind: "manual" },
   { id: "c", number: "3", kind: "dataset" },
 ];
-const next = (step: PlaceStep) => `${step.number}.2`;
+const next = (step: PlaceStep) => ({ sent: `${step.number}.2`, made: `${step.number}.4` });
 
 describe("WD-12 Add code offers", () => {
   it("always offers a code prompt and written by hand, in that order", () => {
@@ -57,5 +57,21 @@ describe("WD-12 each choice makes the node codeRoleOf says", () => {
     expect(codeWriteFor(place, true, "first").parentId).toBe("first");
     expect(codeWriteFor(place, false, "first").parentId).toBeNull();
     expect(codeWriteFor(place, true, null).parentId).toBeNull();
+  });
+});
+
+describe("TR-10 where a piece goes inside a step", () => {
+  it("asks sent or made, with the number each takes, and by hand for code only", () => {
+    expect(insideChoices("file", steps[0], true, next(steps[0])).map((choice) => [choice.role, choice.name, choice.line])).toEqual([
+      ["sent", "Send with Step 1", "A file the model was given. It becomes 1.2."],
+      ["made", "Came back from Step 1", "A file the harness wrote. It becomes 1.4."],
+    ]);
+    expect(insideChoices("code", steps[0], true, next(steps[0])).map((choice) => choice.role)).toEqual(["sent", "made", "manual"]);
+  });
+  it("offers no sending where the step takes none, and a manual step's own code once", () => {
+    expect(insideChoices("file", steps[0], false, next(steps[0])).map((choice) => choice.role)).toEqual(["made"]);
+    const own = insideChoices("code", steps[1], true, next(steps[1]));
+    expect(own.map((choice) => choice.role)).toEqual(["made", "manual"]);
+    expect(own[1].place.stepId).toBe("b");
   });
 });

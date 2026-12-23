@@ -274,7 +274,7 @@ test.describe("UX-02 P6 · the Add step tile menu on the screen", () => {
       mkdirSync(SHOTS, { recursive: true });
       await page.screenshot({ path: `${SHOTS}/p6-add-menu-${key === KEY.a ? "first" : "last"}-1280x720.png` });
       // The menu scrolls here, so it has a field: focused as it opens, and the letters typed stay in it (the menu's type-ahead does not take them).
-      const field = menu.getByRole("searchbox", { name: "Find a step tile" });
+      const field = menu.getByRole("searchbox", { name: "Find a step or piece" });
       await expect(field).toBeFocused();
       await page.keyboard.type("tool");
       await expect(field).toHaveValue("tool");
@@ -303,10 +303,10 @@ test.describe("UX-02 P7 · one way to add at each level", () => {
     await page.keyboard.press("Escape");
     expect(names[0]).toMatch(/^Prompt/);
     for (const name of names) {
-      const entry = name.match(/^(Prompt|Agent|Tool|File|Code|Result|Check|Decision|Manual step|Approval|From Library|Dataset|Retrieval|System prompt|GitHub repository)/)?.[1];
+      const entry = name.match(/^(Prompt|Agent|Tool|File|Code prompt|Code|Result|Check|Decision|Manual step|Approval|From Library|Dataset|Retrieval|System prompt|Repository)/)?.[1];
       if (!entry) continue;
       const again = await openRowMenu(page, KEY.a);
-      const item = again.getByRole("menuitem", { name: new RegExp(`^${entry}`) });
+      const item = again.getByRole("menuitem", { name: new RegExp(entry === "Code" ? "^Code(?! prompt)" : `^${entry}`) });
       if ((await item.getAttribute("aria-disabled")) === "true") {
         // Listed while it cannot be added, saying why (Check on a build with nothing to check).
         await expect(item).toContainText(/first|yet/);
@@ -314,9 +314,14 @@ test.describe("UX-02 P7 · one way to add at each level", () => {
         continue;
       }
       if (entry === "File") {
-        const chooser = page.waitForEvent("filechooser");
+        // TR-10: a file asks where it goes first; Continue is what opens the computer's files.
         await item.click();
+        const where = page.getByRole("dialog");
+        await expect(where).toBeVisible();
+        const chooser = page.waitForEvent("filechooser");
+        await where.getByRole("button", { name: "Continue" }).click();
         await chooser;
+        await expect(where).toHaveCount(0);
         continue;
       }
       await item.click();

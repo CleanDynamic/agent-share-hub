@@ -340,7 +340,7 @@ export function AddCodeDialog({ open, onOpenChange, onAdd, inBuild, seed = null,
     close();
   };
   return (
-    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : CODE_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : place ? [nextNumber, CODE_ROLE_NAME[place.role], place.role === "sent" || place.role === "made" ? `${place.role === "sent" ? "Sent with" : "Made by"} Step ${place.stepNumber}` : null].filter(Boolean).join(" · ") : CODE_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-code-dialog" : "add-code-dialog"}>
+    <ModalShell open={open} onOpenChange={onOpenChange} title={edit ? edit.title : CODE_DIALOG_COPY.title} eyebrow={edit ? edit.eyebrow : place ? [nextNumber, CODE_ROLE_NAME[place.role], place.role === "sent" || place.role === "made" ? `${place.role === "sent" ? "Sent with" : "Came back from"} Step ${place.stepNumber}` : null].filter(Boolean).join(" · ") : CODE_DIALOG_COPY.eyebrow} place={edit?.place} nav={edit?.nav} width={MODAL_WIDTH.wide} testId={edit ? "edit-code-dialog" : "add-code-dialog"}>
       <Form place={place} inBuild={inBuild} seed={seed} current={current} edit={edit && { ...edit, onSave: (input) => { edit.onSave(input); close(); } }} onAdd={add} onCancel={close} phone={phone} />
     </ModalShell>
   );

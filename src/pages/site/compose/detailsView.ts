@@ -10,8 +10,8 @@ import { sessionReachOf, teamBehaviourOf } from "@/lib/build/agentPanel";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { codeVersionsOf } from "@/lib/build/codeVersions";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
-import { EDGES_COPY, kindOfPiece, type EdgeContext } from "@/lib/build/stepEdges";
-import { groupOutputs, parentNumberOf, stepGroupsOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { EDGES_COPY, kindOfPiece, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { groupOutputs, parentNumberOf, stepGroupsOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import {
   CODE_TYPE,
   FILE_TYPE,
@@ -24,7 +24,9 @@ import {
   isMakerUnknown,
   makersOf,
   RESULT_TYPE,
+  COMMAND_TYPE,
   stepLabel,
+  TEXT_TYPE,
   stepTitle,
   isUntitled,
   untitledWords,
@@ -35,6 +37,10 @@ import {
   type SessionGroup,
   type Step,
 } from "@/lib/build/graph";
+import { COMMAND_COPY } from "@/lib/build/commandFacts";
+import { TEXT_COPY } from "@/lib/build/textFacts";
+import { listedIn } from "@/lib/build/triedWith";
+import { refKindOf } from "@/lib/build/postRefs";
 import { valueSourceOf } from "@/lib/build/valueSource";
 import type { SessionPrompt } from "@/lib/build/sessions";
 import type { NodeTree } from "@/lib/build/types";
@@ -63,7 +69,7 @@ import { runtimeViewOf } from "./runtimeView";
 import { draftFromFacts } from "@/lib/build/decisionDraft";
 import { evalChoicesOf } from "@/lib/build/comparison";
 import { testsChoicesOf } from "@/lib/build/placement";
-import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
+import type { RetrievalView, AgentView, CheckView, DatasetView, DecisionView, CodeView, DetailsView, FileView, MadePieceView, ManualView, PromptView, RepoView, ResultView, SessionView, SystemPromptView, ToolView } from "./DetailsPanel";
 import { lineCount } from "./codeModel";
 import { codeInsideOf, earlierChoicesOf, manualCodeOf } from "@/lib/build/codeInside";
 import type { RouteBuild } from "@/lib/build/route";
@@ -88,6 +94,9 @@ export interface ViewContext {
   intoResult: ReadonlySet<string>;
   /** What is known of a stored file, by media id. */
   media: (mediaId: string) => MediaFacts | undefined;
+  /** TR-10 Part 3: what each step brought back, by its id, and the numbers when the page was opened. */
+  outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
+  opened?: ReadonlyMap<string, string> | null;
 }
 
 /** Every step, and (CA-04 P2) every tile sent with one, parents first. */
@@ -536,8 +545,42 @@ function sourceView(step: Step, ctx: ViewContext, all: ReturnType<typeof pieces>
   return { ...base, kind: step.kind === "dataset" ? "dataset" : step.kind === "retrieval" ? "retrieval" : "repo" } as DatasetView | RepoView | RetrievalView;
 }
 
+/** TR-10 Part 3: a command's or a text's view: what it says, who asked for it, how it ended, and where it is listed or used. */
+function madePieceView(id: string, ctx: ViewContext): MadePieceView | null {
+  const maker = flatten(ctx.steps).find((step) => ctx.outputs?.[step.id]?.some((output) => output.id === id));
+  const output = maker && ctx.outputs?.[maker.id]?.find((one) => one.id === id);
+  const piece = output?.step;
+  if (!maker || !output || !piece || (piece.kind !== "command" && piece.kind !== "text")) return null;
+  const from = stepLabel(maker.number);
+  const base = { kind: piece.kind, id, number: output.number, name: output.name };
+  if (piece.kind === "command" && piece.command) {
+    const { harness, end, time, line } = piece.command;
+    const checks = listedIn(ctx.steps, id, true).map((check) => [stepLabel(check.number), refKindOf(check)].join(" · "));
+    return { ...base, words: line, facts: [[COMMAND_COPY.requestedBy, [harness, from].filter(Boolean).join(" · ")], [COMMAND_COPY.end, end], [COMMAND_COPY.duration, time ?? COMMAND_COPY.notRecorded], ...(checks.length ? [[COMMAND_COPY.listedIn, checks.join(", ")] as const] : [])] };
+  }
+  const written = piece.written;
+  const used = usersOf({ steps: ctx.steps, names: {}, outputs: ctx.outputs }, id);
+  return {
+    ...base,
+    words: piece.text,
+    facts: [
+      [TEXT_COPY.kind, written?.plan ? (written.plan.kind ? TEXT_COPY.kinds[written.plan.kind] : TEXT_COPY.plan) : TEXT_COPY.text],
+      [TEXT_COPY.cameBackFrom, from],
+      ...(used.length ? [["Used in", used.map((number) => stepLabel(number)).join(", ")] as const] : []),
+    ],
+  };
+}
+
 /** The view of what is selected, or null when nothing is, or what was selected is gone. */
 export function resolveView(ctx: ViewContext): DetailsView | null {
+  const view = resolveNow(ctx);
+  // TR-10 Part 3: a piece whose number changed since the page was opened says the one it had.
+  if (!view || !ctx.selectedId || !("number" in view) || typeof view.number !== "string" || !view.number.includes(".")) return view;
+  const was = ctx.opened?.get(ctx.selectedId);
+  return was && was !== view.number ? { ...view, was } : view;
+}
+
+function resolveNow(ctx: ViewContext): DetailsView | null {
   const found = resolveBase(ctx);
   if (!found) return null;
   // CA-15 P11: what the node stores, for the Optional rows a tile shows.
@@ -583,7 +626,11 @@ function resolveBase(ctx: ViewContext): DetailsView | null {
 
   const node = ctx.tree.find((candidate) => candidate.id === id && candidate.parent_id === null);
   if (node?.type === CODE_TYPE) return madeCodeView(node, ctx);
-  if (node?.type === FILE_TYPE) return fileView(node, ctx);
+  if (node?.type === FILE_TYPE) {
+    const number = Object.values(ctx.outputs ?? {}).flat().find((output) => output.id === id)?.number;
+    return { ...fileView(node, ctx), ...(number ? { number } : null) };
+  }
+  if (node?.type === COMMAND_TYPE || node?.type === TEXT_TYPE) return madePieceView(id, ctx);
   if (node?.type === TOOL_TYPE) return toolView(node, ctx);
   if (node?.type === RESULT_TYPE) return resultView(node, ctx);
   return null;

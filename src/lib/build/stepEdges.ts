@@ -3,7 +3,6 @@
    (WD README Decision 7). PURE: steps and names in, rows out; the colour is drawn by the caller from `order`
    (`fileInk(order, theme)`), because it depends on the theme. */
 
-import type { EdgeTab } from "./edgeStack";
 import { sameFileOf } from "./codeReader";
 import { KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
@@ -28,6 +27,8 @@ export const EDGES_COPY = {
   place: (number: string | null, kind: string) => (number ? `${number} · ${kind}` : kind),
   /** TR-04: the head of a step's inputs row: "2 inputs". */
   inputCount: (n: number) => `${n} ${n === 1 ? "input" : "inputs"}`,
+  /** TR-11: on a phone the row shows three inputs, then this. */
+  moreInputs: (n: number) => `${n} more ${n === 1 ? "input" : "inputs"}`,
   /** TR-04: where a piece is used, by number alone: "Used in 5 and 7". */
   usedInNumbers: (numbers: readonly string[]) => `Used in ${stepsWords(numbers).replace(/^Steps? /, "")}`,
   /** TR-04: said where an input points at a version of a piece that changed later. */
@@ -234,16 +235,6 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
 /** TR-04: the numbers of the steps that take a piece in, by its id. Empty when none does. */
 export function usersOf(ctx: EdgeContext, id: string): string[] {
   return [...new Set(everyStep(ctx.steps).filter((user) => user.id !== id && user.uses.some((use) => use.node_id === id && tabOfUse(use, user, ctx))).map((user) => user.number))];
-}
-
-/** The tabs on a tile's top edge: every input, coloured by `ink(order)`. */
-export function topTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
-  return rows.map((row) => ({ key: row.key, name: row.name, note: row.note, colour: ink(row.order), open: row.open }));
-}
-
-/** The tabs on a tile's bottom edge: the outputs something takes in. An output nobody takes in is no tab: its row says "Made here". */
-export function bottomTabsOf(rows: readonly EdgeRow[], ink: (order: number) => string): EdgeTab[] {
-  return rows.filter((row) => row.usedIn.length > 0).map((row) => ({ key: row.key, name: row.name, note: EDGES_COPY.usedIn(stepsWords(row.usedIn)), colour: ink(row.order), open: row.open }));
 }
 
 /** LC-03: where an output of this step is used, for the step that makes it: its colour's place and the steps that take it in. Null when nothing takes it in (no colour, no line). */

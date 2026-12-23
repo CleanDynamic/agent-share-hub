@@ -2,14 +2,14 @@
 //
 // On a computer, a slim row of chips: "1 Claude", "2 Cursor", "3 Claude · 25 Sep", each the number and the session's app,
 // with its day when two have the same app (SV-05). The chip of the session in view is the current one (`aria-current`, `--text`); the others are `--text2`. The row scrolls
-// sideways when it must. On a phone, one menu: "Session 2 of 3 · Router". Pressing a chip scrolls to that session's head and
+// sideways when it must. On a phone, one menu: "Session 2 of 3 · Router". TR-11: with `onStep` the menu lists each session's steps too, and a computer has it as Contents, before the chips. Pressing a chip scrolls to that session's head and
 // focuses it. The composer shows it when the maker turns it on; the build page shows it to readers once a build has three
 // sessions. Nothing here writes.
 
 import { clipTo } from "@/lib/theme/truncate";
 import { scrollToShow } from "@/pages/site/compose/pageScroll";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { MenuButton } from "@/components/brand/MenuButton";
 import { ring } from "@/lib/theme/controls";
@@ -26,7 +26,12 @@ export interface SessionJumpItem {
   label: string;
   /** CA-17 P6: its part, "Part B · Support agent", when the build has two or more. The list then groups its items by part. */
   group?: string;
+  /** TR-11: its steps, for the contents control: the id, the number and the title. */
+  steps?: readonly { id: string; number: string; title: string }[];
 }
+
+/** TR-11: the contents control's words. */
+export const CONTENTS_COPY = { contents: "Contents", label: "Contents: sessions and steps", session: (n: number, label: string) => `Session ${n} · ${label}` } as const;
 
 /**
  * SV-05 P1, F49: what each chip says after its number: the session's harness, then its day, "Claude · 25 Sep", for every
@@ -145,33 +150,75 @@ function Chip({ item, current, onJump }: { item: SessionJumpItem; current: boole
 /** The phone's menu button says "Session 2 of 20 · Title": a long title is cut here, and all of it is in the tooltip. */
 const SESSION_LINE_MAX = 44;
 
-export function SessionJump({ items, current, phone, onJump }: { items: readonly SessionJumpItem[]; current: string | null; phone: boolean; onJump: (key: string) => void }) {
+/** TR-11: the steps listed under their session are indented by the session's number, and each is one line: its number, then its title. */
+const STEP_LINE: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
+
+export interface SessionJumpProps {
+  items: readonly SessionJumpItem[];
+  current: string | null;
+  phone: boolean;
+  onJump: (key: string) => void;
+  /** TR-11: goes to a step. Given with the items' `steps`, the menu lists both, and a computer has it beside the chips. */
+  onStep?: (id: string) => void;
+}
+
+export function SessionJump({ items, current, phone, onJump, onStep }: SessionJumpProps) {
   const [open, setOpen] = useState(false);
+  /** What was chosen, gone to once the menu has closed: before that the menu still holds the page and would take the focus back. */
+  const chosen = useRef<(() => void) | null>(null);
   if (items.length < 2) return null;
-  if (phone) {
-    return (
-      <Menu.Root open={open} onOpenChange={setOpen}>
-        <Menu.Trigger asChild>
-          <MenuButton data-testid="session-list" aria-label={`${clipTo(jumpLine(items, current), SESSION_LINE_MAX)}, sessions`} title={jumpLine(items, current)} label="" value={clipTo(jumpLine(items, current), SESSION_LINE_MAX)} open={open} style={{ height: 44, maxWidth: "100%" }} />
-        </Menu.Trigger>
-        <Menu.Portal>
-          <MenuContent align="start" sideOffset={4} style={menuSurface()}>
-            {jumpGroups(items).map((run, at) => (
-              <Fragment key={`${run.group ?? "none"}:${at}`}>
-                {run.group ? <Menu.Label style={{ ...text(textStep.meta, 500, t.label), padding: "8px 12px 4px" }}>{run.group}</Menu.Label> : null}
-                {run.items.map((item) => (
-                  <Menu.Item key={item.key} onSelect={() => onJump(item.key)} aria-current={item.key === current ? "true" : undefined} style={{ ...menuItem(true, true), ...text(textStep.body, item.key === current ? 500 : 400, item.key === current ? t.text : t.text2) }}>
-                    {item.number} {item.label}
+  const line = jumpLine(items, current);
+  const trigger = phone ? (
+    <MenuButton data-testid="session-list" aria-label={`${clipTo(line, SESSION_LINE_MAX)}, ${onStep ? "sessions and steps" : "sessions"}`} title={line} label="" value={clipTo(line, SESSION_LINE_MAX)} open={open} style={{ height: 44, maxWidth: "100%" }} />
+  ) : (
+    <MenuButton data-testid="contents" aria-label={CONTENTS_COPY.label} label="" value={CONTENTS_COPY.contents} open={open} style={{ height: 28, flexShrink: 0 }} />
+  );
+  const menu = (
+    <Menu.Root open={open} onOpenChange={setOpen}>
+      <Menu.Trigger asChild>{trigger}</Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent
+          align="start"
+          sideOffset={4}
+          data-testid="contents-menu"
+          onCloseAutoFocus={(event) => {
+            const go = chosen.current;
+            chosen.current = null;
+            if (!go) return;
+            event.preventDefault();
+            go();
+          }}
+          style={{ ...menuSurface(), ...(onStep ? { maxWidth: "min(360px, calc(100vw - 32px))" } : null) }}
+        >
+          {jumpGroups(items).map((run, at) => (
+            <Fragment key={`${run.group ?? "none"}:${at}`}>
+              {run.group ? <Menu.Label style={{ ...text(textStep.meta, 500, t.label), padding: "8px 12px 4px" }}>{run.group}</Menu.Label> : null}
+              {run.items.map((item) => (
+                <Fragment key={item.key}>
+                  <Menu.Item onSelect={() => (chosen.current = () => onJump(item.key))} aria-current={item.key === current ? "true" : undefined} style={{ ...menuItem(true, phone), ...text(textStep.body, item.key === current || onStep ? 500 : 400, item.key === current || onStep ? t.text : t.text2) }}>
+                    <span style={STEP_LINE}>
+                      {onStep ? CONTENTS_COPY.session(item.number, item.label) : `${item.number} ${item.label}`}
+                    </span>
                   </Menu.Item>
-                ))}
-              </Fragment>
-            ))}
-          </MenuContent>
-        </Menu.Portal>
-      </Menu.Root>
-    );
-  }
-  return (
+                  {onStep
+                    ? item.steps?.map((step) => (
+                        <Menu.Item key={step.id} data-testid="contents-step" textValue={step.title} onSelect={() => (chosen.current = () => onStep(step.id))} style={{ ...menuItem(true, phone), paddingLeft: 28, ...text(textStep.body, 400, t.text2) }}>
+                          <span style={STEP_LINE}>
+                            {step.number} {step.title}
+                          </span>
+                        </Menu.Item>
+                      ))
+                    : null}
+                </Fragment>
+              ))}
+            </Fragment>
+          ))}
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+  if (phone) return menu;
+  const chips = (
     <nav aria-label="Sessions" data-testid="session-list" style={{ display: "flex", alignItems: "center", gap: 4, overflowX: "auto", minWidth: 0, paddingBottom: 2, userSelect: "none" }}>
       {jumpGroups(items).map((run, at) => (
         <Fragment key={`${run.group ?? "none"}:${at}`}>
@@ -186,5 +233,12 @@ export function SessionJump({ items, current, phone, onJump }: { items: readonly
         </Fragment>
       ))}
     </nav>
+  );
+  if (!onStep) return chips;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+      {menu}
+      {chips}
+    </div>
   );
 }

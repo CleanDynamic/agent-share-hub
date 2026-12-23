@@ -251,6 +251,8 @@ import { WORKSTREAM_BODY, WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "./workstrea
 import { FramePieces } from "./framePieces";
 import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type WorkstreamOps } from "./WorkstreamHead";
 import { ToolPicker } from "./ToolPicker";
+import { SortablePiece, SortablePieces } from "./sortablePieces";
+import { canMovePiece, PIECE_ORDER_COPY, pieceRowOf } from "@/lib/build/pieceOrder";
 import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
 import { EmptyPlace, SkeletonLayer } from "./skeleton";
 import { useBuildSorting, viewOf, type Commit, type DropAsk, type IncomingAdd } from "./useBuildSorting";
@@ -375,6 +377,10 @@ export interface BuildListProps {
   onRename: (id: string, title: string) => void;
   onMove: (id: string, direction: -1 | 1) => Promise<unknown> | void;
   onRemove: (id: string) => void;
+  /** TR-10 Part 2b: a piece dragged to another place among the pieces of its step. Absent: no grips. */
+  onDropPiece?: (id: string, to: number) => void;
+  /** TR-10 Part 4: the steps added since the page was opened, marked "Added". */
+  added?: ReadonlySet<string>;
   onAccept: (suggestion: ListSuggestion) => void;
   onDismiss: (suggestion: ListSuggestion) => void;
   /** Resolves true once the prompt is saved, so the field can clear. */
@@ -628,6 +634,7 @@ interface ListRefs {
   hidden?: string | null;
   onOpenBox?: BuildListProps["onOpenBox"];
   rebuildMarks?: BuildListProps["rebuildMarks"];
+  added?: BuildListProps["added"];
 }
 
 /** CA-21 P1: a tile's Move up and Move down are greyed by its place in the build, not by its number among prompts. */
@@ -640,8 +647,8 @@ const ListRefsContext = createContext<ListRefs>({ mentioned: new Set(), reveal: 
 
 /** SW-03b P2: the mark on its own line under a tile's title, in the header's text column. */
 function RebuildMarkLine({ id }: { id: string }) {
-  const mark = useContext(ListRefsContext).rebuildMarks?.get(id);
-  if (!mark) return null;
+  const { rebuildMarks, added } = useContext(ListRefsContext);
+  if (!rebuildMarks?.get(id) && !added?.has(id)) return null;
   return (
     <span style={{ display: "flex", marginTop: 4, minWidth: 0 }}>
       <RebuildMark id={id} />
@@ -651,7 +658,10 @@ function RebuildMarkLine({ id }: { id: string }) {
 
 /** SW-03b P2: a tile's rebuild mark, if the draft has one for it: the rebuild tree's own pill and words. */
 function RebuildMark({ id }: { id: string }) {
-  const mark = useContext(ListRefsContext).rebuildMarks?.get(id);
+  const { rebuildMarks, added } = useContext(ListRefsContext);
+  const mark = rebuildMarks?.get(id);
+  // TR-10 Part 4: a step added since the page was opened says so in the same pill; a rebuild's own mark says more.
+  if (!mark && added?.has(id)) return <span data-testid="added-mark" style={{ display: "inline-flex", flexShrink: 0 }}><MarkPill kind="added" words={PIECE_ORDER_COPY.added} /></span>;
   if (!mark) return null;
   return (
     <span data-testid="rebuild-mark" data-mark={mark.kind} style={{ display: "inline-flex", flexShrink: 0, minWidth: 0 }}>
@@ -1034,6 +1044,8 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
         {props.reader && step.inside && parentNumberOf(step.number) ? (
           <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
+        ) : step.inside && !props.reader ? (
+          <InsideMenu id={step.id} name={step.number || stepTitle(step)} of={{ id: step.inside.id, number: parentNumberOf(step.number) }} onEdit={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} onRemove={() => props.onRemove(step.id)} props={props} />
         ) : null}
       </div>
       {step.subagent ? (
@@ -1135,9 +1147,9 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
     );
   }
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
-  // LC-02: the attached items are headed by their count ("3 attached") and the outputs by "Output", so no item repeats its heading.
+  // LC-02: the attached items are headed by their count ("3 attached") and the outputs by theirs, so no item repeats its heading.
   // TR-02: a piece says its own kind, so the outputs need a heading only to part them from what was sent with the step.
-  const headed = outputs.length > 0 && (sent.length > 0 || shownAttachments.length > 0 || outputs.some((output) => !output.eyebrow));
+  const headed = outputs.length > 0 && (sent.length > 0 || shownAttachments.length > 0);
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && sent.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
@@ -1145,17 +1157,22 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
-      {shownAttachments.map((attachment) => (
-        <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
-      ))}
+      <SortablePieces phone={props.phone} pieces={shownAttachments} onDrop={shownAttachments.length === (step.attachments ?? []).length ? props.onDropPiece : undefined}>
+        {shownAttachments.map((attachment) => (
+          <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
+        ))}
+      </SortablePieces>
       {headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
-      {commandRunsOf(outputs, (output) => output.step?.kind === "command").map((run) =>
-        run.kind === "one" ? (
-          <OutputTile key={run.piece.id} output={run.piece} of={step} props={props} />
-        ) : (
-          <CommandsRun key={run.pieces[0].id} pieces={run.pieces} of={step} props={props} />
-        ),
-      )}
+      <SortablePieces phone={props.phone} pieces={outputs} onDrop={props.onDropPiece}>
+        {commandRunsOf(outputs, (output) => output.step?.kind === "command").map((run, at) =>
+          run.kind === "one" ? (
+            <OutputTile key={run.piece.id} output={run.piece} of={step} props={props} />
+          ) : (
+            /* TR-10: by its place, so moving its first command does not fold it shut. */
+            <CommandsRun key={`run-${at}`} pieces={run.pieces} of={step} props={props} />
+          ),
+        )}
+      </SortablePieces>
     </div>
     </SaidAboveProvider>
   );
@@ -1220,7 +1237,15 @@ function CommandSample({ facts }: { facts: CommandFacts }) {
 }
 
 /** SW-02 (README Decision 1): a file sent with a prompt, as an inner tile: its number, "Step 1", the picture or file chip, its name and note. */
-function AttachmentTile({ attachment, number, of, props }: { attachment: Attachment; number: string; of: Step; props: BuildListProps }) {
+function AttachmentTile(props: { attachment: Attachment; number: string; of: Step; props: BuildListProps }) {
+  return (
+    <SortablePiece id={props.attachment.id} phone={props.props.phone} slot={<span aria-hidden="true" data-testid="attachment-slot" style={{ width: size.icon }} />}>
+      {(grip) => <AttachmentCard {...props} grip={grip} />}
+    </SortablePiece>
+  );
+}
+
+function AttachmentCard({ attachment, number, of, grip, props }: { attachment: Attachment; number: string; of: Step; grip: ReactNode; props: BuildListProps }) {
   const selected = props.selectedId === attachment.id;
   const focus = useItemRing(attachment.id);
   const side = props.phone ? ATTACHMENT_SIZE.phone : ATTACHMENT_SIZE.tile;
@@ -1252,12 +1277,13 @@ function AttachmentTile({ attachment, number, of, props }: { attachment: Attachm
       }}
       style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
-      <span aria-hidden="true" data-testid="attachment-slot" style={{ width: size.icon }} />
+      {grip}
       {number ? <InnerNumber number={number} /> : <span />}
       <div style={ITEM_HEAD}>
         <span style={ITEM_NAME}>{`${STEP_GROUP_COPY.file} · ${attachment.name}`}</span>
         {partLine ? <Quiet said={of.number ? saidProps(said, { kind: "partOf", stepNumber: of.number }) : undefined} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
         <RebuildMark id={attachment.id} />
+        {props.reader ? null : <InsideMenu id={attachment.id} name={number || attachment.name} of={{ id: of.id, number: of.number }} props={props} />}
       </div>
       <div style={{ ...ITEM_BODY, display: "flex", alignItems: "center", gap: 12 }}>
         <AttachmentItem attachment={attachment} side={side} />
@@ -1292,11 +1318,45 @@ function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, head
   return headSaysIt ? { ink: fileInk(use.order, theme) } : { ink: fileInk(use.order, theme), usedIn: use.line };
 }
 
-/** A made piece is not dragged, so its card tells no nesting where it is. */
+/** A made piece is dragged among the pieces of its step only (`SortablePieces`), so its card tells no nesting where it is. */
 const NO_NEST = () => undefined;
 
-/** TR-03: the kinds a made piece has a window of its own to edit in, in the composer. A command and a text open read only (`SandboxPage`). */
-const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file"]);
+/** TR-03, TR-10: the kinds a made piece has a window of its own to edit in, in the composer. A command's, a text's and a file's own window has Edit (`SandboxPage`). */
+const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file", "command", "text"]);
+
+/** TR-10 Part 2b: Move up and Move down among the pieces of a step. Nothing for a piece that is not inside one. */
+function MovePieceRows({ id, props }: { id: string; props: BuildListProps }) {
+  const row = pieceRowOf(props.steps, props.outputs, id);
+  if (!row) return null;
+  const up = canMovePiece(row, -1);
+  const down = canMovePiece(row, 1);
+  return (
+    <>
+      <MenuRow phone={props.phone} disabled={!up} shortcut="moveUp" reason={up ? undefined : PIECE_ORDER_COPY.first} onSelect={() => props.onMove(id, -1)}>{PIECE_ORDER_COPY.up}</MenuRow>
+      <MenuRow phone={props.phone} disabled={!down} shortcut="moveDown" reason={down ? undefined : PIECE_ORDER_COPY.last} onSelect={() => props.onMove(id, 1)}>{PIECE_ORDER_COPY.down}</MenuRow>
+    </>
+  );
+}
+
+/** TR-10 Part 2b: the composer's menu of a piece sent with a step: Edit, its place, its step, and Remove. */
+function InsideMenu({ id, name, of, onEdit, onRemove, props }: { id: string; name: string; of: { id: string; number: string | null }; onEdit?: () => void; onRemove?: () => void; props: BuildListProps }) {
+  const { phone } = props;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <TileOptions label={`${name} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
+          {onEdit ? <MenuRow phone={phone} onSelect={onEdit}>{LIST_COPY.edit}</MenuRow> : null}
+          <MovePieceRows id={id} props={props} />
+          {of.number ? <MenuRow phone={phone} onSelect={() => props.onSelect(of.id)}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
+          {onRemove ? <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(name)} phone={phone} onSelect={onRemove} /> : null}
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
 
 /** The kinds whose foot says facts: a command's end and time (TR-05), a plan's items and revisions (TR-06). A file's body has said its own. */
 const SAYS_FACTS: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["command", "text"]);
@@ -1348,6 +1408,7 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props:
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
           {props.onEditTile && EDITS_IN_COMPOSER.has(piece.kind) ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
+          <MovePieceRows id={piece.id} props={props} />
           {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
           <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number || stepTitle(piece))} phone={phone} onSelect={() => props.onRemove(piece.id)} />
         </MenuContent>
@@ -1391,7 +1452,15 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
  * facts, its name, a short sample, its facts, one Open link and its menu. `of` is the step it is drawn in; null where it is drawn on
  * its own (a quote, a post, Library). Where a page knows only a file's name (`output.step` absent) it is its number, kind and name.
  */
-function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | null; props: BuildListProps }) {
+function OutputTile(props: { output: GroupOutput; of: Step | null; props: BuildListProps }) {
+  return (
+    <SortablePiece id={props.output.id} phone={props.props.phone} slot={<span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />}>
+      {(grip) => <OutputCard {...props} grip={grip} />}
+    </SortablePiece>
+  );
+}
+
+function OutputCard({ output, of, grip, props }: { output: GroupOutput; of: Step | null; grip: ReactNode; props: BuildListProps }) {
   const piece = output.step ?? null;
   const { phone } = props;
   const picked = usePicked(output.id);
@@ -1401,11 +1470,9 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
   const cardRef = useCardRef(output.id, NO_NEST);
   const full = useTileFull();
   const { reader } = useReader();
-  const eyebrow = piece ? cardLayoutOf(piece).eyebrow : output.eyebrow;
-  const kind = piece ? refKindOf(piece) : (output.eyebrow?.split(" · ")[0] ?? STEP_GROUP_COPY.output);
-  /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
-     "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
-  const label = eyebrow || !of || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
+  /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"), never "Output". */
+  const eyebrow = (piece ? cardLayoutOf(piece).eyebrow : output.eyebrow) || STEP_GROUP_COPY.file;
+  const kind = piece ? refKindOf(piece) : eyebrow.split(" · ")[0];
   /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and (TR-04) says in its foot where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
   const used = of ? outputUseOf(of, edgeContext(props), props.outputs?.[of.id] ?? [], output.id) : null;
@@ -1444,18 +1511,18 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
       }}
       style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(piece?.colour, selected), ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
-      <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
+      {grip}
       <InnerNumber number={output.number} />
       {/* The number stands on the eyebrow's line, so the kind, the name and the sample share one left edge. */}
       <div style={{ ...ITEM_HEAD, alignItems: "flex-start" }}>
         <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column" }}>
-          {eyebrow ? <span data-testid="output-eyebrow" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{eyebrow}</span> : null}
+          <span data-testid="output-eyebrow" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{eyebrow}</span>
           <span data-output-title="" style={{ ...ITEM_NAME, ...(piece?.kind === "command" ? { fontFamily: DM_MONO, fontWeight: 400 } : null), ...(ink ? { color: ink } : null) }}><FindHit text={output.name} /></span>
         </div>
-        {label && of ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
         {piece ? <CardColour step={piece} phone={phone} inMenu /> : null}
-        {piece ? <OutputMenu piece={piece} of={of} props={props} /> : null}
+        {/* TR-11: on a phone the 44 target stands on the eyebrow's line and takes no height of its own. */}
+        {piece ? phone ? <span style={{ display: "inline-flex", flexShrink: 0, margin: "-12px 0" }}><OutputMenu piece={piece} of={of} props={props} /></span> : <OutputMenu piece={piece} of={of} props={props} /> : null}
       </div>
       <div data-item-tail="" style={{ ...ITEM_BODY, display: "flex", flexDirection: "column", gap: 8 }}>
         {piece ? (
@@ -3881,6 +3948,7 @@ export function BuildList(raw: BuildListProps) {
   const refs: ListRefs = {
     onOpenBox: props.onOpenBox,
     rebuildMarks: props.rebuildMarks,
+    added: props.added,
     mentioned: props.mentioned ?? NO_MENTIONS,
     onBack: props.onBackToPost,
     reveal: props.reveal ?? null,

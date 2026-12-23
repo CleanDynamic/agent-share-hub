@@ -19,16 +19,16 @@ const steps = [{ id: "p", number: "3", kind: "prompt" }];
 describe("WD-12 Where does it go?", () => {
   it("shows four choices with their lines and continues with the chosen place", () => {
     const onContinue = vi.fn();
-    render(<AddCodeWhereDialog open onOpenChange={vi.fn()} choices={codeChoices(steps, "p", null, () => "3.2")} onContinue={onContinue} />);
+    render(<AddCodeWhereDialog open onOpenChange={vi.fn()} choices={codeChoices(steps, "p", null, () => ({ sent: "3.2", made: "3.3" }))} onContinue={onContinue} />);
     expect(screen.getByText("Where does it go?")).toBeTruthy();
     expect(screen.getAllByTestId("choice-row")).toHaveLength(4);
     expect(screen.getByText("Code sent alongside the prompt. It becomes 3.2.")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/Made by Step 3/));
+    fireEvent.click(screen.getByLabelText(/Came back from Step 3/));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect((onContinue.mock.calls[0][0] as CodePlace).role).toBe("made");
   });
   it("offers two choices with no prompt to send with", () => {
-    render(<AddCodeWhereDialog open onOpenChange={vi.fn()} choices={codeChoices([], null, null, () => "")} onContinue={vi.fn()} />);
+    render(<AddCodeWhereDialog open onOpenChange={vi.fn()} choices={codeChoices([], null, null, () => ({ sent: "", made: "" }))} onContinue={vi.fn()} />);
     expect(screen.getAllByTestId("choice-row")).toHaveLength(2);
   });
 });

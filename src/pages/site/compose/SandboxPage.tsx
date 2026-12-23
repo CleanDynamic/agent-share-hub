@@ -99,7 +99,7 @@ import { effectiveSettings, modelsRunOn } from "@/lib/build/effectiveSettings";
 import { routeOf } from "@/lib/build/route";
 import { storedCountsOf } from "@/lib/build/buildCounts";
 import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
-import { AddMenu, SandboxView, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
+import { AddMenu, SandboxView, type AddMenuProps, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
 import type { PanelName } from "./PanelBoundary";
 import type { AddManualStepDialog as AddManualStepDialogImpl, AddManualStepInput } from "./AddManualStepDialog";
 import type { AddResultDialog as AddResultDialogImpl, AddResultInput } from "./AddResultDialog";
@@ -111,7 +111,11 @@ import type { AddCheckDialog as AddCheckDialogImpl, AddCheckInput } from "./AddC
 import type { AddCodeDialog as AddCodeDialogImpl, AddCodeInput } from "./AddCodeDialog";
 import type { AddSubagentDialog as AddSubagentDialogImpl } from "./AddSubagentDialog";
 import type { AddCodeWhereDialog as AddCodeWhereDialogImpl } from "./AddCodeWhereDialog";
-import { CODE_PLACES_COPY, codeChoices, type CodePlace } from "@/lib/build/codePlaces";
+import { CODE_PLACES_COPY, codeChoices, insideChoices, type CodePlace } from "@/lib/build/codePlaces";
+import { canMovePiece, movedTo, numbersById, PIECE_ORDER_COPY, pieceRowOf } from "@/lib/build/pieceOrder";
+import type { CommandInput } from "@/lib/build/commandFacts";
+import type { TextInput } from "@/lib/build/textFacts";
+import { toolName } from "@/lib/tools/registry";
 import type { AddDatasetDialog as AddDatasetDialogImpl } from "./AddDatasetDialog";
 import type { AddRetrievalDialog as AddRetrievalDialogImpl } from "./AddRetrievalDialog";
 import type { AddDecisionDialog as AddDecisionDialogImpl } from "./AddDecisionDialog";
@@ -135,7 +139,11 @@ import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import { EditFileDialog } from "./EditFileDialog";
-import { EditTextDialog } from "./EditTextDialog";
+import { AddCommandDialog, EditCommandDialog, type WhoRan } from "./AddCommandDialog";
+import { AddTextDialog } from "./AddTextDialog";
+import { canSendInside, insideTargetOf, nextNumbersOf, stepHolding } from "./insideTarget";
+import type { InsideKey } from "./addItems";
+import { EditTextDialog, plansBefore } from "./EditTextDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
 import { madeInSession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, testsChoicesOf, unplacedBySession } from "@/lib/build/placement";
@@ -212,6 +220,7 @@ import type { ReferenceWindows as ReferenceWindowsImpl } from "./ReferenceWindow
 import { showWords } from "./showWords";
 import { useHistoryKeys } from "./useReferenceHistory";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
+import { useWindowComments } from "@/components/build/stepWindowKit";
 import { allParts, PartWindow } from "@/components/build/PartWindow";
 import { linkOf } from "@/lib/build/linkRules";
 import { parseRefTo, refTo } from "@/lib/build/thread";
@@ -632,6 +641,8 @@ function SandboxPageBody() {
   /** RT-06: the step a subagent is being added to, and where "Add a subagent" was pressed. */
   const [subagentIn, setSubagentIn] = useState<{ id: string; from: "list" | "window" } | null>(null);
   const [codePlace, setCodePlace] = useState<CodePlace | null>(null);
+  /** TR-10: the piece being added inside a step, and the step, from the menu to the last answer. */
+  const [insideAdd, setInsideAdd] = useState<{ key: InsideKey; stepId: string } | null>(null);
   const [codeSeed, setCodeSeed] = useState<string | null>(null);
   const codeDone = useRef<((saved: boolean) => void) | null>(null);
   const savingCode = useRef(false);
@@ -662,6 +673,9 @@ function SandboxPageBody() {
   );
   const manualType = useNodeType(compose.nodeTypes, "manual_step");
   const manualAvailable = Boolean(manualType?.is_active);
+  /* TR-10: listed in Add only once their registry rows are live. */
+  const textType = useNodeType(compose.nodeTypes, TEXT_TYPE);
+  const commandType = useNodeType(compose.nodeTypes, COMMAND_TYPE);
   /* ── List (UI-P65) ── */
 
   /* CA-10 (CA-09 F2): Add › Prompt focuses the add field INSIDE THE TAP that chose it, so an iPhone raises the
@@ -736,6 +750,15 @@ function SandboxPageBody() {
   const madeAsBuilt = useMemo(() => madePieces(tree, steps), [steps, tree]);
   const makerUnknownByKey = useMemo(() => unplacedBySession(madeAsBuilt), [madeAsBuilt]);
   const outputNumbers = useMemo(() => new Map(Object.values(groupOutputsByStep).flatMap((list) => list.map((output): [string, string] => [output.id, output.number]))), [groupOutputsByStep]);
+  /* TR-10 Parts 3 and 4: the numbers when the page was opened. The composer saves as you go, so "since it was saved" is "since it was
+     opened": a step it did not hold then is marked Added, and a piece with another number says the one it had. Kept in memory only. */
+  const numbersNow = useMemo(() => numbersById(steps, groupOutputsByStep), [steps, groupOutputsByStep]);
+  const [openedNumbers, setOpenedNumbers] = useState<ReadonlyMap<string, string> | null>(null);
+  const opened = Boolean(build);
+  useEffect(() => {
+    if (opened) setOpenedNumbers((was) => was ?? numbersNow);
+  }, [opened, numbersNow]);
+  const addedSteps = useMemo(() => (openedNumbers?.size ? new Set(steps.filter((step) => !openedNumbers.has(step.id)).map((step) => step.id)) : undefined), [openedNumbers, steps]);
   /** WD-07: the files steps made, for a dataset taken from an earlier step. */
   const earlierOutputs = useMemo(
     () =>
@@ -860,6 +883,13 @@ function SandboxPageBody() {
   const pickTile = useCallback(() => {
     pickFor.current = null;
     tileNext.current = true;
+    picker.current?.click();
+  }, []);
+  /** TR-10: the step the next files were made by, or sent with, and whether each must be a workflow. */
+  const pickInside = useRef<{ stepId: string; role: "sent" | "made"; workflow: boolean } | null>(null);
+  const pickFileInside = useCallback((into: { stepId: string; role: "sent" | "made"; workflow: boolean }) => {
+    pickFor.current = null;
+    pickInside.current = into;
     picker.current?.click();
   }, []);
   const pickForStep = useCallback((stepId: string) => {
@@ -1443,9 +1473,16 @@ function SandboxPageBody() {
         promptsState: sessions.promptsState,
         intoResult: listFacts.intoResult,
         media: mediaFacts,
+        outputs: groupOutputsByStep,
+        opened: openedNumbers,
       }),
-    [selectedId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+    [selectedId, steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts, groupOutputsByStep, openedNumbers],
   );
+
+  /* TR-10 Part 3: what readers said about the selected piece, on a build that is posted. */
+  const pieceSelected = selectedId !== null && Boolean(numbersNow.get(selectedId)?.includes("."));
+  const { rows: pieceCommentRows } = useWindowComments(build?.id ?? "", pieceSelected && selectedId ? [selectedId] : NO_IDS, pieceSelected && Boolean(build?.published_at));
+  const pieceComments = useMemo(() => pieceCommentRows.map((row) => ({ id: row.id, by: row.author?.username || row.author?.displayName || "someone", body: row.body })), [pieceCommentRows]);
 
   /* CA-18: the tile whose own window is open (to change it), seen as Details sees it. */
   const [editId, setEditId] = useState<string | null>(null);
@@ -1514,8 +1551,10 @@ function SandboxPageBody() {
         promptsState: sessions.promptsState,
         intoResult: listFacts.intoResult,
         media: mediaFacts,
+        outputs: groupOutputsByStep,
+        opened: openedNumbers,
       }),
-    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts],
+    [steps, groups, tree, sourceSessionRows, sourceFileRows, sessions.promptsState, listFacts.intoResult, mediaFacts, groupOutputsByStep, openedNumbers],
   );
   const editView = useMemo(() => (editId ? viewOf(editId) : null), [editId, viewOf]);
   /* Synth 09: the tile's own window starts from its box titles and writes them back when it is saved. */
@@ -1771,10 +1810,7 @@ function SandboxPageBody() {
   );
 
   /** Goes after the selected step (the one a selected step sits in, when it is inside an agent or a team), else at the end. */
-  const afterStep = useMemo(() => {
-    const top = steps.find((step) => step.id === selectedId || flatten(step.children).some((child) => child.id === selectedId));
-    return top ?? null;
-  }, [steps, selectedId]);
+  const afterStep = useMemo(() => stepHolding(steps, groupOutputsByStep, selectedId), [steps, groupOutputsByStep, selectedId]);
 
   const onAddManual = useCallback(
     async ({ note, ...input }: AddManualStepInput) => {
@@ -1822,7 +1858,7 @@ function SandboxPageBody() {
       let place = input.place;
       // WD-12: Written by hand with no manual step selected adds one and attaches the code to it.
       if (place?.role === "manual" && !place.stepId) {
-        const manual = await prompts.addManual({ tool: CODE_MANUAL_TOOL, text: CODE_MANUAL_TEXT, file: null, afterId: afterStep?.id ?? null, session });
+        const manual = await prompts.addManual({ tool: CODE_MANUAL_TOOL, text: CODE_MANUAL_TEXT, file: null, afterId: place.afterId ?? afterStep?.id ?? null, session });
         if (!manual) {
           savingCode.current = false;
           settleCode(false);
@@ -1838,6 +1874,22 @@ function SandboxPageBody() {
     },
     [prompts, settleCode, sessionToWrite, select, afterStep],
   );
+
+  /** TR-10: a piece the step brought back, typed in: it is selected, as a step is. */
+  const onAddMade = async (add: () => Promise<string | null>) => {
+    const id = await add();
+    if (!id) return;
+    select(id);
+    setRinged((current) => ({ id, n: (current?.n ?? 0) + 1 }));
+    afterWrite();
+  };
+  /** TR-10 Part 2: a command goes inside its step when the harness ran it, and is a manual step after it when the builder did. */
+  const onAddCommand = (stepId: string, who: WhoRan, input: CommandInput) =>
+    onAddMade(async () => {
+      if (who === "harness") return prompts.addCommand(stepId, input);
+      const home = steps.find((step) => step.id === stepId);
+      return prompts.addManual({ command: input, file: null, afterId: stepId, session: home?.session ?? (await sessionToWrite()) });
+    });
 
   const onAddAgentPrompt = useCallback(
     async (agentId: string, text: string) => {
@@ -2313,7 +2365,7 @@ function SandboxPageBody() {
 
   /** One file of the build: stored through the media path, then recorded as a file node, behind the other node writes. CA-04 P2: with `parentId`, sent with that step. UX-02 P1: a tile goes to `place` when one is given. */
   const addOneFile = useCallback(
-    async function again(file: File, verb: "add" | "attach" = "add", parentId: string | null = null, rows: number | null = null, tile = false, place: FilePlace | null = null): Promise<BuildNode | null> {
+    async function again(file: File, verb: "add" | "attach" = "add", parentId: string | null = null, rows: number | null = null, tile = false, place: FilePlace | null = null, made: { stepId: string; workflow: boolean } | null = null): Promise<BuildNode | null> {
       const decided = fileKindFor(file);
       if ("refused" in decided) {
         toast.error(decided.refused);
@@ -2329,6 +2381,10 @@ function SandboxPageBody() {
         await nodes.run(async () => {
           // TR-07: a workflow file is read first, and stored without its secrets.
           const workflow = await workflowUpload(file);
+          if (made?.workflow && !workflow) {
+            toast.error(NOT_A_WORKFLOW(file.name));
+            return;
+          }
           const kept = workflow?.file ?? file;
           const media = await uploadMedia({ buildId: id, file: kept });
           if (tile && !parentId) {
@@ -2337,7 +2393,7 @@ function SandboxPageBody() {
           }
           // A file attached to a prompt (not sent inside a step) is part of its message, with its size and type for the strip.
           const message = verb === "attach" && !parentId;
-          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, workflow, ...(message ? { attached: true, size: kept.size, mime: file.type || null } : null) });
+          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, workflow, ...(made ? { madeBy: made.stepId, size: kept.size, mime: file.type || null } : null), ...(message ? { attached: true, size: kept.size, mime: file.type || null } : null) });
           nodes.record(node.id, node);
           added.node = node;
         });
@@ -2346,7 +2402,7 @@ function SandboxPageBody() {
       } catch (cause) {
         // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
         console.error("[Sandbox] file not added", cause);
-        sayFailed(cause, `${file.name} not ${verb === "attach" ? "attached" : "added"}`, () => void again(file, verb, parentId, rows, tile, place));
+        sayFailed(cause, `${file.name} not ${verb === "attach" ? "attached" : "added"}`, () => void again(file, verb, parentId, rows, tile, place, made));
         return null;
       }
     },
@@ -2709,7 +2765,7 @@ function SandboxPageBody() {
   );
 
   /* CA-14 P5: what the Add items do, in each session's "+ Add step tile" (UX-02 P7: the one way to add a step tile). */
-  const addHandlers = {
+  const addHandlers: AddMenuProps = {
     onAddFile: pickTile,
     onAddPromptFocus,
     onAddTool: () => setAddToolOpen(true),
@@ -2718,15 +2774,29 @@ function SandboxPageBody() {
     onAddDecision: () => setAddDecisionOpen(true),
     decisionAvailable,
     onAddSystemPrompt: () => setAddSystemPromptOpen(true),
-    onAddDataset: () => setAddDatasetOpen(true),
+    onAddDataset: () => (setInsideAdd(null), setAddDatasetOpen(true)),
     onAddRetrieval: () => setAddRetrievalOpen(true),
     retrievalAvailable: Boolean(retrievalType?.is_active),
-    onAddRepo: () => setAddRepoOpen(true),
+    onAddRepo: () => (setInsideAdd(null), setAddRepoOpen(true)),
     systemPromptAvailable,
     datasetAvailable,
     repoAvailable,
     onAddManual: (kind) => setAddManualOpen(kind ?? true),
-    onAddCode: () => setAddCodeWhereOpen(true),
+    onAddCode: () => (setInsideAdd(null), setAddCodeWhereOpen(true)),
+    onAddCodePrompt: () => {
+      setCodePlace({ role: "prompt", stepId: null, stepNumber: null });
+      setAddCodeOpen(true);
+    },
+    insideOf: (session) => insideTargetOf({ steps, groups, tree, outputs: groupOutputsByStep, selectedId, session }),
+    onAddInside: (key, target) => {
+      // A file a step cannot be sent has one place, so nothing is asked.
+      if (key === "workflow" || (key === "file" && !canSendInside(tree, target.id, "file"))) return pickFileInside({ stepId: target.id, role: "made", workflow: key === "workflow" });
+      setInsideAdd({ key, stepId: target.id });
+      if (key === "dataset") setAddDatasetOpen(true);
+      if (key === "repo") setAddRepoOpen(true);
+    },
+    textAvailable: Boolean(textType?.is_active),
+    commandAvailable: Boolean(commandType?.is_active),
     onAddCheck: () => setAddCheckOpen(true),
     checkable: canCheck(steps),
     onAddFromLibrary,
@@ -2990,8 +3060,20 @@ function SandboxPageBody() {
   const detailsStepped = Object.fromEntries(
     Object.entries(detailsHandlers).map(([name, fn]) => [name, typeof fn === "function" && !HANDLERS_THAT_CHANGE_NOTHING.has(name) && !HANDLERS_THAT_REMOVE.has(name) ? (...args: unknown[]) => track(handlerSentence(name, whatIs(args[0])), async () => (fn as (...a: unknown[]) => unknown)(...args)) : fn]),
   ) as unknown as DetailsHandlers;
+  /** TR-10 Part 2b: a piece to another place among the pieces of its step, as one step to undo, said with its new number. */
+  const movePiece = (id: string, to: number): Promise<unknown> | void => {
+    const row = pieceRowOf(steps, groupOutputsByStep, id);
+    if (!row || to === row.at || to < 0 || to >= row.ids.length) return;
+    const was = numbersNow.get(id) ?? "";
+    const now = numbersNow.get(row.ids[to]) ?? "";
+    const ids = movedTo(row.ids, id, to);
+    const write = async () => (row.home === "nested" ? prompts.nest(id, row.stepId, row.before + to) : row.home === "attached" ? prompts.orderAttachments(row.stepId, ids) : prompts.orderPieces(row.stepId, ids));
+    return track(movedStep(was || whatIs(id), to < row.at ? -1 : 1), write).then(() => setSessionSaid(PIECE_ORDER_COPY.said(was, now)));
+  };
   /* CA-21 P1: one place that moves a tile, a session or a part by one place. Never a silent refusal: it goes to the next session or part. */
   const moveOne = (id: string, by: -1 | 1): Promise<unknown> | void => {
+    const place = pieceRowOf(steps, groupOutputsByStep, id);
+    if (place) return canMovePiece(place, by) ? movePiece(id, place.at + by) : undefined;
     const result = moveBy(moveModel, id, by);
     const write = result ? writeOf(moveModel, result.model, id) : null;
     if (!result || !write) return;
@@ -3027,6 +3109,22 @@ function SandboxPageBody() {
     result: asStep(ADDED.result, onAddResultInput),
     tool: asStep(ADDED.tool, onAddTool),
     sourceTile: (what: string) => asStep(what, onAddSourceTile),
+    /* TR-10: a dataset or a repository added inside a step: made, then put in it, as one step to undo. One its answers make a session's setup stays the session's (SW-05). */
+    sourceInside: (what: string, stepId: string) =>
+      asStep(what, (add: (session: string | null) => Promise<string | null>) =>
+        onAddSourceTile(async (session) => {
+          const id = await add(session);
+          if (id && nestRefusal(nodes.current(), id, stepId) === null) await prompts.nest(id, stepId, Number.POSITIVE_INFINITY);
+          return id;
+        }),
+      ),
+    text: asStep(ADDED.text, (stepId: string, input: TextInput) => onAddMade(() => prompts.addText(stepId, input))),
+    command: asStep(ADDED.command, onAddCommand),
+    fileInside: (files: File[], { stepId, role, workflow }: { stepId: string; role: "sent" | "made"; workflow: boolean }) =>
+      track(workflow ? ADDED.workflow : ADDED.file, async () => {
+        if (role === "sent") return onDropOnStep(stepId, files);
+        for (const file of files) await onAddMade(async () => (await addOneFile(file, "add", null, null, false, null, { stepId, workflow }))?.id ?? null);
+      }),
     agentPrompt: asStep(ADDED.promptToAgent, onAddAgentPrompt),
     agentTo: asStep(ADDED.agentToTeam, onAddAgentTo),
     subagent: asStep(ADDED.subagent, prompts.addSubagentTo),
@@ -3064,6 +3162,9 @@ function SandboxPageBody() {
     dropOnStep: asStep((id: string) => `Attached a file to ${whatIs(id)}`, onDropOnStep),
     setup: asStep("Added setup files", addSetup),
   };
+  /** TR-10: the step a piece is being added inside, and the harness its command ran in. */
+  const insideHome = insideAdd ? steps.find((step) => step.id === insideAdd.stepId) : undefined;
+  const insideHarness = insideHome ? (effectiveSettings({ steps, groups }, insideHome.id)?.tool ?? groupOfStep(groups, insideHome)?.tool ?? null) : null;
   /** AG-03: the session a new agent goes into: its approvals are followed, and a file that names no model ran on its. */
   const agentGroup = addAgentOpen && currentSession ? groups.find((group) => groupKey(group) === currentSession) : undefined;
   const agentSession = agentGroup && !agentGroup.implicit ? { number: agentGroup.number, mode: agentGroup.extras?.approval_mode ?? null, harness: agentGroup.tool, model: agentGroup.model } : null;
@@ -3341,10 +3442,13 @@ function SandboxPageBody() {
           event.target.value = "";
           const stepId = pickFor.current;
           const setupKey = setupFor.current;
+          const inside = pickInside.current;
           pickFor.current = null;
           setupFor.current = null;
+          pickInside.current = null;
           if (files.length === 0) return;
-          if (setupKey) void stepOf.setup(files, undefined, { session: setupKey, all: true });
+          if (inside) void stepOf.fileInside(files, inside);
+          else if (setupKey) void stepOf.setup(files, undefined, { session: setupKey, all: true });
           else if (stepId) void stepOf.attach(stepId, files);
           else {
             const tile = tileNext.current;
@@ -3409,10 +3513,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3420,6 +3524,8 @@ function SandboxPageBody() {
           <>
           <BuildList
             rebuildMarks={rebuild.nodes ?? undefined}
+            added={addedSteps}
+            onDropPiece={(id, to) => void movePiece(id, to)}
             phone={phone}
             steps={steps}
             costGroups={groups}
@@ -3634,8 +3740,8 @@ function SandboxPageBody() {
         onAdd={(input) => void stepOf.sourceTile(ADDED.systemPrompt)((session) => prompts.addSystemPromptTile({ ...input, session }))}
       />
       <AddRetrievalDialog open={addRetrievalOpen} onOpenChange={setAddRetrievalOpen} onAdd={(input) => void stepOf.sourceTile(ADDED.retrieval)((session) => prompts.addRetrievalTile({ ...input, session }))} />
-      <AddDatasetDialog open={addDatasetOpen} onOpenChange={setAddDatasetOpen} earlier={earlierOutputs} onAdd={(input) => void stepOf.sourceTile(ADDED.dataset)((session) => prompts.addDatasetTile({ ...input, session }))} />
-      <AddRepoDialog open={addRepoOpen} onOpenChange={setAddRepoOpen} inBuild={inBuild} onAdd={(input) => void stepOf.sourceTile(ADDED.repo)((session) => prompts.addRepoTile({ ...input, session }))} />
+      <AddDatasetDialog open={addDatasetOpen} onOpenChange={setAddDatasetOpen} earlier={earlierOutputs} onAdd={(input) => void (insideAdd ? stepOf.sourceInside(ADDED.dataset, insideAdd.stepId) : stepOf.sourceTile(ADDED.dataset))((session) => prompts.addDatasetTile({ ...input, session }))} />
+      <AddRepoDialog open={addRepoOpen} onOpenChange={setAddRepoOpen} inBuild={inBuild} onAdd={(input) => void (insideAdd ? stepOf.sourceInside(ADDED.repo, insideAdd.stepId) : stepOf.sourceTile(ADDED.repo))((session) => prompts.addRepoTile({ ...input, session }))} />
       <AddManualStepDialog
         open={Boolean(addManualOpen)}
         onOpenChange={setAddManualOpen}
@@ -3649,13 +3755,43 @@ function SandboxPageBody() {
       <AddCodeWhereDialog
         open={addCodeWhereOpen}
         onOpenChange={setAddCodeWhereOpen}
-        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => `${step.number}.${(steps.find((candidate) => candidate.id === step.id)?.sentWith?.length ?? 0) + 1}`)}
+        choices={codeChoices(steps, afterStep?.id ?? null, selectedId, (step) => {
+          const found = steps.find((candidate) => candidate.id === step.id);
+          return found ? nextNumbersOf(found, groupOutputsByStep) : { sent: "", made: "" };
+        })}
         place={CODE_PLACES_COPY.after(null, afterStep?.number ?? null)}
         onContinue={(place) => {
           setCodePlace(place);
           setAddCodeWhereOpen(false);
           setAddCodeOpen(true);
         }}
+      />
+      {insideHome && (insideAdd?.key === "file" || insideAdd?.key === "code") ? (
+        <AddCodeWhereDialog
+          open
+          onOpenChange={(open) => !open && setInsideAdd(null)}
+          eyebrow={insideAdd.key === "file" ? CODE_PLACES_COPY.fileEyebrow : undefined}
+          choices={insideChoices(insideAdd.key, insideHome, canSendInside(tree, insideHome.id, insideAdd.key), nextNumbersOf(insideHome, groupOutputsByStep, insideAdd.key === "file" && insideHome.kind === "prompt"))}
+          onContinue={(place) => {
+            const { key, stepId } = insideAdd;
+            setInsideAdd(null);
+            if (key === "file") return pickFileInside({ stepId, role: place.role === "sent" ? "sent" : "made", workflow: false });
+            setCodePlace(place.role === "manual" && !place.stepId ? { ...place, afterId: stepId } : place);
+            setAddCodeOpen(true);
+          }}
+        />
+      ) : null}
+      <AddTextDialog
+        open={insideAdd?.key === "text" && Boolean(insideHome)}
+        onOpenChange={(open) => !open && setInsideAdd(null)}
+        plans={insideHome ? plansBefore(madeAsBuilt, nextNumbersOf(insideHome, groupOutputsByStep).made) : []}
+        onAdd={(input) => insideHome && void stepOf.text(insideHome.id, input)}
+      />
+      <AddCommandDialog
+        open={insideAdd?.key === "command" && Boolean(insideHome)}
+        onOpenChange={(open) => !open && setInsideAdd(null)}
+        home={insideHome ? { number: insideHome.number, next: nextNumbersOf(insideHome, groupOutputsByStep).made, harness: toolName(insideHarness) ?? insideHarness, inside: insideHome.kind !== "manual" && insideHome.kind !== "check" } : null}
+        onAdd={(who, input) => insideHome && void stepOf.command(insideHome.id, who, { ...input, harness: insideHarness })}
       />
       <AddCodeDialog open={addCodeOpen} onOpenChange={onCodeDialog} inBuild={inBuild} seed={codeSeed} place={codePlace} nextNumber={codePlace?.role === "prompt" ? String(steps.length + 1) : null} onAdd={(input) => void stepOf.code(input)} />
       <AddResultDialog open={addResultOpen} onOpenChange={setAddResultOpen} inBuild={inBuild} onAdd={(input) => void stepOf.result(input)} />
@@ -3752,6 +3888,7 @@ function SandboxPageBody() {
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
       <EditFileDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setFileOf(id, input); afterWrite(); }} />
+      <EditCommandDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setCommand(id, input); afterWrite(); }} />
       <EditTextDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setWritten(id, input); afterWrite(); }} />
       <PartWindow
         tree={nodes.tree}
@@ -3784,6 +3921,11 @@ function SandboxPageBody() {
     </BoxTitleSinkContext.Provider>
   );
 }
+
+const NO_IDS: readonly string[] = [];
+
+/** TR-10: said when a file added as a workflow is not one this page can read. */
+const NOT_A_WORKFLOW = (name: string) => `${name} has no nodes this page can read. Add it as a file.`;
 
 /** CA-13 rule 4: the Code tiles of a build, for "Called from" and "Read from a Code tile". */
 export const codeTilesOf = (steps: readonly Step[]): { id: string; label: string; source: string }[] =>

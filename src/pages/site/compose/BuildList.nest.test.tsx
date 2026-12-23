@@ -120,14 +120,14 @@ describe("the List (CA-04 P2)", () => {
     const second = screen.getByRole("group", { name: /^Step 2:/ });
     // The code tile sent with it holds a file of its own, headed by its own count; the step's comes first.
     expect(within(second).getAllByTestId("group-label-sent").map((label) => label.textContent)).toEqual(["1 attached", "1 attached"]);
-    expect(within(second).getByTestId("group-label-output").textContent).toBe("Output");
+    expect(within(second).getByTestId("group-label-output").textContent).toBe("1 output");
     const output = within(second).getByTestId("output-tile");
-    expect(output.getAttribute("aria-label")).toBe("2.2 · Output · Step 2: form.png");
-    // Step 1 had nothing attached: no count, but its output is headed, as the item says no "Output" itself.
+    expect(output.getAttribute("aria-label")).toBe("2.2 · File · Step 2: form.png");
+    // Step 1 had nothing attached: no count and no heading, as its one piece says it is a File (TR-12).
     const first = screen.getByRole("group", { name: /^Step 1:/ });
     expect(within(first).queryByTestId("group-label-sent")).toBeNull();
-    expect(within(first).getByTestId("group-label-output").textContent).toBe("Output");
-    expect(within(first).getByTestId("output-tile").textContent).toContain("1.1");
+    expect(within(first).queryByTestId("group-label-output")).toBeNull();
+    expect(within(first).getByTestId("output-tile").textContent).toContain("1.1File");
   });
 
   it("SW-02 P3: a step with tiles sent with it offers Send separately in its menu", async () => {
