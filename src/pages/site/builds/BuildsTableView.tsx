@@ -378,7 +378,7 @@ const Blank = Empty;
 
 /** BF-11 (B2): a filtered head is in `--text` at 500 over a 1px `--selected-edge` line, and says so to a screen reader. No icon,
     and pressing it still only sorts: the way to the filter is the Filters button and the chip. The head and its button are named
-    "Autonomy, filtered" by `aria-label`, not by a hidden piece after the name: that gets a space before its comma in some engines,
+    "Actions without approval, filtered" by `aria-label`, not by a hidden piece after the name: that gets a space before its comma in some engines,
     and would join the head's text. */
 const FILTERED_MARK: React.CSSProperties = { fontWeight: 500, borderBottom: `1px solid ${t.selectedEdge}` };
 

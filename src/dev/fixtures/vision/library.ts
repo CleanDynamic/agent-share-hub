@@ -81,7 +81,7 @@ export function visionLibraryProps(state: DesignState = "populated"): LibraryVie
       controls: { filters: 2, sort: "Last used", onFilters: noop, onSort: noop },
       chips: [
         { name: "Step type", value: "Prompt, Agent", onRemove: noop },
-        { name: "Field", value: "Sales", onRemove: noop },
+        { name: "Subject", value: "Sales", onRemove: noop },
       ],
       sameAsBuilds: true,
       read,
