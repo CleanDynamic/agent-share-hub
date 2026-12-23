@@ -270,27 +270,34 @@ describe("deriveClassification: Techniques", () => {
 describe("deriveClassification: Modality", () => {
   const modality = (tree: NodeTree[], build: DeriveBuild = {}) => values(tree, "modality", build);
 
-  it("gives Text to text for prompts and Text to code for code", () => {
-    expect(modality([prompt(), code()])).toEqual(expect.arrayContaining(["text-to-text", "text-to-code"]));
+  // CL-11: each value was given for tiles anywhere in the build. Now one step has to join what went in to what came out.
+  const from = (one: NodeTree, extra: Record<string, unknown>) => result({ ...extra, uses: [{ kind: "output", node_id: one.id }] });
+
+  it("gives Text to text for a prompt with a reply and Text to code for code a step made", () => {
+    const p = prompt("Write it", { reply: "Done" });
+    expect(modality([p, node("code", { source: "const a = 1;", made_by: p.id })])).toEqual(["text-to-text", "text-to-code"]);
+    expect(modality([prompt(), code()])).toEqual([]);
   });
 
-  it("gives Text to image and Text to video for those results", () => {
+  it("gives Text to image and Text to video for results a text prompt made", () => {
     const kinds = new Map([["m1", "image" as const], ["m2", "video" as const]]);
-    expect(modality([result({ media_id: "m1" }), result({ media_id: "m2" })], { mediaKinds: kinds })).toEqual(expect.arrayContaining(["text-to-image", "text-to-video"]));
-  });
-
-  it("gives Image to text for an image sent with a prompt, and Speech to text for audio", () => {
     const p = prompt();
-    const img = file("photo.png");
-    const wav = file("call.mp3");
-    for (const f of [img, wav]) (f as unknown as { parent_id: string }).parent_id = p.id;
-    p.children = [img, wav];
-    expect(modality([p])).toEqual(expect.arrayContaining(["image-to-text", "speech-to-text"]));
+    expect(modality([p, from(p, { media_id: "m1" }), from(p, { media_id: "m2" })], { mediaKinds: kinds })).toEqual(expect.arrayContaining(["text-to-image", "text-to-video"]));
+    expect(modality([result({ media_id: "m1" })], { mediaKinds: kinds })).toEqual([]);
   });
 
-  it("gives Document to data for a table result with a document, and Data to report for a report with a dataset", () => {
-    expect(modality([file("form.pdf"), result({ media_id: "m", file_name: "out.csv", file_mime: "text/csv" })])).toContain("document-to-data");
-    expect(modality([file("sales.csv"), result()])).toContain("data-to-report");
+  it("gives Image to text for an image sent with a prompt that was answered, and never Speech to text from audio", () => {
+    const got = modality([node("prompt", { text: "What is this?", reply: "A fox" }, [file("photo.png"), file("call.mp3")])]);
+    expect(got).toContain("image-to-text");
+    expect(got).not.toContain("speech-to-text");
+  });
+
+  it("gives Document to data and Data to report when one step read the first and made the second", () => {
+    const read = node("prompt", { text: "Make a table" }, [file("form.pdf")]);
+    expect(modality([read, from(read, { media_id: "m", file_name: "out.csv", file_mime: "text/csv" })])).toContain("document-to-data");
+    const told = node("prompt", { text: "Report" }, [file("sales.csv")]);
+    expect(modality([told, from(told, {})])).toContain("data-to-report");
+    expect(modality([file("form.pdf"), file("sales.csv"), result()])).toEqual([]);
   });
 });
 
@@ -299,7 +306,8 @@ describe("deriveClassification: Build method", () => {
 
   it("reads each session's app", () => {
     expect(values([prompt()], "method", { making: making([{ client: "chatgpt" }]) })).toEqual(["chat-assistant"]);
-    expect(values([prompt()], "method", { making: making([{ client: "cursor" }, { client: "lovable" }]) })).toEqual(expect.arrayContaining(["ai-coding-agent", "app-builder"]));
+    // CL-11: a coding app only counts when a step shows code.
+    expect(values([prompt(), code()], "method", { making: making([{ client: "cursor" }, { client: "lovable" }]) })).toEqual(expect.arrayContaining(["ai-coding-agent", "app-builder"]));
     expect(values([prompt()], "method", { making: making([{ client: null }], { s0: "n8n" }) })).toEqual(["automation-platform"]);
     expect(values([prompt()], "method", { making: making([{ client: "ollama" }]) })).toEqual([]); // CL-10: where a model ran is Where it ran
   });
@@ -327,19 +335,19 @@ describe("deriveClassification: Skill needed", () => {
   const longSource = Array.from({ length: 31 }, (_, i) => `line ${i}`).join("\n");
 
   // CL-02: was "is Writing code for a repository, …". A repository, its link or owning it, is never Writing code.
-  it("is Writing code for a long Code tile, or custom code or CLI connection, never for a repository", () => {
+  it("is Writing code for a long Code tile, never for a repository or (CL-11) a tool someone connects or runs", () => {
     expect(skill([tool("github", { owned: true })])).toEqual([]);
     expect(skill([prompt()], { repo_url: "https://github.com/a/b" })).toEqual([]);
     expect(skill([code(longSource)])).toEqual(["writing-code"]);
-    expect(skill([tool("My service", { connection: "code" })])).toEqual(["writing-code"]);
-    expect(skill([tool("Some CLI", { connection: "cli" })])).toEqual(["writing-code"]);
+    expect(skill([tool("My service", { connection: "code" })])).toEqual(["some-setup"]);
+    expect(skill([tool("Some CLI", { connection: "cli" })])).toEqual(["some-setup"]);
   });
 
-  it("is Some setup for API keys, an automation platform, MCP or short code", () => {
+  it("is Some setup for API keys, MCP or short code, not (CL-11) for an automation platform alone", () => {
     expect(skill([code("print(1)", "python")])).toEqual(["some-setup"]);
     expect(skill([tool("Slack", { connection: "mcp" })])).toEqual(["some-setup"]);
     expect(skill([code("client = Client(api_key=KEY)", "python")])).toEqual(["some-setup"]);
-    expect(skill([prompt()], { making: { sessions: [{ client: "zapier", prompts: 1, turns: 1, model: null }] } })).toEqual(["some-setup"]);
+    expect(skill([prompt()], { making: { sessions: [{ client: "zapier", prompts: 1, turns: 1, model: null }] } })).toEqual([]);
   });
 
   // CL-02: was "is No coding otherwise". No code seen is Not recorded.
@@ -352,7 +360,7 @@ describe("deriveClassification: Cost to use", () => {
   const cost = (tree: NodeTree[], build: DeriveBuild = {}) => values(tree, "cost", build);
 
   it("is Cost not stated with no entries", () => {
-    expect(cost([prompt()])).toEqual(["cost-not-stated"]);
+    expect(cost([prompt()])).toEqual([]);
   });
 
   it("buckets a monthly running cost", () => {
@@ -363,14 +371,14 @@ describe("deriveClassification: Cost to use", () => {
 
   // CL-02: was "reads a per-day run cost on a tile as a monthly estimate". A rate is never multiplied into a month.
   it("never makes a month from a day or hour rate", () => {
-    expect(cost([agent({ run_cost: { per: "day", cost: 1, currency: "GBP", source: "maker" } })])).toEqual(["cost-not-stated"]);
-    expect(cost([agent({ run_cost: { per: "hour", cost: 2, currency: "GBP", source: "maker" } })])).toEqual(["cost-not-stated"]);
+    expect(cost([agent({ run_cost: { per: "day", cost: 1, currency: "GBP", source: "maker" } })])).toEqual([]);
+    expect(cost([agent({ run_cost: { per: "hour", cost: 2, currency: "GBP", source: "maker" } })])).toEqual([]);
   });
 
   // CL-02: was "reads a paid Required plan on a Tool tile, …". The plan named may be the builder's own.
   it("never reads a paid plan named on a Tool tile as Needs a paid plan, and never gives Free plans are enough on its own", () => {
-    expect(cost([tool("Notion", { required_plan: "Plus £8" })])).toEqual(["cost-not-stated"]);
-    expect(cost([tool("Notion", { required_plan: "Free" })])).toEqual(["cost-not-stated"]);
+    expect(cost([tool("Notion", { required_plan: "Plus £8" })])).toEqual([]);
+    expect(cost([tool("Notion", { required_plan: "Free" })])).toEqual([]);
     expect(cost([prompt()])).not.toContain("free-plans-are-enough");
   });
 });
@@ -478,8 +486,8 @@ describe("deriveClassification: nothing built", () => {
   it("derives nothing and asks nothing from an empty build", () => {
     const got = run([]);
     expect(got.questions).toEqual([]);
-    // CL-02: was ["cost", "skill"]; No coding is no longer given.
-    expect(Object.keys(got.derived).sort()).toEqual(["cost"]);
+    // CL-02: was ["cost", "skill"]; No coding is no longer given. CL-11: nor is Cost not stated.
+    expect(Object.keys(got.derived)).toEqual([]);
   });
 
   it("works from steps alone when there is no tree", () => {

@@ -3,10 +3,8 @@
 exports[`computeFacets on the fixture builds > is unchanged 1`] = `
 {
   "ca21": [
-    "cost:cost-not-stated",
     "method:ai-coding-agent",
     "method:chat-assistant",
-    "modality:text-to-text",
     "stack:ai-applications-and-harnesses",
     "stack:ai-applications.claude",
     "stack:ai-applications.claude-code",
@@ -20,10 +18,8 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
     "technique:system-prompt",
   ],
   "ca22": [
-    "cost:cost-not-stated",
     "method:ai-coding-agent",
     "method:chat-assistant",
-    "modality:text-to-text",
     "model-access:hosted-access-only",
     "stack:ai-applications-and-harnesses",
     "stack:ai-applications.claude",
@@ -36,10 +32,7 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
   ],
   "connected": [
     "ai-making:ai-used-in-making-this",
-    "cost:cost-not-stated",
-    "method:ai-coding-agent",
     "method:chat-assistant",
-    "modality:text-to-code",
     "modality:text-to-text",
     "role:made-with-ai",
     "skill:some-setup",
@@ -81,7 +74,6 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
   "iht": [
     "built:automation-workflow",
     "built:dataset",
-    "cost:cost-not-stated",
     "modality:text-to-code",
     "modality:text-to-text",
     "skill:some-setup",

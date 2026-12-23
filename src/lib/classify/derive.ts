@@ -236,6 +236,8 @@ const ids = (tiles: readonly Tile[]): string[] => tiles.map((tile) => tile.id);
 const QUANTISED = /^(8|4)-?bit$|\bi?q\d|\bint[48]\b|\b(gptq|awq|nf4)\b/i;
 /** CL-10: a check of code, not of what a model wrote. */
 const CHECKS_CODE = /\b(lint|linter|linting|eslint|prettier|type-?check(s|ing)?|tsc|unit tests?|compiles?)\b/i;
+/** CL-11: the heading of the services that serve models. */
+const MODEL_APIS = "model-apis-gateways-and-inference-providers";
 /** CL-10: braces inside code are code. */
 const withoutCode = (text: string): string => text.replace(/```[\s\S]*?(```|$)/g, "").replace(/`[^`\n]*`/g, "");
 /** CL-10: attached files that are read as something other than a document. */
@@ -565,21 +567,34 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (adapters.length > 0) out.add("technique", "lora-application", ids(adapters.map((one) => one.tile)));
 
   /* ── Modality ── */
-  const sentFiles = flattenSteps(steps).filter((step) => step.kind === "file" && step.inside);
-  const imageFiles = sentFiles.filter((step) => step.fileFacts?.kind === "picture");
-  const audioFiles = sentFiles.filter((step) => AUDIO_EXT.test(step.fileFacts?.name ?? ""));
-  const documentFiles = files.filter((tile) => ["pdf", "text"].includes(tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.title), str(tile.payload.mime))));
-  if (prompts.length > 0) out.add("modality", "text-to-text", ids(prompts));
-  if (codes.length > 0) out.add("modality", "text-to-code", ids(codes));
-  if (imageResults.length > 0) out.add("modality", "text-to-image", ids(imageResults.map((result) => result.tile)));
-  if (videoResults.length > 0) out.add("modality", "text-to-video", ids(videoResults.map((result) => result.tile)));
-  if (imageFiles.length > 0) out.add("modality", "image-to-text", imageFiles.map((step) => step.id));
-  if (audioFiles.length > 0) out.add("modality", "speech-to-text", audioFiles.map((step) => step.id));
-  if (audioResults.length > 0) out.add("modality", "text-to-speech", ids(audioResults.map((result) => result.tile)));
-  if (tableResults.length > 0 && documentFiles.length > 0) out.add("modality", "document-to-data", ids([...tableResults.map((result) => result.tile), ...documentFiles]));
-  if (documentResults.length > 0 && (datasets.length > 0 || tableResults.length > 0)) out.add("modality", "data-to-report", ids([...documentResults.map((result) => result.tile), ...datasets]));
-  const media = [imageFiles.length + imageResults.length > 0, videoResults.length > 0, audioFiles.length + audioResults.length > 0, documentFiles.length > 0].filter(Boolean).length;
-  if (media >= 2) out.add("modality", "multimodal", [...imageFiles.map((step) => step.id), ...ids(documentFiles)]);
+  // CL-11: read from one model step at a time: what was sent with it, and what came back from it. A picture elsewhere in the
+  // build, a prompt with no reply, and a result nobody linked to a step say nothing. Audio that was sent may be music, so
+  // only the builder says a build transcribes.
+  const usersOf = (id: string) => (tile: Tile): boolean => parentOf(tile) === id || str(tile.payload.made_by) === id || usesOfTile(tile).includes(id);
+  for (const step of [...prompts, ...agents, ...decisions]) {
+    const from = usersOf(step.id);
+    const sent = new Set([...(step.step?.sentWith ?? []).map((child) => child.id), ...usesOfTile(step)]);
+    const given = files.filter((tile) => sent.has(tile.id) || parentOf(tile) === step.id);
+    const kindOfFile = (tile: Tile) => tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.filename) || str(tile.payload.title), str(tile.payload.mime));
+    const pictures = given.filter((tile) => kindOfFile(tile) === "picture");
+    const audio = given.filter((tile) => AUDIO_EXT.test(tile.step?.fileFacts?.name ?? str(tile.payload.title)));
+    const tables = given.filter(isDataset);
+    const documents = given.filter((tile) => !tables.includes(tile) && ["pdf", "text"].includes(kindOfFile(tile)));
+    const made = (list: readonly ResultRead[]) => list.filter((result) => from(result.tile)).map((result) => result.tile);
+    const [images, videos, sounds, reports] = [imageResults, videoResults, audioResults, documentResults].map(made);
+    const data = made(results.filter((result) => result.file?.kind === "spreadsheet"));
+    const wrote = [...(step.step?.reply ? [step] : []), ...reports];
+    const code = codes.filter(from);
+    const say = (value: string, ...tilesOf: readonly Tile[][]) => {
+      if (tilesOf.every((list) => list.length > 0)) out.add("modality", value, ids([step, ...tilesOf.flat()]));
+    };
+    const onlyText = given.length === 0;
+    if (onlyText) for (const [value, list] of [["text-to-text", wrote], ["text-to-code", code], ["text-to-image", images], ["text-to-video", videos], ["text-to-speech", sounds]] as const) say(value, list);
+    say("image-to-text", pictures, wrote);
+    say("document-to-data", documents, data);
+    say("data-to-report", tables, reports);
+    if ([[...pictures, ...images], videos, [...audio, ...sounds], documents].filter((list) => list.length > 0).length >= 2) out.add("modality", "multimodal", ids([step, ...pictures, ...images, ...videos, ...audio, ...sounds, ...documents]));
+  }
 
   /* ── Build method ── */
   const sessionApps = new Map<string, string[]>();
@@ -587,9 +602,13 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
     const tool = toolFor(name);
     const method = tool?.buildMethod;
     // CL-10: an app that can run models on a computer is where the app ran, not the model: Where it ran says that.
-    if (method && method !== "local-models") out.add("method", method, from);
+    // CL-11: an app that can write code can also just chat, so its steps have to show code, a command or a tool.
+    if (method && method !== "local-models" && (method !== "ai-coding-agent" || coded(from))) out.add("method", method, from);
     if (name) sessionApps.set(name, from);
   };
+  const flat = flattenSteps(steps);
+  const didCode = (step: Step): boolean => step.kind === "agent" || step.kind === "code" || Boolean(step.command) || codes.some((tile) => usersOf(step.id)(tile)) || usedTools.some((tile) => tile.id === step.id) || flattenSteps(step.children).some((child) => child.kind === "code");
+  const coded = (from: readonly string[]): boolean => (from.length === 0 ? codes.length > 0 || usedTools.length > 0 : flat.some((step) => from.includes(step.id) && didCode(step)));
   const making = build.making ?? {};
   const fromSession = (key: string | undefined): string[] => (key ? flattenSteps(steps).filter((step) => step.sessionId === key || step.session === key).map((step) => step.id) : []);
   for (const session of making.sessions ?? []) noteApp(session.client, fromSession(session.id));
@@ -601,7 +620,9 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   }
   // SV-27: only an agent the maker said is built in code; Not said says nothing about a harness.
   const ownCode = [...agents.filter((tile) => !tile.step?.harness && !str(tile.payload.harness).trim() && (tile.step?.builtInCode === true || tile.payload.built_in_code === true)), ...toolTiles.filter((tile) => (tile.step?.app?.connection ?? str(tile.payload.connection)) === "code")];
-  if (ownCode.length > 0) out.add("method", "direct-api", ids(ownCode));
+  // CL-11: a tool called from code is the model's API only when the service is one: a weather API is not.
+  const modelApis = ownCode.filter((tile) => tile.kind !== "tool" || [MODEL_APIS, "model-families"].includes(stackFor(str(labelOf(tile.payload.service)), "app")?.parent ?? ""));
+  if (modelApis.length > 0) out.add("method", "direct-api", ids(modelApis));
 
   /* ── Actions without approval, and Review (CL-06) ── */
   // Read from the tree only: the steps alone don't say what a tool can do or who approves it.
@@ -615,14 +636,14 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const shortCode = codes.filter((tile) => !longCode.includes(tile));
   const commandLine = toolTiles.filter((tile) => /^(cli|command-line|command line)/i.test(str(tile.payload.connection)) || /command.line|\bcli\b/i.test(str(labelOf(tile.payload.service))));
   // CL-02: a repository, its link or owning it, never means Writing code; and no code seen never means No coding.
-  const writing = [...longCode, ...ownCode.filter((tile) => tile.kind === "tool"), ...commandLine];
+  // CL-11: running a command someone gives you is setup, not writing code, and a platform that is set up already asks for nothing.
+  const writing = longCode;
   const hasRepoUrl = Boolean(build.repo_url?.trim());
   if (writing.length > 0) out.add("skill", "writing-code", ids(writing));
   else {
     const apiKeys = tiles.filter((tile) => tile.payload.api_key_needed === true || tile.step?.decision?.via === "api" || (tile.kind === "code" && /api[_ -]?key/i.test(str(tile.payload.source))));
-    const automation = out.has("method", "automation-platform");
-    const setup = [...apiKeys, ...mcpTools, ...shortCode];
-    if (setup.length > 0 || automation) out.add("skill", "some-setup", ids(setup));
+    const setup = [...apiKeys, ...mcpTools, ...shortCode, ...commandLine, ...ownCode.filter((tile) => tile.kind === "tool")];
+    if (setup.length > 0) out.add("skill", "some-setup", ids(setup));
   }
 
   /* ── Cost to run ── */
@@ -631,7 +652,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const monthly = build.cost_monthly ?? 0;
   const paid = toolTiles.filter((tile) => isPaidPlan(requiredPlanOf(tile)));
   if (monthly > 0) out.add("cost", monthly < 10 ? "extra-usage-under-10-a-month" : monthly <= 50 ? "extra-usage-10-to-50-a-month" : "extra-usage-over-50-a-month");
-  else out.add("cost", "cost-not-stated");
+  // CL-11: no monthly cost says nothing: some of it may be known and the rest left out. It reads Not recorded.
 
   /* ── Tools and stack ── */
   const stackFrom = new Map<string, { value: string; from: Set<string> }>();

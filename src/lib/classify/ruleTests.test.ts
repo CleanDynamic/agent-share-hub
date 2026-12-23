@@ -1,9 +1,8 @@
 // CL-02 Part 2: the 74 cases of design/reference/classification/register/rule-tests.csv.
 //
-// A row whose rule CL-02 changed is live: a small fixture for its false positive, asserting the old wrong value is not
-// given. Every other row needs facts a later prompt adds, and waits as `it.todo` named by its replacement predicate:
-// CL-11 (the walk through every row left). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`), CL-06 the
-// `autonomy` and `oversight` ones (`CL06`), CL-10 the `technique` ones and Local models (`CL10`).
+// Every row is live: a small fixture for its false positive, asserting the old wrong value is not given, and beside it, where
+// the steps can show the value, one that is. CL-02 changed the first rules (`LIVE`), CL-05 the `built` rows, CL-06 `autonomy`
+// and `oversight`, CL-10 the techniques and Local models, CL-11 the rest.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -431,52 +430,93 @@ const CL10: Record<string, () => void> = {
   },
 };
 
-/** The prompt each waiting row needs, by its key; a facet's default first. */
-const WAITS: Record<string, string> = {
-  modality: "CL-11",
-  method: "CL-11",
-  skill: "CL-11",
-  cost: "CL-11",
-  stack: "CL-11",
+/** CL-11: the rows left. */
+const modalityOf = (tree: NodeTree[], build: DeriveBuild = {}) => valuesOf(tree, "modality", build);
+const madeBy = (one: NodeTree, extra: Record<string, unknown>) => result({ ...extra, ...uses(one) });
+const session = (client: string) => ({ making: { sessions: [{ id: "s0", client, model: null, prompts: 1, turns: 1 }], excluded_models: [], session_tools: {} } }) as DeriveBuild;
+
+const CL11: Record<string, () => void> = {
+  "modality|Text to text / Text to code": () => {
+    expect(modalityOf([prompt("A prompt quoted from a paper"), code()])).toEqual([]);
+    const asked = prompt("Write it", { reply: "Done" });
+    expect(modalityOf([asked, node("code", { source: "x", language: "python", made_by: asked.id })])).toEqual(["text-to-text", "text-to-code"]);
+  },
+  "modality|Text to image / video / speech": () => {
+    expect(modalityOf([prompt(), result({ media_id: "photo" })])).not.toContain("text-to-image");
+    const from = node("prompt", { text: "Make it brighter" }, [file("before.png")]);
+    expect(modalityOf([from, madeBy(from, { media_id: "after" })])).not.toContain("text-to-image");
+    const drawn = prompt("Draw a fox");
+    expect(modalityOf([drawn, madeBy(drawn, { media_id: "fox" })])).toEqual(["text-to-image"]);
+  },
+  "modality|Image to text": () => {
+    expect(modalityOf([file("logo.png"), prompt("Write a poem", { reply: "Roses" })])).not.toContain("image-to-text");
+    expect(modalityOf([node("prompt", { text: "What is this?", reply: "A fox" }, [file("fox.png")])])).toContain("image-to-text");
+  },
+  "modality|Speech to text": () => {
+    expect(modalityOf([node("prompt", { text: "What key is this in?", reply: "D minor" }, [file("song.mp3")])])).not.toContain("speech-to-text");
+  },
+  "modality|Document to data": () => {
+    expect(modalityOf([file("form.pdf"), prompt(), result({ media_id: "m", file_name: "sales.csv" })])).not.toContain("document-to-data");
+    const read = node("prompt", { text: "Put the rows in a table" }, [file("form.pdf")]);
+    expect(modalityOf([read, madeBy(read, { media_id: "m", file_name: "rows.csv" })])).toContain("document-to-data");
+  },
+  "modality|Data to report": () => {
+    expect(modalityOf([file("train.csv"), result({ kind: "trained-model", base_model: "x" }), result({ summary: "About the project" })])).not.toContain("data-to-report");
+    const told = node("prompt", { text: "Report on these" }, [file("sales.csv")]);
+    expect(modalityOf([told, madeBy(told, { summary: "Sales rose" })])).toContain("data-to-report");
+  },
+  "modality|Multimodal": () => {
+    expect(modalityOf([file("shot.png"), file("brief.pdf"), prompt("Write the report", { reply: "Here" })])).not.toContain("multimodal");
+    expect(modalityOf([node("prompt", { text: "Compare them", reply: "They match" }, [file("shot.png"), file("brief.pdf")])])).toContain("multimodal");
+  },
+  "method|Harness registry categories": () => {
+    expect(valuesOf([prompt("Is a tomato a fruit?")], "method", session("cursor"))).not.toContain("ai-coding-agent");
+    expect(valuesOf([prompt("Fix it"), code()], "method", session("cursor"))).toContain("ai-coding-agent");
+  },
+  "method|Direct API": () => {
+    expect(valuesOf([tool("Weather lookup", { connection: "code" })], "method")).not.toContain("direct-api");
+    expect(valuesOf([agent({ built_in_code: true })], "method")).toContain("direct-api");
+  },
+  "skill|Writing code from CLI/custom-code tools": () => {
+    expect(valuesOf([tool("ffmpeg", { connection: "cli" })], "skill")).toEqual(["some-setup"]);
+  },
+  "skill|Some setup from API keys / automation": () => {
+    expect(valuesOf([prompt()], "skill", session("n8n"))).toEqual([]);
+  },
+  "cost|Otherwise Cost not stated": () => {
+    // One cost is known and hosting is left out: nothing is said for the whole.
+    expect(valuesOf([agent({ run_cost: { per: "run", cost: 0.1, currency: "GBP", source: "maker" } })], "cost")).toEqual([]);
+    expect(valuesOf([prompt()], "cost")).toEqual([]);
+  },
+  "stack|Harnesses/tools/models/languages/frameworks/providers": () => {
+    expect(valuesOf([prompt("Do not use Python")], "stack")).toEqual([]);
+    const got = valuesOf([agent({ model: "opus-5" })], "stack");
+    expect(got).toContain("models.claude");
+    expect(got).not.toContain("ai-applications.claude");
+  },
 };
-const waitsFor = (row: Row): string => WAITS[keyOf(row)] ?? WAITS[row.facet] ?? "unassigned";
+
+/** Every live case, by the prompt that turned it on. */
+const LIVE_BY: readonly [string, Record<string, () => void>][] = [
+  ["the rules CL-02 changed", LIVE],
+  ["results that count (CL-05)", CL05],
+  ["actions and review (CL-06)", CL06],
+  ["techniques and models (CL-10)", CL10],
+  ["inputs, methods, skill, cost and tools (CL-11)", CL11],
+];
 
 describe("rule-tests.csv", () => {
-  it("has its 74 rows, each live or waiting, and every live case names a row", () => {
+  it("has its 74 rows, every one live once, and every live case names a row", () => {
     expect(ROWS.length).toBe(74);
     const keys = new Set(ROWS.map(keyOf));
     expect(keys.size).toBe(74);
-    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05), ...Object.keys(CL06), ...Object.keys(CL10)]) expect(keys.has(key), key).toBe(true);
-    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)] && !CL06[keyOf(row)] && !CL10[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
+    const live = LIVE_BY.flatMap(([, cases]) => Object.keys(cases));
+    expect([...live].sort()).toEqual([...keys].sort());
   });
 });
 
-describe("live: the rules CL-02 changed", () => {
-  for (const row of ROWS.filter((r) => LIVE[keyOf(r)])) {
-    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, LIVE[keyOf(row)]);
-  }
-});
-
-describe("live: results that count (CL-05)", () => {
-  for (const row of ROWS.filter((r) => CL05[keyOf(r)])) {
-    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL05[keyOf(row)]);
-  }
-});
-
-describe("live: actions and review (CL-06)", () => {
-  for (const row of ROWS.filter((r) => CL06[keyOf(r)])) {
-    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL06[keyOf(row)]);
-  }
-});
-
-describe("live: techniques and models (CL-10)", () => {
-  for (const row of ROWS.filter((r) => CL10[keyOf(r)])) {
-    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL10[keyOf(row)]);
-  }
-});
-
-for (const prompt of ["CL-11"]) {
-  describe(`waits for ${prompt}`, () => {
-    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && !CL06[keyOf(r)] && !CL10[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
+for (const [name, cases] of LIVE_BY) {
+  describe(`live: ${name}`, () => {
+    for (const row of ROWS.filter((r) => cases[keyOf(r)])) it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, cases[keyOf(row)]);
   });
 }
