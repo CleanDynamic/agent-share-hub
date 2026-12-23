@@ -389,7 +389,10 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const madeResults = results.filter((result) => result.fromModel);
   if (madeResults.length > 0) {
     const makers = new Set(madeResults.flatMap((result) => (Array.isArray(result.tile.payload.uses) ? result.tile.payload.uses : []).flatMap((use) => (isRecord(use) && use.kind === "output" && typeof use.node_id === "string" && modelStepIds.has(use.node_id) ? [use.node_id] : []))));
-    out.add("role", "made-with-ai", [...makers, ...ids(madeResults.map((result) => result.tile))]);
+    const from = [...makers, ...ids(madeResults.map((result) => result.tile))];
+    out.add("role", "made-with-ai", from);
+    // CL-07: the same evidence in the register's list, AI to make it.
+    out.add("ai-making", "ai-used-in-making-this", from);
   }
 
   /* ── Techniques ── */

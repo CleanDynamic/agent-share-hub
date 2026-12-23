@@ -149,21 +149,17 @@ test("G19: the build editor with the keyboard alone", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(resultWindow).toHaveCount(0);
 
-  // Publish: its checklist names what is still needed; each "Add …" goes to its field, saved with the window's Save.
-  for (const [name, words] of [["Add title", "Photo renamer"], ["Add description", "Renames photos by the date they were taken."]] as const) {
-    await tabTo(page, /BUTTON \[\] "Publish"$/, true, 160);
-    await page.keyboard.press("Enter");
-    const checklist = page.getByRole("dialog", { name: "Post checklist" });
-    await expect(checklist).toBeVisible();
-    await tabTo(page, new RegExp(`"${name}:`), false, 40);
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Classification" })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName ?? ""))).toBe(true);
-    await page.keyboard.type(words);
-    await tabTo(page, /BUTTON \[\] "Save"$/, false, 60);
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-  }
+  // Publish: its checklist names what is still needed; Add title goes to the title row's own field (CL-07), written on Enter.
+  await tabTo(page, /BUTTON \[\] "Publish"$/, true, 160);
+  await page.keyboard.press("Enter");
+  const checklist = page.getByRole("dialog", { name: "Post checklist" });
+  await expect(checklist).toBeVisible();
+  await tabTo(page, /"Add title:/, false, 40);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("composer-title");
+  await page.keyboard.type("Photo renamer");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Nothing required is left: Publish, then the editor's confirmation, by Tab and Enter.
   await tabTo(page, /BUTTON \[\] "Publish"$/, true, 160);

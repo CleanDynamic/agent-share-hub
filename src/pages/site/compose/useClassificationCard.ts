@@ -19,6 +19,7 @@ import { deriveClassification } from "@/lib/classify/derive";
 import { trackWrite } from "@/lib/build/pendingWrites";
 import { computeFacets, emptyClassification, shapeFromBuilt, shownValues } from "@/lib/classify/facets";
 import { getClassification, writeClassification, type StoredClassification } from "@/lib/classify/storage";
+import { resultRowsOf } from "@/lib/classify/results";
 import { keepChooseAgain } from "@/lib/classify/record";
 import { CLASSIFICATION_VERSION } from "@/lib/classify/types";
 
@@ -42,7 +43,7 @@ export interface UseClassificationCardInput {
   ensureBuild: () => Promise<string>;
 }
 
-export function useClassificationCard({ buildId, build, tree, title, description, owner, ensureBuild }: UseClassificationCardInput): Omit<ClassificationCardData, "onSelectSource" | "onAction"> {
+export function useClassificationCard({ buildId, build, tree, title, description, owner, ensureBuild }: UseClassificationCardInput): Omit<ClassificationCardData, "onSelectSource" | "onAction" | "onAddResult" | "onResultCounts" | "onResultKind" | "onResultMain"> {
   const queryClient = useQueryClient();
   const [missing, setMissing] = useState(false);
   const chain = useRef<Promise<unknown>>(Promise.resolve());
@@ -123,5 +124,7 @@ export function useClassificationCard({ buildId, build, tree, title, description
     [ensureBuild, queryClient, storedClassification, derived],
   );
 
-  return { live, stored: storedClassification, derived, questions: derivation.questions, texts, onSave };
+  const results = useMemo(() => resultRowsOf(tree, steps, (build?.making ?? null) as Partial<Making> | null), [tree, steps, build?.making]);
+
+  return { buildId, live, stored: storedClassification, derived, questions: derivation.questions, texts, results, onSave };
 }

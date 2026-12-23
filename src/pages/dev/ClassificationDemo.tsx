@@ -41,7 +41,6 @@ function CardDemo() {
       description="Finds the right policy fast, from every document we hold."
       open
       onOpenChange={noop}
-      field={null}
       phone={phone}
       classification={{
         live: true,

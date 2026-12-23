@@ -137,8 +137,8 @@ describe("the checklist's actions, each of which closes the window", () => {
   it("Add title opens the Card on its title", async () => {
     view({ ...OPEN, missing: ["title"] });
     await choose("Add title");
-    await waitFor(() => expect(screen.getByTestId("sandbox-card")).toBeTruthy());
-    await waitFor(() => expect(document.activeElement?.id).toBe("card-title"));
+    await waitFor(() => expect(document.activeElement?.id).toBe("composer-title"));
+    expect(screen.queryByTestId("sandbox-card")).toBeNull();
   });
 
   it("Add step asks the page to put the cursor in the add field", async () => {

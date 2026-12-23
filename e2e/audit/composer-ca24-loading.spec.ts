@@ -98,7 +98,7 @@ test("composer/ca-24/no-shift/phone", async ({ page }) => {
   const post = await page.getByTestId("compose-skeleton").locator('[data-rows="3"]').first().boundingBox();
   await page.goto(URL("populated"));
   await page.locator('section[aria-label="Build"]').waitFor();
-  const heading = await spot(page, '[data-testid="sandbox-heading"]');
+  const heading = await spot(page, '[data-testid="sandbox-title"]');
   const real = await page.getByTestId("sandbox-post").boundingBox();
   expect(Math.abs(title!.x - heading!.x), "title: left").toBeLessThanOrEqual(1);
   expect(Math.abs(post!.x - real!.x), "post: left").toBeLessThanOrEqual(1);

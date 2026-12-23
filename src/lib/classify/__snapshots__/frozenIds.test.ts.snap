@@ -34,6 +34,7 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
     "technique:system-prompt",
   ],
   "connected": [
+    "ai-making:ai-used-in-making-this",
     "cost:cost-not-stated",
     "method:ai-coding-agent",
     "method:chat-assistant",

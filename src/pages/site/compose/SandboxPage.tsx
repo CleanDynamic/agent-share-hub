@@ -88,6 +88,7 @@ import { useComposePage } from "./ComposePage";
 import type { PreviewMaker } from "@/components/post/PostPreview";
 import type { PostTab as PostTabImpl } from "./PostTab";
 import { useComposeThread } from "./useComposeThread";
+import { markCounts, markMain, resultNodesOf } from "@/lib/classify/results";
 import { useClassificationCard } from "./useClassificationCard";
 import { useStoredBuildCounts, useStoredModelsUsed } from "./useStoredBuildCounts";
 import { windowOrder } from "@/lib/build/windowPlace";
@@ -2018,7 +2019,7 @@ function SandboxPageBody() {
   /* SW-01 P5: models_used is every model the steps ran on, overrides included, so Builds and the cards find them. */
   const modelsUsed = useMemo(() => (build && sessions.buildLoaded ? modelsRunOn({ steps: savedSteps, groups: savedGroups }, excludedModelsOf(made)) : null), [build, sessions.buildLoaded, savedSteps, savedGroups, made]);
   useStoredModelsUsed({ buildId, owner: compose.isOwner, models: modelsUsed });
-  /* CA-20 P5: Save in the Classification Card is a step: the card as it was is written back by Undo. */
+  /* CA-20 P5, CL-07: each answer in the Classification window is a step: the classification as it was is written back by Undo. */
   const saveCard = useCallback(
     async (draft: Parameters<typeof classificationCard.onSave>[0]) => {
       const id = await ensureBuild();
@@ -2043,6 +2044,10 @@ function SandboxPageBody() {
       ...classificationCard,
       onSave: saveCard,
       maker,
+      onAddResult,
+      onResultCounts: (id: string, counts: boolean) => void buildHistory.track(counts ? "Marked a result" : "Took a result out", () => prompts.setResultMarks(markCounts(nodes.current(), id, counts))),
+      onResultMain: (id: string) => void buildHistory.track("Changed the main result", () => prompts.setResultMarks(markMain(resultNodesOf(nodes.current()), id))),
+      onResultKind: (id: string, built: string) => void buildHistory.track("Changed a result's kind", () => prompts.setResultMarks([{ id, patch: { built } }])),
       onSelectSource: (id: string) => select(id),
       onAction: (action: "add-code" | "add-run" | "add-cost" | "add-tool", question: { tileId?: string }) => {
         if (action === "add-code") setAddCodeOpen(true);
@@ -2051,7 +2056,7 @@ function SandboxPageBody() {
         else if (question.tileId) select(question.tileId);
       },
     }),
-    [classificationCard, saveCard, maker, select],
+    [classificationCard, saveCard, maker, select, onAddResult, buildHistory, prompts, nodes],
   );
   /* CA-25: the Publish checklist's input. The sessions with no app are the ones a maker can still give one; a legacy session cannot be. */
   const appless = useMemo(() => sourceSessionRows.filter((row) => row.tool === NO_APP && !isLegacySession(row.key)).map((row) => ({ key: row.key, number: row.number })), [sourceSessionRows]);
