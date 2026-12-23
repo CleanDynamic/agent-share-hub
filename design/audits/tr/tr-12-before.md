@@ -50,7 +50,7 @@ Follows TR-11 on the same branch, and closes the series.
 - The numbers a build had when it was opened were copied into state by an effect, which `sessionNumbers.test.ts` forbids. They are held in a ref.
 - Tests and browser specs that looked for Agent, Tool, File, Code, Dataset or Repository on the first screen of Add now open More types.
 
-Left failing, the same way on main before TR-10: the unit tests in `gallery`, `sitemap`, `storageList`, `ux10Migration`, `openbuilds.budget`, `readRpcs`, `typeSize`, `copyRules`, `windowShell`, `TileOptions`, `buildFormat`, `wordsOut`, `customEntry`, `compositor`, `listMotion`, `wholeTile`, `SandboxPage.sessions` (one that also passes when run alone), `graph`, `graph.ca15`, `notificationPrefs`, `tileSections`, `tileSections.match` and `ca20.p5`; and the browser specs `agents/paths`, `agents/walk` ("four agents") and `routes/real-cases`.
+Left failing, the same way on main before TR-10: the unit tests in `gallery`, `sitemap`, `storageList`, `ux10Migration`, `openbuilds.budget`, `readRpcs`, `typeSize`, `copyRules`, `windowShell`, `TileOptions`, `buildFormat`, `wordsOut`, `customEntry`, `compositor`, `listMotion`, `wholeTile`, `SandboxPage.sessions` (one that also passes when run alone), `graph`, `graph.ca15`, `notificationPrefs`, `tileSections`, `tileSections.match` and `ca20.p5`, two in `lookRules` that pass but take longer than the 5 second limit; and the browser specs `agents/paths`, `agents/walk` ("four agents") and `routes/real-cases`.
 
 ### Differences
 
