@@ -69,7 +69,7 @@ import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_R
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
 import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt } from "@/lib/build/readerSteps";
-import { builtBySession, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
+import { builtBySession, madeOutputs, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
 import { contextRepoSteps, madeFileNamesOf, type Step } from "@/lib/build/graph";
@@ -84,7 +84,6 @@ import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
-import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -336,7 +335,7 @@ function ConnectedShots(_: DesignPageProps) {
       intoResult: new Set<string>(),
       results: kit.results,
       // TR-02: what each step brought back, inside it.
-      outputs: groupOutputs(stepGroupsOf(steps, build.tree)),
+      outputs: madeOutputs(build.tree, steps),
       // SW-05: Session 2's Setup row and the agent it built.
       built: Object.fromEntries(builtBySession(build.tree, steps)),
       setupEntries: Object.fromEntries([...setupEntriesOf(build.tree)].map(([key, entries]) => [key, entries.filter((entry) => !entry.context)])),

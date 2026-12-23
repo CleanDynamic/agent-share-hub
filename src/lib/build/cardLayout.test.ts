@@ -1,8 +1,9 @@
 // TR-01 Part 3: one card layout for every kind, read from the Map visualiser fixture under the tile rule.
 import { describe, expect, it } from "vitest";
 
-import { buildSteps, madeSteps, type Step } from "./graph";
+import { buildSteps, type Step } from "./graph";
 import { nestNodes } from "./nodes";
+import { madePieces } from "./placement";
 import { CARD_LAYOUT_COPY, EYEBROW_FACTS, cardLayoutOf, eyebrowOf, fullBodyOf, promptCardOf, promptLinesOf } from "./cardLayout";
 
 import { MAP_VISUALISER_BUILDS } from "../../../e2e/fixtures/map-visualiser";
@@ -11,7 +12,7 @@ const all = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, .
 const stepsOf = (name: keyof typeof MAP_VISUALISER_BUILDS): Step[] => {
   const tree = nestNodes(MAP_VISUALISER_BUILDS[name].nodes as never);
   const steps = buildSteps(tree);
-  return [...all(steps), ...madeSteps(tree).map((entry) => entry.step)];
+  return [...all(steps), ...madePieces(tree, steps).map((entry) => entry.step)];
 };
 
 const step = (over: Partial<Step>): Step => ({ ...stepsOf("cli").find((candidate) => candidate.kind === "prompt")!, ...over }) as Step;
@@ -83,6 +84,6 @@ describe("the eyebrow and the Open link", () => {
   it("does not say Made by or Sent with on code inside a step", () => {
     const made = stepsOf("cli").filter((entry) => entry.kind === "code" && entry.codeView?.role === "made");
     expect(made.length).toBeGreaterThan(0);
-    for (const entry of made) expect(cardLayoutOf(entry).eyebrow).toBe("Code");
+    for (const entry of made) expect(cardLayoutOf(entry).eyebrow).toMatch(/^Code · TypeScript · \d+ lines$/);
   });
 });
