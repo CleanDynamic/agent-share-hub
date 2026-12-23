@@ -1,6 +1,7 @@
 // TR-05: what a stored command says, what is stored of one, and what its tile and window show of its output.
 import { describe, expect, it } from "vitest";
 
+import { commandCleaned } from "./nodes";
 import { commandForStorage, commandPayloadOf } from "../../../supabase/functions/_shared/format/command.ts";
 import { draftOf } from "../../../supabase/functions/_shared/format/draft.ts";
 
@@ -25,6 +26,14 @@ describe("what is stored of a command", () => {
     for (const [said, kept] of [["/Users/sam/code/cli", "cli"], ["/home/sam/cli/", "cli"], ["~/work/cli", "cli"], ["C:\\Users\\sam\\cli", "cli"], ["project root", "project root"], ["packages/core", "packages/core"]] as const) {
       expect(commandForStorage({ command: "ls", where: said }).where, said).toBe(kept);
     }
+  });
+
+  it("does both for any row the app writes, and leaves the others as they are", () => {
+    const row = { id: "a", type: "command", payload: { command: `curl -H "Authorization: Bearer ${FAKE_KEY}"`, where: "/Users/sam/code/cli" } };
+    expect(JSON.stringify(commandCleaned(row))).not.toContain(FAKE_KEY);
+    expect(commandCleaned(row).payload.where).toBe("cli");
+    const prompt = { id: "b", type: "prompt", payload: { text: "Fix it" } };
+    expect(commandCleaned(prompt)).toBe(prompt);
   });
 
   it("does both for a composed draft: a command inside a step, and one run by hand", () => {

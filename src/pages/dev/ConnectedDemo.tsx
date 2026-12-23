@@ -68,7 +68,7 @@ import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
 import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
-import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt } from "@/lib/build/readerSteps";
+import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, readerBuilt, readerMade } from "@/lib/build/readerSteps";
 import { builtBySession, madeOutputs, sessionNumbersOf, setupEntriesOf } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
@@ -224,6 +224,9 @@ function ConnectedShots(_: DesignPageProps) {
       steps: reading,
       // SW-05: what each session built, and each session's Setup row.
       built: readerBuilt(build.tree, making, new Map()),
+      // TR-05: the pieces inside each step, so a command's tile opens its window as it does on the build page.
+      made: readerMade(build.tree, making, new Map()),
+      ...(rule ? { tree: build.tree } : null),
       setup: Object.fromEntries(setupEntriesOf(build.tree)),
       // SW-05a Part 4: what a setup name opens.
       setupItems: setupItemViews(build.tree, sessionNumbersOf(build.tree, making)),

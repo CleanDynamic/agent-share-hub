@@ -30,6 +30,12 @@ export interface NodeMove {
   position: number;
 }
 
+/** TR-05: a command's folder is a label and its secrets are out before a row is stored, however the command was made. Any other row is returned as it is. */
+export function commandCleaned<R extends { payload?: unknown }>(row: R): R {
+  const payload = row.payload as { command?: unknown } | null | undefined;
+  return typeof payload?.command === "string" ? { ...row, payload: commandForStorage(payload as Record<string, unknown>) } : row;
+}
+
 /**
  * Insert or update one node. Pass `id` to update, omit it to insert.
  *
@@ -42,11 +48,9 @@ export async function upsertNode(node: BuildNodeInsert): Promise<BuildNode> {
     const { write } = await checkRows(node.build_id, [node as unknown as BuildNode], readNodeRows, async (rows) => (await upsertRows(rows)) as BuildNode[]);
     toWrite = write[0] as unknown as BuildNodeInsert;
   }
-  // TR-05: a command's folder is a label and its secrets are out before it is stored, however it was made.
-  if (typeof (toWrite.payload as { command?: unknown } | null | undefined)?.command === "string") toWrite = { ...toWrite, payload: commandForStorage(toWrite.payload as Record<string, unknown>) as typeof toWrite.payload };
   const { data, error } = await supabase
     .from("build_nodes")
-    .upsert(toWrite, { onConflict: "id" })
+    .upsert(commandCleaned(toWrite), { onConflict: "id" })
     .select(NODE_COLUMNS)
     .single();
 
@@ -62,9 +66,9 @@ export async function readNodeRows(ids: string[]): Promise<BuildNode[]> {
   return (data ?? []) as unknown as BuildNode[];
 }
 
-/** Whole rows, written as given: for a clash the maker has settled, whose baseline is already the database's. */
+/** Whole rows, written as given but for a command's secrets: for a clash the maker has settled, whose baseline is already the database's. */
 export async function upsertRows(rows: BuildNode[]): Promise<BuildNode[]> {
-  const { data, error } = await supabase.from("build_nodes").upsert(rows as never[], { onConflict: "id" }).select(NODE_COLUMNS);
+  const { data, error } = await supabase.from("build_nodes").upsert(rows.map(commandCleaned) as never[], { onConflict: "id" }).select(NODE_COLUMNS);
   if (error) throw buildLayerError("upsertRows", error);
   return (data ?? []) as unknown as BuildNode[];
 }

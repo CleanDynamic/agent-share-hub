@@ -1,6 +1,7 @@
 // TR-05: a command inside its step, commands in a row under one fold, and the window. On the CLI build under the tile rule, whose Step 5
 // ran three commands: 5.3 to 5.5.
 
+import { ADD_ITEMS, ADD_TYPE } from "@/pages/site/compose/addItems";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -198,5 +199,12 @@ describe("a command run by hand (Part 4)", () => {
     expect(within(dialog).queryByTestId("command-place")).toBeNull();
     expect(within(dialog).queryByTestId("command-source")).toBeNull();
     expect(screen.getByTestId("manual-command-line").textContent).toBe("npm publish");
+  });
+});
+
+describe("the composer (Part 5)", () => {
+  it("does not offer a command to add: its type is not live until the migration is applied", () => {
+    expect(ADD_ITEMS.map((item) => item.key)).not.toContain("command");
+    expect(Object.values(ADD_TYPE)).not.toContain("command");
   });
 });
