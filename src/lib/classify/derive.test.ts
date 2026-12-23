@@ -185,7 +185,11 @@ describe("deriveClassification: Techniques", () => {
   const tech = (tree: NodeTree[]) => values(tree, "technique");
 
   it("finds a Prompt chain from two prompts and Prompt variables from placeholders", () => {
-    expect(tech([prompt(), prompt()])).toContain("prompt-chain");
+    // CL-10: was given for any two prompts. One takes the other's output, or both are in one conversation.
+    const first = prompt();
+    expect(tech([first, prompt("Next", { uses: [{ kind: "output", node_id: first.id }] })])).toContain("prompt-chain");
+    expect(tech([prompt("a", { session: "s1" }), prompt("b", { session: "s1" })])).toContain("prompt-chain");
+    expect(tech([prompt(), prompt()])).not.toContain("prompt-chain");
     expect(tech([prompt()])).not.toContain("prompt-chain");
     expect(tech([prompt("Hi {{name}}")])).toContain("prompt-variables");
     expect(tech([prompt("Hi", { variables: ["name"] })])).toContain("prompt-variables");
@@ -201,8 +205,12 @@ describe("deriveClassification: Techniques", () => {
   });
 
   it("finds Retrieval (RAG) when a dataset says it is for retrieval or has chunking", () => {
-    expect(tech([file("docs.csv", { use: "retrieval" })])).toContain("retrieval-rag");
-    expect(tech([file("docs.csv", { chunk_size: 500 })])).toContain("retrieval-rag");
+    // CL-10: and what it holds reaches a step that writes.
+    for (const extra of [{ use: "retrieval" }, { chunk_size: 500 }]) {
+      const docs = file("docs.csv", extra);
+      expect(tech([docs, prompt("Answer", { uses: [{ kind: "output", node_id: docs.id }] })])).toContain("retrieval-rag");
+      expect(tech([file("docs.csv", extra)])).not.toContain("retrieval-rag");
+    }
     expect(tech([file("docs.csv")])).not.toContain("retrieval-rag");
   });
 
@@ -216,10 +224,14 @@ describe("deriveClassification: Techniques", () => {
 
   it("finds Memory, Tool use, MCP and Multi-agent orchestration", () => {
     expect(tech([agent({ memory: "Keeps a list" })])).toContain("memory");
-    expect(tech([tool("Slack")])).toContain("tool-use");
+    // CL-10: a tool a model can call; one beside the steps is a tool someone opened.
+    expect(tech([tool("Slack")])).not.toContain("tool-use");
+    expect(tech([node("agent_config", { system_prompt: "You help." }, [tool("Slack")])])).toContain("tool-use");
     expect(tech([agent({ tools: [{ tool_ref: "x" }] })])).toContain("tool-use");
     expect(tech([tool("Slack", { connection: "mcp" })])).toContain("mcp");
-    expect(tech([agent(), agent()])).toContain("multi-agent-orchestration");
+    // CL-10: was given for any two agents. Something has to join them.
+    expect(tech([node("team", {}, [agent(), agent()])])).toContain("multi-agent-orchestration");
+    expect(tech([agent(), agent()])).not.toContain("multi-agent-orchestration");
     expect(tech([agent()])).not.toContain("multi-agent-orchestration");
   });
 
@@ -233,19 +245,20 @@ describe("deriveClassification: Techniques", () => {
     expect(tech([agent()])).not.toContain("human-approval-steps");
   });
 
-  it("finds Structured output, Classification and Extraction from Decisions and shapes", () => {
+  it("finds Structured output from Decisions and shapes; Classify and Extract are tasks the builder names (CL-10)", () => {
     expect(tech([decision()])).toContain("structured-output");
-    // SV-29 P7: Classification is a Decision with a single or multiple choice question; a yes or no is not one.
-    expect(tech([decision()])).not.toContain("classification");
-    expect(tech([decision({ questions: [{ id: "team", type: "choice", instructions: "Which team", options: [{ key: "a" }, { key: "b" }] }] })])).toContain("classification");
+    expect(tech([decision({ questions: [{ id: "team", type: "choice", instructions: "Which team", options: [{ key: "a" }, { key: "b" }] }] })])).not.toContain("classification");
     expect(tech([prompt("x", { output_shape: { kind: "json", fields: [] } })])).toContain("structured-output");
-    expect(tech([decision({ questions: [{ id: "q", type: "choice", instructions: "Extract the name", options: [{ key: "a" }, { key: "b" }] }] })])).toContain("extraction");
+    expect(tech([decision({ questions: [{ id: "q", type: "choice", instructions: "Extract the name", options: [{ key: "a" }, { key: "b" }] }] })])).not.toContain("extraction");
   });
 
   it("finds Fine-tuning, Evaluations and Guardrails", () => {
     expect(tech([result({ kind: "trained-model" })])).toContain("fine-tuning");
-    expect(tech([check()])).toContain("evaluations");
-    expect(tech([agent({ limits: { steps: 3 } })])).toContain("guardrails");
+    // CL-10: a Check needs something said in advance, and an AI's output to test; limits are not guardrails.
+    expect(tech([prompt(), node("eval_run", { tested: "Does it answer?", passing: "9 in 10" })])).toContain("evaluations");
+    expect(tech([prompt(), check()])).not.toContain("evaluations");
+    expect(tech([agent({ limits: { steps: 3 } })])).not.toContain("guardrails");
+    expect(tech([agent({ tool_permissions: { gmail: "read" } })])).toContain("guardrails");
   });
 
   it("never adds Browser use, Computer use, Code execution or Embeddings", () => {
@@ -288,7 +301,7 @@ describe("deriveClassification: Build method", () => {
     expect(values([prompt()], "method", { making: making([{ client: "chatgpt" }]) })).toEqual(["chat-assistant"]);
     expect(values([prompt()], "method", { making: making([{ client: "cursor" }, { client: "lovable" }]) })).toEqual(expect.arrayContaining(["ai-coding-agent", "app-builder"]));
     expect(values([prompt()], "method", { making: making([{ client: null }], { s0: "n8n" }) })).toEqual(["automation-platform"]);
-    expect(values([prompt()], "method", { making: making([{ client: "ollama" }]) })).toEqual(["local-models"]);
+    expect(values([prompt()], "method", { making: making([{ client: "ollama" }]) })).toEqual([]); // CL-10: where a model ran is Where it ran
   });
 
   it("reads the maker's own code as Direct API", () => {
@@ -470,7 +483,7 @@ describe("deriveClassification: nothing built", () => {
   });
 
   it("works from steps alone when there is no tree", () => {
-    const tree = [prompt("hi"), prompt("there")];
+    const tree = [prompt("hi", { session: "s1" }), prompt("there", { session: "s1" })];
     const got = deriveClassification(buildSteps(tree), {});
     expect(got.derived.technique?.values).toContain("prompt-chain");
   });

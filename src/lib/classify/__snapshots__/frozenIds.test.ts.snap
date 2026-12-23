@@ -18,13 +18,13 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
     "technique:prompt-chain",
     "technique:structured-output",
     "technique:system-prompt",
-    "technique:tool-use",
   ],
   "ca22": [
     "cost:cost-not-stated",
     "method:ai-coding-agent",
     "method:chat-assistant",
     "modality:text-to-text",
+    "model-access:hosted-access-only",
     "stack:ai-applications-and-harnesses",
     "stack:ai-applications.claude",
     "stack:ai-applications.claude-code",
@@ -32,6 +32,7 @@ exports[`computeFacets on the fixture builds > is unchanged 1`] = `
     "stack:models.claude",
     "technique:prompt-chain",
     "technique:system-prompt",
+    "where-it-ran:external-hosted-services",
   ],
   "connected": [
     "ai-making:ai-used-in-making-this",

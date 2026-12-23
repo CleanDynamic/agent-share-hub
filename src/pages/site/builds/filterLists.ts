@@ -72,6 +72,11 @@ export const MORE_LISTS: readonly MoreList[] = [
   { id: "training", name: "Training", lists: ["technique"], holds: isTraining, ml: true },
   { id: "compute", name: "Compute", lists: ["compute"], ml: true },
   { id: "model-access", name: "Weights access", lists: ["model-access"], ml: true },
+  // CL-10: the architecture of the models used, from their makers' documentation.
+  { id: "backbone", name: "Model backbone", lists: ["backbone"], ml: true },
+  { id: "generative-process", name: "Generative process", lists: ["generative-process"], ml: true },
+  { id: "sequence-structure", name: "Sequence structure", lists: ["sequence-structure"], ml: true },
+  { id: "parameter-organisation", name: "Parameter organisation", lists: ["parameter-organisation"], ml: true },
   { id: "based-on", name: "Based on", lists: ["based-on"], ml: true },
 ];
 

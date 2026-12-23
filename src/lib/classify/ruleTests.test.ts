@@ -2,8 +2,8 @@
 //
 // A row whose rule CL-02 changed is live: a small fixture for its false positive, asserting the old wrong value is not
 // given. Every other row needs facts a later prompt adds, and waits as `it.todo` named by its replacement predicate:
-// CL-04 (the record: code changes, setup, payment, tool relations), CL-10 (ML facts) or CL-11 (the walk through every row
-// left). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`), CL-06 the `autonomy` and `oversight` ones.
+// CL-11 (the walk through every row left). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`), CL-06 the
+// `autonomy` and `oversight` ones (`CL06`), CL-10 the `technique` ones and Local models (`CL10`).
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,7 +14,7 @@ import { buildSteps } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import { deriveClassification, GAP_QUESTION_COPY, type DeriveBuild } from "./derive";
-import type { Facet } from "./taxonomy";
+import { valueOf, type Facet } from "./taxonomy";
 
 interface Row {
   facet: string;
@@ -326,17 +326,118 @@ const CL06: Record<string, () => void> = {
   },
 };
 
+/** CL-10: the `technique` rows left, and Local models. Each false positive gives nothing; what the steps do show does. */
+const techniqueOf = (tree: NodeTree[], build: DeriveBuild = {}) => valuesOf(tree, "technique", build);
+const uses = (...from: NodeTree[]) => ({ uses: from.map((one) => ({ kind: "output", node_id: one.id })) });
+const file = (title: string, extra: Record<string, unknown> = {}) => node("document", { title, ...extra });
+
+const CL10: Record<string, () => void> = {
+  "technique|Prompt chain": () => {
+    expect(techniqueOf([prompt("Plan a trip", { session: "a" }), prompt("Fix my CSS", { session: "b" })])).not.toContain("prompt-chain");
+    const first = prompt("List the points");
+    expect(techniqueOf([first, prompt("Write it up", uses(first))])).toContain("prompt-chain");
+  },
+  "technique|System prompt": () => {
+    expect(techniqueOf([node("agent_config", { name: "Tax helper" }), prompt("Act on this brief")])).not.toContain("system-prompt");
+    expect(techniqueOf([agent()])).toContain("system-prompt");
+  },
+  "technique|Few-shot / Zero-shot": () => {
+    const got = techniqueOf([decision({ adaptation: { kind: "fine_tuned", base_model: "gemma" } }), decision({ adaptation: { kind: "few_shot" } }), decision()]);
+    expect(got).not.toContain("few-shot-examples");
+    expect(got).not.toContain("zero-shot");
+    expect(techniqueOf([decision({ examples: [{ input: "a", output: "b" }] })])).toContain("few-shot-examples");
+  },
+  "technique|Prompt variables": () => {
+    expect(techniqueOf([prompt("Fix this:\n```vue\n<p>{{ total }}</p>\n```\nand `{{ name }}`")])).not.toContain("prompt-variables");
+    expect(techniqueOf([prompt("Write to {{name}}")])).toContain("prompt-variables");
+  },
+  "technique|Retrieval (RAG)": () => {
+    expect(techniqueOf([file("labels.csv", { use: "retrieval" }), result({ kind: "trained-model", base_model: "x" })])).not.toContain("retrieval-rag");
+    const docs = file("docs.csv", { use: "retrieval" });
+    expect(techniqueOf([docs, prompt("Answer from the docs", uses(docs))])).toContain("retrieval-rag");
+  },
+  "technique|Embeddings": () => {
+    expect(techniqueOf([node("retrieval_config", { step: true, k: 5, query: "SELECT * FROM orders" })])).not.toContain("embeddings");
+    expect(techniqueOf([node("retrieval_config", { step: true, k: 5, embedding_model: "text-embedding-3-small" })])).toContain("embeddings");
+  },
+  "technique|Reranking": () => {
+    expect(techniqueOf([decision({ questions: [{ id: "pizza", type: "choice", instructions: "Which pizza?", options: [{ key: "a" }, { key: "b" }] }] })])).not.toContain("reranking");
+  },
+  "technique|Long documents": () => {
+    // The value says only that a document was supplied, never that it was long.
+    expect(valueOf("technique", "long-documents")?.label).toBe("Documents supplied as context");
+    expect(techniqueOf([prompt("What is this?"), file("receipt.pdf")])).not.toContain("long-documents");
+    expect(techniqueOf([node("prompt", { text: "Read it" }, [file("receipt.pdf")])])).toContain("long-documents");
+    expect(techniqueOf([node("prompt", { text: "Look" }, [file("cat.png")])])).not.toContain("long-documents");
+  },
+  "technique|Memory": () => {
+    expect(techniqueOf([agent({ memory: true })])).not.toContain("memory");
+    expect(techniqueOf([agent({ memory: "Keeps each customer's last order" })])).toContain("memory");
+  },
+  "technique|Tool use": () => {
+    expect(techniqueOf([prompt(), tool("Figma")])).not.toContain("tool-use");
+    expect(techniqueOf([agent({ tools: [{ tool_ref: "x" }] })])).toContain("tool-use");
+  },
+  "technique|MCP": () => {
+    expect(techniqueOf([prompt("Later we could add an MCP server"), node("manual_step", { text: "Plan: an MCP server for Slack" })])).not.toContain("mcp");
+    expect(techniqueOf([tool("Slack", { connection: "mcp" })])).toContain("mcp");
+  },
+  "technique|Multi-agent orchestration": () => {
+    expect(techniqueOf([agent(), agent()])).not.toContain("multi-agent-orchestration");
+    expect(techniqueOf([node("team", {})])).not.toContain("multi-agent-orchestration");
+    expect(techniqueOf([node("team", {}, [agent(), agent()])])).toContain("multi-agent-orchestration");
+  },
+  "technique|Structured output": () => {
+    expect(techniqueOf([prompt("Please use JSON"), result({ summary: "Sure! Here you go" })])).not.toContain("structured-output");
+    expect(techniqueOf([prompt("x", { output_shape: { kind: "json", fields: [] } })])).toContain("structured-output");
+  },
+  "technique|Classification / Extraction": () => {
+    const got = techniqueOf([decision(), decision({ questions: [{ id: "q", type: "extract", instructions: "Extract the name" }] })]);
+    expect(got).not.toContain("classification");
+    expect(got).not.toContain("extraction");
+  },
+  "technique|Fine-tuning": () => {
+    const got = techniqueOf([decision({ adaptation: { kind: "fine_tuned", base_model: "gemma" } }), prompt("Hi", { settings: { model: "my-tuned-llama" } }), result({ kind: "trained-model", base_model: "llama", method: "downloaded" })]);
+    expect(got).not.toContain("fine-tuning");
+    expect(techniqueOf([result({ kind: "trained-model", base_model: "llama", method: "LoRA" })])).toContain("fine-tuning");
+  },
+  "technique|Evaluations": () => {
+    expect(techniqueOf([prompt(), node("eval_run", { tested: "ESLint", passing: "No errors" }), node("eval_run", { tested: "Later" })])).not.toContain("evaluations");
+    expect(techniqueOf([prompt(), node("eval_run", { tested: "Do the answers cite a source?", passing: "9 in 10" })])).toContain("evaluations");
+  },
+  "technique|Guardrails": () => {
+    expect(techniqueOf([agent({ limits: { tokens: 5000, turns: 3 } })])).not.toContain("guardrails");
+    expect(techniqueOf([agent({ tool_permissions: { gmail: "read" } })])).toContain("guardrails");
+  },
+  "technique|Single agent": () => {
+    expect(techniqueOf([agent({ harness: "claude-code" }), result()])).not.toContain("single-agent");
+  },
+  "technique|Browser use": () => {
+    expect(techniqueOf([prompt(), result({ url: "https://page.example", kind: "deployed" })])).not.toContain("browser-use");
+  },
+  "technique|Computer use": () => {
+    expect(techniqueOf([prompt("Write a macOS app"), code()])).not.toContain("computer-use");
+  },
+  "technique|Code execution": () => {
+    expect(techniqueOf([prompt("Write a script"), code()])).not.toContain("code-execution");
+  },
+  "method|Local models": () => {
+    const build = { making: { sessions: [{ id: "s0", client: "ollama", model: null, prompts: 1, turns: 1 }], excluded_models: [], session_tools: {} } } as DeriveBuild;
+    const got = run([prompt("Hi", { settings: { model: "opus-5" }, modelRun: { where: "computer" } })], build).derived;
+    expect(got.method?.values ?? []).not.toContain("local-models");
+    expect(got["where-it-ran"]?.values).toEqual(["external-hosted-services"]);
+    const local = run([prompt("Hi", { settings: { model: "gpt-oss-120b" }, modelRun: { where: "computer" } })], build).derived;
+    expect(local["where-it-ran"]?.values).toEqual(["on-your-device"]);
+  },
+};
+
 /** The prompt each waiting row needs, by its key; a facet's default first. */
 const WAITS: Record<string, string> = {
-  technique: "CL-11",
-  "technique|Fine-tuning": "CL-10",
-  "technique|Evaluations": "CL-10",
   modality: "CL-11",
   method: "CL-11",
-  "method|Local models": "CL-10",
-  skill: "CL-04",
-  cost: "CL-04",
-  stack: "CL-04",
+  skill: "CL-11",
+  cost: "CL-11",
+  stack: "CL-11",
 };
 const waitsFor = (row: Row): string => WAITS[keyOf(row)] ?? WAITS[row.facet] ?? "unassigned";
 
@@ -345,8 +446,8 @@ describe("rule-tests.csv", () => {
     expect(ROWS.length).toBe(74);
     const keys = new Set(ROWS.map(keyOf));
     expect(keys.size).toBe(74);
-    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05), ...Object.keys(CL06)]) expect(keys.has(key), key).toBe(true);
-    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)] && !CL06[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
+    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05), ...Object.keys(CL06), ...Object.keys(CL10)]) expect(keys.has(key), key).toBe(true);
+    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)] && !CL06[keyOf(row)] && !CL10[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
   });
 });
 
@@ -368,8 +469,14 @@ describe("live: actions and review (CL-06)", () => {
   }
 });
 
-for (const prompt of ["CL-04", "CL-10", "CL-11"]) {
+describe("live: techniques and models (CL-10)", () => {
+  for (const row of ROWS.filter((r) => CL10[keyOf(r)])) {
+    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL10[keyOf(row)]);
+  }
+});
+
+for (const prompt of ["CL-11"]) {
   describe(`waits for ${prompt}`, () => {
-    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && !CL06[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
+    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && !CL06[keyOf(r)] && !CL10[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
   });
 }

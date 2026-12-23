@@ -30,29 +30,29 @@ describe("the Zero-shot and Reranking values", () => {
 });
 
 describe("each row of the table", () => {
-  it("a Retrieval tile is Embeddings", () => {
-    expect(techniques([node("retrieval_config", { step: true, k: 5 })])).toContain("embeddings");
+  it("a Retrieval tile with an embedding model is Embeddings (CL-10: a keyword search names none)", () => {
+    expect(techniques([node("retrieval_config", { step: true, k: 5, embedding_model: "text-embedding-3-small" })])).toContain("embeddings");
+    expect(techniques([node("retrieval_config", { step: true, k: 5 })])).not.toContain("embeddings");
   });
   it("a Decision with candidates_from is Reranking", () => {
     expect(techniques([decision({ candidates_from: { step: "r", k: 30 } })])).toContain("reranking");
     expect(techniques([decision()])).not.toContain("reranking");
   });
-  it("a Decision with a choice or multi question is Classification", () => {
-    expect(techniques([decision()])).toContain("classification");
-    expect(techniques([decision({}, ["multi"])])).toContain("classification");
-    expect(techniques([decision({}, ["yesno"])])).not.toContain("classification");
-  });
-  it("a Decision with an extract question is Extraction", () => {
-    expect(techniques([decision({}, ["extract"])])).toContain("extraction");
+  it("a Decision's questions name no task: Classify and Extract are the builder's to say (CL-10)", () => {
+    for (const type of ["choice", "multi", "extract"]) {
+      const got = techniques([decision({}, [type])]);
+      expect(got).not.toContain("classification");
+      expect(got).not.toContain("extraction");
+    }
   });
   it("a Decision is Structured output", () => {
     expect(techniques([decision({}, ["yesno"])])).toContain("structured-output");
   });
-  it("adaptation zero_shot is Zero-shot, few_shot Few-shot examples and fine_tuned Fine-tuning", () => {
+  it("adaptation zero_shot is Zero-shot, few_shot Few-shot examples and fine_tuned nothing (CL-10: it was tuned elsewhere)", () => {
     expect(techniques([decision({ adaptation: { kind: "zero_shot" }, examples: [{ input: "a", output: "b" }] })])).toEqual(expect.arrayContaining(["zero-shot"]));
     expect(techniques([decision({ adaptation: { kind: "zero_shot" }, examples: [{ input: "a", output: "b" }] })])).not.toContain("few-shot-examples");
     expect(techniques([decision({ adaptation: { kind: "few_shot", examples_in_prompt: true }, examples: [{ input: "a", output: "b" }] })])).toContain("few-shot-examples");
-    expect(techniques([decision({ adaptation: { kind: "fine_tuned", base_model: "gemma" } })])).toContain("fine-tuning");
+    expect(techniques([decision({ adaptation: { kind: "fine_tuned", base_model: "gemma" } })])).not.toContain("fine-tuning");
   });
   it("a Check with rows, graders or a CI gate is Evaluations", () => {
     expect(techniques([node("eval_run", { tested: "x", passing: "y", scoring: { how: "ab" }, rows: [{ kind: "approach", label: "A" }, { kind: "approach", label: "B" }] })])).toContain("evaluations");
@@ -64,7 +64,7 @@ describe("each row of the table", () => {
 describe("Retrieval (RAG)", () => {
   it("is absent for the product categories fixture, whose candidates feed a Decision", () => {
     const got = techniques(productCategoriesTree);
-    expect(got).toEqual(expect.arrayContaining(["embeddings", "reranking", "classification", "structured-output", "zero-shot", "evaluations"]));
+    expect(got).toEqual(expect.arrayContaining(["embeddings", "reranking", "structured-output", "zero-shot", "evaluations"]));
     expect(got).not.toContain("retrieval-rag");
   });
   it("is derived when what a Retrieval tile finds feeds an agent that writes text", () => {

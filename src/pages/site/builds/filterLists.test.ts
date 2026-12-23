@@ -59,7 +59,7 @@ describe("the sections", () => {
   });
 
   it("names every list the prompt names", () => {
-    expect(MORE_LISTS.map((more) => more.name)).toEqual(["Task", "Use context", "Inputs and outputs", "Techniques", "How it was built", "Where it ran", "App pattern", "Stage", "Information", "Sensitive use", "Content notices", "Reuse terms", "Organisation type", "Lifecycle", "Training", "Compute", "Weights access", "Based on"]);
+    expect(MORE_LISTS.map((more) => more.name)).toEqual(["Task", "Use context", "Inputs and outputs", "Techniques", "How it was built", "Where it ran", "App pattern", "Stage", "Information", "Sensitive use", "Content notices", "Reuse terms", "Organisation type", "Lifecycle", "Training", "Compute", "Weights access", "Model backbone", "Generative process", "Sequence structure", "Parameter organisation", "Based on"]);
     expect(filterNameOf("payment:no-paid-service-required")).toBe("To rebuild");
     expect(filterNameOf("tool-role:authentication")).toBe("Used for");
     expect(filterLabelOf("action:sends-nothing")).toBe("Sends nothing");

@@ -3,10 +3,12 @@
 
    Nothing here says that a correction disagrees with the steps (Decision 10). A row with no answer says "Not recorded". */
 
+import { sizeLine } from "@/lib/models/facts";
+
 import { answerOf, answerWords, approvalLabels, readerAnswer, type Answer, type ShownValue } from "./answers";
 import { labelFor } from "./lines";
 import { LIST_LABEL, type List } from "./taxonomy";
-import type { Classification, CostEstimate } from "./types";
+import { isCustomEntry, type Classification, type CostEstimate } from "./types";
 
 export const CLASSIFICATION_COPY = {
   eyebrow: (posted: boolean) => `Classification · ${posted ? "Build" : "Draft"}`,
@@ -95,9 +97,18 @@ export interface ReaderSection {
 }
 
 /** The optional lists a reader sees when they are answered, each under the section it says more about. */
-const MADE_WITH: readonly List[] = ["technique", "stack", "method", "where-it-ran"];
+const MADE_WITH: readonly List[] = ["technique", "stack", "method", "where-it-ran", "lifecycle", "compute"];
 const REBUILD_MORE: readonly List[] = ["deployment", "reuse-terms"];
 const ABOUT_MORE: readonly List[] = ["use-context", "app-pattern", "stage", "input", "output"];
+
+/** CL-10: what the build is based on, by its name or link, and what the builder changed. Never whether it matched. */
+function basedOnRow(c: Classification): ReaderRow {
+  const entries = c.declared.based_on.map((entry) => ({ entry, label: isCustomEntry(entry) ? entry.custom : labelFor("based-on", entry.id) }));
+  const values = entries.map(({ entry, label }): ShownValue => ({ label: entry.target ?? label, key: isCustomEntry(entry) ? null : `based-on:${entry.id}` }));
+  const lines = entries.flatMap(({ entry, label }) => [entry.target ? label : null, entry.changed ?? null].filter((line): line is string => line !== null));
+  const quiet = values.length === 0;
+  return { list: "based-on", label: rowLabel("based-on"), words: quiet ? answerWords({ ...answerOf(c, "based-on"), labels: [] }) : values.map((value) => value.label).join(", "), values, quiet, missing: quiet, mark: null, lines: [...new Set(lines)], from: [] };
+}
 
 function costRow(c: Classification): ReaderRow {
   const cost = c.declared.cost_estimates[0] ?? null;
@@ -110,11 +121,14 @@ function costRow(c: Classification): ReaderRow {
 
 function rowOf(c: Classification, list: List): ReaderRow {
   if (list === "cost") return costRow(c);
+  if (list === "based-on") return basedOnRow(c);
   const answer = readerAnswer(c, list);
   const quiet = answer.values.length === 0;
   const mark = answer.source === "corrected" ? CLASSIFICATION_COPY.corrected : answer.source === "derived" && answer.from.length > 0 && !quiet ? CLASSIFICATION_COPY.from(answer.from.length) : null;
   const line = quiet ? null : list === "sensitive-use" ? CLASSIFICATION_COPY.notAssessed : list === "technique" ? CLASSIFICATION_COPY.techniques : null;
-  return { list, label: rowLabel(list), words: quiet ? answerWords({ ...answer, labels: [] }) : answer.labels.join(list === "autonomy" ? " · " : ", "), values: answer.values, quiet, missing: quiet && answer.state === null, mark, lines: line ? [line] : [], from: quiet ? [] : answer.from };
+  // CL-10: how big the models are, only where their makers say.
+  const sizes = list === "stack" && !quiet ? (c.derived.stack?.models ?? []).map(sizeLine).filter((size): size is string => size !== null) : [];
+  return { list, label: rowLabel(list), words: quiet ? answerWords({ ...answer, labels: [] }) : answer.labels.join(list === "autonomy" ? " · " : ", "), values: answer.values, quiet, missing: quiet && answer.state === null, mark, lines: line ? [line] : sizes, from: quiet ? [] : answer.from };
 }
 
 /** Every section a reader sees, in order. Made with is left out while it holds nothing; the others always say what is not recorded. */
@@ -122,7 +136,7 @@ export function readerSections(c: Classification): ReaderSection[] {
   const always = (lists: readonly List[]) => lists.map((list) => rowOf(c, list));
   const answered = (lists: readonly List[]) => always(lists).filter((row) => !row.quiet);
   const sections: ReaderSection[] = [
-    { id: "about", title: CLASSIFICATION_COPY.about, rows: [...always(["field", "task", "built"]), ...answered(ABOUT_MORE)] },
+    { id: "about", title: CLASSIFICATION_COPY.about, rows: [...always(["field", "task", "built"]), ...answered([...ABOUT_MORE, "based-on"])] },
     { id: "made-with", title: CLASSIFICATION_COPY.madeWith, rows: answered(MADE_WITH) },
     { id: "using", title: CLASSIFICATION_COPY.using, rows: always(USING_ROWS) },
     { id: "rebuild", title: CLASSIFICATION_COPY.rebuild, rows: [...always(REBUILD_ROWS), ...answered(REBUILD_MORE)] },

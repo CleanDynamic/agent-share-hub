@@ -498,6 +498,7 @@ const RECORD_LIST_WORDS: Readonly<Partial<Record<RecordList, string>>> = {
   input: "Inputs",
   output: "Outputs",
   payment: "Paid service",
+  "model-access": "Weights access",
 };
 
 /** CL-04: the record's lists, read from the register. */
