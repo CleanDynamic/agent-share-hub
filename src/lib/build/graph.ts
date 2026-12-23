@@ -39,6 +39,7 @@ import {
 } from "./teamFields";
 // SV-27 P9: the API estimate and measured speed cleaners, registered for `setExtras`.
 import "./costFields";
+import "./mlRecords";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
 import { teamWorkKeysOf } from "./teamLinks";
 import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
