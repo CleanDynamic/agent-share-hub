@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Apply the missing CN-00 prerequisite, then CN-09, CN-10 and CN-12 unchanged in separate transactions; verified byte-identical copies, access rules, triggers, live comment publication, signed-out reads and profile reuse RPC. Types refreshed; 29 focused tests passed.
+
 - [x] Apply CM-01, CM-10, CM-11 still-open, and CM-11 runner-standing unchanged in separate transactions; verified four starting spaces use suntzu and create_post retains kind writes. Generated types refreshed.
 
 - [x] TB-02: verified existing footer pages, closed presentation/test gaps, refreshed screenshots and handoff; review flags preserved. Wider audits remain incomplete/failing as documented.
