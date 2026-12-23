@@ -170,7 +170,8 @@ describe("CL-07 · answers", () => {
   it("stores a correction as a dispute and says Corrected; the disagreement is the builder's line", async () => {
     live();
     updateBuild.mockResolvedValue({});
-    mount();
+    // CL-10: a technique needs a step that shows it, so one prompt here has a placeholder.
+    mount({}, [node("prompt", { text: "Write a poem about {{topic}}" }), ...TREE]);
     await screen.findByTestId("sandbox-card");
     bring("Techniques");
     const technique = screen.getByTestId("row-technique");

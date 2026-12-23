@@ -7,7 +7,6 @@ import type { NodeTree } from "@/lib/build/types";
 import { build as ihtPost, nodes as ihtNodes } from "../../../e2e/build-page/build";
 
 import { deriveClassification } from "./derive";
-import { classificationLines } from "./lines";
 import { emptyClassification } from "./facets";
 import { suggestFor } from "./suggest";
 import type { Classification } from "./types";
@@ -71,7 +70,6 @@ describe("suggestFor: suggestions that need context (CL-03 Part 5)", () => {
     expect(ids("task", [], [], { built: { values: ["video"], from: [] } })).toContain("create.video");
     // Classification and Extraction are AI functions now: a technique alone suggests nothing.
     expect(ids("task", [], [], { technique: { values: ["classification", "extraction"], from: [] } })).toEqual([]);
-    expect(ids("task", [], [], { ["ai-function" as "built"]: { values: ["classification", "information-extraction"], from: [] } })).toEqual(["organise.classifying-and-routing", "organise.extracting-data"]);
   });
 
   it("gives the inheritance tax build Tax first, and nothing from \"36% charity rate\", Write code or Classify and route", () => {
@@ -95,45 +93,4 @@ describe("suggestFor: suggestions that need context (CL-03 Part 5)", () => {
   // CL-03 Part 5 asks for Tax and Personal finance, and Analyse numbers and statistics with Write text. No word in the
   // build or the register's search terms reaches Personal finance or Analyse numbers and statistics, and none is invented.
   it.todo("gives the inheritance tax build Personal finance, and Analyse numbers and statistics with Write text");
-});
-
-describe("classificationLines", () => {
-  const make = (over: Partial<Classification> = {}, declared: Partial<Classification["declared"]> = {}): Classification => ({ ...emptyClassification(), ...over, declared: { ...emptyClassification().declared, ...declared } });
-
-  it("gives nothing for a build with no classification", () => {
-    expect(classificationLines(null)).toEqual({ line1: [], line2: [] });
-    expect(classificationLines(emptyClassification())).toEqual({ line1: [], line2: [] });
-  });
-
-  it("builds line one from two tools, What was built, Role of AI and Skill needed", () => {
-    const c = make({
-      derived: {
-        stack: { values: ["ai-applications.claude-code", "data-storage.supabase", "languages.python"], from: [] },
-        built: { values: ["web-app", "dataset"], from: [] },
-        role: { values: ["both"], from: [] },
-        skill: { values: ["some-setup"], from: [] },
-      },
-    });
-    expect(classificationLines(c).line1).toEqual(["Claude Code + Supabase", "Web app", "Both", "Some setup"]);
-  });
-
-  it("leaves out any value that is not set, and counts the maker's own stack entry", () => {
-    const c = make({ derived: { skill: { values: ["no-coding"], from: [] } } }, { stack: [{ custom: "Acme" }] });
-    expect(classificationLines(c).line1).toEqual(["Acme", "No coding"]);
-  });
-
-  it("shows a disputed value in place of the derived one", () => {
-    const c = make({ derived: { skill: { values: ["some-setup"], from: [] } }, disputes: { skill: { values: ["no-coding"], reason: "x", at: "" } } });
-    expect(classificationLines(c).line1).toEqual(["No coding"]);
-  });
-
-  it("builds line two from the Field, the primary Task and the first Setting", () => {
-    const c = make({}, {
-      field: [{ id: "ai-ml.retrieval.hybrid-search" }, { id: "law" }],
-      task: [{ id: "find.literature-review" }, { id: "create.writing", primary: true }],
-      setting: [{ custom: "A choir" }, { id: "personal.hobby" }],
-    });
-    expect(classificationLines(c).line2).toEqual(["Hybrid search", "Write text", "A choir"]);
-  });
-
 });

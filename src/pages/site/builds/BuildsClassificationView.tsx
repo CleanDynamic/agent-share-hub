@@ -1,29 +1,33 @@
-/* SV-13: the Classification view of Builds, pure: each build's classification as a card, every value saying where it came
-   from and linking to this view filtered by it. The board is `design/reference/vision/dusk/builds-classification.html`.
+/* SV-13, CL-09: the Classification view of Builds, pure: each build's classification as a card, every value saying where it
+   came from and linking to this view filtered by it. The picture is `design/reference/classification/03-proposed-cards.jpg`.
 
-   Like Maps, the board has no filter column, so this draws the whole page: the head with its sentence and the view
-   switch, one row (Filters with the active count, "Facets shown n of 15"), the Table's chip row (BF-04), the key to the small labels (BF-04: its own line, directly above the grid) and the grid. Filters
-   opens the one Filters dialog (BF-06) with the Table's own panel, given as `filters`. Facets shown opens a checklist of the 15 facets; the choice is the
-   page's (`facets`, `onFacets`), and the last facet cannot be unchecked.
+   Like Maps, there is no filter column, so this draws the whole page: the head with its sentence and the view switch, one
+   row (Filters with the active count, "Labels shown n of 17"), the Table's chip row (BF-04), the key to the small marks
+   (its own line, directly above the grid) and the grid. Filters opens the one Filters dialog (BF-06) with the Table's own
+   panel, given as `filters`. Labels shown opens a checklist; the choice is the page's (`labels`, `onLabels`), and the last
+   label cannot be unchecked.
 
-   A card is a module: title, "@maker · Shape", the reproductions and the lamp, then one row per facet shown: its name and
-   source in a 112 column and the values as links. A value is a real link, underlined dotted at rest and solid on hover with no fade. Cards past
-   the first screen are skipped by the browser until they come near (`content-visibility`). */
+   A card is a tile: the main result's kind and the builder, the title, then one row per label shown: its name with the
+   source mark under it in a 128 column, and the values as links with a note under them. Pressing the card opens the
+   classification window: a button the size of the card sits under its words, and the title and the values, which go
+   elsewhere, sit over it. Cards past the first screen are skipped by the browser until they come near
+   (`content-visibility`). */
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { Checkbox } from "@/components/brand/Checkbox";
 import { ClassificationWindowLazy } from "@/components/build/ClassificationWindowLazy";
 import { OPEN_CLASSIFICATION } from "@/components/build/ClassificationSection";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { Empty } from "@/components/vision/Empty";
 import type { GalleryViewMode } from "@/lib/build/galleryParams";
-import { FACET_LABEL, type Facet } from "@/lib/classify/taxonomy";
+import { SourceMark } from "@/components/classify/ClassificationBits";
+import { LABELS, type LabelId } from "@/lib/classify/labels";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { phoneUpdating } from "@/lib/theme/motion";
+import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
@@ -31,8 +35,8 @@ import { BUILDS_PANEL, BuildsControl, panelFor, BuildsHead, FiltersButton, Updat
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { BuildsFilters, type BuildsFiltersViewProps } from "./BuildsFiltersView";
 import { ActiveFilters, type TableChip } from "./BuildsTableView";
-import { CheckSheet, PHONE_CARD, PhoneShowMore, phoneText } from "./BuildsPhone";
-import { ALL_FACETS, type ClassCardView, type ClassRowView, type ClassValueView } from "./classificationModel";
+import { CheckSheet, PhoneShowMore, phoneText } from "./BuildsPhone";
+import { type ClassCardView, type ClassRowView, type ClassValueView } from "./classificationModel";
 
 export interface BuildsClassificationViewProps {
   view: GalleryViewMode;
@@ -51,9 +55,9 @@ export interface BuildsClassificationViewProps {
   /** The Table's filters, drawn in the Filters dialog (BF-06). BF-07: the props, not a drawn panel, since the dialog holds the
       name search the panel reads. Absent: Filters is disabled. */
   filters?: BuildsFiltersViewProps;
-  /** The facets shown, and a change to them. */
-  facets: readonly Facet[];
-  onFacets: (facets: readonly Facet[]) => void;
+  /** The labels shown, and a change to them. */
+  labels: readonly LabelId[];
+  onLabels: (labels: readonly LabelId[]) => void;
   cards: readonly ClassCardView[];
   /** The rest of the matching builds are one press away. */
   onMore?: () => void;
@@ -67,8 +71,16 @@ const ROOT: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, lineHeight: "20
 
 /** Cards past the first screen (two rows of three) are not drawn until they come near. */
 const FIRST_SCREEN_CARDS = 6;
-/** A card's height: its head and padding, and a row with its source line is 55 (54 and a hairline). */
-const cardHeight = (rows: number): number => 32 + 38 + 16 + rows * 55;
+/** The label column: the windows' own fact key (`FACT_KEY`), wide enough for "From 12 steps". */
+const FACT_COLUMN = 128;
+/** About a card's height: its padding and head, then a row with its mark. */
+const cardHeight = (rows: number): number => 48 + 60 + rows * 66;
+
+export const LABELS_COPY = {
+  shown: "Labels shown",
+  key: "Under each label: where it came from. Made with is how it was made, Result is what was made.",
+  none: "Not classified yet",
+} as const;
 
 /** A value: `--text`, underlined dotted at rest and solid on hover with no fade (BF-04 E2); the maker's own words are plain text. */
 function ValueLink({ value }: { value: ClassValueView }) {
@@ -80,6 +92,7 @@ function ValueLink({ value }: { value: ClassValueView }) {
       preventScrollReset
       {...handlers}
       style={{
+        ...OVER,
         color: t.text,
         textDecorationLine: "underline",
         textDecorationStyle: state.hovered ? "solid" : "dotted",
@@ -96,145 +109,87 @@ function ValueLink({ value }: { value: ClassValueView }) {
   );
 }
 
-function FacetRow({ row }: { row: ClassRowView }) {
+/** The words of a card that go somewhere of their own sit over the button that opens its window. */
+const OVER: CSSProperties = { position: "relative", zIndex: 1 };
+
+function LabelLine({ row }: { row: ClassRowView }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "112px minmax(0, 1fr)", columnGap: 12, padding: "10px 0", borderTop: `1px solid ${t.hairline}` }}>
-      <dt style={{ ...text(12, 400, t.text2), lineHeight: "18px" }}>
+    <div style={{ display: "grid", gridTemplateColumns: `${FACT_COLUMN}px minmax(0, 1fr)`, columnGap: space[3], alignItems: "start", padding: `${space[3]}px 0`, borderTop: `1px solid ${t.hairline}` }}>
+      <dt style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: space[1], ...text(13, 500, t.text2) }}>
         {row.name}
-        {row.source ? <span style={{ display: "block", ...text(12, 400, t.label), lineHeight: "16px" }}>{row.source}</span> : null}
+        {row.source ? <SourceMark>{row.source}</SourceMark> : null}
       </dt>
-      <dd style={{ margin: 0, ...text(12, 400, t.text), lineHeight: "18px" }}>
+      <dd style={{ margin: 0, minWidth: 0, ...text(15, 400, t.text), lineHeight: "22px", overflowWrap: "anywhere" }}>
         {row.values.length === 0 ? (
-          <Empty />
+          <span data-testid="label-state" style={{ color: t.label }}>
+            {row.state}
+          </span>
         ) : (
           row.values.map((value, index) => (
-            <span key={`${value.label}-${index}`}>
+            <Fragment key={`${value.label}-${index}`}>
               {index > 0 ? <span style={{ color: t.label }}>, </span> : null}
               <ValueLink value={value} />
-            </span>
+            </Fragment>
           ))
         )}
+        {row.note ? <span style={{ display: "block", ...text(13, 400, t.label) }}>{row.note}</span> : null}
       </dd>
     </div>
   );
 }
 
-/** CL-07: the whole classification in its window. */
-function OpenLink({ card, phone, onOpen }: { card: ClassCardView; phone: boolean; onOpen: () => void }) {
+/** CL-07: the whole classification in its window, opened by pressing the card. */
+function OpenCard({ card, onOpen }: { card: ClassCardView; onOpen: () => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
-    <button type="button" aria-haspopup="dialog" aria-label={`${OPEN_CLASSIFICATION}: ${card.title}`} onClick={onOpen} {...handlers} style={{ alignSelf: "flex-start", appearance: "none", border: 0, background: "none", padding: 0, marginTop: phone ? 0 : 12, minHeight: phone ? 44 : 24, cursor: "pointer", ...text(13, 400, state.hovered ? t.text : t.text2), textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.chip, ...ring(state.focusVisible) }}>
-      {OPEN_CLASSIFICATION}
-    </button>
+    <button type="button" aria-haspopup="dialog" aria-label={`${OPEN_CLASSIFICATION}: ${card.title}`} onClick={onOpen} {...handlers} style={{ position: "absolute", inset: 0, appearance: "none", border: 0, background: "none", padding: 0, cursor: "pointer", borderRadius: r.card, ...(state.hovered ? { boxShadow: `inset 0 0 0 1px ${t.controlBorder}` } : null), ...ring(state.focusVisible) }} />
   );
 }
 
 export function ClassificationCard({ card, index, onOpen }: { card: ClassCardView; index: number; onOpen?: () => void }) {
-  /* BF-04 (E4): a build with nothing in any shown facet is one sentence, not rows that each say nothing. */
-  const blank = card.rows.every((row) => row.values.length === 0);
+  /* BF-04 (E4): a build with nothing in any shown label is one sentence, not rows that each say nothing. */
+  const blank = card.rows.every((row) => row.values.length === 0 && row.source === null);
   return (
     <article
       data-testid="classification-card"
       style={{
+        position: "relative",
         background: t.module,
         border: `1px solid ${t.moduleBorder}`,
         borderRadius: r.card,
-        padding: 16,
+        padding: space[6],
+        minWidth: 0,
         ...(index >= FIRST_SCREEN_CARDS ? { contentVisibility: "auto", containIntrinsicSize: `auto ${cardHeight(blank ? 1 : card.rows.length)}px` } : null),
       }}
     >
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div style={{ minWidth: 0 }}>
-          <Link to={card.href} style={{ display: "block", ...ellipsis, ...hitArea(4), ...text(14, 500, t.text), lineHeight: 1.3, textDecoration: "none", borderRadius: r.chip }}>
-            {card.title}
-          </Link>
-          <div style={{ marginTop: 2, ...text(12, 400, t.label), lineHeight: "normal" }}>{card.subtitle}</div>
-        </div>
-      </div>
+      {onOpen ? <OpenCard card={card} onOpen={onOpen} /> : null}
+      <div style={{ ...text(13, 400, t.label), ...ellipsis }}>{card.eyebrow}</div>
+      <Link to={card.href} style={{ ...OVER, display: "block", width: "fit-content", maxWidth: "100%", ...ellipsis, ...hitArea(4), ...text(17, 500, t.text), lineHeight: "24px", textDecoration: "none", borderRadius: r.chip }}>
+        {card.title}
+      </Link>
       {blank ? (
-        <p style={{ ...text(12, 400, t.label), margin: "16px 0 0" }}>Not classified yet</p>
+        <p style={{ ...text(13, 400, t.label), margin: `${space[4]}px 0 0` }}>{LABELS_COPY.none}</p>
       ) : (
-        <dl style={{ margin: "16px 0 0" }}>
+        <dl style={{ margin: `${space[4]}px 0 0` }}>
           {card.rows.map((row) => (
-            <FacetRow key={row.facet} row={row} />
+            <LabelLine key={row.id} row={row} />
           ))}
         </dl>
       )}
-      {onOpen ? <OpenLink card={card} phone={false} onOpen={onOpen} /> : null}
     </article>
   );
 }
 
-/* ── on a phone (prompt 21): a Panel card per build; one row per facet with no lines: a 112 column with the facet's name and its
-   source under it, then the values as links (13 Text, dotted underline at offset 3), 4 by 10 apart. ── */
-
-function PhoneValue({ value }: { value: ClassValueView }) {
-  const { state, handlers } = useInteractive<HTMLAnchorElement>();
-  if (value.href === null) return <span>{value.label}</span>;
+/** The labels as checkboxes; at least one stays. */
+function LabelChooser({ labels, onLabels }: Pick<BuildsClassificationViewProps, "labels" | "onLabels">) {
   return (
-    <Link
-      to={value.href}
-      preventScrollReset
-      {...handlers}
-      style={{ color: t.text, textDecorationLine: "underline", textDecorationStyle: "dotted", textDecorationColor: t.label, textUnderlineOffset: 3, display: "inline-block", minHeight: 24, borderRadius: r.chip, ...ring(state.focusVisible) }}
-    >
-      {value.label}
-    </Link>
-  );
-}
-
-function PhoneFacetRow({ row }: { row: ClassRowView }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: "112px minmax(0, 1fr)", columnGap: 12 }}>
-      <dt style={{ ...phoneText(13, 400, t.text) }}>
-        {row.name}
-        {row.source ? <span style={{ display: "block", ...phoneText(12, 400, t.label), lineHeight: "16px" }}>{row.source}</span> : null}
-      </dt>
-      <dd style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: "4px 12px", ...phoneText(13, 400, t.text) }}>
-        {row.values.length === 0 ? <span style={{ color: t.label }}>Not stated</span> : row.values.map((value, index) => <PhoneValue key={`${value.label}-${index}`} value={value} />)}
-      </dd>
-    </div>
-  );
-}
-
-function PhoneClassificationCard({ card, index, onOpen }: { card: ClassCardView; index: number; onOpen?: () => void }) {
-  const blank = card.rows.every((row) => row.values.length === 0);
-  return (
-    <article data-testid="classification-card" style={{ ...PHONE_CARD, ...(index >= 4 ? { contentVisibility: "auto", containIntrinsicSize: `auto ${96 + card.rows.length * 40}px` } : null) }}>
-      <span style={{ minWidth: 0 }}>
-        <Link to={card.href} style={{ display: "block", ...ellipsis, ...phoneText(15, 600, t.text), textDecoration: "none" }}>
-          {card.title}
-        </Link>
-        <span style={{ display: "block", ...phoneText(13, 400, t.label) }}>{card.subtitle}</span>
-      </span>
-      {blank ? (
-        <p style={{ margin: 0, ...phoneText(13, 400, t.label) }}>Not classified yet</p>
-      ) : (
-        <dl style={{ margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          {card.rows.map((row) => (
-            <PhoneFacetRow key={row.facet} row={row} />
-          ))}
-        </dl>
-      )}
-      {onOpen ? <OpenLink card={card} phone onOpen={onOpen} /> : null}
-    </article>
-  );
-}
-
-/** The 15 facets as checkboxes; at least one stays. */
-function FacetChooser({ facets, onFacets }: Pick<BuildsClassificationViewProps, "facets" | "onFacets">) {
-  const toggle = (facet: Facet) => {
-    const next = facets.includes(facet) ? facets.filter((entry) => entry !== facet) : [...facets, facet];
-    if (next.length > 0) onFacets(next);
-  };
-  return (
-    <div role="group" aria-label="Facets shown" style={{ background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: r.card, padding: 16, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", columnGap: 24 }}>
-      {ALL_FACETS.map((facet) => {
-        const on = facets.includes(facet);
+    <div role="group" aria-label={LABELS_COPY.shown} style={{ background: t.module, border: `1px solid ${t.moduleBorder}`, borderRadius: r.card, padding: 16, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", columnGap: 24 }}>
+      {LABELS.map(({ id, name }) => {
+        const on = labels.includes(id);
         return (
-          <label key={facet} style={{ display: "grid", gridTemplateColumns: "14px 1fr", columnGap: 10, alignItems: "center", minHeight: 30, cursor: "pointer", ...text(12, 400, on ? t.text : t.text2) }}>
-            <Checkbox checked={on} disabled={on && facets.length === 1} onChange={() => toggle(facet)} style={{ width: 14, height: 14 }} />
-            <span>{FACET_LABEL[facet]}</span>
+          <label key={id} style={{ display: "grid", gridTemplateColumns: "14px 1fr", columnGap: 10, alignItems: "center", minHeight: 30, cursor: "pointer", ...text(13, 400, on ? t.text : t.text2) }}>
+            <Checkbox checked={on} disabled={on && labels.length === 1} onChange={() => toggleLabel(labels, id, onLabels)} style={{ width: 14, height: 14 }} />
+            <span>{name}</span>
           </label>
         );
       })}
@@ -242,10 +197,15 @@ function FacetChooser({ facets, onFacets }: Pick<BuildsClassificationViewProps, 
   );
 }
 
+const toggleLabel = (labels: readonly LabelId[], id: LabelId, onLabels: (labels: readonly LabelId[]) => void): void => {
+  const next = labels.includes(id) ? labels.filter((entry) => entry !== id) : [...labels, id];
+  if (next.length > 0) onLabels(next);
+};
+
 export default function BuildsClassificationView(props: BuildsClassificationViewProps) {
-  const { view, hrefFor, onViewIntent, buildsLabel, activeCount, chips, onRemoveChip, onClearAll, filters, setName, facets, onFacets, cards, onMore, loadingMore, empty, updating } = props;
+  const { view, hrefFor, onViewIntent, buildsLabel, activeCount, chips, onRemoveChip, onClearAll, filters, setName, labels, onLabels, cards, onMore, loadingMore, empty, updating } = props;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [facetsOpen, setFacetsOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
   /* CL-07: the open card's window, and the cards either side of it that have a classification. */
   const [opened, setOpened] = useState<{ id: string; open: boolean } | null>(null);
   const openerOf = (card: ClassCardView) => (card.window ? () => setOpened({ id: card.id, open: true }) : undefined);
@@ -255,45 +215,40 @@ export default function BuildsClassificationView(props: BuildsClassificationView
   const shownWindow =
     opened && at >= 0 && withWindow[at].window ? <ClassificationWindowLazy build={withWindow[at].window} open={opened.open} onOpenChange={(open) => setOpened({ ...opened, open })} nav={{ previous: beside(withWindow[at - 1]), next: beside(withWindow[at + 1]) }} /> : null;
   const columns = useCardColumns();
+  const count = `${labels.length} of ${LABELS.length}`;
   const phone = useIsPhone();
   useColumnPanels(true);
   if (phone) {
-    const toggle = (id: string) => {
-      const facet = id as Facet;
-      const next = facets.includes(facet) ? facets.filter((entry) => entry !== facet) : [...facets, facet];
-      if (next.length > 0) onFacets(next);
-    };
     return (
       <div data-testid="builds-classification" style={{ ...ROOT, ...panelFor(true) }}>
         <BuildsHead figure="Builds" parts={buildsLabel ? [{ text: buildsLabel }] : [{ text: "\u00a0" }]} updating={updating} switcher={<ViewSwitch view={view} hrefFor={hrefFor} onIntent={onViewIntent} />} />
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 16px", overflowX: "auto", scrollbarWidth: "none" }}>
           <FiltersButton activeCount={activeCount} setName={setName} disabled={!filters} onClick={() => setFiltersOpen(true)} />
-          <BuildsControl aria-haspopup="dialog" aria-expanded={facetsOpen} onClick={() => setFacetsOpen(true)}>
-            <span style={{ color: t.text2 }}>Facets shown</span>
-            <span>{`${facets.length} of ${ALL_FACETS.length}`}</span>
+          <BuildsControl aria-haspopup="dialog" aria-expanded={labelsOpen} onClick={() => setLabelsOpen(true)}>
+            <span style={{ color: t.text2 }}>{LABELS_COPY.shown}</span>
+            <span>{count}</span>
           </BuildsControl>
           <UpdatingStatus updating={updating} />
         </div>
         <ActiveFilters chips={chips} onRemove={onRemoveChip} onClearAll={onClearAll} />
         {filters ? <BuildsFilters {...filters} open={filtersOpen} onOpenChange={setFiltersOpen} /> : null}
         <CheckSheet
-          open={facetsOpen}
-          onOpenChange={setFacetsOpen}
-          title="Facets shown"
-          titleNote={`${facets.length} of ${ALL_FACETS.length}`}
-          groups={[{ rows: ALL_FACETS.map((facet) => ({ id: facet, label: FACET_LABEL[facet], checked: facets.includes(facet), disabled: facets.includes(facet) && facets.length === 1 })) }]}
-          onToggle={toggle}
+          open={labelsOpen}
+          onOpenChange={setLabelsOpen}
+          title={LABELS_COPY.shown}
+          titleNote={count}
+          groups={[{ rows: LABELS.map(({ id, name }) => ({ id, label: name, checked: labels.includes(id), disabled: labels.includes(id) && labels.length === 1 })) }]}
+          onToggle={(id) => toggleLabel(labels, id as LabelId, onLabels)}
         />
-        <p data-testid="classification-key" style={{ margin: 0, padding: "12px 16px 0", ...phoneText(12, 400, t.label) }}>
-          Under each facet: <span style={{ color: t.text2 }}>from n tiles</span>, <span style={{ color: t.text2 }}>derived</span> when the tiles were not kept, <span style={{ color: t.text2 }}>stated</span> by the maker, or{" "}
-          <span style={{ color: t.text2 }}>corrected</span> by the maker
+        <p data-testid="classification-key" style={{ margin: 0, padding: "12px 16px 0", ...phoneText(13, 400, t.label) }}>
+          {LABELS_COPY.key}
         </p>
         {cards.length === 0 && empty ? (
           <div style={{ margin: "20px 16px 0" }}>{empty}</div>
         ) : (
-          <div data-testid="builds-cards" aria-busy={updating === true} style={{ paddingTop: 12, ...phoneUpdating(updating) }}>
+          <div data-testid="builds-cards" aria-busy={updating === true} style={{ display: "flex", flexDirection: "column", gap: space[6], padding: `${space[4]}px 16px 0`, ...phoneUpdating(updating) }}>
             {cards.map((card, index) => (
-              <PhoneClassificationCard key={card.id} card={card} index={index} onOpen={openerOf(card)} />
+              <ClassificationCard key={card.id} card={card} index={index} onOpen={openerOf(card)} />
             ))}
           </div>
         )}
@@ -308,25 +263,26 @@ export default function BuildsClassificationView(props: BuildsClassificationView
 
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", margin: "16px 20px 0" }}>
         <FiltersButton activeCount={activeCount} setName={setName} disabled={!filters} onClick={() => setFiltersOpen(true)} />
-        <BuildsControl aria-expanded={facetsOpen} onClick={() => setFacetsOpen((value) => !value)}>
-          <span style={{ color: t.text2 }}>Facets shown</span>
-          <span>{`${facets.length} of ${ALL_FACETS.length}`}</span>
+        <BuildsControl aria-expanded={labelsOpen} onClick={() => setLabelsOpen((value) => !value)}>
+          <span style={{ color: t.text2 }}>{LABELS_COPY.shown}</span>
+          <span>{count}</span>
         </BuildsControl>
         <UpdatingStatus updating={updating} />
       </div>
 
-      <ActiveFilters chips={chips} onRemove={onRemoveChip} onClearAll={onClearAll} />
+      <div style={{ padding: "0 20px" }}>
+        <ActiveFilters chips={chips} onRemove={onRemoveChip} onClearAll={onClearAll} />
+      </div>
 
       {filters ? <BuildsFilters {...filters} open={filtersOpen} onOpenChange={setFiltersOpen} /> : null}
-      {facetsOpen ? (
+      {labelsOpen ? (
         <div style={{ margin: "16px 20px 0" }}>
-          <FacetChooser facets={facets} onFacets={onFacets} />
+          <LabelChooser labels={labels} onLabels={onLabels} />
         </div>
       ) : null}
 
-      <p data-testid="classification-key" style={{ ...text(12, 400, t.label), margin: "16px 20px 0" }}>
-        Under each facet: <span style={{ color: t.text2 }}>from n tiles</span>, <span style={{ color: t.text2 }}>derived</span> when the tiles were not kept, <span style={{ color: t.text2 }}>stated</span> by the maker, or{" "}
-        <span style={{ color: t.text2 }}>corrected</span> by the maker
+      <p data-testid="classification-key" style={{ ...text(13, 400, t.label), margin: "16px 20px 0" }}>
+        {LABELS_COPY.key}
       </p>
 
       {cards.length === 0 && empty ? (

@@ -37,7 +37,7 @@ export interface PhoneNumber {
   /** The column's name, under the value. */
   name: string;
   value: string;
-  /** Nothing to show: drawn "0" (or "Not measured") in Text 3. */
+  /** Nothing to show: drawn "0" (or "Not recorded") in Text 3. */
   empty: boolean;
   /** A count is mono; the cost is words. */
   mono: boolean;

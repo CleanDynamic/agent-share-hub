@@ -24,7 +24,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { answerOf, disagreementOf, mustChooseAgain, oldAnswer } from "@/lib/classify/answers";
 import { emptyClassification } from "@/lib/classify/facets";
-import { cardLines, labelFor } from "@/lib/classify/lines";
+import { cardLines, labelFor, underLine } from "@/lib/classify/lines";
 import { PINNED_MAX } from "@/lib/classify/record";
 import { mainKindOf, RESULT_MARK_COPY, type ResultRow } from "@/lib/classify/results";
 import { suggestFor } from "@/lib/classify/suggest";
@@ -208,8 +208,9 @@ const DATA_NAME = { fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "2
 /* ── the card, as cards draw it ── */
 
 function CardWell({ classification, mainKind, phone }: { classification: Classification; mainKind: string | null; phone: boolean }) {
-  const { line1, line2, notice } = cardLines(classification, { mainKind });
-  const under = [...line2, ...(notice ? [notice] : [])].join(" \u00B7 ");
+  const lines = cardLines(classification, { mainKind });
+  const { line1 } = lines;
+  const under = underLine(lines);
   const cut = phone ? ELLIPSIS : { overflowWrap: "anywhere" as const };
   const empty = line1.length === 0 && under === "";
   return (

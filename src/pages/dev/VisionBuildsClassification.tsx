@@ -8,9 +8,9 @@ import { useEffect, useState } from "react";
 import { visionBuildsClassificationProps, visionClassificationPanel } from "@/dev/fixtures/vision/builds-classification";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { SiteFrameView } from "@/components/shell/SiteFrame";
-import type { Facet } from "@/lib/classify/taxonomy";
+import type { LabelId } from "@/lib/classify/labels";
 import BuildsClassificationView from "@/pages/site/builds/BuildsClassificationView";
-import { DEFAULT_FACETS } from "@/pages/site/builds/classificationModel";
+import { DEFAULT_LABELS } from "@/pages/site/builds/classificationModel";
 
 import { devChrome } from "./frameChrome";
 import type { DesignPageProps } from "./KitPages";
@@ -18,7 +18,7 @@ import type { DesignPageProps } from "./KitPages";
 export default function VisionBuildsClassification({ viewport = "desktop", state = "populated" }: DesignPageProps) {
   const theme = useDesignTheme();
   const [fontsReady, setFontsReady] = useState(false);
-  const [facets, setFacets] = useState<readonly Facet[]>(DEFAULT_FACETS);
+  const [labels, setLabels] = useState<readonly LabelId[]>(DEFAULT_LABELS);
   useEffect(() => {
     let live = true;
     const done = () => live && setFontsReady(true);
@@ -39,7 +39,7 @@ export default function VisionBuildsClassification({ viewport = "desktop", state
       style={{ width: viewport === "mobile" ? 390 : 1440 }}
     >
       <SiteFrameView viewport={viewport} fit="board" {...devChrome({ theme, current: "gallery", trail: [{ label: "Home", href: "/" }, { label: "Builds" }], dockCurrent: null })}>
-        <BuildsClassificationView {...visionBuildsClassificationProps({ facets, onFacets: setFacets, filters: visionClassificationPanel() })} />
+        <BuildsClassificationView {...visionBuildsClassificationProps({ labels, onLabels: setLabels, filters: visionClassificationPanel() })} />
       </SiteFrameView>
     </div>
   );

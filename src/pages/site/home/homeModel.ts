@@ -185,7 +185,7 @@ export interface HomeEndCard {
   id: string;
   title: string;
   href: string;
-  /** "Web app · Made with AI · No coding": plain text, empty when the build is not classified. */
+  /** "Web app · Supabase · No code changes needed" (card line 1): plain text, empty when the build is not classified. */
   facts: string;
 }
 

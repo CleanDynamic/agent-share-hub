@@ -116,7 +116,7 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 
 <!-- classification ids: written by scripts/format-files.mjs from classification.json -->
 
-#### What was built (`built`)
+#### Result (`built`)
 
 | id | label |
 | --- | --- |
@@ -161,7 +161,7 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `mcp-client-or-connector` | MCP client or connector |
 | `other-result` | Other result |
 
-#### Build method (`method`)
+#### How it was built (`method`)
 
 | id | label |
 | --- | --- |
@@ -177,7 +177,7 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `from-a-design-or-screenshot` | From a design or screenshot |
 | `training-or-evaluation-config` | Training or evaluation config |
 
-#### Autonomy (`autonomy`)
+#### Actions without approval (`autonomy`)
 
 | id | label |
 | --- | --- |
@@ -187,7 +187,7 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `fully-autonomous` | No routine approval required |
 | `mixed-controls` | Mixed controls |
 
-#### Tools and stack (`stack`)
+#### Tools (`stack`)
 
 | id | label |
 | --- | --- |

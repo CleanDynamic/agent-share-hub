@@ -49,6 +49,14 @@ export const SCOPE_OF: Readonly<Partial<Record<List, Scope>>> = {
   oversight: "made_with",
   "ai-making": "made_with",
   "where-it-ran": "made_with",
+  // CL-10: the models, training and machines behind it.
+  lifecycle: "made_with",
+  compute: "made_with",
+  "model-access": "made_with",
+  backbone: "made_with",
+  "generative-process": "made_with",
+  "sequence-structure": "made_with",
+  "parameter-organisation": "made_with",
   skill: "to_rebuild",
   cost: "to_rebuild",
   "code-changes": "to_rebuild",
@@ -214,10 +222,12 @@ function derivedOf(list: List, raw: Record<string, unknown>, upgrade: boolean): 
       if (relation) relations[id] = relation;
     }
     out.relations = relations;
+    if (strings(raw.models).length > 0) out.models = strings(raw.models);
   }
   const state = oneOf<AnswerState>(ANSWER_STATES, raw.state);
   if (state && values.length === 0) out.state = state;
   if (raw.choose_again === true) out.choose_again = true;
+  if (list === "built" && raw.marked === true) out.marked = true;
   if (list === "autonomy") {
     if (Array.isArray(raw.actions)) {
       out.actions = raw.actions.flatMap((one): ActionFact[] => {

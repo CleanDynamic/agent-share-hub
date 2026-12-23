@@ -19,7 +19,7 @@ export const FORMAT_FILE_NAMES = ["schema.json", "guide.md", "style.md", "classi
 
 const TABLE_START = "<!-- classification ids: written by scripts/format-files.mjs from classification.json -->";
 const TABLE_END = "<!-- end of classification ids -->";
-const FACET_HEADINGS = { built: "What was built (`built`)", method: "Build method (`method`)", autonomy: "Autonomy (`autonomy`)", stack: "Tools and stack (`stack`)" };
+const FACET_HEADINGS = { built: "Result (`built`)", method: "How it was built (`method`)", autonomy: "Actions without approval (`autonomy`)", stack: "Tools (`stack`)" };
 
 /** guide.md with its table of ids written from classification.json, each id with its label beside it. */
 export function withClassificationTable(guide, classification) {

@@ -38,18 +38,18 @@ const NAME: Record<string, string> = { "claude-code": "Claude Code", gemini: "Ge
 type Sample = readonly [string, string, string, string, string, number, number, number, boolean, string, readonly number[], number, string, string];
 
 const DATA: readonly Sample[] = [
-  ["Inbox triage in one prompt", "kit", "Configured assistant", "Sales", "CG", 6, 1, 31, true, "2d ago on Opus 5.5", [2, 3, 3, 4, 5, 4, 6, 7, 6, 8, 9, 8], 4, "1 step", "Free plans"],
-  ["Lead scoring from CRM notes", "luke", "Script or tool", "Sales", "CS", 9, 2, 12, true, "1w ago on Opus 5.5", [1, 1, 2, 2, 2, 3, 3, 2, 3, 3, 4, 4], 1, "", "Under £10/mo"],
-  ["Proposal writer with pricing", "mira", "Document or report", "Sales", "C", 11, 2, 9, true, "3d ago on GPT-5", [0, 1, 1, 1, 2, 2, 2, 1, 3, 2, 2, 3], 3, "1 session", "Paid plan"],
-  ["Weekly pipeline digest", "dax", "Automation workflow", "Sales", "CZ", 17, 4, 8, true, "5d ago on Opus 5.5", [1, 0, 1, 2, 1, 2, 2, 2, 1, 2, 3, 2], 0, "", "Under £10/mo"],
-  ["Cold email personaliser", "jay", "Autonomous agent", "Sales", "CL", 22, 5, 7, false, "5mo ago on Opus 5.5", [3, 3, 2, 2, 1, 1, 1, 0, 0, 0, 1, 1], 2, "1 step · £40", "£10 to £50/mo"],
-  ["Call notes that write themselves", "maya", "Automation workflow", "Sales", "CN", 14, 3, 6, true, "4d ago on Opus 5.5", [0, 0, 1, 1, 2, 1, 2, 3, 2, 3, 4, 3], 2, "", "Under £10/mo"],
-  ["Meeting to Linear tickets", "kit", "MCP server", "Sales", "CL", 8, 2, 6, true, "1d ago on Opus 5.5", [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4], 1, "", "Free plans"],
-  ["Objection handling coach", "ava", "Chatbot or assistant", "Sales", "C", 5, 1, 5, true, "2w ago on Opus 5.5", [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1], 0, "", "Free plans"],
-  ["Account research brief", "mira", "Multi-agent system", "Sales", "CG", 26, 6, 4, true, "6d ago on GPT-5", [0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 2, 2], 1, "1 part", "£10 to £50/mo"],
-  ["Renewal risk alerts", "noah", "Automation workflow", "Sales", "CS", 12, 3, 4, false, "4mo ago on Opus 5.5", [2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1], 0, "Model test", "Under £10/mo"],
-  ["Quote to invoice", "suntzu", "Web app", "Sales", "CS", 19, 4, 3, true, "3w ago on Opus 5.5", [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], 0, "1 session", "Paid plan"],
-  ["Discovery call scorer", "luke", "Evaluation suite", "Sales", "C", 7, 2, 3, true, "1w ago on Opus 5.5", [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2], 0, "", "Free plans"],
+  ["Inbox triage in one prompt", "kit", "Assistant configuration", "Sales", "CG", 6, 1, 31, true, "2d ago on Opus 5.5", [2, 3, 3, 4, 5, 4, 6, 7, 6, 8, 9, 8], 4, "1 step", "No paid service required"],
+  ["Lead scoring from CRM notes", "luke", "Script or tool", "Sales", "CS", 9, 2, 12, true, "1w ago on Opus 5.5", [1, 1, 2, 2, 2, 3, 3, 2, 3, 3, 4, 4], 1, "", "Usage charges apply"],
+  ["Proposal writer with pricing", "mira", "Document or report", "Sales", "C", 11, 2, 9, true, "3d ago on GPT-5", [0, 1, 1, 1, 2, 2, 2, 1, 3, 2, 2, 3], 3, "1 session", "Paid subscription required"],
+  ["Weekly pipeline digest", "dax", "Automation workflow", "Sales", "CZ", 17, 4, 8, true, "5d ago on Opus 5.5", [1, 0, 1, 2, 1, 2, 2, 2, 1, 2, 3, 2], 0, "", "Usage charges apply"],
+  ["Cold email personaliser", "jay", "AI agent", "Sales", "CL", 22, 5, 7, false, "5mo ago on Opus 5.5", [3, 3, 2, 2, 1, 1, 1, 0, 0, 0, 1, 1], 2, "1 step · £40", "Usage charges apply"],
+  ["Call notes that write themselves", "maya", "Automation workflow", "Sales", "CN", 14, 3, 6, true, "4d ago on Opus 5.5", [0, 0, 1, 1, 2, 1, 2, 3, 2, 3, 4, 3], 2, "", "Usage charges apply"],
+  ["Meeting to Linear tickets", "kit", "MCP server", "Sales", "CL", 8, 2, 6, true, "1d ago on Opus 5.5", [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4], 1, "", "No paid service required"],
+  ["Objection handling coach", "ava", "Chatbot or assistant", "Sales", "C", 5, 1, 5, true, "2w ago on Opus 5.5", [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1], 0, "", "No paid service required"],
+  ["Account research brief", "mira", "Document or report", "Sales", "CG", 26, 6, 4, true, "6d ago on GPT-5", [0, 0, 0, 0, 1, 1, 1, 1, 2, 1, 2, 2], 1, "1 part", "Usage charges apply"],
+  ["Renewal risk alerts", "noah", "Automation workflow", "Sales", "CS", 12, 3, 4, false, "4mo ago on Opus 5.5", [2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1], 0, "Model test", "Usage charges apply"],
+  ["Quote to invoice", "suntzu", "Web app", "Sales", "CS", 19, 4, 3, true, "3w ago on Opus 5.5", [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], 0, "1 session", "Paid subscription required"],
+  ["Discovery call scorer", "luke", "Evaluation suite", "Sales", "C", 7, 2, 3, true, "1w ago on Opus 5.5", [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2], 0, "", "No paid service required"],
 ];
 
 export const visionBuildsRows: TableRowView[] = DATA.map((d, index) => ({

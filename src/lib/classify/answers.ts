@@ -4,9 +4,9 @@
    The order: a correction, then what the builder said, then a state in place of an answer, then what the steps say. */
 
 import { STATES_COPY, type AnswerState } from "./states";
-import { ACTION_COPY, withoutApprovalLines, type ActionGroup } from "./actionFacts";
-import { labelFor } from "./lines";
-import { isLegacy } from "./oldIds";
+import { ACTION_COPY, CONSEQUENTIAL, withoutApprovalLines, type ActionGroup } from "./actionFacts";
+import { labelFor, labelsOnce } from "./lines";
+import { isLegacy, successorsOf } from "./oldIds";
 import type { Facet, List } from "./taxonomy";
 import { DECLARED_LISTS, isCustomEntry, type AnswerKey, type Classification, type DeclaredListKey, type Entry } from "./types";
 
@@ -46,16 +46,85 @@ export function answerOf(c: Classification, list: List): Answer {
 /** What an answer reads: its labels, its state, or "Not recorded". Missing is never no (Decision 5). */
 export const answerWords = (answer: Answer): string => (answer.labels.length > 0 ? answer.labels.join(", ") : STATES_COPY[answer.state ?? "not_recorded"]);
 
-/** The builder's corrected answer, or what the result can do with no approval, in words. */
-export function approvalLabels(c: Classification): string[] {
+/** One value a reader sees, and the Builds filter for it; null for the builder's own words and for what no filter asks. */
+export interface ShownValue {
+  label: string;
+  key: string | null;
+}
+
+const listValues = (list: List, answer: Answer): ShownValue[] => answer.ids.map((id, at) => ({ label: answer.labels[at], key: id.startsWith("custom:") ? null : `${list}:${id}` }));
+
+/** The builder's corrected answer, or what the result can do with no approval. */
+export function approvalValues(c: Classification): ShownValue[] {
   const derived = c.derived.autonomy;
-  if (c.disputes.autonomy?.values.length) return answerOf(c, "autonomy").labels;
+  const said = () => listValues("autonomy", answerOf(c, "autonomy"));
+  if (c.disputes.autonomy?.values.length) return said();
   if (!derived || derived.state) return [];
-  const without = withoutApprovalLines(derived.actions);
+  const without = (derived.actions ?? []).flatMap((fact) => (CONSEQUENTIAL.includes(fact.group) ? withoutApprovalLines([fact]).map((label) => ({ label, key: `action:${fact.group}` })) : []));
   if (without.length > 0) return without;
-  const reads = derived.actions?.some((fact) => fact.group === "reads-the-web") ? [ACTION_COPY.group["reads-the-web"]] : [];
-  if (derived.sends_nothing) return [...reads, ACTION_COPY.sendsNothing];
-  return answerOf(c, "autonomy").labels;
+  const reads = derived.actions?.some((fact) => fact.group === "reads-the-web") ? [{ label: ACTION_COPY.group["reads-the-web"], key: null }] : [];
+  if (derived.sends_nothing) return [...reads, { label: ACTION_COPY.sendsNothing, key: "action:sends-nothing" }];
+  return said();
+}
+
+/** `approvalValues`, in words. */
+export const approvalLabels = (c: Classification): string[] => approvalValues(c).map((value) => value.label);
+
+/* ── CL-09: what a reader sees, an old build's answers included ── */
+
+/** The list a new one replaced, where the old answer still answers it (Decision 6). */
+const REPLACED: Readonly<Partial<Record<List, Facet>>> = { "use-context": "setting", information: "data", "content-notices": "age", review: "oversight", payment: "cost", output: "modality", "code-changes": "skill" };
+
+export interface ReaderAnswer extends Answer {
+  values: ShownValue[];
+}
+
+/** The answer an older version of the lists took, or null. */
+function replacedAnswer(c: Classification, list: List): ReaderAnswer | null {
+  const old = REPLACED[list];
+  if (!old) return null;
+  const give = (answer: Answer): ReaderAnswer | null => (answer.ids.length > 0 ? { ...answer, values: listValues(old, answer) } : null);
+  if (old === "setting" || old === "data" || old === "age") {
+    const ids = old === "age" ? (c.declared.age ? [c.declared.age] : []) : c.declared[old].map(idOf);
+    return give({ ids, labels: ids.map((id) => labelFor(old, id)), state: null, source: "stated", from: [] });
+  }
+  const answer = answerOf(c, old);
+  if (old !== "cost" && old !== "skill") return give(answer);
+  /* No coding, free and a paid plan were guesses until CL-02, so they are read only when the builder said them, a cost in the new list's words. A band came from a stated monthly cost. */
+  const said = answer.source === "corrected" || answer.source === "stated";
+  if (old === "skill") return said ? give(answer) : null;
+  const ids = answer.ids.filter((id) => id.startsWith("extra-usage") || (said && id !== "cost-not-stated"));
+  const values = ids.map((id) => {
+    const to = successorsOf("cost", id).filter((one) => one.list === "payment");
+    return to.length === 1 ? { label: labelFor("payment", to[0].id), key: `payment:${to[0].id}` } : { label: labelFor("cost", id), key: null };
+  });
+  return ids.length > 0 ? { ...answer, ids, labels: values.map((value) => value.label), values } : null;
+}
+
+/** The tools of a build: what the steps show, then what the builder named. One that is only mentioned is never one of them (Decision 15). */
+function toolsAnswer(c: Classification): ReaderAnswer {
+  const steps = answerOf({ ...c, declared: { ...c.declared, stack: [] } }, "stack");
+  const relations = steps.source === "derived" ? (c.derived.stack?.relations ?? {}) : {};
+  const named = c.declared.stack.filter((tool) => tool.relation !== "mentioned").map(idOf);
+  const shown = steps.ids.filter((id) => relations[id] !== "mentioned" && !c.declared.stack.some((tool) => tool.relation === "mentioned" && idOf(tool) === id));
+  const ids = labelsOnce("stack", [...shown, ...named]);
+  if (ids.length === 0) return { ...answerOf({ ...c, derived: {}, disputes: {}, declared: { ...c.declared, stack: [] } }, "stack"), values: [] };
+  const answer: Answer = { ids, labels: ids.map((id) => labelFor("stack", id)), state: null, source: shown.length > 0 ? steps.source : "stated", from: shown.length > 0 ? steps.from : [] };
+  return { ...answer, values: listValues("stack", answer) };
+}
+
+/** What a reader sees for a list: today's answer, its state, or the answer an older version of the lists took. */
+export function readerAnswer(c: Classification, list: List): ReaderAnswer {
+  if (list === "stack") return toolsAnswer(c);
+  const answer = answerOf(c, list);
+  if (list === "autonomy") {
+    const values = approvalValues(c);
+    /* The actions themselves have no value of the list behind them, but the steps that show them are known. */
+    const read = answer.source === "none" && values.length > 0 ? { source: "derived" as const, from: c.derived.autonomy?.from ?? [] } : null;
+    return { ...answer, ...read, labels: values.map((value) => value.label), values };
+  }
+  if (answer.source === "none") return replacedAnswer(c, list) ?? { ...answer, values: [] };
+  return { ...answer, values: listValues(list, answer) };
 }
 
 /** The answers that say every action is approved first. */

@@ -23,7 +23,7 @@ import { DERIVED_WRITE_MS, useClassificationCard } from "./useClassificationCard
 const node = (type: string, payload: Record<string, unknown>, n: number): NodeTree =>
   ({ id: `n${n}`, build_id: "b1", type, title: null, payload, position: n, parent_id: null, source_ref: null, is_gap: false, created_at: "2026-10-22T00:00:00Z", children: [] }) as unknown as NodeTree;
 
-const TREE = [node("prompt", { text: "Write a poem" }, 1)];
+const TREE = [node("prompt", { text: "Write a poem about {{topic}}" }, 1)];
 const BUILD = { id: "b1", making: null, repo_url: null, live_url: null, cost_monthly: null, cost_setup: null } as unknown as Build;
 
 function setup(over: { tree?: NodeTree[]; owner?: boolean } = {}) {
@@ -45,11 +45,11 @@ afterEach(() => vi.useRealTimers());
 describe("useClassificationCard", () => {
   it("reads what is stored, and the derived values and questions from the tiles, at once", async () => {
     const { result } = setup();
-    expect(result.current.derived.technique).toBeUndefined();
-    // CL-02: a prompt alone no longer says Made with AI; Cost not stated is still read.
+    expect(result.current.derived.technique?.values).toEqual(["prompt-variables"]);
+    // CL-02: a prompt alone no longer says Made with AI. CL-11: nor Cost not stated.
     expect(result.current.derived.role).toBeUndefined();
-    expect(result.current.derived.cost?.values).toEqual(["cost-not-stated"]);
-    expect(result.current.derived.built).toBeUndefined();
+    expect(result.current.derived.cost).toBeUndefined();
+    expect(result.current.derived.built?.values).toEqual(["prompt-library"]);
     await waitFor(() => expect(result.current.live).toBe(true));
     expect(result.current.stored.declared.field).toEqual([]);
   });
@@ -62,9 +62,9 @@ describe("useClassificationCard", () => {
     await waitFor(() => expect(updateBuild).toHaveBeenCalledTimes(1), { timeout: DERIVED_WRITE_MS + 1500 });
     const [id, patch] = updateBuild.mock.calls[0] as [string, { classification: { derived: Record<string, { values: string[] }>; declared: unknown }; facets: string[] }];
     expect(id).toBe("b1");
-    expect(patch.classification.derived.cost.values).toEqual(["cost-not-stated"]);
+    expect(patch.classification.derived.technique.values).toEqual(["prompt-variables"]);
     expect(patch.facets).toEqual(computeFacets(patch.classification as never));
-    expect(patch.facets).toContain("cost:cost-not-stated");
+    expect(patch.facets).toContain("technique:prompt-variables");
     // never the maker's own choices: only what was stored there already
     expect(patch.classification.declared).toEqual(emptyDeclared());
   });

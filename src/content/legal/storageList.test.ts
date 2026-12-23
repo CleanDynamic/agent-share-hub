@@ -30,7 +30,7 @@ const WRITERS: Record<string, string[]> = {
   "src/pages/site/compose/useUnsentPrompts.tsx": ["ux-unsent:", "ux-unsent-tab"],
   "src/lib/routing/ScrollKeeper.tsx": ["scroll:v1:"],
   "src/lib/build/buildsLayout.ts": ["builds:layout:v1"],
-  "src/pages/site/builds/classificationModel.ts": ["builds:facets:v1"],
+  "src/pages/site/builds/classificationModel.ts": ["builds:labels:v1"],
   "src/pages/site/compose/viewOptions.ts": ["bg-compose-view:"],
   "src/lib/build/layers.ts": ["openbuilds.layer-review.declined."],
   "src/pages/site/home/homeModel.ts": ["bg-home-seen"],

@@ -1,22 +1,22 @@
 /* CA-16 P1: the classification lists, in one versioned module.
 
-   THE REGISTER (CL-03). Field, Task, What was built, Techniques, Build method, Autonomy and Tools and stack are built from
+   THE REGISTER (CL-03). Subject, Task, Result, Techniques, How it was built, Actions without approval and Tools are built from
    `data/register.generated.ts`, which `scripts/classify/build-register.ts` writes from `data/register.csv`. To add, rename
    or move one of their values, change the CSV and run the script; never write a value here. A renamed value shows its new
    label and keeps its old one as a search term. A row whose note says "A heading" and that has values under it is never
    chosen, and nor is a parent the register names without a row of its own. A `legacy` row, and an old id the register no
    longer holds, stays readable on old builds and is never offered, suggested or searched (`legacy: true`).
 
-   The other lists (Setting, Role of AI, Modality, Data handled, Human oversight, Age suitability, Skill needed, Cost to use)
-   are still blocks of indented text below: old builds hold them. CL-04 adds the register's new lists beside them
-   (`RECORD_LISTS`, `LISTS`), which the record's answers use. One value per line;
-   indent two spaces to put a value under the one above it; ` | ` starts its search terms, comma separated; `#slug` sets
+   The other lists (`setting`, `role`, `modality`, `data`, `oversight`, `age`, `skill`, `cost`) are still blocks of
+   indented text below: old builds hold them. CL-04 adds the register's new lists beside them (`RECORD_LISTS`, `LISTS`),
+   which the record's answers use. One value per line; indent two spaces to put a value under the one above it; ` | ` starts
+   its search terms, comma separated; `#slug` sets
    its id segment. When the lists grow, raise TAXONOMY_VERSION by one.
 
    IDS NEVER CHANGE (CL-01, Decision 6). Builds store ids, so once written an id is fixed. Never read a parent from an id:
    walk `parent` (and `parents`, a value's extra browse headings) with `ancestorsOf`. `frozenIds.ts` holds every id that must stay.
 
-   Product names never appear in the Field list; they live in Tools and stack. */
+   Product names never appear in the Subject list; they live in Tools. */
 
 import { TOOLS, spellingsOf as toolSpellingsOf, type LogoKey, type Tool } from "@/lib/tools/registry";
 
@@ -89,22 +89,23 @@ export interface TaxonomyValue {
   legacy?: true;
 }
 
+/** What each list is called on screen: the CL series' words. An old list takes the name of the one that replaced it. */
 export const FACET_LABEL: Record<Facet, string> = {
-  field: "Field",
+  field: "Subject",
   task: "Task",
-  setting: "Setting",
-  built: "What was built",
-  role: "Role of AI",
+  setting: "Use context",
+  built: "Result",
+  role: "AI to make it",
   technique: "Techniques",
-  modality: "Modality",
-  method: "Build method",
-  autonomy: "Autonomy",
-  stack: "Tools and stack",
-  data: "Data handled",
-  oversight: "Human oversight",
-  age: "Age suitability",
-  skill: "Skill needed",
-  cost: "Cost to use",
+  modality: "Inputs and outputs",
+  method: "How it was built",
+  autonomy: "Actions without approval",
+  stack: "Tools",
+  data: "Information",
+  oversight: "Review",
+  age: "Content notices",
+  skill: "Code changes",
+  cost: "Paid service",
 };
 
 export const slugOf = (label: string): string =>
@@ -497,6 +498,7 @@ const RECORD_LIST_WORDS: Readonly<Partial<Record<RecordList, string>>> = {
   input: "Inputs",
   output: "Outputs",
   payment: "Paid service",
+  "model-access": "Weights access",
 };
 
 /** CL-04: the record's lists, read from the register. */
@@ -517,7 +519,7 @@ export const isList = (key: string): key is List => Object.prototype.hasOwnPrope
 export const DECLARED_FACETS: readonly Facet[] = ["field", "task", "setting", "data", "age", "stack"];
 /** The facets that are worked out from the build. */
 export const DERIVED_FACETS: readonly Facet[] = ["built", "role", "technique", "modality", "method", "autonomy", "stack", "oversight", "skill", "cost"];
-/* CL-04 (Decision 10): every worked-out list can be corrected, with a reason. `DISPUTABLE_FACETS` is gone. */
+/* CL-04 (Decision 10): every worked-out list can be corrected, with a reason. */
 
 const BY_KEY: ReadonlyMap<string, TaxonomyValue> = new Map((Object.keys(LISTS) as List[]).flatMap((list) => LISTS[list].map((value) => [`${list}:${value.id}`, value] as const)));
 
@@ -659,7 +661,6 @@ export const isTechnicalField = (id: string): boolean => valueOf("field", id)?.b
 
 export const FIELD_MAX = 3;
 export const TASK_MAX = 3;
-export const SETTING_MAX = 2;
 export const CUSTOM_MAX_LENGTH = 60;
 
 /* ── matching a name against Tools and stack ── */

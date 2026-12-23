@@ -66,12 +66,12 @@ describe("the extra columns' values", () => {
   it("are worked out only for the columns drawn", () => {
     const build = {
       id: "b1", slug: "b1", title: "T", shape: "agent", madeWith: [], reproductionCount: 0, lastConfirmedAt: null, lastConfirmedModel: null, publishedAt: null, rebuildCount: 0,
-      maker: null, open: { count: 0, reward: null }, classifiedAs: { ...emptyClassification(), derived: { skill: { values: ["no-coding"] } } },
+      maker: null, open: { count: 0, reward: null }, classifiedAs: { ...emptyClassification(), declared: { ...emptyClassification().declared, code_changes: [{ id: "no-code-changes-needed" }] } },
     };
     expect(tableRow(build as never, 0).extra).toBeUndefined();
     const withExtras = tableRow(build as never, 0, ["shape", "task", "skill"]);
     expect(withExtras.extra?.shape).toBe("Agent");
-    expect(withExtras.extra?.skill).toBe("No coding");
+    expect(withExtras.extra?.skill).toBe("No code changes needed");
     expect(withExtras.extra?.task).toBe("");
   });
 });
@@ -102,7 +102,7 @@ describe("the calculations", () => {
   it("list the ones added as footer entries, for the drawn columns only, and say where they cannot be worked out", () => {
     const added = [{ column: "steps", kind: "sum" as const }, { column: "cost", kind: "common" as const }, { column: "skill", kind: "common" as const }];
     const entries = footerCalculations(added, ["build", "steps", "cost"], rows, () => undefined);
-    expect(entries.map((entry) => entry.text)).toEqual(["Sum, Steps 14", "Most common, Cost to use Free"]);
+    expect(entries.map((entry) => entry.text)).toEqual(["Sum, Steps 14", "Most common, Paid service Free"]);
     expect(footerCalculations([{ column: "steps", kind: "median" }], ["build", "steps"], [row({ steps: null })], () => undefined)[0].text).toBe("Median, Steps –");
   });
 

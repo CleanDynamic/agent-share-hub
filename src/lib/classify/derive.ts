@@ -14,13 +14,23 @@
 
    CL-02: MISSING IS NEVER NO. A rule that cannot tell gives no value, and the answer reads Not recorded. No rule guesses
    what the result is from one tile (an agent, a Decision, a link), what it needs when used, Fully autonomous, No review,
-   Writing code from a repository, No coding, a paid plan a reader needs, or a month from a day or hour rate. */
+   Writing code from a repository, No coding, a paid plan a reader needs, or a month from a day or hour rate.
+
+   CL-10: a technique needs the steps to show it. Two prompts are linked only when one takes the other's output or both are
+   in one conversation; agents work together only when something joins them; a tool tile alone is a tool someone opened;
+   an agent's limits are not checks on what it does. Models, training and compute are read from the registry's facts and
+   the records of `mlRecords.ts`, and an imported file's text (`mlFiles.ts`) only names tools, never uses them. */
 
 import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
 import { engineAndFramework } from "@/lib/build/agentFields";
 import { deploymentStack } from "@/lib/build/deployment";
-import { gateOf } from "@/lib/build/teamFields";
+import { factsInFile } from "@/lib/build/mlFiles";
+import { benchmarkOf, computeOf, isBenchmarkRun, trainingOf, trainingTechniques } from "@/lib/build/mlRecords";
+import { modelRunOf } from "@/lib/build/modelRun";
+import { gateOf, handoffsOf } from "@/lib/build/teamFields";
+import { ARCHITECTURE_LISTS, listedModel, modelFacts, sizeLine, weightsOf } from "@/lib/models/facts";
+import type { ModelVersion } from "@/lib/models/registry";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import type { Making } from "@/lib/build/making";
 import {
@@ -39,7 +49,7 @@ import {
 } from "@/lib/build/graph";
 import { PROMPT_TYPE } from "@/lib/build/composePrompts";
 import { DECISION_TYPE } from "@/lib/build/decision";
-import { RETRIEVAL_TYPE } from "@/lib/build/retrieval";
+import { RETRIEVAL_TYPE, retrievalOf } from "@/lib/build/retrieval";
 import type { NodeTree } from "@/lib/build/types";
 
 import { readActions } from "./actions";
@@ -48,7 +58,7 @@ import { readReviews } from "./review";
 import type { DerivedFacet, DerivedMap } from "./types";
 import { scopeOf } from "./record";
 import { isAnswered, mainResultOf, resultKindOf, resultMarksOf } from "./results";
-import { stackFor, valueByLabel, type List } from "./taxonomy";
+import { isKnown, stackFor, valueByLabel, type List } from "./taxonomy";
 
 /** What the derivation reads of the build, beside its steps. */
 export interface DeriveBuild {
@@ -207,13 +217,13 @@ class Collector {
     return this.map.get(facet)?.values.includes(value) ?? false;
   }
 
-  /** CL-04: each list says what it describes (Decision 8); each tool is `used`, as every tool here is read from a step. The shape is
+  /** CL-04: each list says what it describes (Decision 8); each tool is `used`, as a tool is read from a step, except one only a file names (CL-10). The shape is
       the one `readClassification` gives a stored list, so an unchanged build is never written again. */
-  result(): DerivedMap {
+  result(mentioned: ReadonlySet<string> = new Set()): DerivedMap {
     const out: DerivedMap = {};
     for (const [facet, entry] of this.map) {
       const derived: DerivedFacet = { values: entry.values, from: [...entry.from], scope: scopeOf(facet) };
-      if (facet === "stack") derived.relations = Object.fromEntries(entry.values.map((value) => [value, "used" as const]));
+      if (facet === "stack") derived.relations = Object.fromEntries(entry.values.map((value) => [value, mentioned.has(value) ? ("mentioned" as const) : ("used" as const)]));
       out[facet] = derived;
     }
     return out;
@@ -221,6 +231,17 @@ class Collector {
 }
 
 const ids = (tiles: readonly Tile[]): string[] => tiles.map((tile) => tile.id);
+
+/** CL-10: a precision that says the weights were quantised: 8-bit, 4-bit, or a quant type typed by hand. */
+const QUANTISED = /^(8|4)-?bit$|\bi?q\d|\bint[48]\b|\b(gptq|awq|nf4)\b/i;
+/** CL-10: a check of code, not of what a model wrote. */
+const CHECKS_CODE = /\b(lint|linter|linting|eslint|prettier|type-?check(s|ing)?|tsc|unit tests?|compiles?)\b/i;
+/** CL-11: the heading of the services that serve models. */
+const MODEL_APIS = "model-apis-gateways-and-inference-providers";
+/** CL-10: braces inside code are code. */
+const withoutCode = (text: string): string => text.replace(/```[\s\S]*?(```|$)/g, "").replace(/`[^`\n]*`/g, "");
+/** CL-10: attached files that are read as something other than a document. */
+const NOT_A_DOCUMENT = /\.(png|jpe?g|gif|webp|svg|heic|bmp|mp3|wav|m4a|ogg|flac|aac|mp4|mov|webm|mkv|zip|tar|gz)$/i;
 
 /** The languages in the Languages list that a prompt's text names. Ambiguous words must be capitalised, and Go, R and C must follow "in", "using" or "with". */
 const OPEN_LANGUAGES: readonly [RegExp, string][] = [
@@ -371,7 +392,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
 
   const onlyPrompts = tiles.length > 0 && prompts.length > 0 && tiles.every((tile) => tile.kind === "prompt" || tile.kind === "result");
   const hasSystemPrompt = agents.some((tile) => str(tile.payload.system_prompt).trim() !== "" || (tile.step?.text ?? "") !== "") || prompts.some((tile) => str(tile.payload.role) === "system");
-  const variableTiles = prompts.filter((tile) => truthy(tile.payload.variables) || /\{\{\s*[\w.-]+\s*\}\}/.test(promptTextOf(tile)));
+  const variableTiles = prompts.filter((tile) => truthy(tile.payload.variables) || /\{\{\s*[\w.-]+\s*\}\}/.test(withoutCode(promptTextOf(tile))));
   const systemTiles = prompts.filter((tile) => str(tile.payload.role) === "system");
   if (onlyPrompts && (systemTiles.length > 0 || variableTiles.length > 0)) builtOut?.add("built", "prompt-library", ids([...systemTiles, ...variableTiles]));
 
@@ -396,35 +417,71 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   }
 
   /* ── Techniques ── */
-  if (prompts.length >= 2) out.add("technique", "prompt-chain", ids(prompts));
+  const usesOfTile = (tile: Tile): string[] => {
+    const raw = Array.isArray(tile.payload.uses) ? tile.payload.uses : [];
+    return [...(tile.step?.uses ?? []).map((use) => use.node_id), ...raw.flatMap((use) => (isRecord(use) && typeof use.node_id === "string" ? [use.node_id] : []))];
+  };
+  /** The model steps behind a step: named by it, or behind a result it names. */
+  const madeBy = new Map(resultTiles.map((tile) => [tile.id, usesOfTile(tile).filter((id) => modelStepIds.has(id))]));
+  const feeds = (tile: Tile): string[] => usesOfTile(tile).flatMap((id) => (modelStepIds.has(id) ? [id] : (madeBy.get(id) ?? []))).filter((id) => id !== tile.id);
+  const linked = new Set([...prompts, ...agents, ...teams, ...decisions].flatMap((tile) => (feeds(tile).length > 0 ? [tile.id, ...feeds(tile)] : [])));
+  // In one conversation a later prompt is sent with the replies before it.
+  const conversations = new Map<string, string[]>();
+  for (const tile of prompts) {
+    const key = tile.step?.sessionId ?? tile.step?.session ?? null;
+    if (key) conversations.set(key, [...(conversations.get(key) ?? []), tile.id]);
+  }
+  for (const together of conversations.values()) if (together.length >= 2) for (const id of together) linked.add(id);
+  if (linked.size > 0) out.add("technique", "prompt-chain", [...linked]);
   const withSystemInstructions = [...agents.filter((tile) => (tile.step?.text ?? str(tile.payload.system_prompt)).trim() !== ""), ...systemTiles];
   if (withSystemInstructions.length > 0) out.add("technique", "system-prompt", ids(withSystemInstructions));
   // SV-29 P7: a Decision that says how it was adapted is read by that; one that does not keeps the older reading of its examples.
+  // CL-10: Few-shot also needs the examples, or the word that they are in the prompt: the field alone describes a model.
   const adaptationOf = (tile: Tile): string => (isRecord(tile.payload.adaptation) ? str(tile.payload.adaptation.kind) : str(tile.payload.adaptation));
-  const fewShot = decisions.filter((tile) => (adaptationOf(tile) ? adaptationOf(tile) === "few_shot" : truthy(tile.payload.examples)));
+  const fewShot = decisions.filter((tile) => (!adaptationOf(tile) || adaptationOf(tile) === "few_shot") && (truthy(tile.payload.examples) || (isRecord(tile.payload.adaptation) && tile.payload.adaptation.examples_in_prompt === true)));
   if (fewShot.length > 0) out.add("technique", "few-shot-examples", ids(fewShot));
   const zeroShot = decisions.filter((tile) => adaptationOf(tile) === "zero_shot");
   if (zeroShot.length > 0) out.add("technique", "zero-shot", ids(zeroShot));
-  const tuned = decisions.filter((tile) => adaptationOf(tile) === "fine_tuned");
   if (variableTiles.length > 0) out.add("technique", "prompt-variables", ids(variableTiles));
-  const retrieval = datasets.filter((tile) => ["retrieval", "rag"].includes(str(tile.payload.use).toLowerCase()) || truthy(tile.payload.chunking, tile.payload.chunk_size));
+  // CL-10: only when what is found reaches a step that writes: a dataset beside a classifier is not search-backed answers.
+  const writers = [...prompts, ...agents, ...teams];
+  const writerIds = new Set(ids(writers));
+  const parentOf = (tile: Tile): string | null => tile.node?.parent_id ?? tile.step?.inside?.id ?? null;
+  const reachesWriter = (tile: Tile): boolean => writerIds.has(parentOf(tile) ?? "") || writers.some((writer) => usesOfTile(writer).includes(tile.id));
+  const retrieval = datasets.filter((tile) => (["retrieval", "rag"].includes(str(tile.payload.use).toLowerCase()) || truthy(tile.payload.chunking, tile.payload.chunk_size)) && reachesWriter(tile));
   if (retrieval.length > 0) out.add("technique", "retrieval-rag", ids(retrieval));
-  // SV-29 P7: a Retrieval tile is Embeddings; it is Retrieval (RAG) only when what it finds feeds a prompt or an agent that writes text.
+  // SV-29 P7: a Retrieval tile is Embeddings when it names an embedding model (CL-10: a keyword search names none); it is Retrieval (RAG) only when what it finds feeds a prompt or an agent that writes text.
   const retrievals = of("retrieval");
-  if (retrievals.length > 0) out.add("technique", "embeddings", ids(retrievals));
+  const embedding = retrievals.filter((tile) => retrievalOf(tile.payload).embeddingModel !== undefined);
+  if (embedding.length > 0) out.add("technique", "embeddings", ids(embedding));
   const retrievalIds = new Set(retrievals.map((tile) => tile.id));
   const generating = flattenSteps(steps).filter((step) => (step.kind === "prompt" || step.kind === "agent" || step.kind === "team") && step.uses.some((use) => retrievalIds.has(use.node_id)));
   if (generating.length > 0) out.add("technique", "retrieval-rag", [...retrievalIds, ...generating.map((step) => step.id)]);
   const reranking = decisions.filter((tile) => isRecord(tile.payload.candidates_from));
   if (reranking.length > 0) out.add("technique", "reranking", ids(reranking));
-  const attached = flattenSteps(steps).flatMap((step) => (step.kind === "prompt" ? (step.sentWith ?? []).filter((child) => child.kind === "file") : []));
+  const attached = flattenSteps(steps).flatMap((step) => (step.kind === "prompt" ? (step.sentWith ?? []).filter((child) => child.kind === "file" && !NOT_A_DOCUMENT.test(child.fileFacts?.name ?? "")) : []));
   if (attached.length > 0) out.add("technique", "long-documents", attached.map((step) => step.id));
-  const remembering = agents.filter((tile) => Boolean(tile.step?.memory) || truthy(tile.payload.memory));
+  const remembering = agents.filter((tile) => Boolean(tile.step?.memory) || (tile.payload.memory !== true && truthy(tile.payload.memory)));
   if (remembering.length > 0) out.add("technique", "memory", ids(remembering));
+  // CL-10: a tool a model can call: given to an agent, inside or used by a model step, connected over MCP, or in the tools a step used.
   const agentsWithTools = agents.filter((tile) => (tile.step?.toolRefs?.length ?? 0) > 0 || truthy(tile.payload.tools));
-  if (toolTiles.length > 0 || agentsWithTools.length > 0) out.add("technique", "tool-use", ids([...toolTiles, ...agentsWithTools]));
+  const usedTools = [...prompts, ...agents, ...codes].filter((tile) => Array.isArray(tile.payload.tools_used) && tile.payload.tools_used.length > 0);
+  const calledTools = toolTiles.filter((tile) => mcpTools.includes(tile) || modelStepIds.has(parentOf(tile) ?? "") || [...writers, ...decisions].some((step) => usesOfTile(step).includes(tile.id)));
+  const callers = new Set(ids([...calledTools, ...agentsWithTools, ...usedTools]));
+  if (callers.size > 0) out.add("technique", "tool-use", [...callers]);
   if (mcpTools.length > 0) out.add("technique", "mcp", ids(mcpTools));
-  if (agents.length > 1 || teams.length > 0) out.add("technique", "multi-agent-orchestration", ids([...agents, ...teams]));
+  // CL-10: two agents and something that joins them: a team, one inside the other, a handoff, or one taking the other's output.
+  const agentIds = new Set(ids(agents));
+  const joined = new Set<string>();
+  for (const team of teams) {
+    const members = agents.filter((tile) => parentOf(tile) === team.id);
+    if (members.length >= 2) for (const id of [team.id, ...ids(members)]) joined.add(id);
+  }
+  for (const tile of agents) {
+    const others = [parentOf(tile) ?? "", ...usesOfTile(tile), ...handoffsOf(tile.payload).map((handoff) => handoff.to)].filter((id) => id !== tile.id && agentIds.has(id));
+    if (others.length > 0) for (const id of [tile.id, ...others]) joined.add(id);
+  }
+  if (joined.size > 0) out.add("technique", "multi-agent-orchestration", [...joined]);
   // CL-06: a person approving, and steps that wait for it. Starting an agent by hand approves nothing it does.
   const approvals = tiles.filter((tile) => {
     const gate = tile.kind === "manual" ? gateOf(tile.payload) : null;
@@ -433,47 +490,125 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (approvals.length > 0) out.add("technique", "human-approval-steps", ids(approvals));
   const shaped = [...decisions, ...[...prompts, ...agents].filter((tile) => Boolean(tile.step?.outputShape) || isRecord(tile.payload.output_shape))];
   if (shaped.length > 0) out.add("technique", "structured-output", ids(shaped));
-  // SV-29 P7: Classification is a Decision with a single or multiple choice question (the question's `type`).
-  const classifying = decisions.filter((tile) => (Array.isArray(tile.payload.questions) ? tile.payload.questions : []).some((question) => isRecord(question) && (str(question.type) === "choice" || str(question.type) === "multi")));
-  if (classifying.length > 0) out.add("technique", "classification", ids(classifying));
-  const extracting = decisions.filter((tile) => {
-    const questions = Array.isArray(tile.payload.questions) ? tile.payload.questions : [];
-    return questions.some((question) => isRecord(question) && (str(question.type) === "extract" || str(question.kind) === "extract" || /\bextract/i.test(str(question.instructions))));
+  // CL-10: Classify and Extract are tasks the builder names. A Decision's questions may only illustrate a choice.
+  // CL-10: weights changed here. A model tuned elsewhere, or downloaded, is a model this build uses.
+  const trainedHere = modelResults.filter((result) => !/\bdownload/i.test(str(result.tile.payload.method)));
+  if (trainedHere.length > 0) out.add("technique", "fine-tuning", ids(trainedHere.map((result) => result.tile)));
+  for (const tile of tiles) {
+    const training = trainingOf(tile.payload.training);
+    if (!training) continue;
+    for (const technique of trainingTechniques(training)) out.add("technique", technique, [tile.id]);
+    if (training.lifecycle && isKnown("lifecycle", training.lifecycle)) out.add("lifecycle", training.lifecycle, [tile.id]);
+  }
+  // CL-10: what a model wrote, tested against something said in advance. A linter or a plan with no criteria is neither.
+  const judged = checks.filter((tile) => {
+    const p = tile.payload;
+    const aboutModels = truthy(p.graders, p.rows, p.benchmark, p.judge_model, p.gate) || p.reviewer === "model" || truthy(p.model_tested);
+    const criteria = truthy(p.passing, p.scoring, p.cases, p.runs, p.total, p.metric, p.test_set) || aboutModels;
+    return criteria && (aboutModels || (modelStepIds.size > 0 && !CHECKS_CODE.test(`${str(p.tested)} ${str(p.passing)}`)));
   });
-  if (extracting.length > 0) out.add("technique", "extraction", ids(extracting));
-  if (modelResults.length > 0 || tuned.length > 0) out.add("technique", "fine-tuning", [...ids(modelResults.map((result) => result.tile)), ...ids(tuned)]);
-  if (checks.length > 0) out.add("technique", "evaluations", ids(checks));
+  if (judged.length > 0) out.add("technique", "evaluations", ids(judged));
+  const benchmarks = checks.filter((tile) => {
+    const benchmark = benchmarkOf(tile.payload.benchmark);
+    return benchmark !== null && isBenchmarkRun(benchmark);
+  });
+  if (benchmarks.length > 0) out.add("technique", "benchmark-evaluation", ids(benchmarks));
   // CL-06: a Check by a model is AI-graded evaluation, never a person's review.
   const modelReviewed = checks.filter((tile) => tile.payload.reviewer === "model");
   if (modelReviewed.length > 0) out.add("technique", "ai-graded-evaluation", ids(modelReviewed));
-  const limited = agents.filter((tile) => truthy(tile.payload.limits, tile.payload.limit, tile.payload.max_steps, tile.payload.max_turns, tile.payload.budget));
-  if (limited.length > 0) out.add("technique", "guardrails", ids(limited));
+  // CL-10: a tool an agent may only read with is a rule about its actions; a budget or a number of turns is not.
+  const guarded = agents.filter((tile) => isRecord(tile.payload.tool_permissions) && Object.values(tile.payload.tool_permissions).includes("read"));
+  if (guarded.length > 0) out.add("technique", "guardrails", ids(guarded));
+
+  /* ── CL-10: models, where they ran, and compute ── */
+  const calls = [...prompts, ...agents, ...decisions, ...codes].flatMap((tile) => {
+    const setting = isRecord(tile.payload.settings) ? tile.payload.settings.model : undefined;
+    const names = [...(tile.step?.models ?? []).map((model) => model.model), tile.step?.model, tile.step?.decision?.model, str(labelOf(setting))].filter((name): name is string => Boolean(name));
+    const run = tile.step?.modelRun ?? modelRunOf(tile.payload.modelRun);
+    // Code that names no model and no run calls none that is known of.
+    if (tile.kind === "code" && names.length === 0 && !run) return [];
+    return [{ tile, run, models: names.map(listedModel) }];
+  });
+  const quantised = calls.filter((call) => QUANTISED.test(call.run?.precision ?? ""));
+  if (quantised.length > 0) out.add("technique", "quantised-inference", ids(quantised.map((call) => call.tile)));
+  const drafted = calls.filter((call) => call.run?.draft_model);
+  if (drafted.length > 0) out.add("technique", "speculative-decoding", ids(drafted.map((call) => call.tile)));
+
+  const usedModels = new Map<ModelVersion, string[]>();
+  for (const call of calls) for (const model of call.models) if (model) usedModels.set(model, [...(usedModels.get(model) ?? []), call.tile.id]);
+  for (const [model, from] of usedModels) {
+    const architecture = modelFacts(model.id)?.architecture ?? {};
+    for (const list of ARCHITECTURE_LISTS) if (architecture[list]) out.add(list, architecture[list] as string, from);
+  }
+  /** One value for every call, or Mixed as soon as two differ. A call that is not known leaves the rest unsaid. */
+  const together = (list: List, mixed: string, known: readonly { value: string | null; from: string }[]) => {
+    const values = new Set(known.flatMap((one) => one.value ?? []));
+    if (values.size > 1) out.add(list, mixed, known.flatMap((one) => (one.value ? [one.from] : [])));
+    else if (values.size === 1 && known.every((one) => one.value)) out.add(list, [...values][0], known.map((one) => one.from));
+  };
+  const perModel = calls.flatMap((call) => (call.models.length > 0 ? call.models : [null]).map((model) => ({ call, model })));
+  together("model-access", "mixed-model-access", perModel.map(({ call, model }) => {
+    const weights = model ? weightsOf(model) : null;
+    return { value: weights === "hosted" ? "hosted-access-only" : weights === "downloadable" ? "weights-downloadable" : null, from: call.tile.id };
+  }));
+  // An app on the builder's computer that calls a hosted model is hosted, so the model is asked first.
+  const placed = perModel.map(({ call, model }) => {
+    const said = computeOf(call.tile.payload.compute).find((entry) => entry.stage !== "training" && entry.stage !== "evaluation" && entry.where)?.where;
+    const value = model && weightsOf(model) === "hosted" ? "external-hosted-services" : (said ?? (call.run?.where === "computer" ? "on-your-device" : null));
+    return { value, from: call.tile.id };
+  });
+  if (placed.some((one) => one.value === "mixed-local-and-hosted")) out.add("where-it-ran", "mixed-local-and-hosted", placed.flatMap((one) => (one.value ? [one.from] : [])));
+  else together("where-it-ran", "mixed-local-and-hosted", placed);
+  for (const tile of tiles) for (const entry of computeOf(tile.payload.compute)) if (entry.device_family) out.add("compute", entry.device_family, [tile.id]);
+
+  /* ── CL-10: imported files, read as text ── */
+  const imported = files.map((tile) => ({ tile, facts: factsInFile(str(tile.payload.filename) || tile.step?.fileFacts?.name || str(tile.payload.title), str(tile.payload.text)) }));
+  const adapters = imported.filter((one) => one.facts.loadsAdapter);
+  if (adapters.length > 0) out.add("technique", "lora-application", ids(adapters.map((one) => one.tile)));
 
   /* ── Modality ── */
-  const sentFiles = flattenSteps(steps).filter((step) => step.kind === "file" && step.inside);
-  const imageFiles = sentFiles.filter((step) => step.fileFacts?.kind === "picture");
-  const audioFiles = sentFiles.filter((step) => AUDIO_EXT.test(step.fileFacts?.name ?? ""));
-  const documentFiles = files.filter((tile) => ["pdf", "text"].includes(tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.title), str(tile.payload.mime))));
-  if (prompts.length > 0) out.add("modality", "text-to-text", ids(prompts));
-  if (codes.length > 0) out.add("modality", "text-to-code", ids(codes));
-  if (imageResults.length > 0) out.add("modality", "text-to-image", ids(imageResults.map((result) => result.tile)));
-  if (videoResults.length > 0) out.add("modality", "text-to-video", ids(videoResults.map((result) => result.tile)));
-  if (imageFiles.length > 0) out.add("modality", "image-to-text", imageFiles.map((step) => step.id));
-  if (audioFiles.length > 0) out.add("modality", "speech-to-text", audioFiles.map((step) => step.id));
-  if (audioResults.length > 0) out.add("modality", "text-to-speech", ids(audioResults.map((result) => result.tile)));
-  if (tableResults.length > 0 && documentFiles.length > 0) out.add("modality", "document-to-data", ids([...tableResults.map((result) => result.tile), ...documentFiles]));
-  if (documentResults.length > 0 && (datasets.length > 0 || tableResults.length > 0)) out.add("modality", "data-to-report", ids([...documentResults.map((result) => result.tile), ...datasets]));
-  const media = [imageFiles.length + imageResults.length > 0, videoResults.length > 0, audioFiles.length + audioResults.length > 0, documentFiles.length > 0].filter(Boolean).length;
-  if (media >= 2) out.add("modality", "multimodal", [...imageFiles.map((step) => step.id), ...ids(documentFiles)]);
+  // CL-11: read from one model step at a time: what was sent with it, and what came back from it. A picture elsewhere in the
+  // build, a prompt with no reply, and a result nobody linked to a step say nothing. Audio that was sent may be music, so
+  // only the builder says a build transcribes.
+  const usersOf = (id: string) => (tile: Tile): boolean => parentOf(tile) === id || str(tile.payload.made_by) === id || usesOfTile(tile).includes(id);
+  for (const step of [...prompts, ...agents, ...decisions]) {
+    const from = usersOf(step.id);
+    const sent = new Set([...(step.step?.sentWith ?? []).map((child) => child.id), ...usesOfTile(step)]);
+    const given = files.filter((tile) => sent.has(tile.id) || parentOf(tile) === step.id);
+    const kindOfFile = (tile: Tile) => tile.step?.fileFacts?.kind ?? fileKindOf(str(tile.payload.filename) || str(tile.payload.title), str(tile.payload.mime));
+    const pictures = given.filter((tile) => kindOfFile(tile) === "picture");
+    const audio = given.filter((tile) => AUDIO_EXT.test(tile.step?.fileFacts?.name ?? str(tile.payload.title)));
+    const tables = given.filter(isDataset);
+    const documents = given.filter((tile) => !tables.includes(tile) && ["pdf", "text"].includes(kindOfFile(tile)));
+    const made = (list: readonly ResultRead[]) => list.filter((result) => from(result.tile)).map((result) => result.tile);
+    const [images, videos, sounds, reports] = [imageResults, videoResults, audioResults, documentResults].map(made);
+    const data = made(results.filter((result) => result.file?.kind === "spreadsheet"));
+    const wrote = [...(step.step?.reply ? [step] : []), ...reports];
+    const code = codes.filter(from);
+    const say = (value: string, ...tilesOf: readonly Tile[][]) => {
+      if (tilesOf.every((list) => list.length > 0)) out.add("modality", value, ids([step, ...tilesOf.flat()]));
+    };
+    const onlyText = given.length === 0;
+    if (onlyText) for (const [value, list] of [["text-to-text", wrote], ["text-to-code", code], ["text-to-image", images], ["text-to-video", videos], ["text-to-speech", sounds]] as const) say(value, list);
+    say("image-to-text", pictures, wrote);
+    say("document-to-data", documents, data);
+    say("data-to-report", tables, reports);
+    if ([[...pictures, ...images], videos, [...audio, ...sounds], documents].filter((list) => list.length > 0).length >= 2) out.add("modality", "multimodal", ids([step, ...pictures, ...images, ...videos, ...audio, ...sounds, ...documents]));
+  }
 
   /* ── Build method ── */
   const sessionApps = new Map<string, string[]>();
   const noteApp = (name: string | null | undefined, from: string[]) => {
     const tool = toolFor(name);
     const method = tool?.buildMethod;
-    if (method) out.add("method", method, from);
+    // CL-10: an app that can run models on a computer is where the app ran, not the model: Where it ran says that.
+    // CL-11: an app that can write code can also just chat, so its steps have to show code, a command or a tool.
+    if (method && method !== "local-models" && (method !== "ai-coding-agent" || coded(from))) out.add("method", method, from);
     if (name) sessionApps.set(name, from);
   };
+  const flat = flattenSteps(steps);
+  const didCode = (step: Step): boolean => step.kind === "agent" || step.kind === "code" || Boolean(step.command) || codes.some((tile) => usersOf(step.id)(tile)) || usedTools.some((tile) => tile.id === step.id) || flattenSteps(step.children).some((child) => child.kind === "code");
+  const coded = (from: readonly string[]): boolean => (from.length === 0 ? codes.length > 0 || usedTools.length > 0 : flat.some((step) => from.includes(step.id) && didCode(step)));
   const making = build.making ?? {};
   const fromSession = (key: string | undefined): string[] => (key ? flattenSteps(steps).filter((step) => step.sessionId === key || step.session === key).map((step) => step.id) : []);
   for (const session of making.sessions ?? []) noteApp(session.client, fromSession(session.id));
@@ -485,7 +620,9 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   }
   // SV-27: only an agent the maker said is built in code; Not said says nothing about a harness.
   const ownCode = [...agents.filter((tile) => !tile.step?.harness && !str(tile.payload.harness).trim() && (tile.step?.builtInCode === true || tile.payload.built_in_code === true)), ...toolTiles.filter((tile) => (tile.step?.app?.connection ?? str(tile.payload.connection)) === "code")];
-  if (ownCode.length > 0) out.add("method", "direct-api", ids(ownCode));
+  // CL-11: a tool called from code is the model's API only when the service is one: a weather API is not.
+  const modelApis = ownCode.filter((tile) => tile.kind !== "tool" || [MODEL_APIS, "model-families"].includes(stackFor(str(labelOf(tile.payload.service)), "app")?.parent ?? ""));
+  if (modelApis.length > 0) out.add("method", "direct-api", ids(modelApis));
 
   /* ── Actions without approval, and Review (CL-06) ── */
   // Read from the tree only: the steps alone don't say what a tool can do or who approves it.
@@ -499,14 +636,14 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const shortCode = codes.filter((tile) => !longCode.includes(tile));
   const commandLine = toolTiles.filter((tile) => /^(cli|command-line|command line)/i.test(str(tile.payload.connection)) || /command.line|\bcli\b/i.test(str(labelOf(tile.payload.service))));
   // CL-02: a repository, its link or owning it, never means Writing code; and no code seen never means No coding.
-  const writing = [...longCode, ...ownCode.filter((tile) => tile.kind === "tool"), ...commandLine];
+  // CL-11: running a command someone gives you is setup, not writing code, and a platform that is set up already asks for nothing.
+  const writing = longCode;
   const hasRepoUrl = Boolean(build.repo_url?.trim());
   if (writing.length > 0) out.add("skill", "writing-code", ids(writing));
   else {
     const apiKeys = tiles.filter((tile) => tile.payload.api_key_needed === true || tile.step?.decision?.via === "api" || (tile.kind === "code" && /api[_ -]?key/i.test(str(tile.payload.source))));
-    const automation = out.has("method", "automation-platform");
-    const setup = [...apiKeys, ...mcpTools, ...shortCode];
-    if (setup.length > 0 || automation) out.add("skill", "some-setup", ids(setup));
+    const setup = [...apiKeys, ...mcpTools, ...shortCode, ...commandLine, ...ownCode.filter((tile) => tile.kind === "tool")];
+    if (setup.length > 0) out.add("skill", "some-setup", ids(setup));
   }
 
   /* ── Cost to run ── */
@@ -515,7 +652,7 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const monthly = build.cost_monthly ?? 0;
   const paid = toolTiles.filter((tile) => isPaidPlan(requiredPlanOf(tile)));
   if (monthly > 0) out.add("cost", monthly < 10 ? "extra-usage-under-10-a-month" : monthly <= 50 ? "extra-usage-10-to-50-a-month" : "extra-usage-over-50-a-month");
-  else out.add("cost", "cost-not-stated");
+  // CL-11: no monthly cost says nothing: some of it may be known and the rest left out. It reads Not recorded.
 
   /* ── Tools and stack ── */
   const stackFrom = new Map<string, { value: string; from: Set<string> }>();
@@ -539,6 +676,17 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   for (const entry of deploymentStack(build.tree ?? [])) noteStack(entry.name, "app", [entry.id]);
   for (const tile of [...agents, ...teams, ...prompts, ...codes]) for (const name of engineAndFramework(tile.payload, tile.step?.modelRun?.engine)) noteStack(toolName(name) ?? name, "app", [tile.id]);
   for (const [value, entry] of stackFrom) out.add("stack", value, [...entry.from]);
+  // CL-10: a tool only a file names is mentioned until a step shows it used; a package the lists don't know is left out.
+  const mentioned = new Set<string>();
+  for (const { facts } of imported) {
+    const names = [...facts.dependencies.map((name) => [name, "app"] as const), ...(facts.baseModel ? [[facts.baseModel.split("/").pop() as string, "model"] as const] : [])];
+    for (const [name, kind] of names) {
+      const value = stackFor(name, kind)?.id;
+      if (!value || stackFrom.has(value)) continue;
+      mentioned.add(value);
+      out.add("stack", value, []);
+    }
+  }
 
   /* ── The gap questions ── */
   const dismissed = new Set(build.dismissed ?? []);
@@ -570,7 +718,10 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
     }
   }
 
-  const derived = out.result();
+  const derived = out.result(mentioned);
+  const sized = [...usedModels.keys()].map((model) => model.id).filter((id) => sizeLine(id) !== null);
+  if (sized.length > 0 && derived.stack) derived.stack.models = sized;
+  if (answered && derived.built) derived.built.marked = true;
   if (actions.value || actions.state || actions.actions.length > 0) {
     derived.autonomy = {
       values: actions.value ? [actions.value] : [],

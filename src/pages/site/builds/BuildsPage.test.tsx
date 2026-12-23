@@ -477,12 +477,12 @@ describe("SV-24 P2: the reader's layout", () => {
   });
 
   it("chooses the Table's columns from the Columns chooser, and keeps them", async () => {
-    listBuildsTable.mockResolvedValue({ countsLive: true, builds: [{ ...build(1), classifiedAs: { ...emptyClassification(), derived: { skill: { values: ["no-coding"] } } } }], total: 1 });
+    listBuildsTable.mockResolvedValue({ countsLive: true, builds: [{ ...build(1), classifiedAs: { ...emptyClassification(), declared: { ...emptyClassification().declared, code_changes: [{ id: "no-code-changes-needed" }] } } }], total: 1 });
     renderAt("/builds");
     fireEvent.click(await screen.findByRole("button", { name: "Columns: 8 of 24" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Skill" }));
-    expect(await screen.findByRole("columnheader", { name: "Skill" })).toBeTruthy();
-    expect(screen.getByText("No coding")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Code changes" }));
+    expect(await screen.findByRole("columnheader", { name: "Code changes" })).toBeTruthy();
+    expect(screen.getByText("No code changes needed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Columns: 9 of 24" })).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "Rebuilds" }));
     await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Rebuilds" })).toBeNull());
@@ -490,7 +490,7 @@ describe("SV-24 P2: the reader's layout", () => {
     expect(stored().columns).toContain("skill");
     expect(stored().columns).not.toContain("rebuilds");
     fireEvent.click(screen.getByRole("button", { name: "Back to the default columns" }));
-    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Skill" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Code changes" })).toBeNull());
     expect(stored().columns).toBeNull();
   });
 
@@ -524,8 +524,8 @@ describe("SV-24 P2: the reader's layout", () => {
     await screen.findByRole("link", { name: "Build 1" });
     await waitFor(() => expect(sets.getFilterSet).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: /^Columns:/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Skill" }));
-    expect(await screen.findByRole("columnheader", { name: "Skill" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Code changes" }));
+    expect(await screen.findByRole("columnheader", { name: "Code changes" })).toBeTruthy();
     await waitFor(() => expect(sets.saveFilterSetLayout).toHaveBeenCalledTimes(1), { timeout: 3000 });
     expect(sets.saveFilterSetLayout).toHaveBeenCalledWith(SET_ID, "shape=agent", expect.objectContaining({ columns: expect.arrayContaining(["skill"]) }));
     expect(stored()).toBeNull();
@@ -538,7 +538,7 @@ describe("SV-24 P2: the reader's layout", () => {
     await screen.findByRole("link", { name: "Build 1" });
     await waitFor(() => expect(sets.getFilterSet).toHaveBeenCalled());
     fireEvent.click(await screen.findByRole("button", { name: /^Columns:/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Skill" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Code changes" }));
     await waitFor(() => expect(stored()).not.toBeNull());
     expect(stored().columns).toContain("skill");
     expect(sets.saveFilterSetLayout).not.toHaveBeenCalled();
@@ -860,13 +860,13 @@ describe("BF-09 Save current", () => {
 describe("BF-11 a filter's column", () => {
   const AUTONOMY = AUTONOMY_VALUES[0];
   const stored = () => JSON.parse(localStorage.getItem("builds:layout:v1") ?? "null");
-  const autonomyHead = () => screen.queryByRole("columnheader", { name: /^Autonomy/ });
+  const autonomyHead = () => screen.queryByRole("columnheader", { name: /^Actions without approval/ });
 
   it("filtering by Autonomy draws an Autonomy column; removing the chip removes it", async () => {
     renderAt(`/builds?f=autonomy%3A${AUTONOMY.id}`);
     await screen.findByRole("link", { name: "Build 1" });
     expect(autonomyHead()).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Autonomy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Actions without approval" }));
     await waitFor(() => expect(address).toBe("/builds"));
     await waitFor(() => expect(autonomyHead()).toBeNull());
     expect(stored()).toBeNull();
@@ -877,7 +877,7 @@ describe("BF-11 a filter's column", () => {
     renderAt(`/builds?f=autonomy%3A${AUTONOMY.id}`);
     await screen.findByRole("link", { name: "Build 1" });
     expect(autonomyHead()).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove filter Autonomy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove filter Actions without approval" }));
     await waitFor(() => expect(address).toBe("/builds"));
     expect(autonomyHead()).toBeTruthy();
   });
@@ -888,7 +888,7 @@ describe("BF-11 a filter's column", () => {
     fireEvent.click(await screen.findByRole("link", { name: AUTONOMY.label }));
     await waitFor(() => expect(new URLSearchParams(address.split("?")[1]).getAll("f")).toEqual([`autonomy:${AUTONOMY.id}`]));
     fireEvent.click(within(screen.getByRole("navigation", { name: "View" })).getByRole("link", { name: "Table" }));
-    expect(await screen.findByRole("columnheader", { name: /^Autonomy/ })).toBeTruthy();
+    expect(await screen.findByRole("columnheader", { name: /^Actions without approval/ })).toBeTruthy();
     expect(stored()).toBeNull();
   });
 
@@ -952,7 +952,7 @@ describe("BF-12 every head sorts when its answer is true", () => {
     await screen.findByRole("link", { name: "Build 1" });
     expect(titles()).toEqual(["Build 1", "Build 2"]);
     const asked = listBuildsTable.mock.calls.length;
-    fireEvent.click(within(head(/^Field/)).getByRole("button"));
+    fireEvent.click(within(head(/^Subject/)).getByRole("button"));
     await waitFor(() => expect(query().get("by")).toBe("field"));
     expect(titles()).toEqual(["Build 2", "Build 1"]);
     expect(listBuildsTable.mock.calls.length).toBe(asked);
@@ -962,10 +962,10 @@ describe("BF-12 every head sorts when its answer is true", () => {
     withFields();
     renderAt("/builds?by=field");
     await screen.findByRole("link", { name: "Build 1" });
-    fireEvent.click(within(head(/^Field/)).getByRole("button"));
+    fireEvent.click(within(head(/^Subject/)).getByRole("button"));
     await waitFor(() => expect(query().get("dir")).toBe("asc"));
     expect(titles()).toEqual(["Build 1", "Build 2"]);
-    fireEvent.click(within(head(/^Field/)).getByRole("button"));
+    fireEvent.click(within(head(/^Subject/)).getByRole("button"));
     await waitFor(() => expect(address).toBe("/builds"));
   });
 
@@ -998,10 +998,10 @@ describe("BF-12 every head sorts when its answer is true", () => {
     withFields();
     renderAt("/builds?by=field&dir=asc");
     await screen.findByRole("link", { name: "Build 1" });
-    expect(head(/^Field/).getAttribute("aria-sort")).toBe("ascending");
+    expect(head(/^Subject/).getAttribute("aria-sort")).toBe("ascending");
     // The chevron points up for ascending (it is turned over).
-    expect(head(/^Field/).querySelector("svg")?.getAttribute("style")).toContain("rotate(180deg)");
-    for (const cell of screen.getAllByRole("columnheader").filter((entry) => !/^Field/.test(entry.textContent ?? ""))) {
+    expect(head(/^Subject/).querySelector("svg")?.getAttribute("style")).toContain("rotate(180deg)");
+    for (const cell of screen.getAllByRole("columnheader").filter((entry) => !/^Subject/.test(entry.textContent ?? ""))) {
       expect(cell.getAttribute("aria-sort")).toBeNull();
       expect(cell.querySelector("svg")).toBeNull();
     }
@@ -1011,8 +1011,8 @@ describe("BF-12 every head sorts when its answer is true", () => {
     many();
     renderAt("/builds?by=field");
     await screen.findByRole("link", { name: "Build 1" });
-    expect(head(/^Field/).getAttribute("aria-sort")).toBeNull();
-    expect(head(/^Field/).querySelector("svg")).toBeNull();
+    expect(head(/^Subject/).getAttribute("aria-sort")).toBeNull();
+    expect(head(/^Subject/).querySelector("svg")).toBeNull();
     // The default order is newest, and Published is not a default column: no head carries the sort.
     for (const cell of screen.getAllByRole("columnheader")) expect(cell.getAttribute("aria-sort")).toBeNull();
     expect(titles().slice(0, 3)).toEqual(["Build 1", "Build 2", "Build 3"]);
@@ -1070,7 +1070,7 @@ describe("BF-12 a second key with Shift", () => {
     expect(second.textContent).toBe("Rebuilds2, then by this, descending");
     expect(within(second).getByRole("button").textContent).toContain("then by this, descending");
     const sorted = screen.getAllByRole("columnheader").filter((cell) => ["ascending", "descending"].includes(cell.getAttribute("aria-sort") ?? ""));
-    expect(sorted.map((cell) => cell.textContent)).toEqual(["Field"]);
+    expect(sorted.map((cell) => cell.textContent)).toEqual(["Subject"]);
   });
 
   it("Shift-press again flips it; a third clears it", async () => {
@@ -1088,7 +1088,7 @@ describe("BF-12 a second key with Shift", () => {
     three();
     renderAt("/builds?by=field&by2=rebuilds");
     await screen.findByRole("link", { name: "Build 1" });
-    fireEvent.click(button(/^Field/));
+    fireEvent.click(button(/^Subject/));
     await waitFor(() => expect(address).toBe("/builds?dir=asc&by=field"));
     fireEvent.click(button(/^Rebuilds/));
     await waitFor(() => expect(address).toBe("/builds?sort=rebuilt"));

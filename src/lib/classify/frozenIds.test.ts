@@ -11,7 +11,7 @@ import { ca21Build } from "@/dev/fixtures/ca21";
 import { ca22Build } from "@/dev/fixtures/ca22";
 import { connectedTree } from "@/dev/fixtures/connected";
 import { ihtBuild } from "@/dev/fixtures/iht";
-import { visionClassificationBuilds } from "@/dev/fixtures/vision/builds-classification";
+import { oldClassifications } from "@/dev/fixtures/vision/old-classifications";
 import { visionHomeItems } from "@/dev/fixtures/vision/home";
 
 import { deriveClassification } from "./derive";
@@ -78,9 +78,7 @@ function fixtureClassifications(): [string, Classification][] {
       },
     ],
   ];
-  visionClassificationBuilds().forEach((build) => {
-    if (build.classifiedAs) out.push([`vision-classification:${build.id}`, build.classifiedAs]);
-  });
+  oldClassifications().forEach(([name, c]) => out.push([`vision-classification:${name}`, c]));
   visionHomeItems.forEach((item, index) => {
     const c = (item as { classification?: Classification | null }).classification;
     if (c) out.push([`vision-home:${index}`, c]);

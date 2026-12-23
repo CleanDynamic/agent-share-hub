@@ -451,7 +451,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/compose/sourcesModel.ts",
   // CA-16b
   "src/components/classify/ClassificationBits.tsx",
-  "src/pages/site/compose/CardPreview.tsx",
   "src/pages/site/compose/ClassificationPicker.tsx",
   "src/pages/site/compose/SandboxCard.tsx",
   "src/pages/site/compose/classificationPieces.tsx",
@@ -991,7 +990,6 @@ export const CA03_FILES: readonly string[] = [
   "src/pages/site/build/useReaderPostLinks.ts",
   "src/pages/site/compare/ComparePage.tsx",
   "src/pages/site/compose/BuildList.tsx",
-  "src/pages/site/compose/CardPreview.tsx",
   "src/pages/site/compose/ComposeSkeleton.test.tsx",
   "src/pages/site/compose/ComposeSkeleton.tsx",
   "src/pages/site/compose/ImportingPieces.test.tsx",

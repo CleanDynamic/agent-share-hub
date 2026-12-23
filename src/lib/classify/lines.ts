@@ -1,23 +1,13 @@
-/* CA-16 P6: the two lines a build's card carries under its summary. CL-02: the Regulated area tag is gone; Sensitive use
-   arrives in CL-04, chosen by the builder.
+/* CL-07, CL-09: the two lines a build's card carries, and its one notice (Decision 13).
 
-   PURE. The Gallery card, the Classification Card's preview and the build page all read these, so they cannot disagree.
-   A build with no classification gives empty lines, and its card shows nothing new (P9).
+   PURE. Every place that says what a build is in a line reads `cardLines`: the feed's card, a shared build, the builder's
+   window, Confirm and the build page's notice, so they cannot disagree. A build with no classification gives empty lines,
+   and its card shows nothing. */
 
-   LINE ONE (mono): the first two Tools and stack values joined with " + ", then What was built, Role of AI, Skill
-   needed. At most four items; a value that is not set is left out.
-   LINE TWO: the most specific Field label, the primary Task, the first Setting. */
-
-import { shownValues } from "./facets";
 import { CUSTOM_PREFIX } from "./facets";
 import { ancestorsOf, valueOf, type Facet, type List } from "./taxonomy";
 import { withoutApprovalLines } from "./actionFacts";
 import { isCustomEntry, type Classification, type Entry } from "./types";
-
-export interface CardLines {
-  line1: string[];
-  line2: string[];
-}
 
 /** The label for a stored id, or the maker's own text for a custom one. */
 export function labelFor(facet: List, id: string): string {
@@ -27,60 +17,14 @@ export function labelFor(facet: List, id: string): string {
 
 const entryLabel = (facet: Facet, entry: Entry): string => (isCustomEntry(entry) ? entry.custom : labelFor(facet, entry.id));
 
-/** Every Tools and stack value a build shows, derived first and then the maker's own, without repeats. */
-export function stackValuesOf(c: Classification): string[] {
+/** Ids of a list without two that read the same, the first kept. */
+export function labelsOnce(list: List, ids: readonly string[]): string[] {
   const seen = new Set<string>();
-  const out: string[] = [];
-  for (const id of shownValues(c, "stack").values) {
-    const label = labelFor("stack", id);
-    if (!seen.has(label.toLowerCase())) {
-      seen.add(label.toLowerCase());
-      out.push(label);
-    }
-  }
-  for (const entry of c.declared.stack) {
-    const label = entryLabel("stack", entry);
-    if (!seen.has(label.toLowerCase())) {
-      seen.add(label.toLowerCase());
-      out.push(label);
-    }
-  }
-  return out;
+  return ids.filter((id) => {
+    const label = labelFor(list, id).toLowerCase();
+    return seen.has(label) ? false : Boolean(seen.add(label));
+  });
 }
-
-export function classificationLines(c: Classification | null | undefined): CardLines {
-  if (!c) return { line1: [], line2: [] };
-  const line1: string[] = [];
-  const stack = stackValuesOf(c).slice(0, 2);
-  if (stack.length > 0) line1.push(stack.join(" + "));
-  for (const facet of ["built", "role", "skill"] as const) {
-    const first = shownValues(c, facet).values[0];
-    if (first) line1.push(labelFor(facet, first));
-  }
-
-  const line2: string[] = [];
-  const field = c.declared.field[0];
-  if (field) line2.push(entryLabel("field", field));
-  const task = c.declared.task.find((entry) => entry.primary) ?? c.declared.task[0];
-  if (task) line2.push(entryLabel("task", task));
-  const setting = c.declared.setting[0];
-  if (setting) line2.push(entryLabel("setting", setting));
-
-  return { line1: line1.slice(0, 4), line2 };
-}
-
-/** Synth 07: the facts of a build as plain text parts: What was built, Role of AI, Skill needed. No stack. Empty when not classified. */
-export function classificationFacts(c: Classification | null | undefined): string[] {
-  if (!c) return [];
-  const out: string[] = [];
-  for (const facet of ["built", "role", "skill"] as const) {
-    const first = shownValues(c, facet).values[0];
-    if (first) out.push(labelFor(facet, first));
-  }
-  return out;
-}
-
-/* ── CL-07 Part 1b: the two lines a card carries, and one notice (Decision 13) ── */
 
 export interface CardLine {
   /** The main result, the two pinned tools, Code changes. */
@@ -125,7 +69,8 @@ export function cardLines(c: Classification | null | undefined, build: { mainKin
   };
 
   const relations = c.derived.stack?.relations ?? {};
-  const own = d.stack.map((tool) => ({ label: entryLabel("stack", tool), tool }));
+  // Decision 15: a tool that is only mentioned is never on a card, pinned or not.
+  const own = d.stack.filter((tool) => tool.relation !== "mentioned").map((tool) => ({ label: entryLabel("stack", tool), tool }));
   const pinned = own.filter(({ tool }) => tool.pinned).map(({ label }) => label);
   const required = [
     ...own.filter(({ tool }) => tool.relation === "required").map(({ label }) => label),
@@ -158,3 +103,6 @@ export function cardLines(c: Classification | null | undefined, build: { mainKin
       : (act ?? (saidOf(c, "ai-when-used", d.ai_when_used).includes("ai-needed-when-used") ? NOTICE_COPY.needsAi : null));
   return { line1, line2, notice };
 }
+
+/** Line 2 and the one notice, as one run of words. */
+export const underLine = (lines: CardLine): string => [...lines.line2, ...(lines.notice ? [lines.notice] : [])].join(" \u00B7 ");

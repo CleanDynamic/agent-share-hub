@@ -35,6 +35,7 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { hoverFill } from "@/lib/theme/refinedControl";
+import { STATES_COPY } from "@/lib/classify/states";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO } from "@/lib/theme/type";
 import { ChevronDown } from "lucide-react";
@@ -66,28 +67,29 @@ export const EXTRA_COLUMNS: readonly ExtraColumnId[] = ["shape", "task", "settin
     `src/lib/build/buildsColumns.ts`, where the address reads it. */
 export const ALL_COLUMNS = ALL_COLUMN_IDS as readonly ColumnId[];
 
+/** CL-09: the series' words. The ids are the old lists' and stay: readers' saved layouts and addresses hold them. */
 export const COLUMN_NAME: Record<ColumnId, string> = {
   build: "Build",
-  built: "What was built",
-  field: "Field",
-  tools: "Harness",
+  built: "Result",
+  field: "Subject",
+  tools: "Tools",
   steps: "Steps",
   sessions: "Sessions",
   rebuilds: "Rebuilds",
   open: "Open",
-  cost: "Cost to use",
+  cost: "Paid service",
   shape: "Shape",
   task: "Task",
-  setting: "Setting",
-  role: "Role",
-  technique: "Technique",
-  modality: "Modality",
-  method: "Method",
-  autonomy: "Autonomy",
-  data: "Data",
-  oversight: "Oversight",
-  age: "Age",
-  skill: "Skill",
+  setting: "Use context",
+  role: "AI when used",
+  technique: "Techniques",
+  modality: "Inputs and outputs",
+  method: "How it was built",
+  autonomy: "Actions without approval",
+  data: "Information",
+  oversight: "Review",
+  age: "Content notices",
+  skill: "Code changes",
   works: "Model",
   likes: RANGE_FILTERS.likes.name,
   patterns: "Patterns",
@@ -376,7 +378,7 @@ const Blank = Empty;
 
 /** BF-11 (B2): a filtered head is in `--text` at 500 over a 1px `--selected-edge` line, and says so to a screen reader. No icon,
     and pressing it still only sorts: the way to the filter is the Filters button and the chip. The head and its button are named
-    "Autonomy, filtered" by `aria-label`, not by a hidden piece after the name: that gets a space before its comma in some engines,
+    "Actions without approval, filtered" by `aria-label`, not by a hidden piece after the name: that gets a space before its comma in some engines,
     and would join the head's text. */
 const FILTERED_MARK: React.CSSProperties = { fontWeight: 500, borderBottom: `1px solid ${t.selectedEdge}` };
 
@@ -460,7 +462,7 @@ function cellOf(id: ColumnId, row: TableRowView): ReactNode {
     case "open":
       return row.open || <Blank />;
     case "cost":
-      return row.cost || <span style={{ color: t.label }}>Not measured</span>;
+      return row.cost || <span style={{ color: t.label }}>Not recorded</span>;
     default:
       return row.extra?.[id] || <Blank />;
   }
@@ -588,7 +590,7 @@ function numbersOf(columns: readonly ColumnId[], row: TableRowView): PhoneNumber
     .filter((id) => CARD_NUMBERS.has(id))
     .slice(0, 3)
     .map((id): PhoneNumber => {
-      if (id === "cost") return { name: COLUMN_NAME[id], value: row.cost || "Not measured", empty: !row.cost, mono: false };
+      if (id === "cost") return { name: COLUMN_NAME[id], value: row.cost || STATES_COPY.not_recorded, empty: !row.cost, mono: false };
       const value = id === "steps" ? row.steps : id === "rebuilds" ? row.rebuilds : (row.likes ?? 0);
       return { name: COLUMN_NAME[id], value: String(value || 0), empty: !value, mono: true };
     });
