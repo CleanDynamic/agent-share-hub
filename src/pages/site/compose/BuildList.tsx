@@ -1263,7 +1263,8 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
   /* A text whose first line is its name does not say it twice. */
   const words = piece.text.trim();
   const title = stepTitle(piece);
-  const rest = words.startsWith(title) ? words.slice(title.length).trim() : words;
+  /* Only a whole line or sentence is left out: "Run it once, not on every read." under "Run it once" is shown as it was written. */
+  const rest = words.startsWith(title) && /^(\s*$|[.:]?\s*\n|[.:]\s)/.test(words.slice(title.length)) ? words.slice(title.length).replace(/^[.:]?\s*/, "") : words;
   return rest ? <p data-testid="text-sample" style={wholeIf(full, { ...text(textStep.body, 400, t.text2), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 })}>{rest}</p> : null;
 }
 
