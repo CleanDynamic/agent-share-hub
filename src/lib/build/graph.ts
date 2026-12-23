@@ -109,6 +109,8 @@ import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, wi
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
+import { filePayloadOf, fileRefusal, workflowFactsOf, type FileInput, type WorkflowFacts } from "./workflowFacts";
+import type { ReadWorkflow } from "./workflowFile";
 import { commandFactsOf, manualCommandOf, type CommandFacts } from "./commandFacts";
 import { textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
@@ -272,6 +274,8 @@ export interface Step {
   command?: CommandFacts;
   /** TR-06, a text only: its words, and for a plan its items and their recorded states. */
   written?: TextFacts;
+  /** TR-07, a file only: the workflow it holds. */
+  workflow?: WorkflowFacts;
   /** TR-06, a plan in a build: the plan it revises and the plans that revise it, by their numbers (`madePieces`). */
   planLinks?: PlanLinks;
   /** CA-06 P4: the maker's colour for this tile (`payload.colour`, "#RRGGBB"). Absent when it has none; never its parent's. */
@@ -1287,6 +1291,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
   const payload = payloadOf(node);
   // SW-07a P1: an agent inside a team reads each answer it has not made its own from the team.
   const behaviour = (kind === "agent" || kind === "team") && hasBehaviourKeys(payload) ? agentBehaviourOf(payload, team) : null;
+  const workflow = kind === "file" ? workflowFactsOf(payload, node.source_ref) : null;
   const text =
     kind === "agent"
       ? (stringOf(payload.system_prompt) ?? "")
@@ -1354,6 +1359,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "code" ? { language: stringOf(payload.language), filename: stringOf(payload.filename)?.trim() || null, entrypoint: payload.entrypoint === true, ...(partOfOf(payload) ? { partOf: partOfOf(payload) as PartOf } : null), ...(runsWhereOf(payload) ? { runsWhere: runsWhereOf(payload) as string } : null) } : null),
     ...(kind === "command" ? { command: commandFactsOf(payload, node.source_ref) } : null),
     ...(kind === "text" ? { written: textFactsOf(payload, node.source_ref) } : null),
+    ...(kind === "file" && workflow ? { workflow } : null),
     // TR-05: a manual step whose person ran a command keeps its facts as a command does; its words stay the builder's own.
     ...(kind === "manual" && manualCommandOf(payload) ? { command: manualCommandOf(payload) as CommandFacts } : null),
     ...(kind === "check" ? { check: checkFacts(payload, cases) } : null),
@@ -3461,8 +3467,11 @@ export async function addFile(
     preview,
     attached,
     contentHash,
+    workflow,
   }: {
     title: string;
+    /** TR-07: the workflow read from the file, with what was taken out of it. The stored file is already without its secrets. */
+    workflow?: ReadWorkflow | null;
     /** SW-04a: an imported file's content hash, kept on its `source_ref` so the same file sent again is linked to it. */
     contentHash?: string | null;
     /** The file is attached to a prompt's message (`payload.attached`): drawn inside that prompt while it is its only use. */
@@ -3498,7 +3507,7 @@ export async function addFile(
   const node = {
     type: FILE_TYPE,
     title: null,
-    payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null) } as Json,
+    payload: { ...(compact({ title: title.trim(), url, summary, media_id }) as Record<string, Json>), ...counted, ...tileKeys, ...(attached && !parentId ? { attached: true } : null), ...(workflow ? { workflow: workflow.workflow, filename: title.trim(), ...(workflow.secretsRemoved.length > 0 ? { completeness: { secrets_removed: workflow.secretsRemoved } } : null) } : null) } as unknown as Json,
     ...(contentHash ? { source_ref: { content_hash: contentHash } as Json } : null),
   };
   if (parentId) {
@@ -3564,6 +3573,14 @@ export async function setText(node: BuildNode, input: TextInput): Promise<BuildN
   const why = textRefusal(input, CODE_MAX);
   if (why) throw refuse("setText", why);
   return upsertNode(withPayload(node, textPayloadOf(input, payloadOf(node)) as Payload));
+}
+
+/** TR-07 Part 5: a file's name, what it is, and, when it is a workflow, its platform and To use it rows (`filePayloadOf`). */
+export async function setFile(node: BuildNode, input: FileInput): Promise<BuildNode> {
+  if (node.type !== FILE_TYPE) throw refuse("setFile", "Only a file is changed here.");
+  const why = fileRefusal(input);
+  if (why) throw refuse("setFile", why);
+  return upsertNode(withPayload(node, filePayloadOf(input, payloadOf(node)) as Payload));
 }
 
 /** An app or connector the AI used. */

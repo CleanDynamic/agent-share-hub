@@ -23,7 +23,7 @@ import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
-import { Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
+import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
 import { pieceHash } from "@/lib/build/addresses";
@@ -45,7 +45,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { Glyph } from "@/components/brand/Glyph";
-import { NeedIcon, NeedName, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NeedIcon, NeedName, NeedToUse, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
@@ -1306,6 +1306,12 @@ function ListRow({ row }: { row: NeedRow }) {
           <NeedIcon row={row} />
           {body}
         </button>
+      ) : row.kind === "workflow" && row.pieceId ? (
+        /* TR-07: a workflow's row goes to its piece. */
+        <Link to={{ hash: pieceHash({ kind: "node", id: row.pieceId }) }} style={pickFrame}>
+          <NeedIcon row={row} />
+          {body}
+        </Link>
       ) : file && row.steps?.length ? (
         /* UX-03 P3: with nothing to pick into, a file's row still goes to its step. */
         <Link to={{ hash: pieceHash({ kind: "node", id: row.steps[0].id }) }} style={pickFrame}>
@@ -1350,7 +1356,10 @@ export function NeedPanel({ view, onOpenOther, details = [] }: NeedPanelProps) {
               <p style={needGroupHead}>{group.name}</p>
               <div style={column(12)}>
                 {group.rows.map((row, i) => (
-                  <ListRow key={`${row.kind}:${row.title}:${i}`} row={row} />
+                  <Fragment key={`${row.kind}:${row.title}:${i}`}>
+                    <ListRow row={row} />
+                    <NeedToUse row={row} />
+                  </Fragment>
                 ))}
               </div>
               {group.key === noteUnder

@@ -53,6 +53,8 @@ const COMMAND_54 = ((): string => {
 /** 4.1, the plan Step 4 came back with, and 5.1, its revision. */
 const [PLAN, REVISION] = cli.nodes.filter((node) => node.type === "text").map((node) => node.id as string);
 const SEND = idOf(newsletter, "Send the approved issue with its cover");
+/** The workflow the newsletter's last step came back with. */
+const WORKFLOW = newsletter.nodes.find((node) => (node.payload as { workflow?: unknown } | null)?.workflow)?.id as string;
 
 async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1.5, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone });
@@ -437,7 +439,72 @@ test.describe("the tile rule walk", () => {
     expect(draft.errors).toEqual([]);
     await draft.close();
   });
-  test.fixme("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async () => {});
+  test("TR-07: Workflow (07-window-workflow, 08-workflow-in-a-step, 09-panel-workflow)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const shown = await open(browser, seedFor("newsletter"), `/b2/${newsletter.build.slug}#node-${SEND}`, phone);
+      const { page } = shown;
+      const tile = page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`);
+      await expect(tile.getByTestId("output-eyebrow")).toHaveText("Workflow · n8n · 5 nodes", { timeout: 60_000 });
+      await expect(tile.getByTestId("workflow-sample").locator("li")).toHaveText(["1Every Monday 07:00Schedule Trigger", "2Get the approved pageNotion", "3Approved?Filter", "2 more nodes"]);
+      await expect(tile.getByTestId("tile-footer-facts")).toHaveText("Connect Notion and Mailchimp");
+      await bring(page, SEND, phone ? 70 : 220);
+      await frame(page, phone ? "tr-07-tile-390" : "08-workflow-in-a-step");
+
+      if (phone) await tile.click();
+      else await tile.getByRole("button", { name: "Open workflow" }).click();
+      const dialog = page.getByRole("dialog").first();
+      await expect(dialog.getByTestId("workflow-nodes").locator("li").nth(2)).toContainText("Filter · if false, stops");
+      await expect(dialog.getByTestId("workflow-facts")).toContainText("1 auth header removed");
+      await expect(dialog.getByTestId("workflow-file")).toHaveText("send-the-issue.json · 14 KB");
+      if (!phone) await page.setViewportSize({ width: 1440, height: 1700 });
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "tr-07-window-390" : "07-window-workflow");
+      // The graph has the file's four edges; a row under To use it goes back to its node in the list.
+      await dialog.getByRole("radio", { name: "Graph" }).click();
+      await expect(dialog.getByTestId("workflow-edge")).toHaveCount(4);
+      await page.waitForTimeout(200);
+      await frame(page, phone ? "tr-07-graph-390" : "tr-07-graph");
+      await dialog.getByRole("button", { name: /^Database ID\. .*Show node 2/ }).click();
+      await expect(dialog.getByTestId("workflow-nodes").locator("li").nth(1)).toBeFocused();
+      const [file] = await Promise.all([page.waitForEvent("download"), dialog.getByTestId("workflow-download").click()]);
+      expect(file.suggestedFilename()).toBe("send-the-issue.json");
+      await dialog.getByRole("button", { name: "Close" }).click();
+
+      if (!phone) {
+        // The panel: beside the tools, before the files, going to the piece.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const kind = page.getByTestId("need-kind").filter({ hasText: "1 workflow" });
+        await expect(kind).toContainText("Workflow · 9.1");
+        await expect(kind.getByTestId("need-to-use")).toHaveText("To use it Connect Notion and Mailchimp, then replace the database and audience IDs.");
+        await expect(kind.getByRole("link")).toHaveAttribute("href", new RegExp(`#node-${WORKFLOW}$`));
+        await kind.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(300);
+        await frame(page, "09-panel-workflow");
+      }
+      expect(shown.errors).toEqual([]);
+      await shown.close();
+    }
+    // The composer: a row is added by hand, and it is the builder's.
+    const draft = await open(browser, draftSeed("newsletter"), `/compose/${newsletter.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await bring(draft.page, SEND, 150);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`).getByRole("button", { name: "Open workflow" }).click();
+    await draft.page.getByTestId("part-window").getByTestId("window-edit").click();
+    const edit = draft.page.getByTestId("edit-file-dialog");
+    await edit.getByRole("button", { name: "Add a row" }).click();
+    await edit.getByLabel("What row 5 is about").fill("A verified sender address");
+    await frame(draft.page, "tr-07-edit");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(edit).toHaveCount(0);
+    await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${WORKFLOW}"]`).getByRole("button", { name: "Open workflow" }).click();
+    const rows = draft.page.getByTestId("part-window").getByTestId("to-use-row");
+    await expect(rows).toHaveCount(5);
+    await expect(rows.nth(4)).toContainText("You said");
+    await expect(rows.nth(0)).toContainText("From the file");
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
   test.fixme("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async () => {});
   test.fixme("TR-09: what is missing and where it came from", async () => {});
   test.fixme("TR-10: the composer (10-composer-added-step, 11-composer-moved-piece, 12-composer-add)", async () => {});

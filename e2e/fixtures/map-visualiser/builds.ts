@@ -191,13 +191,15 @@ const SEND_WORKFLOW = {
   ],
   edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }, { from: "n3", to: "n4", label: "true" }, { from: "n4", to: "n5" }],
   to_use: [
-    { action: "connect", what: "Notion", note: "Read access to the newsletter database" },
-    { action: "connect", what: "Mailchimp" },
+    { action: "connect", what: "Notion", where: "n2", note: "Read access to the newsletter database" },
+    { action: "connect", what: "Mailchimp", where: "n4" },
     { action: "replace", what: "Database ID", where: "n2" },
     { action: "replace", what: "Audience ID", where: "n4" },
   ],
   importable: true,
 };
+/* TR-07: the file as it is kept: what n8n exports, less the header that was removed. */
+const SEND_FILE = JSON.stringify({ name: "Send the issue", nodes: SEND_WORKFLOW.nodes.map(({ key, name, type, credential }) => ({ id: key, name, type, ...(credential ? { credentials: { account: { name: credential } } } : null) })), connections: {} }, null, 2);
 
 /* A newsletter made from a podcast every week: automation, a light canvas in amber. */
 const newsletterSpec: BuildSpec = {
@@ -228,7 +230,7 @@ const newsletterSpec: BuildSpec = {
     { tool: "n8n", model: "Workflow", date: "2026-11-24", title: "Send", part: "s", fill: "amber", align: "centre", description: "Sends at 7am on Monday to the list.", steps: [
       // TR-00: the tile rule's workflow, 7.1, a File that says what it needs (reference README, Decision 8).
       { kind: "prompt", title: "Send the approved issue with its cover", moment: 7, uses: ["issue-142.md", "cover-142.png"], makes: [
-        ["document", "send-the-issue.json", { title: "Send the issue", filename: "send-the-issue.json", size: 14_000, mime: "application/json", workflow: SEND_WORKFLOW }],
+        ["document", "send-the-issue.json", { title: "Send the issue", filename: "send-the-issue.json", size: 14_000, mime: "application/json", summary: "Every Monday at 07:00, takes the page the editor approved and sends it as a Mailchimp campaign.", workflow: SEND_WORKFLOW, text: SEND_FILE, completeness: { secrets_removed: [{ kind: "authentication_header", count: 1 }] } }],
       ] },
     ] },
   ],

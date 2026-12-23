@@ -50,6 +50,7 @@ import { evalChoicesOf } from "@/lib/build/comparison";
 import { afterForIndex, type FilePlace } from "@/lib/build/fileDrop";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { sentTogetherOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { workflowUpload, type ReadWorkflow } from "@/lib/build/workflowFile";
 import { addFile, placeStepAfter, topSteps, buildSteps, contextRepoSteps, withSentWith, fileKindOf, previewOf, canCheck, resultFactsOf, resultHoldsWord, FILE_TYPE, groupKey, groupOfStep, nestRefusal, groupKind, COMMAND_TYPE, madeFileNamesOf, madeFilesOf, makersOf, RESULT_TYPE, sessionGroups, shownGroups, stepLabel, stepTitle, takesSubagent, testedStepOf, TEXT_TYPE, TOOL_TYPE, usesOf, type ResultInput, type Step } from "@/lib/build/graph";
 import { toolFor } from "@/lib/tools/registry";
 import { addWrittenPrompt } from "@/lib/build/composePrompts";
@@ -133,6 +134,7 @@ import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import { ComposedPanel } from "./ComposedPanel";
 import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
+import { EditFileDialog } from "./EditFileDialog";
 import { EditTextDialog } from "./EditTextDialog";
 import type { SetupPromptWindow as SetupPromptWindowImpl } from "./SetupPromptWindow";
 import { teammateSessions } from "@/lib/build/teammates";
@@ -1532,8 +1534,8 @@ function SandboxPageBody() {
       const part = allParts(steps).find((candidate) => candidate.id === id);
       const type = part ? null : nodeIn(tree, id)?.type;
       if (part?.kind === "prompt" && !part.id.endsWith(":instructions")) setOpenPromptId(id);
-      /* TR-03: a command and a text that came back open in the window a reader has; a text's has Edit (TR-06). */
-      else if (type === COMMAND_TYPE || type === TEXT_TYPE) setSetupOpen(id);
+      /* TR-03: a command, a text and a file that came back open in the window a reader has; a text's and a file's have Edit (TR-06, TR-07). */
+      else if (type === COMMAND_TYPE || type === TEXT_TYPE || (type === FILE_TYPE && makersOf(tree).has(id))) setSetupOpen(id);
       else setEditId(id);
     },
     [steps, select, tree],
@@ -2172,7 +2174,7 @@ function SandboxPageBody() {
 
   const download = useCallback(
     async function again(nodeId: string): Promise<void> {
-      const node = tree.find((candidate) => candidate.id === nodeId);
+      const node = nodeIn(tree, nodeId);
       const payload = (node?.payload ?? {}) as { media_id?: unknown; url?: unknown };
       try {
         if (typeof payload.media_id === "string" && payload.media_id) {
@@ -2284,7 +2286,7 @@ function SandboxPageBody() {
    * insert, so the label follows the insert and comes before anything the List draws from.
    */
   const writeFileTile = useCallback(
-    async (buildId: string, fields: { title: string; media_id: string; size?: number | null; mime?: string | null; preview?: readonly string[] }, place: FilePlace | null): Promise<BuildNode> => {
+    async (buildId: string, fields: { title: string; media_id: string; size?: number | null; mime?: string | null; preview?: readonly string[]; workflow?: ReadWorkflow | null }, place: FilePlace | null): Promise<BuildNode> => {
       const session = await sessionToWrite(place?.session);
       const node = await addFile(buildId, nodes.current(), { ...fields, tile: true, session });
       motion.expect({ kind: "add", keys: [node.id] });
@@ -2317,14 +2319,17 @@ function SandboxPageBody() {
         const id = await ensureBuild();
         const added: { node: BuildNode | null } = { node: null };
         await nodes.run(async () => {
-          const media = await uploadMedia({ buildId: id, file });
+          // TR-07: a workflow file is read first, and stored without its secrets.
+          const workflow = await workflowUpload(file);
+          const kept = workflow?.file ?? file;
+          const media = await uploadMedia({ buildId: id, file: kept });
           if (tile && !parentId) {
-            added.node = await writeFileTile(id, { title: file.name, media_id: media.id, size: file.size, mime: file.type || null, preview: await previewOfFile(file) }, place);
+            added.node = await writeFileTile(id, { title: file.name, media_id: media.id, size: kept.size, mime: file.type || null, preview: await previewOfFile(kept), workflow }, place);
             return;
           }
           // A file attached to a prompt (not sent inside a step) is part of its message, with its size and type for the strip.
           const message = verb === "attach" && !parentId;
-          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, ...(message ? { attached: true, size: file.size, mime: file.type || null } : null) });
+          const node = await addFile(id, nodes.current(), { title: file.name, media_id: media.id, parentId, rows, workflow, ...(message ? { attached: true, size: kept.size, mime: file.type || null } : null) });
           nodes.record(node.id, node);
           added.node = node;
         });
@@ -3728,6 +3733,7 @@ function SandboxPageBody() {
       {actionDialogs}
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
+      <EditFileDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setFileOf(id, input); afterWrite(); }} />
       <EditTextDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setWritten(id, input); afterWrite(); }} />
       <PartWindow
         tree={nodes.tree}

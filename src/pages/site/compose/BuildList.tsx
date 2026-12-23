@@ -82,6 +82,7 @@ import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
 import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { WORKFLOW_COPY, WORKFLOW_TILE_NODES, type WorkflowFacts } from "@/lib/build/workflowFacts";
 import { COMMAND_COPY, commandRunsOf, commandSampleOf, RUN_OPEN_MAX, type CommandFacts } from "@/lib/build/commandFacts";
 import { planSampleOf } from "@/lib/build/textFacts";
 import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
@@ -1310,6 +1311,26 @@ function PlanSample({ items }: { items: readonly string[] }) {
   );
 }
 
+/** TR-07: a workflow's first nodes, numbered, each with its type at the right, and how many more there are. Never an arrow strip: its branches would be lost. */
+function WorkflowSample({ facts }: { facts: WorkflowFacts }) {
+  const more = facts.nodes.length - WORKFLOW_TILE_NODES;
+  return (
+    <ol data-testid="workflow-sample" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
+      {facts.nodes.slice(0, WORKFLOW_TILE_NODES).map((node) => (
+        <li key={node.key} style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
+          <span style={{ ...tnum, minWidth: 16, color: t.label }}>{node.at}</span>
+          {/* Where a card is narrow, the type stands under the name. */}
+          <span style={{ display: "flex", flexWrap: "wrap", columnGap: 12, flexGrow: 1, minWidth: 0 }}>
+            <span style={{ flex: "1 1 136px", minWidth: 0, overflowWrap: "anywhere", color: t.text }}>{node.name}</span>
+            <span style={{ maxWidth: "100%", overflowWrap: "anywhere", color: t.label }}>{node.type}</span>
+          </span>
+        </li>
+      ))}
+      {more > 0 ? <li style={{ paddingLeft: 28 }}>{WORKFLOW_COPY.moreNodes(more)}</li> : null}
+    </ol>
+  );
+}
+
 /** TR-03: a made piece's menu. A reader has the piece menu every step has (CS-05); the builder has Edit, its step, and Remove. */
 function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
   const { phone } = props;
@@ -1345,6 +1366,7 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
       </>
     );
   }
+  if (piece.workflow) return piece.workflow.nodes.length > 0 ? <WorkflowSample facts={piece.workflow} /> : null;
   if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
   if (piece.kind === "command") return piece.command && commandSampleOf(piece.command).length > 0 ? <CommandSample facts={piece.command} /> : null;
   /* TR-06: a plan shows its first two items; a revision shows none, because its line and its foot say what it changes. */
@@ -1439,7 +1461,7 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | nul
             <LinkLines lines={[...callsOf(piece.id, props.steps), ...definesOf(piece.id, props.steps)]} onOpen={props.onSelect} indent={0} />
             <MentionedLine to={refTo({ kind: "node", id: piece.id })} phone={phone} />
             <TileIndentContext.Provider value={0}>
-              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={SAYS_FACTS.has(piece.kind) ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
+              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={SAYS_FACTS.has(piece.kind) || piece.workflow ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
             </TileIndentContext.Provider>
           </>
         ) : usedFoot}

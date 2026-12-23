@@ -6,6 +6,7 @@
 
 import { commandForStorage } from "../../../supabase/functions/_shared/format/command.ts";
 import { textForStorage } from "../../../supabase/functions/_shared/format/text.ts";
+import { workflowForStorage } from "../../../supabase/functions/_shared/format/workflow.ts";
 import { supabase } from "@/integrations/supabase/client";
 import { noteMissingContributorColumn, withContributorColumn } from "./contributors";
 import { checkRows, noteNodes } from "./staleWrites";
@@ -31,10 +32,11 @@ export interface NodeMove {
   position: number;
 }
 
-/** TR-05, TR-06: a command's folder is a label, and a command's and a text's secrets are out, before a row is stored, however it was made. Any other row is returned as it is. */
+/** TR-05 to TR-07: a command's folder is a label, and a command's, a text's and a workflow file's secrets are out, before a row is stored, however it was made. Any other row is returned as it is. */
 export function pieceCleaned<R extends { type?: unknown; payload?: unknown }>(row: R): R {
   const payload = row.payload as Record<string, unknown> | null | undefined;
   if (typeof payload?.command === "string") return { ...row, payload: commandForStorage(payload) };
+  if (payload?.workflow) return { ...row, payload: workflowForStorage(payload) };
   return row.type === "text" && payload ? { ...row, payload: textForStorage(payload) } : row;
 }
 

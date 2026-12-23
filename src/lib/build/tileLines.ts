@@ -28,6 +28,7 @@ import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
 import { commandFooterOf } from "./commandFacts";
 import { TEXT_COPY, textFooterOf } from "./textFacts";
+import { WORKFLOW_COPY, workflowFooterOf } from "./workflowFacts";
 import { VERSION_COPY } from "./agentVersions";
 import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
@@ -75,6 +76,8 @@ export function typeLineOf(step: Step): string {
     case "check":
       return "Check";
     case "file":
+      // TR-07: a file that is a workflow says so, and for which platform.
+      if (step.workflow) return dotted(WORKFLOW_COPY.workflow, step.workflow.platformName);
       return dotted("File", step.fileFacts ? FILE_WORD[step.fileFacts.kind] : null, step.fileFacts ? fileSize(step.fileFacts.size) : null);
     case "manual":
       // SV-28 P4: an Approval step says where nothing was done; its gate line says who approves what.
@@ -169,7 +172,7 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(...(step.written ? textFooterOf(step.written, step.planLinks) : []));
       break;
     case "file":
-      facts.push(step.rows ? counted(step.rows, "row") : null);
+      facts.push(...(step.workflow ? workflowFooterOf(step.workflow) : [step.rows ? counted(step.rows, "row") : null]));
       break;
     default:
       break;

@@ -31,6 +31,7 @@ import { STEP_ANSWERS_COPY } from "@/lib/build/stepAnswers";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
 import { TextActions, TextReader } from "@/components/build/TextWindow";
+import { WorkflowActions, WorkflowReader, workflowFileLine } from "@/components/build/WorkflowWindow";
 import { groupKey, groupKind, KIND_NAME, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
@@ -348,6 +349,8 @@ export function TileBody({ step, props, say }: { step: Step; props: PartWindowPr
       // CA-12 P7: the app, how it was connected, what it did.
       return <ToolTileBody step={step} />;
     case "file":
+      // TR-07: a file that is a workflow: its nodes, its graph, and what a reader does to use it.
+      if (step.workflow) return <WorkflowReader key={step.id} step={step} facts={step.workflow} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           {/* CA-12 P8: its type, name and size, and a preview; a file sent with a step reads as before. */}
@@ -817,8 +820,8 @@ function PartWindowBody(props: PartWindowProps) {
   const around: { name: string; node: ReactNode }[] = !step
     ? []
     : [
-        // TR-05, TR-06: a command's and a text's own windows say what they had, by number.
-        ...(edges && edges.inputs.length > 0 && !step.command && !step.written ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
+        // TR-05 to TR-07: a command's, a text's and a workflow's own windows say what they had, by number.
+        ...(edges && edges.inputs.length > 0 && !step.command && !step.written && !step.workflow ? [{ name: PART_WINDOW_COPY.inputs, node: <InputsSection stepId={step.id} rows={edges.inputs} phone={phone} onOpen={openPiece} chips /> }] : []),
         ...(step.runsWhen ? [{ name: "Only when", node: <Facts facts={[runsWhenLabel(step.runsWhen, props.steps.find((candidate) => candidate.id === step.runsWhen?.decision)?.decision?.questions.find((q) => q.id === step.runsWhen?.question))]} /> }] : []),
         ...(cost && (cost.build || cost.run || cost.daily) ? [{ name: PART_WINDOW_COPY.costs, node: <TileCostLines step={step} audience={props.audience ?? "reader"} groups={props.groups} /> }] : []),
         ...(edges && edges.outputs.length > 0 ? [{ name: PART_WINDOW_COPY.outputs, node: <OutputsSection stepId={step.id} rows={edges.outputs} phone={phone} onOpen={openPiece} /> }] : []),
@@ -831,14 +834,14 @@ function PartWindowBody(props: PartWindowProps) {
   const action = step?.command ? (
     /* TR-05: a command is copied, not edited. */
     <CommandActions facts={step.command} phone={phone} copy={copyAndSay} />
-  ) : step?.written ? (
+  ) : step && (step.written || (step.kind === "file" && step.madeIn && (step.workflow || props.onEditPiece))) ? (
     <>
       {editPiece ? (
         <RecipeButton phone={phone} data-testid="window-edit" onClick={() => { leave(); editPiece(step.id); }}>
           {STEP_WINDOW_COPY.edit}
         </RecipeButton>
       ) : null}
-      <TextActions facts={step.written} copy={copyAndSay} />
+      {step.written ? <TextActions facts={step.written} copy={copyAndSay} /> : step.workflow ? <WorkflowActions facts={step.workflow} onDownload={props.onDownload && (() => props.onDownload?.(step.id))} /> : null}
     </>
   ) : readerKit && (step || result) ? (
     <EditAction kit={readerKit} id={(step ?? result)?.id as string} phone={phone} onLeave={leave} />
@@ -955,6 +958,8 @@ function PartWindowBody(props: PartWindowProps) {
                       {SETUP_WINDOW_COPY.back(setupItem.sessionNumber)}
                     </RecipeButton>
                   ) : null}
+                  {/* TR-07: the file a workflow's window downloads. */}
+                  {step?.workflow ? <span data-testid="workflow-file" style={{ ...text(textStep.meta, 400, t.label), overflowWrap: "anywhere" }}>{workflowFileLine(step.workflow)}</span> : null}
                   {/* LC-05 (R1): the conversation heading in the body counts a step's or a result's comments, so the footer does not. */}
                   {readerKit && result ? (
                     <CommentsHeaded kit={readerKit} ids={[result.id]} on>

@@ -673,8 +673,10 @@ exports[`the card layout of every kind in the fixture (TR-01) > newsletter: eyeb
   },
   {
     "body": [],
-    "eyebrow": "Workflow",
-    "footer": [],
+    "eyebrow": "Workflow · n8n · 5 nodes",
+    "footer": [
+      "Connect Notion and Mailchimp",
+    ],
     "kind": "file",
     "number": "9.1",
     "open": "Open workflow",

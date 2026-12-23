@@ -7,6 +7,7 @@
 import { LANGUAGE_LABEL } from "./codeFields";
 import { CODE_TYPE, COMMAND_TYPE, TEXT_TYPE } from "./graph";
 import { TEXT_COPY, textFactsOf } from "./textFacts";
+import { WORKFLOW_COPY, workflowFactsOf } from "./workflowFacts";
 import { toolName } from "@/lib/tools/registry";
 
 export const OUTPUT_KIND_COPY = {
@@ -41,7 +42,9 @@ export function outputEyebrowOf(node: { type: string; payload?: unknown }, revis
       if (!plan) return [OUTPUT_KIND_COPY.text];
       return [OUTPUT_KIND_COPY.plan, revises ? TEXT_COPY.revisionOf(revises) : plan.kind ? TEXT_COPY.kinds[plan.kind] : null];
     }
-    return [isRecord(payload.workflow) ? OUTPUT_KIND_COPY.workflow : OUTPUT_KIND_COPY.file];
+    const workflow = workflowFactsOf(payload);
+    if (!workflow) return [OUTPUT_KIND_COPY.file];
+    return [OUTPUT_KIND_COPY.workflow, workflow.platformName, workflow.nodes.length > 0 ? WORKFLOW_COPY.nodes(workflow.nodes.length) : null];
   })();
   return parts.filter(Boolean).join(" · ");
 }

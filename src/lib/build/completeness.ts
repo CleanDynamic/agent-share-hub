@@ -26,7 +26,7 @@ export const COMPLETENESS_COPY = {
   allKept: (n: number) => (n === 1 ? "The one line was kept." : `All ${n.toLocaleString("en-GB")} lines were kept.`),
   someKept: (kept: number, of: number) => `${kept.toLocaleString("en-GB")} of ${of.toLocaleString("en-GB")} lines were kept.`,
   howMuchNotKnown: "How much is not known",
-  secret: (label: string, count: number) => `${label.replace(/^an? /, "").replace(/^./, (first) => first.toUpperCase())} · ${count}`,
+  secret: (label: string, count: number) => `${label.replace(/^./, (first) => first.toUpperCase())} · ${count}`,
 } as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -41,8 +41,12 @@ export function completenessOf(payload: unknown): Completeness {
   return { cut, secrets, unknown: said.unknown === true };
 }
 
+/** What a structured file's credentials are called; the rest are the shared list's own labels, without their article. */
+const STRUCTURED: Readonly<Record<string, string>> = { authentication_header: "auth header", credential_value: "credential value" };
+export const removedKindLabel = (kind: string): string => STRUCTURED[kind] ?? secretKindLabel(kind).replace(/^an? /, "");
+
 /** "OpenAI key · 2", one for each kind; empty when none was removed. */
-export const secretLines = (missing: Completeness): string[] => missing.secrets.map((one) => COMPLETENESS_COPY.secret(secretKindLabel(one.kind), one.count));
+export const secretLines = (missing: Completeness): string[] => missing.secrets.map((one) => COMPLETENESS_COPY.secret(removedKindLabel(one.kind), one.count));
 
 /* ── "I pasted only part of it" (TR-06 Part 5, TR-09 Part 4) ── */
 
