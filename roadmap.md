@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Apply TR-02 and TR-05 unchanged in order; verified byte-identical copies, no builds awaiting recount, the build timestamp trigger re-enabled, and the active Command tile type. Types refreshed.
+
 - [x] Apply the missing CN-00 prerequisite, then CN-09, CN-10 and CN-12 unchanged in separate transactions; verified byte-identical copies, access rules, triggers, live comment publication, signed-out reads and profile reuse RPC. Types refreshed; 29 focused tests passed.
 
 - [x] Apply CM-01, CM-10, CM-11 still-open, and CM-11 runner-standing unchanged in separate transactions; verified four starting spaces use suntzu and create_post retains kind writes. Generated types refreshed.
