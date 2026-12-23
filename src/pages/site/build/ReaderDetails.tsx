@@ -18,7 +18,7 @@ import { useSharedSelection } from "./readerSelection";
 export const READER_DETAILS_COPY = {
   label: "Details",
   empty: "Select a step to see its details",
-  open: (number: string) => (number ? `Open Step ${number}` : "Open step"),
+  open: (number: string) => (number ? (number.includes(".") ? `Open ${number}` : `Open Step ${number}`) : "Open step"),
   harness: "Harness",
   model: "Model",
   uses: "Inputs",
@@ -37,7 +37,8 @@ function find(steps: readonly ReaderStep[], id: string): ReaderStep | null {
 
 export function ReaderDetails({ steps }: { steps: BuildStepsView }) {
   const shared = useSharedSelection();
-  const entry = shared?.selectedId ? find(steps.steps, shared.selectedId) : null;
+  /* TR-03: a piece a step brought back is selected and shown as a step is. */
+  const entry = shared?.selectedId ? (find(steps.steps, shared.selectedId) ?? find((steps.made ?? []).map((piece) => piece.entry), shared.selectedId)) : null;
   if (!shared) return null;
   if (!entry) {
     return (

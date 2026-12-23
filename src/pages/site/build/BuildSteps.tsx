@@ -14,9 +14,12 @@
    WHAT YOU NEED. No module: the column on the surface. Sections are an eyebrow over a hairline and rows 48 high; a
    Tools and models row leads with its mark at 28; a file has Download (secondary 26). */
 
+import { useSayCopied } from "@/components/build/justCopied";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
-import { outputsOfFiles } from "@/lib/build/stepGroups";
+import { outputsOfFiles, placeNameOf } from "@/lib/build/stepGroups";
+import { refKindOf } from "@/lib/build/postRefs";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
+import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
@@ -42,7 +45,7 @@ import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
 import { typeLineOf } from "@/lib/build/tileLines";
 import { Glyph } from "@/components/brand/Glyph";
-import { NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NeedIcon, NeedName, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { centre, focusable, PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
@@ -66,6 +69,7 @@ import { dividers, type ListResult } from "../compose/buildListModel";
 import { GroupLabelsProvider } from "../compose/groupLabels";
 import { sourceSessions } from "../compose/sourcesModel";
 import { rowLit, useSharedSelection } from "./readerSelection";
+import { addressedStep, landOnTile, landWhenDrawn, mapTileOf, useSelectionAddress } from "./selectionAddress";
 import { PickLight } from "./pickLight";
 import { hasBeforeYouSend, BeforeYouSend } from "./BeforeYouSend";
 import { modelLabel } from "@/lib/models/registry";
@@ -76,10 +80,9 @@ import { copiesTogether, copyTogether, isMessage } from "@/lib/build/copyTogethe
 import { metaLine, sentModelOf } from "@/lib/build/attachments";
 import { MessageMetaLine, ReaderAttachmentStrip } from "@/components/build/AttachmentStrip";
 import { TeamLinesContext } from "@/components/build/teamLines";
-import { scrollBehavior } from "@/lib/theme/motion";
 import type { BuildStepsView } from "./buildModel";
 import { DONE } from "@/lib/copy/copy";
-import { StepsFullContext, shownInFull, type StepsFull } from "@/pages/site/compose/stepFull";
+import { StepsFullContext, type StepsFull } from "@/pages/site/compose/stepFull";
 
 /** How long the step a chip or an address named stays ringed. */
 export const RING_MS = 1200;
@@ -173,8 +176,7 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
   const go = useCallback((id: string) => {
     const at = document.getElementById(stepDomId(id));
     if (!at) return;
-    /* BP-04: a step shown in full is taller than the window: it lands on its top, under the site's bar (`scroll-padding-top`). */
-    at.scrollIntoView?.({ behavior: scrollBehavior(), block: shownInFull(at) ? "start" : "center" });
+    landOnTile(at);
     clearTimeout(timer.current);
     setRinged(id);
     timer.current = setTimeout(() => setRinged(null), RING_MS);
@@ -191,10 +193,10 @@ export function useStepsList(view: BuildStepsView, phone: boolean) {
     visit(steps);
     // SW-05: a piece a session built opens its window like any step.
     visit((view.built ?? []).map((piece) => piece.entry));
-    // WD-14: the code a step made opens its window too.
-    visit((view.madeCode ?? []).map((piece) => piece.entry));
+    // TR-03: every piece a step brought back opens its window too.
+    visit((view.made ?? []).map((piece) => piece.entry));
     return out;
-  }, [steps, view.built, view.madeCode]);
+  }, [steps, view.built, view.made]);
   /* Prompt 22: the Map is offered on a phone too, read only, in a well that pans and zooms. */
   const map = lens === "map" && view.mapAvailable;
   return { lens, setLens, ringed, open, setOpen, go, raw, names, flat, map };
@@ -442,6 +444,8 @@ const TILE_KIND: Record<string, string> = { prompt: "Prompt", code: "Code", file
 export function stepHead(step: Step): { label: string; rest: string } {
   const [kind, ...more] = typeLineOf(step).split(" · ");
   const word = kind || TILE_KIND[step.kind] || step.kind;
+  // TR-03: a piece inside a step is named by its number and its step, "4.2 · Code · Step 4".
+  if (step.madeIn) return { label: placeNameOf(step.number, refKindOf(step)), rest: more.join(" · ") };
   return { label: step.number ? `Step ${step.number} · ${word}` : word, rest: more.join(" · ") };
 }
 
@@ -579,7 +583,7 @@ export const MAP_HINT_COPY = {
 
 export function StepsList({ view, phone, announce, titled = false }: StepsListProps) {
   /** WD-00 follow-up: what each session built, so a built piece opens its window as a step does. */
-  const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.madeCode ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.madeCode]);
+  const builtPieces = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
   const { steps } = view;
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, flat, map } = local;
@@ -593,6 +597,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const [ownSelected, setOwnSelected] = useState<string | null>(null);
   const selectedId = shared ? shared.selectedId : ownSelected;
   const select = (id: string | null) => (shared ? shared.select(id) : setOwnSelected(id));
+  /* CN-11: the step selected, here or on any map, is the page's address. */
+  useSelectionAddress(selectedId, Boolean(shared));
 
   /* BP-03 (README Decision 2): every session starts folded, whatever the builder left open for the composer; a reader can fold
      or open any of them, for this visit only. */
@@ -603,9 +609,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** The session that holds a step, a tile inside one, or a piece a session built. */
   const topIds = useMemo(() => new Set(steps.map((entry) => entry.step.id)), [steps]);
-  /** TR-04: the step holding a tile: the step it was sent with, or the step that made it. */
-  const holderOf = (id: string) => groupOfTile(steps, id) ?? Object.entries(view.map?.outputs ?? {}).find(([, pieces]) => pieces.some((piece) => piece.id === id))?.[0] ?? null;
-  const sessionHolding = (id: string) => sessions.find((session) => session.stepIds.includes(id))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
+  /** TR-03: the top-level step a piece is inside: by its nesting, or the step that brought it back. Null for a step of its own. */
+  const makerOf = useMemo(() => new Map((view.made ?? []).flatMap((piece): [string, string][] => (piece.madeBy ? [[piece.entry.step.id, piece.madeBy.id]] : []))), [view.made]);
+  const holderOf = (id: string): string | null => {
+    const maker = makerOf.get(id);
+    return groupOfTile(steps, id) ?? (maker ? (groupOfTile(steps, maker) ?? maker) : null);
+  };
+  const sessionHolding = (id: string): string | undefined => sessions.find((session) => session.stepIds.includes(id) || session.stepIds.includes(holderOf(id) ?? ""))?.key ?? view.built?.find((piece) => piece.entry.step.id === id)?.session ?? undefined;
   /* CA-17 P6: with two or more parts each part has its head, as in the composer, without its controls. */
   const theme = useResolvedTheme();
   const partsModel = useMemo(() => listPartsOf(view.making, view.groups ?? [], theme), [view.making, view.groups, theme]);
@@ -704,7 +714,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   useEffect(() => {
     if (!view.focus || view.focus.head) return;
     /* MV-06: on the Map by moments, the step is selected, which the Map rings, as `ReaderMap` rang what an address named. */
-    if (map && placesSessions(view)) select(view.focus.id);
+    /* CN-11: on the List too, so a reload brings the selection back. An old address the reader has since moved on from is not. */
+    if ((map && placesSessions(view)) || (flat.has(view.focus.id) && addressedStep() === view.focus.id)) select(view.focus.id);
     revealStep(view.focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addressed]);
@@ -744,19 +755,20 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     else setPart(refTo({ kind: "node", id }));
   };
   /* BP-07 (BP README Decision 13): at 1024 and up a click on a Map tile picks the step: Details shows it and the Map rings it. It
-     is opened in the List the one way a step is (`revealStep`): its part and session open now, and once the List shows it is
-     scrolled to and rung. */
-  const revealOnList = useRef<string | null>(null);
+     is opened in the List the one way a step is (`revealStep`): its part and session open now.
+     CN-11: whatever was selected, on either, is in view on the one switched to: on the List it is revealed and rung, on the Map
+     its tile comes to the middle, as it does on the List. */
   const pickOnMap = (id: string) => {
     select(id);
     openHolders(id);
-    revealOnList.current = id;
   };
+  const mapWas = useRef(map);
   useEffect(() => {
-    if (map || !revealOnList.current) return;
-    const id = revealOnList.current;
-    revealOnList.current = null;
-    revealStep(id);
+    if (mapWas.current === map) return;
+    mapWas.current = map;
+    if (!selectedId) return;
+    if (!map) return revealStep(selectedId);
+    return landWhenDrawn(() => mapTileOf(selectedId) ?? mapTileOf(holderOf(selectedId) ?? ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
   /* BP-07: the side column holds Details alone while the Map shows. */
@@ -787,8 +799,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (!tileFocusKey || !at) return;
     const group = holderOf(at.id);
     if (!group) return;
-    // TR-04: a piece a step made is selected where it stands: the List shows it in its step at every width.
-    if (detailsShown || !groupOfTile(steps, at.id)) {
+    if (detailsShown) {
       select(at.id);
       return;
     }
@@ -908,10 +919,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     ? { parts: partsModel.list.map((entry) => ({ ...entry, view: { ...entry.view, collapsed: foldedParts.has(entry.view.key) } })), withAbove: partsModel.withAbove, onToggle: (key: string) => setFoldedParts((before) => { const next = new Set(before); if (next.has(key)) next.delete(key); else next.add(key); return next; }) }
     : undefined;
   const registry = useMemo<PartRegistry>(() => new Map(), []);
+  const sayCopied = useSayCopied();
   const copyStep = (id: string) => {
     const entry = flat.get(id);
     if (!entry) return;
-    void view.onCopy(copyTextOf(entry)).then((done) => done && announce(DONE.copied));
+    void view.onCopy(copyTextOf(entry)).then((done) => {
+      if (!done) return;
+      announce(DONE.copied);
+      sayCopied(id);
+    });
   };
   /* CS-05: Copy on a piece menu. A step is its own text; a session or a part is its steps' texts one after another, in the order the
      List draws them. */
@@ -926,15 +942,22 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     return {
       copy: (size: WorkSize, piece: PieceRef) => {
         const entries = size === "step" ? [flat.get(piece.id ?? "")].filter((entry): entry is ReaderStep => Boolean(entry)) : size === "session" ? (bySession.get(piece.key ?? "") ?? []) : (piece.keys ?? []).flatMap((key) => bySession.get(key) ?? []);
-        if (entries.length > 0) void view.onCopy(textOf(entries)).then((done) => done && announce(DONE.copied));
+        if (entries.length > 0)
+          void view.onCopy(textOf(entries)).then((done) => {
+            if (!done) return;
+            announce(DONE.copied);
+            if (size === "step" && piece.id) sayCopied(piece.id);
+          });
       },
     };
-  }, [steps, flat, view, announce]);
+  }, [steps, flat, view, announce, sayCopied]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
-    for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session }];
+    for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];
+    // AG-01: then the agents the session changed.
+    for (const piece of view.changed ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), piece];
     return out;
-  }, [view.built]);
+  }, [view.built, view.changed]);
   const windowOutputs = view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined;
   const listProps: BuildListProps = {
     reader: true,
@@ -1094,6 +1117,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         onCloseAutoFocus={onCloseAutoFocus}
       />
       <PartWindow
+        tree={view.tree}
         steps={raw}
         groups={view.groups ?? []}
         names={names}
@@ -1136,7 +1160,7 @@ function NeedGroupBlock({ group, onOpen }: { group: NeedGroup; onOpen: (row: Nee
           /* BP-05 Part 2: the name over its line, never a label and value pair. */
           const words = (
             <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
-              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
+              <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}><NeedName row={row} /></span>
               {line ? <span style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
               {row.extra ? <span data-testid="need-extra" style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.extra}</span> : null}
             </span>
@@ -1198,8 +1222,8 @@ function ListRow({ row }: { row: NeedRow }) {
   const line = needLine(row);
   const body = (
     <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flexGrow: 1, textAlign: "left" }}>
-      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}>{row.title}</span>
-      {/* CA-04 P5: a tool connected by MCP says how ("MCP server · at a web address · ..."); for a tool it is the line. */}
+      <span style={{ ...text(14, 600, t.text), lineHeight: "18px", overflowWrap: "anywhere" }}><NeedName row={row} /></span>
+      {/* CA-04 P5: a tool connected by MCP says how ("MCP server · Remote · ..."); for a tool it is the line. */}
       {line ? <span data-testid={row.kind === "tool" && row.extra ? "need-extra" : undefined} style={{ ...text(13, 400, t.label), lineHeight: "18px", overflowWrap: "anywhere" }}>{line}</span> : null}
     </span>
   );

@@ -73,7 +73,7 @@ export default function ModalsDemo(_: DesignPageProps) {
   if (modal === "tool") return <AddToolDialog {...open} onAdd={noop} />;
   if (modal === "check") return <AddCheckDialog {...open} onAdd={noop} />;
   if (modal === "code") return <AddCodeDialog {...open} onAdd={noop} seed={CODE} />;
-  if (modal === "agent") return <AddAgentDialog {...open} onAdd={noop} nextNumber={4} teamsAvailable />;
+  if (modal === "agent") return <AddAgentDialog {...open} onAdd={noop} nextNumber={4} />;
   if (modal === "decision") return <AddDecisionDialog {...open} onAdd={noop} codeTiles={[]} stepChoices={[]} />;
   if (modal === "repo") return <AddRepoDialog {...open} onAdd={noop} fetchRepo={() => Promise.resolve({ language: "TypeScript", licenceSpdx: "MIT", licenceName: "MIT License", pushedAt: "2026-10-01T00:00:00Z", stars: 30_000, fetchedAt: "2026-10-22T00:00:00Z" } as never)} />;
   if (modal === "system") return <AddSystemPromptDialog {...open} onAdd={noop} prompts={[{ id: "p1", label: "1 Create the prompts" }]} session="s1" />;

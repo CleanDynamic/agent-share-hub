@@ -124,8 +124,8 @@ describe.each([
   { device: "a phone", width: 390, phone: true },
 ])("CA-10 · every other Add item visibly does something, on $device", ({ width, phone }) => {
   const dialogs: [RegExp, RegExp][] = [
-    // SW-07 P2: the Agent progression's window is named by its first question.
-    [/^Agent/, /what is it called/i],
+    // AG-02: Add an agent's window is named by what it asks first.
+    [/^Agent/, /what are you recording/i],
     // SW-07 P1: the Tool progression's window is named by its first question.
     [/^Tool/, /which tool/i],
     // SW-08 P2: the Manual step progression's window is named by its first question.

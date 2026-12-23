@@ -37,6 +37,7 @@ import { EditorLoadState } from "./EditorLoadState";
 import { Button } from "@/components/brand/Button";
 import { Panel, PanelHead } from "@/components/brand/Panel";
 import { LoadingRegion, Skeleton } from "@/components/brand/Skeleton";
+import type { CrumbNote } from "@/components/shell/breadcrumbTrail";
 import { useFinePointer, useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -74,11 +75,13 @@ export interface ComposeCover {
 
 export interface ComposePublished {
   slug: string;
+  /** CN-12: the handle of the builder told that their build was rebuilt; null when nobody was. */
+  told?: string | null;
 }
 
 export interface ComposeViewProps {
   /** CM-06 Part 4: "Replying to '<post title>'" when the build is made in reply to a post. */
-  replyingTo?: string | null;
+  answering?: CrumbNote | null;
   fit?: "board" | "content";
   status: ComposeStatus;
   onRetry: () => void;
@@ -111,7 +114,7 @@ export interface ComposeViewProps {
   slug: string | null;
   published: ComposePublished | null;
   publishing: boolean;
-  onPublish: () => void;
+  onPublish: (options?: { reply?: boolean }) => void;
 
   cover: ComposeCover | null;
   /** 0 to 1 while a file is going up; null otherwise. */
@@ -653,7 +656,7 @@ export function ComposeView(props: ComposeViewProps) {
             Preview
           </LinkButton>
           <div style={{ flexGrow: 1 }}>
-            <Button size={48} fontSize={textStep.body} fullWidth disabled={publishDisabled} onClick={props.onPublish}>
+            <Button size={48} fontSize={textStep.body} fullWidth disabled={publishDisabled} onClick={() => props.onPublish()}>
               {publishLabel}
             </Button>
             {lines}
@@ -675,7 +678,7 @@ export function ComposeView(props: ComposeViewProps) {
             Preview
           </LinkButton>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-            <Button size={42} fontSize={textStep.body} disabled={publishDisabled} onClick={props.onPublish}>
+            <Button size={42} fontSize={textStep.body} disabled={publishDisabled} onClick={() => props.onPublish()}>
               {publishLabel}
             </Button>
             {lines}

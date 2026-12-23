@@ -62,3 +62,12 @@ export async function isFollowingMaker(followerId: string, makerId: string): Pro
   if (response.error) throw failure("isFollowingMaker", followerId, response);
   return (response.data ?? []).length > 0;
 }
+
+/** CN-05: the people among `userIds` that `followerId` follows. One request; none for no ids. */
+export async function followedAmong(followerId: string, userIds: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(userIds)].filter((id) => id && id !== followerId).slice(0, 200);
+  if (ids.length === 0) return new Set();
+  const response = await supabase.from("follows").select("following_id").eq("follower_id", followerId).in("following_id", ids).limit(ids.length);
+  if (response.error) throw failure("followedAmong", followerId, response);
+  return new Set(((response.data ?? []) as { following_id: string }[]).map((row) => row.following_id));
+}

@@ -22,6 +22,7 @@ import { readOf, type ReadLike } from "@/components/pagestate/pageStateModel";
 import { Button } from "@/components/brand/Button";
 import { FilterChip } from "@/components/brand/FilterChip";
 import { Glyph } from "@/components/brand/Glyph";
+import { NewPill } from "@/components/shell/NewPill";
 import { IconButton } from "@/components/brand/IconButton";
 import { FeedPost } from "@/components/gallery/FeedPost";
 import { X_FEED, xGrid } from "@/components/gallery/xFeed";
@@ -32,20 +33,19 @@ import { ReplyAnatomy } from "@/pages/site/openbuilds/PostReplies";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { TextTabs } from "@/components/vision/TextTabs";
 import { PageLink as Link } from "@/lib/routing/PageLink";
-import { ring, touchArea } from "@/lib/theme/controls";
+import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 
 import { PhoneHome } from "./PhoneHome";
 import { SITE_NAV } from "@/components/shell/siteNav";
-import { YourThreads } from "@/pages/site/openbuilds/YourThreads";
-import type { ThreadRow } from "@/pages/site/openbuilds/yourThreads";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
 import { FeedBones, HomeColumns, HomeControl, HomeLoadingView, Rule, SectionBones, ellipsis, text, useHomeLayout } from "./HomeFrame";
 import {
   HOME_FILTERS,
+  answersLine,
   atHandle,
   matchesFilter,
   shortAgo,
@@ -66,6 +66,7 @@ import {
   REQUESTS_COPY,
   type StillOpenScope,
 } from "./homeModel";
+import { HOME_THREADS_COPY, type HomeThreadRow } from "./homeThreads";
 import type { HomeReplyGroup, HomeTopicPost } from "./homeTopics";
 import { signInSentence, EMPTY } from "@/lib/copy/copy";
 
@@ -140,8 +141,8 @@ export interface HomeViewProps {
   /* The right panel */
   /** UX-08 P3: what is still open. */
   requests: Loadable<readonly HomeRequestRow[]>;
-  /** CM-09: Your threads, which takes the open-work panel's place once following is live. Absent: today's panel. */
-  threads?: readonly ThreadRow[];
+  /** CN-05 H4: the reader's threads with something new, in Requests for help's place once the read points are live. Empty: neither is drawn. Absent: Requests for help. */
+  threads?: readonly HomeThreadRow[];
   /** UX-08 P3: whose topics `requests` holds: the reader's spaces (the default), or all of OpenBuilds when signed out. */
   stillOpenScope?: StillOpenScope;
   /** The maker's published builds: the studio's third section, and the right panel's when it has nothing else and the studio is not drawn. Absent: none. */
@@ -428,40 +429,6 @@ export function FeedHead({ scope, onScopeChange, filter, onFilterChange }: Pick<
   );
 }
 
-/** "3 new since you looked": centred, small, Inverse fill with an up arrow. Choosing it adds the items at the top in place. */
-export function NewPill({ count, onShow }: { count: number; onShow: () => void }) {
-  const phone = useIsPhone();
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  if (count <= 0) return null;
-  return (
-    <div style={{ display: "flex", justifyContent: "center", padding: "12px 16px 0" }}>
-      <button
-        type="button"
-        data-testid="home-new-pill"
-        onClick={onShow}
-        {...handlers}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          height: 32,
-          ...touchArea(phone),
-          padding: "0 12px 0 8px",
-          backgroundColor: t.inverse,
-          border: 0,
-          borderRadius: r.full,
-          ...text(13, 500, t.onInverse, { lineHeight: "normal" }),
-          cursor: "pointer",
-          ...ring(state.focusVisible),
-        }}
-      >
-        <Glyph name="up" size={16} />
-        {`${count} new since you looked`}
-      </button>
-    </div>
-  );
-}
-
 /** An item of the feed: 12 above and below and 16 at the sides (prompt 29a: two items are 24 apart, no line), skipped by the renderer while it is off screen. `divided` is the profile's note, which keeps its hairline. */
 function FeedItemFrame({ height, divided = false, children, ...rest }: { height: number; divided?: boolean; children: ReactNode; "data-kind": string; "data-testid"?: string }) {
   return (
@@ -487,6 +454,8 @@ export function BuildItem({ item, srcByPath, now, onNear }: { item: HomeBuildPos
           engagement={item.engagement}
           now={now}
           x="desktop"
+          reason={item.reason}
+          answers={item.answers ? answersLine(item.answers) : null}
         />
       </div>
     </FeedItemFrame>
@@ -509,6 +478,7 @@ export function TopicItem({ item, actions }: { item: HomeTopicPost; actions?: Ho
         <PostCard
           x="desktop"
           card={item.card}
+          reason={item.reason}
           topic={
             actions
               ? {
@@ -541,7 +511,7 @@ export function TopicItem({ item, actions }: { item: HomeTopicPost; actions?: Ho
  */
 export function ReplyGroupItem({ item }: { item: HomeReplyGroup }) {
   const name = item.topic.author.name;
-  const line = [atHandle(item.topic.author.handle), item.topic.age].filter(Boolean).join(" · ");
+  const line = [atHandle(item.topic.author.handle), item.topic.age, item.reason].filter(Boolean).join(" · ");
   return (
     <FeedItemFrame height={200} data-kind="reply_group" data-testid="home-feed-item">
       <article aria-label={`${item.count} in ${item.topic.heading || "Untitled post"}`}>
@@ -686,18 +656,36 @@ export function RequestsSection({ requests, scope = "spaces" }: { requests: Home
   );
 }
 
+/** CN-05 H4: the reader's threads that hold something new, newest first. A row opens at the first reply they have not seen. */
+export function ThreadsSection({ rows }: { rows: readonly HomeThreadRow[] }) {
+  return (
+    <section aria-label={HOME_THREADS_COPY.title}>
+      <SectionHead title={HOME_THREADS_COPY.title} to={SITE_NAV.openbuilds} openName="OpenBuilds" headingLevel={2} />
+      {rows.map((row) => (
+        <RowLink key={row.key} to={row.href} data-testid="home-thread-row">
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: "block", ...rowTitle(), ...ellipsis }}>{row.title}</span>
+            <span style={{ display: "block", ...rowMeta(), ...ellipsis }}>{row.detail}</span>
+          </span>
+        </RowLink>
+      ))}
+    </section>
+  );
+}
+
 /** UX-03 P6: a list module is drawn while it loads or fails, and once it holds at least one row. */
 const listShown = (value: Loadable<readonly unknown[]>): boolean => value.status === "loading" || value.status === "error" || (value.status === "ready" && value.data.length > 0);
 
 /** The right panel: what is open in the reader's spaces. With nothing there, the maker's published builds, where the studio is not on the page to hold them. */
-function Room(props: HomeViewProps & { studioShown: boolean }) {
+function roomParts(props: HomeViewProps, studioShown: boolean): ReactNode[] {
   const parts: ReactNode[] = [];
-  if (props.threads) parts.push(<YourThreads key="threads" threads={props.threads} waiting={[]} notificationsTo={SITE_NAV.activity} />);
-  else if (listShown(props.requests)) parts.push(<RequestsSection key="requests" requests={props.requests} scope={props.stillOpenScope} />);
-  if (parts.length === 0 && !props.studioShown && publishedHas(props.published)) {
+  if (props.threads) {
+    if (props.threads.length > 0) parts.push(<ThreadsSection key="threads" rows={props.threads} />);
+  } else if (listShown(props.requests)) parts.push(<RequestsSection key="requests" requests={props.requests} scope={props.stillOpenScope} />);
+  if (parts.length === 0 && !studioShown && publishedHas(props.published)) {
     parts.push(<PublishedSection key="published" published={props.published.data} onCopyLink={props.onCopyLink} />);
   }
-  return <>{parts.flatMap((part, index) => (index === 0 ? [part] : [<Rule key={`rule-${index}`} />, part]))}</>;
+  return parts;
 }
 
 /* ═════════ the page ═════════ */
@@ -717,6 +705,7 @@ export function HomeView(props: HomeViewProps) {
       </>
     );
   }
+  const room = roomParts(props, layout === "three");
   const line = props.drafts.status === "ready" ? <DraftsLine drafts={props.drafts} sessions={props.sessions} /> : null;
   return (
     <>
@@ -727,7 +716,9 @@ export function HomeView(props: HomeViewProps) {
         top={layout === "one" && line ? line : undefined}
         left={<Studio {...props} />}
         centre={<Feed {...props} line={layout === "two" ? line : undefined} />}
-        right={<Room {...props} studioShown={layout === "three"} />}
+        right={room.length > 0 ? room.flatMap((part, index) => (index === 0 ? [part] : [<Rule key={`rule-${index}`} />, part])) : null}
+        // CN-05 H4: with no thread to come back to, the section is left out and no empty panel stands in its place.
+        omitEmptyRight={props.threads !== undefined}
       />
     </>
   );

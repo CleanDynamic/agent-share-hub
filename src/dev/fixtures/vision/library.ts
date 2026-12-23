@@ -23,8 +23,7 @@ export const visionLibraryCollections: CollectionEntry[] = [
 
 export const visionLibraryChanges: LibraryChange[] = [
   { id: "ch1", tag: "EDITED", item: "Summary on one prompt", detail: "1 line changed", age: "2d" },
-  { id: "ch2", tag: "REMOVED", item: "Tone checker agent", detail: "build unpublished, your snapshot kept", age: "3d" },
-  { id: "ch3", tag: "REBUILD", item: "Account research brief", detail: "rebuilt by @dax", age: "5h" },
+  { id: "ch2", tag: "REMOVED", item: "Tone checker agent", detail: "your saved copy is kept", age: "" },
 ];
 
 const STATES: Record<string, ItemState> = { Same: "same", Edited: "edited", Removed: "removed" };
@@ -65,8 +64,8 @@ export function visionLibraryProps(state: DesignState = "populated"): LibraryVie
     changes:
       status === "ready" && !empty
         ? {
-            figure: "3 changes",
-            parts: [{ text: "Since your last visit" }, { text: "3 edited" }, { text: "1 removed", tone: "breakage" }],
+            figure: "2 changes",
+            parts: [{ text: "Last 14 days" }, { text: "1 edited" }, { text: "1 removed", tone: "breakage" }],
             to: "/notifications",
             rows: visionLibraryChanges,
           }

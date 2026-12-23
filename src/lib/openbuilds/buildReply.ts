@@ -1,16 +1,18 @@
 // CM-06 Part 4: Build a reply. The reply box's text action opens the composer replying to a post (`/compose/new?reply=<post id>`);
-// the composer says "Replying to '<post title>'", and posting the build posts the reply with the build attached, once. The build's
+// the composer says "Answering ‘<post title>’" after its breadcrumb (CN-07), and Post and reply posts the build and the reply with
+// the build attached, once. Post posts the build alone. The build's
 // page then says "Shared in reply to '<post title>'".
 //
 // Nothing new is stored: the reply is an ordinary reply attaching the build (create_post), so "once" is a read of the post's replies
 // by the builder that already attach it, and "Shared in reply to" is the same read from the build's side.
 
+import { plainWords } from "@/lib/references/references";
 import { createReply } from "./posts";
 import { db, postLayerError } from "./types";
 import { currentUserId } from "@/lib/social/types";
 
 export const BUILD_REPLY_COPY = {
-  replying: (title: string) => `Replying to '${title}'`,
+  answering: "Answering",
   shared: (title: string) => `Shared in reply to '${title}'`,
   posted: "Your reply is in the post.",
   failed: "The build is posted, but the reply didn't send. Open the post to reply with it.",
@@ -22,6 +24,9 @@ export const BUILD_REPLY_PARAM = "reply";
 
 export const buildReplyHref = (postId: string): string => `/compose/new?${BUILD_REPLY_PARAM}=${encodeURIComponent(postId)}`;
 
+/** CN-07 (H10): what stands after the composer's breadcrumb: the words, the topic's name and its page. */
+export const answeringNote = (target: ReplyTarget): { words: string; label: string; href: string } => ({ words: BUILD_REPLY_COPY.answering, label: target.title, href: `/openbuilds/topics/${target.id}` });
+
 /** The post a composer address replies to, or null. */
 export function replyTargetOf(search: string): string | null {
   const id = new URLSearchParams(search).get(BUILD_REPLY_PARAM)?.trim() ?? "";
@@ -29,10 +34,10 @@ export function replyTargetOf(search: string): string | null {
 }
 
 /** A post's heading: its title, else its first line (as `headingOf` reads a post). */
-const headingOfRow = (row: { title?: string | null; body?: string | null } | null | undefined): string => {
+export const headingOfRow = (row: { title?: string | null; body?: string | null } | null | undefined): string => {
   const title = row?.title?.trim();
   if (title) return title;
-  const first = (row?.body ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";
+  const first = plainWords(row?.body ?? "").split("\n").map((line) => line.trim()).find((line) => line.length > 0) ?? "";
   return first.length > 80 ? `${first.slice(0, 79)}…` : first || BUILD_REPLY_COPY.untitled;
 };
 

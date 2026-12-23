@@ -17,7 +17,39 @@ export interface ProgressionQuestion<A = unknown> {
   required?: boolean;
   /** Whether it is asked given the answers so far. Absent: always. */
   shownWhen?: (answers: A) => boolean;
+  /** AG-02: a screen before the questions ("What are you recording?"): it picks them, so it is not counted and the review does not list it. */
+  lead?: boolean;
+  /** AG-02: not asked. The review lists it under More detail, with Edit. */
+  aside?: boolean;
 }
+
+/**
+ * AG-02: what is being recorded, and the questions each answer asks, in order. The count beside each answer is the length of its
+ * list. The Team progression's own five are listed here too, so the two cannot differ (`AddTeamDialog.test.tsx`).
+ */
+export const AGENT_PATHS = {
+  used: ["work", "where", "approvals", "produced"],
+  made: ["named", "instructions", "where", "tools", "approvals"],
+  change: ["which", "changed"],
+  ownRun: ["whichOrNew", "starts", "scheduleEnds", "finishes", "memory", "produced"],
+  inside: ["step", "asked"],
+  team: ["agents", "together", "where", "when", "finish"],
+} as const satisfies Record<string, readonly string[]>;
+
+export type AgentPath = keyof typeof AGENT_PATHS;
+
+/** AG-09: the questions of a path that wait for an answer: a schedule's end, for one that starts on a schedule or all the time. */
+export const PATH_WAITS: readonly string[] = ["scheduleEnds"];
+
+/** AG-03: what an agent read from its file is asked: the questions of one the builder made, then what no file answers. AG-09: when
+    its schedule ends and what it remembers only once the start, or the file, calls for them. */
+export const PASTED_ASKS = [...AGENT_PATHS.made, "starts", "scheduleEnds", "memory", "produced"] as const;
+
+/** How many questions follow an answer: the least, and the most once every one that waits is asked. */
+export const pathCount = (path: AgentPath): [least: number, most: number] => {
+  const asks: readonly string[] = AGENT_PATHS[path];
+  return [asks.filter((id) => !PATH_WAITS.includes(id)).length, asks.length];
+};
 
 /** The screen after the last question. */
 export const REVIEW = "review";
@@ -37,6 +69,12 @@ export const PROGRESSION_COPY = {
   save: "Save",
   edit: "Edit",
   editOne: (title: string) => `Edit: ${title}`,
+  /** AG-04: a grouped review's missing answer. */
+  answer: "Answer",
+  answerOne: (title: string) => `Answer: ${title}`,
+  /** A question's second row and those after it. */
+  editPart: (label: string, title: string) => `Edit ${label}: ${title}`,
+  answerPart: (label: string, title: string) => `Answer ${label}: ${title}`,
   notRecorded: "Not recorded",
   /** Escape with answers not saved: said in the footer, never a second window. */
   discard: "Discard your answers?",
@@ -50,7 +88,7 @@ export const PROGRESSION_COPY = {
 
 /** The questions asked, given the answers so far, in their order. */
 export function shownQuestions<A>(questions: readonly ProgressionQuestion<A>[], answers: A): ProgressionQuestion<A>[] {
-  return questions.filter((question) => !question.shownWhen || question.shownWhen(answers));
+  return questions.filter((question) => !question.aside && (!question.shownWhen || question.shownWhen(answers)));
 }
 
 /**
@@ -81,18 +119,37 @@ export function previousScreen<A>(questions: readonly ProgressionQuestion<A>[], 
   return index > 0 ? shown[index - 1].id : null;
 }
 
-/** Where a question sits among those asked: `{ at: 3, total: 7 }`, counted from 1. The review is past the last. */
+/** Where a question sits among those asked: `{ at: 3, total: 7 }`, counted from 1. The review is past the last. A lead is not counted. */
 export function positionOf<A>(questions: readonly ProgressionQuestion<A>[], answers: A, at: string): { at: number; total: number } {
-  const shown = shownQuestions(questions, answers);
-  const index = at === REVIEW ? shown.length : shown.findIndex((question) => question.id === at);
-  return { at: index < 0 ? 1 : Math.min(index + 1, shown.length), total: shown.length };
+  const counted = shownQuestions(questions, answers).filter((question) => !question.lead);
+  const index = at === REVIEW ? counted.length : counted.findIndex((question) => question.id === at);
+  return { at: index < 0 ? 1 : Math.min(index + 1, counted.length), total: counted.length };
 }
 
-/** How far the bar is filled: the questions answered or passed, over those asked; full on the review. */
+/** How far the bar is filled: the questions answered or passed, over those asked; full on the review. A lead takes a share of its own, filled from the start. */
 export function shareDone<A>(questions: readonly ProgressionQuestion<A>[], answers: A, at: string): number {
+  const lead = shownQuestions(questions, answers).some((question) => question.lead) ? 1 : 0;
   const { at: index, total } = positionOf(questions, answers, at);
-  if (at === REVIEW || total === 0) return 1;
-  return (index - 1) / total;
+  if (at === REVIEW || total + lead === 0) return 1;
+  if (total === 0) return 0; // nothing picked yet, so nothing to pass
+  return (index - 1 + lead) / (total + lead);
+}
+
+/** AG-04: the groups an agent's or a team's review lists its answers in, always in this order. */
+export const REVIEW_GROUPS = ["setup", "work", "access", "output"] as const;
+export type ReviewGroup = (typeof REVIEW_GROUPS)[number];
+export const REVIEW_GROUP_LABEL: Record<ReviewGroup, string> = { setup: "Setup", work: "Work", access: "Access", output: "Output" };
+
+/** AG-04: one line of a grouped review. A question can have several ("Harness" and "Model"). */
+export interface ReviewEntry {
+  id: string;
+  group: ReviewGroup;
+  /** A short label: "Harness". */
+  label: string;
+  /** Null reads Not recorded, with Answer. */
+  answer: string | null;
+  /** Where it came from, at the right: "From the file". */
+  source: string | null;
 }
 
 /** One row of the review: the question, its answer (null reads Not recorded) and what the answer came from. */
@@ -103,9 +160,9 @@ export interface ReviewRow {
   source: string | null;
 }
 
-/** The review's rows: one per question asked, in order. */
+/** The review's rows: one per question asked, in order. A lead picks the questions, so it is not one. */
 export function reviewRows<A>(questions: readonly ProgressionQuestion<A>[], answers: A, answerOf: (id: string) => string | null, sourceOf: (id: string) => string | null = () => null): ReviewRow[] {
-  return shownQuestions(questions, answers).map((question) => {
+  return shownQuestions(questions, answers).filter((question) => !question.lead).map((question) => {
     const answer = answerOf(question.id);
     const said = answer !== null && answer.trim() !== "" ? answer : null;
     return { id: question.id, title: question.title, answer: said, source: said === null ? null : sourceOf(question.id) };

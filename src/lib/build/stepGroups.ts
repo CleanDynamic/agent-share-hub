@@ -10,6 +10,7 @@
  * a team's agents keep n.1 and on as they always have, so what an agent or team made is numbered after them.
  */
 
+import { ROUTE_VIEW_COPY } from "./routeView";
 import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, usesOf, type Step, type StepKind } from "./graph";
 import { laterVersionsOf } from "./codeVersions";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
@@ -86,7 +87,7 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   const results = new Map<string, NodeTree[]>();
   const makers = makersOf(tree);
   for (const node of nodes) {
-    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Built in this session, not an output. TR-02: files,
+    // SW-05 Part 3: `made_by` on an agent, team, retrieval or decision makes it Made in this session, not an output. TR-02: files,
     // code, commands and text are (`makersOf`).
     const maker = makers.get(node.id);
     if (maker) madeBy.set(maker, [...(madeBy.get(maker) ?? []), node]);
@@ -146,6 +147,12 @@ export const shownNumberOf = (place: { group: StepGroup; piece: GroupPiece }): s
 /** The number of the step a piece inside it is part of: "2" for "2.3", "2.2" for "2.2.2"; null for a number with no dot. */
 export const parentNumberOf = (number: string): string | null => (number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null);
 
+/** TR-03: where a step or a piece is, said one way everywhere one is quoted, attached, saved or listed: "Step 4 · Prompt", "4.2 · Code · Step 4". */
+export const placeNameOf = (number: string, kind: string): string => {
+  const parent = parentNumberOf(number);
+  return parent ? [number, kind, stepLabel(parent)].join(" · ") : [stepLabel(number), kind].join(" · ");
+};
+
 /** SW-02's words. TR-02: a piece's place is its step, "4.2 · Code · Step 4". */
 export const STEP_GROUP_COPY = {
   partOf: (number: string) => stepLabel(number),
@@ -167,7 +174,11 @@ export const STEP_GROUP_COPY = {
 } as const;
 
 /** What the tiles inside a step are called: a check's are its test cases; anything else's were sent with it. */
-export const insideLabelOf = (step: Pick<Step, "kind">, count: number): string => (step.kind === "check" ? STEP_GROUP_COPY.testCases : STEP_GROUP_COPY.attached(count));
+export const insideLabelOf = (step: Pick<Step, "kind">, count: number, subagents = 0): string => {
+  if (step.kind === "check") return STEP_GROUP_COPY.testCases;
+  // RT-08: a subagent worked inside the step; it was not attached to it.
+  return [count > subagents ? STEP_GROUP_COPY.attached(count - subagents) : null, subagents > 0 ? ROUTE_VIEW_COPY.count(subagents) : null].filter(Boolean).join(" · ") || STEP_GROUP_COPY.attached(count);
+};
 
 /** A piece a step made, as the List draws it inside the step: its number, its name and the line over it. */
 export interface GroupOutput {
@@ -178,14 +189,16 @@ export interface GroupOutput {
   eyebrow?: string;
   /** TR-04: the newest version made after this one, when there is one. */
   later?: LaterVersion;
+  /** TR-03: the piece itself, read as a step is, where the page has the build's nodes: its tile is then a full card. Absent: its number, kind and name. */
+  step?: Step;
 }
 
-/** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. */
-export function groupOutputs(groups: readonly StepGroup[]): Record<string, GroupOutput[]> {
+/** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. `pieces` gives each its own step (`madeOutputs`). */
+export function groupOutputs(groups: readonly StepGroup[], pieces?: ReadonlyMap<string, Step>): Record<string, GroupOutput[]> {
   const out: Record<string, GroupOutput[]> = {};
   for (const group of groups) {
     const made = group.pieces.filter((piece) => piece.kind === "made");
-    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null), ...(piece.later ? { later: piece.later } : null) }));
+    if (made.length > 0) out[group.id] = made.map((piece) => ({ id: piece.id, number: piece.number, name: piece.name, ...(piece.eyebrow ? { eyebrow: piece.eyebrow } : null), ...(piece.later ? { later: piece.later } : null), ...(pieces?.has(piece.id) ? { step: pieces.get(piece.id) as Step } : null) }));
   }
   return out;
 }

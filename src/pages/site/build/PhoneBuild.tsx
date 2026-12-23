@@ -46,7 +46,7 @@ import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 import type { BuildActionsView, BuildHeroView, BuildStepsView, BuildThreadView, ProofDetailView } from "./buildModel";
 import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
-import { NEED_TILE_PHONE, NeedIcon, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
+import { NEED_TILE_PHONE, NeedIcon, NeedName, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId } from "./BuildSteps";
@@ -326,7 +326,7 @@ function PhoneNeed({ steps, details, announce }: { steps: BuildStepsView; detail
                 <div key={key} id={needRow.pieceId ? needDomId(needRow.pieceId) : undefined} data-testid="need-row" data-lit={lit || undefined} style={{ display: "flex", alignItems: "center", minWidth: 0, margin: `0 ${PICK_ROW_PAD}px`, borderRadius: PICK_ROW_RADIUS, ...(lit ? PICK_ROW_LIT : null) }}>
                   <div style={{ flexGrow: 1, minWidth: 0, marginLeft: -PICK_ROW_PAD, marginRight: download ? 0 : -PICK_ROW_PAD }}>
                     <PhoneRow
-                      title={needRow.title}
+                      title={<NeedName row={needRow} />}
                       line={[line, needRow.kind ? undefined : needRow.extra].filter(Boolean).join(" · ") || undefined}
                       lead={lead}
                       onSelect={pickable ? () => shared?.setPick(shared.pick === pickKey ? null : pickKey) : undefined}

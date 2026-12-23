@@ -26,6 +26,9 @@ import { DATASET_USE_LABEL, REPO_OWNERSHIP_LABEL, licenceLine } from "./sourceTi
 import { SUMMARY_COPY } from "./summaryTurn";
 import { codeLineOf } from "./codeReader";
 import { codeFactsOf } from "./codeFields";
+import { commandFooterOf } from "./commandFacts";
+import { VERSION_COPY } from "./agentVersions";
+import { HELPER_LABEL } from "./helpers";
 import { repeats, type SaidAbove } from "./saidAbove";
 
 /** "3 test cases", "1 variable": a count with its noun, or nothing at all for none. */
@@ -55,7 +58,8 @@ export function typeLineOf(step: Step): string {
       // SW-05 Part 4: Prompt for every harness, Trigger for an event with no words (`STEP_KIND_COPY`).
       return step.summary ? dotted(SUMMARY_COPY.kind, counted(step.words, "word")) : instructionWord(step);
     case "agent":
-      return dotted("Agent", step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
+      // AG-01: its version, when its setup has had more than one.
+      return dotted("Agent", step.version ? VERSION_COPY.short(step.version) : null, step.model ? modelRunLine(modelLabel(step.model), step.modelRun) : null);
     case "team":
       return dotted("Multi-agent team", step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null);
     case "tool":
@@ -90,6 +94,10 @@ export function typeLineOf(step: Step): string {
       return dotted("GitHub repository", step.repo?.ownership ? REPO_OWNERSHIP_WORD[step.repo.ownership] : null);
     case "dataset":
       return dotted("Dataset", step.dataset?.use ? DATASET_USE_LABEL[step.dataset.use] : null);
+    case "command":
+      return dotted("Command", step.command?.harness);
+    case "text":
+      return "Text";
     default:
       return "Step";
   }
@@ -100,7 +108,7 @@ export function typeLineOf(step: Step): string {
  * where the caller knows the build (a decision's "Called from code 5"). UX-02 P10: `words: false` leaves a prompt's word count
  * out (the composer's List); the published page keeps it.
  */
-export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean; /** LC-00, LC-04: what the screen already says. Given, a "Last used" line under a "since" line, and an agent's prompt count with its prompts listed, are left out (R1). Absent: every fact stays (R2). */ said?: SaidAbove } = {}): string[] {
+export function footerFactsOf(step: Step, numberOf?: (id: string) => number | string | undefined, options: { words?: boolean; /** AG-07: the tile draws the line under its title. */ routed?: boolean; /** LC-00, LC-04: what the screen already says. Given, a "Last used" line under a "since" line, and an agent's prompt count with its prompts listed, are left out (R1). Absent: every fact stays (R2). */ said?: SaidAbove } = {}): string[] {
   const facts: (string | null)[] = [];
   switch (step.kind) {
     case "prompt":
@@ -114,11 +122,12 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       break;
     case "agent":
       // LC-04: "1 prompt" goes where the agent's prompts are listed right there (R1); folded, the count stays (R2).
-      facts.push(options.said && repeats(options.said, { kind: "promptCount" }) ? null : counted(step.children.filter((child) => child.kind === "prompt").length, "prompt"), counted(step.helpers?.length ?? 0, "helper"));
+      facts.push(options.said && repeats(options.said, { kind: "promptCount" }) ? null : counted(step.children.filter((child) => child.kind === "prompt").length, "prompt"), counted(step.helpers?.length ?? 0, HELPER_LABEL));
       break;
     case "team": {
       const how = step.runs?.how === "event" ? "Event trigger" : step.runs?.how === "schedule" ? "Scheduled trigger" : null;
-      facts.push(counted(step.children.length, "agent"), how);
+      // AG-07: the line under its title counts its agents (`teamLineOf`).
+      facts.push(options.routed ? null : counted(step.children.length, "agent"), how);
       break;
     }
     case "tool":
@@ -148,6 +157,9 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       facts.push(fetched?.language ?? null, licence, repo?.ownership === "third_party" && repo.author ? `Author ${repo.author}` : null);
       break;
     }
+    case "command":
+      facts.push(...(step.command ? commandFooterOf(step.command) : []));
+      break;
     case "file":
       facts.push(step.rows ? counted(step.rows, "row") : null);
       break;
@@ -155,6 +167,16 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
       break;
   }
   return facts.filter((fact): fact is string => Boolean(fact)).slice(0, 3);
+}
+
+/** AG-07: a team's line under its title: what it is made of, then how its agents worked together. One setup that ran many times
+    says both numbers, because neither alone is true: "1 worker setup × 120 runs". */
+export function teamLineOf(step: Step): string | null {
+  if (step.kind !== "team") return null;
+  const [only, ...others] = step.children;
+  const runs = only && others.length === 0 ? (only.runs?.how === "parallel" ? only.runs.count : undefined) ?? (step.runs?.how === "parallel" ? step.runs.count : undefined) : undefined;
+  const many = runs && runs > 1 ? `1 worker setup × ${runs.toLocaleString("en-GB")} runs` : counted(step.children.length, "agent");
+  return dotted(many, step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null) || null;
 }
 
 /** A result's type line: "Result · Metric", or just "Result" while it holds nothing yet. */

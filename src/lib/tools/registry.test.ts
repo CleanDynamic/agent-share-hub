@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import { MODEL_VERSIONS } from "@/lib/models/registry";
 
 import { AI_TOOLS, APPS, LOGO_KEYS, RUNTIME_GROUPS, RUNTIME_HEADING, RUNTIME_TOOLS, SUGGESTED_TOOLS, TOOLS, TOOL_GROUPS, WORKSPACE_AI_TOOLS, excludeRuntime, isPickable, projectFileOf, toolFor, toolName, toolsInGroup } from "./registry";
+import { RESEARCHED_ENTRIES } from "./research";
 
 const squash = (raw: string) => raw.toLowerCase().replace(/[\s._-]+/g, "");
 
 describe("tool registry", () => {
-  it("has 43 AI tools and 24 apps (6 are both), 8 runtime models and services, 69 entries with unique ids (CA-12 P13, CA-13)", () => {
-    // RT-03: Replicate, brought forward from RT-09, is an AI tool (job 2) and an app (job 9).
-    expect(WORKSPACE_AI_TOOLS).toHaveLength(44);
-    // SV-27 P8: CrewAI (a runtime framework), Google Calendar (an app) and fifteen deployment providers in no picker list.
-    expect(AI_TOOLS).toHaveLength(53);
-    expect(APPS).toHaveLength(27); // BP-05: Microsoft 365; RT-03: Replicate
+  it("has the tools of the December 2026 research beside the ones it had, with unique ids (CA-12 P13, CA-13, RT-09)", () => {
+    expect(RESEARCHED_ENTRIES).toHaveLength(85);
+    expect(WORKSPACE_AI_TOOLS).toHaveLength(123);
+    expect(AI_TOOLS).toHaveLength(132);
+    expect(APPS).toHaveLength(106);
     expect(RUNTIME_TOOLS).toHaveLength(9);
-    expect(TOOLS).toHaveLength(88);
+    expect(TOOLS).toHaveLength(88 + RESEARCHED_ENTRIES.length);
     expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
   });
 
@@ -57,7 +57,7 @@ describe("tool registry", () => {
 
   it("names a tool and lists a group in order", () => {
     expect(toolName("claude-code")).toBe("Claude Code");
-    expect(toolsInGroup("video").map((t) => t.id)).toEqual(["kling", "sora", "higgsfield", "veo"]);
+    expect(toolsInGroup("video").map((t) => t.id)).toEqual(["kling", "sora", "higgsfield", "veo", "pika", "ltx-desktop", "runway", "heygen"]);
   });
 
   it("marks the coding tools' project files and the tools that import a workflow", () => {
@@ -72,14 +72,13 @@ describe("tool registry", () => {
 describe("what each tool is, offers and fits (CA-02)", () => {
   const known = new Set(MODEL_VERSIONS.map((m) => m.id));
 
-  it("gives every tool a kind, models, steps and a status", () => {
+  it("gives every tool a kind, models and a status", () => {
     for (const tool of TOOLS) {
       expect(["chat", "coding", "builder", "agent", "automation", "image", "video", "audio", "notes", "design", "app", "runtime"], tool.id).toContain(tool.kind);
       expect(["fixed", "any", "tiers", "hidden", "none"], tool.id).toContain(tool.models.mode);
-      expect(Array.isArray(tool.steps), tool.id).toBe(true);
       expect(["current", "retired"], tool.id).toContain(tool.status);
       expect(tool.source === null || /^https:\/\//.test(tool.source), tool.id).toBe(true);
-      expect(tool.checked === null || tool.checked === "2026-10-19", tool.id).toBe(true);
+      expect(tool.checked === null || ["2026-10-19", "2026-12-16"].includes(tool.checked), tool.id).toBe(true);
     }
   });
 
@@ -95,15 +94,6 @@ describe("what each tool is, offers and fits (CA-02)", () => {
     expect(toolFor("Sora")?.name).toBe("Sora");
     expect(isPickable(toolFor("sora")!)).toBe(false);
     for (const id of SUGGESTED_TOOLS) expect(toolFor(id)?.status, id).toBe("current");
-    expect(toolFor("sora")?.steps).toEqual([]);
-  });
-
-  it("never lists prompt for a tool that runs no model, or for an agent", () => {
-    for (const tool of TOOLS.filter((t) => t.models.mode === "none" || t.kind === "agent")) expect(tool.steps, tool.id).not.toContain("prompt");
-  });
-
-  it("lets every tool but Sora be named on a manual step", () => {
-    for (const tool of excludeRuntime(TOOLS)) expect(tool.steps.includes("manual"), tool.id).toBe(tool.id !== "sora");
   });
 
   it("adds Muse Code beside Muse, Meta's consumer agent", () => {
@@ -162,8 +152,6 @@ describe("models run on your own computer (CA-05 P8)", () => {
     for (const id of ["ollama", "lm-studio"]) {
       const tool = toolFor(id);
       expect(tool, id).toMatchObject({ kind: "chat", group: "chat", local: true, status: "current", models: { mode: "any", suggested: [] } });
-      // RT-01: steps are worked out from the jobs, in one order; only which steps are there means anything.
-      expect([...(tool?.steps ?? [])].sort(), id).toEqual(["agent", "manual", "prompt", "result", "session"]);
     }
     expect(toolFor("LM Studio")?.id).toBe("lm-studio");
     expect(toolFor("ollama.com")?.id).toBe("ollama");
@@ -192,7 +180,7 @@ describe("models run on your own computer (CA-05 P8)", () => {
 
     it("is taken out of session and prompt pickers by the one helper", () => {
       expect(excludeRuntime(AI_TOOLS).every((t) => t.category !== "runtime")).toBe(true);
-      expect(excludeRuntime(AI_TOOLS)).toHaveLength(44);
+      expect(excludeRuntime(AI_TOOLS)).toEqual(WORKSPACE_AI_TOOLS);
       expect(WORKSPACE_AI_TOOLS.map((t) => t.id)).not.toContain("typesafe-jev");
     });
   });

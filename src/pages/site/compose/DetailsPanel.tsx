@@ -12,16 +12,25 @@
    `DetailsHandlers` stays: the handlers are the ones the windows call (CA-18 P2), written here once and typed here. */
 
 import type { CodeInside } from "@/lib/build/codeInside";
-import type { AddAgentInput } from "./AddAgentDialog";
+import type { TeamAgentInput } from "./AddTeamDialog";
+import type { TeamWork } from "@/lib/build/teamLinks";
+import type { SessionReach } from "@/lib/build/accessLines";
 import type { NodeTree } from "@/lib/build/types";
 import type { TestedKind } from "@/lib/build/comparison";
 import { useAnnounce } from "./BuildAnnouncer";
+import { CopyChanged } from "./copyChanged";
 import { Copy } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 
 import { ColourDot } from "@/components/brand/ColourButton";
 import { MemberLabel, useGroupOf } from "./groupLabels";
-import { ColourReferences, useReferenceSection } from "./DetailsReferences";
+import { ColourReferences, referencesName, useReferenceSection } from "./DetailsReferences";
+import { AgentPanelBlock } from "@/components/build/AgentPanelBlock";
+import { ACCESS_COPY, offersReviewer } from "@/lib/build/accessLines";
+import { agentFieldsOf } from "@/lib/build/agentFields";
+import { AGENT_PANEL_COPY, agentPanelOf, blocksOf, restOf, type PanelBlock } from "@/lib/build/agentPanel";
+import { useDrawnTile } from "./detailsMeasured";
+import { TextButton } from "./composeControls";
 import { Button } from "@/components/brand/Button";
 import { ChangedText } from "@/components/build/ChangedText";
 import { IconButton } from "@/components/brand/IconButton";
@@ -76,7 +85,12 @@ import {
   VALUE,
 } from "./detailsRecipes";
 import type { ModelRun } from "@/lib/build/modelRun";
+import type { RouteRow } from "@/lib/build/routeView";
+import { ModelMark } from "@/components/brand/ModelMark";
+import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
+import { ROUTE, textLinkBox } from "./tileRecipes";
 import type { RunHostChoice } from "./ModelRunFields";
+import type { ConnectionParts } from "@/lib/build/connectionParts";
 import type { CheckCase, CheckFacts, CheckRun, AgentModel, Runs, Use, ToolConnection, ToolRunsAt, ManualWhere, Step } from "@/lib/build/graph";
 import type { Gate } from "@/lib/build/teamFields";
 import type { AgentSetupValue } from "./AgentSetupFields";
@@ -117,6 +131,8 @@ export interface PromptView extends InputsView {
   /** A prompt written by hand: it names its own model. */
   typed: boolean;
   model: string | null;
+  /** RT-08: its route as rows. Absent for an agent's instructions, and where no build was given. */
+  route?: readonly RouteRow[];
   /** CA-02 P8: a typed prompt's tool, as saved (a name or as typed); absent for one from a session. */
   tool?: string | null;
   text: string;
@@ -234,6 +250,10 @@ export interface AgentView extends InputsView {
   name: string | null;
   defaultName: string;
   model: string | null;
+  /** An agent only: its step's note, the builder's own words. */
+  note?: string;
+  /** AG-01, an agent only: the version its setup is at. Absent for a subagent, which is one run. */
+  version?: number;
   runs: Runs | null;
   /** "Inside 2 prompts". */
   inside: string;
@@ -242,6 +262,10 @@ export interface AgentView extends InputsView {
   instructions: string;
   /** "Team 3 · Copy team" for an agent inside a team; null otherwise. */
   parent: string | null;
+  /** RT-08: a subagent's route, and an agent's whose own was saved, as rows. */
+  route?: readonly RouteRow[];
+  /** AG-07, an agent only: what it ran in and on, its own or its session's, as rows. */
+  ran?: readonly RouteRow[];
   /** CA-02 P5, an agent only: what it ran in, its models with their roles and the tools it can use. */
   setup?: AgentSetupValue;
   /** CA-03 P7, an agent only: the tools it can use that read content it doesn't control. */
@@ -261,9 +285,11 @@ export interface AgentView extends InputsView {
   memoryTidy?: string;
   changesEachRound?: string;
   /** SW-07 P2: its session's approvals, which it follows until it changes them: "From Session 2". */
-  sessionApproval?: { number: number; mode: ApprovalMode } | null;
+  sessionApproval?: { number: number; mode: ApprovalMode; harness?: string | null } | null;
+  /** AG-05: what its session says it could reach, for the Access lines. */
+  sessionReach?: SessionReach | null;
   /** SW-07 P3, an agent inside a team: the team's answers to when it starts and finishes, which it follows until Change. */
-  teamBehaviour?: { label: string; behaviour: AgentBehaviour } | null;
+  teamBehaviour?: { label: string; behaviour: AgentBehaviour; reviews?: boolean } | null;
 }
 
 export interface ResultView {
@@ -311,6 +337,8 @@ export interface CheckView extends InputsView {
   number: string;
   title: string | null;
   defaultTitle: string;
+  /** AG-01: the earlier version of the agent it tested. */
+  usedVersion?: string;
   check: CheckFacts;
   /** SV-29: the tiles a comparison row can name, and the kind of the tile under test (its metric defaults from it). */
   evalChoices?: { testedKind: TestedKind; tiles: readonly { id: string; label: string }[] };
@@ -397,7 +425,7 @@ export interface DetailsHandlers {
   onRunsWhen?: (id: string, runsWhen: RunsWhen | null) => void;
   /** CA-13 P5 to P8: change a tile's helpers, "defined in", trace link, install line, answer shape or costs. Absent: they are not shown. */
   onRuntime?: (id: string, patch: RuntimePatch) => void;
-  /** CA-13 P6: "Read the helpers from code": the helpers, and the model and tools, as found in a create_deep_agent(...) call. */
+  /** CA-13 P6: "Read the supporting model calls from code": those calls, and the model and tools, as found in a create_deep_agent(...) call. */
   onReadHelpers?: (id: string, read: HelpersRead) => void;
   onRename: (id: string, title: string) => void;
   onOpenPrompt?: (id: string) => void;
@@ -420,7 +448,8 @@ export interface DetailsHandlers {
   onAgentSetup?: (id: string, setup: { model: string; harness: string | null; builtInCode?: boolean; models?: AgentModel[]; tools: string[]; memory?: string }) => void;
   onRemoveInside: (id: string) => void;
   /** SW-08 P1: an agent added in the Team progression, made inside its team on Save. Absent: Add an agent is not offered. */
-  onAddTeamAgent?: (teamId: string, input: AddAgentInput) => void;
+  /** SW-08, AG-08: agents added to a team in its window, then what the team says that names them (null when nothing does). */
+  onAddTeamAgents?: (teamId: string, agents: readonly TeamAgentInput[], work: Partial<TeamWork> | null) => void;
   onToggleSessionPrompt: (view: SessionView, row: ChecklistRow, on: boolean) => void;
   /** CA-28 P1: read a session's prompts again after they did not load. Absent: the Session window says so without Retry. */
   onRetrySessionPrompts?: (sessionKey: string) => void;
@@ -435,6 +464,8 @@ export interface DetailsHandlers {
   /** CA-05 P10: the file a trained model was trained on: sent with its result. Absent: the picker is not shown. */
   onTrainedOn?: (resultId: string, file: File) => void;
   /** CA-05 P9: how an agent tidies its notes and what it changes each round; an empty string takes a line off. Absent: the wells are not shown. */
+  /** AG-01: after a save's other writes: the agent's payload as the save found it, and the step that changed it, when said. */
+  onAgentVersion?: (id: string, before: unknown, changedIn: string | null) => unknown;
   onAgentNotes?: (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) => void;
   /** CA-05 P8: say how a model was run (null takes it off). Absent: How it was run and Where are not shown. */
   onModelRun?: (id: string, run: ModelRun | null) => void;
@@ -451,7 +482,7 @@ export interface DetailsHandlers {
   /** CA-05 P5: the sessions this one ran at the same time as; the pairing is written both ways. Absent: the menu is not shown. */
   onSessionTogether?: (key: string, keys: string[]) => void;
   /** CA-04 P5: say how a tool was connected and where an MCP server ran. Absent: the choice rows are not shown. */
-  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null) => void;
+  onToolConnection?: (id: string, connection: ToolConnection | null, runsAt: ToolRunsAt | null, parts?: ConnectionParts) => void;
   /** CA-04 P4: "Add to setup" opens the file picker for this session's setup. Absent: the button is not shown. */
   onAddToSetup?: (sessionKey: string) => void;
   /** SV-30 P5: add a plugin (its install line, never its files) to this session's setup. Absent: the form is not shown. */
@@ -496,6 +527,10 @@ export interface DetailsPanelProps extends DetailsHandlers {
   empty?: ReactNode;
   /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
   writtenBy?: { tool: string | null } | null;
+  /** AG-05: open the Check window on an agent, with the model that reviewed it. Absent: not offered. */
+  onAddReviewer?: (agentId: string, model: string | null) => void;
+  /** AG-07: open the agent's or the team's window at the question about its output. Absent: "Not recorded" with no link. */
+  onAnswer?: () => void;
 }
 
 /** CA-18 P4: Details laid out in columns: which section sits in which, how wide each is, and how tall a prose section may be before Read all. */
@@ -589,6 +624,24 @@ function Prose({ value, changes, clamp, onReadAll }: { value: Extract<SectionVal
   );
 }
 
+/** RT-08: a step's route, a row for each link: its logo, its name, how it was connected and where it was. A kind of link is named once. */
+function RouteRows({ rows }: { rows: readonly RouteRow[] }) {
+  return (
+    <div role="list">
+      {rows.map((row, at) => (
+        <div key={at} role="listitem" data-testid="details-row" data-row={row.label} style={ROW}>
+          <span style={ROW_LABEL}>{at > 0 && rows[at - 1].label === row.label ? <VisuallyHidden>{row.label}</VisuallyHidden> : row.label}</span>
+          <span style={{ ...ROW_VALUE, display: "inline-flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: ROUTE.line.gap }}>
+            {row.mark ? <ModelMark {...row.mark} size={ROUTE.line.logo} /> : null}
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{row.name}</span>
+            {row.note ? <span style={{ color: t.text2 }}>{row.note}</span> : null}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ValueView({ value, onSelect, clamp, onReadAll }: { value: SectionValue; onSelect?: (id: string) => void; clamp?: number; onReadAll?: () => void }) {
   switch (value.type) {
     case "prose":
@@ -624,6 +677,8 @@ function ValueView({ value, onSelect, clamp, onReadAll }: { value: SectionValue;
           ))}
         </div>
       );
+    case "route":
+      return <RouteRows rows={value.rows} />;
     case "chips":
       return (
         <div role="list" style={CHIPS}>
@@ -724,6 +779,7 @@ export function DetailsHead({ view, colour, onEdit, onAddDetails }: { view: Deta
         </p>
         {/* CA-19 P5: a member of a named group: "In Login flow", under the header line. */}
         {colour?.to ? <MemberGroupLine to={colour.to} /> : null}
+        <CopyChanged id={"id" in view ? view.id : undefined} />
       </div>
       {/* F71: Add details in the head, beside Edit. */}
       {onAddDetails ? <AddDetails onEdit={onAddDetails} /> : null}
@@ -769,23 +825,80 @@ function AddDetails({ onEdit }: { onEdit: () => void }) {
 
 /* ── the panel ── */
 
-function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { view: DetailsView; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
+/** A piece of the panel: a section of the tile's window, or one of an agent's four blocks. */
+interface Piece {
+  key: string;
+  draw: (first: boolean) => ReactNode;
+}
+
+/** AG-07: an agent's or a team's block under its heading, spaced as every section is. */
+function AgentBlock({ block, first, children }: { block: PanelBlock; first: boolean; children: ReactNode }) {
+  const label = AGENT_PANEL_COPY.blocks[block];
+  return (
+    <section data-testid="details-section" data-section={block} aria-label={label} style={{ position: "relative", minWidth: 0, ...(first ? null : SECTION_BREAK) }}>
+      <h4 style={SECTION_LABEL}>{label}</h4>
+      <div style={VALUE}>{children}</div>
+    </section>
+  );
+}
+
+function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt, onAnswer, onAddReviewer }: { view: DetailsView; onAnswer?: () => void; onAddReviewer?: DetailsPanelProps["onAddReviewer"]; plan?: DetailsPlan; colour?: DetailsColour | null; build?: BuildFacts; onSelect?: (id: string) => void; onEdit?: () => void; onOpenPrompt?: (id: string) => void }) {
   const { sections, notSet } = detailsOf(view, build);
-  /* F71: Add details stands in the head, beside Edit; nothing closes the panel under the sections. */
-  const addDetails = notSet.length > 0 && onEdit ? onEdit : undefined;
+  const phone = useIsPhone();
+  useDrawnTile(`${view.kind}:${"id" in view ? view.id : view.key}`);
+  const agent = view.kind === "agent" || view.kind === "team" ? view : null;
+  /* F71: Add details stands in the head, beside Edit; nothing closes the panel under the sections. AG-07: an agent's blocks say what is not recorded. */
+  const addDetails = notSet.length > 0 && onEdit && !agent ? onEdit : undefined;
   const id = view.kind === "session" ? view.key : view.id;
   const readAll = view.kind === "prompt" && onOpenPrompt ? () => onOpenPrompt(id) : undefined;
   const one = (section: ReadSection, first: boolean) => (
     <DetailsSection key={section.key} section={section} first={first} view={view} onSelect={onSelect} clamp={plan?.cut?.[section.key]} onReadAll={readAll} />
   );
   /* CA-18b P3: colour and references close Details, after its own sections and the Not set line. */
-  const refs = useReferenceSection(colour?.to);
-  const references = (first: boolean) => (refs ? <ColourReferences key="references" section={refs.section} value={refs.value} first={first} clamp={plan?.cut?.references} /> : null);
+  const found = useReferenceSection(colour?.to);
+  const drawReferences = (first: boolean) => (found ? <ColourReferences key="references" section={found.section} value={found.value} first={first} clamp={plan?.cut?.references} /> : null);
+  /* AG-07: an agent's stand behind its last link. */
+  const refs = agent ? null : found;
+  const references = (first: boolean) => (refs ? drawReferences(first) : null);
+
+  const panel = agent ? agentPanelOf(agent, { numberOf: (step) => build?.ref(step)?.number }) : null;
+  const nodes = agent ? flatNodes(agent.deploymentTree ?? []) : [];
+  const accessFoot =
+    agent?.kind === "agent" && onAddReviewer && offersReviewer(agent.id, agent.payload, nodes) ? (
+      <TextButton target={phone} underline onClick={() => onAddReviewer(agent.id, agentFieldsOf(agent.payload).reviewerModel ?? null)} style={{ ...textLinkBox(phone), ...text(textStep.meta, 500, t.text2) }}>
+        {ACCESS_COPY.addReviewer}
+      </TextButton>
+    ) : null;
+  const pieces: Piece[] = panel
+    ? blocksOf(panel, false).map((block) => ({
+        key: block,
+        draw: (first) => (
+          <AgentBlock key={block} block={block} first={first}>
+            <AgentPanelBlock panel={panel} block={block} onSelect={onSelect} onAnswer={onAnswer} accessFoot={block === "access" ? accessFoot : undefined} />
+          </AgentBlock>
+        ),
+      }))
+    : sections.map((section) => ({ key: section.key, draw: (first) => one(section, first) }));
+  const foot = agent ? (
+    <Suspense fallback={<span data-part-loading="" hidden />}>
+      <AgentTeamDetails
+        key={agent.id}
+        id={agent.id}
+        kind={agent.kind}
+        tree={agent.deploymentTree ?? []}
+        onSelect={onSelect}
+        rest={restOf(sections).map((section) => ({ name: section.label, node: one(section, false) }))}
+        last={found ? [{ name: referencesName(found.section), node: drawReferences(false) }] : []}
+      />
+    </Suspense>
+  ) : null;
+
   if (!plan) {
     return (
       <div style={COLUMN}>
         <DetailsHead view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />
-        {sections.map((section) => one(section, false))}
+        {pieces.map((piece) => piece.draw(false))}
+        {foot}
         {references(false)}
       </div>
     );
@@ -794,29 +907,35 @@ function Body({ view, plan, colour, build, onSelect, onEdit, onOpenPrompt }: { v
     return (
       <div data-testid="details-measure" style={{ display: "flex", flexDirection: "column", alignItems: "stretch" }}>
         <div data-measure="head" style={FLOW}><DetailsHead view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} /></div>
-        {sections.map((section) => (
-          <div key={section.key} data-measure={section.key} style={FLOW}>{one(section, true)}</div>
+        {pieces.map((piece) => (
+          <div key={piece.key} data-measure={piece.key} style={FLOW}>{piece.draw(true)}</div>
         ))}
+        {foot ? <div data-measure="foot" style={FLOW}>{foot}</div> : null}
         {refs ? <div data-measure="references" data-trailing="true" style={FLOW}>{references(true)}</div> : null}
       </div>
     );
   }
-  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />]]);
+  const byKey = new Map<string, ReactNode>([["head", <DetailsHead key="head" view={view} colour={colour} onEdit={onEdit} onAddDetails={addDetails} />], ["foot", <Fragment key="foot">{foot}</Fragment>]]);
+  /* AG-05: what an agent adds arrives in its own chunk, so it is drawn before it could be measured; the aside then measures again. */
+  const footPlaced = plan.columns.some((keys) => keys.includes("foot"));
   return (
     <div data-testid="details-columns" style={{ display: "flex", alignItems: "flex-start", gap: 48 }}>
       {plan.columns.map((keys, at) => (
         <div key={at} data-testid="details-column" style={{ ...COLUMN, width: plan.columnWidth, flexShrink: 0 }}>
           {keys.map((key) => {
-            const section = sections.find((entry) => entry.key === key);
-            if (section) return one(section, false);
+            const piece = pieces.find((entry) => entry.key === key);
+            if (piece) return piece.draw(false);
             if (key === "references") return references(false);
             return byKey.get(key) ?? null;
           })}
+          {foot && !footPlaced && at === plan.columns.length - 1 ? foot : null}
         </div>
       ))}
     </div>
   );
 }
+
+const flatNodes = (nodes: readonly NodeTree[]): NodeTree[] => nodes.flatMap((node) => [node, ...flatNodes(node.children ?? [])]);
 
 /** The selected tile, read: its sections, in the modal's order. Nothing in it can be typed into. */
 /** CA-22 P6: when the selection changes, the content fades out over FAST and the new content fades in over FAST. Nothing slides. */
@@ -836,10 +955,10 @@ export function DetailsLoading() {
   );
 }
 
-/** SV-28: an agent's or a team's handoffs, unmatched mentions and trust boundary, in their own chunk. */
+/** AG-07: what an agent or a team says beyond its four blocks, behind one link. SV-28: its handoffs, unmatched mentions and trust boundary are worked out in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy }: DetailsPanelProps) {
+export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer, onAnswer }: DetailsPanelProps) {
   if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
@@ -847,12 +966,17 @@ export function DetailsPanel({ view, colour = null, build, onEdit, plan, onSelec
     <DetailsFade view={view}>
       <div data-testid="details-panel" data-kind={view.kind} style={{ ...COLUMN, fontSize: textStep.body }}>
         {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
-        <Body view={view} plan={plan} colour={colour} build={build} onSelect={onSelect} onEdit={onEdit} onOpenPrompt={onOpenPrompt} />
-        {(view.kind === "agent" || view.kind === "team") && view.deploymentTree ? (
-          <Suspense fallback={null}>
-            <AgentTeamDetails id={view.id} kind={view.kind} tree={view.deploymentTree} />
-          </Suspense>
-        ) : null}
+        <Body
+          view={view}
+          plan={plan}
+          colour={colour}
+          build={build}
+          onSelect={onSelect}
+          onEdit={onEdit}
+          onOpenPrompt={onOpenPrompt}
+          onAnswer={onAnswer}
+          onAddReviewer={onAddReviewer}
+        />
       </div>
     </DetailsFade>
   );

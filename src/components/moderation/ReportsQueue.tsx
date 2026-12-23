@@ -15,6 +15,7 @@ import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@
 import { toast } from "sonner";
 import { AdminConfirm } from "@/components/admin/AdminDialogs";
 import { AdminDetail, AdminEmpty, AdminRowsLoading, AdminSection, AdminTable, DetailActions, DetailFact, ADMIN_META, RowAction, adminText, countOf } from "@/components/admin/AdminFrame";
+import { CustomEntryNames } from "@/components/moderation/CustomEntryNames";
 import { isPermissionError } from "@/lib/errors/permission";
 import {
   REPORT_REASON_LABELS,
@@ -250,6 +251,8 @@ export function ReportsQueue() {
           </ol>
         </section>
       ) : null}
+
+      <CustomEntryNames />
 
       <AdminConfirm
         open={hiding !== null}

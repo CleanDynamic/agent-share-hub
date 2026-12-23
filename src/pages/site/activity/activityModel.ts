@@ -46,7 +46,7 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
 
 /** CS-11: the three kinds with no switch of their own are filtered with the one they belong to: a suggestion is a comment, and a used
     step is a rebuild. */
-const FILTERED_WITH: Partial<Record<ActivityKind, ActivityKind>> = { suggestion: "comment", suggestion_used: "comment", piece_used: "rebuilt" };
+const FILTERED_WITH: Partial<Record<ActivityKind, ActivityKind>> = { mentioned: "comment", suggestion: "comment", suggestion_used: "comment", step_edited: "comment", piece_used: "rebuilt" };
 export const filterKindOf = (kind: ActivityKind): ActivityKind => FILTERED_WITH[kind] ?? kind;
 
 /** The phone's chips after "All": one kind each, as the mobile board draws them. */
@@ -71,6 +71,8 @@ export const KIND_LABEL: Readonly<Record<ActivityKind, string>> = {
   suggestion: "Suggestions",
   suggestion_used: "Suggestions used",
   piece_used: "Steps used",
+  mentioned: "Mentions",
+  step_edited: "Steps edited",
 };
 
 /** The square on a row's avatar: a kind, or a topic started from your build. */
@@ -163,6 +165,8 @@ export interface ActivityRow {
   /** CS-11: the build the row is about, for Mute; null when there is none. */
   buildId?: string | null;
   muted?: boolean;
+  /** CN-09 H14: the thread the row is in, and whether the reader muted it; null when it is in none, or its levels are not there yet. */
+  thread?: { kind: "build" | "post"; key: string; muted: boolean } | null;
   /** CS-11: how many repeated events the row stands for. */
   count?: number;
   /** CS-09b: the rebuild a `rebuilt` row is about, whose first change the row draws; null on every other row. */
@@ -181,6 +185,8 @@ const LEAD: Record<ActivityKind, string> = {
   suggestion: "suggested an edit to",
   suggestion_used: "used your suggestion in",
   piece_used: "used a step of your build in",
+  mentioned: "mentioned you in",
+  step_edited: "edited the step that uses your suggestion in",
 };
 
 /**
@@ -195,28 +201,39 @@ const FIXED: Record<ActivityKind, Readonly<Record<string, string | null>>> = {
   },
   rebuilt: { "rebuilt your build": null },
   published: { "posted a new build": null },
-  comment: { "commented on your build": null },
+  comment: { "commented on your build": null, commented: null },
   reply: { "replied to your comment": null },
   like: { "liked your build": null },
   follow: { "started following you": null },
   suggestion: { "suggested an edit": null },
   suggestion_used: { "used your suggestion": null },
   piece_used: { "used a step of your build": null },
+  mentioned: { "mentioned you": null },
+  step_edited: { "edited a step after using your suggestion": null },
 };
 
 /** CS-11: the words a row says, from CONNECTIVITY.md section 9. A step number is worked out when the row is shown (`n.step`). */
 export const ACTIVITY_COPY = {
   suggestionOn: (step: string | null) => (step ? `suggested an edit to ${stepPhrase(step)} of` : "suggested an edit to"),
-  suggestionUsed: "used your suggestion in",
   pieceUsed: (step: string | null) => (step ? `used ${stepPhrase(step)} of your build in` : "used a step of your build in"),
+  /** CN-12: the step your suggestion went into, edited since. */
+  stepEdited: (step: string | null) => (step ? `edited ${stepPhrase(step)}, which uses your suggestion, in` : "edited the step that uses your suggestion in"),
   postReply: "replied to your post",
+  /** CN-09: a comment on someone else's build, in a thread or a build the reader watches. */
+  commentedOn: "commented on",
   whyBuild: "Your build",
-  whyCommented: "You commented on this build",
+  whyCommented: "You commented here",
+  whyWatch: "You watch this build",
+  whyMentioned: "You were mentioned",
+  whyPublished: "You asked for new builds",
   whySaved: "You saved this build",
   whyPost: "Your post",
   /** CM-09: why a post's row reached this person, from `metadata.why`. */
   whyFollow: { started: "You started this", replied: "You replied", followed: "You follow this", mentioned: "You were mentioned", built: "Your build" } as Record<string, string>,
   grouped: (n: number) => `${n} in the last day`,
+  muteThread: "Mute this thread",
+  unmuteThread: "Unmute this thread",
+  muted: "Muted",
   mute: "Mute this build",
   unmute: "Unmute this build",
   rowOptions: "Options for this row",
@@ -228,6 +245,11 @@ export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { meta
   // CM-09: a post's row says why it reached this person ("You started this", "You replied"), as the database wrote it.
   const why = typeof n.metadata?.why === "string" ? ACTIVITY_COPY.whyFollow[n.metadata.why] : undefined;
   if (why && n.target_type === "post") return why;
+  // CN-09: a comment's row says it the same way when the database wrote it.
+  if (n.metadata?.why === "watching") return ACTIVITY_COPY.whyWatch;
+  if (n.metadata?.why === "commented") return ACTIVITY_COPY.whyCommented;
+  // A new build is told only to a follower who asked; before that migration its row gives no reason.
+  if (n.metadata?.why === "asked") return ACTIVITY_COPY.whyPublished;
   switch (n.kind) {
     case "comment":
     case "suggestion":
@@ -237,7 +259,10 @@ export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { meta
       return ACTIVITY_COPY.whyBuild;
     case "reply":
     case "suggestion_used":
+    case "step_edited":
       return ACTIVITY_COPY.whyCommented;
+    case "mentioned":
+      return ACTIVITY_COPY.whyMentioned;
     case "post_reply":
     case "post_thread":
       return ACTIVITY_COPY.whyPost;
@@ -248,7 +273,7 @@ export function whyLineOf(n: Pick<Notification, "kind" | "target_type"> & { meta
 
 /** Savers hear that a saved build changed, never what was said on it: a saver row of any comment kind is dropped. */
 export function isSaverComment(n: Pick<Notification, "kind" | "target_type">): boolean {
-  return (n.target_type === "node" || n.target_type === "collection") && ["comment", "reply", "suggestion", "suggestion_used"].includes(n.kind);
+  return (n.target_type === "node" || n.target_type === "collection") && ["comment", "reply", "suggestion", "suggestion_used", "step_edited"].includes(n.kind);
 }
 
 /** "@handle", else their name, else null. */
@@ -257,6 +282,8 @@ function actorLabel(n: Pick<Notification, "actor">): string | null {
   if (handle) return `@${handle.replace(/^@/, "")}`;
   return n.actor?.display_name?.trim() || null;
 }
+
+const threadOf = (n: Notification): ActivityRow["thread"] => (n.thread && n.thread.muted !== null ? { kind: n.thread.kind, key: n.thread.key, muted: n.thread.muted } : null);
 
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -291,6 +318,7 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
       actor: { id: n.actor?.id ?? n.actor_id ?? n.id, name: n.actor?.display_name?.trim() || n.actor?.username?.trim() || "Someone", avatarUrl: n.actor?.avatar_url ?? null },
       who: name ? `${name} ${n.kind === "post_reply" ? ACTIVITY_COPY.postReply : message}` : capitalise(n.kind === "post_reply" ? ACTIVITY_COPY.postReply : message),
       why: whyLineOf(n),
+      thread: threadOf(n),
       title: n.kind === "post_started" ? n.build?.title?.trim() || null : n.target?.title?.trim() || null,
       detail: null,
       cover: n.kind === "post_started" && n.build ? { src: coverSrc, seed: n.build.id } : null,
@@ -307,7 +335,7 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     // happened, with nothing to hang a title on.
     who = name ? `${name} ${message}` : capitalise(message);
   } else {
-    const lead = kind === "suggestion" ? ACTIVITY_COPY.suggestionOn(n.step) : kind === "piece_used" ? ACTIVITY_COPY.pieceUsed(n.step) : LEAD[kind];
+    const lead = kind === "suggestion" ? ACTIVITY_COPY.suggestionOn(n.step) : kind === "piece_used" ? ACTIVITY_COPY.pieceUsed(n.step) : kind === "step_edited" ? ACTIVITY_COPY.stepEdited(n.step) : kind === "comment" && stored === "commented" ? ACTIVITY_COPY.commentedOn : LEAD[kind];
     who = `${name ?? "Someone"} ${lead}`;
     detail = detailOf(kind, stored);
   }
@@ -327,6 +355,7 @@ export function activityRowOf(n: Notification, coverSrc: string | null): Activit
     title,
     detail: (n.group_count ?? 1) > 1 ? ACTIVITY_COPY.grouped(n.group_count as number) : detail,
     why: whyLineOf(n),
+    thread: threadOf(n),
     buildId: n.build?.id ?? null,
     muted: n.muted,
     count: n.group_count ?? 1,

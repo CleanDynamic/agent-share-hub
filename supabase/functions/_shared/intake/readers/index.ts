@@ -21,6 +21,17 @@
 
 import { createReaderRegistry, ReaderRegistry } from "../registry.ts";
 import { claudeReader } from "./claude.ts";
+import { ampReader } from "./amp.ts";
+import { aiderReader } from "./aider.ts";
+import { atifReader } from "./atif.ts";
+import { claudeCodeExportReader } from "./claude-code-export.ts";
+import { copilotCliReader } from "./copilot-cli.ts";
+import { geminiCliShareReader } from "./gemini-cli-share.ts";
+import { gooseReader } from "./goose.ts";
+import { kiroReader } from "./kiro.ts";
+import { n8nExecutionReader } from "./n8n-execution.ts";
+import { openCodeReader } from "./opencode.ts";
+import { openCode2Reader } from "./opencode-2.ts";
 import { chatgptReader } from "./chatgpt.ts";
 import { claudeCodeReader } from "./claude-code.ts";
 import { codexReader } from "./codex.ts";
@@ -32,6 +43,17 @@ import { notebookReader } from "./notebook.ts";
 import { transcriptReader } from "./transcript.ts";
 
 export { claudeReader } from "./claude.ts";
+export { ampReader } from "./amp.ts";
+export { aiderReader } from "./aider.ts";
+export { atifReader } from "./atif.ts";
+export { claudeCodeExportReader } from "./claude-code-export.ts";
+export { copilotCliReader } from "./copilot-cli.ts";
+export { geminiCliShareReader } from "./gemini-cli-share.ts";
+export { gooseReader } from "./goose.ts";
+export { kiroReader } from "./kiro.ts";
+export { n8nExecutionReader } from "./n8n-execution.ts";
+export { openCodeReader } from "./opencode.ts";
+export { openCode2Reader } from "./opencode-2.ts";
 export { chatgptReader } from "./chatgpt.ts";
 export { claudeCodeReader } from "./claude-code.ts";
 export { codexReader } from "./codex.ts";
@@ -50,6 +72,18 @@ export const INTAKE_READERS = [
   claudeCodeReader,
   codexReader,
   geminiCliReader,
+  // RT-10: what each harness exports.
+  atifReader,
+  openCodeReader,
+  openCode2Reader,
+  ampReader,
+  gooseReader,
+  kiroReader,
+  copilotCliReader,
+  geminiCliShareReader,
+  aiderReader,
+  claudeCodeExportReader,
+  n8nExecutionReader,
   notebookReader,
   n8nReader,
   comfyUiReader,

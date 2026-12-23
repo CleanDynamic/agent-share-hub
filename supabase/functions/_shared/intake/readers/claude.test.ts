@@ -400,7 +400,7 @@ Deno.test("EX-P12: nothing read at all is unrecognised, and is never called sour
 Deno.test("EX-P12: registered before the fallback, and the registry routes an export to it", () => {
   const ids = INTAKE_READERS.map((reader) => reader.id);
 
-  assertEquals(ids, ["lovable", "claude", "chatgpt", "claude-code", "codex", "gemini-cli", "notebook", "n8n", "comfyui", "transcript"]);
+  assertEquals(ids, ["lovable", "claude", "chatgpt", "claude-code", "codex", "gemini-cli", "atif", "opencode", "opencode-2", "amp", "goose", "kiro", "copilot-cli", "gemini-cli-share", "aider", "claude-code-export", "n8n-execution", "notebook", "n8n", "comfyui", "transcript"]);
   assert(
     ids.indexOf("claude") < ids.indexOf("transcript"),
     "a reader with a schema comes before the fallback",

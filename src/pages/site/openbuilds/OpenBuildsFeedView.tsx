@@ -3,7 +3,7 @@
    The header carries OpenBuilds as the current item, so the page's h1 is for screen readers only. Three panels
    (`HomeColumns`, `300px minmax(0, 1fr) 340px` from 1101): the reader's spaces on the left, headed "My spaces"; in the
    centre the one line and Start a post, the My spaces / All posts tabs, the All posts / Requests for help / Not answered chips with "Newest first" at the right,
-   then the topic cards 8 apart; the right panel holds Your threads and Waiting for a first reply (CM-09), once following is live. From 761 to 1100 the left panel
+   then the topic cards 8 apart; the right panel holds Your threads and Waiting for a first reply (CM-09) once following is live, then Spaces (CN-06). From 761 to 1100 the left panel
    goes and the repo's `All your spaces` menu stands above the feed; at 760 and below one column. */
 
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
@@ -36,7 +36,7 @@ import { FIGTREE } from "@/lib/theme/type";
 import { HomeColumns, useHomeLayout } from "@/pages/site/home/HomeFrame";
 
 import { FEED_HEAD } from "./OpenBuildsFeedParts";
-import { SHOW_COPY, type FeedScope } from "./openBuildsFeedModel";
+import { NOT_ANSWERED_MEANS, SHOW_COPY, type FeedScope } from "./openBuildsFeedModel";
 import { signInSentence } from "@/lib/copy/copy";
 
 export type FeedStatus = "loading" | "error" | "ready";
@@ -57,7 +57,7 @@ export interface FeedItem {
 
 export interface OpenBuildsFeedViewProps {
   signedIn: boolean;
-  /** CM-09: the right column (Your threads, Waiting for a first reply). Absent: not drawn (signed out, or before the migration). */
+  /** CM-09, CN-06: the right column (Your threads and Waiting for a first reply once following is live, then Spaces). Absent: not drawn. */
   right?: ReactNode;
   scope: FeedScope;
   onScope: (scope: FeedScope) => void;
@@ -212,7 +212,7 @@ function ShowChips({ view, phone }: { view: OpenBuildsFeedViewProps; phone: bool
     <div role="group" aria-label="Show" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       <FilterChip label={SHOW_COPY.all} on={!view.open && !notAnswered} onClick={all} style={touchArea(phone)} />
       <FilterChip label={SHOW_COPY.requests} on={view.open} onClick={() => view.onOpen(!view.open)} style={touchArea(phone)} />
-      {view.onNotAnswered ? <FilterChip label={SHOW_COPY.notAnswered} on={notAnswered} onClick={() => view.onNotAnswered?.(!notAnswered)} style={touchArea(phone)} /> : null}
+      {view.onNotAnswered ? <FilterChip label={SHOW_COPY.notAnswered} title={NOT_ANSWERED_MEANS} on={notAnswered} onClick={() => view.onNotAnswered?.(!notAnswered)} style={touchArea(phone)} /> : null}
     </div>
   );
 }
@@ -280,7 +280,7 @@ function PhoneFeed({ view }: { view: OpenBuildsFeedViewProps }) {
   const pills = [
     { value: "all", label: SHOW_COPY.all },
     { value: "open", label: SHOW_COPY.requests },
-    ...(view.onNotAnswered ? [{ value: "unanswered", label: SHOW_COPY.notAnswered }] : []),
+    ...(view.onNotAnswered ? [{ value: "unanswered", label: SHOW_COPY.notAnswered, title: NOT_ANSWERED_MEANS }] : []),
     ...view.spaces.rows.map((row) => ({ value: `space:${row.slug}`, label: row.fresh ? `${row.name} ${row.fresh}` : row.name })),
     { value: "find", label: FIND_SPACES },
   ];

@@ -25,7 +25,7 @@ import type { Crumb } from "@/components/shell/breadcrumbTrail";
 
 import { fixtures } from "@/dev/designFixtures";
 
-import { FIXTURE_BUILD_TITLE, devChrome, type DevChromeOptions } from "./frameChrome";
+import { ANSWERING_NOTE, FIXTURE_BUILD_TITLE, devChrome, type DevChromeOptions } from "./frameChrome";
 
 /** What a registered compare entry receives. The view reads the 768px breakpoint itself; this is for sizing the wrapper. */
 export interface DesignPageProps {
@@ -88,6 +88,8 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
   "vision-openbuilds": lazy(() => import("./VisionOpenBuilds")),
   /* CS-00: the bakery build with the real List, post and windows, one state per `?shot=` (no board is compared). */
   connected: lazy(() => import("./ConnectedDemo")),
+  /* CN-12: the places that used to end, `?place=gone|compare|notfound|posted|empty|variables|row|email|draft`. */
+  "dead-ends": lazy(() => import("./DeadEndsDemo")),
 };
 
 /** A vision page draws its own frame and its own `data-design-ready`, so the wrapper below stays out of its way. */
@@ -175,7 +177,7 @@ export default function KitPages() {
         {UNFRAMED.has(page) || isBare(page, window.location.search) ? (
           <View viewport={viewport} fit="board" state={state} />
         ) : (
-          <SiteFrameView viewport={viewport} fit="board" wide={page === "sandbox"} skipLink={page === "sandbox" ? <SkipToBuild /> : undefined} {...devChrome({ theme, trail: TRAILS[page], ...CHROME[page] })}>
+          <SiteFrameView viewport={viewport} fit="board" wide={page === "sandbox"} skipLink={page === "sandbox" ? <SkipToBuild /> : undefined} {...devChrome({ theme, trail: TRAILS[page], note: page === "sandbox" && params.has("answering") ? ANSWERING_NOTE : null, ...CHROME[page] })}>
             <View viewport={viewport} fit="board" state={state} />
           </SiteFrameView>
         )}

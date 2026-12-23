@@ -28,6 +28,7 @@ import {
   CHECK_METHOD_LABEL,
   CHECK_REVIEWERS,
   CHECK_REVIEWER_LABEL,
+  checkReviewerText,
   MODEL_VERSION_MAX,
   SCORING_HOWS,
   SCORING_LABEL,
@@ -74,7 +75,9 @@ export const CHECK_DIALOG_COPY = {
   method: "Test method",
   methodLine: "Manual, automated, test suite, peer review, comparison",
   reviewer: "Reviewer",
-  reviewerLine: "Builder, user or client",
+  reviewerLine: "Builder, user, client or a model",
+  /** AG-05. */
+  reviewerModel: "Reviewer model",
   scoring: "Scoring method",
   scoringLine: "Pass or fail, metric vs target, rating, comparison of approaches",
   target: "Target",
@@ -85,9 +88,7 @@ export const CHECK_DIALOG_COPY = {
   /** SW-08: where it can be seen; the stored key is `evidence`, a word that never shows. */
   evidence: "Where to see it",
   evidenceLine: "Log, screenshot or link",
-  evidenceUrl: "Output URL",
   evidenceFile: "Upload a file",
-  evidenceBad: "Format: example.com/results",
   remove: "Remove",
   add: "Add",
   cancel: "Cancel",
@@ -153,6 +154,8 @@ export interface AddCheckDialogProps {
   testsChoices?: readonly TestsChoice[];
   /** SW-08 P3: what a new check starts on: the selected step, else the last one (`testedStepOf`). */
   testsFirst?: string | null;
+  /** AG-05: added from an agent whose work a model reviewed: the reviewer is a model, this one when it was said. */
+  reviewedBy?: { model: string | null } | null;
   /** A dev page's screen to open on: a question's id or "review". */
   start?: string | null;
 }
@@ -192,7 +195,7 @@ interface Held {
   evidenceFile: File | null;
 }
 
-function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [], testsFirst = null, start }: Pick<AddCheckDialogProps, "onAdd" | "seed" | "edit" | "evalChoices" | "testsChoices" | "testsFirst" | "start"> & { onClose: () => void; phone: boolean }) {
+function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [], testsFirst = null, reviewedBy = null, start }: Pick<AddCheckDialogProps, "onAdd" | "seed" | "edit" | "evalChoices" | "testsChoices" | "testsFirst" | "reviewedBy" | "start"> & { onClose: () => void; phone: boolean }) {
   const [tests, setTests] = useState<string | null>(edit ? (seed?.tests ?? null) : (seed?.tests ?? testsFirst));
   const [tested, setTested] = useState(seed?.tested ?? "");
   const [passing, setPassing] = useState(seed?.passing ?? "");
@@ -202,7 +205,7 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   const [runAt, setRunAt] = useState(seed?.runAt ?? "");
   const [cases, setCases] = useState<CheckCase[]>(seed?.cases ?? []);
   const [method, setMethod] = useState<CheckMethod | null>(seed?.method ?? null);
-  const [reviewer, setReviewer] = useState<CheckReviewer | null>(seed?.reviewer ?? null);
+  const [reviewer, setReviewer] = useState<CheckReviewer | null>(seed?.reviewer ?? (reviewedBy ? "model" : null));
   const [scoring, setScoring] = useState<ScoringHow | null>(seed?.scoring ?? null);
   const [target, setTarget] = useState(seed?.target ?? "");
   const [model, setModel] = useState<string | null>(seed?.model || null);
@@ -210,7 +213,7 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   const [evidence, setEvidence] = useState<EvidenceDraft>(seed?.evidence ?? EMPTY_EVIDENCE);
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [fileWrong, setFileWrong] = useState<string | null>(null);
-  const [extras, setExtras] = useState<Extras>(seed?.extras ?? {});
+  const [extras, setExtras] = useState<Extras>(seed?.extras ?? (reviewedBy?.model ? { reviewer_model: reviewedBy.model } : {}));
   const [description, setDescription] = useState("");
   const uid = useId();
 
@@ -253,8 +256,12 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   // A check that is there keeps its counts as they are, so only its text and date are held to the Add rules.
   const why = (edit ? checkRefusal({ ...counts, passed: 0, total: 0, cases: undefined }) : checkRefusal(counts)) ?? evidenceDraftRefusal(evidence) ?? extrasRefusal(extras, scoring);
 
+  /** AG-05: only a model's review names one. */
+  const reviewerModel = reviewer === "model" && typeof extras.reviewer_model === "string" ? extras.reviewer_model : null;
   const input = (): AddCheckInput => {
     const onFail = failed.trim() || null;
+    const { reviewer_model: _model, ...others } = extras;
+    const kept = reviewerModel ? { ...others, reviewer_model: reviewerModel } : others;
     return {
       ...counts,
       tested: tested.trim(),
@@ -269,7 +276,7 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
       ...(edit || evidenceFromDraft(evidence) || evidenceFile ? { evidenceDraft: evidence } : null),
       ...(evidenceFile ? { evidenceFile } : null),
       ...(!evidenceFile && evidenceFromDraft(evidence) ? { evidence: evidenceFromDraft(evidence) } : null),
-      ...(Object.keys(extras).length > 0 ? { extras } : null),
+      ...(Object.keys(kept).length > 0 ? { extras: kept } : null),
       ...(tests ? { tests } : null),
     };
   };
@@ -358,7 +365,7 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
     {
       id: "how",
       title: CHECK_DIALOG_COPY.questions.how,
-      answer: [method ? CHECK_METHOD_LABEL[method] : null, reviewer ? CHECK_REVIEWER_LABEL[reviewer] : null, scoring ? SCORING_LABEL[scoring] : null, scoring === "metric" ? target.trim() || null : null].filter(Boolean).join(" · ") || null,
+      answer: [method ? CHECK_METHOD_LABEL[method] : null, checkReviewerText({ reviewer: reviewer ?? undefined, reviewerModel: modelLabel(reviewerModel) || reviewerModel || undefined }), scoring ? SCORING_LABEL[scoring] : null, scoring === "metric" ? target.trim() || null : null].filter(Boolean).join(" · ") || null,
       render: () => (
         <>
           <Row id={`${uid}-method`} label={CHECK_DIALOG_COPY.method} group phone={phone} noRule>
@@ -367,6 +374,12 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
           <Row id={`${uid}-reviewer`} label={CHECK_DIALOG_COPY.reviewer} group phone={phone} top>
             <SegmentedField<CheckReviewer> label={CHECK_DIALOG_COPY.reviewer} phone={phone} items={CHECK_REVIEWERS.map((value) => ({ value, label: CHECK_REVIEWER_LABEL[value] }))} value={reviewer} onChange={(next) => setReviewer((current) => (current === next ? null : next))} />
           </Row>
+          {reviewer === "model" ? (
+            <Block label={CHECK_DIALOG_COPY.reviewerModel} testId="check-reviewer-model">
+              <BlockHead label={CHECK_DIALOG_COPY.reviewerModel} />
+              <ModelPicker tool={null} anyWithoutTool value={reviewerModel} onChange={(next) => setExtras((now) => ({ ...now, reviewer_model: next }))} phone={phone} field />
+            </Block>
+          ) : null}
           <Row id={`${uid}-scoring`} label={CHECK_DIALOG_COPY.scoring} group phone={phone} top>
             <SegmentedField<ScoringHow> label={CHECK_DIALOG_COPY.scoring} phone={phone} items={SCORING_HOWS.map((value) => ({ value, label: SCORING_LABEL[value] }))} value={scoring} onChange={(next) => setScoring((current) => (current === next ? null : next))} />
           </Row>
@@ -491,11 +504,11 @@ function Form({ onAdd, onClose, phone, seed, edit, evalChoices, testsChoices = [
   );
 }
 
-export function AddCheckDialog({ open, onOpenChange, onAdd, seed, edit, evalChoices, testsChoices, testsFirst, start }: AddCheckDialogProps) {
+export function AddCheckDialog({ open, onOpenChange, onAdd, seed, edit, evalChoices, testsChoices, testsFirst, reviewedBy, start }: AddCheckDialogProps) {
   const phone = useIsPhone();
   // Each opening starts clean: the form mounts only while open.
   if (!open) return null;
-  return <Form seed={seed} evalChoices={evalChoices} testsChoices={testsChoices} testsFirst={testsFirst} start={start} edit={edit} onAdd={onAdd} onClose={() => onOpenChange(false)} phone={phone} />;
+  return <Form seed={seed} evalChoices={evalChoices} testsChoices={testsChoices} testsFirst={testsFirst} reviewedBy={reviewedBy} start={start} edit={edit} onAdd={onAdd} onClose={() => onOpenChange(false)} phone={phone} />;
 }
 
 export default AddCheckDialog;

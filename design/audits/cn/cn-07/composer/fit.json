@@ -1,0 +1,8034 @@
+{
+ "prompt": "cn-07",
+ "base": "design/audits/cn/cn-07/composer/fit.json",
+ "runs": [
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "composer-1440-dusk-before.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 939
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 939
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1424,
+     "h": 763
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 12,
+     "y": 112,
+     "w": 1420,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 12,
+     "y": 138,
+     "w": 1416,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 28,
+     "y": 150,
+     "w": 1060,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 28,
+     "y": 180,
+     "w": 1060,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 28,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 1096,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 1096,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 208,
+     "w": 1424,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 12,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 12,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 28,
+     "y": 232,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 28,
+     "y": 287,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 28,
+     "y": 287,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 266,
+     "y": 327,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 273,
+     "y": 332,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 28,
+     "y": 391,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 29,
+     "y": 392,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 320,
+     "y": 216,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 336,
+     "y": 232,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 388,
+     "y": 232,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 379,
+     "y": 277,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 895,
+     "y": 285,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 923,
+     "y": 289,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 336,
+     "y": 352,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 336,
+     "y": 352,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 380,
+     "y": 354,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 336,
+     "y": 383,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 360,
+     "y": 383,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 360,
+     "y": 383,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 399,
+     "y": 396,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 431,
+     "y": 396,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 360,
+     "y": 510,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 411,
+     "y": 523,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 411,
+     "y": 562,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 411,
+     "y": 562,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 411,
+     "y": 562,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 411,
+     "y": 620,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 411,
+     "y": 623,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 359,
+     "y": 382,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 360,
+     "y": 689,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 589,
+     "y": 786,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 1000,
+     "y": 778,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 1088,
+     "y": 216,
+     "w": 340,
+     "h": 635
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 1104,
+     "y": 232,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 1104,
+     "y": 232,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1380,
+     "y": 232,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 1104,
+     "y": 272,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 1104,
+     "y": 272,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 1138,
+     "y": 295,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 1104,
+     "y": 340,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 1104,
+     "y": 389,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 1104,
+     "y": 418,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 1104,
+     "y": 534,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 1104,
+     "y": 583,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 851,
+     "w": 1440,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 68,
+     "y": 877,
+     "w": 1302,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 12,
+      "y": 112,
+      "w": 1420,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 1424,
+       "h": 763
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 1424,
+        "h": 713
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "composer-1440-exhibition-before.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 939
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 939
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1424,
+     "h": 763
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 12,
+     "y": 112,
+     "w": 1420,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 12,
+     "y": 138,
+     "w": 1416,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 28,
+     "y": 150,
+     "w": 1060,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 28,
+     "y": 180,
+     "w": 1060,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 28,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 1096,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 1096,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 208,
+     "w": 1424,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 12,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 12,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 28,
+     "y": 232,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 28,
+     "y": 287,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 28,
+     "y": 287,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 266,
+     "y": 327,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 273,
+     "y": 332,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 28,
+     "y": 391,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 29,
+     "y": 392,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 320,
+     "y": 216,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 336,
+     "y": 232,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 336,
+     "y": 232,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 388,
+     "y": 232,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 379,
+     "y": 277,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 895,
+     "y": 285,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 923,
+     "y": 289,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 336,
+     "y": 352,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 336,
+     "y": 352,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 380,
+     "y": 354,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 336,
+     "y": 383,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 360,
+     "y": 383,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 360,
+     "y": 383,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 399,
+     "y": 396,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 431,
+     "y": 396,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 360,
+     "y": 510,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 411,
+     "y": 523,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 411,
+     "y": 562,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 411,
+     "y": 562,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 411,
+     "y": 562,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 411,
+     "y": 620,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 411,
+     "y": 623,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 359,
+     "y": 382,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 360,
+     "y": 689,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 589,
+     "y": 786,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 1000,
+     "y": 778,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 1088,
+     "y": 216,
+     "w": 340,
+     "h": 635
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 1104,
+     "y": 232,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 1104,
+     "y": 232,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1380,
+     "y": 232,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 1104,
+     "y": 272,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 1104,
+     "y": 272,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 1138,
+     "y": 295,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 1104,
+     "y": 340,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 1104,
+     "y": 389,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 1104,
+     "y": 418,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 1104,
+     "y": 534,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 1104,
+     "y": 583,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 851,
+     "w": 1440,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 68,
+     "y": 877,
+     "w": 1302,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 12,
+      "y": 112,
+      "w": 1420,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 1424,
+       "h": 763
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 1424,
+        "h": 713
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "composer-1180-dusk-before.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 979
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 979
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 803
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 8,
+     "y": 112,
+     "w": 1164,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 8,
+     "y": 138,
+     "w": 1164,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 24,
+     "y": 150,
+     "w": 808,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 180,
+     "w": 808,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 840,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 840,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 208,
+     "w": 1164,
+     "h": 683
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 8,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 8,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 24,
+     "y": 232,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 24,
+     "y": 287,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 24,
+     "y": 287,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 262,
+     "y": 327,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 269,
+     "y": 332,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 24,
+     "y": 391,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 25,
+     "y": 392,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 316,
+     "y": 216,
+     "w": 508,
+     "h": 675
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 332,
+     "y": 232,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 384,
+     "y": 232,
+     "w": 424,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 375,
+     "y": 277,
+     "w": 433,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 639,
+     "y": 285,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 667,
+     "y": 289,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 332,
+     "y": 352,
+     "w": 476,
+     "h": 523
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 332,
+     "y": 352,
+     "w": 476,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 376,
+     "y": 354,
+     "w": 432,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 332,
+     "y": 383,
+     "w": 476,
+     "h": 492
+    },
+    {
+     "key": "testid:build-list",
+     "x": 356,
+     "y": 383,
+     "w": 452,
+     "h": 492
+    },
+    {
+     "key": "testid:step-card",
+     "x": 356,
+     "y": 383,
+     "w": 452,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 395,
+     "y": 396,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 427,
+     "y": 396,
+     "w": 334,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 356,
+     "y": 510,
+     "w": 452,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 407,
+     "y": 523,
+     "w": 386,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 407,
+     "y": 562,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 407,
+     "y": 562,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 407,
+     "y": 562,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 407,
+     "y": 620,
+     "w": 386,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 407,
+     "y": 623,
+     "w": 386,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 355,
+     "y": 382,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 356,
+     "y": 689,
+     "w": 452,
+     "h": 186
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 463,
+     "y": 826,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 744,
+     "y": 818,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 832,
+     "y": 216,
+     "w": 340,
+     "h": 675
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 848,
+     "y": 232,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 848,
+     "y": 232,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1124,
+     "y": 232,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 848,
+     "y": 272,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 848,
+     "y": 272,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 882,
+     "y": 295,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 848,
+     "y": 340,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 848,
+     "y": 389,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 848,
+     "y": 418,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 848,
+     "y": 534,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 848,
+     "y": 583,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 891,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 917,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 8,
+      "y": 112,
+      "w": 1164,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 1164,
+       "h": 803
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 1164,
+        "h": 753
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "composer-1180-exhibition-before.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 979
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 979
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 803
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 8,
+     "y": 112,
+     "w": 1164,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 8,
+     "y": 138,
+     "w": 1164,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 24,
+     "y": 150,
+     "w": 808,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 180,
+     "w": 808,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 840,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 840,
+     "y": 157,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 208,
+     "w": 1164,
+     "h": 683
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 8,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 8,
+     "y": 216,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 24,
+     "y": 232,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 24,
+     "y": 287,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 24,
+     "y": 287,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 262,
+     "y": 327,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 269,
+     "y": 332,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 24,
+     "y": 391,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 25,
+     "y": 392,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 316,
+     "y": 216,
+     "w": 508,
+     "h": 675
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 332,
+     "y": 232,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 332,
+     "y": 232,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 384,
+     "y": 232,
+     "w": 424,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 375,
+     "y": 277,
+     "w": 433,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 639,
+     "y": 285,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 667,
+     "y": 289,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 332,
+     "y": 352,
+     "w": 476,
+     "h": 523
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 332,
+     "y": 352,
+     "w": 476,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 376,
+     "y": 354,
+     "w": 432,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 332,
+     "y": 383,
+     "w": 476,
+     "h": 492
+    },
+    {
+     "key": "testid:build-list",
+     "x": 356,
+     "y": 383,
+     "w": 452,
+     "h": 492
+    },
+    {
+     "key": "testid:step-card",
+     "x": 356,
+     "y": 383,
+     "w": 452,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 395,
+     "y": 396,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 427,
+     "y": 396,
+     "w": 334,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 356,
+     "y": 510,
+     "w": 452,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 407,
+     "y": 523,
+     "w": 386,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 407,
+     "y": 562,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 407,
+     "y": 562,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 407,
+     "y": 562,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 407,
+     "y": 620,
+     "w": 386,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 407,
+     "y": 623,
+     "w": 386,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 355,
+     "y": 382,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 356,
+     "y": 689,
+     "w": 452,
+     "h": 186
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 463,
+     "y": 826,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 744,
+     "y": 818,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 832,
+     "y": 216,
+     "w": 340,
+     "h": 675
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 848,
+     "y": 232,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 848,
+     "y": 232,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1124,
+     "y": 232,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 848,
+     "y": 272,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 848,
+     "y": 272,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 882,
+     "y": 295,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 848,
+     "y": 340,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 848,
+     "y": 389,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 848,
+     "y": 418,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 848,
+     "y": 534,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 848,
+     "y": 583,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 891,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 917,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 8,
+      "y": 112,
+      "w": 1164,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 1164,
+       "h": 803
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 1164,
+        "h": 753
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "composer-900-dusk-before.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 979
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 979
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 281,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 803
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 70,
+     "y": 112,
+     "w": 822,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 70,
+     "y": 138,
+     "w": 760,
+     "h": 110
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 86,
+     "y": 150,
+     "w": 382,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 86,
+     "y": 180,
+     "w": 382,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 86,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sources-button",
+     "x": 476,
+     "y": 157,
+     "w": 76,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabrow-second",
+     "x": 86,
+     "y": 204,
+     "w": 728,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 760,
+     "y": 204,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 760,
+     "y": 204,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 248,
+     "w": 884,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 70,
+     "y": 256,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 86,
+     "y": 272,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 138,
+     "y": 272,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 129,
+     "y": 317,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 645,
+     "y": 325,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 673,
+     "y": 329,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 86,
+     "y": 392,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 86,
+     "y": 392,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 130,
+     "y": 394,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 86,
+     "y": 423,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 110,
+     "y": 423,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 110,
+     "y": 423,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 149,
+     "y": 436,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 181,
+     "y": 436,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 110,
+     "y": 550,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 161,
+     "y": 563,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 161,
+     "y": 602,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 161,
+     "y": 602,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 161,
+     "y": 602,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 161,
+     "y": 660,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 161,
+     "y": 663,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 109,
+     "y": 422,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 110,
+     "y": 729,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 339,
+     "y": 826,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 750,
+     "y": 818,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 891,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 917,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 70,
+      "y": 112,
+      "w": 822,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 884,
+       "h": 803
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 884,
+        "h": 753
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 900,
+   "theme": "noon",
+   "picture": "composer-900-exhibition-before.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 979
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 979
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 281,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 803
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 70,
+     "y": 112,
+     "w": 822,
+     "h": 18
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 70,
+     "y": 138,
+     "w": 760,
+     "h": 110
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 86,
+     "y": 150,
+     "w": 382,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 86,
+     "y": 180,
+     "w": 382,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 86,
+     "y": 184,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sources-button",
+     "x": 476,
+     "y": 157,
+     "w": 76,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabrow-second",
+     "x": 86,
+     "y": 204,
+     "w": 728,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 760,
+     "y": 204,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 760,
+     "y": 204,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 248,
+     "w": 884,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 70,
+     "y": 256,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 86,
+     "y": 272,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 86,
+     "y": 272,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 138,
+     "y": 272,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 129,
+     "y": 317,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 645,
+     "y": 325,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 673,
+     "y": 329,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 86,
+     "y": 392,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 86,
+     "y": 392,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 130,
+     "y": 394,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 86,
+     "y": 423,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 110,
+     "y": 423,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 110,
+     "y": 423,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 149,
+     "y": 436,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 181,
+     "y": 436,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 110,
+     "y": 550,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 161,
+     "y": 563,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 161,
+     "y": 602,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 161,
+     "y": 602,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 161,
+     "y": 602,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 161,
+     "y": 660,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 161,
+     "y": 663,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 109,
+     "y": 422,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 110,
+     "y": 729,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 339,
+     "y": 826,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 750,
+     "y": 818,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 891,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 917,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"breadcrumb\"]",
+     "text": "Drafts",
+     "box": {
+      "x": 70,
+      "y": 112,
+      "w": 822,
+      "h": 18
+     },
+     "host": {
+      "tag": "main",
+      "testid": null,
+      "box": {
+       "x": 8,
+       "y": 88,
+       "w": 884,
+       "h": 803
+      },
+      "direction": "column",
+      "gaps": [
+       8
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 138,
+        "w": 884,
+        "h": 753
+       },
+       "style": {
+        "fontSize": 20,
+        "fontWeight": 500,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "-3px",
+      "marginBottom": "-3px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      8
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "composer-390-dusk-before.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 1099
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1099
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 1006
+    },
+    {
+     "key": "testid:phone-editor",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 974
+    },
+    {
+     "key": "testid:phone-title-row",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 68
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 23,
+     "y": 59,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-title",
+     "x": 24,
+     "y": 60,
+     "w": 342,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 108,
+     "w": 342,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 112,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 116,
+     "y": 108,
+     "w": 111,
+     "h": 15
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 8,
+     "y": 128,
+     "w": 374,
+     "h": 52
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 8,
+     "y": 180,
+     "w": 374,
+     "h": 641
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 180,
+     "w": 342,
+     "h": 641
+    },
+    {
+     "key": "testid:step-card",
+     "x": 24,
+     "y": 228,
+     "w": 342,
+     "h": 120
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 39,
+     "y": 239,
+     "w": 314,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 63,
+     "y": 249,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 119,
+     "y": 253,
+     "w": 182,
+     "h": 16
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 380,
+     "w": 342,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 393,
+     "w": 276,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 75,
+     "y": 432,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 75,
+     "y": 432,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 75,
+     "y": 432,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 490,
+     "w": 276,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 493,
+     "w": 276,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 179,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 24,
+     "y": 559,
+     "w": 342,
+     "h": 262
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 131,
+     "y": 706,
+     "w": 222,
+     "h": 32
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 295,
+     "y": 752,
+     "w": 58,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 24,
+     "y": 837,
+     "w": 342,
+     "h": 59
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 24,
+     "y": 837,
+     "w": 342,
+     "h": 42
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 24,
+     "y": 837,
+     "w": 32,
+     "h": 30
+    },
+    {
+     "key": "testid:post-words",
+     "x": 68,
+     "y": 837,
+     "w": 298,
+     "h": 30
+    },
+    {
+     "key": "testid:phone-editor-footer",
+     "x": 0,
+     "y": 850,
+     "w": 390,
+     "h": 50
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "before",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox",
+   "width": 390,
+   "theme": "noon",
+   "picture": "composer-390-exhibition-before.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 1099
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1099
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 1006
+    },
+    {
+     "key": "testid:phone-editor",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 974
+    },
+    {
+     "key": "testid:phone-title-row",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 68
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 23,
+     "y": 59,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-title",
+     "x": 24,
+     "y": 60,
+     "w": 342,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 108,
+     "w": 342,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 112,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 116,
+     "y": 108,
+     "w": 111,
+     "h": 15
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 8,
+     "y": 128,
+     "w": 374,
+     "h": 52
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 8,
+     "y": 180,
+     "w": 374,
+     "h": 641
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 180,
+     "w": 342,
+     "h": 641
+    },
+    {
+     "key": "testid:step-card",
+     "x": 24,
+     "y": 228,
+     "w": 342,
+     "h": 120
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 39,
+     "y": 239,
+     "w": 314,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 63,
+     "y": 249,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 119,
+     "y": 253,
+     "w": 182,
+     "h": 16
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 380,
+     "w": 342,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 393,
+     "w": 276,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 75,
+     "y": 432,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 75,
+     "y": 432,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 75,
+     "y": 432,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 490,
+     "w": 276,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 493,
+     "w": 276,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 179,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 24,
+     "y": 559,
+     "w": 342,
+     "h": 262
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 131,
+     "y": 706,
+     "w": 222,
+     "h": 32
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 295,
+     "y": 752,
+     "w": 58,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 24,
+     "y": 837,
+     "w": 342,
+     "h": 59
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 24,
+     "y": 837,
+     "w": 342,
+     "h": 42
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 24,
+     "y": 837,
+     "w": 32,
+     "h": 30
+    },
+    {
+     "key": "testid:post-words",
+     "x": 68,
+     "y": 837,
+     "w": 298,
+     "h": 30
+    },
+    {
+     "key": "testid:phone-editor-footer",
+     "x": 0,
+     "y": 850,
+     "w": 390,
+     "h": 50
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [],
+   "sideways": false,
+   "moved": [],
+   "grew": null,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "composer-1440-dusk-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 941
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 941
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1424,
+     "h": 765
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 12,
+     "y": 112,
+     "w": 1420,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 54,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 12,
+     "y": 140,
+     "w": 1416,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 28,
+     "y": 152,
+     "w": 1060,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 28,
+     "y": 182,
+     "w": 1060,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 28,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 1096,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 1096,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 210,
+     "w": 1424,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 12,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 12,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 28,
+     "y": 234,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 28,
+     "y": 289,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 28,
+     "y": 289,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 266,
+     "y": 329,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 273,
+     "y": 334,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 28,
+     "y": 393,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 29,
+     "y": 394,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 320,
+     "y": 218,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 336,
+     "y": 234,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 388,
+     "y": 234,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 379,
+     "y": 279,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 895,
+     "y": 287,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 923,
+     "y": 291,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 336,
+     "y": 354,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 336,
+     "y": 354,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 380,
+     "y": 356,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 336,
+     "y": 385,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 360,
+     "y": 385,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 360,
+     "y": 385,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 399,
+     "y": 398,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 431,
+     "y": 398,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 360,
+     "y": 512,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 411,
+     "y": 525,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 411,
+     "y": 564,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 411,
+     "y": 564,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 411,
+     "y": 564,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 411,
+     "y": 622,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 411,
+     "y": 625,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 359,
+     "y": 384,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 360,
+     "y": 691,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 589,
+     "y": 788,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 1000,
+     "y": 780,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 1088,
+     "y": 218,
+     "w": 340,
+     "h": 635
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 1104,
+     "y": 234,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 1104,
+     "y": 234,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1380,
+     "y": 234,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 1104,
+     "y": 274,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 1104,
+     "y": 274,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 1138,
+     "y": 297,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 1104,
+     "y": 342,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 1104,
+     "y": 391,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 1104,
+     "y": 420,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 1104,
+     "y": 536,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 1104,
+     "y": 585,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 853,
+     "w": 1440,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 68,
+     "y": 879,
+     "w": 1302,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 54,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 12,
+       "y": 112,
+       "w": 1420,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 12,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(140, 147, 142)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "composer-1440-exhibition-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 941
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 941
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 80,
+     "y": 0,
+     "w": 1280,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 204,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1258,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1424,
+     "h": 765
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 12,
+     "y": 112,
+     "w": 1420,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 54,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 12,
+     "y": 140,
+     "w": 1416,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 28,
+     "y": 152,
+     "w": 1060,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 28,
+     "y": 182,
+     "w": 1060,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 28,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 1096,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 1096,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 210,
+     "w": 1424,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 12,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 12,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 28,
+     "y": 234,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 28,
+     "y": 289,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 28,
+     "y": 289,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 266,
+     "y": 329,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 273,
+     "y": 334,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 28,
+     "y": 393,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 29,
+     "y": 394,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 320,
+     "y": 218,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 336,
+     "y": 234,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 336,
+     "y": 234,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 388,
+     "y": 234,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 379,
+     "y": 279,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 895,
+     "y": 287,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 923,
+     "y": 291,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 336,
+     "y": 354,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 336,
+     "y": 354,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 380,
+     "y": 356,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 336,
+     "y": 385,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 360,
+     "y": 385,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 360,
+     "y": 385,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 399,
+     "y": 398,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 431,
+     "y": 398,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 360,
+     "y": 512,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 411,
+     "y": 525,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 411,
+     "y": 564,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 411,
+     "y": 564,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 411,
+     "y": 564,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 411,
+     "y": 622,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 411,
+     "y": 625,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 359,
+     "y": 384,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 360,
+     "y": 691,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 589,
+     "y": 788,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 1000,
+     "y": 780,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 1088,
+     "y": 218,
+     "w": 340,
+     "h": 635
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 1104,
+     "y": 234,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 1104,
+     "y": 234,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1380,
+     "y": 234,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 1104,
+     "y": 274,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 1104,
+     "y": 274,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 1138,
+     "y": 297,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 1104,
+     "y": 342,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 1104,
+     "y": 391,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 1104,
+     "y": 420,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 1104,
+     "y": 536,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 1104,
+     "y": 585,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 853,
+     "w": 1440,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 68,
+     "y": 879,
+     "w": 1302,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 54,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 12,
+       "y": 112,
+       "w": 1420,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 12,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(89, 100, 92)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "composer-1180-dusk-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 981
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 981
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 805
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 8,
+     "y": 112,
+     "w": 1164,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 50,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 8,
+     "y": 140,
+     "w": 1164,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 24,
+     "y": 152,
+     "w": 808,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 182,
+     "w": 808,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 840,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 840,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 210,
+     "w": 1164,
+     "h": 683
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 8,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 8,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 24,
+     "y": 234,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 24,
+     "y": 289,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 24,
+     "y": 289,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 262,
+     "y": 329,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 269,
+     "y": 334,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 24,
+     "y": 393,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 25,
+     "y": 394,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 316,
+     "y": 218,
+     "w": 508,
+     "h": 675
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 332,
+     "y": 234,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 384,
+     "y": 234,
+     "w": 424,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 375,
+     "y": 279,
+     "w": 433,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 639,
+     "y": 287,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 667,
+     "y": 291,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 332,
+     "y": 354,
+     "w": 476,
+     "h": 523
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 332,
+     "y": 354,
+     "w": 476,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 376,
+     "y": 356,
+     "w": 432,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 332,
+     "y": 385,
+     "w": 476,
+     "h": 492
+    },
+    {
+     "key": "testid:build-list",
+     "x": 356,
+     "y": 385,
+     "w": 452,
+     "h": 492
+    },
+    {
+     "key": "testid:step-card",
+     "x": 356,
+     "y": 385,
+     "w": 452,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 395,
+     "y": 398,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 427,
+     "y": 398,
+     "w": 334,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 356,
+     "y": 512,
+     "w": 452,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 407,
+     "y": 525,
+     "w": 386,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 407,
+     "y": 564,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 407,
+     "y": 564,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 407,
+     "y": 564,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 407,
+     "y": 622,
+     "w": 386,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 407,
+     "y": 625,
+     "w": 386,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 355,
+     "y": 384,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 356,
+     "y": 691,
+     "w": 452,
+     "h": 186
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 463,
+     "y": 828,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 744,
+     "y": 820,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 832,
+     "y": 218,
+     "w": 340,
+     "h": 675
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 848,
+     "y": 234,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 848,
+     "y": 234,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1124,
+     "y": 234,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 848,
+     "y": 274,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 848,
+     "y": 274,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 882,
+     "y": 297,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 848,
+     "y": 342,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 848,
+     "y": 391,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 848,
+     "y": 420,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 848,
+     "y": 536,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 848,
+     "y": 585,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 893,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 919,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 50,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 8,
+       "y": 112,
+       "w": 1164,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(140, 147, 142)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "composer-1180-exhibition-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 981
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 981
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 313,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 1070,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 1164,
+     "h": 805
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 8,
+     "y": 112,
+     "w": 1164,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 50,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 8,
+     "y": 140,
+     "w": 1164,
+     "h": 70
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 24,
+     "y": 152,
+     "w": 808,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 182,
+     "w": 808,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 840,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 840,
+     "y": 159,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 210,
+     "w": 1164,
+     "h": 683
+    },
+    {
+     "key": "testid:sandbox-sources-slot",
+     "x": 8,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "section[Sources]",
+     "x": 8,
+     "y": 218,
+     "w": 300,
+     "h": 269
+    },
+    {
+     "key": "testid:sources-panel",
+     "x": 24,
+     "y": 234,
+     "w": 268,
+     "h": 237
+    },
+    {
+     "key": "testid:sources-groups",
+     "x": 24,
+     "y": 289,
+     "w": 268,
+     "h": 182
+    },
+    {
+     "key": "section[In this build]",
+     "x": 24,
+     "y": 289,
+     "w": 268,
+     "h": 80
+    },
+    {
+     "key": "testid:source-trail",
+     "x": 262,
+     "y": 329,
+     "w": 30,
+     "h": 26
+    },
+    {
+     "key": "testid:source-in-build",
+     "x": 269,
+     "y": 334,
+     "w": 16,
+     "h": 16
+    },
+    {
+     "key": "testid:sources-add-files",
+     "x": 24,
+     "y": 393,
+     "w": 268,
+     "h": 78
+    },
+    {
+     "key": "testid:drop-dots",
+     "x": 25,
+     "y": 394,
+     "w": 266,
+     "h": 76
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 316,
+     "y": 218,
+     "w": 508,
+     "h": 675
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 332,
+     "y": 234,
+     "w": 476,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 332,
+     "y": 234,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 384,
+     "y": 234,
+     "w": 424,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 375,
+     "y": 279,
+     "w": 433,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 639,
+     "y": 287,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 667,
+     "y": 291,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 332,
+     "y": 354,
+     "w": 476,
+     "h": 523
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 332,
+     "y": 354,
+     "w": 476,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 376,
+     "y": 356,
+     "w": 432,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 332,
+     "y": 385,
+     "w": 476,
+     "h": 492
+    },
+    {
+     "key": "testid:build-list",
+     "x": 356,
+     "y": 385,
+     "w": 452,
+     "h": 492
+    },
+    {
+     "key": "testid:step-card",
+     "x": 356,
+     "y": 385,
+     "w": 452,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 395,
+     "y": 398,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 427,
+     "y": 398,
+     "w": 334,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 356,
+     "y": 512,
+     "w": 452,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 407,
+     "y": 525,
+     "w": 386,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 407,
+     "y": 564,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 407,
+     "y": 564,
+     "w": 386,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 407,
+     "y": 564,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 407,
+     "y": 622,
+     "w": 386,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 407,
+     "y": 625,
+     "w": 386,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 355,
+     "y": 384,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 356,
+     "y": 691,
+     "w": 452,
+     "h": 186
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 463,
+     "y": 828,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 744,
+     "y": 820,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-details-slot",
+     "x": 832,
+     "y": 218,
+     "w": 340,
+     "h": 675
+    },
+    {
+     "key": "testid:details-aside",
+     "x": 848,
+     "y": 234,
+     "w": 308,
+     "h": 407
+    },
+    {
+     "key": "testid:details-aside-head",
+     "x": 848,
+     "y": 234,
+     "w": 308,
+     "h": 32
+    },
+    {
+     "key": "testid:details-hide",
+     "x": 1124,
+     "y": 234,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:details-panel",
+     "x": 848,
+     "y": 274,
+     "w": 308,
+     "h": 367
+    },
+    {
+     "key": "testid:details-head",
+     "x": 848,
+     "y": 274,
+     "w": 308,
+     "h": 40
+    },
+    {
+     "key": "testid:details-line",
+     "x": 882,
+     "y": 297,
+     "w": 274,
+     "h": 17
+    },
+    {
+     "key": "testid:details-section",
+     "x": 848,
+     "y": 342,
+     "w": 308,
+     "h": 170
+    },
+    {
+     "key": "testid:details-count",
+     "x": 848,
+     "y": 391,
+     "w": 56,
+     "h": 17
+    },
+    {
+     "key": "testid:details-prose",
+     "x": 848,
+     "y": 420,
+     "w": 308,
+     "h": 92
+    },
+    {
+     "key": "testid:details-section~1",
+     "x": 848,
+     "y": 536,
+     "w": 308,
+     "h": 105
+    },
+    {
+     "key": "testid:details-count~1",
+     "x": 848,
+     "y": 585,
+     "w": 58,
+     "h": 17
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 893,
+     "w": 1180,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 919,
+     "w": 1026,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 50,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 8,
+       "y": 112,
+       "w": 1164,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(89, 100, 92)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "composer-900-dusk-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 981
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 981
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 281,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 805
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 70,
+     "y": 112,
+     "w": 822,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 112,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 70,
+     "y": 140,
+     "w": 760,
+     "h": 110
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 86,
+     "y": 152,
+     "w": 382,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 86,
+     "y": 182,
+     "w": 382,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 86,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sources-button",
+     "x": 476,
+     "y": 159,
+     "w": 76,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabrow-second",
+     "x": 86,
+     "y": 206,
+     "w": 728,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 760,
+     "y": 206,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 760,
+     "y": 206,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 250,
+     "w": 884,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 70,
+     "y": 258,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 86,
+     "y": 274,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 138,
+     "y": 274,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 129,
+     "y": 319,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 645,
+     "y": 327,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 673,
+     "y": 331,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 86,
+     "y": 394,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 86,
+     "y": 394,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 130,
+     "y": 396,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 86,
+     "y": 425,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 110,
+     "y": 425,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 110,
+     "y": 425,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 149,
+     "y": 438,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 181,
+     "y": 438,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 110,
+     "y": 552,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 161,
+     "y": 565,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 161,
+     "y": 604,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 161,
+     "y": 604,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 161,
+     "y": 604,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 161,
+     "y": 662,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 161,
+     "y": 665,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 109,
+     "y": 424,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 110,
+     "y": 731,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 339,
+     "y": 828,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 750,
+     "y": 820,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 893,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 919,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 112,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 70,
+       "y": 112,
+       "w": 822,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 70,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(140, 147, 142)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 900,
+   "theme": "noon",
+   "picture": "composer-900-exhibition-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 981
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 981
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-header",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 88
+    },
+    {
+     "key": "nav[Primary]",
+     "x": 132,
+     "y": 0,
+     "w": 281,
+     "h": 88
+    },
+    {
+     "key": "testid:unread-dot",
+     "x": 790,
+     "y": 33,
+     "w": 5,
+     "h": 5
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 88,
+     "w": 884,
+     "h": 805
+    },
+    {
+     "key": "testid:breadcrumb",
+     "x": 70,
+     "y": 112,
+     "w": 822,
+     "h": 20
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 112,
+     "y": 112,
+     "w": 239,
+     "h": 20
+    },
+    {
+     "key": "testid:sandbox-tabrow",
+     "x": 70,
+     "y": 140,
+     "w": 760,
+     "h": 110
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 86,
+     "y": 152,
+     "w": 382,
+     "h": 26
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 86,
+     "y": 182,
+     "w": 382,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 86,
+     "y": 186,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sources-button",
+     "x": 476,
+     "y": 159,
+     "w": 76,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabrow-second",
+     "x": 86,
+     "y": 206,
+     "w": 728,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tabs",
+     "x": 760,
+     "y": 206,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-tab-list",
+     "x": 760,
+     "y": 206,
+     "w": 55,
+     "h": 32
+    },
+    {
+     "key": "testid:sandbox-columns",
+     "x": 8,
+     "y": 250,
+     "w": 884,
+     "h": 643
+    },
+    {
+     "key": "testid:sandbox-build-panel",
+     "x": 70,
+     "y": 258,
+     "w": 760,
+     "h": 635
+    },
+    {
+     "key": "testid:sandbox-build-head",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 100
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 86,
+     "y": 274,
+     "w": 728,
+     "h": 81
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 86,
+     "y": 274,
+     "w": 40,
+     "h": 33
+    },
+    {
+     "key": "testid:post-words",
+     "x": 138,
+     "y": 274,
+     "w": 676,
+     "h": 33
+    },
+    {
+     "key": "testid:post-toolbar",
+     "x": 129,
+     "y": 319,
+     "w": 685,
+     "h": 36
+    },
+    {
+     "key": "testid:character-ring",
+     "x": 645,
+     "y": 327,
+     "w": 20,
+     "h": 20
+    },
+    {
+     "key": "testid:character-ring-label",
+     "x": 673,
+     "y": 331,
+     "w": 84,
+     "h": 12
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 86,
+     "y": 394,
+     "w": 728,
+     "h": 483
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 86,
+     "y": 394,
+     "w": 728,
+     "h": 19
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 130,
+     "y": 396,
+     "w": 684,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list-gutter",
+     "x": 86,
+     "y": 425,
+     "w": 728,
+     "h": 452
+    },
+    {
+     "key": "testid:build-list",
+     "x": 110,
+     "y": 425,
+     "w": 704,
+     "h": 452
+    },
+    {
+     "key": "testid:step-card",
+     "x": 110,
+     "y": 425,
+     "w": 704,
+     "h": 95
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 149,
+     "y": 438,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 181,
+     "y": 438,
+     "w": 586,
+     "h": 17
+    },
+    {
+     "key": "testid:result-card",
+     "x": 110,
+     "y": 552,
+     "w": 704,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 161,
+     "y": 565,
+     "w": 638,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 161,
+     "y": 604,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 161,
+     "y": 604,
+     "w": 638,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 161,
+     "y": 604,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 161,
+     "y": 662,
+     "w": 638,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 161,
+     "y": 665,
+     "w": 638,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 109,
+     "y": 424,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 110,
+     "y": 731,
+     "w": 704,
+     "h": 146
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 339,
+     "y": 828,
+     "w": 225,
+     "h": 16
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 750,
+     "y": 820,
+     "w": 51,
+     "h": 32
+    },
+    {
+     "key": "testid:site-footer",
+     "x": 0,
+     "y": 893,
+     "w": 900,
+     "h": 80
+    },
+    {
+     "key": "nav[Footer]",
+     "x": 76,
+     "y": 919,
+     "w": 746,
+     "h": 20
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "· Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 112,
+      "y": 112,
+      "w": 239,
+      "h": 20
+     },
+     "host": {
+      "tag": "nav",
+      "testid": "breadcrumb",
+      "box": {
+       "x": 70,
+       "y": 112,
+       "w": 822,
+       "h": 20
+      },
+      "direction": "row",
+      "gaps": [
+       4
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "a",
+       "testid": null,
+       "box": {
+        "x": 70,
+        "y": 110,
+        "w": 38,
+        "h": 24
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(89, 100, 92)",
+        "marginTop": "-3px",
+        "marginBottom": "-3px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 20,
+       "fontWeight": 500,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      4
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 2,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "composer-390-dusk-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 1128
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1128
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 1035
+    },
+    {
+     "key": "testid:phone-editor",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 1003
+    },
+    {
+     "key": "testid:phone-title-row",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 68
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 23,
+     "y": 59,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-title",
+     "x": 24,
+     "y": 60,
+     "w": 342,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 108,
+     "w": 342,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 112,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 116,
+     "y": 108,
+     "w": 111,
+     "h": 15
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 8,
+     "y": 128,
+     "w": 374,
+     "h": 52
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 24,
+     "y": 181,
+     "w": 233,
+     "h": 20
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 8,
+     "y": 209,
+     "w": 374,
+     "h": 641
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 209,
+     "w": 342,
+     "h": 641
+    },
+    {
+     "key": "testid:step-card",
+     "x": 24,
+     "y": 257,
+     "w": 342,
+     "h": 120
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 39,
+     "y": 268,
+     "w": 314,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 63,
+     "y": 278,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 119,
+     "y": 282,
+     "w": 182,
+     "h": 16
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 409,
+     "w": 342,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 422,
+     "w": 276,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 75,
+     "y": 461,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 75,
+     "y": 461,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 75,
+     "y": 461,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 519,
+     "w": 276,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 522,
+     "w": 276,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 208,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 24,
+     "y": 588,
+     "w": 342,
+     "h": 262
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 131,
+     "y": 735,
+     "w": 222,
+     "h": 32
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 295,
+     "y": 781,
+     "w": 58,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 24,
+     "y": 866,
+     "w": 342,
+     "h": 59
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 24,
+     "y": 866,
+     "w": 342,
+     "h": 42
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 24,
+     "y": 866,
+     "w": 32,
+     "h": 30
+    },
+    {
+     "key": "testid:post-words",
+     "x": 68,
+     "y": 866,
+     "w": 298,
+     "h": 30
+    },
+    {
+     "key": "testid:phone-editor-footer",
+     "x": 0,
+     "y": 850,
+     "w": 390,
+     "h": 50
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 24,
+      "y": 181,
+      "w": 233,
+      "h": 20
+     },
+     "host": {
+      "tag": "div",
+      "testid": "phone-editor",
+      "box": {
+       "x": 8,
+       "y": 60,
+       "w": 374,
+       "h": 1003
+      },
+      "direction": "column",
+      "gaps": [
+       0,
+       29,
+       0,
+       -75
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "phone-title-row",
+       "box": {
+        "x": 8,
+        "y": 60,
+        "w": 374,
+        "h": 68
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "sandbox-build-head-row",
+       "box": {
+        "x": 8,
+        "y": 128,
+        "w": 374,
+        "h": 52
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 500,
+        "color": "rgb(4, 5, 4)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "section",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 209,
+        "w": 374,
+        "h": 641
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(140, 147, 142)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 850,
+        "w": 374,
+        "h": 75
+       },
+       "style": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "color(srgb 1 1 1 / 0.62)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "phone-editor-footer",
+       "box": {
+        "x": 0,
+        "y": 850,
+        "w": 390,
+        "h": 50
+       },
+       "style": {
+        "fontSize": 16,
+        "fontWeight": 650,
+        "color": "rgb(4, 20, 11)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(140, 147, 142)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 400,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "-1px",
+       "marginBottom": "-1px",
+       "marginLeft": "-1px",
+       "marginRight": "-1px"
+      }
+     },
+     "neighbourGaps": [
+      0,
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 29,
+   "flags": []
+  },
+  {
+   "mode": "after",
+   "page": "composer",
+   "views": [],
+   "url": "sandbox?answering=1",
+   "width": 390,
+   "theme": "noon",
+   "picture": "composer-390-exhibition-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 390,
+    "scrollHeight": 1128
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:site-frame",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 1128
+    },
+    {
+     "key": "testid:skip-to-build",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-top-bar",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 44
+    },
+    {
+     "key": "testid:phone-avatar",
+     "x": 16,
+     "y": 6,
+     "w": 32,
+     "h": 32
+    },
+    {
+     "key": "testid:phone-unread",
+     "x": 40,
+     "y": 5,
+     "w": 9,
+     "h": 9
+    },
+    {
+     "key": "main#main",
+     "x": 8,
+     "y": 44,
+     "w": 374,
+     "h": 1035
+    },
+    {
+     "key": "testid:phone-editor",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 1003
+    },
+    {
+     "key": "testid:phone-title-row",
+     "x": 8,
+     "y": 60,
+     "w": 374,
+     "h": 68
+    },
+    {
+     "key": "testid:sandbox-heading",
+     "x": 23,
+     "y": 59,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:phone-title",
+     "x": 24,
+     "y": 60,
+     "w": 342,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-status",
+     "x": 24,
+     "y": 108,
+     "w": 342,
+     "h": 16
+    },
+    {
+     "key": "testid:save-square",
+     "x": 24,
+     "y": 112,
+     "w": 8,
+     "h": 8
+    },
+    {
+     "key": "testid:sandbox-counts",
+     "x": 116,
+     "y": 108,
+     "w": 111,
+     "h": 15
+    },
+    {
+     "key": "testid:sandbox-build-head-row",
+     "x": 8,
+     "y": 128,
+     "w": 374,
+     "h": 52
+    },
+    {
+     "key": "testid:crumb-note",
+     "x": 24,
+     "y": 181,
+     "w": 233,
+     "h": 20
+    },
+    {
+     "key": "section[Build]#build",
+     "x": 8,
+     "y": 209,
+     "w": 374,
+     "h": 641
+    },
+    {
+     "key": "testid:build-list",
+     "x": 24,
+     "y": 209,
+     "w": 342,
+     "h": 641
+    },
+    {
+     "key": "testid:step-card",
+     "x": 24,
+     "y": 257,
+     "w": 342,
+     "h": 120
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 39,
+     "y": 268,
+     "w": 314,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 63,
+     "y": 278,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 119,
+     "y": 282,
+     "w": 182,
+     "h": 16
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 409,
+     "w": 342,
+     "h": 147
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 422,
+     "w": 276,
+     "h": 16
+    },
+    {
+     "key": "testid:result-tile",
+     "x": 75,
+     "y": 461,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:result-thumbs",
+     "x": 75,
+     "y": 461,
+     "w": 276,
+     "h": 56
+    },
+    {
+     "key": "testid:manual-thumb",
+     "x": 75,
+     "y": 461,
+     "w": 56,
+     "h": 56
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 75,
+     "y": 519,
+     "w": 276,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 522,
+     "w": 276,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 23,
+     "y": 208,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:add-prompt",
+     "x": 24,
+     "y": 588,
+     "w": 342,
+     "h": 262
+    },
+    {
+     "key": "testid:model-reason",
+     "x": 131,
+     "y": 735,
+     "w": 222,
+     "h": 32
+    },
+    {
+     "key": "testid:composer-add",
+     "x": 295,
+     "y": 781,
+     "w": 58,
+     "h": 44
+    },
+    {
+     "key": "testid:sandbox-post",
+     "x": 24,
+     "y": 866,
+     "w": 342,
+     "h": 59
+    },
+    {
+     "key": "testid:post-tab",
+     "x": 24,
+     "y": 866,
+     "w": 342,
+     "h": 42
+    },
+    {
+     "key": "testid:thread-rail",
+     "x": 24,
+     "y": 866,
+     "w": 32,
+     "h": 30
+    },
+    {
+     "key": "testid:post-words",
+     "x": 68,
+     "y": 866,
+     "w": 298,
+     "h": 30
+    },
+    {
+     "key": "testid:phone-editor-footer",
+     "x": 0,
+     "y": 850,
+     "w": 390,
+     "h": 50
+    },
+    {
+     "key": "testid:dock",
+     "x": 0,
+     "y": 851,
+     "w": 390,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-home",
+     "x": 0,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-gallery",
+     "x": 78,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-import",
+     "x": 156,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-openbuilds",
+     "x": 234,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-tile-activity",
+     "x": 312,
+     "y": 851,
+     "w": 78,
+     "h": 49
+    },
+    {
+     "key": "testid:dock-unread",
+     "x": 356,
+     "y": 847,
+     "w": 16,
+     "h": 16
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"crumb-note\"]",
+     "text": "Answering ‘Keeping layouts consistent’",
+     "box": {
+      "x": 24,
+      "y": 181,
+      "w": 233,
+      "h": 20
+     },
+     "host": {
+      "tag": "div",
+      "testid": "phone-editor",
+      "box": {
+       "x": 8,
+       "y": 60,
+       "w": 374,
+       "h": 1003
+      },
+      "direction": "column",
+      "gaps": [
+       0,
+       29,
+       0,
+       -75
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": "phone-title-row",
+       "box": {
+        "x": 8,
+        "y": 60,
+        "w": 374,
+        "h": 68
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "-1px",
+        "marginBottom": "-1px",
+        "marginLeft": "-1px",
+        "marginRight": "-1px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "sandbox-build-head-row",
+       "box": {
+        "x": 8,
+        "y": 128,
+        "w": 374,
+        "h": 52
+       },
+       "style": {
+        "fontSize": 14,
+        "fontWeight": 500,
+        "color": "rgb(230, 234, 230)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "section",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 209,
+        "w": 374,
+        "h": 641
+       },
+       "style": {
+        "fontSize": 13,
+        "fontWeight": 400,
+        "color": "rgb(89, 100, 92)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 8,
+        "y": 850,
+        "w": 374,
+        "h": 75
+       },
+       "style": {
+        "fontSize": 12,
+        "fontWeight": 600,
+        "color": "color(srgb 1 1 1 / 0.62)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "div",
+       "testid": "phone-editor-footer",
+       "box": {
+        "x": 0,
+        "y": 850,
+        "w": 390,
+        "h": 50
+       },
+       "style": {
+        "fontSize": 16,
+        "fontWeight": 650,
+        "color": "rgb(255, 255, 255)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(89, 100, 92)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "A fox poster",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 400,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "-1px",
+       "marginBottom": "-1px",
+       "marginLeft": "-1px",
+       "marginRight": "-1px"
+      }
+     },
+     "neighbourGaps": [
+      0,
+      0
+     ],
+     "primaries": 1,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [],
+   "grew": 29,
+   "flags": []
+  }
+ ]
+}

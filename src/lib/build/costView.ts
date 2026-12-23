@@ -28,7 +28,7 @@ export interface CostLines {
   build: string | null;
   /** "To run: about £0.003 a call · 0.4 s", or one line for each runtime tile; empty when none has a figure. */
   run: string[];
-  /** "Helpers cut about 310k tokens a run", belonging to what it costs to run. */
+  /** "Supporting model calls cut about 310k tokens each time", belonging to what it costs to run. */
   savings: string | null;
 }
 

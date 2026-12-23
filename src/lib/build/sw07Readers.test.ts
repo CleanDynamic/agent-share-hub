@@ -59,7 +59,7 @@ describe("the export writes each new key under its label", () => {
     const text = markdown([agent({ purpose: "Routes support tickets", starts: [{ on: "event", detail: "A new ticket" }, { on: "asked" }], finishes: { how: "condition", detail: "the ticket is labelled", at_most: 3 }, at_once: 4 })]);
     expect(text).toContain("- What it is for: Routes support tickets");
     expect(text).toContain("- When it starts: When I asked, When something happened · A new ticket");
-    expect(text).toMatch(/- When it finishes: .*the ticket is labelled.*at most 3 rounds/);
+    expect(text).toMatch(/- What ends each run: Until the ticket is labelled, at most 3 times/);
     expect(text).toContain("- How many at once: ");
     expect(text).not.toMatch(/^- (Starts|Finishes|At once|Purpose):/m);
   });
@@ -76,7 +76,7 @@ describe("comparing", () => {
 
   it("finishes, purpose and account each say which", () => {
     const lines = (a: NodeTree, b: NodeTree) => serialiseChangeSet(changeSet(record([a]), record([b], "rebuild"))).map((line) => line.text);
-    expect(lines(agent(), agent({ finishes: { how: "goal" } }))).toContain("Changed when Ticket router finishes");
+    expect(lines(agent(), agent({ finishes: { how: "goal" } }))).toContain("Changed what ends each run of Ticket router");
     expect(lines(agent(), agent({ purpose: "Routes tickets" }))).toContain("Changed what Ticket router is for");
     expect(lines(gmail({}), gmail({ account: "own" }))).toContain("Changed whose account Gmail used");
   });

@@ -1,0 +1,10308 @@
+{
+ "prompt": "cn-04",
+ "base": "design/audits/cn/baseline/fit.json",
+ "runs": [
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 1440,
+   "theme": "dusk",
+   "picture": "comments-1440-dusk-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 282,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 282,
+     "y": 126,
+     "w": 876,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 282,
+     "y": 126,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 314,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 472,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 282,
+     "y": 189,
+     "w": 876,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 314,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 353,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 385,
+     "y": 254,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 385,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 385,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 353,
+     "y": 332,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 365,
+     "y": 342,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 353,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 313,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 314,
+     "y": 447,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 314,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 282,
+     "y": 481,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 314,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 314,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 282,
+     "y": 586,
+     "w": 876,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 314,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 353,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 385,
+     "y": 667,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 353,
+     "y": 712,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 365,
+     "y": 722,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 313,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 314,
+     "y": 797,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 314,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 282,
+     "y": 857,
+     "w": 876,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 314,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 353,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 385,
+     "y": 938,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 353,
+     "y": 983,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 365,
+     "y": 993,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 313,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 314,
+     "y": 1046,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 489,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 314,
+     "y": 1071,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 314,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 282,
+     "y": 1131,
+     "w": 876,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 314,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 314,
+     "y": 1199,
+     "w": 844,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 314,
+     "y": 1199,
+     "w": 844,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 329,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 361,
+     "y": 1212,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 353,
+     "y": 1257,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 365,
+     "y": 1267,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 577,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 917,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 329,
+     "y": 1329,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 314,
+     "y": 1369,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 314,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 282,
+     "y": 1429,
+     "w": 876,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 314,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 314,
+     "y": 1497,
+     "w": 844,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 314,
+     "y": 1497,
+     "w": 844,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 329,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 361,
+     "y": 1510,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 353,
+     "y": 1555,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 365,
+     "y": 1565,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 487,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 329,
+     "y": 1605,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 314,
+     "y": 1645,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 489,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 314,
+     "y": 1670,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 314,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 282,
+     "y": 1730,
+     "w": 876,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 314,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 314,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 314,
+     "y": 1824,
+     "w": 844,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 314,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 314,
+     "y": 2190,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 282,
+     "y": 2224,
+     "w": 876,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 314,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 314,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 314,
+     "y": 2318,
+     "w": 844,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 314,
+     "y": 2344,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 282,
+     "y": 2378,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 314,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 314,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 282,
+     "y": 2483,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 282,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 282,
+     "y": 2515,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 299,
+     "y": 2515,
+     "w": 859,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 331,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 282,
+     "y": 2593,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 282,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 943,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 282,
+     "y": 2641,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 282,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 647,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 282,
+     "y": 2687,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 282,
+     "y": 2687,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 298,
+     "y": 2700,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 298,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 353,
+     "y": 2713,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 992,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 282,
+     "y": 2789,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 298,
+     "y": 2802,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 298,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 356,
+     "y": 2815,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 992,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 298,
+     "y": 2854,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 298,
+     "y": 2854,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 315,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 375,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 435,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 375,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 375,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 375,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 448,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 490,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 311,
+     "y": 2984,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 328,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 388,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 448,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 388,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 388,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 388,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 461,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 503,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 282,
+     "y": 3131,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 333,
+     "y": 3144,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 333,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 333,
+     "y": 3183,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 333,
+     "y": 3186,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 281,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 472,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 314,
+       "y": 126,
+       "w": 844,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 314,
+        "y": 126,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 314,
+      "y": 241,
+      "w": 844,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 314,
+       "y": 189,
+       "w": 844,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 314,
+        "y": 189,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 314,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 282,
+      "y": 2332,
+      "w": 876,
+      "h": 533
+     },
+     "now": {
+      "x": 314,
+      "y": 925,
+      "w": 844,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 329,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 353,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 281,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 313,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 331,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 314,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 299,
+      "y": 2160,
+      "w": 859,
+      "h": 46
+     },
+     "now": {
+      "x": 282,
+      "y": 2378,
+      "w": 876,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 1440,
+   "theme": "noon",
+   "picture": "comments-1440-exhibition-after.jpg",
+   "size": {
+    "width": 1440,
+    "scrollWidth": 1440,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1440,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 282,
+     "y": 32,
+     "w": 876,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 282,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 282,
+     "y": 126,
+     "w": 876,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 282,
+     "y": 126,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 314,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 472,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 282,
+     "y": 189,
+     "w": 876,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 314,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 314,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 353,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 385,
+     "y": 254,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 385,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 385,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 353,
+     "y": 332,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 365,
+     "y": 342,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 353,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 313,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 314,
+     "y": 447,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 314,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 282,
+     "y": 481,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 314,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 314,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 282,
+     "y": 586,
+     "w": 876,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 314,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 314,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 353,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 385,
+     "y": 667,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 353,
+     "y": 712,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 365,
+     "y": 722,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 313,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 314,
+     "y": 797,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 314,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 282,
+     "y": 857,
+     "w": 876,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 314,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 314,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 353,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 385,
+     "y": 938,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 353,
+     "y": 983,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 365,
+     "y": 993,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 313,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 314,
+     "y": 1046,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 489,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 314,
+     "y": 1071,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 314,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 282,
+     "y": 1131,
+     "w": 876,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 314,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 314,
+     "y": 1199,
+     "w": 844,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 314,
+     "y": 1199,
+     "w": 844,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 329,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 361,
+     "y": 1212,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 353,
+     "y": 1257,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 365,
+     "y": 1267,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 577,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 917,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 329,
+     "y": 1329,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 314,
+     "y": 1369,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 314,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 282,
+     "y": 1429,
+     "w": 876,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 314,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 314,
+     "y": 1497,
+     "w": 844,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 314,
+     "y": 1497,
+     "w": 844,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 329,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 361,
+     "y": 1510,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 353,
+     "y": 1555,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 365,
+     "y": 1565,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 487,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 329,
+     "y": 1605,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 314,
+     "y": 1645,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 489,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 314,
+     "y": 1670,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 314,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 282,
+     "y": 1730,
+     "w": 876,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 314,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 314,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 314,
+     "y": 1824,
+     "w": 844,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 314,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 314,
+     "y": 2190,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 282,
+     "y": 2224,
+     "w": 876,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 314,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 314,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 314,
+     "y": 2318,
+     "w": 844,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 314,
+     "y": 2344,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 282,
+     "y": 2378,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 314,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 314,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 282,
+     "y": 2483,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 282,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 282,
+     "y": 2515,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 299,
+     "y": 2515,
+     "w": 859,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 331,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 282,
+     "y": 2593,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 282,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 943,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 282,
+     "y": 2641,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 282,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 647,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 282,
+     "y": 2687,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 282,
+     "y": 2687,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 298,
+     "y": 2700,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 298,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 353,
+     "y": 2713,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 992,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 282,
+     "y": 2789,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 298,
+     "y": 2802,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 298,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 356,
+     "y": 2815,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 992,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 298,
+     "y": 2854,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 298,
+     "y": 2854,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 315,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 375,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 435,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 375,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 375,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 375,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 448,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 490,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 311,
+     "y": 2984,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 328,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 388,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 448,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 388,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 388,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 388,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 461,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 503,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 282,
+     "y": 3131,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 333,
+     "y": 3144,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 333,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 333,
+     "y": 3183,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 333,
+     "y": 3186,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 281,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 472,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 314,
+       "y": 126,
+       "w": 844,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 314,
+        "y": 126,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 314,
+      "y": 241,
+      "w": 844,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 314,
+       "y": 189,
+       "w": 844,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 314,
+        "y": 189,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 314,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 282,
+      "y": 2332,
+      "w": 876,
+      "h": 533
+     },
+     "now": {
+      "x": 314,
+      "y": 925,
+      "w": 844,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 329,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 353,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 281,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 313,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 331,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 314,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 299,
+      "y": 2160,
+      "w": 859,
+      "h": 46
+     },
+     "now": {
+      "x": 282,
+      "y": 2378,
+      "w": 876,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 1180,
+   "theme": "dusk",
+   "picture": "comments-1180-dusk-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 152,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 152,
+     "y": 126,
+     "w": 876,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 152,
+     "y": 126,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 184,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 342,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 152,
+     "y": 189,
+     "w": 876,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 184,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 223,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 255,
+     "y": 254,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 255,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 255,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 223,
+     "y": 332,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 235,
+     "y": 342,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 223,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 183,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 184,
+     "y": 447,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 184,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 152,
+     "y": 481,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 184,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 184,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 152,
+     "y": 586,
+     "w": 876,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 184,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 223,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 255,
+     "y": 667,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 223,
+     "y": 712,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 235,
+     "y": 722,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 183,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 184,
+     "y": 797,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 184,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 152,
+     "y": 857,
+     "w": 876,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 184,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 223,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 255,
+     "y": 938,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 223,
+     "y": 983,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 235,
+     "y": 993,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 183,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 184,
+     "y": 1046,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 359,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 184,
+     "y": 1071,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 184,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 152,
+     "y": 1131,
+     "w": 876,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 184,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 184,
+     "y": 1199,
+     "w": 844,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 184,
+     "y": 1199,
+     "w": 844,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 199,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 231,
+     "y": 1212,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 223,
+     "y": 1257,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 235,
+     "y": 1267,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 447,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 787,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 199,
+     "y": 1329,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 184,
+     "y": 1369,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 184,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 152,
+     "y": 1429,
+     "w": 876,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 184,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 184,
+     "y": 1497,
+     "w": 844,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 184,
+     "y": 1497,
+     "w": 844,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 199,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 231,
+     "y": 1510,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 223,
+     "y": 1555,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 235,
+     "y": 1565,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 357,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 199,
+     "y": 1605,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 184,
+     "y": 1645,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 359,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 184,
+     "y": 1670,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 184,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 152,
+     "y": 1730,
+     "w": 876,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 184,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 184,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 184,
+     "y": 1824,
+     "w": 844,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 184,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 184,
+     "y": 2190,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 152,
+     "y": 2224,
+     "w": 876,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 184,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 184,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 184,
+     "y": 2318,
+     "w": 844,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 184,
+     "y": 2344,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 152,
+     "y": 2378,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 184,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 184,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 152,
+     "y": 2483,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 152,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 152,
+     "y": 2515,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 169,
+     "y": 2515,
+     "w": 859,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 201,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 152,
+     "y": 2593,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 152,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 813,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 152,
+     "y": 2641,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 152,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 517,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 152,
+     "y": 2687,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 152,
+     "y": 2687,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 168,
+     "y": 2700,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 168,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 223,
+     "y": 2713,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 862,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 152,
+     "y": 2789,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 168,
+     "y": 2802,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 168,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 226,
+     "y": 2815,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 862,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 168,
+     "y": 2854,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 168,
+     "y": 2854,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 185,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 245,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 305,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 245,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 245,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 245,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 318,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 360,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 181,
+     "y": 2984,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 198,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 258,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 318,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 258,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 258,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 258,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 331,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 373,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 152,
+     "y": 3131,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 203,
+     "y": 3144,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 203,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 203,
+     "y": 3183,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 203,
+     "y": 3186,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 151,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 342,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 184,
+       "y": 126,
+       "w": 844,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 184,
+        "y": 126,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 184,
+      "y": 241,
+      "w": 844,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 184,
+       "y": 189,
+       "w": 844,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 184,
+        "y": 189,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 184,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 152,
+      "y": 2332,
+      "w": 876,
+      "h": 533
+     },
+     "now": {
+      "x": 184,
+      "y": 925,
+      "w": 844,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 199,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 223,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 151,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 183,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 201,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 184,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 169,
+      "y": 2160,
+      "w": 859,
+      "h": 46
+     },
+     "now": {
+      "x": 152,
+      "y": 2378,
+      "w": 876,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 1180,
+   "theme": "noon",
+   "picture": "comments-1180-exhibition-after.jpg",
+   "size": {
+    "width": 1180,
+    "scrollWidth": 1180,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 1180,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 152,
+     "y": 32,
+     "w": 876,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 152,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 152,
+     "y": 126,
+     "w": 876,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 152,
+     "y": 126,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 184,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 342,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 152,
+     "y": 189,
+     "w": 876,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 184,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 184,
+     "y": 241,
+     "w": 844,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 223,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 255,
+     "y": 254,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 255,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 255,
+     "y": 295,
+     "w": 726,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 223,
+     "y": 332,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 235,
+     "y": 342,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 223,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 183,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 184,
+     "y": 447,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 184,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 152,
+     "y": 481,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 184,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 184,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 152,
+     "y": 586,
+     "w": 876,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 184,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 184,
+     "y": 654,
+     "w": 844,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 223,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 255,
+     "y": 667,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 223,
+     "y": 712,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 235,
+     "y": 722,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 183,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 184,
+     "y": 797,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 184,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 152,
+     "y": 857,
+     "w": 876,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 184,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 184,
+     "y": 925,
+     "w": 844,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 223,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 255,
+     "y": 938,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 223,
+     "y": 983,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 235,
+     "y": 993,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 183,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 184,
+     "y": 1046,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 359,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 184,
+     "y": 1071,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 184,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 152,
+     "y": 1131,
+     "w": 876,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 184,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 184,
+     "y": 1199,
+     "w": 844,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 184,
+     "y": 1199,
+     "w": 844,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 199,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 231,
+     "y": 1212,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 223,
+     "y": 1257,
+     "w": 790,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 235,
+     "y": 1267,
+     "w": 766,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 447,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 787,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 199,
+     "y": 1329,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 184,
+     "y": 1369,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 184,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 152,
+     "y": 1429,
+     "w": 876,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 184,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 184,
+     "y": 1497,
+     "w": 844,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 184,
+     "y": 1497,
+     "w": 844,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 199,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 231,
+     "y": 1510,
+     "w": 750,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 223,
+     "y": 1555,
+     "w": 790,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 235,
+     "y": 1565,
+     "w": 766,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 357,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 199,
+     "y": 1605,
+     "w": 814,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 184,
+     "y": 1645,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 359,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 184,
+     "y": 1670,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 184,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 152,
+     "y": 1730,
+     "w": 876,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 184,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 184,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 184,
+     "y": 1824,
+     "w": 844,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 184,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 184,
+     "y": 2190,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 152,
+     "y": 2224,
+     "w": 876,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 184,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 184,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 184,
+     "y": 2318,
+     "w": 844,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 184,
+     "y": 2344,
+     "w": 844,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 152,
+     "y": 2378,
+     "w": 876,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 184,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 184,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 152,
+     "y": 2483,
+     "w": 876,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 152,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 152,
+     "y": 2515,
+     "w": 876,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 169,
+     "y": 2515,
+     "w": 859,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 201,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 152,
+     "y": 2593,
+     "w": 876,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 152,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 813,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 152,
+     "y": 2641,
+     "w": 876,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 152,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 517,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 152,
+     "y": 2687,
+     "w": 876,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 152,
+     "y": 2687,
+     "w": 876,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 168,
+     "y": 2700,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 168,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 223,
+     "y": 2713,
+     "w": 631,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 862,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 152,
+     "y": 2789,
+     "w": 876,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 168,
+     "y": 2802,
+     "w": 844,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 168,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 226,
+     "y": 2815,
+     "w": 628,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 862,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 168,
+     "y": 2854,
+     "w": 844,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 168,
+     "y": 2854,
+     "w": 844,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 185,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 245,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 305,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 245,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 245,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 245,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 318,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 360,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 181,
+     "y": 2984,
+     "w": 818,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 198,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 258,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 318,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 258,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 258,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 258,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 331,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 373,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 152,
+     "y": 3131,
+     "w": 876,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 203,
+     "y": 3144,
+     "w": 810,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 203,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 203,
+     "y": 3183,
+     "w": 810,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 203,
+     "y": 3186,
+     "w": 732,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 151,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 342,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 184,
+       "y": 126,
+       "w": 844,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 184,
+        "y": 126,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 184,
+      "y": 241,
+      "w": 844,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 184,
+       "y": 189,
+       "w": 844,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 184,
+        "y": 189,
+        "w": 844,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 184,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 152,
+      "y": 2332,
+      "w": 876,
+      "h": 533
+     },
+     "now": {
+      "x": 184,
+      "y": 925,
+      "w": 844,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 199,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 223,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 151,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 183,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 201,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 184,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 169,
+      "y": 2160,
+      "w": 859,
+      "h": 46
+     },
+     "now": {
+      "x": 152,
+      "y": 2378,
+      "w": 876,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 900,
+   "theme": "dusk",
+   "picture": "comments-900-dusk-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 24,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 24,
+     "y": 126,
+     "w": 852,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 24,
+     "y": 126,
+     "w": 852,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 56,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 214,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 24,
+     "y": 189,
+     "w": 852,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 56,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 95,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 127,
+     "y": 254,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 127,
+     "y": 295,
+     "w": 702,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 127,
+     "y": 295,
+     "w": 702,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 95,
+     "y": 332,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 107,
+     "y": 342,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 95,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 55,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 56,
+     "y": 447,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 56,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 24,
+     "y": 481,
+     "w": 852,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 56,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 56,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 24,
+     "y": 586,
+     "w": 852,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 56,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 95,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 127,
+     "y": 667,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 95,
+     "y": 712,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 107,
+     "y": 722,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 55,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 56,
+     "y": 797,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 56,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 24,
+     "y": 857,
+     "w": 852,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 56,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 95,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 127,
+     "y": 938,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 95,
+     "y": 983,
+     "w": 766,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 107,
+     "y": 993,
+     "w": 742,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 55,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 56,
+     "y": 1046,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 231,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 56,
+     "y": 1071,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 56,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 24,
+     "y": 1131,
+     "w": 852,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 56,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 56,
+     "y": 1199,
+     "w": 820,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 56,
+     "y": 1199,
+     "w": 820,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 71,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 103,
+     "y": 1212,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 95,
+     "y": 1257,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 107,
+     "y": 1267,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 346,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 685,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 71,
+     "y": 1329,
+     "w": 790,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 56,
+     "y": 1369,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 56,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 24,
+     "y": 1429,
+     "w": 852,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 56,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 56,
+     "y": 1497,
+     "w": 820,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 56,
+     "y": 1497,
+     "w": 820,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 71,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 103,
+     "y": 1510,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 95,
+     "y": 1555,
+     "w": 766,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 107,
+     "y": 1565,
+     "w": 742,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 229,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 71,
+     "y": 1605,
+     "w": 790,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 56,
+     "y": 1645,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 231,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 56,
+     "y": 1670,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 56,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 24,
+     "y": 1730,
+     "w": 852,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 56,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 56,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 56,
+     "y": 1824,
+     "w": 820,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 56,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 56,
+     "y": 2190,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 24,
+     "y": 2224,
+     "w": 852,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 56,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 56,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 56,
+     "y": 2318,
+     "w": 820,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 56,
+     "y": 2344,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 24,
+     "y": 2378,
+     "w": 852,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 56,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 56,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 24,
+     "y": 2483,
+     "w": 852,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 24,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 24,
+     "y": 2515,
+     "w": 852,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 41,
+     "y": 2515,
+     "w": 835,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 73,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 2593,
+     "w": 852,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 661,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 2641,
+     "w": 852,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 24,
+     "y": 2687,
+     "w": 852,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 2687,
+     "w": 852,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 2700,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 2713,
+     "w": 607,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 710,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 2789,
+     "w": 852,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 2802,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 2815,
+     "w": 604,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 710,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 2854,
+     "w": 820,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 2854,
+     "w": 820,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 2984,
+     "w": 794,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 3131,
+     "w": 852,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 3144,
+     "w": 786,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 75,
+     "y": 3183,
+     "w": 786,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 3186,
+     "w": 708,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 23,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 214,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 56,
+       "y": 126,
+       "w": 820,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 56,
+        "y": 126,
+        "w": 820,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 56,
+      "y": 241,
+      "w": 820,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 56,
+       "y": 189,
+       "w": 820,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 56,
+        "y": 189,
+        "w": 820,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 56,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 24,
+      "y": 2332,
+      "w": 852,
+      "h": 533
+     },
+     "now": {
+      "x": 56,
+      "y": 925,
+      "w": 820,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 71,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 95,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 23,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 55,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 73,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 56,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 41,
+      "y": 2160,
+      "w": 835,
+      "h": 46
+     },
+     "now": {
+      "x": 24,
+      "y": 2378,
+      "w": 852,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 900,
+   "theme": "noon",
+   "picture": "comments-900-exhibition-after.jpg",
+   "size": {
+    "width": 900,
+    "scrollWidth": 900,
+    "scrollHeight": 3252
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 900,
+     "h": 3252
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 3188
+    },
+    {
+     "key": "testid:comments",
+     "x": 24,
+     "y": 32,
+     "w": 852,
+     "h": 2529
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 24,
+     "y": 73,
+     "w": 134,
+     "h": 36
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 24,
+     "y": 126,
+     "w": 852,
+     "h": 2435
+    },
+    {
+     "key": "testid:comment",
+     "x": 24,
+     "y": 126,
+     "w": 852,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 56,
+     "y": 152,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:reference",
+     "x": 214,
+     "y": 153,
+     "w": 195,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 24,
+     "y": 189,
+     "w": 852,
+     "h": 275
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 56,
+     "y": 215,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 223
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 223
+    },
+    {
+     "key": "testid:build-list",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 56,
+     "y": 241,
+     "w": 820,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 95,
+     "y": 254,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 127,
+     "y": 254,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 127,
+     "y": 295,
+     "w": 702,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 127,
+     "y": 295,
+     "w": 702,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 95,
+     "y": 332,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 107,
+     "y": 342,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 95,
+     "y": 404,
+     "w": 684,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 55,
+     "y": 240,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 56,
+     "y": 447,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 56,
+     "y": 447,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 24,
+     "y": 481,
+     "w": 852,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 56,
+     "y": 507,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 56,
+     "y": 549,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 24,
+     "y": 586,
+     "w": 852,
+     "h": 254
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 56,
+     "y": 612,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 160
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 135
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 56,
+     "y": 654,
+     "w": 820,
+     "h": 135
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 95,
+     "y": 667,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 127,
+     "y": 667,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 95,
+     "y": 712,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 107,
+     "y": 722,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 55,
+     "y": 653,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 56,
+     "y": 797,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 56,
+     "y": 820,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 24,
+     "y": 857,
+     "w": 852,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 56,
+     "y": 883,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 163
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 113
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 56,
+     "y": 925,
+     "w": 820,
+     "h": 113
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 95,
+     "y": 938,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 127,
+     "y": 938,
+     "w": 702,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 95,
+     "y": 983,
+     "w": 766,
+     "h": 42
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 107,
+     "y": 993,
+     "w": 742,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 55,
+     "y": 924,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 56,
+     "y": 1046,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 231,
+     "y": 1047,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 56,
+     "y": 1071,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 56,
+     "y": 1094,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 24,
+     "y": 1131,
+     "w": 852,
+     "h": 281
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 56,
+     "y": 1157,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 56,
+     "y": 1199,
+     "w": 820,
+     "h": 187
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 56,
+     "y": 1199,
+     "w": 820,
+     "h": 162
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 71,
+     "y": 1212,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 103,
+     "y": 1212,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 95,
+     "y": 1257,
+     "w": 766,
+     "h": 64
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 107,
+     "y": 1267,
+     "w": 742,
+     "h": 44
+    },
+    {
+     "key": "testid:words-added",
+     "x": 346,
+     "y": 1291,
+     "w": 339,
+     "h": 17
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 685,
+     "y": 1291,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 71,
+     "y": 1329,
+     "w": 790,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 56,
+     "y": 1369,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 56,
+     "y": 1392,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 24,
+     "y": 1429,
+     "w": 852,
+     "h": 284
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 56,
+     "y": 1455,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 56,
+     "y": 1497,
+     "w": 820,
+     "h": 190
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 56,
+     "y": 1497,
+     "w": 820,
+     "h": 140
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 71,
+     "y": 1510,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 103,
+     "y": 1510,
+     "w": 726,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 95,
+     "y": 1555,
+     "w": 766,
+     "h": 42
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 107,
+     "y": 1565,
+     "w": 742,
+     "h": 22
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 229,
+     "y": 1567,
+     "w": 301,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 71,
+     "y": 1605,
+     "w": 790,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 56,
+     "y": 1645,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 231,
+     "y": 1646,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 56,
+     "y": 1670,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 56,
+     "y": 1693,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 24,
+     "y": 1730,
+     "w": 852,
+     "h": 477
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 56,
+     "y": 1756,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 56,
+     "y": 1798,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 56,
+     "y": 1824,
+     "w": 820,
+     "h": 383
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 56,
+     "y": 1824,
+     "w": 640,
+     "h": 360
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 56,
+     "y": 2190,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 24,
+     "y": 2224,
+     "w": 852,
+     "h": 137
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 56,
+     "y": 2250,
+     "w": 73,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 56,
+     "y": 2292,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 56,
+     "y": 2318,
+     "w": 820,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 56,
+     "y": 2344,
+     "w": 820,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 24,
+     "y": 2378,
+     "w": 852,
+     "h": 88
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 56,
+     "y": 2404,
+     "w": 89,
+     "h": 36
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 56,
+     "y": 2446,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 24,
+     "y": 2483,
+     "w": 852,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 24,
+     "y": 2483,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 24,
+     "y": 2515,
+     "w": 852,
+     "h": 46
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 41,
+     "y": 2515,
+     "w": 835,
+     "h": 46
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 73,
+     "y": 2541,
+     "w": 684,
+     "h": 20
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 24,
+     "y": 2593,
+     "w": 852,
+     "h": 627
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 24,
+     "y": 2597,
+     "w": 281,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 661,
+     "y": 2593,
+     "w": 93,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 24,
+     "y": 2641,
+     "w": 852,
+     "h": 30
+    },
+    {
+     "key": "testid:session-list-part",
+     "x": 24,
+     "y": 2647,
+     "w": 90,
+     "h": 16
+    },
+    {
+     "key": "testid:session-list-part~1",
+     "x": 389,
+     "y": 2647,
+     "w": 94,
+     "h": 16
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 24,
+     "y": 2687,
+     "w": 852,
+     "h": 533
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 24,
+     "y": 2687,
+     "w": 852,
+     "h": 78
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 40,
+     "y": 2700,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 40,
+     "y": 2713,
+     "w": 47,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 95,
+     "y": 2713,
+     "w": 607,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 710,
+     "y": 2714,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 24,
+     "y": 2789,
+     "w": 852,
+     "h": 318
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 40,
+     "y": 2802,
+     "w": 820,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 40,
+     "y": 2815,
+     "w": 50,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 98,
+     "y": 2815,
+     "w": 604,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 710,
+     "y": 2816,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 40,
+     "y": 2854,
+     "w": 820,
+     "h": 240
+    },
+    {
+     "key": "testid:session-head",
+     "x": 40,
+     "y": 2854,
+     "w": 820,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 57,
+     "y": 2881,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open",
+     "x": 117,
+     "y": 2867,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 177,
+     "y": 2873,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 117,
+     "y": 2899,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 117,
+     "y": 2921,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 117,
+     "y": 2922,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 190,
+     "y": 2922,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 232,
+     "y": 2922,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 53,
+     "y": 2984,
+     "w": 794,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 70,
+     "y": 3011,
+     "w": 44,
+     "h": 44
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 130,
+     "y": 2997,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 190,
+     "y": 3003,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 130,
+     "y": 3029,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 130,
+     "y": 3051,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 130,
+     "y": 3052,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 203,
+     "y": 3052,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 245,
+     "y": 3052,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 24,
+     "y": 3131,
+     "w": 852,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 75,
+     "y": 3144,
+     "w": 786,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 75,
+     "y": 3162,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 75,
+     "y": 3183,
+     "w": 786,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 75,
+     "y": 3186,
+     "w": 708,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 23,
+     "y": 2686,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 214,
+      "y": 153,
+      "w": 195,
+      "h": 17
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 56,
+       "y": 126,
+       "w": 820,
+       "h": 46
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 56,
+        "y": 126,
+        "w": 820,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 56,
+      "y": 241,
+      "w": 820,
+      "h": 223
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 56,
+       "y": 189,
+       "w": 820,
+       "h": 275
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 56,
+        "y": 189,
+        "w": 820,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 56,
+        "y": 215,
+        "w": 684,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": false,
+   "moved": [
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 24,
+      "y": 2332,
+      "w": 852,
+      "h": 533
+     },
+     "now": {
+      "x": 56,
+      "y": 925,
+      "w": 820,
+      "h": 113
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 71,
+      "y": 857,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 95,
+      "y": 938,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 23,
+      "y": 2331,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 55,
+      "y": 924,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 73,
+      "y": 2186,
+      "w": 684,
+      "h": 20
+     },
+     "now": {
+      "x": 56,
+      "y": 2292,
+      "w": 684,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 41,
+      "y": 2160,
+      "w": 835,
+      "h": 46
+     },
+     "now": {
+      "x": 24,
+      "y": 2378,
+      "w": 852,
+      "h": 88
+     }
+    }
+   ],
+   "grew": 355,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 390,
+   "theme": "dusk",
+   "picture": "comments-390-dusk-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 392,
+    "scrollHeight": 3429
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 3429
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 3397
+    },
+    {
+     "key": "testid:comments",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 2676
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 14,
+     "y": 57,
+     "w": 134,
+     "h": 44
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 14,
+     "y": 118,
+     "w": 362,
+     "h": 2574
+    },
+    {
+     "key": "testid:comment",
+     "x": 14,
+     "y": 118,
+     "w": 362,
+     "h": 66
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 46,
+     "y": 144,
+     "w": 330,
+     "h": 40
+    },
+    {
+     "key": "testid:reference",
+     "x": 46,
+     "y": 145,
+     "w": 280,
+     "h": 37
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 14,
+     "y": 201,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 46,
+     "y": 227,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 248
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 248
+    },
+    {
+     "key": "testid:build-list",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 85,
+     "y": 266,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 117,
+     "y": 266,
+     "w": 212,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 117,
+     "y": 307,
+     "w": 212,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 117,
+     "y": 307,
+     "w": 212,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 85,
+     "y": 344,
+     "w": 276,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 97,
+     "y": 354,
+     "w": 252,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 85,
+     "y": 416,
+     "w": 276,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 45,
+     "y": 252,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 46,
+     "y": 459,
+     "w": 330,
+     "h": 42
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 46,
+     "y": 459,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 14,
+     "y": 518,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 46,
+     "y": 544,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 46,
+     "y": 594,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 14,
+     "y": 631,
+     "w": 362,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 46,
+     "y": 657,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 155
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 61,
+     "y": 718,
+     "w": 302,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 85,
+     "y": 728,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 141,
+     "y": 732,
+     "w": 170,
+     "h": 16
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 61,
+     "y": 790,
+     "w": 302,
+     "h": 34
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 71,
+     "y": 798,
+     "w": 282,
+     "h": 18
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 45,
+     "y": 706,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 46,
+     "y": 845,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 46,
+     "y": 868,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 14,
+     "y": 905,
+     "w": 362,
+     "h": 299
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 46,
+     "y": 931,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 197
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:tile-head-phone~1",
+     "x": 61,
+     "y": 992,
+     "w": 302,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 85,
+     "y": 1002,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 141,
+     "y": 1006,
+     "w": 170,
+     "h": 16
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 61,
+     "y": 1064,
+     "w": 302,
+     "h": 34
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 71,
+     "y": 1072,
+     "w": 282,
+     "h": 18
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 45,
+     "y": 980,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 46,
+     "y": 1119,
+     "w": 330,
+     "h": 34
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 221,
+     "y": 1120,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 46,
+     "y": 1161,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 46,
+     "y": 1184,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 14,
+     "y": 1221,
+     "w": 362,
+     "h": 390
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 46,
+     "y": 1247,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 46,
+     "y": 1297,
+     "w": 330,
+     "h": 268
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 46,
+     "y": 1297,
+     "w": 330,
+     "h": 243
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 61,
+     "y": 1308,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 93,
+     "y": 1308,
+     "w": 218,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 85,
+     "y": 1356,
+     "w": 278,
+     "h": 148
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 95,
+     "y": 1364,
+     "w": 258,
+     "h": 132
+    },
+    {
+     "key": "testid:words-added",
+     "x": 95,
+     "y": 1454,
+     "w": 239,
+     "h": 39
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 195,
+     "y": 1476,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 61,
+     "y": 1508,
+     "w": 302,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 46,
+     "y": 1548,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 46,
+     "y": 1571,
+     "w": 330,
+     "h": 40
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 14,
+     "y": 1628,
+     "w": 362,
+     "h": 346
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 46,
+     "y": 1654,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 46,
+     "y": 1704,
+     "w": 330,
+     "h": 244
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 46,
+     "y": 1704,
+     "w": 330,
+     "h": 177
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 61,
+     "y": 1715,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 93,
+     "y": 1715,
+     "w": 218,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 85,
+     "y": 1763,
+     "w": 278,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 95,
+     "y": 1771,
+     "w": 258,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 95,
+     "y": 1773,
+     "w": 237,
+     "h": 39
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 61,
+     "y": 1849,
+     "w": 302,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 46,
+     "y": 1889,
+     "w": 330,
+     "h": 34
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 221,
+     "y": 1890,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 46,
+     "y": 1931,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 46,
+     "y": 1954,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 14,
+     "y": 1991,
+     "w": 362,
+     "h": 311
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 46,
+     "y": 2017,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 46,
+     "y": 2067,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 46,
+     "y": 2093,
+     "w": 330,
+     "h": 209
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 46,
+     "y": 2093,
+     "w": 330,
+     "h": 186
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 46,
+     "y": 2285,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 14,
+     "y": 2319,
+     "w": 362,
+     "h": 145
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 46,
+     "y": 2345,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 46,
+     "y": 2395,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 46,
+     "y": 2421,
+     "w": 330,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 46,
+     "y": 2447,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 14,
+     "y": 2481,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 46,
+     "y": 2507,
+     "w": 89,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 46,
+     "y": 2557,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 14,
+     "y": 2594,
+     "w": 362,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 14,
+     "y": 2594,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 14,
+     "y": 2626,
+     "w": 362,
+     "h": 66
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 31,
+     "y": 2626,
+     "w": 345,
+     "h": 66
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 63,
+     "y": 2652,
+     "w": 313,
+     "h": 40
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 14,
+     "y": 2724,
+     "w": 362,
+     "h": 689
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 14,
+     "y": 2724,
+     "w": 275,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 278,
+     "y": 2762,
+     "w": 98,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 14,
+     "y": 2816,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 14,
+     "y": 2876,
+     "w": 362,
+     "h": 537
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 14,
+     "y": 2916,
+     "w": 362,
+     "h": 60
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 14,
+     "y": 2916,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 18,
+     "y": 2928,
+     "w": 46,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 68,
+     "y": 2928,
+     "w": 130,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 202,
+     "y": 2929,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 14,
+     "y": 2968,
+     "w": 362,
+     "h": 8
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 14,
+     "y": 3000,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 14,
+     "y": 3000,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 18,
+     "y": 3012,
+     "w": 49,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 71,
+     "y": 3012,
+     "w": 127,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 202,
+     "y": 3013,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body~1",
+     "x": 14,
+     "y": 3052,
+     "w": 362,
+     "h": 248
+    },
+    {
+     "key": "testid:session-head",
+     "x": 22,
+     "y": 3052,
+     "w": 346,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 37,
+     "y": 3080,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open",
+     "x": 89,
+     "y": 3065,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 149,
+     "y": 3070,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 89,
+     "y": 3097,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 89,
+     "y": 3119,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 89,
+     "y": 3120,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 162,
+     "y": 3120,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 204,
+     "y": 3120,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 35,
+     "y": 3182,
+     "w": 320,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 50,
+     "y": 3210,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 102,
+     "y": 3195,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 162,
+     "y": 3200,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 102,
+     "y": 3227,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 102,
+     "y": 3249,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 102,
+     "y": 3250,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 175,
+     "y": 3250,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 217,
+     "y": 3250,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 14,
+     "y": 3324,
+     "w": 362,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 65,
+     "y": 3337,
+     "w": 296,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 65,
+     "y": 3355,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 65,
+     "y": 3376,
+     "w": 296,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 65,
+     "y": 3378,
+     "w": 218,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 13,
+     "y": 2875,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 46,
+      "y": 145,
+      "w": 280,
+      "h": 37
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 46,
+       "y": 118,
+       "w": 330,
+       "h": 66
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 46,
+        "y": 118,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(237, 239, 236)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 46,
+      "y": 253,
+      "w": 330,
+      "h": 248
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 46,
+       "y": 201,
+       "w": 330,
+       "h": 300
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 46,
+        "y": 201,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 46,
+        "y": 227,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(237, 239, 236)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(164, 170, 165)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(237, 239, 236)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": true,
+   "moved": [
+    {
+     "key": "testid:prompt-eyebrow",
+     "was": {
+      "key": "testid:prompt-eyebrow",
+      "x": 141,
+      "y": 332,
+      "w": 170,
+      "h": 16
+     },
+     "now": {
+      "x": 117,
+      "y": 266,
+      "w": 212,
+      "h": 17
+     }
+    },
+    {
+     "key": "testid:key-text",
+     "was": {
+      "key": "testid:key-text",
+      "x": 61,
+      "y": 390,
+      "w": 302,
+      "h": 34
+     },
+     "now": {
+      "x": 85,
+      "y": 344,
+      "w": 276,
+      "h": 64
+     }
+    },
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 14,
+      "y": 2476,
+      "w": 362,
+      "h": 537
+     },
+     "now": {
+      "x": 46,
+      "y": 981,
+      "w": 330,
+      "h": 130
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 61,
+      "y": 908,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 85,
+      "y": 1002,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:key-text~2",
+     "was": {
+      "key": "testid:key-text~2",
+      "x": 85,
+      "y": 956,
+      "w": 278,
+      "h": 148
+     },
+     "now": {
+      "x": 61,
+      "y": 1064,
+      "w": 302,
+      "h": 34
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 13,
+      "y": 2475,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 45,
+      "y": 980,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 63,
+      "y": 2252,
+      "w": 313,
+      "h": 40
+     },
+     "now": {
+      "x": 46,
+      "y": 2395,
+      "w": 330,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 31,
+      "y": 2226,
+      "w": 345,
+      "h": 66
+     },
+     "now": {
+      "x": 14,
+      "y": 2481,
+      "w": 362,
+      "h": 96
+     }
+    }
+   ],
+   "grew": 400,
+   "flags": [
+    "moved"
+   ]
+  },
+  {
+   "mode": "after",
+   "page": "comments",
+   "views": [],
+   "url": "connected?shot=comments&refs=1",
+   "width": 390,
+   "theme": "noon",
+   "picture": "comments-390-exhibition-after.jpg",
+   "size": {
+    "width": 390,
+    "scrollWidth": 392,
+    "scrollHeight": 3429
+   },
+   "regions": [
+    {
+     "key": "testid:toast-polite",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:toast-assertive",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:page-said",
+     "x": -1,
+     "y": -1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:connected-shot",
+     "x": 0,
+     "y": 0,
+     "w": 390,
+     "h": 3429
+    },
+    {
+     "key": "testid:comments-shot",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 3397
+    },
+    {
+     "key": "testid:comments",
+     "x": 14,
+     "y": 16,
+     "w": 362,
+     "h": 2676
+    },
+    {
+     "key": "testid:comments-sign-in",
+     "x": 14,
+     "y": 57,
+     "w": 134,
+     "h": 44
+    },
+    {
+     "key": "testid:comments-list",
+     "x": 14,
+     "y": 118,
+     "w": 362,
+     "h": 2574
+    },
+    {
+     "key": "testid:comment",
+     "x": 14,
+     "y": 118,
+     "w": 362,
+     "h": 66
+    },
+    {
+     "key": "testid:comment-body",
+     "x": 46,
+     "y": 144,
+     "w": 330,
+     "h": 40
+    },
+    {
+     "key": "testid:reference",
+     "x": 46,
+     "y": 145,
+     "w": 280,
+     "h": 37
+    },
+    {
+     "key": "testid:comment~1",
+     "x": 14,
+     "y": 201,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:comment-body~1",
+     "x": 46,
+     "y": 227,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:attached-step",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 248
+    },
+    {
+     "key": "testid:attached-step-tile",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 248
+    },
+    {
+     "key": "testid:build-list",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 198
+    },
+    {
+     "key": "testid:step-card",
+     "x": 46,
+     "y": 253,
+     "w": 330,
+     "h": 198
+    },
+    {
+     "key": "testid:number-badge",
+     "x": 85,
+     "y": 266,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow",
+     "x": 117,
+     "y": 266,
+     "w": 212,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-box-rows",
+     "x": 117,
+     "y": 307,
+     "w": 212,
+     "h": 29
+    },
+    {
+     "key": "testid:tile-box-row",
+     "x": 117,
+     "y": 307,
+     "w": 212,
+     "h": 29
+    },
+    {
+     "key": "testid:key-text",
+     "x": 85,
+     "y": 344,
+     "w": 276,
+     "h": 64
+    },
+    {
+     "key": "testid:prompt-body",
+     "x": 97,
+     "y": 354,
+     "w": 252,
+     "h": 44
+    },
+    {
+     "key": "testid:prompt-reply",
+     "x": 85,
+     "y": 416,
+     "w": 276,
+     "h": 22
+    },
+    {
+     "key": "testid:sessions-said",
+     "x": 45,
+     "y": 252,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open",
+     "x": 46,
+     "y": 459,
+     "w": 330,
+     "h": 42
+    },
+    {
+     "key": "testid:piece-view-credit",
+     "x": 46,
+     "y": 459,
+     "w": 215,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~2",
+     "x": 14,
+     "y": 518,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:comment-part",
+     "x": 46,
+     "y": 544,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~2",
+     "x": 46,
+     "y": 594,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~3",
+     "x": 14,
+     "y": 631,
+     "w": 362,
+     "h": 257
+    },
+    {
+     "key": "testid:comment-part~1",
+     "x": 46,
+     "y": 657,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-quote",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 155
+    },
+    {
+     "key": "testid:build-list~1",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:step-card~1",
+     "x": 46,
+     "y": 707,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:tile-head-phone",
+     "x": 61,
+     "y": 718,
+     "w": 302,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge~1",
+     "x": 85,
+     "y": 728,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~1",
+     "x": 141,
+     "y": 732,
+     "w": 170,
+     "h": 16
+    },
+    {
+     "key": "testid:key-text~1",
+     "x": 61,
+     "y": 790,
+     "w": 302,
+     "h": 34
+    },
+    {
+     "key": "testid:prompt-body~1",
+     "x": 71,
+     "y": 798,
+     "w": 282,
+     "h": 18
+    },
+    {
+     "key": "testid:sessions-said~1",
+     "x": 45,
+     "y": 706,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:piece-view-open~1",
+     "x": 46,
+     "y": 845,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~3",
+     "x": 46,
+     "y": 868,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~4",
+     "x": 14,
+     "y": 905,
+     "w": 362,
+     "h": 299
+    },
+    {
+     "key": "testid:comment-part~2",
+     "x": 46,
+     "y": 931,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-quote~1",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 197
+    },
+    {
+     "key": "testid:build-list~2",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:step-card~2",
+     "x": 46,
+     "y": 981,
+     "w": 330,
+     "h": 130
+    },
+    {
+     "key": "testid:tile-head-phone~1",
+     "x": 61,
+     "y": 992,
+     "w": 302,
+     "h": 68
+    },
+    {
+     "key": "testid:number-badge~2",
+     "x": 85,
+     "y": 1002,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:prompt-eyebrow~2",
+     "x": 141,
+     "y": 1006,
+     "w": 170,
+     "h": 16
+    },
+    {
+     "key": "testid:key-text~2",
+     "x": 61,
+     "y": 1064,
+     "w": 302,
+     "h": 34
+    },
+    {
+     "key": "testid:prompt-body~2",
+     "x": 71,
+     "y": 1072,
+     "w": 282,
+     "h": 18
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "x": 45,
+     "y": 980,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "key": "testid:changed-since",
+     "x": 46,
+     "y": 1119,
+     "w": 330,
+     "h": 34
+    },
+    {
+     "key": "testid:changed-since-detail",
+     "x": 221,
+     "y": 1120,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~2",
+     "x": 46,
+     "y": 1161,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~4",
+     "x": 46,
+     "y": 1184,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~5",
+     "x": 14,
+     "y": 1221,
+     "w": 362,
+     "h": 390
+    },
+    {
+     "key": "testid:comment-part~3",
+     "x": 46,
+     "y": 1247,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-suggestion",
+     "x": 46,
+     "y": 1297,
+     "w": 330,
+     "h": 268
+    },
+    {
+     "key": "testid:comment-suggestion-tile",
+     "x": 46,
+     "y": 1297,
+     "w": 330,
+     "h": 243
+    },
+    {
+     "key": "testid:number-badge~3",
+     "x": 61,
+     "y": 1308,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind",
+     "x": 93,
+     "y": 1308,
+     "w": 218,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~3",
+     "x": 85,
+     "y": 1356,
+     "w": 278,
+     "h": 148
+    },
+    {
+     "key": "testid:marked-text",
+     "x": 95,
+     "y": 1364,
+     "w": 258,
+     "h": 132
+    },
+    {
+     "key": "testid:words-added",
+     "x": 95,
+     "y": 1454,
+     "w": 239,
+     "h": 39
+    },
+    {
+     "key": "testid:words-removed",
+     "x": 195,
+     "y": 1476,
+     "w": 61,
+     "h": 17
+    },
+    {
+     "key": "testid:tile-footer",
+     "x": 61,
+     "y": 1508,
+     "w": 302,
+     "h": 19
+    },
+    {
+     "key": "testid:piece-view-open~3",
+     "x": 46,
+     "y": 1548,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~5",
+     "x": 46,
+     "y": 1571,
+     "w": 330,
+     "h": 40
+    },
+    {
+     "key": "testid:comment~6",
+     "x": 14,
+     "y": 1628,
+     "w": 362,
+     "h": 346
+    },
+    {
+     "key": "testid:comment-part~4",
+     "x": 46,
+     "y": 1654,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-suggestion~1",
+     "x": 46,
+     "y": 1704,
+     "w": 330,
+     "h": 244
+    },
+    {
+     "key": "testid:comment-suggestion-tile~1",
+     "x": 46,
+     "y": 1704,
+     "w": 330,
+     "h": 177
+    },
+    {
+     "key": "testid:number-badge~4",
+     "x": 61,
+     "y": 1715,
+     "w": 24,
+     "h": 24
+    },
+    {
+     "key": "testid:piece-tile-kind~1",
+     "x": 93,
+     "y": 1715,
+     "w": 218,
+     "h": 17
+    },
+    {
+     "key": "testid:key-text~4",
+     "x": 85,
+     "y": 1763,
+     "w": 278,
+     "h": 82
+    },
+    {
+     "key": "testid:marked-text~1",
+     "x": 95,
+     "y": 1771,
+     "w": 258,
+     "h": 66
+    },
+    {
+     "key": "testid:words-added~1",
+     "x": 95,
+     "y": 1773,
+     "w": 237,
+     "h": 39
+    },
+    {
+     "key": "testid:tile-footer~1",
+     "x": 61,
+     "y": 1849,
+     "w": 302,
+     "h": 19
+    },
+    {
+     "key": "testid:changed-since~1",
+     "x": 46,
+     "y": 1889,
+     "w": 330,
+     "h": 34
+    },
+    {
+     "key": "testid:changed-since-detail~1",
+     "x": 221,
+     "y": 1890,
+     "w": 89,
+     "h": 15
+    },
+    {
+     "key": "testid:piece-view-open~4",
+     "x": 46,
+     "y": 1931,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment-body~6",
+     "x": 46,
+     "y": 1954,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~7",
+     "x": 14,
+     "y": 1991,
+     "w": 362,
+     "h": 311
+    },
+    {
+     "key": "testid:comment-part~5",
+     "x": 46,
+     "y": 2017,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~7",
+     "x": 46,
+     "y": 2067,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output",
+     "x": 46,
+     "y": 2093,
+     "w": 330,
+     "h": 209
+    },
+    {
+     "key": "testid:comment-output-image",
+     "x": 46,
+     "y": 2093,
+     "w": 330,
+     "h": 186
+    },
+    {
+     "key": "testid:comment-output-from",
+     "x": 46,
+     "y": 2285,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~8",
+     "x": 14,
+     "y": 2319,
+     "w": 362,
+     "h": 145
+    },
+    {
+     "key": "testid:comment-part~6",
+     "x": 46,
+     "y": 2345,
+     "w": 73,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~8",
+     "x": 46,
+     "y": 2395,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-output~1",
+     "x": 46,
+     "y": 2421,
+     "w": 330,
+     "h": 43
+    },
+    {
+     "key": "testid:comment-output-from~1",
+     "x": 46,
+     "y": 2447,
+     "w": 330,
+     "h": 17
+    },
+    {
+     "key": "testid:comment~9",
+     "x": 14,
+     "y": 2481,
+     "w": 362,
+     "h": 96
+    },
+    {
+     "key": "testid:comment-part~7",
+     "x": 46,
+     "y": 2507,
+     "w": 89,
+     "h": 44
+    },
+    {
+     "key": "testid:comment-body~9",
+     "x": 46,
+     "y": 2557,
+     "w": 330,
+     "h": 20
+    },
+    {
+     "key": "testid:comment~10",
+     "x": 14,
+     "y": 2594,
+     "w": 362,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-deleted",
+     "x": 14,
+     "y": 2594,
+     "w": 124,
+     "h": 20
+    },
+    {
+     "key": "testid:comment-replies",
+     "x": 14,
+     "y": 2626,
+     "w": 362,
+     "h": 66
+    },
+    {
+     "key": "testid:comment~11",
+     "x": 31,
+     "y": 2626,
+     "w": 345,
+     "h": 66
+    },
+    {
+     "key": "testid:comment-body~10",
+     "x": 63,
+     "y": 2652,
+     "w": 313,
+     "h": 40
+    },
+    {
+     "key": "testid:build-steps",
+     "x": 14,
+     "y": 2724,
+     "w": 362,
+     "h": 689
+    },
+    {
+     "key": "testid:steps-meta",
+     "x": 14,
+     "y": 2724,
+     "w": 275,
+     "h": 24
+    },
+    {
+     "key": "testid:expand-all",
+     "x": 278,
+     "y": 2762,
+     "w": 98,
+     "h": 32
+    },
+    {
+     "key": "testid:session-list",
+     "x": 14,
+     "y": 2816,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:build-list~3",
+     "x": 14,
+     "y": 2876,
+     "w": 362,
+     "h": 537
+    },
+    {
+     "key": "testid:workstream-group",
+     "x": 14,
+     "y": 2916,
+     "w": 362,
+     "h": 60
+    },
+    {
+     "key": "testid:workstream-head",
+     "x": 14,
+     "y": 2916,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label",
+     "x": 18,
+     "y": 2928,
+     "w": 46,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text",
+     "x": 68,
+     "y": 2928,
+     "w": 130,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count",
+     "x": 202,
+     "y": 2929,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body",
+     "x": 14,
+     "y": 2968,
+     "w": 362,
+     "h": 8
+    },
+    {
+     "key": "testid:workstream-group~1",
+     "x": 14,
+     "y": 3000,
+     "w": 362,
+     "h": 300
+    },
+    {
+     "key": "testid:workstream-head~1",
+     "x": 14,
+     "y": 3000,
+     "w": 362,
+     "h": 44
+    },
+    {
+     "key": "testid:workstream-label~1",
+     "x": 18,
+     "y": 3012,
+     "w": 49,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-name-text~1",
+     "x": 71,
+     "y": 3012,
+     "w": 127,
+     "h": 19
+    },
+    {
+     "key": "testid:workstream-count~1",
+     "x": 202,
+     "y": 3013,
+     "w": 78,
+     "h": 17
+    },
+    {
+     "key": "testid:workstream-body~1",
+     "x": 14,
+     "y": 3052,
+     "w": 362,
+     "h": 248
+    },
+    {
+     "key": "testid:session-head",
+     "x": 22,
+     "y": 3052,
+     "w": 346,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark",
+     "x": 37,
+     "y": 3080,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open",
+     "x": 89,
+     "y": 3065,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number",
+     "x": 149,
+     "y": 3070,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text",
+     "x": 89,
+     "y": 3097,
+     "w": 107,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts",
+     "x": 89,
+     "y": 3119,
+     "w": 153,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model",
+     "x": 89,
+     "y": 3120,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date",
+     "x": 162,
+     "y": 3120,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count",
+     "x": 204,
+     "y": 3120,
+     "w": 38,
+     "h": 15
+    },
+    {
+     "key": "testid:session-head~1",
+     "x": 35,
+     "y": 3182,
+     "w": 320,
+     "h": 97
+    },
+    {
+     "key": "testid:session-mark~1",
+     "x": 50,
+     "y": 3210,
+     "w": 40,
+     "h": 40
+    },
+    {
+     "key": "testid:session-open~1",
+     "x": 102,
+     "y": 3195,
+     "w": 160,
+     "h": 30
+    },
+    {
+     "key": "testid:session-number~1",
+     "x": 162,
+     "y": 3200,
+     "w": 10,
+     "h": 19
+    },
+    {
+     "key": "testid:session-title-text~1",
+     "x": 102,
+     "y": 3227,
+     "w": 115,
+     "h": 20
+    },
+    {
+     "key": "testid:session-facts~1",
+     "x": 102,
+     "y": 3249,
+     "w": 160,
+     "h": 17
+    },
+    {
+     "key": "testid:session-model~1",
+     "x": 102,
+     "y": 3250,
+     "w": 64,
+     "h": 15
+    },
+    {
+     "key": "testid:session-date~1",
+     "x": 175,
+     "y": 3250,
+     "w": 33,
+     "h": 15
+    },
+    {
+     "key": "testid:session-count~1",
+     "x": 217,
+     "y": 3250,
+     "w": 44,
+     "h": 15
+    },
+    {
+     "key": "testid:result-card",
+     "x": 14,
+     "y": 3324,
+     "w": 362,
+     "h": 89
+    },
+    {
+     "key": "testid:result-eyebrow",
+     "x": 65,
+     "y": 3337,
+     "w": 296,
+     "h": 16
+    },
+    {
+     "key": "testid:result-title-link",
+     "x": 65,
+     "y": 3355,
+     "w": 178,
+     "h": 19
+    },
+    {
+     "key": "testid:tile-footer~2",
+     "x": 65,
+     "y": 3376,
+     "w": 296,
+     "h": 24
+    },
+    {
+     "key": "testid:tile-footer-facts",
+     "x": 65,
+     "y": 3378,
+     "w": 218,
+     "h": 19
+    },
+    {
+     "key": "testid:sessions-said~3",
+     "x": 13,
+     "y": 2875,
+     "w": 1,
+     "h": 1
+    }
+   ],
+   "additions": [
+    {
+     "selector": "[data-testid=\"comment-body\"] [data-testid=\"reference\"]",
+     "text": "Step 4 · Build the homepage",
+     "box": {
+      "x": 46,
+      "y": 145,
+      "w": 280,
+      "h": 37
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 46,
+       "y": 118,
+       "w": 330,
+       "h": 66
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 46,
+        "y": 118,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 15,
+      "fontWeight": 400,
+      "color": "rgb(11, 18, 13)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    },
+    {
+     "selector": "[data-testid=\"attached-step\"]",
+     "text": "4PromptBuild the homepageProject rulesBuild the homepage from this copy and this",
+     "box": {
+      "x": 46,
+      "y": 253,
+      "w": 330,
+      "h": 248
+     },
+     "host": {
+      "tag": "div",
+      "testid": null,
+      "box": {
+       "x": 46,
+       "y": 201,
+       "w": 330,
+       "h": 300
+      },
+      "direction": "column",
+      "gaps": [
+       6
+      ]
+     },
+     "siblings": [
+      {
+       "tag": "div",
+       "testid": null,
+       "box": {
+        "x": 46,
+        "y": 201,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      },
+      {
+       "tag": "p",
+       "testid": "comment-body",
+       "box": {
+        "x": 46,
+        "y": 227,
+        "w": 330,
+        "h": 20
+       },
+       "style": {
+        "fontSize": 15,
+        "fontWeight": 400,
+        "color": "rgb(11, 18, 13)",
+        "marginTop": "0px",
+        "marginBottom": "0px",
+        "marginLeft": "0px",
+        "marginRight": "0px"
+       }
+      }
+     ],
+     "style": {
+      "fontSize": 13,
+      "fontWeight": 400,
+      "color": "rgb(74, 85, 77)",
+      "marginTop": "0px",
+      "marginBottom": "0px",
+      "marginLeft": "0px",
+      "marginRight": "0px"
+     },
+     "heading": {
+      "text": "Build the homepage",
+      "style": {
+       "fontSize": 15,
+       "fontWeight": 600,
+       "color": "rgb(11, 18, 13)",
+       "marginTop": "0px",
+       "marginBottom": "0px",
+       "marginLeft": "0px",
+       "marginRight": "0px"
+      }
+     },
+     "neighbourGaps": [
+      6
+     ],
+     "primaries": 0,
+     "flags": []
+    }
+   ],
+   "sideways": true,
+   "moved": [
+    {
+     "key": "testid:prompt-eyebrow",
+     "was": {
+      "key": "testid:prompt-eyebrow",
+      "x": 141,
+      "y": 332,
+      "w": 170,
+      "h": 16
+     },
+     "now": {
+      "x": 117,
+      "y": 266,
+      "w": 212,
+      "h": 17
+     }
+    },
+    {
+     "key": "testid:key-text",
+     "was": {
+      "key": "testid:key-text",
+      "x": 61,
+      "y": 390,
+      "w": 302,
+      "h": 34
+     },
+     "now": {
+      "x": 85,
+      "y": 344,
+      "w": 276,
+      "h": 64
+     }
+    },
+    {
+     "key": "testid:build-list~2",
+     "was": {
+      "key": "testid:build-list~2",
+      "x": 14,
+      "y": 2476,
+      "w": 362,
+      "h": 537
+     },
+     "now": {
+      "x": 46,
+      "y": 981,
+      "w": 330,
+      "h": 130
+     }
+    },
+    {
+     "key": "testid:number-badge~2",
+     "was": {
+      "key": "testid:number-badge~2",
+      "x": 61,
+      "y": 908,
+      "w": 24,
+      "h": 24
+     },
+     "now": {
+      "x": 85,
+      "y": 1002,
+      "w": 24,
+      "h": 24
+     }
+    },
+    {
+     "key": "testid:key-text~2",
+     "was": {
+      "key": "testid:key-text~2",
+      "x": 85,
+      "y": 956,
+      "w": 278,
+      "h": 148
+     },
+     "now": {
+      "x": 61,
+      "y": 1064,
+      "w": 302,
+      "h": 34
+     }
+    },
+    {
+     "key": "testid:sessions-said~2",
+     "was": {
+      "key": "testid:sessions-said~2",
+      "x": 13,
+      "y": 2475,
+      "w": 1,
+      "h": 1
+     },
+     "now": {
+      "x": 45,
+      "y": 980,
+      "w": 1,
+      "h": 1
+     }
+    },
+    {
+     "key": "testid:comment-body~8",
+     "was": {
+      "key": "testid:comment-body~8",
+      "x": 63,
+      "y": 2252,
+      "w": 313,
+      "h": 40
+     },
+     "now": {
+      "x": 46,
+      "y": 2395,
+      "w": 330,
+      "h": 20
+     }
+    },
+    {
+     "key": "testid:comment~9",
+     "was": {
+      "key": "testid:comment~9",
+      "x": 31,
+      "y": 2226,
+      "w": 345,
+      "h": 66
+     },
+     "now": {
+      "x": 14,
+      "y": 2481,
+      "w": 362,
+      "h": 96
+     }
+    }
+   ],
+   "grew": 400,
+   "flags": [
+    "moved"
+   ]
+  }
+ ]
+}

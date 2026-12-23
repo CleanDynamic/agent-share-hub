@@ -42,7 +42,7 @@ import { UseThisShot } from "./ConnectedUseThis";
 import { BylineLinks } from "@/pages/site/build/BylineLinks";
 import { bylineLinksOf, type BylineLink } from "@/pages/site/build/bylineLinks";
 import { ConnectedPostShot } from "./ConnectedPost";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { Notepad } from "@/components/brand/Notepad";
@@ -54,6 +54,7 @@ import { StepReachProvider } from "@/components/build/StepReach";
 import { PieceCountsProvider } from "@/components/social/pieceCounts";
 import { connectedReach } from "@/dev/fixtures/connectedReach";
 import { pieceAddress } from "@/lib/build/addresses";
+import { addressedStep } from "@/pages/site/build/selectionAddress";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { PartWindow } from "@/components/build/PartWindow";
 import { StepWindowKitProvider, type StepWindowKit } from "@/components/build/stepWindowKit";
@@ -90,6 +91,7 @@ import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
 
 import type { DesignPageProps } from "./KitPages";
+import { EmbedShot } from "./ConnectedEmbed";
 import { CommentsShot } from "./ConnectedComments";
 import { PiecesShot } from "./ConnectedPieces";
 import { HomeSitesShot, LibrarySitesShot } from "./ConnectedSites";
@@ -102,8 +104,8 @@ import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
 import { isTileRuleName, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
-type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
-const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
+type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
+const CONNECTED_SHOTS: readonly ConnectedShot[] = ["list", "post", "prompt", "editor", "part", "notepad", "page", "menus", "comments", "embed", "use-this", "home", "library", "pieces", "groups", "groups-live", "everywhere", "windows", "imports", "delta"];
 
 const none = () => undefined;
 const no = async () => false;
@@ -195,6 +197,11 @@ function ConnectedShots(_: DesignPageProps) {
   /** CS-03: the post's links go to their piece as they do on the build page: the page scrolls to it, selects it and opens its window. */
   const [focus, setFocus] = useState<ReaderFocus | null>(null);
   const links = useReaderPostLinks({ tree: build.tree, making, enabled: true, onFocus: setFocus });
+  /** CN-11: an address that names a step opens at it, as `BuildPage` opens. */
+  useEffect(() => {
+    const id = addressedStep();
+    if (id) setFocus((current) => ({ id, n: (current?.n ?? 0) + 1 }));
+  }, []);
   /** CS-03: the bakery's post as the build page reads it, for the post group. */
   const pageThread = useMemo<BuildThreadView>(
     () => ({
@@ -256,7 +263,7 @@ function ConnectedShots(_: DesignPageProps) {
     );
 
   const page = (children: React.ReactNode) => (
-    <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? "16px 14px" : "32px 24px", boxSizing: "border-box" }}>
+    <div data-testid="connected-shot" data-shot={shot} style={{ background: t.surface, minHeight: "100vh", padding: phone ? `16px ${PHONE_MARGIN}px` : "32px 24px", boxSizing: "border-box" }}>
       <div id="shot" style={{ width: width ?? (phone ? "100%" : 876), maxWidth: "100%", margin: "0 auto", boxSizing: "border-box" }}>
         {children}
       </div>
@@ -286,8 +293,11 @@ function ConnectedShots(_: DesignPageProps) {
   if (shot === "comments" && grouped) return page(<GroupedCommentsShot view={pageView} phone={phone} />);
 
   if (shot === "comments") {
-    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} />);
+    return page(<CommentsShot view={pageView} phone={phone} box={params.get("box")} builder={params.get("as") === "builder"} refs={params.get("refs") === "1"} arrive={params.get("arrive") === "1"} />);
   }
+
+  /* CN-04: the embed on its own, as another site's frame draws it. */
+  if (shot === "embed") return <EmbedShot />;
 
   if (shot === "home") return page(<HomeSitesShot as={params.get("as")} />);
   if (shot === "library") return page(<LibrarySitesShot />);
@@ -302,7 +312,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "post" && params.get("view") === "openbuilds") {
-    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} />);
+    return page(<ConnectedPostShot builder={params.get("as") === "builder"} answered={params.get("answered") === "1"} refs={params.get("refs")} bare={params.get("bare") === "1"} changed={params.get("changed") === "1"} />);
   }
 
   if (shot === "post") {
@@ -473,7 +483,7 @@ function ShotLine({ line, links, phone }: { line: string; links: readonly Byline
 function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string; /** CN-02: the byline with its links, or null. */ byline: readonly BylineLink[] | null }) {
   const side = !phone && tier !== "stacked";
   return (
-    <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? "16px 14px" : "24px", boxSizing: "border-box" }}>
+    <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? `16px ${PHONE_MARGIN}px` : "24px", boxSizing: "border-box" }}>
       <ReaderSelectionProvider>
         <div style={{ display: "grid", gridTemplateColumns: side ? `minmax(0, 1fr) ${tier === "full" ? 340 : 300}px` : "minmax(0, 1fr)", gap: 16, alignItems: "start", maxWidth: 1232, margin: "0 auto" }}>
           <div style={{ background: t.surface, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>

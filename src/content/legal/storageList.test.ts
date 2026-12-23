@@ -23,6 +23,7 @@ const WRITERS: Record<string, string[]> = {
   "src/lib/auth/pendingVerification.ts": ["pending_verification_email"],
   "src/pages/site/signin/SignupPanel.tsx": ["signup_draft"],
   "src/components/pagestate/returnPlace.ts": ["ob-return-place"],
+  "src/lib/auth/finishAction.ts": ["signin:finish:v1"],
   "src/contexts/ThemeContext.tsx": ["bg-theme"],
   "src/lib/query/persist.ts": ["bg-kept-cache"],
   "src/lib/build/writeGuard.ts": ["bg:pending:"],

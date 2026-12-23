@@ -60,7 +60,7 @@ export interface PieceActions {
   /** What Add to a draft copies, or null when the piece cannot be added. */
   draft?: (size: WorkSize, piece: PieceRef) => PieceToCopy | null;
   /** Signed out: Save goes to sign in. */
-  signIn?: () => void;
+  signIn?: (size?: WorkSize, piece?: PieceRef) => void;
   /** CN-02 H29: the page offers Watch, with its levels, to this (signed-in) reader. The menu reads and writes the watch itself. CN-03: on a step too. */
   watch?: boolean;
   /** CN-02 H24: the build's dated edits. Absent (EDIT_LOG_ENABLED off): no Edits. */

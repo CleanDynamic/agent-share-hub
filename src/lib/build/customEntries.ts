@@ -94,3 +94,28 @@ export function useOwnEntries(kinds: readonly CustomKind[] = CUSTOM_KINDS, open 
   }, [open]);
   return entries.filter((entry) => key.split(",").includes(entry.kind));
 }
+
+/* ── RT-11 Part 3: names many makers typed, for an admin to review ── */
+
+export interface CustomEntryName {
+  kind: CustomKind;
+  /** The spelling most of them typed. */
+  name: string;
+  makers: number;
+}
+
+/** The most names one read returns. */
+export const CUSTOM_ENTRY_NAMES_LIMIT = 100;
+
+/**
+ * The custom entry names three or more makers typed (the view `custom_entry_names`), most makers first. The database answers
+ * admins only. null until its migration is applied: the admin page leaves the section out.
+ */
+export async function readCustomEntryNames(): Promise<CustomEntryName[] | null> {
+  const response = await db.from("custom_entry_names").select("kind, name, makers").order("makers", { ascending: false }).order("name").limit(CUSTOM_ENTRY_NAMES_LIMIT);
+  if (response.error) {
+    if (isMissing(response.error)) return null;
+    throw response.error;
+  }
+  return (response.data ?? []).filter((row): row is CustomEntryName => CUSTOM_KINDS.includes(row.kind) && typeof row.name === "string" && typeof row.makers === "number");
+}

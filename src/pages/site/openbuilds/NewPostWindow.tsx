@@ -7,6 +7,7 @@
    server's answer (`sendPost`); a refusal hands the window's content back, which is why the window can be opened with a draft. */
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useReferenceField } from "@/components/references/useReferenceField";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -75,6 +76,12 @@ export function aboutWork(draft: Pick<NewPostDraft, "attachments">, work: CardWo
 
 const kindName = (kind: PostKind | null): string => (kind ? KIND_COPY[kind].name : "");
 
+/** CN-04: one answer's box, completing references. */
+function AnswerField({ id, phone, value, onChange, buildSlug }: { id: string; phone: boolean; value: string; onChange: (text: string) => void; buildSlug: string | null }) {
+  const { field, close, list } = useReferenceField({ value, onChange, buildSlug });
+  return <FieldArea id={id} phone={phone} rows={3} titled={false} {...field} onBlur={close} under={list} />;
+}
+
 export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }: { spaceSlug?: string; draft?: NewPostDraft; onClose: () => void; onReopen: (draft: NewPostDraft) => void }) {
   const phone = useIsPhone();
   const qc = useQueryClient();
@@ -112,6 +119,8 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // CN-04: the first attached build whose address is known: its steps come first when a reference is typed.
+  const buildSlug = draft.attachments.flatMap(({ input }) => ("buildId" in input && input.buildId ? [work.builds.get(input.buildId)?.slug ?? null] : [])).find(Boolean) ?? null;
   const home = postable.find((space) => draft.spaceIds.includes(space.id)) ?? null;
   const change = (patch: Partial<NewPostDraft>) => {
     setNotice(null);
@@ -276,7 +285,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
               <BlockHead label={question.label} htmlFor={`np-${question.key}`}>
                 {question.optional ? <span style={HINT}>{KIND_WORDS.optional}</span> : null}
               </BlockHead>
-              <FieldArea id={`np-${question.key}`} phone={phone} rows={3} titled={false} value={answers[question.key] ?? ""} onChange={(event) => answer(question.key, event.target.value)} />
+              <AnswerField id={`np-${question.key}`} phone={phone} value={answers[question.key] ?? ""} onChange={(text) => answer(question.key, text)} buildSlug={buildSlug} />
               {question.hint ? <Hint>{question.hint}</Hint> : null}
             </div>
           ))}

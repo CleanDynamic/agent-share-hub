@@ -47,6 +47,23 @@ export async function readWatches(slug: string): Promise<Watch[]> {
   return ((response.data ?? []) as { address: string; level: string }[]).flatMap((row) => (isWatchLevel(row.level) ? [{ address: row.address, level: row.level }] : []));
 }
 
+/** CN-09: which of these addresses the reader muted (the exact address, not the build above it). Null while the table is missing. */
+export async function readMutedAddresses(addresses: readonly string[]): Promise<Set<string> | null> {
+  if (addresses.length === 0) return new Set();
+  if (watchesLive === false) return null;
+  const me = await currentUserId();
+  if (!me) return null;
+  const asked = addresses.map(storedAddress);
+  const response = await db.from("watches").select("address").eq("user_id", me).eq("level", "muted").in("address", asked).limit(asked.length);
+  if (response.error) {
+    if (isMissing(response.error)) watchesLive = false;
+    return null;
+  }
+  watchesLive = true;
+  const muted = new Set(((response.data ?? []) as { address: string }[]).map((row) => row.address));
+  return new Set(addresses.filter((address) => muted.has(storedAddress(address))));
+}
+
 /** Set the reader's level at an address. Before the migration: nothing. */
 export async function setWatch(address: string, level: WatchLevel): Promise<void> {
   if (watchesLive === false) return;

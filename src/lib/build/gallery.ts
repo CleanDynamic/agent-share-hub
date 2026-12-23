@@ -19,9 +19,11 @@
 import { supabase } from "@/integrations/supabase/client";
 import { MODEL_VERSIONS, modelById, normaliseModel, type Lab, type ModelVersion } from "@/lib/models/registry";
 import { TOOLS, spellingsOf, toolFor } from "@/lib/tools/registry";
+import type { NodeTree } from "./types";
 import { isPattern, type Pattern } from "./patterns";
 import { moreCountOf, type ThreadDoc } from "./thread";
 import { RANGE_FILTERS, RANGE_KEYS, type NumberRange, type RangeKey } from "./galleryRanges";
+import { normalisedName } from "./customEntry";
 import { normaliseQuery, searchBuildIds } from "./search";
 import { isMissingColumn } from "@/lib/classify/storage";
 import { findAcross, isKnown, valueOf, type Facet } from "@/lib/classify/taxonomy";
@@ -388,14 +390,14 @@ interface ReviewQuery {
 /** A published build whose maker has put it in review is held out of Builds (listGallery, its counts, the table) until the review ends.
     CS-13: so is a rebuild that changed only its title or description (`rebuild_light`, CS-09b), as it is from the feed. Both columns
     come from migrations, so a read that finds either missing is run again without both, through the same fallback. */
-function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
+export function leaveOutReviews<Q>(query: Q, reviews: boolean): Q {
   if (!reviews) return query;
   const held = (query as unknown as ReviewQuery).eq("in_review", false) as ReviewQuery;
   return held.eq("rebuild_light", false) as Q;
 }
 
 /** Runs `read` with the review filter, and again without it once if the column turns out to be missing. */
-async function withReviewFilter<T>(read: (reviews: boolean) => Promise<T>): Promise<T> {
+export async function withReviewFilter<T>(read: (reviews: boolean) => Promise<T>): Promise<T> {
   if (reviewColumnMissing) return read(false);
   try {
     return await read(true);
@@ -705,7 +707,9 @@ export function hasFilters(options: LensCountFilters | undefined): boolean {
     options.stillOpen === true ||
     Boolean(options.query?.trim()) ||
     ranges ||
-    Boolean(options.worksOn)
+    Boolean(options.worksOn) ||
+    Boolean(options.dataset) ||
+    (options.within?.length ?? 0) > 0
   );
 }
 
@@ -837,11 +841,12 @@ const HANDLE_SHAPE = /^@?[a-z0-9_.-]{2,30}$/i;
  * on live, so the feed does not use it. This asks the table directly: title and
  * outcome by ilike; a build whose models_used holds the named version when the
  * query is one; and the builds of a creator whose handle matches when the
- * query looks like a handle (one profiles lookup, at most FEED_HANDLE_LIMIT).
- * Returns one PostgREST `or` clause, or null when there is no query. Delete
+ * query looks like a handle (one profiles lookup, at most FEED_HANDLE_LIMIT);
+ * and custom names, where their migration is applied.
+ * Returns the PostgREST `or` clause, or null when there is no query. Delete
  * this when the RPC is on live and the feed can take its ids as listGallery does.
  */
-async function feedSearchClause(raw: string | undefined, classified = false): Promise<string | null> {
+async function feedSearchClause(raw: string | undefined, classified = false): Promise<SearchClause | null> {
   const q = normaliseQuery(raw);
   if (q === null) return null;
 
@@ -869,7 +874,37 @@ async function feedSearchClause(raw: string | undefined, classified = false): Pr
     if (ids.length > 0) clauses.push(`creator_id.in.(${ids.join(",")})`);
   }
 
-  return clauses.join(",");
+  const plain = clauses.join(",");
+  const named = customNameClause(text);
+  return { plain, named: named ? `${plain},${named}` : plain };
+}
+
+/** The search as one `or` clause, without and with the custom names (RT-11), which need their migration. */
+interface SearchClause {
+  plain: string;
+  named: string;
+}
+
+/**
+ * RT-11: the names of harnesses, tools, servers and models the registry doesn't list, in posted builds. `custom_names` is a
+ * computed column holding each name as compared, between bars; this makes the same key as the database's `custom_name_key`.
+ * One character is matched as a whole name.
+ */
+function customNameClause(text: string): string | null {
+  const key = normalisedName(text).replace(/[|]/g, "");
+  if (!key) return null;
+  return `custom_names.ilike.%${key.length === 1 ? `|${key}|` : key}%`;
+}
+
+/** Until the custom names' migration is applied the column isn't there: the read is made again without it, and it isn't asked for again. */
+let customNamesMissing = false;
+
+async function withCustomNames<T extends { error: unknown }>(search: SearchClause | null, ask: (search: string | null) => PromiseLike<T>): Promise<T> {
+  if (!search || customNamesMissing) return ask(search?.plain ?? null);
+  const answer = await ask(search.named);
+  if (!isMissingColumn(answer.error) || !String((answer.error as { message?: unknown }).message).includes("custom_names")) return answer;
+  customNamesMissing = true;
+  return ask(search.plain);
 }
 
 /** CA-16 P6: the keys grouped by facet, unknown keys dropped: `{ field: [...], skill: [...] }` as a map. */
@@ -989,6 +1024,7 @@ const ASK_FILTER = "has_open_ask";
 /** For tests: forget that the count columns were missing. */
 export const resetBuildsCountColumns = (): void => {
   countColumnsMissing = false;
+  customNamesMissing = false;
 };
 
 /** One row of the Builds table. */
@@ -1034,6 +1070,12 @@ export interface BuildsTableOptions {
   ranges?: Partial<Record<RangeKey, NumberRange>>;
   /** CS-13: Model: a registry model id; builds whose steps used it (`builds.models_used`). */
   worksOn?: string;
+  /** CN-07: a dataset's id: the builds holding that dataset, or a copy of it (`source_ref.node_id`). */
+  dataset?: string;
+  /** CN-07: a build left out: the one a count is shown on. */
+  notBuild?: string;
+  /** CN-08: a topic's facts: only its builds, whatever else is filtered. */
+  within?: readonly string[];
   sort?: GalleryFeedSort;
   /** BF-12: the sort's own first order, smallest first. */
   ascending?: boolean;
@@ -1052,8 +1094,9 @@ export interface BuildsTablePage {
 /** The builder methods the Table's read calls; every PostgREST filter builder has them. */
 interface TableQuery extends PromiseLike<{ data: unknown; error: unknown; count?: number | null }> {
   in(column: string, values: readonly unknown[]): TableQuery;
-  or(filters: string): TableQuery;
+  or(filters: string, options?: { referencedTable: string }): TableQuery;
   eq(column: string, value: unknown): TableQuery;
+  neq(column: string, value: unknown): TableQuery;
   gte(column: string, value: string | number): TableQuery;
   lt(column: string, value: string | number): TableQuery;
   lte(column: string, value: string | number): TableQuery;
@@ -1078,6 +1121,17 @@ export function stackClause(keys: readonly string[]): string {
   const clauses = [`facets.ov.{${keys.map(quoted).join(",")}}`];
   if (spellings.size > 0) clauses.push(`made_with.ov.{${[...spellings].map(quoted).join(",")}}`);
   return clauses.join(",");
+}
+
+/** CN-08 H27: one fact of a topic (`topics.ts`) as a clause. Every fact is its own `or`, so a pair is both. */
+export function factClause(key: string): string {
+  const id = key.slice(key.indexOf(":") + 1);
+  if (key.startsWith("tool:")) return `made_with.ov.{${madeWithSpellings(id).map(quoted).join(",")}}`;
+  if (key.startsWith("model:")) {
+    const model = modelById(id);
+    return `models_used.ov.{${(model ? modelUsedSpellings(model) : []).map(quoted).join(",")}}`;
+  }
+  return key.startsWith("stack:") ? stackClause([key]) : `facets.ov.{${quoted(key)}}`;
 }
 
 interface BuildsTableRow {
@@ -1131,6 +1185,13 @@ export function listBuildsTable(options: BuildsTableOptions = {}): Promise<Build
   return withReviewFilter((reviews) => listBuildsTableRows(options, reviews));
 }
 
+/** CN-07: a build's datasets, embedded inner so only the builds holding one that matches come back. */
+const DATASET_EMBED = "dataset_nodes";
+const DATASET_JOIN = `${DATASET_EMBED}:build_nodes!build_nodes_build_id_fkey!inner(id)`;
+/** The dataset itself, or a copy: a tile brought from another build carries the source's id (SV-17). */
+const DATASET_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const datasetClause = (id: string): string => `id.eq.${id},source_ref->>node_id.eq.${id}`;
+
 /**
  * BF-08: the Table's filters, between the base query and the lens: what the list applies and what its counts apply, so a count
  * cannot drift from the rows. `search` is the feed's clause for the query, worked out (awaited) before the request.
@@ -1160,6 +1221,9 @@ function applyTableFilters(query: TableQuery, options: BuildsTableOptions, conte
   // Model: `models_used` holds the models the build's steps used, as written; any spelling of the chosen version matches.
   const model = options.worksOn ? modelById(options.worksOn) : null;
   if (model) query = query.overlaps("models_used", modelUsedSpellings(model));
+  if (options.dataset && DATASET_ID.test(options.dataset)) query = query.or(datasetClause(options.dataset), { referencedTable: DATASET_EMBED });
+  if (options.notBuild) query = query.neq("id", options.notBuild);
+  for (const key of options.within ?? []) query = query.or(factClause(key));
   return query;
 }
 
@@ -1167,10 +1231,10 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
   const limit = Math.max(1, Math.min(options.limit ?? BUILDS_TABLE_PAGE_SIZE, 100));
   const offset = Math.max(0, options.offset ?? 0);
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
-  const search = await feedSearchClause(options.query, true);
+  const clause = await feedSearchClause(options.query, true);
 
-  const request = async (withCounts: boolean) => {
-    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}`;
+  const request = (withCounts: boolean) => withCustomNames(clause, async (search) => {
+    const columns = `${withCounts ? `${BUILDS_TABLE_COLUMNS}, ${BUILDS_COUNT_COLUMNS}` : BUILDS_TABLE_COLUMNS}, ${ASK_COLUMNS}${options.dataset ? `, ${DATASET_JOIN}` : ""}`;
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact" }) => TableQuery } })
       .from("builds")
       .select(columns, { count: "exact" })
@@ -1181,7 +1245,7 @@ async function listBuildsTableRows(options: BuildsTableOptions, reviews: boolean
 
     return (feedOrder(query as unknown as FeedQuery, options.sort ?? "newest", options.ascending === true, withCounts) as unknown as TableQuery)
       .range(offset, offset + limit - 1);
-  };
+  });
 
   let withCounts = !countColumnsMissing;
   let answer = await request(withCounts);
@@ -1209,17 +1273,17 @@ export function countBuildsTable(options: BuildsTableOptions = {}): Promise<numb
 
 async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolean): Promise<number> {
   const lens: GalleryLens = GALLERY_LENSES.includes(options.lens as GalleryLens) ? (options.lens as GalleryLens) : "all";
-  const search = await feedSearchClause(options.query, true);
+  const clause = await feedSearchClause(options.query, true);
 
-  const request = (withCounts: boolean) => {
+  const request = (withCounts: boolean) => withCustomNames(clause, (search) => {
     let query = (supabase as unknown as { from: (table: string) => { select: (columns: string, options: { count: "exact"; head: true }) => TableQuery } })
       .from("builds")
-      .select("id", { count: "exact", head: true })
+      .select(options.dataset ? `id, ${DATASET_JOIN}` : "id", { count: "exact", head: true })
       .in("status", ["published", "gallery"])
       .or(galleryPredicate());
     query = applyTableFilters(query, options, { lens, withCounts, search });
     return leaveOutReviews(applyLensFilters(query, lens), reviews);
-  };
+  });
 
   let withCounts = !countColumnsMissing;
   let answer = await request(withCounts);
@@ -1230,6 +1294,43 @@ async function countBuildsTableRows(options: BuildsTableOptions, reviews: boolea
   }
   if (answer.error) throw buildLayerError("countBuildsTable", answer.error);
   return answer.count ?? 0;
+}
+
+/** A dataset tile as the count reads it: its own id, and the dataset it is a copy of (itself when it is the first). */
+export interface DatasetTileRef {
+  id: string;
+  dataset: string;
+}
+
+/** The datasets of a build's tree, each with the dataset it stands for: what its Builds filter is asked with. */
+export function datasetRefsOf(tree: readonly NodeTree[]): DatasetTileRef[] {
+  return tree.flatMap((node) => {
+    const from = (node.source_ref as { node_id?: unknown } | null)?.node_id;
+    const own = node.type === "dataset" ? [{ id: node.id, dataset: typeof from === "string" && DATASET_ID.test(from) ? from : node.id }] : [];
+    return [...own, ...datasetRefsOf(node.children ?? [])];
+  });
+}
+
+/** Datasets of one build counted on its page; the rest say nothing. */
+const DATASETS_COUNTED = 12;
+
+/**
+ * CN-07: how many OTHER builds hold each dataset, by tile id. The number is Builds' own, asked with the same filter the link
+ * opens (this build taken off when it is one of them), so the two can't disagree. Datasets in no other build are absent.
+ */
+export async function datasetUseCounts(buildId: string, refs: readonly DatasetTileRef[]): Promise<Map<string, number>> {
+  const datasets = [...new Set(refs.map((ref) => ref.dataset))].slice(0, DATASETS_COUNTED);
+  const counts = await Promise.all(datasets.map((dataset) => countBuildsTable({ dataset, notBuild: buildId })));
+  const by = new Map(datasets.map((dataset, at) => [dataset, counts[at]] as const));
+  return new Map(refs.flatMap((ref) => ((by.get(ref.dataset) ?? 0) > 0 ? [[ref.id, by.get(ref.dataset) as number] as const] : [])));
+}
+
+/** A dataset's name, for the filter's chip on Builds. Null when it can't be read. */
+export async function getDatasetTitle(id: string): Promise<string | null> {
+  const { data, error } = await supabase.from("build_nodes").select("title, payload").eq("id", id).eq("type", "dataset").limit(1).maybeSingle();
+  if (error) throw buildLayerError("getDatasetTitle", error);
+  const title = data?.title?.trim() || (data?.payload as { title?: unknown } | null)?.title;
+  return typeof title === "string" && title.trim() ? title.trim() : null;
 }
 
 /**

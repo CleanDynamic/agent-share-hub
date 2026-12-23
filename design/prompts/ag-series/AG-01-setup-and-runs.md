@@ -15,6 +15,7 @@ Plan file. Record:
 ## Part 1: versions on the agent's node
 
 - An agent's setup (instructions, models, tools, access, behaviour) gets a `version` number, starting at 1 for every existing agent.
+- **Changed after review (22 December):** a save keeps the old setup and raises the number only when a step used it or "Changed in" is filled in. Any other save replaces it. See `design/audits/ag/ag-01-before.md`.
 - Saving a change to the setup:
   1. moves the old setup into `previous`, with its version and the step that changed it;
   2. raises `version`.

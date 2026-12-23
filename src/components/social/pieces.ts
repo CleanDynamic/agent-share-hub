@@ -11,6 +11,8 @@ export interface PieceView {
   size: WorkSize;
   /** "Step 4", "Session 2", "Part 1 · Design": how a comment's label and a tile's name say it. */
   name: string;
+  /** TR-03: for a piece inside a step, where it is: "4.2 · Code · Step 4". Absent for a step, a session and a part, whose name says it. */
+  place?: string;
   /** "4", "S2", "P1": the number badge's text. */
   badge: string;
   /** The step's title, for "from Step 6 · Deploy"; null for a session or part. */
@@ -23,6 +25,9 @@ export interface PieceView {
   reach?: Readonly<Record<string, readonly string[]>>;
 }
 
+/** What a chip and a line say a piece is "on": where it is inside its step, else its name. */
+export const placeOf = (view: PieceView | null | undefined): string | null => view?.place ?? view?.name ?? null;
+
 export interface PieceDirectory {
   get: (key: PieceKey) => PieceView | null;
   /** Every step, in order, for the output's "from step" choice. */
@@ -33,8 +38,8 @@ export interface PieceDirectory {
 export interface CommentRequest {
   at: number;
   piece: PieceKey;
-  /** `quote`: Comment on this piece, with the piece quoted; `suggest`: Suggest an edit. */
-  mode: "quote" | "suggest";
+  /** `quote`: Comment on this piece, with the piece quoted; `suggest`: Suggest an edit; `output`: CN-12, an output from the step attached. */
+  mode: "quote" | "suggest" | "output";
   /** A session's first step: where a comment on the session is attached until the migration lets sessions hold their own. */
   firstStep?: string | null;
 }

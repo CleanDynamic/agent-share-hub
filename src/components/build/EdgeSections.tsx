@@ -135,7 +135,7 @@ function InputChips({ stepId, rows, onOpen }: { stepId: string; rows: readonly E
 
 function InputChip({ stepId, row, ink, onOpen }: { stepId: string; row: EdgeRow; ink: string; onOpen?: (id: string) => void }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const full = [row.name, row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : null].filter(Boolean).join(", ");
+  const full = [row.name, row.version, row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : null].filter(Boolean).join(", ");
   /* TR-04: the number of the piece it points at, and the newest version when the piece changed after this one. */
   const mark = referenceMark(row);
   const link = { onMouseEnter: () => linkTab(stepId, row.key, true), onMouseLeave: () => linkTab(stepId, row.key, false), onFocus: () => linkTab(stepId, row.key, true), onBlur: () => linkTab(stepId, row.key, false) };
@@ -155,7 +155,7 @@ function InputChip({ stepId, row, ink, onOpen }: { stepId: string; row: EdgeRow;
       {...link}
       style={{ background: "none", border: 0, padding: 0, borderRadius: r.control, cursor: onOpen ? "pointer" : "default", maxWidth: "100%", ...ring(state.focusVisible) }}
     >
-      <OutputChip name={row.name} ink={ink} id={row.key} />
+      <OutputChip name={row.version ? `${row.name} · ${row.version}` : row.name} ink={ink} id={row.key} />
     </button>
     {mark ? <span aria-hidden="true" data-testid="input-number" style={{ fontFamily: DM_MONO, fontSize: textStep.meta, color: t.label }}>{mark}</span> : null}
     {row.later ? <span data-testid="later-version" style={text(textStep.meta, 400, t.label)}>{EDGES_COPY.laterVersion(row.later.number)}</span> : null}
@@ -187,7 +187,7 @@ export function InputsSection({ stepId, rows, phone, onOpen, onRemove, add, labe
           and says what it is ("1.2 · Dataset · sent with the prompt"). */}
       {chips && rows.some((row) => !row.sent) ? <InputChips stepId={stepId} rows={rows.filter((row) => !row.sent)} onOpen={onOpen} /> : null}
       {(chips ? rows.filter((row) => row.sent) : rows).map((row) => (
-        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : null, row.later ? EDGES_COPY.laterVersion(row.later.number) : null].filter(Boolean).join(" · ")} />
+        <Row key={row.key} stepId={stepId} row={row} phone={phone} onOpen={onOpen} onRemove={onRemove} line={[row.place, row.sent ? (row.how ?? EDGES_COPY.sentWith) : row.version, row.later ? EDGES_COPY.laterVersion(row.later.number) : null].filter(Boolean).join(" · ")} />
       ))}
     </section>
   );

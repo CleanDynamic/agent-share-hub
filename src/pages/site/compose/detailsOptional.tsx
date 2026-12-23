@@ -16,6 +16,7 @@ import {
   CHECK_METHOD_LABEL,
   CHECK_REVIEWERS,
   CHECK_REVIEWER_LABEL,
+  checkReviewerText,
   EFFORTS,
   EFFORT_LABEL,
   SCORING_HOWS,
@@ -328,10 +329,11 @@ export function checkRows(payload: Raw): ExtraRow[] {
     {
       name: CHECK_DIALOG_COPY.reviewer,
       description: CHECK_DIALOG_COPY.reviewerLine,
-      summary: extras.reviewer ? CHECK_REVIEWER_LABEL[extras.reviewer] : null,
+      summary: checkReviewerText(extras),
       fields: [{ key: "reviewer", label: CHECK_DIALOG_COPY.reviewer, kind: "choice", items: items(CHECK_REVIEWERS, CHECK_REVIEWER_LABEL) }],
       values: { reviewer: extras.reviewer ?? "" },
-      toPatch: (v) => ({ reviewer: v.reviewer || null }),
+      // AG-05: the model goes with the reviewer it was.
+      toPatch: (v) => ({ reviewer: v.reviewer || null, ...(v.reviewer !== "model" && payload.reviewer_model !== undefined ? { reviewer_model: null } : null) }),
     },
     {
       name: CHECK_DIALOG_COPY.scoring,

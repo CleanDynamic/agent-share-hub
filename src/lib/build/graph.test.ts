@@ -16,6 +16,7 @@ const getNodeType = vi.fn();
 vi.mock("./nodeTypes", () => ({ getNodeType: (...a: unknown[]) => getNodeType(...a) }));
 
 import {
+  keepAgentVersion,
   addAgent,
   addAgentPrompt,
   addCode,
@@ -491,16 +492,17 @@ describe("runs", () => {
 
   it("enforces the limits and writes nothing for once", async () => {
     const agent = node({ type: "agent_config", payload: { system_prompt: "x", model: "m", runs: { how: "schedule", detail: "old" } } }) as BuildNode;
-    await expect(setRuns(agent, { how: "parallel", count: 1 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel", count: 21 })).rejects.toThrow(/2 to 20/);
-    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/2 to 20/);
+    await expect(setRuns(agent, { how: "parallel", count: 0 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel", count: 2.5 })).rejects.toThrow(/whole number/);
+    await expect(setRuns(agent, { how: "parallel" })).rejects.toThrow(/whole number/);
     await expect(setRuns(agent, { how: "until", detail: "x".repeat(81) })).rejects.toThrow(/80/);
     await expect(setRuns(agent, { how: "schedule", detail: "x".repeat(61) })).rejects.toThrow(/60/);
     await expect(setRuns(node({}) as BuildNode, { how: "once" })).rejects.toThrow(/agent or a team/);
     expect(upsertNode).not.toHaveBeenCalled();
 
-    await setRuns(agent, { how: "parallel", count: 20, detail: "ignored" });
-    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 20 });
+    await setRuns(agent, { how: "parallel", count: 45, detail: "ignored" });
+    // AG-08: any whole number from 1.
+    expect(payloadWritten().runs).toEqual({ how: "parallel", count: 45 });
     upsertNode.mockClear();
     await setRuns(agent, { how: "until", detail: "  every claim has a source " });
     expect(payloadWritten().runs).toEqual({ how: "until", detail: "every claim has a source" });
@@ -570,11 +572,20 @@ describe("adding", () => {
     const made = await addTeam(BUILD, [], { name: "Crew", model: "claude-sonnet-5-5" });
     expect(made.team.id).toBe("tm");
     expect(upsertNode.mock.calls[1][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 1, payload: { system_prompt: "", model: "claude-sonnet-5-5" } });
-    await expect(addTeam(BUILD, [], { name: "Crew", model: " " })).rejects.toThrow(/needs a model/);
 
     const team = node({ id: "tm", type: "team", children: [node({ parent_id: "tm", position: 2 })] });
     await addAgent(BUILD, [team], { model: "claude-sonnet-5-5", parentId: "tm" });
     expect(upsertNode.mock.calls[2][0]).toMatchObject({ type: "agent_config", parent_id: "tm", position: 3 });
+  });
+
+  it("AG-02: keeps an agent without a model when none was asked, and takes one off again", async () => {
+    upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: "new" }));
+    const made = await addAgent(BUILD, [], { name: "Night watch", model: "" });
+    expect(made.payload).toEqual({ system_prompt: "" });
+    expect((await setAgentSetup(made, { model: "Haiku 5.5" })).payload).toEqual({ system_prompt: "", model: "Haiku 5.5" });
+    expect((await setAgentSetup(made, { model: " " })).payload).toEqual({ system_prompt: "" });
+    // AG-08: a team's first agent is an agent like any other.
+    expect((await addTeam(BUILD, [], { name: "Crew", model: "" })).agent.payload).toEqual({ system_prompt: "" });
   });
 
   it("writes an agent's instructions as its system prompt, and only for an agent", async () => {
@@ -805,7 +816,7 @@ describe("what an agent ran in, its models and its tools (CA-02 P5)", () => {
     expect(upsertNode).not.toHaveBeenCalled();
   });
 
-  it("gives a team's leading agent the setup", async () => {
+  it("gives a team's first agent the setup", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: row.type === "team" ? "tm" : "new" }));
     await addTeam(BUILD, [], {
       model: "Fable 5.1",
@@ -1097,5 +1108,27 @@ describe("CA-12 P7, P8: tool and file tiles", () => {
     const [check] = buildSteps([node({ id: "k", type: "eval_run", position: 1, payload: { tested: "Login", passing: "ok", passed: 9, total: 9, cases: [{ input: "a", expected: "b", actual: "b", passed: true }, { input: "c", expected: "d", actual: "x", passed: false }] } })]);
     expect(check.check).toMatchObject({ passed: 1, total: 2 });
     expect(check.cases).toHaveLength(2);
+  });
+});
+
+describe("keepAgentVersion (AG-01)", () => {
+  const before = { system_prompt: "Write to Mrs Example.", model: "Haiku 5.5" };
+  const agent = { id: "a", build_id: "b", type: "agent_config", title: null, parent_id: null, position: 1, payload: { ...before, system_prompt: "Write to the client." }, children: [], note: null, is_gap: false, source_ref: null } as unknown as NodeTree;
+  const user = { ...agent, id: "p", type: "prompt", position: 2, payload: { text: "go", uses: [{ kind: "output", node_id: "a" }] } } as unknown as NodeTree;
+  beforeEach(() => {
+    upsertNode.mockReset();
+    upsertNode.mockImplementation(async (row: unknown) => row);
+  });
+
+  it("writes nothing for a setup nothing used: the save replaced it, so what was edited out is nowhere", async () => {
+    expect(await keepAgentVersion(agent, [agent], before, null)).toEqual([]);
+    expect(upsertNode).not.toHaveBeenCalled();
+  });
+
+  it("keeps one a step used, and the step says which; one a step is named for is kept too", async () => {
+    const [kept, step] = await keepAgentVersion(agent, [agent, user], before, null);
+    expect(kept.payload).toMatchObject({ version: 2, previous: [{ version: 1, setup: before }] });
+    expect(step.payload).toMatchObject({ uses: [{ node_id: "a", agent_version: 1 }] });
+    expect((await keepAgentVersion(agent, [agent], before, "p"))[0].payload).toMatchObject({ version: 2, previous: [{ version: 1, changed_in: "p" }] });
   });
 });

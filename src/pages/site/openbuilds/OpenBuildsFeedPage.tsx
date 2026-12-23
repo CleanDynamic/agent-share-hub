@@ -8,7 +8,7 @@
    parameters: the old list stays until the new arrives, with no fade. */
 
 import { Suspense, lazy, useEffect, useState } from "react";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { SeoHead } from "@/components/SeoHead";
@@ -19,21 +19,29 @@ import { allFailed, type ReadLike } from "@/components/pagestate/pageStateModel"
 import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
-import { listMySpaces, listPostCards, listRecentPostTimes } from "@/lib/openbuilds";
+import { joinSpace, listMySpaces, listOpenSpaces, listPostCards, listRecentPostTimes } from "@/lib/openbuilds";
 import { listWaitingForFirstReply, listYourThreads } from "@/lib/openbuilds/follows";
 import { SITE_NAV } from "@/components/shell/siteNav";
+import { space } from "@/lib/theme/space";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { OpenBuildsFeedLoadingView } from "./OpenBuildsFeedFrame";
 import { OpenBuildsFeedView } from "./OpenBuildsFeedView";
+import { SpacesPanel } from "./SpacesPanel";
 import { YourThreads } from "./YourThreads";
 import { waitingRowsOf, yourThreadsOf } from "./yourThreads";
-import { FEED_PAGE, feedKey, feedSearch, freshCount, mySpacesKey, readFeedAddress, readSeen, recentTimesKey, waitingKey, yourThreadsKey } from "./openBuildsFeedModel";
+import { FEED_PAGE, feedKey, feedSearch, freshCount, mySpacesKey, openSpaceRows, openSpacesKey, readFeedAddress, readSeen, recentTimesKey, waitingKey, yourThreadsKey } from "./openBuildsFeedModel";
+import { toast } from "sonner";
+import { screenError } from "@/lib/auth/authMessages";
+import { finishAfterSignIn, takeFinish } from "@/lib/auth/finishAction";
+import { JOIN_SPACE_FAILED } from "@/lib/copy/copy";
+import { reportError } from "@/lib/errors/report";
 import type { PostingWindow } from "./PostingWindows";
 
 const PostingWindows = lazy(() => import("./PostingWindows"));
 
 export default function OpenBuildsFeedPage() {
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -63,6 +71,10 @@ export default function OpenBuildsFeedPage() {
   const threads = useQuery({ queryKey: yourThreadsKey(viewerId), queryFn: listYourThreads, enabled: viewerId !== null });
   const waiting = useQuery({ queryKey: waitingKey(spaceIds), queryFn: () => listWaitingForFirstReply(spaceIds), enabled: threads.data != null && spaceIds.length > 0 });
 
+  /* CN-06 H5: Spaces, last in the same column. It holds nothing up, and waits for the reader's own so a space they are in never shows. */
+  const open = useQuery({ queryKey: openSpacesKey, queryFn: listOpenSpaces, enabled: !authLoading });
+  const openRows = viewerId !== null && !mine.data ? [] : openSpaceRows(open.data ?? [], (mine.data ?? []).map((space) => space.id));
+
   /* G1: a read that never answers fails at READ_TIMEOUT_MS by itself, so the page keeps no timer of its own. A failed
      read is reported once, by the query client's global report (lib/errors/wire.ts). */
   const out = (query: { status: string; fetchStatus: string }) => query.status === "pending" && query.fetchStatus !== "idle";
@@ -78,7 +90,39 @@ export default function OpenBuildsFeedPage() {
 
   const [win, setWin] = useState<PostingWindow | null>(null);
   const signIn = () => navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
-  const onPost = () => (viewerId ? setWin({ kind: "post" }) : signIn());
+  const onPost = () => {
+    if (viewerId) return setWin({ kind: "post" });
+    // CN-12: back to the same feed, with the window open.
+    const back = new URLSearchParams(location.search);
+    back.set("new", "1");
+    navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}?${back}`)}`);
+  };
+  const onJoin = async (spaceId: string) => {
+    if (!viewerId) {
+      finishAfterSignIn("join", spaceId);
+      return navigate(`/login?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`);
+    }
+    try {
+      await joinSpace(spaceId);
+      void qc.invalidateQueries({ queryKey: mySpacesKey(viewerId) });
+    } catch (error) {
+      reportError(error, { source: "openbuilds", context: "joinSpace" });
+      toast.error(screenError(error, JOIN_SPACE_FAILED, false));
+    }
+  };
+  /* CN-12: a Join pressed signed out is finished here, and `?new=1` (New post on your own profile, or Start a post before signing in)
+     opens Start a post. */
+  const wantsNew = params.get("new") === "1";
+  useEffect(() => {
+    if (!viewerId) return;
+    if (wantsNew) {
+      setWin({ kind: "post" });
+      setParams((before) => { const next = new URLSearchParams(before); next.delete("new"); return next; }, { replace: true });
+    }
+    for (const space of open.data ?? []) if (takeFinish("join", space.id)) void onJoin(space.id);
+    // onJoin is rebuilt each render; the space it is asked for is what this depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerId, wantsNew, open.data]);
   const onFindSpaces = () => setWin({ kind: "find-spaces" });
 
   /* ── the view's props ── */
@@ -106,7 +150,14 @@ export default function OpenBuildsFeedPage() {
         ) : (
           <OpenBuildsFeedView
             signedIn={viewerId !== null}
-            right={threads.data ? <YourThreads threads={yourThreadsOf(threads.data, now)} waiting={waitingRowsOf(waiting.data ?? [], now)} notificationsTo={SITE_NAV.activity} /> : undefined}
+            right={
+              threads.data || openRows.length > 0 ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: space[6] }}>
+                  {threads.data ? <YourThreads threads={yourThreadsOf(threads.data, now)} waiting={waitingRowsOf(waiting.data ?? [], now)} notificationsTo={SITE_NAV.activity} /> : null}
+                  <SpacesPanel rows={openRows} onJoin={(id) => void onJoin(id)} />
+                </div>
+              ) : undefined
+            }
             scope={address.scope}
             onScope={(scope) => move({ scope })}
             open={address.open}

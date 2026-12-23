@@ -1,0 +1,26 @@
+const path=require("path"); const {chromium}=require("playwright");
+const OUT="/home/user/agent-share-hub/design/audits/cn/cn-04"; const fs=require("fs");
+const base="http://127.0.0.1:8080/dev/kit/pages/connected?fluid=1&";
+(async()=>{ const b=await chromium.launch(); const res=[];
+ const jobs=[]; for(const w of [1440,1180,900,390]) for(const th of ["dusk","noon"]) jobs.push([w,th]);
+ const name={dusk:"dusk",noon:"exhibition"};
+ const run=async([w,th])=>{ const c=await b.newContext({viewport:{width:w,height:w===390?844:900},deviceScaleFactor:2,...(w===390?{isMobile:true,hasTouch:true}:{})}); const p=await c.newPage(); const errs=[]; p.on("pageerror",e=>errs.push(String(e).slice(0,200)));
+  await p.goto(base+`shot=post&view=openbuilds&refs=1&theme=${th}`,{waitUntil:"domcontentloaded"}); await p.waitForSelector('[data-testid="attached-step"]',{timeout:40000}); await p.waitForTimeout(700);
+  const cards=await p.$$eval('[data-testid="attached-step"]',n=>n.map(e=>{const r=e.getBoundingClientRect(),q=e.parentElement.getBoundingClientRect(),prev=e.parentElement.previousElementSibling?.getBoundingClientRect(),u=e.querySelector('[data-testid^="attached-"]');const l=u&&u.firstElementChild?.getBoundingClientRect();return{x:r.x,w:r.width,h:r.height,host:[q.x,q.width],gapAfterText:prev?q.y-prev.bottom:null}}));
+  const link=await p.$eval('[data-testid="reference"]',e=>{const a=getComputedStyle(e),q=getComputedStyle(e.parentElement);return["fontSize","fontWeight","fontFamily","lineHeight","color"].map(k=>a[k]===q[k]).every(Boolean)});
+  const ta=p.locator('[data-testid="reply-box"] textarea').first(); await ta.click(); 
+  const h0=await p.locator('[data-testid="reply-box"]').evaluate(e=>e.getBoundingClientRect().height);
+  await ta.pressSequentially("Look at Step 4",{delay:10}); await p.waitForSelector('[data-testid="reference-list"]',{timeout:8000});
+  const list=await p.evaluate(()=>{const l=document.querySelector('[data-testid="reference-list"]').getBoundingClientRect(),t=document.querySelector('[data-testid="reply-box"] textarea').getBoundingClientRect(),r=document.querySelector('[role=option]').getBoundingClientRect();return{list:[l.x,l.y,l.width,l.height],field:[t.x,t.y,t.width,t.height],row:r.height}});
+  const h1=await p.locator('[data-testid="reply-box"]').evaluate(e=>e.getBoundingClientRect().height);
+  await p.screenshot({path:`${OUT}/list-${w}-${name[th]}.jpg`,type:"jpeg",quality:70});
+  await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter"); const val=await ta.inputValue();
+  await p.evaluate(()=>scrollTo(0,0)); await p.screenshot({path:`${OUT}/topic-${w}-${name[th]}.jpg`,type:"jpeg",quality:70,fullPage:w!==390});
+  const sw=await p.evaluate(()=>document.documentElement.scrollWidth);
+  res.push({w,th,cards,link,list,h0,h1,val,sw,errs}); await c.close(); };
+ await Promise.all([0,1].map(async k=>{for(let i=k;i<jobs.length;i+=2) await run(jobs[i]).catch(e=>res.push({job:jobs[i],e:String(e).slice(0,300)}))}));
+ const c=await b.newContext({viewport:{width:400,height:360},deviceScaleFactor:2});
+ for(const th of ["dusk","noon"]){const p=await c.newPage(); await p.goto(base+`shot=embed&theme=${th}`,{waitUntil:"domcontentloaded"}); await p.waitForSelector('[data-testid="embed-piece"]',{timeout:20000}); await p.waitForTimeout(500);
+  const m=await p.evaluate(()=>{const g=s=>{const r=document.querySelector(s).getBoundingClientRect();return[r.x,r.y,r.width,r.height]};return{main:g('[data-testid=embed]'),piece:g('[data-testid=embed-piece]'),line:g('[data-testid=embed-source]'),sw:document.documentElement.scrollWidth}});
+  await p.screenshot({path:`${OUT}/embed-400-${name[th]}.jpg`,type:"jpeg",quality:80,fullPage:true}); res.push({embed:th,...m});}
+ console.log(res.map(r=>JSON.stringify(r)).join("\n")); fs.writeFileSync(process.argv[2],JSON.stringify(res,null,1)); await b.close(); })();

@@ -424,8 +424,8 @@ const MAX_DEPTH = 6;
 const PREVIEW_CHARS = 80;
 
 export const HARNESSES = ["claude-code", "codex", "gemini-cli"];
-/** The connector's `client` value for each harness (KNOWN_CLIENTS in mcp/index.ts). */
-const CLIENT = { "claude-code": "claude-code", codex: "unknown", "gemini-cli": "unknown" };
+/** The connector's `client` value for each harness (_shared/clients.ts). */
+const CLIENT = { "claude-code": "claude-code", codex: "codex", "gemini-cli": "gemini-cli" };
 const LABEL = { "claude-code": "Claude Code", codex: "Codex", "gemini-cli": "Gemini CLI" };
 
 // -----------------------------------------------------------------------------

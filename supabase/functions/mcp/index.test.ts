@@ -4222,12 +4222,18 @@ Deno.test("MC-03: unpackHint takes apart what packHint stored, and leaves anythi
     hint: "claude-code",
     source_kind: "session_log",
     declared_coverage: "whole",
+    client: null,
   });
-  assertEquals(unpackHint("[openbuilds kind=none coverage=none]"), { hint: null, source_kind: null, declared_coverage: null });
-  assertEquals(unpackHint("lovable-chat"), { hint: "lovable-chat", source_kind: null, declared_coverage: null });
-  assertEquals(unpackHint(null), { hint: null, source_kind: null, declared_coverage: null });
+  assertEquals(unpackHint("[openbuilds kind=none coverage=none]"), { hint: null, source_kind: null, declared_coverage: null, client: null });
+  assertEquals(unpackHint("lovable-chat"), { hint: "lovable-chat", source_kind: null, declared_coverage: null, client: null });
+  assertEquals(unpackHint(null), { hint: null, source_kind: null, declared_coverage: null, client: null });
   // A word the server does not know is not recorded as said.
   assertEquals(unpackHint("[openbuilds kind=verified coverage=all] x").source_kind, null);
+  // RT-10: the tool a row could not name yet, and only one the server knows.
+  const named = packHint("x", null, null, "gemini-cli");
+  assertEquals(named, "[openbuilds kind=none coverage=none client=gemini-cli] x");
+  assertEquals(unpackHint(named), { hint: "x", source_kind: null, declared_coverage: null, client: "gemini-cli" });
+  assertEquals(unpackHint("[openbuilds kind=none coverage=none client=made-up] x").client, null);
 });
 
 Deno.test("MC-03: provenanceOf keeps the sender's word and the server's facts apart", () => {

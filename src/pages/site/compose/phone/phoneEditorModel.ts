@@ -38,8 +38,6 @@ export const PHONE_EDITOR_COPY = {
   mapHint: "Pinch to zoom, drag to move around. Reorder steps in List.",
   zoomIn: "Zoom in",
   fit: "Fit the map",
-  /** Recently removed keeps what went for this visit only. */
-  keptUntil: "Kept until you leave this page",
   /** The confirmation. */
   publishAsk: (title: string): string => `Post ${title}?`,
   publishLine: "Visible to anyone with the link.",
@@ -75,6 +73,8 @@ export const KIND_ICON: Record<StepKind, MobileIconName> = {
   dataset: "dataset",
   repo: "repo",
   retrieval: "retrieval",
+  command: "code",
+  text: "prompt",
 };
 
 /** The phone's toast after a removal: "Removed Prompt 5" reads "Prompt 5 removed". Any other sentence is left as it is. */

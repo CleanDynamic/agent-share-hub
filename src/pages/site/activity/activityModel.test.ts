@@ -120,7 +120,7 @@ describe("the days", () => {
 describe("the kinds and the filter", () => {
   it("draws the six kinds the database writes other than runs, once each (Synth 12)", () => {
     // CS-11: a suggestion, a used suggestion and a used step are filtered with Comments and Rebuilt.
-    const own = (kind: string) => kind !== "reproduced" && !["suggestion", "suggestion_used", "piece_used"].includes(kind);
+    const own = (kind: string) => kind !== "reproduced" && !["suggestion", "suggestion_used", "piece_used", "mentioned", "step_edited"].includes(kind);
     expect([...ACTIVITY_KINDS].sort()).toEqual([...BUILD_NOTIFICATION_KINDS].filter(own).sort());
     expect(new Set(ACTIVITY_KINDS).size).toBe(6);
   });
@@ -306,9 +306,9 @@ describe("CS-11 words and why-lines", () => {
 
   it("says each kind's words from CONNECTIVITY.md section 9", () => {
     expect(activityRowOf(n("comment"), null)).toMatchObject({ who: "@ada commented on your build", why: "Your build" });
-    expect(activityRowOf(n("reply"), null)).toMatchObject({ who: "@ada replied to your comment", why: "You commented on this build" });
+    expect(activityRowOf(n("reply"), null)).toMatchObject({ who: "@ada replied to your comment", why: "You commented here" });
     expect(activityRowOf(n("suggestion", { step: "4" }), null)).toMatchObject({ who: "@ada suggested an edit to Step 4 of", title: "Invoice triage agent", why: "Your build" });
-    expect(activityRowOf(n("suggestion_used"), null)).toMatchObject({ who: "@ada used your suggestion in", title: "Invoice triage agent", why: "You commented on this build" });
+    expect(activityRowOf(n("suggestion_used"), null)).toMatchObject({ who: "@ada used your suggestion in", title: "Invoice triage agent", why: "You commented here" });
     expect(activityRowOf(n("piece_used", { step: "4" }), null)).toMatchObject({ who: "@ada used Step 4 of your build in", why: "Your build" });
     expect(activityRowOf(n("rebuilt", { body: "rebuilt your build" }), null)).toMatchObject({ who: "@ada rebuilt your build", why: "Your build" });
   });

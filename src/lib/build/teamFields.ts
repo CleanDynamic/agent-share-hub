@@ -16,9 +16,12 @@
 
 import type { Json } from "@/integrations/supabase/types";
 
+import { withoutGone } from "./teamLinks";
 import { clean, registerCleaners } from "./tileExtras";
 
 type Raw = Record<string, unknown>;
+/** AG-08: what a team stores of how it worked together. */
+const TEAM_WORK_KEYS = ["links", "decides", "lead", "output"] as const;
 const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const str = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const fail = (message: string): never => {
@@ -505,6 +508,8 @@ export function teamFieldsRefusal(node: Pick<TeamNode, "id" | "type" | "parent_i
     const members = agentsOfTeam(tree, node.id).map((agent) => agent.id);
     const workspace = isRecord(patch.workspace) ? patch.workspace : null;
     if (workspace && str(workspace.merged_by) && str(workspace.merged_by) !== MAKER && !members.includes(str(workspace.merged_by))) return "Whoever merges is the builder or an agent in this team.";
+    // AG-08: a link, the lead, the decider and the output name agents of this team.
+    if (withoutGone(patch, members) !== patch) return "Each agent in a sentence is one of this team's.";
     if (Array.isArray(patch.example_run) && patch.example_run.some((entry) => !isRecord(entry) || !members.includes(str(entry.agent)))) return "Each step of the example transcript is one of this team's agents.";
   }
   if (tree && stepOrder && node.type === MANUAL && isRecord(patch.gate)) {
@@ -556,7 +561,7 @@ export function teamWorkFixes(tree: readonly TeamNode[], stepOrder: readonly str
         out.push({ id: node.id, payload: next });
       }
     }
-    if (node.type === TEAM && (Array.isArray(payload.example_run) || isRecord(payload.workspace))) {
+    if (node.type === TEAM && (Array.isArray(payload.example_run) || isRecord(payload.workspace) || TEAM_WORK_KEYS.some((key) => payload[key] !== undefined && payload[key] !== null))) {
       const members = agentsOfTeam(tree, node.id).map((agent) => agent.id);
       const next = { ...payload };
       let changed = false;
@@ -574,7 +579,8 @@ export function teamWorkFixes(tree: readonly TeamNode[], stepOrder: readonly str
         next.workspace = rest;
         changed = true;
       }
-      if (changed) out.push({ id: node.id, payload: next });
+      const work = withoutGone(next, members);
+      if (changed || work !== next) out.push({ id: node.id, payload: work });
     }
     if (node.type === MANUAL && isRecord(payload.gate)) {
       const gate = gateOf(payload);

@@ -52,7 +52,7 @@ import { applyMapEdit, MAP_EDIT_COPY, smallCopyOf, type BoxPatch, type MapEdit }
 import { MOMENT_MAP_COPY, layoutOf, mapBoxesOf, mapCanvasOf, moveStep, pictureSideOf, placeSteps, setMapBox, type MapBox, type MapBoxAlign, type PlacedStep } from "@/lib/build/mapMoments";
 import { signedMediaUrl } from "@/lib/build/media";
 import { MAP_TILE_PARTS } from "@/lib/build/mapLayout";
-import { fade, scrollBehavior } from "@/lib/theme/motion";
+import { fade } from "@/lib/theme/motion";
 import { t } from "@/lib/theme/tokens";
 import { tabsReach } from "@/lib/build/edgeStack";
 import { stepsNote } from "@/lib/build/stepsNote";
@@ -66,7 +66,8 @@ import type { BuildStepsView } from "./buildModel";
 import { EdgeTabs } from "./EdgeTabs";
 import { BoxBar, MOMENT_EDITOR_COPY, MomentToolbar, StepBar } from "./MomentMapEditor";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
-import { useSharedSelection } from "./readerSelection";
+import { useSharedSelection, type ReaderSelection } from "./readerSelection";
+import { landOnTile } from "./selectionAddress";
 import { sameTimeLines, type SameTimeLine, type SameTimeTile } from "./sameTime";
 
 export interface MomentMapProps {
@@ -83,6 +84,8 @@ export interface MomentMapProps {
   editing?: boolean;
   /** MV-08: each change the editor makes, for the composer to save to the draft as one step of its history. */
   onEdit?: (edit: MapEdit) => void;
+  /** CN-11: the composer's selection, which its List and Details share. The build page's comes from `useSharedSelection`. */
+  selection?: Pick<ReaderSelection, "selectedId" | "select">;
 }
 
 
@@ -165,7 +168,7 @@ function usePicture(path: string | undefined): string | undefined {
   return direct ?? (signed && signed.path === path ? signed.url : undefined);
 }
 
-export function MomentMap({ view, phone, onRead, onPick, clickReads = false, editing = false, onEdit }: MomentMapProps) {
+export function MomentMap({ view, phone, onRead, onPick, clickReads = false, editing = false, onEdit, selection }: MomentMapProps) {
   /* MV-08: an edit is drawn at once over the view's `making`, until the view brings a new one (the saved draft). */
   const [over, setOver] = useState<{ base: unknown; making: unknown; titles: Readonly<Record<string, string>> } | null>(null);
   const live = over && over.base === view.making ? over : null;
@@ -191,7 +194,8 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   const handoff = useMemo(() => handoffOf(placed), [placed]);
   /* A tile picked here is picked on the build page too (BP-06), so Details beside the Map follows it. Without the build page's
      selection (the tests), the Map keeps its own. */
-  const shared = useSharedSelection();
+  const pageSelection = useSharedSelection();
+  const shared = selection ?? pageSelection;
   const [ownPick, setOwnPick] = useState<string | null>(null);
   const picked = shared ? shared.selectedId : ownPick;
   const pick = useCallback((id: string | null) => (shared ? shared.select(id) : setOwnPick(id)), [shared]);
@@ -199,6 +203,14 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   const [editBox, setEditBox] = useState<string | null>(null);
   const [editTile, setEditTile] = useState<string | null>(null);
   const [editField, setEditField] = useState<Field | null>(null);
+  /* CN-11: a step selected elsewhere in the composer (the List, Sources) is the Map's too. */
+  const chosen = editing ? (selection?.selectedId ?? null) : null;
+  useEffect(() => {
+    if (!chosen || !placed.byId.has(chosen)) return;
+    setEditTile(chosen);
+    setEditBox(placed.byId.get(chosen)?.session ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen]);
   /* The editor draws the Map a little smaller, as the build editor's own Map does; − and + change it. Never saved. */
   const [editZoom, setEditZoom] = useState(0.9);
   const announce = useAnnounce();
@@ -458,7 +470,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     if (!first) return;
     pick(first.step.id);
     const wrap = [...(inner.current?.querySelectorAll<HTMLElement>("[data-tile-wrap]") ?? [])].find((el) => el.dataset.tileWrap === first.step.id);
-    wrap?.scrollIntoView?.({ block: "nearest", behavior: scrollBehavior() });
+    if (wrap) landOnTile(wrap);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, at]);
 

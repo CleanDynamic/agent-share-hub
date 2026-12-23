@@ -104,10 +104,11 @@ describe("each modal as its board (CA-15b P2)", () => {
   });
 
   it("Add an agent: the Agent progression (SW-07 P2)", () => {
-    mount(<AddAgentDialog open onOpenChange={() => {}} onAdd={() => {}} nextNumber={4} teamsAvailable />);
-    expect(screen.getByTestId("progression-eyebrow").textContent).toMatch(/^Add an agent · Question 1 of \d+$/);
-    expect(screen.getByTestId("progression-title").textContent).toBe("What is it called, and what is it for?");
-    expect(within(screen.getByRole("radiogroup", { name: "Type" })).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Single agent", "Multi-agent team"]);
+    mount(<AddAgentDialog open onOpenChange={() => {}} onAdd={() => {}} nextNumber={4} onTeam={() => {}} />);
+    // AG-02: what is being recorded comes first, before the count starts.
+    expect(screen.getByTestId("progression-eyebrow").textContent).toBe("Add an agent");
+    expect(screen.getByTestId("progression-title").textContent).toBe("What are you recording?");
+    expect(within(screen.getByRole("radiogroup", { name: "What are you recording?" })).getAllByRole("radio")).toHaveLength(6);
     expect((screen.getByTestId("progression-next") as HTMLButtonElement).disabled).toBe(true);
   });
 

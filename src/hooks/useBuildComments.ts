@@ -73,6 +73,8 @@ export function appendComment(queryClient: QueryClient, buildId: string, comment
   queryClient.setQueryData<Pages>([COMMENTS_KEY, buildId], (data) => {
     if (!data || data.pages.length === 0) return data;
     const last = data.pages.length - 1;
+    // CN-09 H30: a comment can arrive twice, posted here and heard, or heard as the page was read again.
+    if (data.pages.some((page) => page.rows.some((row) => row.id === comment.id))) return data;
     return {
       ...data,
       pages: data.pages.map((page, index) => (index === last ? withRows(page, [...page.rows, comment]) : page)),

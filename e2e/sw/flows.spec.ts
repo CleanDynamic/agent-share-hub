@@ -83,7 +83,7 @@ for (const viewport of VIEWPORTS) {
       await dialog.getByRole("button", { name: /^model / }).focus();
       await page.keyboard.press("Enter");
       // A menu of radio items at desktop width, a list sheet on a phone.
-      await page.getByRole("menuitemradio", { name: "Haiku 5.5" }).or(page.getByRole("option", { name: "Haiku 5.5", exact: true })).first().click();
+      await page.getByRole("option", { name: "Haiku 5.5", exact: true }).first().click();
       await dialog.getByRole("button", { name: "Review" }).click();
       await dialog.getByRole("button", { name: "Save" }).click();
 

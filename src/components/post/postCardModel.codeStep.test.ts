@@ -25,3 +25,17 @@ describe("a code step attached to a post", () => {
     expect(drawn.piece.slug).toBe("resume-screener");
   });
 });
+
+describe("an attachment edited since the post (CN-09 H23)", () => {
+  const at = (updated_at: string | undefined, createdAt = "2026-10-10T00:00:00Z") => {
+    const drawn = cardAttachment({ ...post, createdAt }, attachment, { ...work, nodes: new Map([["b1", [{ ...code, updated_at }]]]) }, new Map());
+    return drawn?.kind === "step" ? drawn.piece.changed : null;
+  };
+
+  it("says so when the step's version is newer than the post, and not otherwise", () => {
+    expect(at("2026-10-11T00:00:00Z")).toBe(true);
+    expect(at("2026-10-09T00:00:00Z")).toBe(false);
+    // Before SV-19 there is no version.
+    expect(at(undefined)).toBe(false);
+  });
+});

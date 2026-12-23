@@ -19,6 +19,7 @@
 // are tens, and a sort by name has no stable keyset to page on. The counts and the reads for Used in and saved by are one
 // request each, started with the list.
 
+import { plainWords } from "@/lib/references/references";
 import type { Json } from "@/integrations/supabase/types";
 import { getBuildHeader } from "@/lib/build/builds";
 import { methodOf } from "@/lib/build/forkRules";
@@ -279,7 +280,7 @@ async function snapshotFor(input: SaveItemInput): Promise<{ buildId: string | nu
       if (response.error) throw socialError("saveItem", response);
       const post = response.data as unknown as { id: string; root_id: string; body: string; author: { username: string | null } | null } | null;
       if (!post) throw new SocialError("saveItem", "no_access");
-      const firstLine = post.body.trim().split("\n")[0]?.trim() ?? "";
+      const firstLine = plainWords(post.body).trim().split("\n")[0]?.trim() ?? "";
       return { buildId: null, snapshot: { title: firstLine.slice(0, 140), rootId: post.root_id, authorHandle: post.author?.username ?? null } };
     }
   }

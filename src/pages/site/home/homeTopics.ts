@@ -22,6 +22,8 @@ export interface HomeTopicPost {
   likes: number;
   liked: boolean;
   replies: number;
+  /** CN-05 H6: why the card is here. A topic in a space already says the space, so it has none. */
+  reason?: string | null;
 }
 
 export interface HomeReplyGroup {
@@ -32,6 +34,8 @@ export interface HomeReplyGroup {
   /** The topic at the newest reply. */
   to: string;
   topic: { author: PostCardData["author"]; age: string; heading: string };
+  /** CN-05 H6: the topic's space, or why the card is here. */
+  reason?: string | null;
   /** "3 new replies", or "3 replies" when nothing is new to the reader. */
   count: string;
   reply: ReplyItem;
@@ -96,7 +100,7 @@ export function replyGroupCount(entry: ReplyGroupFeedItem, newReplies: Readonly<
 }
 
 /** One topic or reply group as Home draws it. */
-export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number): HomePostItem {
+export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number, reason?: (authorId: string, space: string | null) => string | null): HomePostItem {
   const work = read?.extras.work ?? NO_CARD_WORK;
   const signed = read?.extras.signed ?? new Map<string, string>();
   const root = read?.posts.get(entry.postId) ?? postOfRow(entry);
@@ -105,7 +109,7 @@ export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefine
   const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, now, hrefOf: (post) => topicHref(post.id) });
 
   if (entry.kind === "post") {
-    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount };
+    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount, reason: card.spaces.length === 0 ? (reason?.(topic.authorId, null) ?? null) : null };
   }
 
   const read_ = read?.posts.get(entry.reply.id);
@@ -117,6 +121,7 @@ export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefine
     postId: entry.postId,
     to: replyHref(entry.postId, entry.reply.id),
     topic: { author: card.author, age: shortAge(entry.root.createdAt, now), heading: card.heading },
+    reason: reason?.(entry.reply.author.id, card.spaces[0]?.name ?? null) ?? null,
     count: replyGroupCount(entry, read?.newReplies ?? {}),
     reply: replyItem(reply, 0, { work, signed, liked: read?.liked ?? new Set(), now, stepLabels: new Map(), handleOf: () => null, canPin: false, canHide: false }),
   };

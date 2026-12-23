@@ -27,12 +27,17 @@
 // open product question, and publishing it now would foreclose the versioning
 // choices before the first fork has ever been exported.
 
+import { VERSION_COPY, agentVersionsOf } from "./agentVersions";
 import { lineDiff, patchOf } from "./lineDiff";
 import { replyKindOf, replyLabelOf } from "./replyKind";
 import { SITE_URL } from "@/lib/site";
-import { BEHAVIOUR_COPY, atOnceLabel, atOnceOf, finishLabel, finishesOf, purposeOf, startLabel, startsOf } from "./agentBehaviour";
+import { TEAM_WORK_COPY, countWords, outputLine, teamSentences } from "./teamLinks";
+import { TOGETHER_LABEL } from "./tileExtras";
+import { BEHAVIOUR_COPY, atOnceLabel, atOnceLimitOf, atOnceOf, finishLabel, finishesOf, purposeOf, scheduleEndLabel, scheduleEndOf, startLabel, startsOf } from "./agentBehaviour";
 import { approvalLabel } from "./harnessMap";
 import { TOOL_ACCESS_COPY, TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, toolAccessOf } from "./toolAccess";
+import { PARTS_COPY, connectionLine, storedPartsOf } from "./connectionParts";
+import { TOOLS_USED_COPY, toolUsesOf } from "./toolsUsed";
 import { effectiveSettings } from "./effectiveSettings";
 import { buildSteps, groupKind, sessionGroups, shownGroups, stepLabel, stepTitle, type Step } from "./graph";
 import { pieceLabel, sessionNumbersOf } from "./placement";
@@ -135,7 +140,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Keys that hold a node reference even when the registry does not say so. */
 function isNodeRefKey(key: string): boolean {
   // SW-08 P4: what a check tests and the session step that made a piece are node references too.
-  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by";
+  return key.endsWith("_ref") || key === "node_id" || key.endsWith("_node_id") || key === "tests" || key === "made_by" || key === "changed_in";
 }
 
 /** Keys that hold a media reference even when the registry does not say so. */
@@ -377,7 +382,7 @@ function sessionSettingsOf(record: BuildRecord): { sessions: PortableSession[]; 
 
 /**
  * BP-02: what the page calls each piece its title does not name. A piece with no number is named by `pieceLabel`
- * ("Ticket router · Built in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
+ * ("Ticket router · Made in Session 2", "CLAUDE.md · Session 2 setup"); a numbered piece with no title by its step's default
  * title, as the List draws it ("iht-rules-2026-27.md"), and a piece a step made by its own name.
  */
 function labelsOf(record: BuildRecord, stepById: ReadonlyMap<string, string>): Map<string, string> {
@@ -555,6 +560,17 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     const place = typeof value === "string" ? placeOf(value, places) : null;
     return place ? [`- ${label}: ${place}`] : [];
   }
+  // AG-08: how a team worked together, a sentence each, written once at the first of its keys.
+  if (node.type === "team" && (key === "links" || key === "decides" || key === "lead")) {
+    if (key !== Object.keys(payload).find((name) => name === "links" || name === "decides" || name === "lead")) return [];
+    const { output: _output, ...work } = payload;
+    const lines = teamSentences(work, node.children.map((child) => child.path), (path) => node.children.find((child) => child.path === path)?.title?.trim() || node.children.find((child) => child.path === path)?.label || null);
+    return lines.length > 0 ? [`- ${TOGETHER_LABEL}:`, ...lines.map((line) => `  - ${inline(line)}`)] : [];
+  }
+  if (node.type === "team" && key === "output") {
+    const said = outputLine(payload, (path) => node.children.find((child) => child.path === path)?.title?.trim() || null);
+    return said ? [`- ${TEAM_WORK_COPY.output} ${inline(said)}`] : [];
+  }
   if (node.type === "team" && key === "on_finish") {
     const said = onFinishOf(payload);
     return said ? [`- ${STEP_ANSWERS_COPY.onFinish}: ${inline(onFinishLabel(said))}`] : [];
@@ -567,7 +583,18 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     const said = outcomeOf(payload);
     return said ? [`- ${STEP_ANSWERS_COPY.outcome}: ${inline(outcomeLabel(said))}`] : [];
   }
+  // AG-06: the harness's own tools a step used, by name with how many calls each.
+  if (key === "tools_used" && Array.isArray(value)) {
+    const uses = toolUsesOf(value);
+    return uses.length > 0 ? [`- ${TOOLS_USED_COPY.label}: ${inline(uses.map((use) => (use.calls ? `${use.name} (${use.calls})` : use.name)).join(", "))}`] : [];
+  }
   if (node.type === "integration") {
+    // AG-06: the connection's four parts, each under its label.
+    if (key === "called_as" || key === "through" || key === "ran_at" || key === "signed_in_with") {
+      const parts = storedPartsOf({ [key]: value });
+      const words = connectionLine(parts);
+      return words ? [`- ${PARTS_COPY[key]}: ${inline(words)}`] : [];
+    }
     if (key === "permissions" || key === "account") {
       // Both answers are written once, at the first of the two keys.
       const first = Object.keys(payload).find((name) => name === "permissions" || name === "account");
@@ -582,6 +609,15 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
     return null;
   }
   if (node.type !== "agent_config" && node.type !== "team") return null;
+  // AG-01: an agent's version, and each earlier one with the step that changed it. The earlier setups themselves are in the JSON.
+  if (key === "version" && typeof value === "number") return [`- Version: ${value}`];
+  if (key === "previous" && Array.isArray(value)) {
+    return agentVersionsOf(payload).previous.map((entry) => {
+      const place = entry.changedIn ? placeOf(entry.changedIn, places) : null;
+      return `  - ${VERSION_COPY.short(entry.version)}, ${place ? `until ${place}` : VERSION_COPY.noStep.toLowerCase()}`;
+    });
+  }
+  if (key === "previous_more" && typeof value === "number") return [`  - ${VERSION_COPY.older(value)}`];
   if (key === "purpose") return purposeOf(payload) ? [`- ${BEHAVIOUR_COPY.purpose}: ${inline(purposeOf(payload) as string)}`] : [];
   if (key === "starts") {
     const starts = startsOf(value);
@@ -590,6 +626,14 @@ function labelledLine(node: PortableNode, key: string, value: unknown, places?: 
   if (key === "finishes") {
     const finish = finishesOf(value);
     return finish ? [`- ${BEHAVIOUR_COPY.finishes}: ${inline(finishLabel(finish))}`] : [];
+  }
+  if (key === "schedule_ends") {
+    const end = scheduleEndOf(value);
+    return end ? [`- ${BEHAVIOUR_COPY.scheduleEnds}: ${inline(scheduleEndLabel(end))}`] : [];
+  }
+  if (key === "at_once_limit") {
+    const limit = atOnceLimitOf(value);
+    return limit !== null ? [`- ${BEHAVIOUR_COPY.atOnceLimit}: ${countWords(limit)}`] : [];
   }
   if (key === "at_once") {
     const count = atOnceOf(value);

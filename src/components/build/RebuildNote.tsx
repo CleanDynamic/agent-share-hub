@@ -6,6 +6,7 @@
 import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { ReferenceText } from "@/components/references/ReferenceText";
 import { firstChangeLine, readRebuildStored, type NodeTree } from "@/lib/build";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
@@ -26,7 +27,7 @@ export function RebuildNote({ note, line, noteStyle, testId = "rebuild-note-line
   if (!words && !line) return null;
   return (
     <div data-testid={testId} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      {words ? <p data-testid={`${testId}-note`} style={{ ...NOTE, ...noteStyle }}>{words}</p> : null}
+      {words ? <p data-testid={`${testId}-note`} style={{ ...NOTE, ...noteStyle }}><ReferenceText text={words} /></p> : null}
       {line ? <p data-testid={`${testId}-line`} style={LINE}>{line}</p> : null}
     </div>
   );

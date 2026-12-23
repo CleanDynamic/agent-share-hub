@@ -144,7 +144,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
     save:
       /* Library keeps a step and a session; a part (a group of sessions) cannot be kept yet, so it has no Save rather than one that does nothing. */
       size !== "part" && save !== undefined && (save !== null || actions.signIn)
-        ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.())}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
+        ? <MenuRow key="save" phone={phone} onSelect={() => (save ? save.toggle(size, piece) : actions.signIn?.(size, piece))}>{saved ? PIECE_MENU_COPY.unsave : PIECE_MENU_COPY.save}</MenuRow>
         : null,
     watch: actions.watch && (size === "build" || size === "step") && from?.slug && link ? <WatchRows key="watch" slug={from.slug} address={link} phone={phone} /> : null,
     edits: actions.edits ? <MenuRow key="edits" phone={phone} onSelect={() => actions.edits?.(size, piece)}>{PIECE_MENU_COPY.edits}</MenuRow> : null,

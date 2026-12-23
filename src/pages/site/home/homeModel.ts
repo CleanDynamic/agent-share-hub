@@ -12,7 +12,8 @@ import type { Post } from "@/lib/openbuilds";
 import type { Classification } from "@/lib/classify/types";
 import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
-import type { FeedItem, FeedItemKind } from "@/lib/feed/getBuildFeed";
+import type { FeedItem, FeedItemKind, PostFeedEntry } from "@/lib/feed/getBuildFeed";
+import { groupEvents } from "@/lib/feed/groupEvents";
 import { pieceAddress } from "@/lib/build/addresses";
 
 import type { HomePostItem } from "./homeTopics";
@@ -75,6 +76,10 @@ export interface HomeBuildPost {
   plaque: PlaqueBuild;
   classification: Classification | null;
   engagement?: RowEngagement;
+  /** CN-05 H6: why the card is here, after its time. One, or none. */
+  reason?: string | null;
+  /** CN-05 H3: the heading of the topic the build was posted in answer to. */
+  answers?: string | null;
 }
 
 export interface HomeRebuildPost {
@@ -89,6 +94,8 @@ export interface HomeRebuildPost {
   build: GalleryBuild;
   plaque: PlaqueBuild;
   engagement?: RowEngagement;
+  reason?: string | null;
+  answers?: string | null;
 }
 
 export type HomeFeedItem = HomeBuildPost | HomeRebuildPost | HomePostItem;
@@ -271,6 +278,9 @@ export interface HomePostDetail {
 export interface HomeItemContext {
   details: ReadonlyMap<string, HomePostDetail>;
   engagement: (buildId: string) => RowEngagement | undefined;
+  /** CN-05: the topic each build answers, and each row's one reason. */
+  answer?: (buildId: string) => string | null;
+  reason?: (item: HomeFeedRow) => string | null;
 }
 
 /** One feed row as the item Home draws. */
@@ -290,6 +300,8 @@ export function homeItemOf(item: HomeFeedRow, context: HomeItemContext): HomeFee
       build: detail?.build ?? build,
       plaque: build,
       engagement: context.engagement(build.id),
+      reason: context.reason?.(item) ?? null,
+      answers: context.answer?.(build.id) ?? null,
     };
   }
 
@@ -303,6 +315,8 @@ export function homeItemOf(item: HomeFeedRow, context: HomeItemContext): HomeFee
     plaque: build,
     classification: detail?.classification ?? null,
     engagement: context.engagement(build.id),
+    reason: context.reason?.(item) ?? null,
+    answers: context.answer?.(build.id) ?? null,
   };
 }
 
@@ -345,6 +359,24 @@ export const FIRST_SCREEN_POSTS = 3;
 /** The ids of the first screen's build posts, in order. */
 export function firstScreenPosts(items: readonly FeedItem[]): string[] {
   return items.filter((item) => item.kind === "build").slice(0, FIRST_SCREEN_POSTS).map((item) => item.build.id);
+}
+
+/* ── one act, one card (CN-05 H3) ── */
+
+/** "Answers ‘Keeping layouts consistent’": the text of a build posted in answer to a topic. */
+export const answersLine = (topic: string): string => `Answers ‘${topic}’`;
+
+/**
+ * The feed's reply groups with those left out whose newest reply is the one a build in the feed was posted with: the build's card
+ * says both. `answers` is the reply each build came with, by build id.
+ */
+export function withoutAnswerReplies<P extends PostFeedEntry>(items: readonly HomeFeedRow[], entries: readonly P[], answers: ReadonlyMap<string, { replyId: string }>): P[] {
+  const events = [
+    ...items.map((item) => ({ id: item.key, groupId: answers.get(item.build.id)?.replyId ?? null, entry: null as P | null })),
+    ...entries.map((entry) => ({ id: entry.key, groupId: entry.kind === "reply_group" ? entry.reply.id : null, entry: entry as P | null })),
+  ];
+  // The build comes first, so it leads its group; a reply group on its own leads itself.
+  return groupEvents(events).flatMap((group) => (group.lead.entry ? [group.lead.entry] : []));
 }
 
 /* ── "since you looked" ── */

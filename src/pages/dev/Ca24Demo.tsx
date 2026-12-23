@@ -14,6 +14,7 @@ import { useSearchParams } from "react-router-dom";
 import { sandboxDetailsProps, sandboxListProps, sandboxSourcesProps, sandboxViewProps } from "@/dev/fixtures/sandbox";
 import { useFinePointer, useIsPhone } from "@/components/shell/useMinWidth";
 import { BuildList } from "@/pages/site/compose/BuildList";
+import { CopyChangesGiven } from "@/pages/site/compose/copyChanged";
 import { DetailsPanel } from "@/pages/site/compose/DetailsPanel";
 import type { Arriving } from "@/pages/site/compose/arrival";
 import { SandboxView } from "@/pages/site/compose/SandboxView";
@@ -75,6 +76,11 @@ export default function Ca24Demo({ fit = "board", state = "populated" }: DesignP
   const details =
     show === "details-loading" && sessionDetails.view?.kind === "session" ? (
       <DetailsPanel {...sessionDetails} phone={phone} view={{ ...sessionDetails.view, status: "loading" }} />
+    ) : show === "copied" ? (
+      /* CN-09 H23: the step was copied into the draft, and its source has been edited since. */
+      <CopyChangesGiven value={new Map([[(sandboxDetailsProps("prompt", "bakery").view as { id: string }).id, { name: "Build the homepage", to: "/b2/bakery-homepage#node-b4" }]])}>
+        <DetailsPanel {...sandboxDetailsProps("prompt", "bakery")} phone={phone} />
+      </CopyChangesGiven>
     ) : (
       <DetailsPanel {...sandboxDetailsProps("prompt", "bakery")} phone={phone} />
     );

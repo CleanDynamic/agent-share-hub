@@ -47,8 +47,8 @@ describe("Library", () => {
     const base = { buildId: "b1", buildSlug: "support", buildTitle: "Support bot", role: "saver" as const, at: "2026-10-27T00:00:00.000Z" };
     const rows = libraryChanges(
       [
-        { ...base, id: "edited:a", kind: "edited", item: { id: "a", kind: "step", snapshot: { title: "Triage" } } },
-        { ...base, id: "removed:b", kind: "removed", item: { id: "b", kind: "step", snapshot: { title: "Old" } } },
+        { ...base, id: "edited:a", kind: "edited", item: { id: "a", kind: "step", ref: "n1", snapshot: { title: "Triage" } } },
+        { ...base, id: "removed:b", kind: "removed", item: { id: "b", kind: "step", ref: "n1", snapshot: { title: "Old" } } },
       ],
       Date.parse("2026-10-28T00:00:00Z"),
     );

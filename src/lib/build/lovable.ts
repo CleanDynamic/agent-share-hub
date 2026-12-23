@@ -18,6 +18,7 @@
 // nothing (a transcript can be saved as .json) and a .txt extension disproves
 // nothing (a Lovable export saved from a browser often loses its extension).
 
+import { bundleDocument, entryOf, looksLikeBundleDocument, MAX_BUNDLE_ENTRIES } from "../../../supabase/functions/_shared/intake/bundle.ts";
 import { supabase } from "@/integrations/supabase/client";
 import { buildLayerError } from "./types";
 import type { TranscriptProposal } from "./intake";
@@ -68,6 +69,8 @@ export function detectExportSource(rawText: string): ExportSource {
   // Cheap gate before a 400,000 character JSON.parse: no JSON document starts
   // with anything else, and a transcript almost never starts with either.
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return "transcript";
+  // RT-10: a session's files, bundled by `readArchive` or by the plugin.
+  if (looksLikeBundleDocument(trimmed)) return "transcript";
 
   let root: unknown;
   try {
@@ -190,6 +193,57 @@ async function readEntry(buffer: ArrayBuffer, view: DataView, entry: ZipEntry): 
 }
 
 /**
+ * RT-10: the files of a harness's session in an archive, and the one to read first; null when it holds none.
+ *   conversations.json, or conversations-000.json and on   -> ChatGPT's or Claude's data export
+ *   session.json with messages.jsonl beside it             -> Kiro's export
+ *   one .jsonl that no subagent wrote, with those that did -> Claude Code's session
+ * The main file is first, so a long archive keeps it.
+ */
+export function harnessEntries(entries: readonly ZipEntry[]): { entries: ZipEntry[]; main: string } | null {
+  const named = (pattern: RegExp) => entries.filter((entry) => pattern.test(entry.name));
+  const chats = named(/(^|\/)conversations(-\d+)?\.json$/i).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  if (chats.length > 0) return { entries: chats.slice(0, MAX_BUNDLE_ENTRIES), main: chats[0].name };
+
+  const log = named(/(^|\/)messages\.jsonl$/i)[0];
+  const folder = log?.name.slice(0, log.name.length - "messages.jsonl".length);
+  const lines = named(/\.jsonl$/i);
+  const subagent = (name: string) => /(^|\/)(subagents|sub-executions)\/|(^|\/)agent-[^/]+\.jsonl$/i.test(name);
+  const mains = log && entries.some((entry) => entry.name === `${folder}session.json`) ? [log] : lines.filter((entry) => !subagent(entry.name));
+  if (mains.length !== 1) return null;
+  const rest = entries.filter((entry) => entry !== mains[0] && (/\.jsonl$/i.test(entry.name) || entry.name === `${folder}session.json` || /(^|\/)tool-results\//i.test(entry.name)));
+  return { entries: [mains[0], ...rest].slice(0, MAX_BUNDLE_ENTRIES), main: mains[0].name };
+}
+
+/**
+ * The files as one bundle document, which the function reads as it reads the connector's. Claude Code looks for a subagent's log
+ * at `subagents/agent-<id>.jsonl` and a spilled output at `tool-results/<name>`, so each is named from there wherever it sat.
+ */
+function bundleOfFiles(files: readonly { name: string; text: string }[], main: string): string {
+  const at = (name: string): string =>
+    name === main || !main.endsWith(".jsonl") || /(^|\/)messages\.jsonl$/i.test(main)
+      ? name
+      : name.replace(/^.*?((?:subagents|tool-results)\/[^/]+)$/i, "$1").replace(/^(?!subagents\/).*?(agent-[^/]+\.jsonl)$/i, "subagents/$1");
+  const seen = new Set<string>();
+  const entries = files.flatMap((file) => {
+    const name = at(file.name);
+    if (seen.has(name)) return [];
+    seen.add(name);
+    return [entryOf(name, file.text)];
+  });
+  return bundleDocument({ entries, selected: [main], acquisition: { method: "upload", exported_at: null, producer_version: null } });
+}
+
+/**
+ * RT-10: whether JSON with no Lovable marker is a file one of the readers knows, so the builder isn't asked what it is. The
+ * readers are loaded only for this.
+ */
+export async function isHarnessExport(rawText: string): Promise<boolean> {
+  const [{ intakeRegistry }, { intakeFile }] = await Promise.all([import("../../../supabase/functions/_shared/intake/readers/index.ts"), import("../../../supabase/functions/_shared/intake/reader.ts")]);
+  const routed = intakeRegistry().route(intakeFile(rawText));
+  return Boolean(routed && routed.reader.id !== "transcript" && routed.reader.id !== "lovable");
+}
+
+/**
  * Pull the session out of a zip, if there is one in it.
  *
  * Three outcomes, in the order they are looked for:
@@ -232,6 +286,20 @@ export async function readArchive(file: File): Promise<string> {
   if (session) {
     const text = await readEntry(buffer, view, session);
     if (detectExportSource(text) === "lovable") return text;
+  }
+
+  // RT-10: a harness's own export or session folder, sent as one bundle with its files kept apart.
+  const harness = harnessEntries(entries);
+  if (harness) {
+    let budget = MAX_ARCHIVE_TEXT_CHARS;
+    const files: { name: string; text: string }[] = [];
+    for (const entry of harness.entries) {
+      const text = await readEntry(buffer, view, entry);
+      budget -= text.length;
+      if (budget < 0) break;
+      files.push({ name: entry.name, text });
+    }
+    if (files.some((file) => file.name === harness.main)) return bundleOfFiles(files, harness.main);
   }
 
   const manifest = entries.find((entry) => MANIFEST_ENTRY.test(entry.name));

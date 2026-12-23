@@ -17,8 +17,8 @@
    CA-03 P3: how a step ran is one quiet line under it, led by a 7px `--label` dot ("On a schedule · Weekdays 07:30");
    "When I asked" is the normal case and shows nothing.
 
-   CA-03 P4: a team's first agent is its lead. The team's eyebrow says what the lead ran in ("Team · led by an agent
-   in Claude Code"); the lead's row is "Lead agent"; the others sit under "Handed work to", each "Agent · {name}".
+   CA-03 P4, AG-08: where a team says who led, that agent's row is "Lead agent", and under a lead that comes first the
+   others sit under "Handed work to", each "Agent · {name}". With no lead said, every row is "Agent · {name}".
 
    CA-03 P6: what an agent remembers is one quiet line under it, led by a 7px `--label` dot: "Remembers {memory}".
 
@@ -81,7 +81,9 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
-import { groupCountIds, insideLabelOf, parentNumberOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { COMMAND_COPY, commandSampleOf } from "@/lib/build/commandFacts";
+import { PIECE_MENU_COPY } from "@/components/build/pieceMenuModel";
 import { borderFor, outlineFor } from "@/lib/theme/partColour";
 import { SELECT_RING } from "@/lib/theme/refinedControl";
 import { refTo } from "@/lib/build/thread";
@@ -91,6 +93,8 @@ import type { SessionGroup, Step } from "@/lib/build/graph";
 import { footerFactsOf, resultTypeLine } from "@/lib/build/tileLines";
 import { CARD_LAYOUT_COPY, cardLayoutOf, fullBodyOf, promptCardOf } from "@/lib/build/cardLayout";
 import { usePieceCount } from "@/components/social/pieceCounts";
+import { ShareWhatYouGot, useCanShare } from "@/components/build/justCopied";
+import { FILLED_COPY, filledIn } from "@/lib/build/filledIn";
 import { StepCountRow, StepRebuildsPanel, useCountRowParts, useStepReach, useStepReachValue } from "@/components/build/StepReach";
 import { countRowWords } from "@/lib/build/stepReach";
 import { HelpRequestLine, useHelpRequest } from "@/components/build/HelpRequestLine";
@@ -104,7 +108,7 @@ import { downloadPromptWithFiles } from "@/lib/build/promptDownload";
 import { codeInPrompt, SENT_WITH_COPY, type CodeSuggestion } from "@/lib/build/sentWithSuggest";
 import { readsOutsideContent } from "@/lib/build/outsideContent";
 import { nextModelAfterToolChange } from "@/lib/tools/modelRules";
-import { toolFor, toolName } from "@/lib/tools/registry";
+import { runsAsAgent, toolFor, toolName } from "@/lib/tools/registry";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { CONTROL, hoverFill } from "@/lib/theme/refinedControl";
@@ -129,13 +133,17 @@ import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { OutsideWarning } from "./OutsideWarning";
 import { MODEL_CLEARED_MS, MODEL_PICKER_COPY, ModelPicker } from "./ModelPicker";
 import { DotLine, Quiet, ToolMark } from "./refinedPieces";
+import { leadOf, teamHarnessOf } from "@/lib/build/teamLinks";
+import { TeamSentences, sentencesOfStep } from "@/components/build/TeamSentences";
 import { AgentRules, GateLine, JobLine, MentionText, TeamHead, TeamLinesContext, WaitsLine, mentionTeam } from "@/components/build/teamLines";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { KIND_ICON } from "./phone/phoneEditorModel";
 import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
-import { CONNECTION_MARK_COPY, ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
+import { RouteBuildContext, RouteLine, SubagentBody, SubagentEyebrow } from "./RouteLine";
+import { toolsUsedIn } from "@/lib/build/route";
+import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -294,6 +302,8 @@ import { r } from "@/lib/theme/radius";
 export const ADD_FLASH_MS = 1200;
 
 export const LIST_COPY = {
+  /** RT-06: in a prompt's and a subagent's menu. */
+  addSubagent: "Add a subagent",
   /** UX-02 P5: the phone's one line; a computer has none (double-click is not a command, every tile shows its controls). */
   hintPhone: "Tap a step to see its details",
   /** CS-02: on the build page a tap opens the step. */
@@ -317,6 +327,8 @@ export const LIST_COPY = {
 
 export interface BuildListProps {
   phone: boolean;
+  /** RT-08: the build's sessions, which a step's route line and a session head's tools are read against. Absent: neither is drawn. */
+  groups?: readonly SessionGroup[];
   /**
    * CS-02 (README Decision 1): the build page's List. Read only: no maker controls (drag handles, rename, colour buttons,
    * Add rows, the prompt box, suggestions to Accept or Dismiss), a tile's ··· holds Copy only, and Enter, like a double
@@ -389,6 +401,8 @@ export interface BuildListProps {
   onAddAgentPrompt: (agentId: string, text: string) => Promise<boolean>;
   /** UI-P69: "Add an agent to this team". */
   onAddAgentTo: (teamId: string) => void;
+  /** AG-08: a team's sentence pressed: its window opens on how they worked together. Absent, the sentences are plain. */
+  onEditTogether?: (teamId: string) => void;
   /** SV-18: "Add from Library" inside an agent (its prompts) or a team (its agents). Absent: the row is not shown. */
   onAddFromLibrary?: (parentId: string) => void;
   /** TF-06: "Attach a file" opens the file picker for this prompt. Absent: the item is not shown. */
@@ -406,9 +420,11 @@ export interface BuildListProps {
   madeNames?: Readonly<Record<string, readonly string[]>>;
   /** SW-02 P3: "Send separately" in a step's menu: every tile sent with it becomes a step of its own again. Absent: no row. */
   onSendSeparately?: (id: string) => void;
+  /** RT-06: "Add a subagent" in a prompt's and a subagent's menu. Absent: no row. */
+  onAddSubagent?: (id: string) => void;
   /** SW-02 P2: the files each step made, by step id, numbered in its group, drawn under it after what was sent with it. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
-  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Built in this session". */
+  /** SW-05 Part 3: what each session built, by the session's key, drawn below its last step as "Made in this session". */
   built?: Readonly<Record<string, readonly BuiltPiece[]>>;
   /** SW-05 Part 1: each session's Setup row (its setup items, and repositories placed as setup by their Usage), by the session's key. */
   setupEntries?: Readonly<Record<string, readonly SetupEntry[]>>;
@@ -868,9 +884,19 @@ function SendSeparatelyRow({ step, props }: { step: Step; props: BuildListProps 
   );
 }
 
+/** RT-06: "Add a subagent", on a step that can start one. */
+function SubagentRow({ step, props }: { step: Step; props: BuildListProps }) {
+  if (!props.onAddSubagent || !(step.kind === "prompt" || step.subagent)) return null;
+  return (
+    <MenuRow phone={props.phone} onSelect={() => props.onAddSubagent?.(step.id)}>
+      {LIST_COPY.addSubagent}
+    </MenuRow>
+  );
+}
+
 /** SV-28 P7: Copy setup prompt, off with its reason while the agent (or every agent of the team) has no instructions. */
 function SetupPromptRows({ step, phone, on }: { step: Step; phone: boolean; on: (id: string, how: "copy" | "show") => void }) {
-  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.harness ?? step.children[0]?.harness)?.facts?.hosting === "vendor";
+  const said = Boolean(step.text.trim() || step.teamInstructions || step.children.some((child) => child.kind === "agent" && child.text.trim())) || toolFor(step.kind === "team" ? teamHarnessOf(step.teamWork, step.children) : step.harness)?.facts?.hosting === "vendor";
   return (
     <>
       <MenuRow phone={phone} disabled={!said} reason={said ? undefined : "Add instructions first"} onSelect={() => on(step.id, "copy")}>
@@ -890,6 +916,7 @@ const tileName = (step: Step) => sentWithLabel(step);
 const gripName = (step: Step) => {
   const label = sentWithLabel(step);
   if ((step.kind === "code" || step.kind === "file") && step.filename) return label;
+  if (step.inside && step.number.includes(".")) return placeNameOf(step.number, refKindOf(step));
   if (step.inside) return [step.number || null, refKindOf(step), insideWords(step)].filter(Boolean).join(" · ");
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
@@ -980,8 +1007,8 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
       <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
       {step.number ? <InnerNumber number={step.number} /> : <span />}
       <div style={ITEM_HEAD}>
-        <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>
-        {partLine ? <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
+        {step.subagent ? <SubagentEyebrow step={step} /> : <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>}
+        {partLine && !step.subagent ? <Quiet style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{partLine}</Quiet> : null}
         <RebuildMark id={step.id} />
         <CardColour step={step} phone={props.phone} />
         {/* SW-03 P3: on the build page a tile inside a step has the piece menu, acting on it alone, with "Open Step 2". */}
@@ -989,7 +1016,9 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
           <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
         ) : null}
       </div>
-      {step.kind === "dataset" ? (
+      {step.subagent ? (
+        <SubagentBody step={step} style={ITEM_BODY} full={full} />
+      ) : step.kind === "dataset" ? (
         /* WD-09: a dataset sent with a prompt reads as its tile does everywhere: the description, then its structure and access. */
         <div style={ITEM_BODY}><DatasetTileBody step={step} /></div>
       ) : step.kind === "code" ? (
@@ -1092,7 +1121,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && sent.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
-      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length)}</Quiet></div> : null}
+      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length, sent.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
       {sent.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
@@ -1181,27 +1210,98 @@ function responseOutput(step: Step, props: BuildListProps, theme: ThemeKey, head
   return headSaysIt ? { ink: fileInk(use.order, theme) } : { ink: fileInk(use.order, theme), usedIn: use.line };
 }
 
-/** SW-02 P2: a file the step made, as an inner tile: its number in the group, "Output", its name. Selecting it selects that file. */
-function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; props: BuildListProps }) {
-  const selected = props.selectedId === output.id;
+/** A made piece is not dragged, so its card tells no nesting where it is. */
+const NO_NEST = () => undefined;
+
+/** TR-03: the kinds a made piece has a window of its own to edit in, in the composer. A command and a text open read only (`SandboxPage`). */
+const EDITS_IN_COMPOSER: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["code", "file"]);
+
+/** TR-03: a made piece's menu. A reader has the piece menu every step has (CS-05); the builder has Edit, its step, and Remove. */
+function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props: BuildListProps }) {
+  const { phone } = props;
+  const openStep = () => of && props.onSelect(of.id);
+  if (props.reader) return <ReaderMenu step={piece} noun={refKindOf(piece)} phone={phone} inStep={of ? { number: of.number, onOpen: openStep } : undefined} />;
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild>
+        <TileOptions label={`${piece.number} options`} phone={phone} onClick={(event) => event.stopPropagation()} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()}>
+          {props.onEditTile && EDITS_IN_COMPOSER.has(piece.kind) ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(piece.id)}>{LIST_COPY.edit}</MenuRow> : null}
+          {of ? <MenuRow phone={phone} onSelect={openStep}>{PIECE_MENU_COPY.openStep(of.number)}</MenuRow> : null}
+          <RemoveRow label={MENU_COPY.removeTile} ariaLabel={MENU_COPY.removePiece(piece.number)} phone={phone} onSelect={() => props.onRemove(piece.id)} />
+        </MenuContent>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
+
+/** TR-03: the sample inside a made piece: three numbered lines of code, a file's preview, a command's last lines, two lines of a text. Null: nothing past its title. */
+function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactNode {
+  if (piece.kind === "code") {
+    const lines = piece.text.replace(/(\r?\n)+$/, "").split(/\r?\n/);
+    /* WD-14: what is shared, and where it changes an earlier version, stays above the code; the line over the title has said the language and the length. */
+    const view = piece.codeView;
+    return (
+      <>
+        {view && (view.notShared || view.changes || view.changesOnly) ? <CodeMonoLine step={piece} /> : null}
+        <CodePartLine step={piece} />
+        {piece.text.trim() ? <SmallCodeWell text={piece.text} lines={full ? lines.length : CODE_TILE_LINES} label={`${KIND_NAME.code}: ${stepTitle(piece)}`} /> : null}
+      </>
+    );
+  }
+  if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
+  if (piece.kind === "command") {
+    const sample = piece.command ? commandSampleOf(piece.command) : [];
+    return sample.length > 0 ? (
+      <pre data-testid="command-output-sample" aria-label={COMMAND_COPY.output} style={{ margin: 0, padding: `${space[2]}px ${space[3]}px`, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: r.card, boxShadow: t.wellShadow, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, overflowX: "auto" }}>
+        <FindHit text={sample.join("\n")} />
+      </pre>
+    ) : null;
+  }
+  /* A text whose first line is its name does not say it twice. */
+  const words = piece.text.trim();
+  const title = stepTitle(piece);
+  const rest = words.startsWith(title) ? words.slice(title.length).trim() : words;
+  return rest ? <p data-testid="text-sample" style={wholeIf(full, { ...text(textStep.body, 400, t.text2), lineHeight: "23px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 })}>{rest}</p> : null;
+}
+
+/**
+ * TR-03 (tile rule, "The card, for every kind"): a piece a step brought back, as a full card inside it: its number, its kind and two
+ * facts, its name, a short sample, its facts, one Open link and its menu. `of` is the step it is drawn in; null where it is drawn on
+ * its own (a quote, a post, Library). Where a page knows only a file's name (`output.step` absent) it is its number, kind and name.
+ */
+function OutputTile({ output, of, props }: { output: GroupOutput; of: Step | null; props: BuildListProps }) {
+  const piece = output.step ?? null;
+  const { phone } = props;
+  const picked = usePicked(output.id);
+  const selected = props.selectedId === output.id || picked;
   const said = useSaidAbove();
   const focus = useItemRing(output.id);
+  const cardRef = useCardRef(output.id, NO_NEST);
   const full = useTileFull();
   const { reader } = useReader();
+  const eyebrow = piece ? cardLayoutOf(piece).eyebrow : output.eyebrow;
+  const kind = piece ? refKindOf(piece) : (output.eyebrow?.split(" · ")[0] ?? STEP_GROUP_COPY.output);
   /* TR-02: the line over a piece is its kind ("Code · TypeScript · 84 lines"). Where only a file's name is known, LC-02 R1: the heading
      "Output" says it, so the item itself does not (R2: where no heading is drawn, it stays). */
-  const label = output.eyebrow || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
+  const label = eyebrow || !of || repeats(said, { kind: "outputItem", stepNumber: of.number }) ? null : STEP_GROUP_COPY.output;
   /* LC-03 (R4): an output a later step takes in has its colour (title and a 2px left edge) and (TR-04) says in its foot where it is used; one nobody uses has neither. */
   const theme = useResolvedTheme();
-  const used = outputUseOf(of, edgeContext(props), props.outputs?.[of.id] ?? [], output.id);
+  const used = of ? outputUseOf(of, edgeContext(props), props.outputs?.[of.id] ?? [], output.id) : null;
   const ink = used ? fileInk(used.order, theme) : null;
+  const usedFoot = used && of ? <UsedInFoot id={output.id} of={of.id} props={props} /> : null;
+  const sample = piece ? outputSample(piece, full, props) : null;
   return (
     <div
+      ref={cardRef}
       role="group"
-      aria-label={`${output.number} · ${output.eyebrow ?? STEP_GROUP_COPY.output} · ${STEP_GROUP_COPY.partOf(of.number)}: ${output.name}`}
+      aria-label={`${placeNameOf(output.number, kind)}: ${output.name}`}
       data-testid="output-tile"
       /* TR-04: `#node-<id>` of a piece scrolls to it (CS-02's address of a tile). */
       id={reader ? `step-${output.id}` : undefined}
+      data-kind={piece?.kind}
       data-output-ink={ink ?? undefined}
       data-skel-kind="nested"
       data-skel-id={output.id}
@@ -1210,26 +1310,47 @@ function OutputTile({ output, of, props }: { output: GroupOutput; of: Step; prop
       {...focus.bind}
       onClick={(event) => {
         event.stopPropagation();
-        props.onSelect(output.id);
+        if (piece) clickStep(props, output.id);
+        else props.onSelect(output.id);
       }}
+      onDoubleClick={props.reader && piece ? (event) => (event.stopPropagation(), props.onEditTile?.(output.id)) : undefined}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           event.stopPropagation();
-          props.onSelect(output.id);
+          /* CS-02: on the build page Enter opens the piece's window, as a double click does. */
+          if (props.reader && piece && event.key === "Enter") props.onEditTile?.(output.id);
+          else props.onSelect(output.id);
         }
       }}
-      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
+      style={{ ...tileStyle, padding: 12, ...ITEM_GRID, outline: "none", ...focus.ring, cursor: "pointer", ...colourEdge(piece?.colour, selected), ...(ink ? { borderLeft: `2px solid ${ink}` } : null), ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
       <span aria-hidden="true" data-testid="output-slot" style={{ width: size.icon }} />
       <InnerNumber number={output.number} />
-      {output.eyebrow ? <span data-testid="output-eyebrow" style={{ gridColumn: 3, ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{output.eyebrow}</span> : null}
-      <div style={{ ...ITEM_HEAD, ...(output.eyebrow ? { marginTop: -6 } : null) }}>
-        <span data-output-title="" style={ink ? { ...ITEM_NAME, color: ink } : ITEM_NAME}>{output.name}</span>
-        {label ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
+      {/* The number stands on the eyebrow's line, so the kind, the name and the sample share one left edge. */}
+      <div style={{ ...ITEM_HEAD, alignItems: "flex-start" }}>
+        <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column" }}>
+          {eyebrow ? <span data-testid="output-eyebrow" style={{ ...text(textStep.meta, 400, t.label), lineHeight: "19px", overflowWrap: "anywhere" }}>{eyebrow}</span> : null}
+          <span data-output-title="" style={{ ...ITEM_NAME, ...(piece?.kind === "command" ? { fontFamily: DM_MONO, fontWeight: 400 } : null), ...(ink ? { color: ink } : null) }}><FindHit text={output.name} /></span>
+        </div>
+        {label && of ? <Quiet said={saidProps(said, { kind: "outputItem", stepNumber: of.number })} style={wholeIf(full, { ...ellipsis, minWidth: 0 })}>{label}</Quiet> : null}
         <RebuildMark id={output.id} />
+        {piece ? <CardColour step={piece} phone={phone} inMenu /> : null}
+        {piece ? <OutputMenu piece={piece} of={of} props={props} /> : null}
       </div>
-      {used ? <div style={ITEM_BODY}><UsedInFoot id={output.id} of={of.id} props={props} /></div> : null}
+      <div data-item-tail="" style={{ ...ITEM_BODY, display: "flex", flexDirection: "column", gap: 8 }}>
+        {piece ? (
+          <>
+            {/* The line above the title has said the kind and its facts (LC-04). */}
+            {sample ? <SaidAboveProvider said={{ ...said, kindLine: eyebrow }}>{sample}</SaidAboveProvider> : null}
+            <LinkLines lines={[...callsOf(piece.id, props.steps), ...definesOf(piece.id, props.steps)]} onOpen={props.onSelect} indent={0} />
+            <MentionedLine to={refTo({ kind: "node", id: piece.id })} phone={phone} />
+            <TileIndentContext.Provider value={0}>
+              <TileFoot step={piece} props={props} withGoes={false} usedIn={usedFoot} facts={piece.kind === "command" ? cardLayoutOf(piece).footer : []} link={openLink(piece, kind, props)} />
+            </TileIndentContext.Provider>
+          </>
+        ) : usedFoot}
+      </div>
     </div>
   );
 }
@@ -1451,7 +1572,8 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
           <ConvertRows step={step} phone={phone} />
           <CopyTogetherRow step={step} phone={phone} />
           <SendSeparatelyRow step={step} props={props} />
-          {props.onSetupPrompt && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
+          <SubagentRow step={step} props={props} />
+          {props.onSetupPrompt && !step.subagent && (step.kind === "agent" || step.kind === "team") ? <SetupPromptRows step={step} phone={phone} on={props.onSetupPrompt} /> : null}
           <MenuRow phone={phone} disabled={!can(-1)} shortcut="moveUp" reason={moveReason("tile", -1, !can(-1))} onSelect={() => props.onMove(step.id, -1)}>Move up</MenuRow>
           <MenuRow phone={phone} disabled={!can(1)} shortcut="moveDown" reason={moveReason("tile", 1, !can(1))} onSelect={() => props.onMove(step.id, 1)}>Move down</MenuRow>
           <DuplicateRow step={step} phone={phone} />
@@ -1526,6 +1648,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           {menu}
         </div>
         <OutputTitle output={output}>{title}</OutputTitle>
+        <RouteLine step={step} />
         <RebuildMark id={step.id} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
@@ -1552,6 +1675,7 @@ function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: list
           </span>
         )}
         <OutputTitle output={output}>{title}</OutputTitle>
+        <RouteLine step={step} />
         <RebuildMarkLine id={step.id} />
         <BoxRows step={step} phone={phone} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
@@ -1613,8 +1737,7 @@ function TileTitle({ step, rename, noun, phone }: { step: Step; rename: ReturnTy
 
 /** RT-03: a custom tool's connection mark, after its name, where it has one. */
 function customMark(step: Step): ReactNode {
-  const words = step.kind === "tool" && step.app?.custom && step.app.connection ? CONNECTION_MARK_COPY[step.app.connection] : undefined;
-  return words ? <ConnectionMark>{words}</ConnectionMark> : null;
+  return step.kind === "tool" && step.app?.custom ? <ConnectionMark connection={step.app.connection} /> : null;
 }
 
 /** The one text link at the right of a tile's footer: "Open prompt", "Show agents". It does not reach the tile's own click; "Open prompt" selects the prompt through its handler (F11). */
@@ -1674,14 +1797,15 @@ function HelpStepLine({ id, indent }: { id: string; indent: number }) {
  * The foot of every tile: its "Uses" chips, then one mono line of at most three counted facts with at most one link. "Send
  * with the step above" shares that line, so a tile that can take it needs no row of its own.
  */
-function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; props: BuildListProps; link?: ReactNode; facts?: readonly string[]; withGoes?: boolean }) {
+function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step: Step; props: BuildListProps; link?: ReactNode; facts?: readonly string[]; withGoes?: boolean; /** TR-04: a piece inside a step: "Used in 5 and 7", first on the line. */ usedIn?: ReactNode }) {
   const INDENT = useTileIndent();
   const nest = useNestAvailable(step);
   const onMap = useOnMap();
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
   const ids = groupCountIds(step, props.outputs);
-  const count = usePieceCount("node", ids);
+  /* TR-03: on the List every piece the step brought back is drawn as its own card with its own count, so the step does not count it again; the map draws no pieces and counts them all. */
+  const count = usePieceCount("node", onMap ? ids : groupCountIds(step));
   /* CS-08: a step that took a suggestion says so in its foot, and nothing more of the credit (the window has the rest). The count is the build's own, so it stays when the comment is deleted.
      CN-03 H8, H15, H26: merged with where the step travelled, "2 new comments · 2 posts · 3 rebuilds", each a link; on the map only new comments and posts. */
   const parts = useCountRowParts({ count, used: step.credit?.kind === "suggested", ids, onMap });
@@ -1695,17 +1819,31 @@ function TileFoot({ step, props, link, facts, withGoes = true }: { step: Step; p
   const [rebuildsOpen, setRebuildsOpen] = useState(() => reachValue?.openRebuilds === step.id);
   const rebuilds = useStepReach(ids).rebuilds;
   const panelId = `step-rebuilds-${step.id}`;
-  const row = linked ? <StepCountRow parts={parts} lead={group ? [group] : []} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
+  /* TR-04: a step whose own result is used says so in its foot, unless its Response line does (`responseOutput`) or the map's head.
+     A piece inside a step says it first in its foot, as a line its step's window can outline (`usedIn`). */
+  const users = onMap || step.reply || usedIn ? [] : usersOf(edgeContext(props), step.id);
+  const usedWords = users.length > 0 ? EDGES_COPY.usedInNumbers(users) : null;
+  const row = linked ? <StepCountRow parts={parts} lead={[usedWords, group].filter((words): words is string => Boolean(words))} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
-  /* TR-04: a step whose own result is used says so in its foot, unless its Response line does (`responseOutput`) or the map's head. */
-  const users = onMap || step.reply ? [] : usersOf(edgeContext(props), step.id);
+  const routed = useContext(RouteBuildContext) !== null;
+  /* CN-12: "1 variable" says what rebuilds put there, once one has; and just after Copy, "Share what you got" stands in the foot. */
+  const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
+  const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said, routed });
+  const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
+  const canShare = useCanShare(step.id);
+  const foot = canShare ? (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+      <ShareWhatYouGot id={step.id} />
+      {link}
+    </span>
+  ) : link;
   return (
     <>
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter facts={withCounts(facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id), { words: false, said }), [users.length > 0 ? EDGES_COPY.usedInNumbers(users) : null, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : link} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
+      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -1901,6 +2039,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                 <MenuRow phone={phone} disabled={!open} reason={REASONS.readAll} onSelect={open}>Read all</MenuRow>
                 <CopyTogetherRow step={step} phone={phone} />
                 <SendSeparatelyRow step={step} props={props} />
+                <SubagentRow step={step} props={props} />
                 {step.attachments?.length ? (
                   <MenuRow
                     phone={phone}
@@ -2143,11 +2282,12 @@ const AGENT_TILE_TOOLS = 3;
 function TeamAgents({ team }: { team: Step }) {
   const INDENT = useTileIndent();
   const full = useTileFull();
+  const lead = leadOf(team.teamWork, team.children.map((agent) => agent.id));
   return (
     <div style={{ paddingLeft: INDENT, minWidth: 0 }}>
       <ul data-testid="team-agents" style={LIST_BOX}>
         {team.children.map((agent, at) => {
-          const right = [at === 0 ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
+          const right = [agent.id === lead ? "Lead" : null, agent.harness ? (toolName(agent.harness) ?? agent.harness) : null, stepModel(agent)].filter(Boolean).join(" · ");
           return (
             <li key={agent.id} data-testid="team-agent" style={listRow(at === 0)}>
               <span style={wholeIf(full, { ...text(textStep.body, 400, agent.title ? t.text : t.text2), flexGrow: 1, minWidth: 0, ...ellipsis })}>{stepTitle(agent)}</span>
@@ -2165,6 +2305,9 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const focus = useItemRing(step.id);
   const isTeam = step.kind === "team";
   const noun = isTeam ? "Team" : "Agent";
+  /** AG-08: an agent is said to lead only where the team says so; "Handed work to" stands under a lead that comes first. */
+  const leadId = isTeam ? leadOf(step.teamWork, step.children.map((agent) => agent.id)) : null;
+  const leads = leadId !== null && leadId === step.children[0]?.id;
   const picked = usePicked(step.id);
   const selected = props.selectedId === step.id || picked;
   /* UX-01 P1: an agent whose prompt box still holds unsent text opens it again. */
@@ -2187,6 +2330,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
   const { phone } = props;
+  /* AG-07: the line under the title says what it ran in and on; the map draws no such line, so its kind line keeps it. */
+  const routed = useContext(RouteBuildContext) !== null;
   /* BP-04: a team or an agent shown in full has every tool, and every agent and prompt in it shown in full. */
   const full = useTileFull();
   const instructions = isTeam ? "" : instructionsLine(step);
@@ -2216,7 +2361,7 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
         step={step}
         nest={nest}
         phone={phone}
-        typeLine={cardLayoutOf(step).eyebrow}
+        typeLine={cardLayoutOf(step, { routed }).eyebrow}
         typeTestId="container-eyebrow"
         title={<TileTitle step={step} rename={rename} noun={noun} phone={phone} />}
         menu={<TileMenu step={step} noun={noun} index={index} last={last} props={props} rename={rename} />}
@@ -2224,6 +2369,8 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
       {isTeam ? (
         <>
           <TeamAgents team={step} />
+          {/* AG-08: how they worked together; the builder presses one to edit it. */}
+          <TeamSentences sentences={sentencesOfStep(step)} onEdit={props.reader || !props.onEditTogether ? undefined : () => props.onEditTogether?.(step.id)} phone={phone} style={{ paddingLeft: INDENT }} />
           <TeamHead team={step} style={{ paddingLeft: INDENT }} />
         </>
       ) : (
@@ -2262,14 +2409,14 @@ function ContainerCard({ step, index, last, props }: { step: Step; index: number
           const open = isTeam && (openAgent === child.id || full);
           return (
             <div key={child.id} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {isTeam && index === 1 ? (
+              {isTeam && index === 1 && leads ? (
                 <span data-testid="handed-work-to" style={{ ...text(textStep.meta, 500, t.label), paddingTop: 4 }}>
                   {TEAM_COPY.handedTo}
                 </span>
               ) : null}
               <InnerCard
                 step={child}
-                eyebrow={isTeam ? (index === 0 ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
+                eyebrow={isTeam ? (child.id === leadId ? TEAM_COPY.lead : TEAM_COPY.agent(stepTitle(child))) : undefined}
                 runs={isTeam ? stepRunsLabel(child) : undefined}
                 outside={isTeam ? outsideOf(child, props) : []}
                 made={props.madeNames?.[child.id]}
@@ -2801,7 +2948,7 @@ function AddPrompt({
   const toolLabel = tool ? (toolName(tool) ?? tool.trim()) : null;
   const known = toolFor(tool);
   /* RT-02: a tool that usually runs as an agent is still the prompt's tool; the field only offers to add it as an agent. */
-  const suggestAgent = known !== null && known.steps.includes("agent") && !known.steps.includes("prompt");
+  const suggestAgent = known !== null && runsAsAgent(known);
 
   const changeTool = (next: string | null) => {
     setTool(next);
@@ -2991,6 +3138,14 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
                         : step.kind === "check"
                           ? CheckCard
                           : ContainerCard;
+  /* TR-03: a piece a step brought back, drawn on its own (a quote, a post, Library), is the same tile it is inside its step. */
+  if (step.madeIn) {
+    return (
+      <TileFullScope id={step.id}>
+        <OutputTile output={{ id: step.id, number: step.number, name: stepTitle(step), step }} of={null} props={props} />
+      </TileFullScope>
+    );
+  }
   /* BP-04: on the build page each step carries its own Show all state to everything inside it. */
   return (
     <TileFullScope id={step.id}>
@@ -3292,6 +3447,7 @@ export function BuildList(raw: BuildListProps) {
             {run.head ? (
               <SessionHead
                 session={run.head}
+                tools={base.groups ? toolsUsedIn(run.steps, { steps: base.steps, groups: base.groups, names: base.names }) : undefined}
                 numberDigits={numberDigits}
                 phone={props.phone}
                 tiles={runCounts.steps}
@@ -3586,12 +3742,15 @@ export function BuildList(raw: BuildListProps) {
   /* Sessions move once there are two to put in order, even when no tile can move yet. */
   const sessionsMove = (Boolean(props.onDropSession) && headOrder.length > 1) || Boolean(parts?.ops);
   // SV-28: a team's, an agent's, a job's and an Approval step's lines open steps and name tools through this.
+  const routeBuild = useMemo(() => (base.groups ? { steps: base.steps, groups: base.groups, names: base.names } : null), [base.steps, base.groups, base.names]);
   const readerValue = useMemo(() => ({ reader: Boolean(props.reader), copy: props.onCopyStep }), [props.reader, props.onCopyStep]);
   const lines = (
     <ReaderContext.Provider value={readerValue}>
+    <RouteBuildContext.Provider value={routeBuild}>
     <TileIndentContext.Provider value={props.phone ? 0 : TILE_INDENT}>
       <TeamLinesContext.Provider value={{ open: props.onSelect, names: props.names, phone: props.phone, steps: props.steps.flatMap((step) => [step, ...step.children]) }}>{body}</TeamLinesContext.Provider>
     </TileIndentContext.Provider>
+    </RouteBuildContext.Provider>
     </ReaderContext.Provider>
   );
   if (!nest && !sessionsMove) return <ListRefsContext.Provider value={refs}>{lines}</ListRefsContext.Provider>;

@@ -309,7 +309,7 @@ export function MapCanvas({
     }
     return out;
   }, [steps, groups, results, built]);
-  /** SW-05a Part 2: a session's number, for a built piece's "Built in Session 2". */
+  /** SW-05a Part 2: a session's number, for a built piece's "Made in Session 2". */
   const sessionNumberOfTile = useCallback((id: string) => sessionOfTile.get(id)?.number ?? null, [sessionOfTile]);
 
   /* ── the layout at the width it is drawn ── */

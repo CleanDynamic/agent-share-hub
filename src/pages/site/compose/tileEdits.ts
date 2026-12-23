@@ -5,8 +5,12 @@
    used, and only for what changed. A check's test description, pass criteria, failure notes and last run date, and a code tile's
    lines and language, are written by `onCheckText` and `onCodeSource` (an update of the tile's own payload, the keys Add wrote). */
 
-import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { answerFromsOf, answerStatesOf, hidesValue, withoutNotShared } from "@/lib/agents/answerSource";
+import { agentFileOf, builtInToolsOf } from "@/lib/agents/agentSource";
+import { placeNameOf } from "@/lib/build/stepGroups";
 import type { AgentSetupValue } from "./AgentSetupFields";
+import { WriteBuffer } from "./editBuffer";
+import { bufferedHandlers } from "./editHandlers";
 import type { AddAgentInput, AgentCurrent } from "./AddAgentDialog";
 import { CHECK_DIALOG_COPY, type AddCheckInput, type CheckSeed } from "./AddCheckDialog";
 import { EMPTY_EVIDENCE, evidenceDraftFromJson } from "@/lib/build/evidenceKinds";
@@ -18,6 +22,7 @@ import { retrievalOf } from "@/lib/build/retrieval";
 import type { AddResultInput, ResultCurrent } from "./AddResultDialog";
 import type { AddSystemPromptInput, SystemPromptCurrent } from "./AddSystemPromptDialog";
 import { modelDraftOf } from "@/lib/build/customEntry";
+import { partsOf, partsOfConnection, sameParts } from "@/lib/build/connectionParts";
 import type { AddToolInput } from "./AddToolDialog";
 import type { CodeSeed, AddCodeInput } from "./AddCodeDialog";
 import type { CodeInsideInput, CodeInsideSeed } from "./CodeInsideDialog";
@@ -31,18 +36,21 @@ import { toolName } from "@/lib/tools/registry";
 import { scopeOf, scopeValue, repoOf, systemPromptOf, type SystemPromptScope } from "@/lib/build/sourceTiles";
 import { variableNamesIn, variablesOf } from "@/lib/build/tileExtras";
 import { accessPatch, toolAccessOf } from "@/lib/build/toolAccess";
-import { agentBehaviourOf, atOnceOf, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, startsOf, type AgentBehaviour, type BehaviourOwned } from "@/lib/build/agentBehaviour";
+import { serverOf, toolModelsOf } from "@/lib/build/toolServer";
+import { agentVersionsOf, previousOf } from "@/lib/build/agentVersions";
+import { agentBehaviourOf, atOnceLimitOf, atOnceOf, behaviourChanges, behaviourPatch, finishesOf, hasBehaviourKeys, ownedOf, purposeOf, runsFromBehaviour, sameBehaviour, scheduleEndOf, startsOf, type AgentBehaviour, type BehaviourOwned, type RunAnswer } from "@/lib/build/agentBehaviour";
 import { agentFieldsOf, approvalsPatch } from "@/lib/build/agentFields";
-import { runsTakeChannels, stepLabel } from "@/lib/build/graph";
-import { onFinishOf, outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
+import { runsTakeChannels } from "@/lib/build/graph";
+import { teamWorkOf, workNames, type TeamWork } from "@/lib/build/teamLinks";
+import { outcomeOf, testsValue, whoOf } from "@/lib/build/stepAnswers";
 import { teamInstructionsOf, workspaceOf } from "@/lib/build/teamFields";
-import { patternOf } from "@/lib/build/tileExtras";
+import { TOGETHER_LABEL, patternOf } from "@/lib/build/tileExtras";
 import type { AddTeamInput, TeamCurrent } from "./AddTeamDialog";
 
 type Raw = Record<string, unknown>;
 /** The view of one kind of tile, with the `payload` and `runtime` every view can carry. */
 type V<K extends DetailsView["kind"]> = Extract<DetailsView, { kind: K }>;
-const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
+export const payloadOf = (view: { payload?: Raw }): Raw => view.payload ?? {};
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 /** A list as the Optional rows hold it: one entry a line. */
@@ -104,12 +112,14 @@ export function editName(view: DetailsView): string {
 /** WD-01: line 1 of its window, "1.1 · Dataset · Step 1". */
 export function editEyebrow(view: DetailsView): string {
   const { kind, number } = editParts(view);
-  const parent = number && number.includes(".") ? number.slice(0, number.lastIndexOf(".")) : null;
   if (view.kind === "session") return editTitle(view);
-  return [number ? (parent ? number : stepLabel(number)) : null, kind, parent ? STEP_GROUP_COPY.partOf(parent) : null].filter(Boolean).join(" · ");
+  return number ? placeNameOf(number, kind) : kind;
 }
 
 /* ── what each dialog starts with ── */
+
+/** A tool's four parts, stored or read from its choice. */
+const partsOfView = (view: V<"tool">) => partsOf({ service: view.service, connection: view.connection, runs_at: view.runsAt, ...payloadOf(view) });
 
 export function toolCurrent(view: V<"tool">): AddToolInput {
   const rows = toolRows(payloadOf(view));
@@ -125,6 +135,11 @@ export function toolCurrent(view: V<"tool">): AddToolInput {
     plan: value("Required plan", "plan"),
     setup: value("Setup steps", "setup").split("\n").filter(Boolean),
     alternatives: value("Alternatives", "alternatives").split("\n").filter(Boolean),
+    // RT-04: its server and the models it ran.
+    server: view.connection === "mcp" ? serverOf(payloadOf(view).server) : null,
+    models: toolModelsOf(payloadOf(view).models),
+    // AG-06: its four parts, when they say other than its choice fills.
+    ...(sameParts(partsOfView(view), partsOfConnection(view.connection, view.runsAt, view.service)) ? null : { parts: partsOfView(view) }),
   };
 }
 
@@ -207,10 +222,13 @@ export function checkCurrent(view: V<"check">): CheckSeed {
 }
 
 /** SV-29: the Check's comparison and eval harness keys, as stored; the window edits these and Save writes what changed. */
-const EVAL_KEYS = ["test_set", "metric", "rows", "design", "failure_types", "graders", "judge_model", "framework", "runs_per_case", "gate"] as const;
+const EVAL_KEYS = ["test_set", "metric", "rows", "design", "failure_types", "graders", "judge_model", "framework", "runs_per_case", "gate", "reviewer_model"] as const;
 const extrasOf = (payload: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(EVAL_KEYS.flatMap((key) => (payload[key] !== undefined && payload[key] !== null ? [[key, payload[key]]] : [])));
 
 export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
+  const states = answerStatesOf(payloadOf(view));
+  // AG-04: with a state in its place, an agent that stores nothing on when it starts is not one that starts when asked.
+  const behaviour = ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null;
   const extras = Object.fromEntries(agentRows(payloadOf(view), view.kind === "team").map((row) => [row.name, row.values]));
   const setup: AgentSetupValue = view.setup ?? { harness: null, models: [{ model: view.model ?? "", role: "main" }], tools: [] };
   const flat = Object.assign({}, ...Object.values(extras)) as Record<string, string>;
@@ -227,11 +245,17 @@ export function agentCurrent(view: V<"agent" | "team">): AgentCurrent {
     helpers: view.runtime?.agent?.helpers ?? [],
     // SW-07 P2: what it is for, its own behaviour (the new keys, or its old `runs` mapped), its own approvals and its channels.
     purpose: purposeOf(payloadOf(view)) ?? "",
-    behaviour: ownsBehaviour(view) ? agentBehaviourOf(payloadOf(view)) : null,
+    behaviour: behaviour && { starts: hidesValue(states.starts) ? [] : behaviour.starts, finishes: hidesValue(states.finishes) ? null : behaviour.finishes, atOnce: hidesValue(states.at_once) ? null : behaviour.atOnce, ...(behaviour.scheduleEnds && !hidesValue(states.schedule_ends) && !hidesValue(states.starts) ? { scheduleEnds: behaviour.scheduleEnds } : null) },
+    counts: { limit: atOnceLimitOf(payloadOf(view).at_once_limit), one: payloadOf(view).at_once === 1 },
     // SW-07a P1: inside a team, which of the three answers are its own; the others follow the team.
     ...(view.kind === "agent" && view.teamBehaviour ? { owned: ownedOf(payloadOf(view)) } : null),
     approval: agentFieldsOf(payloadOf(view)).approvalMode ?? null,
+    ownMode: agentFieldsOf(payloadOf(view)).ownMode ?? null,
     channels: view.runs?.channels ?? [],
+    builtInTools: builtInToolsOf(payloadOf(view)),
+    file: agentFileOf(payloadOf(view)),
+    from: answerFromsOf(payloadOf(view)),
+    states,
   };
 }
 
@@ -326,10 +350,23 @@ export function saveTool(view: V<"tool">, input: AddToolInput, h: H): void {
   if (input.service !== view.service) h.onFields(id, { service: input.service });
   if (input.scopes !== view.scopes) h.onFields(id, { scopes: input.scopes });
   const at = input.connection === "mcp" ? (input.runsAt ?? null) : null;
-  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null)) h.onToolConnection?.(id, input.connection, at);
+  // AG-06: the four parts go with it only when they say other than the choice fills; else it is filled where it is written.
+  const parts = input.parts ?? partsOfConnection(input.connection, at, view.service);
+  if (input.connection !== (view.connection ?? null) || at !== (view.runsAt ?? null) || !sameParts(parts, partsOfView(view))) {
+    if (input.parts) h.onToolConnection?.(id, input.connection, at, input.parts);
+    else h.onToolConnection?.(id, input.connection, at);
+  }
   // SW-07 P1: only what changed; a `delegated` tool saved unchanged keeps `delegated`.
   const access = accessPatch(payloadOf(view), { access: input.permissions === "delegated" ? "write" : (input.permissions ?? null), account: input.account ?? null });
   if (Object.keys(access).length > 0) h.onExtras?.(id, access);
+  // RT-04: each only when it changed.
+  const before = toolCurrent(view);
+  const server = input.connection === "mcp" ? (input.server ?? null) : null;
+  const answers = {
+    ...(!same(server, before.server ?? null) ? { server } : null),
+    ...(!same(input.models ?? [], before.models ?? []) ? { models: input.models ?? [] } : null),
+  };
+  if (Object.keys(answers).length > 0) h.onExtras?.(id, answers);
   saveRows(h, id, toolRows(payloadOf(view)), {
     "Required plan": { plan: input.plan },
     "Setup steps": { setup: input.setup.join("\n") },
@@ -412,11 +449,26 @@ export function teamAgentChanges(payload: Record<string, unknown>, next: AgentBe
   };
   const out: Record<string, unknown> = {};
   if (owned.starts !== wasOwned.starts || (owned.starts && !same.starts)) out.starts = patch.starts;
+  // AG-09: a schedule's end goes with its start.
+  if (JSON.stringify(scheduleEndOf(payload.schedule_ends)) !== JSON.stringify(patch.schedule_ends)) out.schedule_ends = patch.schedule_ends;
   if (owned.finishes !== wasOwned.finishes || (owned.finishes && !same.finishes)) out.finishes = patch.finishes;
   const marker = (payload.at_once ?? null) === patch.at_once;
   if (owned.atOnce !== wasOwned.atOnce || (owned.atOnce && !same.atOnce) || (!owned.atOnce && !marker)) out.at_once = patch.at_once;
   return Object.keys(out).length > 0 ? out : null;
 }
+
+/** AG-04: where each answer came from, and its states, each only when it changed. */
+function saveAnswers(view: V<"agent" | "team">, input: Pick<AddAgentInput, "from" | "states">, h: H): void {
+  const payload = payloadOf(view);
+  const sorted = (value: object) => Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+  const from = input.from ?? answerFromsOf(payload);
+  const states = input.states ?? {};
+  const patch = { ...(!same(sorted(from), sorted(answerFromsOf(payload))) ? { answer_from: from } : null), ...(!same(sorted(states), sorted(answerStatesOf(payload))) ? { answer_state: states } : null) };
+  if (Object.keys(patch).length > 0) h.onExtras?.(view.id, patch);
+}
+
+/** AG-04: the setup an agent had before a save, as a version may keep it: without what the save made Not shared. */
+export const setupBefore = (view: V<"agent" | "team">, input: AddAgentInput): Record<string, unknown> => withoutNotShared(payloadOf(view), input.states ?? {});
 
 export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H): void {
   const id = view.id;
@@ -439,8 +491,22 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
   if (input.owned) {
     const changed = teamAgentChanges(payloadOf(view), next ?? none, input.owned);
     if (changed) h.onExtras?.(id, changed);
-  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, behaviourPatch(next ?? none));
-  if ((input.approval ?? null) !== (was.approval ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel));
+  } else if (!sameBehaviour(next ?? none, before ?? none)) h.onExtras?.(id, { ...behaviourChanges(payloadOf(view), next ?? none), ...(input.counts?.one ? { at_once: 1 } : null) });
+  else if (Boolean(input.counts?.one) !== Boolean(was.counts?.one)) h.onExtras?.(id, { ...behaviourChanges(payloadOf(view), next ?? none), at_once: input.counts?.one ? 1 : (next?.atOnce ?? null) });
+  if ((input.counts?.limit ?? null) !== (was.counts?.limit ?? null)) h.onExtras?.(id, { at_once_limit: input.counts?.limit ?? null });
+  // AG-05: with the mode's own name; an old agent's one of the four is left alone until it is answered again.
+  if ((input.approval ?? null) !== (was.approval ?? null) || !same(input.ownMode ?? null, was.ownMode ?? null)) h.onExtras?.(id, approvalsPatch(input.approval ?? null, agentFieldsOf(payloadOf(view)).reviewerModel, input.ownMode ?? null));
+  // AG-03: the file it was read from, and its harness's own tools.
+  if (view.kind === "agent") {
+    const kept = { ...(!same(input.file ?? null, was.file ?? null) ? { agent_file: input.file ?? null } : null), ...(!same(input.builtInTools ?? [], was.builtInTools ?? []) ? { built_in_tools: input.builtInTools ?? null } : null) };
+    if (Object.keys(kept).length > 0) h.onExtras?.(id, kept);
+    saveAnswers(view, input, h);
+    // What is Not shared goes from what the agent stored before `starts`, and from its earlier versions, which are public too.
+    if (hidesValue(input.states?.starts) && payloadOf(view).runs) h.onRuns(id, null);
+    const { previous } = agentVersionsOf(payloadOf(view));
+    const shared = previous.map((entry) => ({ ...entry, setup: withoutNotShared(entry.setup, input.states ?? {}) }));
+    if (!same(shared, previous)) h.onExtras?.(id, { previous: previousOf(shared) });
+  }
   const channels = input.channels ?? [];
   if (!same(channels, was.channels ?? []) && next) {
     const runs = runsFromBehaviour(next, view.runs);
@@ -452,10 +518,26 @@ export function saveAgent(view: V<"agent" | "team">, input: AddAgentInput, h: H)
     id,
     rows,
     view.kind === "team"
-      ? { "Orchestration pattern": { pattern: input.pattern ?? "" } }
-      : { Limits: { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
+      ? { [TOGETHER_LABEL]: { pattern: input.pattern ?? "" } }
+      : { "Other limits": { limits: listText(input.limits) }, "Output and destination": { output: input.output ?? "" }, "Sample transcript": { sample: input.sample ?? "" } },
   );
   void now;
+}
+
+/**
+ * AG-02: a change recorded in Add an agent, as the agent's own window saves it: the same writes, then the setup before them kept as
+ * a version when it matters. None when nothing changed. Run in order, as one step of the history. `filled` are the answers a
+ * recorded run gave an agent that had none: they are read as always there, so filling them in is no change to the agent.
+ */
+export function agentChangeWrites(view: V<"agent" | "team">, input: AddAgentInput, changedIn: string | null, handlers: H, filled: readonly (RunAnswer | "memory")[] = []): (() => void)[] {
+  const buffer = new WriteBuffer();
+  const h = bufferedHandlers(handlers, buffer);
+  saveAgent(view, input, h);
+  if (buffer.size > 0) {
+    const said = behaviourPatch(input.behaviour ?? { starts: [], finishes: null, atOnce: null });
+    h.onAgentVersion?.(view.id, { ...setupBefore(view, input), ...Object.fromEntries(filled.map((key) => (key === "memory" ? ["memory", input.memory ?? ""] : key === "scheduleEnds" ? ["schedule_ends", said.schedule_ends] : [key, said[key]]))) }, changedIn);
+  }
+  return buffer.drain();
 }
 
 /** SW-08 P1: what the Team progression starts with on a team that is there. */
@@ -468,7 +550,9 @@ export function teamCurrent(view: V<"agent" | "team">): TeamCurrent {
     pattern: patternOf(payload.pattern),
     workspace: workspaceOf(payload),
     behaviour: hasBehaviourKeys(payload) || payload.runs !== undefined ? agentBehaviourOf(payload) : null,
-    onFinish: onFinishOf(payload),
+    work: teamWorkOf(payload, view.insideRows.map((row) => row.id)),
+    from: answerFromsOf(payload),
+    states: answerStatesOf(payload),
   };
 }
 
@@ -480,14 +564,33 @@ export function saveTeam(view: V<"agent" | "team">, input: AddTeamInput, h: H): 
   const patch: Record<string, unknown> = {};
   if ((input.instructions ?? "") !== was.instructions) patch.system_prompt = input.instructions || null;
   if ((input.purpose ?? "") !== was.purpose) patch.purpose = input.purpose || null;
+  const work = input.work ?? was.work;
+  const raw = payloadOf(view);
   if ((input.pattern ?? null) !== was.pattern) patch.pattern = input.pattern ?? null;
+  if (!same(work.links, was.work.links)) patch.links = work.links;
+  if (!same(work.decides, was.work.decides)) patch.decides = work.decides;
+  if (work.lead !== was.work.lead) patch.lead = work.lead;
+  // The new answer stands in place of the earlier one.
+  if (!same(work.output, was.work.output)) Object.assign(patch, { output: work.output, ...(raw.on_finish ? { on_finish: null } : null) });
   if (!same(input.workspace ?? null, was.workspace)) patch.workspace = input.workspace ?? null;
-  if (!same(input.onFinish ?? null, was.onFinish)) patch.on_finish = input.onFinish ?? null;
   const none = { starts: [], finishes: null, atOnce: null };
-  if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourPatch(input.behaviour ?? none));
+  if (!sameBehaviour(input.behaviour ?? none, was.behaviour ?? none)) Object.assign(patch, behaviourChanges(raw, input.behaviour ?? none));
+  // AG-08: an earlier team's pattern becomes its sentences on the first edit, and its lead with them.
+  const edited = Object.keys(patch).length > 0 || input.agents.length > 0 || (input.removed ?? []).length > 0;
+  if (edited && !Array.isArray(raw.links) && work.links.length > 0) Object.assign(patch, { links: work.links, ...(work.lead ? { lead: work.lead } : null) });
+  // What names an agent added here waits for it to be there.
+  const added = input.agents.flatMap((agent) => (agent.key ? [agent.key] : []));
+  const waits: Partial<TeamWork> = {};
+  for (const key of ["links", "decides", "lead", "output"] as const) {
+    if (patch[key] === undefined || patch[key] === null || !workNames({ [key]: patch[key] } as Partial<TeamWork>, added)) continue;
+    Object.assign(waits, { [key]: patch[key] });
+    delete patch[key];
+  }
   if (Object.keys(patch).length > 0) h.onExtras?.(id, patch);
+  saveAnswers(view, input, h);
+  if (hidesValue(input.states?.starts) && payloadOf(view).runs) h.onRuns(id, null);
   for (const agent of input.removed ?? []) h.onRemoveInside(agent);
-  for (const agent of input.agents) h.onAddTeamAgent?.(id, agent);
+  if (input.agents.length > 0) h.onAddTeamAgents?.(id, input.agents, Object.keys(waits).length > 0 ? waits : null);
 }
 
 export function saveResult(view: V<"result">, input: AddResultInput, h: H): void {

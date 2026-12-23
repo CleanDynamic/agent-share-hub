@@ -1,7 +1,7 @@
 // TR-01 Part 3: one card layout for every kind, read from the Map visualiser fixture under the tile rule.
 import { describe, expect, it } from "vitest";
 
-import { buildSteps, madeCodeSteps, type Step } from "./graph";
+import { buildSteps, madeSteps, type Step } from "./graph";
 import { nestNodes } from "./nodes";
 import { CARD_LAYOUT_COPY, EYEBROW_FACTS, cardLayoutOf, eyebrowOf, fullBodyOf, promptCardOf, promptLinesOf } from "./cardLayout";
 
@@ -11,7 +11,7 @@ const all = (steps: readonly Step[]): Step[] => steps.flatMap((step) => [step, .
 const stepsOf = (name: keyof typeof MAP_VISUALISER_BUILDS): Step[] => {
   const tree = nestNodes(MAP_VISUALISER_BUILDS[name].nodes as never);
   const steps = buildSteps(tree);
-  return [...all(steps), ...madeCodeSteps(tree).map((entry) => entry.step)];
+  return [...all(steps), ...madeSteps(tree).map((entry) => entry.step)];
 };
 
 const step = (over: Partial<Step>): Step => ({ ...stepsOf("cli").find((candidate) => candidate.kind === "prompt")!, ...over }) as Step;

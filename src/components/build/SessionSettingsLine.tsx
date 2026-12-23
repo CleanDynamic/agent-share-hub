@@ -13,6 +13,8 @@ import { useState, type CSSProperties } from "react";
 
 import type { EffectiveSettings } from "@/lib/build/effectiveSettings";
 import { EFFORTS, EFFORT_LABEL, type Effort, type PromptSettings } from "@/lib/build/tileExtras";
+import type { AgentModel } from "@/lib/build/graph";
+import type { ModelLink } from "@/lib/tools/routeModels";
 import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
 import { space } from "@/lib/theme/space";
@@ -57,6 +59,9 @@ export interface SessionSettingsLineProps {
   storedModel: string | null;
   /** SW-01 P4: the step this prompt continues the chat after, in a chat harness's session. */
   continuesAfter?: string | null;
+  /** RT-07: the step's route and its models, for the model picker. */
+  route?: readonly ModelLink[];
+  roles?: readonly AgentModel[];
   phone: boolean;
   /** WD-05: the body's Facts heading, drawn over the line, which is the Model fact. */
   facts?: string;
@@ -64,7 +69,7 @@ export interface SessionSettingsLineProps {
   onModel?: (model: string | null) => void;
 }
 
-export function SessionSettingsLine({ settings, stored, storedModel, continuesAfter, phone, facts, onSettings, onModel }: SessionSettingsLineProps) {
+export function SessionSettingsLine({ settings, stored, storedModel, continuesAfter, route, roles, phone, facts, onSettings, onModel }: SessionSettingsLineProps) {
   const [open, setOpen] = useState(false);
   const own: PromptSettings = stored ?? { model: "", effort: "default", instructions: "" };
   const changedHere = settings.modelFrom === "step" || settings.effortFrom === "step";
@@ -100,7 +105,7 @@ export function SessionSettingsLine({ settings, stored, storedModel, continuesAf
       ) : null}
       {open ? (
         <div data-testid="session-settings-change" style={{ display: "flex", flexDirection: "column", gap: space[3], minWidth: 0 }}>
-          <ModelPicker tool={settings.tool} value={settings.model} onChange={(model) => onSettings({ ...own, model: model ?? "" })} onEntry={(entry) => onSettings({ ...own, model: entry.name, modelEntry: entry })} phone={phone} field anyWithoutTool />
+          <ModelPicker tool={settings.tool} route={route} roles={roles} value={settings.model} onChange={(model) => onSettings({ ...own, model: model ?? "" })} onEntry={(entry) => onSettings({ ...own, model: entry.name, modelEntry: entry })} phone={phone} field anyWithoutTool />
           <SegmentedField<Effort>
             label={SESSION_LINE_COPY.effort}
             phone={phone}

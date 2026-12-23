@@ -44,6 +44,12 @@ const idOf = (build: typeof cli, title: string): string => {
 const STEP_4 = idOf(cli, "Write the schema from the audit");
 const STEP_5 = idOf(cli, "Add the migration from v1 files");
 const CHECK = idOf(cli, "Every v1 fixture loads");
+/** 5.4: the test run that failed. Its two runs share a name, so it is found by how it ended. */
+const COMMAND_54 = ((): string => {
+  const row = cli.build && cli.nodes.find((node) => node.type === "command" && (node.payload as { end?: { code?: number } } | null)?.end?.code === 1);
+  if (!row) throw new Error("no command that ended with exit code 1");
+  return row.id as string;
+})();
 const SEND = idOf(newsletter, "Send the approved issue with its cover");
 
 async function open(browser: Browser, seed: Record<string, unknown[]>, path: string, phone = false, theme = "dusk"): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
@@ -144,14 +150,14 @@ test.describe("the tile rule walk", () => {
       // Step 4 holds its plan and its code, once each, by their numbers and kinds.
       const card = page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name: "Write the schema from the audit" }) }).first();
       await expect(card.getByTestId("output-tile")).toHaveCount(2);
-      await expect(card.getByRole("group", { name: /^4\.1 · Plan · Proposed approach · Step 4: One typed schema/ })).toBeVisible();
-      await expect(card.getByRole("group", { name: /^4\.2 · Code · TypeScript · \d+ lines · Step 4: src\/config\/schema\.ts/ })).toBeVisible();
+      await expect(card.getByRole("group", { name: /^4\.1 · Plan · Step 4: One typed schema/ })).toBeVisible();
+      await expect(card.getByRole("group", { name: /^4\.2 · Code · Step 4: src\/config\/schema\.ts/ })).toBeVisible();
       await expect(page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" })).toHaveCount(1);
       await expect(page.getByTestId("session-count").filter({ hasText: "3 steps · 7 outputs" }).or(page.getByText("3 steps · 7 outputs")).first()).toBeAttached();
       // A piece whose window is a later prompt's can be selected, and nothing breaks.
       const five = page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name: "Add the migration from v1 files" }) }).first();
       await expect(five.getByTestId("output-tile")).toHaveCount(5);
-      await five.getByRole("group", { name: /^5\.3 · Command · Claude Code · Step 5: npx tsc --noEmit/ }).click();
+      await five.getByRole("group", { name: /^5\.3 · Command · Step 5: npx tsc --noEmit/ }).click();
       await page.waitForTimeout(400);
       if (!phone) await bring(page, STEP_4, 150);
       if (!phone) await frame(page, "02-step-with-pieces");
@@ -164,7 +170,7 @@ test.describe("the tile rule walk", () => {
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await expect(draft.page.getByText(/17 steps/).first()).toBeVisible();
     await bring(draft.page, STEP_5, 250);
-    await draft.page.getByRole("group", { name: /^5\.4 · Command · Claude Code · Step 5/ }).first().click();
+    await draft.page.getByRole("group", { name: /^5\.4 · Command · Step 5/ }).first().click();
     await draft.page.waitForTimeout(400);
     expect(draft.errors).toEqual([]);
     await draft.close();
@@ -176,7 +182,54 @@ test.describe("the tile rule walk", () => {
     expect(legacy.errors).toEqual([]);
     await legacy.close();
   });
-  test.fixme("TR-03: pieces inside a step are full pieces (02, 03)", async () => {});
+  test("TR-03: pieces inside a step are full pieces (02, 03)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    // 5.4's own address, opened cold: its session is open, it is selected, and Details beside the List shows it.
+    const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
+    const { page } = shown;
+    const piece = page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`);
+    await expect(piece).toBeVisible({ timeout: 60_000 });
+    await expect(piece).toHaveAttribute("data-selected", "true");
+    await expect(page.getByTestId("reader-details")).toContainText("5.4 · Command · Step 5");
+    // A full card: its kind, its name, its last lines, its facts, one link and the seven-item menu.
+    await expect(piece.getByTestId("output-eyebrow")).toHaveText("Command · Claude Code");
+    await expect(piece.getByTestId("command-output-sample")).toContainText("1 failed | 5 passed (6)");
+    await expect(piece).toContainText("Exit code 1 · 1.8 s · 31 lines");
+    await piece.getByRole("button", { name: /options/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Open Step 5" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Copy link/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Its own window, with the place it sits in.
+    await piece.getByRole("button", { name: "Open command" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("part-eyebrow")).toHaveText("5.4 · Command · Step 5");
+    await expect(dialog.getByTestId("command-output")).toContainText("keeps comments in a v1 YAML file");
+    await page.keyboard.press("Escape");
+    await bring(page, STEP_4, 150);
+    await frame(page, "02-step-with-pieces");
+    await bring(page, STEP_5, 90);
+    await frame(page, "03-commands-in-a-step");
+    expect(shown.errors).toEqual([]);
+    await shown.close();
+
+    // On a phone the same address opens the piece's window, and its foot goes back to the step.
+    const small = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`, true);
+    await expect(small.page.getByRole("dialog").getByTestId("back-to-step")).toHaveText("Back to Step 5", { timeout: 60_000 });
+    await frame(small.page, "tr-03-window-390");
+    expect(small.errors).toEqual([]);
+    await small.close();
+
+    // The composer's Find reads what a command printed, and goes to the piece that holds it.
+    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+    await draft.page.getByRole("button", { name: "Find in build" }).first().click();
+    await draft.page.getByPlaceholder("Find in build").fill("keeps comments in a v1");
+    await expect(draft.page.getByText("1 of 1")).toBeVisible();
+    await expect(draft.page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`)).toBeInViewport();
+    expect(draft.errors).toEqual([]);
+    await draft.close();
+  });
+
   test("TR-04: links by id and version (02, 09-panel-workflow, 10)", async ({ browser }) => {
     test.setTimeout(300_000);
     const stepOf = (page: Page, name: string) => page.locator('[data-testid="step-card"]', { has: page.getByRole("heading", { name }) }).first();
@@ -203,8 +256,12 @@ test.describe("the tile rule walk", () => {
       }
       await row.click();
       const piece = page.getByTestId("output-tile").filter({ hasText: "config-by-command.md" }).first();
-      await expect(piece).toBeInViewport();
-      await expect(piece).toHaveAttribute("data-selected", "true");
+      // TR-03: below 1024 an address opens the piece's own window; from there up the piece is selected where it stands.
+      if (phone) await expect(page.getByRole("dialog").getByTestId("back-to-step")).toHaveText("Back to Step 2");
+      else {
+        await expect(piece).toBeInViewport();
+        await expect(piece).toHaveAttribute("data-selected", "true");
+      }
       await frame(page, phone ? "tr-04-piece-390" : "tr-04-piece");
       expect(shown.errors).toEqual([]);
       await shown.close();

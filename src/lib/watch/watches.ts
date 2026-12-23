@@ -25,7 +25,7 @@ export interface Watch {
 export type EventClass = "mention" | "suggestion" | "other";
 
 const MENTION_KINDS = new Set(["mention", "mentioned", "post_mention"]);
-const SUGGESTION_KINDS = new Set(["suggestion", "suggestion_used", "post_suggestion", "post_suggestion_used", "piece_used"]);
+const SUGGESTION_KINDS = new Set(["suggestion", "suggestion_used", "post_suggestion", "post_suggestion_used", "piece_used", "step_edited"]);
 
 /** A notification kind (`rc_notify`'s) as the levels read it. */
 export const classOf = (kind: string): EventClass => (MENTION_KINDS.has(kind) ? "mention" : SUGGESTION_KINDS.has(kind) ? "suggestion" : "other");

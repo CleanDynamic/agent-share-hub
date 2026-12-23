@@ -28,9 +28,10 @@ import { FullPromptWindow } from "@/components/build/FullPromptWindow";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { PartWindow } from "@/components/build/PartWindow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { BuildConnectionsProvider } from "@/components/build/BuildConnections";
 import { WD_CODE_IDS, WD_IDS, WD_NAMES, wdBuild, wdCodeTree, wdTree } from "@/dev/fixtures/wd";
 import { groupKey } from "@/lib/build/graph";
-import { madeCodePieces } from "@/lib/build/placement";
+import { madePieces } from "@/lib/build/placement";
 import type { NodeTree } from "@/lib/build/types";
 import { readerResults } from "@/lib/build/readerSteps";
 import { groupOutputs, stepGroupsOf } from "@/lib/build/stepGroups";
@@ -133,7 +134,7 @@ export function WdWindow({ state }: { state: string }) {
   const [piece, mode] = (old ? "dataset-reader" : state.replace(/-long$/, "")).split("-") as [string, string];
   let body: ReactNode = null;
   if (readerNode) {
-    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} open={refTo({ kind: "node", id: readerNode })} onClose={none} onGo={none} audience="reader" built={madeCodePieces(tree, steps)} />;
+    body = <PartWindow steps={steps} groups={groups} names={WD_NAMES} outputs={outputs} open={refTo({ kind: "node", id: readerNode })} onClose={none} onGo={none} audience="reader" built={madePieces(tree, steps)} />;
   } else if (state === "code-list") {
     body = <ComposerList steps={steps} groups={groups} making={making} phone={false} selectedId={null} tree={tree} names={WD_NAMES} />;
   } else if (state === "code-map") {
@@ -172,9 +173,13 @@ export default function WdDemo(_props: DesignPageProps) {
   const map = useDevMap({ fixture, making });
   if (state) return <WdWindow state={state} />;
   if (params.get("lens") === "map") return <div data-testid="wd-map" style={{ padding: phone ? 16 : 32 }}>{map.column}</div>;
+  /* CN-07: `&elsewhere=1`: the first dataset is held by three other builds, the second by one. */
+  const datasetIn = new Map(params.has("elsewhere") ? [[WD_IDS.dataset, { count: 3, to: "/builds" }] as const, [WD_IDS.dataset2, { count: 1, to: "/builds" }] as const] : []);
   return (
-    <div data-testid="wd-list" style={{ padding: phone ? 16 : 32 }}>
-      <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId={null} tree={tree} names={WD_NAMES} />
-    </div>
+    <BuildConnectionsProvider value={{ save: null, usedIn: new Map(), datasetIn }}>
+      <div data-testid="wd-list" style={{ padding: phone ? 16 : 32 }}>
+        <ComposerList steps={steps} groups={groups} making={making} phone={phone} selectedId={null} tree={tree} names={WD_NAMES} />
+      </div>
+    </BuildConnectionsProvider>
   );
 }

@@ -38,12 +38,16 @@ import { getGalleryBuildsByIds, listGallery } from "@/lib/build/gallery";
 import { attachSession } from "@/lib/build/sessions";
 import { listCommentItems } from "@/lib/feed/commentItems";
 import { listActivityFor } from "@/lib/feed/activity";
+import { getFollowingFeed } from "@/lib/feed/followingFeed";
 import { getBuildFeed, type FeedItem, type PostFeedEntry } from "@/lib/feed/getBuildFeed";
 import { likePost, unlikePost } from "@/lib/openbuilds";
 import { readFeedTopics } from "@/lib/openbuilds/feedTopics";
 import { listYourThreads } from "@/lib/openbuilds/follows";
 import { yourThreadsKey } from "@/pages/site/openbuilds/openBuildsFeedModel";
 import { yourThreadsOf } from "@/pages/site/openbuilds/yourThreads";
+import { readFeedAnswers } from "@/lib/feed/answers";
+import { NO_TIES, cardReason, readReaderTies } from "@/lib/feed/cardReasons";
+import { listStepThreads } from "@/lib/watch/stepThreads";
 import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
@@ -55,6 +59,7 @@ import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@
 import { HomeLoadingView } from "./HomeFrame";
 import { HomeView, type HomeScope, type Loadable } from "./HomeView";
 import { feedTopicIds, homePostItemOf } from "./homeTopics";
+import { homeThreadRows } from "./homeThreads";
 import {
   filterOf,
   firstScreenPosts,
@@ -68,6 +73,7 @@ import {
   shownItems,
   sinceSection,
   commentSection,
+  withoutAnswerReplies,
   writeHomeSeen,
   type HomeFilter,
   type HomePostDetail,
@@ -151,7 +157,7 @@ export function HomePage() {
     enabled: !feedWaitsForSession(scope) || !authLoading,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
-      const page = await getBuildFeed({ before: pageParam, onlyFollowing: scope === "following" });
+      const page = await (scope === "following" ? getFollowingFeed({ before: pageParam }) : getBuildFeed({ before: pageParam, onlyFollowing: false }));
       // The first screen's posts are asked for the moment the first page answers, not a render later: round 2 at once.
       if (!pageParam) void qc.prefetchQuery(postsQuery(firstScreenPosts(shownItems(page.items, seenAt, revealed))));
       return page;
@@ -175,6 +181,18 @@ export function HomePage() {
     return [...byKey.values()];
   }, [feedQuery.data]);
 
+  /* CN-05 H3: the builds posted in answer to a topic: the build's card says so, and the reply that carried it has no card of its own.
+     Asked with each page, so it lands with round 2; until it does the reply shows, as it does if the read fails. */
+  const answerOf = useMemo(() => items.map((item) => ({ id: item.build.id, makerId: item.maker.id, at: item.at })), [items]);
+  const answers = useQuery({
+    queryKey: ["feed", "readFeedAnswers", answerOf.map((build) => build.id).join(",")],
+    queryFn: () => readFeedAnswers(answerOf),
+    enabled: answerOf.length > 0,
+    staleTime: STALE_MS,
+    placeholderData: keepPreviousData,
+  });
+  const entries = useMemo(() => (answers.data?.size ? withoutAnswerReplies(items, postEntries, answers.data) : postEntries), [items, postEntries, answers.data]);
+
   const recorded = useRef(false);
   useEffect(() => {
     if (feedQuery.isSuccess && !recorded.current) {
@@ -182,10 +200,10 @@ export function HomePage() {
       writeHomeSeen(Date.now());
     }
   }, [feedQuery.isSuccess]);
-  const newCount = revealed ? 0 : newerThan([...items, ...postEntries], seenAt);
-  const newAuthors = revealed ? [] : newAuthorsOf([...items, ...postEntries], seenAt);
+  const newCount = revealed ? 0 : newerThan([...items, ...entries], seenAt);
+  const newAuthors = revealed ? [] : newAuthorsOf([...items, ...entries], seenAt);
   const shown = shownItems(items, seenAt, revealed);
-  const shownPosts = shownItems(postEntries, seenAt, revealed);
+  const shownPosts = shownItems(entries, seenAt, revealed);
 
   /* Prompt 29a: the phone's pull to refresh. The feed query is refetched through React Query (the count of new posts is read from
      it), the posts held back for the pill are shown, and the count of posts that were not on screen before is what it announces. */
@@ -224,8 +242,10 @@ export function HomePage() {
   /* UX-08 P3: Still open: the topics still waiting for a piece, from the reader's spaces (everyone's when signed out). One request,
      started with the rest of the first round; it waits only for the session check to say which. */
   const stillOpenScope: StillOpenScope = signedIn ? "spaces" : "everyone";
-  /* CM-09: Home's open-work panel becomes Your threads once following is live (null before the migration: today's panel stays). */
+  /* CN-05 H4: the open-work panel becomes Your threads once a read point is live: the topics' (CM-09) or the steps' (CN-00). Each
+     answers null before its migration; with neither, today's panel stays. */
   const threads = useQuery({ queryKey: yourThreadsKey(userId), queryFn: listYourThreads, enabled: userId !== null });
+  const stepThreads = useQuery({ queryKey: ["watch", "listStepThreads", userId], queryFn: listStepThreads, enabled: userId !== null });
   const stillOpen = useQuery({
     queryKey: postKey("listPosts", stillOpenScope, "stillOpen", STILL_OPEN_SHOWN),
     queryFn: () => listPosts({ scope: stillOpenScope, stillOpen: true, limit: STILL_OPEN_SHOWN }),
@@ -383,6 +403,19 @@ export function HomePage() {
     }
   };
 
+  /* CN-05 H6: what ties the reader to the cards, for the one reason each may give. Everyone only: on Following every card is there
+     because of a person. */
+  const people = useMemo(() => [...new Set([...items.map((item) => item.maker.id), ...postEntries.map((entry) => (entry.kind === "post" ? entry.author.id : entry.reply.author.id))])].sort(), [items, postEntries]);
+  const parents = useMemo(() => [...new Set(items.flatMap((item) => (item.kind === "rebuild" && item.build.parent_build_id ? [item.build.parent_build_id] : [])))].sort(), [items]);
+  const ties = useQuery({
+    queryKey: ["feed", "readReaderTies", userId, people.join(","), parents.join(",")],
+    queryFn: () => readReaderTies(userId!, people, parents),
+    enabled: userId !== null && scope === "everyone" && people.length > 0,
+    staleTime: STALE_MS,
+    placeholderData: keepPreviousData,
+  });
+  const readerTies = userId && ties.data ? ties.data : NO_TIES;
+
   /* ── pictures: one signing pass for the page ── */
 
   // useSignedMedia keys on the paths, so a new array with the same pictures signs nothing again.
@@ -409,7 +442,10 @@ export function HomePage() {
     details,
     // Drawn from the start, its counts filling in when they come, so the row does not push the feed down.
     engagement: (buildId: string) => engagementFor(engagement, buildId),
+    answer: (buildId: string) => answers.data?.get(buildId)?.topic ?? null,
+    reason: (item: HomeFeedRow) => cardReason({ scope, authorId: item.maker.id, space: answers.data?.get(item.build.id)?.space, parentBuildId: item.kind === "rebuild" ? item.build.parent_build_id : null, topic: item.topic }, readerTies),
   };
+  const postReason = (authorId: string, space: string | null) => (scope === "everyone" ? cardReason({ scope, authorId, space }, readerTies) : null);
 
   /* The page arrives once, with the feed's first page; it never goes back to its loading state after that (a new tab
      keeps the old items instead). Holding it for the first screen's posts as well was measured: no shift as a post takes
@@ -439,7 +475,7 @@ export function HomePage() {
         <HomeView
           now={now}
           since={seenAt !== null && activity.data ? sinceSection(activity.data, seenAt, now) : null}
-          comments={seenAt !== null && comments.data ? commentSection(comments.data) : null}
+          comments={seenAt !== null && comments.data ? commentSection(comments.data.filter((item) => item.reason === "built" || !(stepThreads.data ?? []).some((thread) => thread.buildId === item.buildId))) : null}
           drafts={loadable(signedIn, drafts, (rows) => ({
             total: rows.length,
             rows: rows
@@ -470,7 +506,7 @@ export function HomePage() {
             items: [
               ...shown.map((item) => homeItemOf(item, context)),
               ...shownPosts.map((entry) => {
-                const drawn = homePostItemOf(entry, topicReads.data, now);
+                const drawn = homePostItemOf(entry, topicReads.data, now, postReason);
                 if (drawn.kind !== "topic" || likeShift[drawn.postId] === undefined || likeShift[drawn.postId] === drawn.liked) return drawn;
                 const on = likeShift[drawn.postId];
                 return { ...drawn, liked: on, likes: Math.max(0, drawn.likes + (on ? 1 : -1)) };
@@ -516,9 +552,9 @@ export function HomePage() {
               : null,
           }}
           endCards={(endCards.data?.builds ?? []).map((build) => ({ id: build.id, title: build.title, href: `/b2/${build.slug}`, facts: classificationFacts(build.classifiedAs).join(" · ") }))}
-          requests={signedIn === null ? { status: "loading" } : publicLoadable(stillOpen, (page) => stillOpenRows(page.posts))}
+          requests={signedIn === null || (signedIn && (threads.isPending || stepThreads.isPending)) ? { status: "loading" } : publicLoadable(stillOpen, (page) => stillOpenRows(page.posts))}
           stillOpenScope={stillOpenScope}
-          threads={threads.data ? yourThreadsOf(threads.data, now) : undefined}
+          threads={homeThreadRows(threads.data ? yourThreadsOf(threads.data, now) : null, stepThreads.data)}
           published={loadable(signedIn, published, (result) => ({
             total: result.total,
             rows: result.rows.map((row) => ({ id: row.id, title: row.title, slug: row.slug, href: `/b2/${row.slug}`, published: row.published_at ? sessionDate(row.published_at, now) : "" })),

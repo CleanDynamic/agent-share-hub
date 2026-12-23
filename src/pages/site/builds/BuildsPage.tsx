@@ -31,25 +31,27 @@
 
 import { PageState } from "@/components/pagestate/PageState";
 import { shownState, type ReadLike } from "@/components/pagestate/pageStateModel";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { SeoHead } from "@/components/SeoHead";
 import { PageArrival } from "@/components/shell/PageArrival";
+import type { TextTab } from "@/components/vision/TextTabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { reportError } from "@/lib/errors/report";
 import { isEmptyLayout, withCalculation, withColumns, withFilterColumns, type BuildsLayout } from "@/lib/build/buildsLayout";
 import { createFilterSet, deleteFilterSet, getFilterSet, joinFilterSet, leaveFilterSet, listMyFilterSets, renameFilterSet, saveFilterSetLayout, setFilterSetPublic, type FilterSet, type FilterSetDetail } from "@/lib/build/filterSets";
-import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getGalleryFacets, getModelCounts, getGalleryStats, listBuildsTable, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
+import { BUILDS_TABLE_PAGE_SIZE, GALLERY_LENSES, countBuildsTable, countGalleryLenses, getClassificationFacets, getCountSpread, getDatasetTitle, getGalleryFacets, getModelCounts, getGalleryStats, listBuildsTable, type BuildsTableOptions, type GalleryFeedSort, type GalleryLens } from "@/lib/build/gallery";
 import { RANGE_KEYS, type RangeKey } from "@/lib/build/galleryRanges";
 import { galleryHref, parseGalleryParams, type GalleryParams, type GalleryViewMode } from "@/lib/build/galleryParams";
+import { topicPath } from "@/lib/build/topics";
 import { LIST_STALE_MS, SLOW_STALE_MS } from "@/lib/query/client";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { t } from "@/lib/theme/tokens";
 
-import { BuildsControl, BuildsLoadingView, ClassificationLoadingView, MapsLoadingView, text } from "./BuildsFrame";
+import { BuildsControl, BuildsLoadingView, ClassificationLoadingView, MapsLoadingView, TopicHeadContext, text } from "./BuildsFrame";
 import type { BuildsFiltersViewProps, SavedSetsProps } from "./BuildsFiltersView";
 import { BuildsView } from "./BuildsView";
 import {
@@ -129,21 +131,42 @@ function NoMatches({ read, filtered, onClear, onShowAll }: { read: ReadLike; fil
   );
 }
 
-export default function BuildsPage() {
+/** CN-08 H27: what a topic's page adds to Builds: its name, the facts every read is held to, its tabs in the lenses' place, and what the
+    open tab draws in the Table's place. */
+export interface BuildsTopic {
+  slug: string;
+  name: string;
+  facts: readonly string[];
+  /** Whether the topic has enough builds is still being asked. */
+  pending: boolean;
+  action: ReactNode;
+  tabs: readonly TextTab[];
+  tab: string;
+  onTab: (tab: string) => void;
+  /** The Steps or Posts tab; null on All. */
+  panel: ReactNode;
+}
+
+export default function BuildsPage({ topic }: { topic?: BuildsTopic }) {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const userId = user?.id ?? null;
-  const params = parseGalleryParams(search);
+  const address = parseGalleryParams(search);
+  /* CN-08: a topic has its own tabs and keeps no saved sets, so a lens or a set in its address is not read. */
+  const params: GalleryParams = topic ? { ...address, lens: "all", set: undefined } : address;
   const view: GalleryViewMode = params.view ?? "table";
   /* BF-14 (B6): with a match applied, the list is asked for the lens and the required filters only: the candidates, every one of
      which the browser checks against the countable filters once all are loaded. */
   const applied = matchOf(params);
-  const listParams = listParamsOf(applied !== null ? requiredOnly(params) : params);
+  const readOf = (of: GalleryParams): BuildsTableOptions => (topic ? { ...listParamsOf(of), within: topic.facts } : listParamsOf(of));
+  const listParams = readOf(applied !== null ? requiredOnly(params) : params);
   const sort = (listParams.sort ?? "newest") as GalleryFeedSort;
-  const go = (next: GalleryParams) => navigate(galleryHref(next), { preventScrollReset: true });
-  const hrefFor = (next: GalleryViewMode) => galleryHref({ ...params, view: next === "table" ? undefined : next });
+  /* CN-08: on a topic's page every filter, view and sort stays on the topic. */
+  const hrefOf = (next: GalleryParams) => galleryHref(next, topic ? topicPath(topic.slug) : undefined);
+  const go = (next: GalleryParams) => navigate(hrefOf(next), { preventScrollReset: true });
+  const hrefFor = (next: GalleryViewMode) => hrefOf({ ...params, view: next === "table" ? undefined : next });
 
   /* The panel's own, for the visit: how every checklist is ordered (BF-07: one order for all, most builds first). */
   const [order, setOrder] = useState<PanelOrder>("count");
@@ -168,7 +191,7 @@ export default function BuildsPage() {
     staleTime: LIST_STALE_MS,
   });
   /* BF-14: while the candidates are more than one page, every filter stays ANDed on the server, as if no match were set. */
-  const andedParams = listParamsOf(params);
+  const andedParams = readOf(params);
   const anded = useInfiniteQuery({
     queryKey: ["build", "listBuildsTable", andedParams],
     initialPageParam: 0,
@@ -183,13 +206,15 @@ export default function BuildsPage() {
   /* BF-08 (C1): the lens counts follow the filters (exact while one is on, so a tab's number is the list's); the old numbers stay
      until the new arrive. */
   const lensFilters = lensCountParams(params);
-  const lensCounts = useQuery({ queryKey: ["build", "countGalleryLenses", lensFilters], queryFn: () => countGalleryLenses(lensFilters), placeholderData: keepPreviousData, staleTime: SLOW_STALE_MS });
+  const lensCounts = useQuery({ queryKey: ["build", "countGalleryLenses", lensFilters], queryFn: () => countGalleryLenses(lensFilters), placeholderData: keepPreviousData, staleTime: SLOW_STALE_MS, enabled: !topic });
   const classification = useQuery({ queryKey: ["build", "getClassificationFacets"], queryFn: getClassificationFacets, staleTime: SLOW_STALE_MS });
   const facets = useQuery({ queryKey: ["build", "getGalleryFacets"], queryFn: getGalleryFacets, staleTime: SLOW_STALE_MS });
   const spread = useQuery({ queryKey: ["build", "getCountSpread"], queryFn: getCountSpread, staleTime: SLOW_STALE_MS });
   const worksOn = useQuery({ queryKey: ["build", "getModelCounts"], queryFn: getModelCounts, staleTime: SLOW_STALE_MS });
   /* SV-24 P1: the reader's filter sets, and the one the address names. Neither waits for another read; signed out, neither is a request. */
-  const mySets = useQuery({ queryKey: ["build", "listMyFilterSets", userId], queryFn: () => listMyFilterSets(), enabled: userId !== null, staleTime: SLOW_STALE_MS });
+  const mySets = useQuery({ queryKey: ["build", "listMyFilterSets", userId], queryFn: () => listMyFilterSets(), enabled: userId !== null && !topic, staleTime: SLOW_STALE_MS });
+  /* CN-07: the Dataset chip's name, asked only when the address holds one. */
+  const datasetName = useQuery({ queryKey: ["build", "getDatasetTitle", params.dataset], queryFn: () => getDatasetTitle(params.dataset as string), enabled: Boolean(params.dataset), staleTime: SLOW_STALE_MS });
   const openSet = useQuery({ queryKey: ["build", "getFilterSet", params.set], queryFn: () => getFilterSet(params.set as string), enabled: Boolean(params.set), staleTime: SLOW_STALE_MS });
 
   /* SV-24 P2: the layout, in the open set when the reader made it and in this browser otherwise. */
@@ -260,7 +285,7 @@ export default function BuildsPage() {
   const loadedRows = builds.map((build) => tableRow(build, now, extras));
   const rows = browserSort ? sortRows(loadedRows, browserSort, params.dir === "asc", by2Column, params.dir2 === "asc") : loadedRows;
   const calculationChoices = calculationOptions(layout.calculations, columns);
-  const loading = shownList.isLoading;
+  const loading = shownList.isLoading || topic?.pending === true;
   /* BF-02 (C2): the rows on screen are the last address's until the new page lands. They stay, and say so. */
   const updating = shownList.isPlaceholderData;
   usePageReady("builds", !loading && (view !== "maps" || mapsSettled));
@@ -324,7 +349,7 @@ export default function BuildsPage() {
   const saveHint = dirty ? "Apply your changes first." : somethingToSave ? undefined : "Choose a filter or change the columns first.";
 
   const savedSets: SavedSetsProps | undefined =
-    userId === null
+    userId === null || topic
       ? undefined
       : {
           rows: (mySets.data ?? []).map((set) => ({ id: set.id, name: set.name, href: setHref(set), isPublic: set.isPublic, note: set.isPublic ? "Public" : undefined, current: params.set === set.id })),
@@ -379,7 +404,7 @@ export default function BuildsPage() {
   /* BF-14: a draft with a match is counted from its candidates, read once while the dialog shows it, and only when they are one
      page; the count request, which ANDs every filter, is not asked for it. */
   const draftMatch = dirty && draft ? matchOf(draft) : null;
-  const draftCandidatesParams = { ...listParamsOf(requiredOnly(draft ?? params)), offset: 0 };
+  const draftCandidatesParams = { ...readOf(requiredOnly(draft ?? params)), offset: 0 };
   const draftCandidates = useQuery({
     queryKey: ["build", "listBuildsTable", draftCandidatesParams],
     queryFn: () => listBuildsTable(draftCandidatesParams),
@@ -391,8 +416,8 @@ export default function BuildsPage() {
       ? draftCandidates.data.builds.filter((build) => conditionsMet(build, draft, now, draftCandidates.data!.countsLive) >= draftMatch).length
       : null;
   const draftCount = useQuery({
-    queryKey: ["build", "countBuildsTable", listParamsOf(draft ?? params)],
-    queryFn: () => countBuildsTable(listParamsOf(draft as GalleryParams)),
+    queryKey: ["build", "countBuildsTable", readOf(draft ?? params)],
+    queryFn: () => countBuildsTable(readOf(draft as GalleryParams)),
     enabled: dirty && draftMatch === null,
     placeholderData: keepPreviousData,
     staleTime: LIST_STALE_MS,
@@ -466,7 +491,7 @@ export default function BuildsPage() {
   );
 
   /* A value's link: the page as it is (the view the reader is on) with the value's facet key added to the filters. */
-  const valueHref = (key: string) => galleryHref({ ...params, facets: [...new Set([...(params.facets ?? []), key])] });
+  const valueHref = (key: string) => hrefOf({ ...params, facets: [...new Set([...(params.facets ?? []), key])] });
 
   const page = (
     <BuildsView
@@ -479,14 +504,14 @@ export default function BuildsPage() {
       onViewIntent={prefetchView}
       filters={filters}
       table={
-        view === "table" && !(shownList.error && !shownList.data)
+        view === "table" && !topic?.panel && !(shownList.error && !shownList.data)
           ? {
               /* BF-14: with a match applied, the lens on screen counts the rows the match leaves; the other lenses' builds are not loaded. */
-              lenses: GALLERY_LENSES.map((lens) => ({ value: lens, label: LENS_LABEL[lens], count: lens === "all" ? undefined : matchLive && lens === params.lens ? builds.length : lensCounts.data?.[lens] })),
-              lens: params.lens,
+              lenses: topic ? topic.tabs : GALLERY_LENSES.map((lens) => ({ value: lens, label: LENS_LABEL[lens], count: lens === "all" ? undefined : matchLive && lens === params.lens ? builds.length : lensCounts.data?.[lens] })),
+              lens: topic ? topic.tab : params.lens,
               setName: openDetail?.name,
-              onLens: (lens) => go({ ...params, lens: lens as GalleryLens }),
-              chips: activeChips(params),
+              onLens: topic ? topic.onTab : (lens) => go({ ...params, lens: lens as GalleryLens }),
+              chips: activeChips(params, datasetName.data ?? null),
               onRemoveChip: (key) => go(withoutChip(params, key)),
               onClearAll: () => go(clearedFilters(params)),
               columns,
@@ -528,7 +553,7 @@ export default function BuildsPage() {
             }
           : null
       }
-      other={shownList.error && !shownList.data ? <ListFailed read={shownList} /> : null}
+      other={view === "table" && topic?.panel ? topic.panel : shownList.error && !shownList.data ? <ListFailed read={shownList} /> : null}
       updating={updating}
     />
   );
@@ -545,7 +570,7 @@ export default function BuildsPage() {
             hrefFor={hrefFor}
             onViewIntent={prefetchView}
             activeCount={activeCount(params)}
-            chips={activeChips(params)}
+            chips={activeChips(params, datasetName.data ?? null)}
             onRemoveChip={(key) => go(withoutChip(params, key))}
             onClearAll={() => go(clearedFilters(params))}
             filters={filters}
@@ -586,7 +611,7 @@ export default function BuildsPage() {
             onViewIntent={prefetchView}
             buildsLabel={buildsLabel}
             activeCount={activeCount(params)}
-            chips={activeChips(params)}
+            chips={activeChips(params, datasetName.data ?? null)}
             onRemoveChip={(key) => go(withoutChip(params, key))}
             onClearAll={() => go(clearedFilters(params))}
             filters={filters}
@@ -605,12 +630,12 @@ export default function BuildsPage() {
 
 
   return (
-    <>
-      <SeoHead title="Builds" description="Things people built with AI, and the exact model versions other people got them working on." path="/builds" />
+    <TopicHeadContext.Provider value={topic ? { name: topic.name, action: topic.action } : null}>
+      <SeoHead title={topic?.name ?? "Builds"} description="Things people built with AI, and the exact model versions other people got them working on." path={topic ? topicPath(topic.slug) : "/builds"} />
       {/* While the first screen loads the page is its loading state, the route's Placeholder; the page fades in over it. */}
       <PageArrival loading={loading} placeholder={<BuildsLoadingView />} region="Builds" onRetry={() => void shownList.refetch()}>
         {loading ? <BuildsLoadingView /> : view === "maps" ? mapsPage : view === "classification" ? classificationPage : page}
       </PageArrival>
-    </>
+    </TopicHeadContext.Provider>
   );
 }

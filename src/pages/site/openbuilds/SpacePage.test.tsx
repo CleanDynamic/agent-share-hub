@@ -105,6 +105,8 @@ describe("SpacePage", () => {
     expect(listPostCards).toHaveBeenCalledWith({ scope: "everyone", spaceId: "s1", includeHidden: true, offset: 0, limit: 20 });
     expect(await screen.findByText("Hidden by @ola · only moderators see this")).toBeInTheDocument();
     expect(screen.getByText("Newest first, by when posted")).toBeInTheDocument();
+    /* CN-13: the page says Evals, so its cards do not. */
+    expect(screen.queryByRole("link", { name: "Evals" })).toBeNull();
   });
 
   it("does not ask for hidden posts for a reader who does not moderate, and shows no moderation", async () => {

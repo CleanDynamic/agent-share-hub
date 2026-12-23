@@ -1,5 +1,5 @@
 /* CA-13 P5 to P8 — the runtime side of a tile in Details, after its own fields: for an agent its helpers, where it is
-   defined (the Code tiles, rule 4), "Read the helpers from code", its trace link and install line; for a prompt or an agent
+   defined (the Code tiles, rule 4), "Read the supporting model calls from code", its trace link and install line; for a prompt or an agent
    its answer shape; for any tile what it took to make, and for a runtime tile what it costs to run. Each change is saved as
    it is made. Nothing here runs anything. */
 
@@ -85,15 +85,15 @@ function ReadFromCode({ codeTiles, definedIn, phone, onRead }: { codeTiles: read
       return;
     }
     onRead(read);
-    const lines = [`Read ${read.helpers.length} ${read.helpers.length === 1 ? "helper" : "helpers"}${read.tools.length ? `, ${read.tools.length} ${read.tools.length === 1 ? "tool" : "tools"}` : ""}${read.model ? " and the model" : ""}.`];
+    const lines = [`Read ${read.helpers.length} ${read.helpers.length === 1 ? "supporting model call" : "supporting model calls"}${read.tools.length ? `, ${read.tools.length} ${read.tools.length === 1 ? "tool" : "tools"}` : ""}${read.model ? " and the model" : ""}.`];
     if (read.setInCode.length) lines.push(`${SET_IN_CODE_LINE}: ${read.setInCode.join(", ")}.`);
     setSaid(lines.join(" "));
     setPasted("");
   };
   const mine = codeTiles.filter((tile) => definedIn.includes(tile.id));
   return (
-    <section aria-label="Read the helpers from code" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <h3 style={{ ...text(textStep.meta, 500, t.text), margin: 0 }}>Read the helpers from code</h3>
+    <section aria-label="Read the supporting model calls from code" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <h3 style={{ ...text(textStep.meta, 500, t.text), margin: 0 }}>Read the supporting model calls from code</h3>
       {mine.map((tile) => (
         <div key={tile.id}>
           <Button style={phone ? BUTTON_PAD : BUTTON_PAD_SMALL_TEXT} variant="secondary" size={phone ? 44 : 32} fontSize={textStep.meta} onClick={() => run(tile.source)}>Read from {tile.label}</Button>
@@ -115,7 +115,7 @@ export interface RuntimeFieldsProps {
   runtime: RuntimeView;
   phone: boolean;
   onRuntime: (id: string, patch: RuntimePatch) => void;
-  /** "Read the helpers from code": the helpers, and the model and tools, as found. */
+  /** "Read the supporting model calls from code": those calls, and the model and tools, as found. */
   onReadHelpers?: (id: string, read: HelpersRead) => void;
 }
 

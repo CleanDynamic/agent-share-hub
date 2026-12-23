@@ -1,10 +1,11 @@
 // UX-05 Part 1: a post as the card draws it. Pure: words and shapes from a Post and the work it names, no reads.
 
 import { stepAndOutputCounts, stepsWords } from "@/lib/build/stepAndOutputCounts";
+import { outsideReference, plainWords, unfold } from "@/lib/references/references";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
-import { kindOfNode } from "@/lib/build/graph";
+import { kindOfNode, madeKindOf } from "@/lib/build/graph";
 import { lightFieldsOf, lightNode, lightSteps, lightTree, rowNumbersOf } from "@/lib/build/lightRows";
-import { groupCountsOfRows, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { groupCountsOfRows, placeNameOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { groupCounts } from "@/pages/site/compose/tileRecipes";
 import { REF_KIND } from "@/lib/build/postRefs";
 import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork";
@@ -19,16 +20,23 @@ export const HEADING_MAX = 140;
 /** The most tiles a build's strip draws. */
 export const STRIP_MAX = 5;
 
+/** CN-04: a text's pasted links as cards after its attachments, and the text without the ones that end a line. */
+export function withLinks(id: string, text: string, attachments: readonly CardAttachment[]): { text: string; attachments: CardAttachment[] } {
+  const unfolded = unfold(text);
+  return { text: unfolded.text, attachments: [...attachments, ...unfolded.cards.map((to) => ({ kind: "link" as const, key: `${id}:${to}`, to }))] };
+}
+
 /** The body's first line (up to 140 characters) and the rest. A long first line is cut at a space and goes on in the text. */
 export function splitBody(body: string): { heading: string; text: string } {
   const trimmed = body.replace(/^\s+/, "");
   const lineEnd = trimmed.indexOf("\n");
   const first = lineEnd === -1 ? trimmed : trimmed.slice(0, lineEnd);
   const rest = lineEnd === -1 ? "" : trimmed.slice(lineEnd + 1);
-  if (first.length <= HEADING_MAX) return { heading: first.trim(), text: rest.trim() };
+  // CN-04: a heading is words only (it is itself a link), and a cut never falls inside a reference.
+  if (plainWords(first).length <= HEADING_MAX) return { heading: plainWords(first).trim(), text: rest.trim() };
   const cut = first.lastIndexOf(" ", HEADING_MAX);
-  const at = cut > 40 ? cut : HEADING_MAX;
-  return { heading: first.slice(0, at).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
+  const at = outsideReference(first, cut > 40 ? cut : HEADING_MAX);
+  return { heading: plainWords(first.slice(0, at)).trim(), text: `${first.slice(at).trim()}${rest ? `\n${rest}` : ""}`.trim() };
 }
 
 /**
@@ -65,6 +73,8 @@ export type CardAttachment =
   | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
   /** CS-13b: a session or a part attached to a post, drawn in full (`PieceView`). */
   | { kind: "piece"; key: string; piece: AttachedPiece }
+  /** CN-04: a pasted link to a build or a piece of one, drawn as its card (`UnfoldedPiece`). */
+  | { kind: "link"; key: string; to: string }
   | { kind: "line"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
@@ -96,6 +106,8 @@ export interface AttachedPiece {
   buildTitle?: string | null;
   /** The builder's handle, for the credit line. */
   builder?: string | null;
+  /** CN-09 H23: the work was edited after the post that carries it. */
+  changed?: boolean;
 }
 
 export const PIECE_COPY = {
@@ -133,7 +145,8 @@ export interface PostCardData {
 /* ── tiles ── */
 
 const kindWord = (node: Pick<CardNode, "type"> & { payload?: unknown }): string => {
-  const kind = kindOfNode(node);
+  // TR-03: a piece a step brought back has a kind too, though it is no step of its own.
+  const kind = kindOfNode(node) ?? madeKindOf(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
 
@@ -156,8 +169,11 @@ const textOf = (value: unknown): string => (typeof value === "string" ? value : 
 const snapshotOf = (attachment: PostAttachment): Record<string, unknown> => attachment.snapshot ?? {};
 const sourceOf = (snapshot: Record<string, unknown>): Record<string, unknown> => (snapshot.source && typeof snapshot.source === "object" ? (snapshot.source as Record<string, unknown>) : {});
 
+/** CN-09 H23: whether any of these steps, read as they are now, was edited after `since`. */
+const editedAfter = (nodes: readonly (CardNode | undefined)[], since: string | undefined): boolean => Boolean(since) && nodes.some((node) => Boolean(node?.updated_at) && Date.parse(node?.updated_at as string) > Date.parse(since as string));
+
 /** One attachment as the card draws it, or null when what it names cannot be read (it is then left out). */
-export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeId">, attachment: PostAttachment, work: CardWork, signed: ReadonlyMap<string, string>): CardAttachment | null {
+export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeId"> & { createdAt?: string }, attachment: PostAttachment, work: CardWork, signed: ReadonlyMap<string, string>): CardAttachment | null {
   const key = `${post.id}:${attachment.position}`;
   const facts = attachment.buildId ? work.builds.get(attachment.buildId) : undefined;
   const nodes = attachment.buildId ? (work.nodes.get(attachment.buildId) ?? []) : [];
@@ -197,14 +213,15 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     const type = node?.type ?? textOf(snapshot.type);
     if (!node && !attachment.snapshot) return null;
     const kind = type ? kindWord({ type, payload: node ? { tested: node.tested, setup: node.setup, step: node.step } : snapshot.payload }) : "Step";
-    /* SW-03a P4: a tile inside a step is "Step 2.3"; a draft's copy keeps the number it was copied with. */
+    /* SW-03a P4: a tile inside a step is "2.3 · Dataset · Step 2"; a draft's copy keeps the number it was copied with. */
     const place = node ? (rowNumbersOf(nodes).get(node.id) ?? null) : null;
     const copiedNumber = !node && typeof snapshot.number === "string" && snapshot.number ? snapshot.number : null;
     const number = place?.number ?? copiedNumber;
     const payload = (snapshot.payload && typeof snapshot.payload === "object" ? snapshot.payload : {}) as Record<string, unknown>;
     // UX-06: a copied code step keeps its lines in `payload.source`.
     const text = node ? (node.text ?? (textOf(node.payload?.source) || node.title) ?? "") : textOf(payload.text) || textOf(payload.source) || textOf(snapshot.note) || textOf(snapshot.title);
-    const head = `Step ${number ? `${number} · ` : "· "}${kind}`.replace("· · ", "· ");
+    // TR-03: "Step 4 · Prompt", "4.2 · Code · Step 4".
+    const head = number ? placeNameOf(number, kind) : `Step · ${kind}`;
     const suggestion = isSuggestionSnapshot(attachment.snapshot);
     // The tile's words: a reply's suggestion is the edit; a published step is read as it is now; a draft's copy is as it was copied.
     const read = suggestion
@@ -233,6 +250,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         suggestion,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
+        changed: !suggestion && editedAfter([node], post.createdAt),
         // CS-16: the step whole, for the tile drawn before (or without) the live read: a code step keeps its lines, as on the build page.
         raw: suggestion ? null : node ? { type: node.type, title: node.title, payload: node.payload ?? { text: node.text ?? "" } } : attachment.snapshot ? snapshot : null,
       },
@@ -267,6 +285,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         raw: attachment.snapshot ? snapshot : null,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
+        changed: published && size === "session" && editedAfter(nodes.filter((node) => node.session === pieceKey), post.createdAt),
       },
     };
   }
@@ -305,11 +324,12 @@ export const STATE_COPY = {
 
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
-  const { heading, text } = splitPost(post);
-  const attachments = post.attachments.flatMap((attachment) => {
+  const { heading, text: words } = splitPost(post);
+  const attached = post.attachments.flatMap((attachment) => {
     const drawn = cardAttachment(post, attachment, context.work, context.signed);
     return drawn ? [drawn] : [];
   });
+  const { text, attachments } = withLinks(post.id, words, attached);
   const digest = context.digests.get(post.id);
   const name = post.author?.name?.trim() || post.author?.handle || "Someone";
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);

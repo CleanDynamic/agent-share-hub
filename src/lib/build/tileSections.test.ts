@@ -64,7 +64,7 @@ describe("the list", () => {
     expect(hint("dataset", "Sample records")).toBe(DATASET_DIALOG_COPY.sampleLine);
     expect(hint("repo", "How to use it")).toBe(REPO_DIALOG_COPY.runLine);
     expect(hint("prompt", "Variables")).toBe(FULL_PROMPT_COPY.variablesLine);
-    expect(hint("agent", "Limits")).toBe(AGENT_DIALOG_COPY.limitsLine);
+    expect(hint("agent", "Other limits")).toBe(AGENT_DIALOG_COPY.limitsLine);
   });
 });
 
@@ -115,7 +115,7 @@ describe("read", () => {
     const tool = readSections(tileView("tool", "full"), buildFacts).sections;
     expect(tool.find((section) => section.key === "permissions")?.value).toMatchObject({ rows: [{ label: "Permissions", value: "Read and write" }] });
     const team = readSections(tileView("team", "full"), buildFacts).sections;
-    expect(team.find((section) => section.key === "pattern")?.value).toMatchObject({ rows: [{ value: "Lead with delegates" }] });
+    expect(team.find((section) => section.key === "pattern")?.value).toMatchObject({ rows: [{ value: "A coordinator assigns the work" }] });
   });
 });
 

@@ -395,6 +395,91 @@ Write ids. Ids never change; labels do (Windsurf became Devin Desktop). A label 
 | `model-apis-gateways-and-inference-providers.hugging-face-inference-endpoints` | Hugging Face Inference Endpoints |
 | `model-apis-gateways-and-inference-providers.replicate` | Replicate |
 | `model-apis-gateways-and-inference-providers.modal` | Modal |
+| `ai-applications.antigravity-cli` | Antigravity CLI |
+| `applications.antigravity-sdk` | Antigravity SDK |
+| `ai-applications.gemini-cli` | Gemini CLI |
+| `ai-applications.opencode` | OpenCode |
+| `ai-applications.amp` | Amp |
+| `ai-applications.cline` | Cline |
+| `ai-applications.kiro` | Kiro |
+| `ai-applications.kiro-cli` | Kiro CLI |
+| `ai-applications.kiro-crew` | Kiro Crew |
+| `ai-applications.goose` | Goose |
+| `ai-applications.aider` | Aider |
+| `ai-applications.claude-in-chrome` | Claude in Chrome |
+| `ai-applications.krea` | Krea |
+| `applications.together-ai` | Together AI |
+| `applications.together-dedicated` | Together dedicated inference |
+| `ai-applications.pika` | Pika |
+| `ai-applications.pika-agent` | Pika Agent |
+| `ai-applications.elevencreative` | ElevenCreative |
+| `ai-applications.elevenagents` | ElevenAgents |
+| `ai-applications.meshy` | Meshy |
+| `ai-applications.tripo-studio` | Tripo Studio |
+| `ai-applications.ltx-desktop` | LTX Desktop |
+| `ai-applications.recraft-studio` | Recraft Studio |
+| `ai-applications.langsmith-managed-agents` | LangSmith Managed Agents |
+| `applications.openai-api` | OpenAI API |
+| `applications.claude-api` | Claude API |
+| `applications.gemini-api` | Gemini API |
+| `applications.meta-model-api` | Meta Model API |
+| `applications.mistral-cloud` | Mistral Cloud |
+| `applications.reka-gateway` | Reka Gateway |
+| `ai-applications.qwen-code` | Qwen Code |
+| `ai-applications.qwen-studio` | Qwen Studio |
+| `ai-applications.grok-build` | Grok Build |
+| `ai-applications.grok-bot` | Grok Bot |
+| `ai-applications.roo-code` | Roo Code |
+| `ai-applications.roo-code-cloud` | Roo Code Cloud |
+| `ai-applications.roomote` | Roomote |
+| `ai-applications.chatgpt-cloud-browser` | ChatGPT cloud browser |
+| `ai-applications.chatgpt-desktop-browser` | ChatGPT desktop browser |
+| `ai-applications.chatgpt-chrome-extension` | ChatGPT Chrome extension |
+| `ai-applications.comet` | Comet |
+| `ai-applications.perplexity-computer` | Perplexity Computer |
+| `applications.perplexity-api` | Perplexity API |
+| `applications.fal` | fal |
+| `ai-applications.leonardo-ai` | Leonardo.Ai |
+| `ai-applications.freepik` | Freepik |
+| `ai-applications.runway` | Runway |
+| `applications.runway-dev` | Runway Dev |
+| `ai-applications.claude-console` | Claude Console |
+| `ai-applications.claude-managed-agents` | Claude Managed Agents |
+| `applications.amazon-bedrock` | Amazon Bedrock |
+| `ai-applications.bedrock-agentcore` | Amazon Bedrock AgentCore |
+| `applications.agentcore-browser` | AgentCore Browser |
+| `applications.agentcore-code-interpreter` | AgentCore Code Interpreter |
+| `applications.gemini-platform` | Gemini platform |
+| `ai-applications.google-ai-studio-build` | Google AI Studio Build |
+| `applications.microsoft-foundry` | Microsoft Foundry |
+| `ai-applications.foundry-agent-service` | Foundry Agent Service |
+| `ai-applications.conductor` | Conductor |
+| `ai-applications.conductor-cloud` | Conductor Cloud |
+| `applications.browserbase` | Browserbase |
+| `ai-applications.cursor-cloud-agents` | Cursor Cloud Agents |
+| `ai-applications.copilot-cli` | GitHub Copilot CLI |
+| `ai-applications.copilot-cloud-agent` | GitHub Copilot cloud agent |
+| `ai-applications.codex-cloud` | Codex cloud |
+| `applications.codex-app-server` | Codex App Server |
+| `applications.openai-agents-api` | OpenAI Agents API |
+| `ai-applications.devin-local` | Devin Local |
+| `ai-applications.devin-cli` | Devin CLI |
+| `applications.base44-backend` | Base44 backend |
+| `applications.comfy` | Comfy |
+| `applications.canva-dev-mcp` | Canva Dev MCP |
+| `applications.scaledown-agent` | ScaleDown Agent |
+| `applications.shopify-shop-mcp` | Shopify Shop MCP |
+| `applications.twilio-labs-mcp` | Twilio Labs MCP |
+| `applications.grafana-mcp` | Grafana MCP server |
+| `applications.tailscale-aperture` | Tailscale Aperture |
+| `ai-applications.adobe-firefly` | Adobe Firefly |
+| `ai-applications.heygen` | HeyGen |
+| `ai-applications.zcode` | ZCode |
+| `ai-applications.autoclaw` | AutoClaw |
+| `ai-applications.letta-code` | Letta Code |
+| `ai-applications.netlify-agent-runners` | Netlify Agent Runners |
+| `ai-applications.google-stitch` | Google Stitch |
+| `ai-applications.deepseek-harness` | DeepSeek Harness |
 <!-- end of classification ids -->
 
 ## Gaps

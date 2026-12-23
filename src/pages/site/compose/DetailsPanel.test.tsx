@@ -119,7 +119,7 @@ describe("the sections", () => {
   it("are the tile's, in the window's order, each a label with its count under it", () => {
     panel();
     const sections = screen.getAllByTestId("details-section");
-    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Model", "Model settings", "Variables"]);
+    expect(sections.map((section) => section.querySelector("h4")?.textContent)).toEqual(["Inputs", "Prompt", "Response", "Outputs", "Route", "Model settings", "Variables"]);
     expect(within(sections[0]).getByTestId("details-count").textContent).toBe("2 inputs");
     expect(within(sections[1]).getByTestId("details-count").textContent).toBe("19 words");
     expect(within(sections[3]).getByTestId("details-count").textContent).toBe("3 outputs");
@@ -128,7 +128,7 @@ describe("the sections", () => {
 
   // UX-02 P9: in place of "Not set: … Edit to add them.", one Add details control that opens the window Edit opens.
   it("do not draw the empty ones, and end with one Add details, which opens the editor", () => {
-    const props = panel({ view: tileView("agent", "empty") });
+    const props = panel({ view: tileView("tool", "empty") });
     expect(screen.queryByText(/^Not set: /)).toBeNull();
     expect(screen.getAllByTestId("details-add")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Add details" }));

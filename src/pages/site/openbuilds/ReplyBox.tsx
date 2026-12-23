@@ -51,6 +51,7 @@ import { replyStepInput, replyStepsLive } from "@/lib/openbuilds/replySteps";
 import { EMPTY_REPLY, pieceKey, REPLY_PIECES_MAX, replyHasContent, sendReply, type ReplyDraft, type ReplyPiece } from "./sendReply";
 import { StepTileEditor } from "./StepTileEditor";
 import { PhoneReplyBar, attachmentLabel } from "./PhoneReplyBar";
+import { useReferenceField } from "@/components/references/useReferenceField";
 import { PageLink } from "@/lib/routing/PageLink";
 import { attachmentOf, inputOf } from "./sendPost";
 
@@ -89,6 +90,8 @@ export interface ReplyBoxProps {
   buildReplyTo?: string;
   /** CM-07: open with Attach work's menu open (Shared work's "Have a step, session or build to share?"). */
   attachOpen?: boolean;
+  /** CN-04: the build the post is about: its steps come first when a reference is typed. */
+  buildSlug?: string | null;
   /** After a reply is in the Thread (the box goes back to the foot). */
   onSent?: () => void;
   /** Prompt 21: the phone's pinned reply bar, in place of the Card. The logic below is the same. */
@@ -148,7 +151,7 @@ function PieceWell({ tag, source, scope, onRemove }: { tag: string; source: stri
 
 const SIZE_OF: Record<string, string> = { build: "build", part: "part", session: "session", step: "step" };
 
-export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, onSent, bar = false, suggest = null }: ReplyBoxProps) {
+export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest = null }: ReplyBoxProps) {
   const qc = useQueryClient();
   const { user, profile } = useAuth();
   const viewerId = user?.id ?? null;
@@ -164,13 +167,15 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
   const [edit, setEdit] = useState<SuggestionDraft | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
-  const field = useInteractive<HTMLTextAreaElement>();
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
   const change = (next: Partial<ReplyDraft>) => {
     setNotice(null);
     setDraft((current) => ({ ...current, ...next }));
   };
+
+  const reference = useReferenceField({ value: draft.body, onChange: (body) => change({ body }), buildSlug, above: bar });
+  const field = useInteractive<HTMLTextAreaElement>({ onBlur: reference.close });
 
   /** Read what the work pieces name, so their wells and the pending reply can draw them. */
   const readWork = async (pieces: readonly ReplyPiece[]) => {
@@ -308,8 +313,8 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           id={REPLY_BOX_ID}
           fieldId={`reply-box-${parentId}`}
           placeholder={REPLY_PLACEHOLDER}
-          body={draft.body}
-          onBody={(body) => change({ body })}
+          field={{ ...reference.field, onBlur: reference.close }}
+          list={reference.list}
           area={area}
           viewerId={viewerId}
           signInTo={signInTo}
@@ -347,16 +352,18 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
         <label htmlFor={`reply-box-${parentId}`}>
           <VisuallyHidden>Reply</VisuallyHidden>
         </label>
+        <div style={{ position: "relative" }}>
         <textarea
           id={`reply-box-${parentId}`}
           ref={area}
-          value={draft.body}
           rows={3}
           placeholder={REPLY_PLACEHOLDER}
-          onChange={(event) => change({ body: event.target.value })}
+          {...reference.field}
           {...field.handlers}
-          style={{ boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}
+          style={{ display: "block", boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}
         />
+        {reference.list}
+        </div>
         {wells.map((well) =>
           well.drawn?.kind === "picture" ? (
             <div key={well.key} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>

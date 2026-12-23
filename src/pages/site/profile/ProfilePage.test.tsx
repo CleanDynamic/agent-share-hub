@@ -91,7 +91,15 @@ describe("the first screen", () => {
     await screen.findAllByTestId("profile-feed-item");
     expect(calls.slice(0, 3).sort()).toEqual(["feed", "side", "summary"]);
     expect(stubs.feed).toHaveBeenCalledWith("maya", expect.objectContaining({ filter: "all", cursor: null }));
-    expect(screen.getByTestId("profile-record").textContent).toBe("rebuilt from 6 times");
+    /* CN-13: the side column says how often, so the head does not. */
+    expect(screen.getByTestId("profile-side-others").textContent).toContain("Rebuilt from here 6 times");
+    expect(screen.queryByTestId("profile-record")).toBeNull();
+  });
+
+  it("says how often in the head when the owner hides What others did with it", async () => {
+    stubs.summary.mockResolvedValue(summary({ settings: { feedFilter: "all", buildDisplay: "first_post", sideSections: [{ key: "others", hidden: true }], notesVisible: "everyone", levelVisible: "everyone" } }));
+    renderAt("/profile/maya");
+    expect((await screen.findByTestId("profile-record")).textContent).toBe("rebuilt from 6 times");
   });
 
   it("opens on ?show=, which wins over the owner's filter", async () => {

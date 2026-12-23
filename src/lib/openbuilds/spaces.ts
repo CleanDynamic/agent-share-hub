@@ -52,6 +52,21 @@ export async function listMySpaces(): Promise<MySpace[]> {
   return rows.flatMap((row) => (row.space ? [{ ...toSpace(row.space), role: row.role }] : []));
 }
 
+export interface OpenSpace extends Space {
+  /** Every post in it. */
+  posts: number;
+}
+
+/** The most spaces read to fill the Spaces panel. */
+const OPEN_SPACES_READ = 50;
+
+/** CN-06 H5: spaces with how many posts each holds, newest first (the count orders nothing). Invite-only spaces have no Join, so they are left out. One request. */
+export async function listOpenSpaces(): Promise<OpenSpace[]> {
+  const response = await db.from("spaces").select(`${SPACE_COLUMNS}, post_spaces(count)`).neq("who_can_post", "invite").order("created_at", { ascending: false }).limit(OPEN_SPACES_READ);
+  if (response.error) throw postLayerError("listOpenSpaces", response);
+  return ((response.data ?? []) as unknown as (SpaceRow & { post_spaces: { count: number }[] | null })[]).map((row) => ({ ...toSpace(row), posts: row.post_spaces?.[0]?.count ?? 0 }));
+}
+
 /** One space by its slug, or null. */
 export async function getSpace(slug: string): Promise<Space | null> {
   const response = await db.from("spaces").select(SPACE_COLUMNS).eq("slug", slug.trim().toLowerCase()).limit(1).maybeSingle();

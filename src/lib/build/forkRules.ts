@@ -15,6 +15,7 @@
 // are different: the copy is a new build that has not run, so a figure it carried would claim the original's evidence on its first
 // day, as an inherited "reproduced 12 times" would. The method is yours to keep; the evidence stays with the build that earned it.
 
+import { VERSION_KEYS } from "./agentVersions";
 import { DECISION_TYPE, checkLine, decisionOf } from "./decision";
 
 type Payload = Record<string, unknown>;
@@ -37,6 +38,17 @@ export function methodOf<T extends object | null | undefined>(payload: T): T {
   const out: Payload = { ...payload };
   for (const key of EVIDENCE_KEYS) delete out[key];
   for (const key of SOURCE_KEYS) delete out[key];
+  // AG-01: an agent's earlier setups are the original's history, not its method: a copy starts at its first version.
+  // (A dataset's or a system prompt's own `version` is words, and stays.)
+  if (typeof out.version === "number") for (const key of VERSION_KEYS) delete out[key];
+  delete out.agent_version;
+  if (Array.isArray(out.uses) && out.uses.some((use) => isRecord(use) && "agent_version" in use)) {
+    out.uses = out.uses.map((use) => {
+      if (!isRecord(use)) return use;
+      const { agent_version: _used, ...rest } = use;
+      return rest;
+    });
+  }
   if (Array.isArray(out.helpers)) {
     out.helpers = out.helpers.map((helper) => {
       if (!isRecord(helper)) return helper;

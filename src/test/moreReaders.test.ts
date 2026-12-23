@@ -429,7 +429,7 @@ describe("MC-12 Part 3: finish_import keeps a source that is not a session", () 
   });
 
   it("every new reader is registered, before the transcript fallback, and no two claim each other's files", () => {
-    expect(INTAKE_READERS.map((x) => x.id)).toEqual(["lovable", "claude", "chatgpt", "claude-code", "codex", "gemini-cli", "notebook", "n8n", "comfyui", "transcript"]);
+    expect(INTAKE_READERS.map((x) => x.id)).toEqual(["lovable", "claude", "chatgpt", "claude-code", "codex", "gemini-cli", "atif", "opencode", "opencode-2", "amp", "goose", "kiro", "copilot-cli", "gemini-cli-share", "aider", "claude-code-export", "n8n-execution", "notebook", "n8n", "comfyui", "transcript"]);
     const files: [string, IntakeFile][] = [
       ["chatgpt", exportFileOf()],
       ["gemini-cli", intakeFile(text("gemini-cli-0.64.0.jsonl"))],

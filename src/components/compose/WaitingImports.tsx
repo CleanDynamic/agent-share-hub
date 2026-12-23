@@ -20,6 +20,7 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import { keysRemovedLine, type WaitingImport } from "@/lib/build/imports";
+import { toolLabel } from "@/lib/build/making";
 import { bodyText, labelText } from "@/components/build/tokens";
 import { workspaceCard } from "@/components/shell/WorkspaceBar";
 import { r } from "@/lib/theme/radius";
@@ -57,9 +58,10 @@ function plural(count: number, one: string, many: string): string {
  * the destination step (EX-P10), which names the tool in the sentence saying
  * where a target draft came from.
  */
-export function importToolName(item: Pick<WaitingImport, "client">): string | null {
+export function importToolName(item: Pick<WaitingImport, "client" | "provenance">): string | null {
   if (!item.client) return null;
-  return TOOL_NAMES[item.client] ?? null;
+  // RT-10: any harness by its id, and one the row could not name yet from what the sender said.
+  return TOOL_NAMES[item.client] ?? toolLabel(item.client) ?? toolLabel(item.provenance?.client);
 }
 
 /**

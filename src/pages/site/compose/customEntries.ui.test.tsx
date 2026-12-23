@@ -3,6 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AnotherModelDialog } from "./AnotherModelDialog";
 import { AddToolDialog, TOOL_DIALOG_COPY, type AddToolDialogProps } from "./AddToolDialog";
 import { ModelPicker } from "./ModelPicker";
 import { next, questionTitle } from "./progressionKit";
@@ -102,8 +103,8 @@ describe("Add a tool: a pasted config (Part 3)", () => {
 
 describe("ModelPicker: another model (Part 4)", () => {
   const openAnother = () => {
-    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    fireEvent.click(screen.getByRole("button", { name: "model" }));
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
   };
 
   it("a name alone saves as a typed model did", () => {
@@ -148,8 +149,8 @@ describe("ModelPicker: a custom model it already holds", () => {
     const onEntry = vi.fn();
     render(<ModelPicker tool={null} anyWithoutTool value={LORA} onChange={vi.fn()} onEntry={onEntry} phone={false} />);
     const button = screen.getByRole("button", { name: "model Desk chart style" });
-    fireEvent.keyDown(button, { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Desk chart style");
     expect(screen.getByRole("radio", { name: "LoRA" }).getAttribute("aria-checked")).toBe("true");
     expect((screen.getByLabelText("Link") as HTMLInputElement).value).toBe("huggingface.co/me/desk-chart");
@@ -157,12 +158,28 @@ describe("ModelPicker: a custom model it already holds", () => {
     expect(onEntry).toHaveBeenCalledWith(LORA);
   });
 
+  it("Built on offers every kind of model, and the kind its tool runs first once Ran in is set", () => {
+    const onEntry = vi.fn();
+    const heads = () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Built on/ }));
+      return screen.getAllByTestId("model-group").map((head) => head.textContent);
+    };
+    const started = render(<AnotherModelDialog max={40} start="Workshop style" onName={vi.fn()} onEntry={onEntry} onClose={vi.fn()} />);
+    expect(heads()).toEqual(["Text models", "Image models", "Video models", "Audio models", "Music models", "Decision models"]);
+    started.unmount();
+    render(<AnotherModelDialog max={40} startEntry={{ custom: true, kind: "model", name: "Workshop style", ran_in: "comfyui" }} start="Workshop style" onName={vi.fn()} onEntry={onEntry} onClose={vi.fn()} />);
+    expect(heads().slice(0, 2)).toEqual(["Image models", "Text models"]);
+    fireEvent.click(screen.getByRole("option", { name: "FLUX.2 [klein] 9B" }));
+    fireEvent.click(screen.getByTestId("progression-primary"));
+    expect(onEntry).toHaveBeenCalledWith({ custom: true, kind: "model", name: "Workshop style", built_on: "FLUX.2 [klein] 9B", ran_in: "comfyui" });
+  });
+
   it("Built on, inside the window, asks for a name only, so the window never opens a copy of itself", () => {
     render(<ModelPicker tool={null} anyWithoutTool value={null} onChange={vi.fn()} onEntry={vi.fn()} phone={false} />);
-    fireEvent.keyDown(screen.getByRole("button", { name: "model" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
-    fireEvent.keyDown(screen.getByRole("button", { name: "Built on" }), { key: "Enter" });
-    fireEvent.click(screen.getByRole("menuitem", { name: "Another model" }));
+    fireEvent.click(screen.getByRole("button", { name: "model" }));
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
+    fireEvent.click(screen.getByRole("button", { name: "Built on" }));
+    fireEvent.click(screen.getByRole("option", { name: "Another model" }));
     const windows = screen.getAllByTestId("another-model");
     expect(windows).toHaveLength(2);
     expect(within(windows[1]).getAllByTestId("field-row").map((row) => row.firstChild?.textContent)).toEqual(["Name"]);

@@ -6,6 +6,7 @@
 // that feature is off. Off draws nothing: no Space information, no examples, no Propose a space, no redirects, no Report this work.
 // Until then the creator runs the space, as the migration's backfill will say.
 
+import { plainWords } from "@/lib/references/references";
 import { currentUserId } from "@/lib/social/types";
 
 import { isMissingColumn } from "./postColumns";
@@ -280,7 +281,7 @@ export function redirectsOf(rows: readonly MoveRow[]): PostMove[] {
     .flatMap((row) => {
       if (seen.has(row.post_id) || !row.to || row.post?.hidden_by) return [];
       seen.add(row.post_id);
-      const title = row.post?.title?.trim() || (row.post?.body ?? "").split("\n").map((line) => line.trim()).find(Boolean) || "A post";
+      const title = row.post?.title?.trim() || plainWords(row.post?.body ?? "").split("\n").map((line) => line.trim()).find(Boolean) || "A post";
       return [{ postId: row.post_id, title, to: { slug: row.to.slug, name: row.to.name }, reason: row.reason, movedAt: row.moved_at }];
     });
 }

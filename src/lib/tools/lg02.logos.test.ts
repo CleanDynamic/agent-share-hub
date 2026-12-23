@@ -44,9 +44,9 @@ const isMaker = (row: Record<string, string>) => row.where.split(";").map((w) =>
 
 describe("LG-02: logos.csv's tool list and model makers", () => {
   it("reads the rows the reference counts", () => {
-    expect(ROWS).toHaveLength(251);
-    expect(ROWS.filter((row) => row.status === "add" && inToolList(row))).toHaveLength(31);
-    expect(ROWS.filter((row) => row.status === "add" && isMaker(row)).map((row) => row.name).sort()).toEqual(["Alibaba", "TypeSafe"]);
+    expect(ROWS).toHaveLength(341); // RT-09: 90 more, for the research's products and model makers
+    expect(ROWS.filter((row) => row.status === "add" && inToolList(row))).toHaveLength(55);
+    expect(ROWS.filter((row) => row.status === "add" && isMaker(row)).map((row) => row.name).sort()).toEqual(["AI21", "Alibaba", "Amazon", "Baidu", "Cohere", "Krea", "Lightricks", "Luma", "Recraft", "Reka", "Runway", "Tencent", "TypeSafe"]);
   });
 
   it("gives every tool-list row marked add its key", () => {

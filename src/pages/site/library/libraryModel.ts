@@ -104,7 +104,7 @@ export interface LibraryCard {
   href: string;
 }
 
-export type ChangeTag = "EDITED" | "REMOVED" | "REBUILD";
+export type ChangeTag = "EDITED" | "REMOVED";
 
 export interface LibraryChange {
   id: string;
@@ -284,34 +284,54 @@ export function addressSearch(params: URLSearchParams, next: Partial<LibraryAddr
 }
 
 
-/* ── the changes (SV-15) ── */
+/* ── the changes (SV-15; CN-09 H12: a saved piece's edits, removals and lost access, and nothing else) ── */
 
 /** How far back the changes list looks. The Library has no "last visit" of its own, and Home's marker moves on every visit. */
 export const CHANGES_WINDOW_DAYS = 14;
 
-const handleOf = (person: { handle: string | null; name: string }) => (person.handle ? `@${person.handle}` : person.name);
+export const CHANGES_COPY = {
+  changes: (n: number): string => `${n} ${n === 1 ? "change" : "changes"}`,
+  window: `Last ${CHANGES_WINDOW_DAYS} days`,
+  edited: (n: number): string => `${n} edited`,
+  removed: (n: number): string => `${n} removed`,
+  lines: (n: number): string => `${n} ${n === 1 ? "line" : "lines"} changed`,
+  kept: "your saved copy is kept",
+  /** Under the two versions: "1 line changed since you saved it on 12 Oct". */
+  sinceSaved: (n: number, on: string): string => `${n > 0 ? CHANGES_COPY.lines(n) : "Edited"} since you saved it on ${on}`,
+} as const;
 
-/** The changes on the reader's SAVED builds, as the list draws them. Builds they made are Home's and Builds' to report. */
-export function libraryChanges(events: readonly ActivityEvent[], now: number): LibraryChange[] {
-  return events
-    .filter((event) => event.role === "saver")
-    .map((event): LibraryChange => {
-      const age = shortAgo(event.at, now);
-      switch (event.kind) {
-        case "rebuild":
-          return { id: event.id, tag: "REBUILD", item: event.buildTitle, detail: `rebuilt by ${handleOf(event.rebuilder)}`, age };
-        case "edited":
-          return { id: event.id, tag: "EDITED", item: itemTitle(event.item), detail: "its source was edited after you saved it", age };
-        case "removed":
-          return { id: event.id, tag: "REMOVED", item: itemTitle(event.item), detail: "its source is gone; your saved copy is kept", age };
-      }
-    });
+/** How many lines two versions differ by: a line that was reworded counts once. */
+export function linesChanged(diff: { saved: readonly { change?: string }[]; current: readonly { change?: string }[] }): number {
+  const marked = (lines: readonly { change?: string }[]) => lines.filter((line) => line.change).length;
+  return Math.max(marked(diff.saved), marked(diff.current));
 }
 
-/** The figure and meta for the list: "3 changes", "1 rebuilt". */
+/** "12 Oct", with the year when it is not this one. */
+export function savedOn(iso: string, now: number): string {
+  const at = new Date(iso);
+  return at.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(at.getFullYear() === new Date(now).getFullYear() ? null : { year: "numeric" }) });
+}
+
+/** The changes to the reader's saved pieces, as the list draws them. `lines`: how many lines changed, by saved item, where it is known. */
+export function libraryChanges(events: readonly ActivityEvent[], now: number, lines: ReadonlyMap<string, number> = new Map()): LibraryChange[] {
+  return events.flatMap((event): LibraryChange[] => {
+    if (event.role !== "saver") return [];
+    if (event.kind === "edited") {
+      const n = lines.get(event.item.id) ?? 0;
+      return [{ id: event.id, tag: "EDITED", item: itemTitle(event.item), detail: n > 0 ? CHANGES_COPY.lines(n) : "", age: shortAgo(event.at, now) }];
+    }
+    // Nothing records when a source went, so a removal carries no age.
+    if (event.kind === "removed") return [{ id: event.id, tag: "REMOVED", item: itemTitle(event.item), detail: CHANGES_COPY.kept, age: "" }];
+    return [];
+  });
+}
+
+/** The figure and meta for the list: "2 changes", "Last 14 days · 1 edited · 1 removed". */
 export function changesFigure(rows: readonly LibraryChange[]): { figure: string; parts: { text: string; tone?: "evidence" | "lit" }[] } {
   const count = (tag: ChangeTag) => rows.filter((row) => row.tag === tag).length;
-  const parts: { text: string; tone?: "evidence" | "lit" }[] = [];
-  if (count("REBUILD")) parts.push({ text: `${count("REBUILD")} rebuilt` });
-  return { figure: `${rows.length} ${rows.length === 1 ? "change" : "changes"}`, parts: [{ text: `Last ${CHANGES_WINDOW_DAYS} days` }, ...parts] };
+  const [edited, removed] = [count("EDITED"), count("REMOVED")];
+  return {
+    figure: CHANGES_COPY.changes(rows.length),
+    parts: [{ text: CHANGES_COPY.window }, ...(edited ? [{ text: CHANGES_COPY.edited(edited) }] : []), ...(removed ? [{ text: CHANGES_COPY.removed(removed) }] : [])],
+  };
 }

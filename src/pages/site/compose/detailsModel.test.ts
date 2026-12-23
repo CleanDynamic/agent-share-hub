@@ -39,7 +39,7 @@ describe("how it runs", () => {
       ["ongoing", "Keeps working on an ongoing goal", true],
     ]);
     expect(RUNS_CHOICES.map((choice) => choice.field?.kind ?? null)).toEqual([null, "text", "text", "text", "count", null, "code", "text", "text"]);
-    expect(RUNS_CHOICES[4].field).toMatchObject({ min: 2, max: 20 });
+    expect(RUNS_CHOICES[4].field).toMatchObject({ min: 1, max: Number.MAX_SAFE_INTEGER }) /* AG-08: any whole number from 1. */;
     expect(RUNS_CHOICES.slice(1, 4).map((choice) => (choice.field as { max: number }).max)).toEqual([60, 60, 80]);
   });
 

@@ -45,12 +45,14 @@ export const WORK_COPY = {
   suggestion: "Suggestion",
   used: "Used",
   changedSince: "Changed since this comment",
+  /** CN-09 H23: the same line on a post's attachment, and on a step copied into a draft. */
+  changedSincePost: "Changed since this post",
+  changedSinceAdded: "Changed since you added it",
   seeNow: (place: string) => `See ${place} now`,
   gone: "This piece is no longer in the build.",
   deleted: "Comment deleted",
   /** The box. */
   quoteRemove: "Take the quote off",
-  quoting: "Quoting",
   suggestingNote: "Your changes are marked against the original. Add a note for the builder.",
   suggestingNoChange: "Change the text, model or tool to suggest an edit.",
   spansMore: "This edit covers more than one part.",
@@ -59,7 +61,6 @@ export const WORK_COPY = {
   suggestModel: "Model",
   suggestTool: "Tool",
   /** Output. */
-  attachOutput: "Attach an output",
   attachImage: "Image",
   attachFile: "File",
   attachText: "Text",

@@ -296,3 +296,22 @@ Deno.test("MC-06: uploaded bytes are checked against the declaration; a mismatch
   assertEquals((bad.result.structuredContent!.files as Array<{ state: string }>)[0].state, "refused");
   assertEquals(bad.removed, [path]);
 });
+
+Deno.test("CN-12: rebuild_of credits the posted build after the draft is stored, and says so", async () => {
+  const rpc = (c: Call) => (c.fn === "credit_composed_rebuild" ? { data: { slug: "loaf" } } : CREATED(c));
+  const r = await call("openbuilds_create_draft", { document: iht(), rebuild_of: "/b2/loaf" }, { live: true, rpc });
+  assertEquals(r.rpcs.map((c) => c.fn), ["create_composed_draft", "credit_composed_rebuild"]);
+  assertEquals(r.rpcs[1].args, { _draft_id: DRAFT_ID, _slug: "loaf" });
+  assertEquals(String(r.result.structuredContent?.rebuild_of).endsWith("/b2/loaf"), true);
+  assertStringIncludes(r.text, "credited");
+});
+
+Deno.test("CN-12: before the migration the draft is stored and the reply says it is not credited; a wrong address stores nothing", async () => {
+  const rpc = (c: Call) => (c.fn === "credit_composed_rebuild" ? { error: { code: "PGRST202", message: "x" } } : CREATED(c));
+  const r = await call("openbuilds_create_draft", { document: iht(), rebuild_of: "/b2/loaf" }, { live: true, rpc });
+  assertEquals(r.result.structuredContent?.rebuild_of, null);
+  assertStringIncludes(r.text, "not credited as a rebuild");
+  const bad = await call("openbuilds_create_draft", { document: iht(), rebuild_of: "https://elsewhere.test/b2/loaf" }, { live: true, rpc });
+  assertEquals(bad.result.isError, true);
+  assertEquals(bad.rpcs.length, 0);
+});

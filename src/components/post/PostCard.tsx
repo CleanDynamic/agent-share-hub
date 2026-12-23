@@ -18,7 +18,8 @@ import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { StepStripTiles, tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
+import { ReferenceText } from "@/components/references/ReferenceText";
+import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
@@ -27,9 +28,12 @@ import { radiusVar } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
+import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 import { AttachedStep } from "./AttachedStep";
+import { BuildAttachment } from "./BuildAttachment";
 import { usePieceState } from "./pieceStateContext";
 import { PostControl } from "./postControls";
+import { UnfoldedPiece } from "./UnfoldedPiece";
 import { STATE_COPY, firstName, repliesWords, sessionsWords, type CardAttachment, type PostCardData } from "./postCardModel";
 import type { Post } from "@/lib/build/thread";
 
@@ -69,7 +73,14 @@ export interface PostCardProps {
   phone?: "home" | "list";
   /** Prompt 29a: Home's topic at X's proportions: the post's grid and sizes, the lead line at the post text size in 600, the text in Text 2, Like, Reply and Save at X's places. */
   x?: XSize;
+  /** CN-05 H6: why the card is in the reader's feed, after the time. The caller gives none when the card's space already says it. */
+  reason?: string | null;
+  /** CN-06 H10: where Answer with a build goes: after "Open in the build" on the last piece the post attaches, or on its own line. The topic page only. */
+  answerTo?: string;
 }
+
+/** CN-06 H10. */
+export const ANSWER_WITH_BUILD = "Answer with a build";
 
 /** The phone's More: three dots at 18 in Text 3, a 32 hit area with the touch target reaching 44 round it. */
 function PhoneMore({ onPress }: { onPress: () => void }) {
@@ -113,19 +124,6 @@ function SpaceLink({ to, children }: { to: string; children: string }) {
   );
 }
 
-/** Synth 11: attached work as a Card: "Build" in Text 3, the name 15/600, the facts in 13 Text 3 joined by " · " (its sessions and steps), then the steps. */
-function BuildAttachment({ attachment, onPickTile, renderTile }: { attachment: Extract<CardAttachment, { kind: "build" }>; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
-  const facts = [attachment.sessions > 0 ? sessionsWords(attachment.sessions) : null, attachment.steps > 0 ? `${attachment.steps} ${attachment.steps === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · ");
-  return (
-    <div data-testid="post-card-build" style={{ background: t.module, borderRadius: 12, padding: "12px 14px" }}>
-      <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>Build</div>
-      <div style={{ ...plain, marginTop: 2, fontSize: 15, fontWeight: 600, lineHeight: "20px", overflowWrap: "anywhere" }}>{attachment.title}</div>
-      {facts ? <div style={{ ...plain, fontSize: 13, lineHeight: "16px", color: t.label }}>{facts}</div> : null}
-      <StepStripTiles tiles={attachment.tiles} openLabel={STATE_COPY.requested} margin="8px 0 0" onPick={onPickTile} renderTile={renderTile} />
-    </div>
-  );
-}
-
 /** A topic's pictures and videos, exactly as a build's posts draw them: the post media grid, opening full size in the viewer. Nothing here is drawn another way. */
 export function PicturesBlock({ pictures, build }: { pictures: readonly Extract<CardAttachment, { kind: "picture" }>[]; /** The one build the post attaches: its Map comes last. */ build?: { slug: string; title: string } | null }) {
   const nodes = pictures.map((picture) => ({ type: "postMedia", attrs: { mediaId: picture.path, w: null, h: null, alt: "", crop: null, aspect: null, zoom: null, warn: [], width: 100, caption: "" } }));
@@ -152,9 +150,10 @@ export function attachedBuildOf(attachments: readonly CardAttachment[]): { slug:
   return slug ? { slug: decodeURIComponent(slug), title: builds[0].title } : null;
 }
 
-export function AttachmentView({ attachment, onPickTile, renderTile }: { attachment: CardAttachment; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
+export function AttachmentView({ attachment, onPickTile, renderTile, after }: { attachment: CardAttachment; after?: ReactNode; onPickTile?: (id: string) => void; renderTile?: PostCardProps["renderTile"] }) {
   if (attachment.kind === "build") return <BuildAttachment attachment={attachment} onPickTile={onPickTile} renderTile={renderTile} />;
-  if (attachment.kind === "step" || attachment.kind === "piece") return <AttachedStep attachment={attachment} />;
+  if (attachment.kind === "step" || attachment.kind === "piece") return <AttachedStep attachment={attachment} after={after} />;
+  if (attachment.kind === "link") return <UnfoldedPiece to={attachment.to} />;
   if (attachment.kind === "picture") return <PicturesBlock pictures={[attachment]} />;
   if (attachment.kind === "line") {
     return (
@@ -255,7 +254,7 @@ function MoveForm({ spaces, onMove, onCancel }: { spaces: readonly { id: string;
 
 export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
 
-export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x }: PostCardProps) {
+export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x, reason, answerTo }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
   const pieces = usePieceState();
   /* The post page reads Answered itself (it changes there); null where no page read it. */
@@ -264,6 +263,13 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
   const card: PostCardData = compact
     ? { ...full, text: "", attachments: full.attachments.slice(0, 1), stillOpen: false, state: null, tags: [], replies: null }
     : full;
+  /* H10: the link's style is the "Open in" line's own. */
+  const answerAt = answerTo ? card.attachments.filter((entry) => entry.kind === "step" || entry.kind === "piece").pop() : undefined;
+  const answer = answerTo ? (
+    <Link to={answerTo} data-testid="answer-with-build" style={{ color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
+      {ANSWER_WITH_BUILD}
+    </Link>
+  ) : undefined;
   const [asking, setAsking] = useState(false);
   const [moving, setMoving] = useState(false);
   const [more, setMore] = useState(false);
@@ -324,6 +330,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
                   <SpaceLink to={`/openbuilds/spaces/${space.slug}`}>{space.name}</SpaceLink>
                 </span>
               ))}
+              {reason ? <span data-testid="card-reason">{` · ${reason}`}</span> : null}
             </span>
           </div>
           {phone ? (
@@ -393,7 +400,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
               ...(clamp && !page ? { display: "-webkit-box", WebkitLineClamp: phone ? 6 : 3, WebkitBoxOrient: "vertical", overflow: "hidden" } : null),
             }}
           >
-            {card.text}
+            <ReferenceText text={card.text} />
           </p>
         ) : null}
 
@@ -412,10 +419,12 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
                 const pictures = card.attachments.filter((entry): entry is Extract<CardAttachment, { kind: "picture" }> => entry.kind === "picture");
                 return pictures[0] === attachment ? <PicturesBlock key={attachment.key} pictures={pictures} build={attachedBuildOf(card.attachments)} /> : null;
               }
-              return <AttachmentView key={attachment.key} attachment={attachment} renderTile={renderTile} />;
+              return <AttachmentView key={attachment.key} attachment={attachment} renderTile={renderTile} after={attachment === answerAt ? answer : undefined} />;
             })}
           </div>
         ) : null}
+
+        {answer && !answerAt ? <p style={{ ...QUIET_LINE, marginTop: 12 }}>{answer}</p> : null}
 
         {isChecking(card) ? (
           <div data-testid="post-checking" role="status" style={{ ...plain, fontSize: 13, lineHeight: "20px", color: label, marginTop: 12 }}>

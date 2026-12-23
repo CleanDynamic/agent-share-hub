@@ -123,7 +123,7 @@ export function AnotherModelDialog({ start = "", startEntry, max, onName, onEntr
                     <SegmentedField<CustomModelKind> label={ANOTHER_MODEL_COPY.kind} phone={phone} items={KIND_ITEMS} value={kind} onChange={(next) => setKind((now) => (now === next ? null : next))} />
                   </Row>
                   <Row id={`${uid}-built`} label={ANOTHER_MODEL_COPY.builtOn} group phone={phone} noRule column={ROUTE.labelColumn}>
-                    <ModelPicker tool={null} anyWithoutTool value={builtOn} onChange={setBuiltOn} phone={phone} name={ANOTHER_MODEL_COPY.builtOn} placeholder={ANOTHER_MODEL_COPY.builtOnPlaceholder} field />
+                    <ModelPicker tool={null} everyKind={{ ranIn }} value={builtOn} onChange={setBuiltOn} phone={phone} name={ANOTHER_MODEL_COPY.builtOn} placeholder={ANOTHER_MODEL_COPY.builtOnPlaceholder} field />
                   </Row>
                   <Row id={`${uid}-ran`} label={ANOTHER_MODEL_COPY.ranIn} group phone={phone} noRule column={ROUTE.labelColumn}>
                     <ToolPicker label={ANOTHER_MODEL_COPY.ranIn} value={ranIn} onChange={setRanIn} onEntry={(picked) => setRanIn(picked.name)} inBuild={[]} phone={phone} jobs={PICKER_JOBS.runsIn} placeholder={ANOTHER_MODEL_COPY.ranInPlaceholder} field />

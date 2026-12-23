@@ -10,6 +10,7 @@ import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
 import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
 import { PhoneRow } from "@/components/phone/PhoneRow";
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
+import type { ReferenceField } from "@/components/references/useReferenceField";
 import type { CardAttachment } from "@/components/post/postCardModel";
 import { PostPrimary } from "@/components/post/postControls";
 import { PHONE_MARGIN } from "@/components/shell/chromeSize";
@@ -39,6 +40,8 @@ export function attachmentLabel(attachment: CardAttachment): string {
       return attachment.head;
     case "piece":
       return attachment.piece.place;
+    case "link":
+      return "Link";
     case "picture":
       return "Picture";
     case "file":
@@ -80,8 +83,10 @@ export interface PhoneReplyBarProps {
   id: string;
   fieldId: string;
   placeholder: string;
-  body: string;
-  onBody: (body: string) => void;
+  /** The field's value and handlers (CN-04: it completes references). */
+  field: ReferenceField["field"] & { onBlur: () => void };
+  /** The references offered, over the field. */
+  list: ReactNode;
   area: RefObject<HTMLTextAreaElement>;
   /** The signed-in reader; null: Reply goes to sign in. */
   viewerId: string | null;
@@ -135,7 +140,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
     node.style.height = "auto";
     node.style.height = `${Math.min(Math.max(node.scrollHeight, FIELD_MIN), FIELD_MAX_LINES * LINE + 20)}px`;
   };
-  useLayoutEffect(() => grow(props.area.current), [props.body, props.area]);
+  useLayoutEffect(() => grow(props.area.current), [props.field.value, props.area]);
 
   const small = (color: string) => ({ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color });
   return (
@@ -180,19 +185,21 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
       ) : null}
       <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
         {props.viewerId ? <RoundPlus onPress={() => setSheet(true)} /> : null}
-        <label htmlFor={props.fieldId} style={{ flex: 1, minWidth: 0 }}>
-          <VisuallyHidden>Reply</VisuallyHidden>
+        <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+          <label htmlFor={props.fieldId}>
+            <VisuallyHidden>Reply</VisuallyHidden>
+          </label>
           <textarea
             id={props.fieldId}
             ref={props.area}
             rows={1}
             className="!border-0 !shadow-none focus-visible:!outline-none"
-            value={props.body}
             placeholder={props.placeholder}
-            onChange={(event) => props.onBody(event.target.value)}
+            {...props.field}
             style={{ display: "block", boxSizing: "border-box", width: "100%", minHeight: FIELD_MIN, padding: "10px 16px", border: 0, borderRadius: 20, background: t.module, color: t.text, fontFamily: FIGTREE, fontSize: 16, lineHeight: `${LINE}px`, resize: "none", outline: "none" }}
           />
-        </label>
+          {props.list}
+        </div>
         {props.viewerId ? (
           <PostPrimary onClick={props.onSend} disabled={!props.hasContent || props.uploading}>
             Reply

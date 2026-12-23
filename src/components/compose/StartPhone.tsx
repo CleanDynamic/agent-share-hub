@@ -92,7 +92,7 @@ export function StartPhone({ waiting, busy, isStarting, text, onText, onReadPast
         <input
           ref={fileInput}
           type="file"
-          accept=".txt,.md,.markdown,.text,.json,.zip,text/plain,text/markdown,application/json,application/zip"
+          accept=".txt,.md,.markdown,.text,.json,.jsonl,.zip,text/plain,text/markdown,application/json,application/zip"
           onChange={(event) => {
             const file = event.target.files?.[0];
             // Cleared so choosing the same file twice fires change again.

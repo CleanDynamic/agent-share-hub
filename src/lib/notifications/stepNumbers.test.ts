@@ -62,8 +62,8 @@ describe("stepNameOf (LC-08, R3)", () => {
     expect(stepPhrase(stepNameOf(rows, "b") ?? "")).toBe('Step 2 · "Prompt b"');
   });
 
-  it("names a tile inside a step by its own number and name", () => {
+  it("names a tile inside a step by where it is (TR-03)", () => {
     const code = { ...prompt("c", 1), type: "code", parent_id: "a", title: "router.ts", payload: { source: "x" } } as unknown as BuildNode;
-    expect(stepPhrase(stepNameOf([titled("a", 1, "Plan"), code], "c") ?? "")).toBe("Step 1.1 · router.ts");
+    expect(stepPhrase(stepNameOf([titled("a", 1, "Plan"), code], "c") ?? "")).toBe("1.1 · Code · Step 1");
   });
 });

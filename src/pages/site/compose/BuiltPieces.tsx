@@ -1,7 +1,7 @@
-/* SW-05 Part 3: "Built in this session", below a session's last step. The label is the List's quiet group label (the one between
+/* SW-05 Part 3: "Made in this session", below a session's last step. The label is the List's quiet group label (the one between
    "Sent with it" and "Output"); each piece the session made as its output is an inner tile, unnumbered, as an output tile is drawn
-   (`OutputTile` in BuildList.tsx): its kind, its place line ("Made by Step 3", or "Built in Session 2" when no step names it), its
-   title. "Made by Step 3" selects that step, which scrolls it into view. Selecting the tile selects the piece; Enter opens its
+   (`OutputTile` in BuildList.tsx): its kind, then its name and where it was made (AG-01: "Ticket router · v1, made in Step 3"; an
+   agent this session changed is "v2, changed in Step 7"). "made in Step 3" selects that step, which scrolls it into view. Selecting the tile selects the piece; Enter opens its
    window. On the build page each has the piece menu, size `step`. Nothing here is stored: where it sits is worked out (Decision 13). */
 
 import type { KeyboardEvent, ReactNode } from "react";
@@ -19,7 +19,7 @@ import { ellipsis, text, tileStyle } from "./refinedStyles";
 
 export interface BuiltPiecesProps {
   pieces: readonly BuiltPiece[];
-  /** The session's number, for "Built in Session 2". */
+  /** The session's number, for "Made in Session 2". */
   sessionNumber: number | null;
   phone: boolean;
   selectedId?: string | null;
@@ -38,7 +38,7 @@ export function BuiltPieces({ pieces, sessionNumber, phone, selectedId, onSelect
         <Quiet>{PLACEMENT_COPY.builtHeading}</Quiet>
       </div>
       {pieces.map((piece) => (
-        <BuiltTile key={piece.step.id} piece={piece} sessionNumber={sessionNumber} phone={phone} selected={selectedId === piece.step.id} onSelect={onSelect} onOpen={onOpen} menu={menu} />
+        <BuiltTile key={`${piece.step.id}:${piece.version ?? ""}`} piece={piece} sessionNumber={sessionNumber} phone={phone} selected={selectedId === piece.step.id} onSelect={onSelect} onOpen={onOpen} menu={menu} />
       ))}
     </section>
   );
@@ -84,27 +84,30 @@ export function BuiltTile({ piece, sessionNumber, phone, selected, onSelect, onO
       style={{ ...tileStyle, padding: 12, display: "flex", flexDirection: "column", gap: 6, outline: "none", ...focus.ring, cursor: "pointer", ...(selected ? { boxShadow: SELECT_RING } : null) }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <Quiet style={{ flexShrink: 0 }}>{kind}</Quiet>
-        <Quiet style={{ flexShrink: 0 }}>·</Quiet>
-        {piece.madeBy ? (
-          <TextButton
-            target={phone}
-            underline
-            aria-label={`${line}: show Step ${piece.madeBy.number}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (piece.madeBy) onSelect(piece.madeBy.id);
-            }}
-            style={{ ...text(textStep.meta, 400, t.text2), ...ellipsis, minWidth: 0 }}
-          >
-            {line}
-          </TextButton>
-        ) : (
-          <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{line}</Quiet>
-        )}
+        <Quiet style={{ ...ellipsis, minWidth: 0, flexGrow: 1 }}>{piece.madeBy ? kind : `${kind} · ${line}`}</Quiet>
         {menu ? <span style={{ marginLeft: "auto", flexShrink: 0 }}>{menu(piece, name)}</span> : null}
       </div>
-      <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{title}</span>
+      {/* AG-01: one line, "Ticket router · v1, made in Step 2"; what follows the name selects that step. */}
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6, minWidth: 0 }}>
+        <span style={{ ...text(textStep.body, 500, t.text), overflowWrap: "anywhere" }}>{title}</span>
+        {piece.madeBy ? (
+          <>
+            <Quiet>·</Quiet>
+            <TextButton
+              target={phone}
+              underline
+              aria-label={`${line}: show Step ${piece.madeBy.number}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (piece.madeBy) onSelect(piece.madeBy.id);
+              }}
+              style={{ ...text(textStep.meta, 400, t.text2), ...ellipsis, minWidth: 0 }}
+            >
+              {line}
+            </TextButton>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

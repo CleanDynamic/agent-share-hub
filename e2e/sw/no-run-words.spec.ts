@@ -75,7 +75,7 @@ for (const which of WINDOWS) {
     // A progression opens on its review: each Edit opens one question, and Next goes back to the review.
     const edits = await page.getByTestId("review-row").count();
     for (let at = 0; at < edits; at++) {
-      await page.getByTestId("review-row").nth(at).getByRole("button", { name: /^Edit/ }).click();
+      await page.getByTestId("review-row").nth(at).getByRole("button", { name: /^(Edit|Answer)/ }).click();
       await expect(page.getByTestId("progression-title")).toBeVisible();
       await expectNoRun(page, `${which}, question ${at + 1}`);
       await page.getByTestId("progression-next").click();

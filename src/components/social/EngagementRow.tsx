@@ -141,8 +141,9 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
   const { liked: shownLiked, likes: shownLikes, toggleLike } = useBuildLike(build, counts, liked, signIn, refused);
 
   const comment = () => {
-    if (!isLoggedIn) return signIn();
-    navigate(pieceAddress(build.slug, { kind: "comments" }) ?? `/b2/${build.slug}`);
+    const to = pieceAddress(build.slug, { kind: "comments" }) ?? `/b2/${build.slug}`;
+    // CN-12: signing in from Comment lands on the comments, not back on the row.
+    navigate(isLoggedIn ? to : `/login?redirect=${encodeURIComponent(to)}`);
   };
 
   const like: ActionSpec = {

@@ -10,6 +10,8 @@
 //   the prompt, its text without the files marker, using each sent file as an input in the export's order;
 //   each sent file, an attachment of the prompt (`attachments.ts`: a top-level File with `attached: true`, used by it alone);
 //   each made file, a top-level File with `made_by` the prompt, as "made in step n" already reads it;
+//   a file an earlier prompt made that this one reads: an input of the prompt (CN-07, H34), so its tag and the maker's "Used in"
+//   are there from the start. It reads it when it was sent the same content again, or names the file word for word;
 //   each loose file, a File tile of its own in the session (`step: true`), where the builder can send it with a step.
 // The ids are made here, so the prompt's inputs and the files' `made_by` can name each other in the same insert.
 //
@@ -27,11 +29,24 @@ import type { SentAgain } from "./attachments";
 import { creditColumn } from "./contributors";
 import { REPLY_MAX } from "./composePrompts";
 import { FILE_TYPE, previewOf } from "./graph";
+import { namesFile } from "./suggest";
 import type { BuildNode, BuildNodeInsert } from "./types";
 
 export { carriesItems, itemsOfPrompt, proposalPlacesFiles, type ImportItem } from "./importItems";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** CN-07: the files the steps of one imported session made, name to the latest by place, for adding its prompts one at a time. */
+export function madeNamesOfSession(tree: readonly Pick<BuildNode, "id" | "type" | "parent_id" | "position" | "payload" | "source_ref">[], importId: string): Map<string, string> {
+  const from = new Set(tree.filter((node) => isRecord(node.source_ref) && node.source_ref.import_session_id === importId).map((node) => node.id));
+  const files = tree.filter((node) => node.type === FILE_TYPE && node.parent_id === null && isRecord(node.payload) && typeof node.payload.made_by === "string" && from.has(node.payload.made_by));
+  const out = new Map<string, string>();
+  for (const node of [...files].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
+    const title = (node.payload as { title?: unknown }).title;
+    if (typeof title === "string" && title.trim()) out.set(nameKey(title), node.id);
+  }
+  return out;
+}
 
 /** What one prompt of an import becomes, before ids and places are given. */
 export interface PromptGroup {
@@ -44,8 +59,12 @@ export interface PromptGroup {
 /** The rows of one group: the prompt first, then what was sent with it, what it made, and any file left loose on its turn. */
 export interface GroupRows {
   prompt: BuildNodeInsert;
+  /** RT-10: the subagents the prompt started, inside it, each after the one that started it. */
+  inside?: BuildNodeInsert[];
   files: BuildNodeInsert[];
 }
+
+const rowsOfGroup = (group: GroupRows): BuildNodeInsert[] => [group.prompt, ...(group.inside ?? []), ...group.files];
 
 export interface GroupRowsInput {
   buildId: string;
@@ -59,6 +78,20 @@ export interface GroupRowsInput {
   newId?: () => string;
   /** SW-04a: the build's files already holding a content hash (`filesByHash`): a file sent again links to one of them. */
   known?: ReadonlyMap<string, string>;
+  /** CN-07: the ids among `known` a step made, when every step of the build stands before this session: sent again, one is an input. */
+  knownMade?: ReadonlySet<string>;
+}
+
+/** A made file as a later prompt can read it. */
+const nameKey = (name: string): string => name.trim().toLowerCase();
+
+/**
+ * CN-07 (H34): the made files a prompt reads because its words name them, exactly. `made` is every file name to the latest file of
+ * that name made before it; a name the prompt brought a file of its own for (`sent`) is that file, not the made one.
+ */
+export function madeFilesNamed(text: string, made: ReadonlyMap<string, string>, sent: readonly string[] = []): string[] {
+  const own = new Set(sent.map(nameKey));
+  return [...made].filter(([name]) => !own.has(name) && namesFile(text, name)).map(([, id]) => id);
 }
 
 /**
@@ -91,10 +124,13 @@ function filePayload(item: ImportItem): Record<string, Json> {
  * Every prompt of a session as a group of rows, placed one after another from `from`: each prompt, then its files. Sent files
  * past `ATTACHMENTS_MAX` on one prompt are not written, as the one-prompt add never wrote them.
  */
-export function groupRows({ buildId, importId, model, prompts, from, credit = null, newId = uuid, known = new Map() }: GroupRowsInput): GroupRows[] {
+export function groupRows({ buildId, importId, model, prompts, from, credit = null, newId = uuid, known = new Map(), knownMade = new Set() }: GroupRowsInput): GroupRows[] {
   let position = from;
   // SW-04a: every file with a content hash, the build's and this session's as they are written: the first place a file was sent.
   const seen = new Map(known);
+  // CN-07: what the steps before have made: every id, and each name's latest file in this session.
+  const made = new Set(knownMade);
+  const madeNames = new Map<string, string>();
   return prompts.map((prompt) => {
     const promptId = newId();
     // Where the files were read: the turn, kept as provenance. Not `index`, which names the prompt a tile was picked from.
@@ -116,6 +152,10 @@ export function groupRows({ buildId, importId, model, prompts, from, credit = nu
       .forEach((item, at) => {
         // SW-04a: the same content sent before, in this build: a link to that file, never a second copy.
         const first = item.hash ? seen.get(item.hash) : undefined;
+        if (first && made.has(first)) {
+          if (!uses.some((use) => use.node_id === first)) uses.push({ kind: "file", node_id: first });
+          return;
+        }
         if (first) {
           sentAgain.push({ node_id: first, at });
           return;
@@ -124,11 +164,20 @@ export function groupRows({ buildId, importId, model, prompts, from, credit = nu
         uses.push({ kind: "file", node_id: id });
         files.push(row(id, item, { ...filePayload(item), attached: true }));
       });
-    for (const item of prompt.items.filter((candidate) => candidate.role === "made")) files.push(row(newId(), item, { ...filePayload(item), made_by: promptId }));
+    const text = namedFilesOf(prompt.text).text;
+    for (const id of madeFilesNamed(text, madeNames, prompt.items.filter((item) => item.role === "sent").map((item) => item.name))) {
+      if (!uses.some((use) => use.node_id === id)) uses.push({ kind: "file", node_id: id });
+    }
+    for (const item of prompt.items.filter((candidate) => candidate.role === "made")) {
+      const id = newId();
+      files.push(row(id, item, { ...filePayload(item), made_by: promptId }));
+      made.add(id);
+      madeNames.set(nameKey(item.name), id);
+    }
     for (const item of prompt.items.filter((candidate) => candidate.role === "loose")) files.push(row(newId(), item, { ...filePayload(item), step: true, unplaced: true }));
 
     promptRow.payload = {
-      text: namedFilesOf(prompt.text).text,
+      text,
       ...(model ? { model } : null),
       ...(prompt.reply ? { reply: prompt.reply.slice(0, REPLY_MAX) } : null),
       ...(uses.length > 0 ? { uses } : null),
@@ -139,7 +188,7 @@ export function groupRows({ buildId, importId, model, prompts, from, credit = nu
 }
 
 /** The groups' rows flat, in order. */
-export const rowsOfGroups = (groups: readonly GroupRows[]): BuildNodeInsert[] => groups.flatMap((group) => [group.prompt, ...group.files]);
+export const rowsOfGroups = (groups: readonly GroupRows[]): BuildNodeInsert[] => groups.flatMap(rowsOfGroup);
 
 /**
  * The rows in batches of at most `max`, a group never split across two: a group bigger than `max` is a batch of its own.
@@ -149,7 +198,7 @@ export function groupBatches(groups: readonly GroupRows[], max: number): { rows:
   const batches: { rows: BuildNodeInsert[]; prompts: number }[] = [];
   let current: { rows: BuildNodeInsert[]; prompts: number } = { rows: [], prompts: 0 };
   for (const group of groups) {
-    const rows = [group.prompt, ...group.files];
+    const rows = rowsOfGroup(group);
     if (current.rows.length > 0 && current.rows.length + rows.length > max) {
       batches.push(current);
       current = { rows: [], prompts: 0 };

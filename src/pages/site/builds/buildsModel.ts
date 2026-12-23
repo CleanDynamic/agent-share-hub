@@ -28,6 +28,7 @@ export function listParamsOf(params: GalleryParams): BuildsTableOptions {
     query: params.query ?? undefined,
     ranges: params.ranges,
     worksOn: params.model,
+    ...(params.dataset ? { dataset: params.dataset } : null),
     sort: params.sort ?? DEFAULT_GALLERY_SORT,
     /* BF-12: the direction is the server sort's only while no browser key (`by`) holds it. */
     ascending: params.dir === "asc" && !params.by,
@@ -211,8 +212,11 @@ export function shapeWord(shape: string): string {
 
 /* ── the active filters ── */
 
+/** CN-07: what the Dataset chip says until the dataset's name is read, or when it can't be. */
+const DATASET_CHOSEN = "One";
+
 /** One chip per chosen value: its filter's name and the value. The key is what removing it takes away. */
-export function activeChips(params: GalleryParams): TableChip[] {
+export function activeChips(params: GalleryParams, datasetName: string | null = null): TableChip[] {
   const chips: TableChip[] = [];
   for (const key of params.facets ?? []) {
     const at = key.indexOf(":");
@@ -222,6 +226,7 @@ export function activeChips(params: GalleryParams): TableChip[] {
   if (params.tool) chips.push({ key: "tool", name: HARNESS_LABEL, value: toolFor(params.tool)?.name ?? params.tool });
   for (const shape of params.shapes ?? []) chips.push({ key: `shape:${shape}`, name: "Shape", value: shapeWord(shape) });
   if (params.pattern) chips.push({ key: "pattern", name: "Patterns", value: PATTERN_LABEL[params.pattern] });
+  if (params.dataset) chips.push({ key: "dataset", name: "Dataset", value: datasetName ?? DATASET_CHOSEN });
   if (params.open) chips.push({ key: "open", name: "Requests for help", value: "Has one" });
   const model = params.model ? modelById(params.model) : null;
   if (model) chips.push({ key: "model", name: "Model", value: model.name });
@@ -359,6 +364,7 @@ export function withoutChip(params: GalleryParams, key: string): GalleryParams {
   if (key.startsWith("shape:")) return { ...params, shapes: (params.shapes ?? []).filter((entry) => entry !== key.slice(6)) };
   if (key === "tool") return { ...params, tool: undefined };
   if (key === "pattern") return { ...params, pattern: undefined };
+  if (key === "dataset") return { ...params, dataset: undefined };
   if (key === "open") return { ...params, open: undefined };
   if (key === "q") return { ...params, query: null };
   if (key === "match") return { ...params, match: undefined };

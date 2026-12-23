@@ -7,9 +7,10 @@
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
 import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
-import { cardAttachment, headingOf, splitPost, type CardAttachment } from "@/components/post/postCardModel";
-import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, makersOf } from "@/lib/build/graph";
+import { cardAttachment, headingOf, splitPost, withLinks, type CardAttachment } from "@/components/post/postCardModel";
+import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeKindOf, makersOf } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
+import { placeNameOf } from "@/lib/build/stepGroups";
 import { lightNode, lightSteps, rowNumbersOf, type LightRow } from "@/lib/build/lightRows";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { isChecking } from "@/lib/openbuilds/pending";
@@ -69,7 +70,7 @@ export function postSearch(params: URLSearchParams, change: Partial<PostAddress>
 /* ── steps ── */
 
 const kindWord = (node: { type: string; payload?: unknown }): string => {
-  const kind = kindOfNode(node);
+  const kind = kindOfNode(node) ?? madeKindOf(node);
   return kind ? (REF_KIND[kind] ?? "Step") : "Step";
 };
 
@@ -92,7 +93,7 @@ export function stepsOf(nodes: readonly LightRow[]): StepEntry[] {
 }
 
 /**
- * SW-03a P5: the tiles inside the build's steps, labelled by their place in the group ("Step 2.4 · Dataset"), so a reply on one
+ * SW-03a P5: the tiles inside the build's steps, labelled by their place in the group ("2.4 · Dataset · Step 2"), so a reply on one
  * reads "On Step 2.4" and the Thread narrowed to it "Replies on Step 2.4".
  */
 export function tileLabelsOf(nodes: readonly LightRow[]): Map<string, string> {
@@ -100,7 +101,7 @@ export function tileLabelsOf(nodes: readonly LightRow[]): Map<string, string> {
   const out = new Map<string, string>();
   for (const node of nodes) {
     const inner = numbers.get(node.id);
-    if (inner?.parent) out.set(node.id, `Step ${inner.number} · ${kindWord(lightNode(node))}`);
+    if (inner?.parent) out.set(node.id, placeNameOf(inner.number, kindWord(lightNode(node))));
   }
   return out;
 }
@@ -215,15 +216,16 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
   const build = drawnPairs.find(({ attachment }) => attachment.kind === "build");
   const step = drawnPairs.find(({ attachment }) => attachment.kind === "step");
   const children = depth === 0 ? threadOrder(reply.replies).map((child) => replyItem(child, 1, context)) : [];
+  const words = withLinks(reply.id, reply.body.trim(), drawnPairs.flatMap(({ drawn }) => (drawn ? [drawn] : [])));
   const pinnerHandle = reply.pinnedBy ? context.handleOf(reply.pinnedBy) : null;
   return {
     id: reply.id,
     depth,
     author: { id: reply.authorId, name: reply.author?.name?.trim() || reply.author?.handle || "Someone", handle: reply.author?.handle ?? null, avatarUrl: reply.author?.avatarUrl ?? null },
     age: shortAge(reply.createdAt, context.now),
-    body: reply.body.trim(),
+    body: words.text,
     about: reply.aboutNodeId ? (context.stepLabels.get(reply.aboutNodeId) ?? null) : null,
-    attachments: drawnPairs.flatMap(({ drawn }) => (drawn ? [drawn] : [])),
+    attachments: words.attachments,
     likes: reply.likeCount,
     liked: context.liked.has(reply.id),
     pinnedBy: reply.pinnedBy ? (pinnerHandle ? `@${pinnerHandle}` : "someone") : null,

@@ -7,16 +7,17 @@
 // proves the two are equal. Nothing here is stored: a found answer becomes the builder's own answer when they press Save.
 
 import { APPROVAL_MODES } from "./agentFields";
-import { AGENT_FINISHES, AGENT_STARTS, PURPOSE_MAX } from "./agentBehaviour";
+import { AGENT_STARTS, PURPOSE_MAX, RUN_ENDS } from "./agentBehaviour";
 import { pairCheck } from "@/lib/tools/modelRules";
 
 import { removeKeys } from "./decisionImport";
 import { CHECK_FAIL_MAX, CHECK_RUNS_MAX, CHECK_TEXT_MAX, MANUAL_LINES_MAX, MANUAL_TEXT_MAX, MANUAL_TOOL_MAX, TITLE_MAX, TOOL_CONNECTIONS, TOOL_RUNS_AT, TOOL_SCOPES_MAX, WHERE_KINDS } from "./graph";
 import { GOAL_CONDITION_MAX } from "./making";
 import { ENVIRONMENTS, ISOLATIONS } from "./sessionAccess";
-import { ANSWER_LINE_MAX, ON_FINISHES, OUTCOMES, WHO_BY, WHO_NAME_MAX } from "./stepAnswers";
+import { ANSWER_LINE_MAX, OUTCOMES, WHO_BY, WHO_NAME_MAX } from "./stepAnswers";
 import { WORKSPACE_KINDS } from "./teamFields";
-import { AGENT_PATTERNS, CHECK_METHODS, OUTPUT_MAX, SESSION_EFFORTS, TOOL_PLAN_MAX } from "./tileExtras";
+import { LINK_TEXT_MAX, OUTPUT_WAYS, TEAM_LAYOUTS } from "./teamLinks";
+import { CHECK_METHODS, OUTPUT_MAX, SESSION_EFFORTS, TOOL_PLAN_MAX } from "./tileExtras";
 import { TOOL_ACCESSES, TOOL_ACCOUNTS } from "./toolAccess";
 
 export const DESCRIBE_KINDS = ["session", "tool", "agent", "team", "manual", "check"] as const;
@@ -61,6 +62,9 @@ export type FieldSpec =
   | { type: "lines"; question: string; max: number; each: number }
   | { type: "count"; question: string; min: number; max: number };
 
+/** AG-08: the most lines a description of a team is read into. */
+export const HAPPENS_MAX = 12;
+
 /** The keys each kind may be filled with, and the question each answers, from the client's own lists and maxima. */
 export const DESCRIBE_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = {
   session: {
@@ -85,7 +89,7 @@ export const DESCRIBE_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = 
     name: { type: "text", question: "name", max: TITLE_MAX },
     purpose: { type: "text", question: "name", max: PURPOSE_MAX },
     starts: { type: "enums", question: "starts", options: AGENT_STARTS },
-    finishes: { type: "enum", question: "finishes", options: AGENT_FINISHES },
+    finishes: { type: "enum", question: "finishes", options: RUN_ENDS },
     harness: { type: "text", question: "uses", max: NAMED_MAX },
     model: { type: "text", question: "uses", max: NAMED_MAX },
     approval: { type: "enum", question: "approvals", options: APPROVAL_MODES },
@@ -93,11 +97,13 @@ export const DESCRIBE_FIELDS: Record<DescribeKind, Record<string, FieldSpec>> = 
   },
   team: {
     name: { type: "text", question: "agents", max: TITLE_MAX },
-    pattern: { type: "enum", question: "together", options: AGENT_PATTERNS },
+    pattern: { type: "enum", question: "together", options: TEAM_LAYOUTS },
+    /** AG-08: how they worked together, one line per thing that happens; each is read into a sentence. */
+    happens: { type: "lines", question: "together", max: HAPPENS_MAX, each: LINK_TEXT_MAX },
     workspace: { type: "enum", question: "where", options: WORKSPACE_KINDS },
     starts: { type: "enums", question: "when", options: AGENT_STARTS },
-    finishes: { type: "enum", question: "when", options: AGENT_FINISHES },
-    on_finish: { type: "enum", question: "finish", options: ON_FINISHES },
+    finishes: { type: "enum", question: "when", options: RUN_ENDS },
+    output: { type: "enum", question: "finish", options: OUTPUT_WAYS },
   },
   manual: {
     who: { type: "enum", question: "who", options: WHO_BY },

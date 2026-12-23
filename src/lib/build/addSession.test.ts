@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", async () => (await import("./__audit__/fakeSupabase")).clientModule);
 
 import { REPO_SCHEMA, startAuditBackend, tableRows, type Fault } from "./__audit__/fakeSupabase";
-import { addOfferedSession, addSessionToBuild, emptyFirstSession, linkSessionToBuild, placeSession, promptsOfProposal, runFactsOf, startsCollapsed, tileRows } from "./addSession";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readIntakeFile } from "../../../supabase/functions/_shared/intake/read-file.ts";
+import type { TranscriptProposal } from "./intake";
+import { addOfferedSession, addReadSession, addSessionToBuild, emptyFirstSession, linkSessionToBuild, placeSession, promptsOfProposal, runFactsOf, startsCollapsed, tileRows } from "./addSession";
 import { COLLAPSE_OVER, reorderBuildSessions } from "./buildSessions";
 import { resetContributorColumn } from "./contributors";
 import { sessionsMetaOf } from "./making";
@@ -282,5 +286,34 @@ describe("linking and ordering", () => {
     await addSessionToBuild(LONG, { kind: "existing", buildId: DRAFT });
     await reorderBuildSessions(DRAFT, [LONG, WAITING]);
     expect(sessionRows(DRAFT).map((r) => [r.session_key, r.position]).sort((a, b) => Number(a[1]) - Number(b[1]))).toEqual([[LONG, 0], [WAITING, 1]]);
+  });
+});
+
+describe("RT-10: a file read on the site", () => {
+  const goose = (): TranscriptProposal => {
+    const raw = readFileSync(join(__dirname, "../../../supabase/functions/_shared/intake/readers/fixtures/rt-10/goose-session.json"), "utf8");
+    const read = readIntakeFile(raw, { session_id: "s" }, new Set());
+    if (read.kind !== "read") throw new Error("refused");
+    return read.result as unknown as TranscriptProposal;
+  };
+
+  it("becomes a session made here, in place of the empty Session 1, with its harness, model, capture and subagent", async () => {
+    startAuditBackend({ schema: REPO_SCHEMA, seed: withFirstSession });
+    const result = await addReadSession(DRAFT, goose());
+    expect(result.sessionKey).toMatch(/^typed-/);
+    expect(result.replaced).toBe(FIRST);
+    const nodes = nodesOf(DRAFT);
+    const prompts = nodes.filter((node) => node.type === "prompt");
+    expect(prompts).toHaveLength(2);
+    expect(prompts.every((node) => (node.payload as { session?: string }).session === result.sessionKey && !("import_session_id" in (node.source_ref as object)))).toBe(true);
+    expect(nodes.filter((node) => node.type === "agent_config").map((node) => node.parent_id)).toEqual([prompts[0].id]);
+    const making = tableRows("builds").find((row) => row.id === DRAFT)?.making;
+    expect(sessionsMetaOf(making)[result.sessionKey]).toMatchObject({ tool: "goose", model: "Opus 4.7", date: "2026-12-02", title: "Bakery stock list", captured: { how: "export_file", format: "goose_session_json" } });
+  });
+
+  it("leaves nothing behind when it can't be finished", async () => {
+    startAuditBackend({ schema: REPO_SCHEMA, seed: withFirstSession, faults: [{ table: "build_sessions", method: "POST", status: 500, body: { message: "no" } } as unknown as Fault] });
+    await expect(addReadSession(DRAFT, goose())).rejects.toThrow();
+    expect(nodesOf(DRAFT)).toHaveLength(0);
   });
 });

@@ -20,7 +20,6 @@ export const DATASET_READER_COPY = {
   structure: "Structure",
   rebuild: "Rebuild and reuse",
   sampleHidden: "Sample rows not published",
-  sampleLabel: "Sample rows",
   rows: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "row" : "rows"}`,
   fields: (n: number) => `${n} ${n === 1 ? "field" : "fields"}`,
   notRecorded: (names: string) => `Not recorded: ${names}`,
