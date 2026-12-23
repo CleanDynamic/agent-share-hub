@@ -4,6 +4,7 @@
 
 import type { BuildShape } from "@/lib/build/types";
 
+import { CONSEQUENTIAL } from "./actionFacts";
 import { emptyClassification, readClassification } from "./record";
 import { ancestorsOf, DERIVED_FACETS, isList, valueOf, type List } from "./taxonomy";
 import { DECLARED_LISTS, isCustomEntry, type Classification, type DeclaredListKey, type Entry, type Provenance } from "./types";
@@ -76,8 +77,16 @@ export function computeFacets(c: Classification): string[] {
     const relations = shown.provenance === "derived" ? c.derived[list]?.relations : undefined;
     for (const id of shown.values) if (relations?.[id] !== "mentioned") addWithAncestors(out, list, id);
   }
+  // CL-06: what the result can do with no approval, unless the builder corrected it.
+  const acts = c.disputes.autonomy ? undefined : c.derived.autonomy;
+  for (const fact of acts?.actions ?? []) if (fact.approval === "without" && CONSEQUENTIAL.includes(fact.group)) out.add(`${ACTION_KEY}:${fact.group}`);
+  if (acts?.sends_nothing) out.add(`${ACTION_KEY}:${SENDS_NOTHING}`);
   return [...out].sort();
 }
+
+/** The filter keys of CL-06's lines: `action:sends-messages`, `action:sends-nothing`. */
+export const ACTION_KEY = "action";
+export const SENDS_NOTHING = "sends-nothing";
 
 
 const SHAPE_OF_BUILT: Record<string, BuildShape> = {

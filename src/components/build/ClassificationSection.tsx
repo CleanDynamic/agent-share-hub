@@ -10,7 +10,7 @@ import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { hasClassification, shownValues } from "@/lib/classify/facets";
 import { labelFor } from "@/lib/classify/lines";
-import { FACET_LABEL, type Facet } from "@/lib/classify/taxonomy";
+import { FACET_LABEL, type Facet, type List } from "@/lib/classify/taxonomy";
 import { isCustomEntry, type Classification, type Entry, type Provenance } from "@/lib/classify/types";
 import { useInRouterContext } from "react-router-dom";
 import { galleryHref, cleanFacetKeys } from "@/lib/build/galleryParams";
@@ -27,7 +27,7 @@ interface Shown {
 
 const declared = (facet: Facet, entries: readonly Entry[]): Shown[] => entries.map((entry) => ({ label: isCustomEntry(entry) ? entry.custom : labelFor(facet, entry.id), provenance: "stated", ...(isCustomEntry(entry) ? null : { key: `${facet}:${entry.id}` }) }));
 
-const read = (c: Classification, facet: Facet): Shown[] => {
+const read = (c: Classification, facet: List): Shown[] => {
   const shown = shownValues(c, facet);
   return shown.values.map((id) => ({ label: labelFor(facet, id), provenance: shown.provenance, key: `${facet}:${id}` }));
 };
@@ -55,7 +55,8 @@ export function classificationRows(c: Classification): { key: string; facet: Fac
     [
       { key: "data", facet: "data", values: decl("data") },
       { key: "age", facet: "age", values: age },
-      { key: "oversight", facet: "oversight", values: read(c, "oversight") },
+      // CL-06: Review replaces it; a build not opened since still says what it did.
+      { key: "oversight", facet: "oversight", values: c.derived.review || c.disputes.review ? read(c, "review") : read(c, "oversight") },
       { key: "skill", facet: "skill", values: read(c, "skill") },
       { key: "cost", facet: "cost", values: read(c, "cost") },
     ],

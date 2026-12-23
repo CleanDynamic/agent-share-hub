@@ -9,6 +9,7 @@
    - a `scope` on every derived list (Decision 8), the one `deriveClassification` writes for it;
    - `relation: "used"` on every derived tool: version 1 read tools only from steps. */
 
+import { ACTION_GROUPS, APPROVALS, type ActionFact } from "./actionFacts";
 import { successorsOf } from "./oldIds";
 import { ANSWER_STATES, type AnswerState } from "./states";
 import { isList, type Facet, type List } from "./taxonomy";
@@ -28,6 +29,7 @@ import {
   type DeclaredListKey,
   type DeploymentEntry,
   type DerivedFacet,
+  type DerivedMap,
   type Entry,
   type ReuseTermsEntry,
   type Scope,
@@ -213,7 +215,33 @@ function derivedOf(list: List, raw: Record<string, unknown>, upgrade: boolean): 
     }
     out.relations = relations;
   }
+  const state = oneOf<AnswerState>(ANSWER_STATES, raw.state);
+  if (state && values.length === 0) out.state = state;
+  if (raw.choose_again === true) out.choose_again = true;
+  if (list === "autonomy") {
+    if (Array.isArray(raw.actions)) {
+      out.actions = raw.actions.flatMap((one): ActionFact[] => {
+        const group = isRecord(one) ? oneOf(ACTION_GROUPS, one.group) : undefined;
+        const approval = isRecord(one) ? oneOf(APPROVALS, one.approval) : undefined;
+        return isRecord(one) && group && approval ? [{ group, approval, from: strings(one.from) }] : [];
+      });
+      if (raw.sends_nothing === true) out.sends_nothing = true;
+    } else if (values.length > 0) {
+      // CL-06 Part 3: the old rule's guess, from before actions were read. Never shown again: the builder is asked.
+      return { values: [], from: [], scope: out.scope, choose_again: true };
+    }
+  }
   return out;
+}
+
+/**
+ * CL-06 Part 3: what the steps say now, over what is stored. An old guess the steps can't work out again stays "choose
+ * again" until the builder answers (`disputes`), so it isn't lost the first time the composer writes.
+ */
+export function keepChooseAgain(stored: Classification, derived: DerivedMap): DerivedMap {
+  const held = stored.derived.autonomy;
+  if (!held?.choose_again || stored.disputes.autonomy || derived.autonomy?.state || (derived.autonomy?.values.length ?? 0) > 0) return derived;
+  return { ...derived, autonomy: { values: [], from: [], ...derived.autonomy, scope: scopeOf("autonomy"), choose_again: true } };
 }
 
 /** What the column holds, read as version 2: anything that is not a classification reads as an empty one. */

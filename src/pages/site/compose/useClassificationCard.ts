@@ -19,6 +19,7 @@ import { deriveClassification } from "@/lib/classify/derive";
 import { trackWrite } from "@/lib/build/pendingWrites";
 import { computeFacets, emptyClassification, shapeFromBuilt, shownValues } from "@/lib/classify/facets";
 import { getClassification, writeClassification, type StoredClassification } from "@/lib/classify/storage";
+import { keepChooseAgain } from "@/lib/classify/record";
 import { CLASSIFICATION_VERSION } from "@/lib/classify/types";
 
 import { applyDraft, type ClassificationCardData, type ClassificationDraft, type ClassificationSaved } from "./classificationCardModel";
@@ -83,14 +84,15 @@ export function useClassificationCard({ buildId, build, tree, title, description
   const storedClassification = stored.data?.classification ?? emptyClassification();
 
   /* The derived values follow the tiles: written once they differ from what is stored, never before the columns are known. */
-  const derivedJson = JSON.stringify(derivation.derived);
+  const derived = useMemo(() => keepChooseAgain(stored.data?.classification ?? emptyClassification(), derivation.derived), [stored.data?.classification, derivation.derived]);
+  const derivedJson = JSON.stringify(derived);
   const storedDerivedJson = JSON.stringify(storedClassification.derived);
   useEffect(() => {
     if (!buildId || !owner || !stored.data?.live || tree.length === 0 || derivedJson === storedDerivedJson) return;
     const timer = window.setTimeout(() => {
       chain.current = chain.current.then(async () => {
         const base = queryClient.getQueryData<StoredClassification>(classificationKey(buildId))?.classification ?? emptyClassification();
-        const next = { ...base, version: CLASSIFICATION_VERSION, derived: derivation.derived };
+        const next = { ...base, version: CLASSIFICATION_VERSION, derived };
         try {
           const result = await writeClassification(buildId, next);
           if (result.written) queryClient.setQueryData<StoredClassification>(classificationKey(buildId), { live: true, classification: next, facets: computeFacets(next) });
@@ -101,14 +103,14 @@ export function useClassificationCard({ buildId, build, tree, title, description
       });
     }, DERIVED_WRITE_MS);
     return () => window.clearTimeout(timer);
-  }, [buildId, owner, stored.data?.live, tree.length, derivedJson, storedDerivedJson, derivation.derived, queryClient]);
+  }, [buildId, owner, stored.data?.live, tree.length, derivedJson, storedDerivedJson, derived, queryClient]);
 
   const onSave = useCallback(
     (draft: ClassificationDraft): Promise<ClassificationSaved> => {
       const run = trackWrite("card", async (): Promise<ClassificationSaved> => {
         const id = await ensureBuild();
         const base = queryClient.getQueryData<StoredClassification>(classificationKey(id))?.classification ?? storedClassification;
-        const merged = applyDraft(base, derivation.derived, draft);
+        const merged = applyDraft(base, derived, draft);
         const result = await writeClassification(id, merged, { shape: shapeFromBuilt(shownValues(merged, "built").values) });
         if (result.written) queryClient.setQueryData<StoredClassification>(classificationKey(id), { live: true, classification: merged, facets: computeFacets(merged) });
         else if (result.missing) setMissing(true);
@@ -118,8 +120,8 @@ export function useClassificationCard({ buildId, build, tree, title, description
       chain.current = run.catch(() => undefined);
       return run;
     },
-    [ensureBuild, queryClient, storedClassification, derivation.derived],
+    [ensureBuild, queryClient, storedClassification, derived],
   );
 
-  return { live, stored: storedClassification, derived: derivation.derived, questions: derivation.questions, texts, onSave };
+  return { live, stored: storedClassification, derived, questions: derivation.questions, texts, onSave };
 }

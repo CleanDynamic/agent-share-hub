@@ -9,6 +9,7 @@
    the builder saves. Version 1's `setting`, `age` and `data` stay readable; they move to a new list only where the
    register's `migration.csv` gives one successor. */
 
+import type { ActionFact } from "./actionFacts";
 import type { AnswerState } from "./states";
 import type { List } from "./taxonomy";
 
@@ -163,6 +164,14 @@ export interface DerivedFacet {
   scope?: Scope;
   /** Tools and stack only: how each tool stands to the build. A `mentioned` tool is never counted. */
   relations?: Record<string, ToolRelation>;
+  /** CL-06, Actions without approval only: what the result can do and whether a person approves it. Absent on a value the old rule guessed. */
+  actions?: ActionFact[];
+  /** CL-06, Actions without approval only: every tool of the result is recorded and none sends. */
+  sends_nothing?: true;
+  /** CL-06: the tiles answer with a state in place of a value: a report acts on nothing, so Not applicable. */
+  state?: AnswerState;
+  /** CL-06 Part 3: an old guess the steps can't work out again. The builder's window asks; readers see nothing. */
+  choose_again?: true;
 }
 
 export interface Dispute {

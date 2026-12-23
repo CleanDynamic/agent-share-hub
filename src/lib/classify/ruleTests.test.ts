@@ -2,8 +2,8 @@
 //
 // A row whose rule CL-02 changed is live: a small fixture for its false positive, asserting the old wrong value is not
 // given. Every other row needs facts a later prompt adds, and waits as `it.todo` named by its replacement predicate:
-// CL-04 (the record: code changes, setup, payment, tool relations), CL-05 (results the builder marks), CL-06 (actions
-// and review from the steps) or CL-10 (ML facts). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`).
+// CL-04 (the record: code changes, setup, payment, tool relations), CL-10 (ML facts) or CL-11 (the walk through every row
+// left). That prompt turns it on. CL-05 has turned on the `built` rows (`CL05`), CL-06 the `autonomy` and `oversight` ones.
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -259,16 +259,81 @@ const CL05: Record<string, () => void> = {
   },
 };
 
+/** CL-06: the `autonomy` and `oversight` rows, and Human approval steps. */
+const gate = (blocks: string[], over: Record<string, unknown> = {}) => node("manual_step", { gate: { approves: "The email", by: "maker", blocks, ...over } });
+const mine = (extra: Record<string, unknown> = {}) => agent({ made_by: "p1", ...extra });
+const reviewOf = (tree: NodeTree[]) => run(tree).derived.review?.values ?? [];
+const without = (tree: NodeTree[]) => (run(tree).derived.autonomy?.actions ?? []).filter((fact) => fact.approval === "without").map((fact) => fact.group);
+
+const CL06: Record<string, () => void> = {
+  "autonomy|No agents -> You do each step": () => {
+    // A no-Agent-tile workflow updates a CRM automatically; a static report has nothing to classify.
+    expect(valuesOf([prompt(), tool("Airtable", { step: true, permissions: "write" }), counted({ media_id: "m1", file_name: "n8n-crm.json" })], "autonomy")).not.toContain("you-do-each-step");
+    const report = run([prompt(), counted({ summary: "The report" })]).derived.autonomy;
+    expect(report?.values).toEqual([]);
+    expect(report?.state).toBe("not_applicable");
+  },
+  "autonomy|Any Approval step downgrades full autonomy": () => {
+    // A gate approves an image while a parallel branch sends unreviewed emails.
+    const image = mine({ tool_permissions: { figma: "write" } });
+    const mailer = mine({ tool_permissions: { gmail: "write" }, approval_mode: "full" });
+    const tree = [gate([image.id], { approves: "The image" }), image, mailer];
+    expect(valuesOf(tree, "autonomy")).toEqual(["mixed-controls"]);
+    expect(without(tree)).toEqual(["sends-messages"]);
+  },
+  "autonomy|Risky actions / AI reviewer -> approval gates": () => {
+    // An AI reviewer is not a person; risky is undefined.
+    expect(valuesOf([mine({ tool_permissions: { gmail: "write" }, approval_mode: "reviewer" })], "autonomy")).toEqual(["fully-autonomous"]);
+    expect(valuesOf([mine({ tool_permissions: { gmail: "write" }, approval_mode: "risky" })], "autonomy")).toEqual([]);
+  },
+  "autonomy|Every action asks -> suggests and approves": () => {
+    // A shell command that a person approves may send emails: the scope is the approval's, never a review of every output.
+    const tree = [mine({ harness: "claude-code", built_in_tools: ["Bash"], approval_mode: "every" })];
+    expect(valuesOf(tree, "autonomy")).toEqual([]);
+    expect(reviewOf(tree)).toEqual([]);
+    expect(valuesOf([mine({ tool_permissions: { gmail: "write" }, approval_mode: "every" })], "autonomy")).toEqual(["ai-suggests-and-you-approve"]);
+  },
+  "autonomy|Started on request -> suggests and approves": () => {
+    // A user clicks Start and the agent purchases supplies without further interaction.
+    const tree = [mine({ runs: { how: "once" }, tool_permissions: { stripe: "write" }, approval_mode: "full" })];
+    expect(valuesOf(tree, "autonomy")).toEqual(["fully-autonomous"]);
+    expect(without(tree)).toEqual(["spends-money"]);
+  },
+  "oversight|Spot checks from AI reviewer / any Check": () => {
+    // An AI judge grades every answer; no person reviews any.
+    const judged = [prompt(), counted(), node("eval_run", { tested: "Every answer", reviewer: "model", reviewer_model: "Haiku" })];
+    expect(reviewOf(judged)).toEqual([]);
+    expect(valuesOf(judged, "technique")).toContain("ai-graded-evaluation");
+    expect(reviewOf([prompt(), node("manual_step", { text: "Review 10 of 200 cases, at random" })])).toEqual(["sampled-output-review"]);
+  },
+  "oversight|Every output reviewed from manual autonomy / asks": () => {
+    // A person submits prompts but copies replies without reading them.
+    expect(reviewOf([prompt(), counted()])).toEqual([]);
+    const made = prompt();
+    const out = counted({ uses: [{ kind: "output", node_id: made.id }] });
+    expect(reviewOf([made, out, node("manual_step", { text: "Read it through and correct the figures", uses: [{ kind: "output", node_id: made.id }] })])).toEqual(["every-final-output-reviewed"]);
+  },
+  "oversight|Approved before continuing from Approval step": () => {
+    // The approver is AI, the gate blocks nothing, or it does not cover the output.
+    const sender = mine();
+    expect(reviewOf([gate([sender.id], { by: "reviewer", reviewer_agent: "a9" }), sender])).toEqual([]);
+    expect(reviewOf([gate([]), sender])).toEqual([]);
+    expect(reviewOf([gate([sender.id]), sender])).toEqual(["human-approval-before-continuing"]);
+  },
+  "technique|Human approval steps": () => {
+    // Start on request, then make purchases unattended.
+    expect(valuesOf([agent({ runs: { how: "once" }, tool_permissions: { stripe: "write" } })], "technique")).not.toContain("human-approval-steps");
+  },
+};
+
 /** The prompt each waiting row needs, by its key; a facet's default first. */
 const WAITS: Record<string, string> = {
-  technique: "CL-06",
+  technique: "CL-11",
   "technique|Fine-tuning": "CL-10",
   "technique|Evaluations": "CL-10",
-  modality: "CL-06",
-  method: "CL-06",
+  modality: "CL-11",
+  method: "CL-11",
   "method|Local models": "CL-10",
-  autonomy: "CL-06",
-  oversight: "CL-06",
   skill: "CL-04",
   cost: "CL-04",
   stack: "CL-04",
@@ -280,8 +345,8 @@ describe("rule-tests.csv", () => {
     expect(ROWS.length).toBe(74);
     const keys = new Set(ROWS.map(keyOf));
     expect(keys.size).toBe(74);
-    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05)]) expect(keys.has(key), key).toBe(true);
-    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
+    for (const key of [...Object.keys(LIVE), ...Object.keys(CL05), ...Object.keys(CL06)]) expect(keys.has(key), key).toBe(true);
+    for (const row of ROWS) if (!LIVE[keyOf(row)] && !CL05[keyOf(row)] && !CL06[keyOf(row)]) expect(waitsFor(row), keyOf(row)).not.toBe("unassigned");
   });
 });
 
@@ -297,8 +362,14 @@ describe("live: results that count (CL-05)", () => {
   }
 });
 
-for (const prompt of ["CL-04", "CL-06", "CL-10"]) {
+describe("live: actions and review (CL-06)", () => {
+  for (const row of ROWS.filter((r) => CL06[keyOf(r)])) {
+    it(`${row.facet} · ${row.old_rule_or_value}: ${row.false_positive_example}`, CL06[keyOf(row)]);
+  }
+});
+
+for (const prompt of ["CL-04", "CL-10", "CL-11"]) {
   describe(`waits for ${prompt}`, () => {
-    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
+    for (const row of ROWS.filter((r) => !LIVE[keyOf(r)] && !CL05[keyOf(r)] && !CL06[keyOf(r)] && waitsFor(r) === prompt)) it.todo(row.replacement_predicate);
   });
 }

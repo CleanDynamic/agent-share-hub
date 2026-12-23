@@ -10,7 +10,7 @@
 
 import { shownValues } from "./facets";
 import { CUSTOM_PREFIX } from "./facets";
-import { valueOf, type Facet } from "./taxonomy";
+import { valueOf, type Facet, type List } from "./taxonomy";
 import { isCustomEntry, type Classification, type Entry } from "./types";
 
 export interface CardLines {
@@ -19,7 +19,7 @@ export interface CardLines {
 }
 
 /** The label for a stored id, or the maker's own text for a custom one. */
-export function labelFor(facet: Facet, id: string): string {
+export function labelFor(facet: List, id: string): string {
   if (id.startsWith(CUSTOM_PREFIX)) return id.slice(CUSTOM_PREFIX.length);
   return valueOf(facet, id)?.label ?? id;
 }

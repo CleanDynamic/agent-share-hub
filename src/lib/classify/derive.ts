@@ -18,8 +18,9 @@
 
 import { labelOf } from "@/lib/build/customEntry";
 import { runsOfPayload } from "@/lib/build/agentBehaviour";
-import { autonomyFromApprovals, engineAndFramework, namesApproval, oversightFromApprovals } from "@/lib/build/agentFields";
+import { engineAndFramework } from "@/lib/build/agentFields";
 import { deploymentStack } from "@/lib/build/deployment";
+import { gateOf } from "@/lib/build/teamFields";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import type { Making } from "@/lib/build/making";
 import {
@@ -41,11 +42,13 @@ import { DECISION_TYPE } from "@/lib/build/decision";
 import { RETRIEVAL_TYPE } from "@/lib/build/retrieval";
 import type { NodeTree } from "@/lib/build/types";
 
+import { readActions } from "./actions";
 import { CUSTOM_PREFIX } from "./facets";
+import { readReviews } from "./review";
 import type { DerivedFacet, DerivedMap } from "./types";
 import { scopeOf } from "./record";
 import { isAnswered, mainResultOf, resultKindOf, resultMarksOf } from "./results";
-import { stackFor, valueByLabel, type Facet } from "./taxonomy";
+import { stackFor, valueByLabel, type List } from "./taxonomy";
 
 /** What the derivation reads of the build, beside its steps. */
 export interface DeriveBuild {
@@ -191,16 +194,16 @@ const hasCostEntry = (tiles: readonly Tile[], build: DeriveBuild): boolean =>
 
 /** A single derived value: the id with the tiles it came from. */
 class Collector {
-  private readonly map = new Map<Facet, { values: string[]; from: Set<string> }>();
+  private readonly map = new Map<List, { values: string[]; from: Set<string> }>();
 
-  add(facet: Facet, value: string, from: readonly string[] = []): void {
+  add(facet: List, value: string, from: readonly string[] = []): void {
     const entry = this.map.get(facet) ?? { values: [], from: new Set<string>() };
     if (!entry.values.includes(value)) entry.values.push(value);
     for (const id of from) entry.from.add(id);
     this.map.set(facet, entry);
   }
 
-  has(facet: Facet, value: string): boolean {
+  has(facet: List, value: string): boolean {
     return this.map.get(facet)?.values.includes(value) ?? false;
   }
 
@@ -419,9 +422,12 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (toolTiles.length > 0 || agentsWithTools.length > 0) out.add("technique", "tool-use", ids([...toolTiles, ...agentsWithTools]));
   if (mcpTools.length > 0) out.add("technique", "mcp", ids(mcpTools));
   if (agents.length > 1 || teams.length > 0) out.add("technique", "multi-agent-orchestration", ids([...agents, ...teams]));
-  const approvals = [...agents, ...teams].filter((tile) => truthy(tile.payload.approvals, tile.payload.approval, tile.payload.needs_approval));
-  const suggestsOnly = agents.filter((tile) => triggerOf(tile) === "manual");
-  if (approvals.length > 0 || suggestsOnly.length > 0) out.add("technique", "human-approval-steps", ids([...approvals, ...suggestsOnly]));
+  // CL-06: a person approving, and steps that wait for it. Starting an agent by hand approves nothing it does.
+  const approvals = tiles.filter((tile) => {
+    const gate = tile.kind === "manual" ? gateOf(tile.payload) : null;
+    return gate !== null && gate.by !== "reviewer" && gate.blocks.length > 0;
+  });
+  if (approvals.length > 0) out.add("technique", "human-approval-steps", ids(approvals));
   const shaped = [...decisions, ...[...prompts, ...agents].filter((tile) => Boolean(tile.step?.outputShape) || isRecord(tile.payload.output_shape))];
   if (shaped.length > 0) out.add("technique", "structured-output", ids(shaped));
   // SV-29 P7: Classification is a Decision with a single or multiple choice question (the question's `type`).
@@ -434,6 +440,9 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   if (extracting.length > 0) out.add("technique", "extraction", ids(extracting));
   if (modelResults.length > 0 || tuned.length > 0) out.add("technique", "fine-tuning", [...ids(modelResults.map((result) => result.tile)), ...ids(tuned)]);
   if (checks.length > 0) out.add("technique", "evaluations", ids(checks));
+  // CL-06: a Check by a model is AI-graded evaluation, never a person's review.
+  const modelReviewed = checks.filter((tile) => tile.payload.reviewer === "model");
+  if (modelReviewed.length > 0) out.add("technique", "ai-graded-evaluation", ids(modelReviewed));
   const limited = agents.filter((tile) => truthy(tile.payload.limits, tile.payload.limit, tile.payload.max_steps, tile.payload.max_turns, tile.payload.budget));
   if (limited.length > 0) out.add("technique", "guardrails", ids(limited));
 
@@ -475,38 +484,12 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
   const ownCode = [...agents.filter((tile) => !tile.step?.harness && !str(tile.payload.harness).trim() && (tile.step?.builtInCode === true || tile.payload.built_in_code === true)), ...toolTiles.filter((tile) => (tile.step?.app?.connection ?? str(tile.payload.connection)) === "code")];
   if (ownCode.length > 0) out.add("method", "direct-api", ids(ownCode));
 
-  /* ── Autonomy ── */
-  // SV-28 P4: an Approval step (a manual step holding a gate) is an approval gate; the step is the source.
-  const gates = tiles.filter((t) => t.kind === "manual" && t.payload.gate && typeof t.payload.gate === "object");
-  const approvalAutonomy = autonomyFromApprovals([...agents, ...teams]);
-  if (prompts.length + agents.length + teams.length + codes.length + decisions.length + tiles.filter((t) => t.kind === "manual").length > 0) {
-    const everyAgent = [...agents, ...teams];
-    if (everyAgent.length === 0) {
-      out.add("autonomy", "you-do-each-step", ids(prompts));
-    } else if (approvalAutonomy) {
-      // SV-27 P8: an agent's approval mode says how it is guarded. CL-02: an agent with full access never makes the build
-      // Fully autonomous; that waits for CL-06, per action. Behind an Approval step it is gated.
-      if (approvalAutonomy.value !== "fully-autonomous") out.add("autonomy", approvalAutonomy.value, approvalAutonomy.ids);
-      else if (gates.length > 0) out.add("autonomy", "ai-acts-with-approval-gates", ids(gates));
-    } else if (scheduled.length === 0) {
-      out.add("autonomy", "ai-suggests-and-you-approve", ids(everyAgent));
-    } else {
-      // SV-27 P8: a Limits line is a gate only when it names approvals; a budget or a step cap is not one.
-      // CL-02: a scheduled agent with no gate seen gives no value: a gate may be outside what the build shows.
-      const guarded = (tile: Tile) => truthy(tile.payload.approvals, tile.payload.approval, tile.payload.needs_approval) || namesApproval(tile.payload.limits) || namesApproval(tile.payload.limit);
-      const unguarded = gates.length > 0 ? [] : scheduled.filter((tile) => !guarded(tile));
-      if (unguarded.length === 0) out.add("autonomy", "ai-acts-with-approval-gates", ids(gates.length > 0 ? gates : scheduled));
-    }
-  }
-
-  /* ── Human oversight ── */
-  // SV-27 P8: an AI reviewer is a spot check, from the agent's tile; asking before every action is every output reviewed.
-  for (const said of oversightFromApprovals([...agents, ...teams])) out.add("oversight", said.value, said.ids);
-  if (gates.length > 0) out.add("oversight", "approved-before-continuing", ids(gates));
-  const autonomy = out.result().autonomy?.values[0];
-  if (autonomy === "you-do-each-step" || autonomy === "ai-suggests-and-you-approve") out.add("oversight", "every-output-reviewed", ids(prompts));
-  else if (checks.length > 0) out.add("oversight", "spot-checks", ids(checks));
-  // CL-02: No review is only ever the builder's answer.
+  /* ── Actions without approval, and Review (CL-06) ── */
+  // Read from the tree only: the steps alone don't say what a tool can do or who approves it.
+  const nodes = tiles.flatMap((tile) => (tile.node ? [tile.node] : []));
+  const counted = resultTiles.filter((tile) => resultMarksOf({ payload: tile.payload }).counts === true);
+  const actions = readActions({ nodes, countedKinds: answered ? counted.map(kindOf) : null });
+  for (const said of readReviews({ manual: tiles.filter((tile) => tile.kind === "manual"), results: answered ? counted : resultTiles, isStatic: actions.state === "not_applicable" })) out.add("review", said.value, said.ids);
 
   /* ── Skill needed ── */
   const longCode = codes.filter((tile) => lines(str(tile.payload.source) || tile.step?.text || "") > SHORT_CODE_LINES);
@@ -584,5 +567,16 @@ export function deriveClassification(steps: readonly Step[], build: DeriveBuild 
     }
   }
 
-  return { derived: out.result(), suggested: suggest.result(), questions };
+  const derived = out.result();
+  if (actions.value || actions.state || actions.actions.length > 0) {
+    derived.autonomy = {
+      values: actions.value ? [actions.value] : [],
+      from: actions.from,
+      scope: scopeOf("autonomy"),
+      ...(actions.state ? { state: actions.state } : null),
+      actions: actions.actions,
+      ...(actions.sendsNothing ? { sends_nothing: true as const } : null),
+    };
+  }
+  return { derived, suggested: suggest.result(), questions };
 }
