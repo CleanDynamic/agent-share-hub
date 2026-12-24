@@ -640,7 +640,43 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
-  test.fixme("LP-11: the map's bracket and join", async () => {});
+  for (const phone of [false, true]) {
+    test(`LP-11: the map repeats, splits and combines, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const { page, errors, close } = await read(browser, LOOP, phone);
+      const lens = page.getByRole("group", { name: "How to look at the build" });
+      await lens.getByText("Map", { exact: true }).click();
+      const map = page.locator("[data-moment-map]");
+      await map.waitFor({ timeout: 30_000 });
+      for (const kind of ["beside", "loop", "started", "delegated"]) await expect(map.locator(`[data-map-group][data-group-kind="${kind}"]`), kind).toHaveCount(1);
+      // What was set up is dashed and says so; what was recorded is solid and says so.
+      const loop = map.locator('[data-group-kind="loop"]');
+      await expect(loop).toContainText("Set up to continue when the review asks for changes");
+      const drawn = (id: string | null) => map.locator(`g[data-map-group-line="${id}"]`);
+      await expect(drawn(await loop.getAttribute("data-map-group")).first()).toHaveAttribute("data-line", "dashed");
+      const beside = map.locator('[data-group-kind="beside"]');
+      await expect(beside).toContainText("Recorded");
+      // Into three boxes, and from two of them into the step in the third.
+      await expect(drawn(await beside.getAttribute("data-map-group"))).toHaveCount(5);
+      await beside.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-beside${phone ? "-390" : ""}`);
+      await loop.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-loop${phone ? "-390" : ""}`);
+      // The agents open by setup, then by task.
+      const started = map.locator('[data-group-kind="started"]');
+      await started.getByRole("button", { name: /^Show the setups/ }).click();
+      await expect(started.locator("[data-map-group-row]")).toHaveCount(2);
+      await started.getByRole("button", { name: "By task" }).click();
+      await expect(started.locator("[data-map-group-row]")).toHaveCount(6);
+      await started.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-started${phone ? "-390" : ""}`);
+      // The same window as the List's.
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      await expect(page.getByTestId("group-window").getByRole("heading", { name: "Reviews repeat" })).toBeVisible();
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
   test.fixme("LP-12: the phone, and large groups (22, 23)", async () => {});
 
   test("contact sheets: each frame beside its picture", async ({ browser }) => {

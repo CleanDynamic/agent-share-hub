@@ -841,7 +841,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* "Open Step 4" in Details. */
   const asked = shared?.request ?? null;
   useEffect(() => {
-    if (asked) openStep(asked.id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    // LP-11: a group's label on the Map in the picture viewer asks for its window.
+    if (asked && parseLinkTo(asked.id)) goPart(asked.id);
+    else if (asked) openStep(asked.id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked?.n]);
 
@@ -1181,7 +1183,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
           {placesSessions(view) ? (
             /* MV-06: where Details stands beside the Map a click picks the tile; elsewhere it reads it (BP-07). */
-            <MomentMap view={view} phone={phone} onRead={(id) => openStep(id)} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} />
+            <MomentMap view={view} phone={phone} onRead={(id) => openStep(id)} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} onGo={goPart} />
           ) : (
             <ReaderMap view={view} announce={announce} onRead={(id) => openStep(id)} onPick={pickOnMap} phone={phone} selected={mapSelected} />
           )}

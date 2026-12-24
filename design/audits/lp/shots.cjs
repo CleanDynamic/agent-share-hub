@@ -180,6 +180,27 @@ PROMPTS["lp-10"] = {
   ],
 };
 
+// LP-11: the four groups on the Map, and the agents opened by setup.
+const onMap = (kind, more) => async (page) => {
+  await page.getByRole("group", { name: "How to look at the build" }).getByText("Map", { exact: true }).click();
+  const group = page.locator(`[data-map-group][data-group-kind="${kind}"]`).first();
+  await group.waitFor({ timeout: 15000 });
+  await more?.(group);
+  await group.evaluate((label) => {
+    const frame = label.closest("[data-moment-map]");
+    frame.scrollBy(0, label.getBoundingClientRect().top - frame.getBoundingClientRect().top - 40);
+    window.scrollBy(0, (frame.scrollHeight > frame.clientHeight + 1 ? frame : label).getBoundingClientRect().top - 60);
+  });
+};
+PROMPTS["lp-11"] = {
+  states: [
+    { name: "beside", shot: "page", build: "cli", group: "parallel", window: true, see: ["3 sessions ran beside each other"], do: onMap("beside") },
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: [/Set up to continue when/], do: onMap("loop") },
+    { name: "delegated", shot: "page", build: "cli", group: "planner", window: true, see: ["Read src/config and list defaults"], do: onMap("delegated") },
+    { name: "started", shot: "page", build: "cli", group: "fan-out", window: true, see: ["By setup"], do: onMap("started", (group) => group.getByRole("button", { name: /^Show the setups/ }).click()) },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

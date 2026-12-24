@@ -3028,7 +3028,7 @@ function SandboxPageBody() {
       <SessionMapColumn
         model={mapModel}
         shownLine={mapSettings.onBuildPage ? MAP_COPY.shown : MAP_COPY.notShown}
-        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} selection={mapSelection} /> : null}
+        editor={momentView ? <MomentMap view={momentView} phone={phone} onRead={select} editing onEdit={saveMapEdit} selection={mapSelection} onGo={showWords} /> : null}
         controls={{
           onBuildPage: mapSettings.onBuildPage,
           onToggleBuildPage: (onBuildPage) => changeMap({ ...mapSettings, onBuildPage }),

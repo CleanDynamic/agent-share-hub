@@ -7,8 +7,12 @@
    PV-05 — on desktop a click picks the tile (the shared selection, which the Map rings) and a double click reads it; there is no
    Details column in the viewer, so the ring is what a pick shows there. */
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo } from "react";
 
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import type { Step } from "@/lib/build/graph";
+import { parseLinkTo } from "@/lib/build/linkGroups";
+import { parseRefTo } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
@@ -28,10 +32,13 @@ const places = (view: Pick<BuildStepsView, "map">): boolean => (view.map?.groups
 export function ViewerMap({ view, phone }: { view: BuildStepsView; phone: boolean }) {
   const shared = useSharedSelection();
   const read = (id: string) => shared?.requestOpen(id);
+  /* LP-11: the build's groups, as the page's own Map draws them. The page's List opens their windows too. */
+  const whole = useMemo(() => ({ steps: view.steps.map((entry) => entry.step), groups: view.map.groups, outputs: view.map.outputs, built: (view.built ?? []).map((piece) => ({ step: piece.entry.step as Step, madeBy: piece.madeBy, session: piece.session })) }), [view.steps, view.map, view.built]);
+  const go = (to: string) => read(parseLinkTo(to) ? to : (parseRefTo(to)?.id ?? to));
   return (
     <Suspense fallback={<div role="status" style={{ fontFamily: FIGTREE, fontSize: 13, color: t.text2, padding: "24px 0" }}>{VIEWER_MAP_COPY.drawing}</div>}>
       {/* PV-05: on desktop a click picks the tile, which the Map rings, and a double click opens its window; on the phone a tap reads it. */}
-      {places(view) ? <MomentMap view={view} phone={phone} onRead={read} clickReads={phone} /> : <ReaderMap view={view} announce={none} onRead={read} onPick={phone ? undefined : (id) => shared?.select(id)} phone={phone} selected={!phone && shared?.selectedId ? [shared.selectedId] : undefined} />}
+      {places(view) ? <BuildLinksProvider making={view.making} build={whole}><MomentMap view={view} phone={phone} onRead={read} clickReads={phone} onGo={go} /></BuildLinksProvider> : <ReaderMap view={view} announce={none} onRead={read} onPick={phone ? undefined : (id) => shared?.select(id)} phone={phone} selected={!phone && shared?.selectedId ? [shared.selectedId] : undefined} />}
     </Suspense>
   );
 }
