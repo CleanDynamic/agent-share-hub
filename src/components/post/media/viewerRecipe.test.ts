@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { RADIUS } from "@/lib/theme/radius";
+
 import { BLOCK, CODE, COMMENT_BOX, DATASET, LIVE_RESULT, OUTPUT, PANEL, REBUILD, STEP, SUGGESTION, VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_DESKTOP_FROM, VIEWER_PHONE, VIEWER_ROUND, VIEWER_TIMING } from "./viewerRecipe";
 
 describe("viewerRecipe", () => {
@@ -55,6 +57,8 @@ describe("viewerRecipe", () => {
     expect(SUGGESTION.desktop).toMatchObject({ stageSide: 88, stageEnd: 64, columnMax: 400 });
     expect(OUTPUT.text.maxWidth).toBe(820);
     expect([LIVE_RESULT.desktop.width, LIVE_RESULT.phone.width]).toEqual([1280, 390]);
+    expect([OUTPUT.video.radius, LIVE_RESULT.desktop.radius]).toEqual([Number.parseInt(RADIUS["r-card"]), Number.parseInt(RADIUS["r-card"])]);
+    expect([COMMENT_BOX.radius, LIVE_RESULT.phone.radius]).toEqual([22, 28]);
     expect(CODE).toMatchObject({ maxWidth: 940, stageSide: 72, stageEnd: 56 });
     expect(REBUILD).toMatchObject({ stageSide: 72, columnGap: 16 });
     expect(DATASET).toMatchObject({ stageSide: 40, phoneSide: 0, stageEnd: 64 });

@@ -96,6 +96,8 @@ Short paths: `media/` is `src/components/post/media/`, `step/` is `src/component
 
 **The prompt says there is no `sandbox=` frame. There is one, hidden:** `src/lib/codeRunner.ts:39` sets `sandbox="allow-scripts"` on a `srcdoc` frame to run a code block's JavaScript in the older article editor (`src/components/article/blocks/CodeBlock.tsx`). It is never shown and its document has no CSP. The other frames hold video embeds or the site's own preview. No separate origin serves user content.
 
+**Decided since:** a separate address, a second Netlify site serving `artifact-frame/`, named by `VITE_ARTIFACT_FRAME_URL` (series README, Decision 5).
+
 What Decision 5 needs that does not exist:
 
 1. **A place the page can run from.** `netlify.toml:40` is the site's CSP, Report-Only until it is made enforcing. A `srcdoc` or `blob:` frame takes its parent's CSP, and `script-src 'self'` with hashes would then stop an artifact's own inline scripts. `frame-src https:` also leaves out `blob:`. So it works today and stops the day the header is enforced, unless the artifact is served from a separate origin.

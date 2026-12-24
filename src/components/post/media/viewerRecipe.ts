@@ -255,7 +255,8 @@ export const COMMENT_BOX = {
 } as const;
 
 /* One group per new viewer: its stage. The README describes these stages in words, so except where a line says otherwise their
-   sizes are the prototypes' (design/reference/viewers/source/). */
+   sizes are the prototypes' (design/reference/viewers/source/). Radii: a card's 10, except the comment box's 22 and the
+   live result's phone outline's 28, which are measures of their own (Miles, after VW-00). */
 
 /** VW-02, the suggestion viewer: the step in two versions, side by side on the desktop and in tabs on the phone. */
 export const SUGGESTION = {
@@ -280,7 +281,7 @@ export const OUTPUT = {
   /** A4 pages, fitted to the height, with "Page 1 of 2" over the foot. */
   document: { pageWidth: 794, pageHeight: 1123, pageGap: 16, stageEnd: 40, labelUp: 12, labelPaddingY: 6, labelPaddingX: 12, labelSize: 13 },
   audio: { maxWidth: 760, padding: 28, phonePadding: 18, play: 48, wave: 120, phoneWave: 84, barGap: 2, phoneBarGap: 1.6 },
-  video: { stageSide: 72, radius: 8, controlsTop: 28, controlsX: 14, controlsBottom: 12, track: 4 },
+  video: { stageSide: 72, radius: 10, controlsTop: 28, controlsX: 14, controlsBottom: 12, track: 4 },
 } as const;
 
 /** VW-04, the live result: the app at the README's two widths, under the Desktop and Phone toggle. */

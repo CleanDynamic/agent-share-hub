@@ -108,12 +108,12 @@ VW-02 to VW-07 can run on separate branches once VW-01 has merged.
    - It is one component, `GrowingCommentBox`, used by `Comments` too, so the build page's box behaves the same.
 4. **Actions are icons only.** Four per viewer, each with its name as its accessible name and tooltip. The phone's pills are 38 high with 18 icons.
 5. **An HTML artifact runs, but never with the site's rights.** CONNECTIVITY says the platform never runs shared code, and running an artifact is an exception to that, so it is fenced:
-   - a sandboxed frame (`sandbox="allow-scripts"`, never `allow-same-origin`, never top navigation);
-   - served from a separate origin or as a `blob:`/`srcdoc` with a restrictive CSP;
-   - no access to the reader's session, storage or cookies;
-   - the secret scan (`supabase/functions/_shared/secrets/`) is passed before it is shown.
-
-   If the repo has no safe way to do this yet, VW-03 shows the artifact's picture and an "Open in a new tab" link, and says what is missing. **This is a question for Miles in every report until he answers it.**
+   - **It runs from a separate address (decided by Miles after VW-00):** a second Netlify site that serves one static page from the folder `artifact-frame/`. Its `netlify.app` address is enough. The site's own policy already allows `https:` frames.
+   - The viewer frames that page with `sandbox="allow-scripts"` and nothing else (never `allow-same-origin`, never top navigation), and posts the HTML to it.
+   - The page has its own policy: inline scripts allowed; no network requests, forms or top navigation; and only OpenBuilds may frame it (`frame-ancestors`).
+   - The secret scan (`supabase/functions/_shared/secrets/`) is passed before the artifact is shown.
+   - The page's address is one setting, `VITE_ARTIFACT_FRAME_URL`. VW-03 builds the page and the viewer against it. Miles creates the Netlify site and sets it.
+   - **Until it is set,** the viewer shows the artifact's picture if there is one, otherwise the file's card, with Download. **Never "Open in a new tab", and never an artifact opened from the site's own address:** a `blob:` page opened from OpenBuilds runs as OpenBuilds and could read the reader's sign-in.
 6. **The live result runs the deployed address, not stored code.** It frames the result's `payload.url` (a `kind: "deployed"` result) in the same sandbox. Sites that refuse framing (`X-Frame-Options`, `frame-ancestors`) fall back to the result's picture and Open. The caption names the step that deployed it: the result's `uses`, or the step that made the file it points at.
 7. **"The earlier version" of a file is the build's own.** Builds have no version history, so:
    - a code output's earlier version is the previous output in the same build with the same file name, made by an earlier step;
