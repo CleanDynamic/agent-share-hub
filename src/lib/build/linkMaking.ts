@@ -190,6 +190,13 @@ export interface FileChoice {
 }
 const filenameOf = (piece: LinkPiece): string => piece.step?.filename ?? piece.made?.name ?? piece.step?.title ?? piece.step?.defaultTitle ?? piece.number;
 
+/** The pieces that define a link once these files are ticked: a ticked file's other versions that already did still do. */
+export function definersKept(link: string, ticked: readonly string[], pieces: readonly LinkPiece[]): string[] {
+  const chains = pieces.flatMap(({ id, step }) => (ticked.includes(id) && step?.codeView ? [step.codeView.chain[0]] : []));
+  const older = pieces.filter(({ step }) => step?.defines?.includes(link) && step.codeView && chains.includes(step.codeView.chain[0]));
+  return [...new Set([...ticked, ...older.map((piece) => piece.id)])];
+}
+
 /** The files and code of a build that can hold a design, one row a file at its newest version, the likely ones first; then its prompts. */
 export function definitionChoices(pieces: readonly LinkPiece[]): FileChoice[] {
   const chainOf = (step: Step): readonly string[] => step.codeView?.chain ?? [step.id];

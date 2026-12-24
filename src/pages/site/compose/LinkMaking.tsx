@@ -16,7 +16,7 @@ import { LINK_LINE_MAX, LINK_TASKS_MAX } from "@/lib/build/buildLinkWrites";
 import { groupKey, KIND_NAME, stepLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { joinOf } from "@/lib/build/joins";
 import { LINK_GROUP_COPY, type LinkBuild } from "@/lib/build/linkGroups";
-import { besideLink, definitionChoices, linkFlowOf, repeatsBy, repeatsLink, ruleWords, startedAnswers, startedLink, tasksIn, whereOf, type BesideAnswers, type CameTogetherAnswer, type LinkAsk, type LinkFlow, type MadeLink, type RepeatsBy, type SetupAnswer, type StartedAnswers } from "@/lib/build/linkMaking";
+import { besideLink, definersKept, definitionChoices, linkFlowOf, repeatsBy, repeatsLink, ruleWords, startedAnswers, startedLink, tasksIn, whereOf, type BesideAnswers, type CameTogetherAnswer, type LinkAsk, type LinkFlow, type MadeLink, type RepeatsBy, type SetupAnswer, type StartedAnswers } from "@/lib/build/linkMaking";
 import { linkPiecesOf, stepWord, type LinkPiece, type LinkPieces } from "@/lib/build/linkPieces";
 import { ruleOfFile, ruleOfWords } from "@/lib/build/loopFiles";
 import { branchNamesOf, branchOf, branchUse } from "@/lib/build/sessionBranches";
@@ -212,7 +212,7 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
 
   const save = () => {
     const link = by && repeatsLink(id, flow.steps, { by, rule, what, file, defines }, (node) => fileOf(node)?.version ?? null, flow.link);
-    if (link) onSave({ link, defines });
+    if (link) onSave({ link, defines: definersKept(id, defines, pieces.all) });
   };
   const steps = flow.steps.flatMap((node) => pieces.piece(node)?.step ?? []);
   const numbers = [...new Set(steps.flatMap((step) => pieces.sessionOf(step.id)?.number ?? []))].sort((a, b) => a - b);

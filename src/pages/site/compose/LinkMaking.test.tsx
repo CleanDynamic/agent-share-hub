@@ -211,7 +211,10 @@ describe("LP-06 Part 3: Repeats", () => {
     fireEvent.click(screen.getByTestId("progression-save"));
     const [made] = onSave.mock.calls[0];
     expect(made.link).toEqual(cli.links.find((link) => link.id === CLI_LINKS.reviews));
-    expect(made.defines).toHaveLength(2);
+    // The file's first version, which two turns used, still says that it defined them.
+    const said = MAP_VISUALISER_BUILDS.cli.nodes.filter((node) => ((node.payload as Raw).defines as string[] | undefined)?.includes(CLI_LINKS.reviews)).map((node) => node.id);
+    expect(said).toHaveLength(3);
+    expect([...(made.defines ?? [])].sort()).toEqual([...said].sort());
   });
 
   it("a file added over the window is the one picked", () => {

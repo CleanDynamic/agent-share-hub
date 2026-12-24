@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { BuildLink } from "./buildLinks";
 import type { Step } from "./graph";
-import { besideLink, definitionChoices, hasQuestions, linkFlowOf, repeatsBy, repeatsLink, startedAnswers, startedLink, tasksIn, type RepeatsAnswers } from "./linkMaking";
+import { besideLink, definersKept, definitionChoices, hasQuestions, linkFlowOf, repeatsBy, repeatsLink, startedAnswers, startedLink, tasksIn, type RepeatsAnswers } from "./linkMaking";
 import type { LinkPiece } from "./linkPieces";
 
 const none = () => null;
@@ -74,5 +74,9 @@ describe("LP-06: what a flow reads and offers", () => {
     const chain = ["v1", "v2"];
     const pieces = [code("a", "src/index.ts"), code("v1", ".claude/settings.json", { codeView: { chain } as never }), code("v2", ".claude/settings.json", { codeView: { chain } as never }), code("p", "shot.png"), code("w", ".github/workflows/fix.yml"), code("q", "Fix it", { kind: "prompt", filename: undefined })];
     expect(definitionChoices(pieces).map(({ id, version, likely }) => [id, version, likely])).toEqual([["v2", "2", true], ["w", null, true], ["a", null, false], ["q", null, false]]);
+    // Ticked at its newest version, a file's first one keeps what it said of the link; unticked, both lose it.
+    const saying = pieces.map((piece) => (piece.id === "v1" || piece.id === "a" ? { ...piece, step: { ...piece.step, defines: ["l"] } as Step } : piece));
+    expect(definersKept("l", ["v2"], saying)).toEqual(["v2", "v1"]);
+    expect(definersKept("l", ["w"], saying)).toEqual(["w"]);
   });
 });

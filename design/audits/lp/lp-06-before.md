@@ -44,7 +44,25 @@ Checked on `claude/beautiful-cray-5cjm5x` after LP-05. Three flows of questions 
 
 - **Part 1:** "Ran beside other sessions…" is first in a session's options, with a line under it. "Repeats… · 3 selected" and "Agents this step started…" are first in a step's. A build with one session shows the first greyed, with the reason. The reader's menu has none of them. Text was already in Add step (TR-10), and a manual step with inputs is LP-03's.
 - **Part 2:** the two questions write one `parallel` link and `parallelWith` on each session. Undo and Remove group take both away.
-- **Part 3:** the file's lines fill the fields and stay the builder's to change. "What repeats?" is optional and never filled. The ticked files get the "Defines" mark.
+- **Part 3:** the file's lines fill the fields and stay the builder's to change. "What repeats?" is optional and never filled. The ticked files get the "Defines" mark, and a file's older version keeps the one it had. An edit that doesn't change what made it repeat doesn't change who said so.
 - **Part 4:** counts, setups and tasks, with no conversation needed. The group says how many conversations were not supplied.
 - **Part 5:** Edit opens the answers as a review. Remove group takes the link and the sessions' word of each other, and touches no piece: a file that defined it keeps its own record, whose mark is drawn only while the group is there. Undo puts the group back.
 - **Part 6:** `linkMaking.test.ts` (8), `loopFiles.test.ts` (7), `LinkMaking.test.tsx` (14), `lp06.making.test.tsx` (3, in the composer on `cli-plain`), `GroupWindow.test.tsx` (6). Pictures: `design/audits/lp/lp-06/`, 96, both themes, four widths.
+
+### Checks
+
+Run on LP-04, LP-05 and LP-06 together, in this branch.
+
+- `npm test`: 16,682 tests, 16,617 passed, 47 failed, against 16,567, 16,506 and 43 on `main` before the three prompts. Six of the 47 were not failing on `main`:
+  - Two were LP-06's own tests, whose files were changed while the run was going. They pass on the final files.
+  - One was the copy rule for "workflow". "A hook, a script, a workflow or a schedule" means a CI file, so it is on the rule's list of exceptions with its reason. "A file in the project" is on the "project" list the same way. That rule still fails, as on `main`, for "Private project" in `AddCodeDialog.tsx`.
+  - Three pass when run again without the rest: a 66-prompt session on a new post, colouring a component, and Home's batches.
+- `npx tsc -p tsconfig.app.json --noEmit`: clean.
+- `npm run lint`: 737 errors, the same as `main`.
+- `vite build`: builds.
+- The loops walk: LP-00 to LP-06 and the contact sheets pass at 1440 and 390.
+- `mv-06` and `mv-07` pass. In `tile-rule/walk`, `sw/groups` and `agents/tools-used`, 19 pass and 3 fail: "TR-11: a phone reads a step", "the prompt window lists what was sent with the step" and "a connection's four parts". All three fail on `main` too.
+
+## For Miles
+
+- **Should a ticked file be read again when it changes?** The four lines are filled from the file when the questions are answered. If a newer version of the file is added later, the group keeps the lines it has until someone presses Edit.
