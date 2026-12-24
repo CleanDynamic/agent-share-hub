@@ -38,7 +38,7 @@ describe("the tools a step used", () => {
   it("counts a call to Agent or Task as a delegation, never as a tool", () => {
     const facts = toolsUsedFacts(imported, "claude-code");
     expect(facts).toMatchObject({ categories: ["Read files", "Write files"], delegated: 2, total: 4 });
-    expect(toolsUsedLine(facts!)).toBe("Used tools: Read files, Write files, 2 delegated agents");
+    expect(toolsUsedLine(facts!)).toBe("Used tools: Read files, Write files, 2 agents started");
     expect(facts!.calls.map((row) => row.name)).not.toContain("Agent");
     expect(toolsUsedFacts([{ name: "Task", calls: 1 }], "claude-code")?.delegated).toBe(1);
     expect(toolsUsedFacts([{ name: "bash", calls: 1 }, { name: "task", calls: 1 }], "opencode")).toMatchObject({ categories: ["bash"], delegated: 1 });

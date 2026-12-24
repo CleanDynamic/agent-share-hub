@@ -11,6 +11,7 @@ import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
 import { CodeLines } from "@/components/code/CodeLines";
+import { countSaid } from "@/lib/build/agentCounts";
 import { CONNECTION_LABEL, MESSAGE_CHANNEL_LABEL, RESULT_THUMBS, resultHolds, stepRunsLabel, type FileKind, type ResultFacts, type Step } from "@/lib/build/graph";
 import { manualLinesOf, manualWhereLabel, siteNameOf } from "@/lib/build/graph";
 import { decisionHeadline, decisionLines, expectedLine } from "@/lib/build/decision";
@@ -272,11 +273,11 @@ export function ManualTileBody({ step, indent = 0, picture = true, lean = false,
 /* ── an agent ── */
 
 /** An agent's trigger, in the words the agent modal asks it: Manual, Scheduled or Event, then what it was given; any other way it ran, as its line says it. */
-export function triggerLine(step: Pick<Step, "runs" | "changesEachRound">): string {
+export function triggerLine({ atOnceLimit, ...step }: Pick<Step, "runs" | "changesEachRound" | "behaviour" | "atOnceLimit">): string {
   const runs = step.runs;
-  if (runs?.how === "schedule") return `Scheduled${runs.detail ? ` · ${runs.detail}` : ""}`;
-  if (runs?.how === "event") return `Event${runs.detail ? ` · ${runs.detail}` : ""}`;
-  return stepRunsLabel(step) || "Manual";
+  const detail = runs?.detail ? ` · ${runs.detail}` : "";
+  const trigger = runs?.how === "schedule" ? `Scheduled${detail}` : runs?.how === "event" ? `Event${detail}` : stepRunsLabel(step) || "Manual";
+  return [trigger, countSaid("limit", atOnceLimit)].filter(Boolean).join(" · ");
 }
 
 /* ── a prompt's reply ── */

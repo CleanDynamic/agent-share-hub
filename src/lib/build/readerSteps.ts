@@ -60,7 +60,7 @@ import { isSetupPayload, setupOfNode, setupOwnerKey, SETUP_KIND_LABEL, setupItem
 import { goalLine, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making } from "./making";
 import { modelRunLine } from "./modelRun";
 import { runsWhenLine } from "./runsFrom";
-import { FACTS_COPY, sessionDetailLines, sessionFactsLine, sessionModelsOf, togetherLine } from "./sessionFacts";
+import { FACTS_COPY, sessionDetailLines, sessionFactsLine, sessionModelsOf, besideOf, type SessionBeside } from "./sessionFacts";
 import { effectiveSettings } from "./effectiveSettings";
 import { approvalLabel } from "./harnessMap";
 import { EFFORT_LABEL } from "./tileExtras";
@@ -110,8 +110,8 @@ export type ReaderChat =
       shared?: string[];
       /** CA-05 P3: the command that opened the session, as pasted, and the settings it names in plain words. */
       startedWith?: { command: string; settings: string[] };
-      /** CA-05 P5: "At the same time as Session 3 · own copy: fix-totals". */
-      together?: string;
+      /** LP-01: its branch or folder, the sessions it ran beside, and that it ran in the background. */
+      beside?: SessionBeside;
       /** CA-06 P4: the maker's colour for the session. */
       colour?: string;
       /** CA-14 P2: the session's key, the maker's title for it (absent when none), whether the maker left it folded, and how many tiles it holds. */
@@ -668,7 +668,7 @@ function chatFor(step: Step, context: Context): ReaderChat | null {
     ...factsOfGroup(group),
     ...(sessionDetailLines({ extras: group.extras, run: group.run }, "reader").length > 0 ? { lines: sessionDetailLines({ extras: group.extras, run: group.run }, "reader") } : null),
     ...(group.extras?.showOutputs && group.extras.outputs?.length ? { outputs: group.extras.outputs.map(outputRow) } : null),
-    ...togetherOfGroup(group, context.groups),
+    ...besideOfGroup(group, context.groups),
     ...(group.extras?.startedWith ? { startedWith: { command: group.extras.startedWith, settings: settingLines(group.extras.startedWith) } } : null),
     ...sharedOfGroup(group),
   };
@@ -711,9 +711,9 @@ function factsOfGroup(group: SessionGroup): { facts?: string } {
 }
 
 /** CA-05 P5: the sessions it ran beside and its own copy of the code. */
-function togetherOfGroup(group: SessionGroup, groups: readonly SessionGroup[]): { together?: string } {
-  const together = togetherLine(group.extras, (key) => groups.find((candidate) => groupKey(candidate) === key && !candidate.implicit)?.number);
-  return together ? { together } : {};
+function besideOfGroup(group: SessionGroup, groups: readonly SessionGroup[]): { beside?: SessionBeside } {
+  const beside = besideOf(group.extras, (key) => groups.find((candidate) => groupKey(candidate) === key && !candidate.implicit)?.number);
+  return beside ? { beside } : {};
 }
 
 /** CA-04 P6: when a session runs, from the events its workflow files were read to run on. */

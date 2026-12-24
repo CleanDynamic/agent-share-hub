@@ -52,7 +52,7 @@ describe("what an agent reads", () => {
     const [once] = buildSteps(agent({ changes_each_round: "its checklist" }, null));
     expect(stepRunsLabel(once)).toBe("");
     const [parallel] = buildSteps(agent({ changes_each_round: "its checklist" }, { how: "parallel", count: 3 }));
-    expect(stepRunsLabel(parallel)).toBe("Several at the same time · 3");
+    expect(stepRunsLabel(parallel)).toBe("3 ran at once");
     expect(stepRunsLabel(buildSteps(agent())[0])).toBe("Again until the review has no changes · at most 3 times");
   });
 

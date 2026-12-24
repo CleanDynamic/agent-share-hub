@@ -40,7 +40,7 @@ describe("agentBehaviour (SW-07 P2): the old runs mapped to starts and finishes"
   it("says the new keys in one line; the normal case says nothing", () => {
     expect(behaviourLabel({ starts: asked, finishes: once, atOnce: null })).toBe("");
     expect(behaviourLabel({ starts: [{ on: "schedule", detail: "Mondays" }, { on: "event", detail: "A new order" }], finishes: { ends: ["condition", "limit"], condition: "the menu is full", limits: [{ n: 3, of: "times" }] }, atOnce: 2 })).toBe(
-      "On a schedule · Mondays or when something happened · A new order · Until the menu is full, at most 3 times · Several at the same time · 2",
+      "On a schedule · Mondays or when something happened · A new order · Until the menu is full, at most 3 times · 2 ran at once",
     );
     expect(behaviourLabel({ starts: [{ on: "background" }], finishes: { ends: ["ongoing"] }, atOnce: null })).toBe("All the time, in the background");
   });

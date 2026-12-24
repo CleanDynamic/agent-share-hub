@@ -75,7 +75,7 @@ test("an agent's own tools end its line, and its calls open", async ({ browser }
   await expect(card.getByTestId("calls")).toHaveCount(0);
 
   // A prompt whose import kept counts only, and two delegations.
-  const step = page.getByTestId("route-line").filter({ hasText: "Used tools: Shell, 2 delegated agents" }).first();
+  const step = page.getByTestId("route-line").filter({ hasText: "Used tools: Shell, 2 agents started" }).first();
   await step.scrollIntoViewIfNeeded();
   await step.getByRole("button", { name: "Show calls" }).click();
   await expect(page.getByTestId("calls")).toContainText("3 calls, from the imported session");

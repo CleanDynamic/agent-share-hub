@@ -42,7 +42,8 @@ import "./costFields";
 import "./mlRecords";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
 import { teamWorkKeysOf } from "./teamLinks";
-import { agentBehaviourOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
+import { countSaid } from "./agentCounts";
+import { agentBehaviourOf, atOnceLabel, atOnceLimitOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
 import { PROMPT_TYPE, REPLY_MAX, swapMoves } from "./composePrompts";
@@ -204,6 +205,8 @@ export interface Step {
   runs: Runs | null;
   /** SW-07 P2, an agent or a team saved by the Agent progression: when it starts and finishes, and how many at once. */
   behaviour?: AgentBehaviour;
+  /** LP-01, an agent or a team: how many could run at once (`at_once_limit`), kept apart from how many did. Absent when nobody said. */
+  atOnceLimit?: number | "run";
   /** SW-07 P2, an agent or a team: what it is for, in one line (`payload.purpose`). */
   purpose?: string;
   uses: Use[];
@@ -793,7 +796,7 @@ export function runsLabel(runs: Runs | null | undefined, behaviour?: AgentBehavi
   const detail = runs?.detail ? ` · ${runs.detail}` : "";
   switch (runs?.how) {
     case "parallel":
-      return typeof runs.count === "number" ? `Several at the same time · ${runs.count}` : "Several at the same time";
+      return typeof runs.count === "number" ? atOnceLabel(runs.count) : "Several at the same time";
     case "until":
       return runs.detail ? `Again ${untilClause(runs.detail)}` : "Again until a condition was met";
     case "schedule":
@@ -825,11 +828,12 @@ export function changesEachRoundClause(text: string): string {
 /**
  * How a step runs, as its line reads it: the way it runs (`runsLabel`), and for an agent that runs again until a
  * condition was met, what it changes each round: "Again until the review has no changes · at most 3 times · changes
- * its checklist each round".
+ * its checklist each round". LP-01: then the limit on how many at once, when an agent or a team has one.
  */
-export function stepRunsLabel(step: Pick<Step, "runs" | "changesEachRound" | "behaviour">): string {
+export function stepRunsLabel(step: Pick<Step, "runs" | "changesEachRound" | "behaviour" | "atOnceLimit">): string {
   const base = runsLabel(step.runs, step.behaviour);
-  return base && step.runs?.how === "until" && step.changesEachRound ? `${base} · ${changesEachRoundClause(step.changesEachRound)}` : base;
+  const said = base && step.runs?.how === "until" && step.changesEachRound ? `${base} · ${changesEachRoundClause(step.changesEachRound)}` : base;
+  return [said, countSaid("limit", step.atOnceLimit)].filter(Boolean).join(" · ");
 }
 
 const KIND_OF_TYPE: Record<string, StepKind> = {
@@ -1368,6 +1372,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     // old way, so every reader of `runs.how` agrees with them. The stored `runs` is never rewritten.
     runs: kind === "agent" || kind === "team" ? (behaviour ? runsFromBehaviour(behaviour, parseRuns(payload.runs)) : parseRuns(payload.runs)) : null,
     ...(behaviour ? { behaviour } : null),
+    ...((kind === "agent" || kind === "team") && atOnceLimitOf(payload.at_once_limit) !== null ? { atOnceLimit: atOnceLimitOf(payload.at_once_limit) as number | "run" } : null),
     ...((kind === "agent" || kind === "team") && purposeOf(payload) ? { purpose: purposeOf(payload) as string } : null),
     uses: usesOf(node),
     dismissed: dismissedOf(payload),

@@ -130,6 +130,7 @@ import {
   type ListSuggestion,
 } from "./buildListModel";
 import { TextButton } from "./composeControls";
+import { SessionFactsLine } from "./SessionFactsLine";
 import { CODE_COPY, lineCount, looksLikeCode } from "./codeModel";
 import { getMediaById, signedMediaUrl } from "@/lib/build/media";
 import { OutsideWarning } from "./OutsideWarning";
@@ -370,6 +371,8 @@ export interface BuildListProps {
   onOpenPrompt?: (id: string) => void;
   /** CS-16: reader mode: a session's name opens the session's window. */
   onOpenSession?: (key: string) => void;
+  /** LP-01: another session's number on a session's facts line: its head comes to the middle and takes focus. Absent: plain numbers. */
+  onGoToSession?: (key: string) => void;
   /** CA-18: a double click on any other tile opens its own window, to change it. Absent: nothing opens. A phone has no double click. */
   onEditTile?: (id: string) => void;
   /** Synth 09: a tile's titled text box was pressed: open that box in the notepad over the tile's window. */
@@ -616,6 +619,7 @@ function UngroupRow({ step, phone }: { step: Step; phone: boolean }) {
 interface ListRefs {
   mentioned: ReadonlySet<string>;
   onBack?: (to: string) => void;
+  onGoToSession?: BuildListProps["onGoToSession"];
   reveal: { id: string; n: number } | null;
   onColour?: BuildListProps["onColour"];
   /** CA-14 P5, P7: the sessions a tile can move to, the one each top-level tile is in, and the first tile of each. */
@@ -1556,6 +1560,7 @@ const footRow = (indent: number): CSSProperties => ({
 
 /** CA-04 P6, CA-05: what the session worked until, when it runs, and how it went: one quiet line each, under an open session's head. */
 function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { session: SourceSession; setup?: readonly SetupEntry[]; phone?: boolean; onOpenSetupItem?: (key: string, entry: SetupEntry) => void }) {
+  const { onGoToSession } = useContext(ListRefsContext);
   return (
     <>
       {session.sameStageAs ? <DotLine testId="same-stage-line">{WORKSTREAM_HEAD_COPY.sameStage(session.sameStageAs)}</DotLine> : null}
@@ -1565,7 +1570,7 @@ function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { sess
         </DotLine>
       ) : null}
       {session.runsWhen ? <DotLine testId="runs-when-line">{session.runsWhen}</DotLine> : null}
-      {session.facts ? <DotLine testId="facts-line">{session.facts}</DotLine> : null}
+      <SessionFactsLine facts={session.facts} beside={session.beside} phone={phone} onGoToSession={onGoToSession} />
       {/* SW-05 Part 1: what was in place for the whole session, under its facts line. */}
       {setup?.length ? <SetupRow sessionKey={session.key} sessionNumber={session.number} entries={setup} phone={phone} onOpen={onOpenSetupItem} /> : null}
       {(session.lines ?? []).map((line) => (
@@ -1573,7 +1578,6 @@ function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { sess
           {line}
         </DotLine>
       ))}
-      {session.together ? <DotLine testId="together-line">{session.together}</DotLine> : null}
     </>
   );
 }
@@ -3951,6 +3955,7 @@ export function BuildList(raw: BuildListProps) {
     added: props.added,
     mentioned: props.mentioned ?? NO_MENTIONS,
     onBack: props.onBackToPost,
+    onGoToSession: props.onGoToSession,
     reveal: props.reveal ?? null,
     onColour: props.onColour,
     sessions: runs.flatMap((run) => (run.head && !run.head.key.startsWith("typed-legacy-") ? [{ key: run.head.key, label: [headName(run.head), run.head.title].filter(Boolean).join(" · ") }] : [])),

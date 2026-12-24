@@ -480,7 +480,7 @@ describe("agents and teams (UI-P69)", () => {
     expect(inner).toHaveLength(4);
     expect(inner[0].textContent).toMatch(/^Agent · Researcher/);
     expect(inner[1].textContent).toMatch(/^Agent · Writer/);
-    expect(within(inner[1]).getByTestId("runs-line").textContent).toBe("Several at the same time · 3");
+    expect(within(inner[1]).getByTestId("runs-line").textContent).toBe("3 ran at once");
     expect(within(inner[2]).getByTestId("runs-line").textContent).toBe("Again until approved");
     // When I asked is the normal case and shows nothing.
     expect(within(inner[0]).queryByTestId("runs-line")).toBeNull();

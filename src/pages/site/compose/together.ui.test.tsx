@@ -90,7 +90,9 @@ describe("the line under the head", () => {
         <BuildList phone={false} steps={steps} dividers={dividers(steps, groups)} names={{}} suggestions={[]} intoResult={new Set()} results={[]} selectedId={null} onSelect={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onRemove={vi.fn()} onAccept={vi.fn()} onDismiss={vi.fn()} onAddPrompt={vi.fn(async () => true)} onAddAgentPrompt={vi.fn(async () => true)} onAddAgentTo={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getAllByTestId("together-line").map((line) => line.textContent)).toEqual(["At the same time as Session 3 · own copy: fix-totals", "At the same time as Session 2"]);
+    expect(screen.getAllByTestId("facts-line").map((line) => line.textContent)).toEqual(["fix-totals · Ran beside Session 3", "Ran beside Session 2"]);
+    // Nothing to go to it with: the number is plain.
+    expect(screen.queryByRole("button", { name: "Session 3" })).toBeNull();
     cleanup();
     const view = { steps: readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: meta as never }), results: [], need: [], counts: "", map: { groups: sessionGroups(buildSteps(tree), [], {}, meta as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
     render(
@@ -99,7 +101,8 @@ describe("the line under the head", () => {
       </MemoryRouter>,
     );
     openSessions();
-    expect(screen.getAllByTestId("together-line")[0].textContent).toBe("At the same time as Session 3 · own copy: fix-totals");
+    expect(screen.getAllByTestId("facts-line")[0].textContent).toBe("fix-totals · Ran beside Session 3");
+    expect(screen.getByRole("button", { name: "Session 3" }).textContent).toBe("3");
   });
 
   it("is absent when no session is marked", () => {
@@ -110,6 +113,6 @@ describe("the line under the head", () => {
         <BuildList phone={false} steps={steps} dividers={dividers(steps, groups)} names={{}} suggestions={[]} intoResult={new Set()} results={[]} selectedId={null} onSelect={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onRemove={vi.fn()} onAccept={vi.fn()} onDismiss={vi.fn()} onAddPrompt={vi.fn(async () => true)} onAddAgentPrompt={vi.fn(async () => true)} onAddAgentTo={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.queryByTestId("together-line")).toBeNull();
+    expect(screen.queryByTestId("session-beside")).toBeNull();
   });
 });

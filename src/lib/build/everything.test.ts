@@ -111,9 +111,9 @@ describe("everything at once, on the build page", () => {
       "Long session, about 150,000 words. Smaller models may not read it all at once.",
       "Cost about £3.40 and 1.2 million tokens",
       "Later prompts cost less, because the start is reused.",
-      "Ran in the background",
-      // P5
-      "At the same time as Session 3 · own copy: fix-totals",
+      // P5, LP-01: where its work was kept, the sessions it ran beside and that nobody watched it, on the one line.
+      "fix-totals · Ran beside Session 3",
+      "In the background",
       // P7 ("Tested on 40 cases" is read in the Check's window from CS-04)
       "31 of 40 → 37 of 40 → 40 of 40",
       // P8
@@ -126,7 +126,7 @@ describe("everything at once, on the build page", () => {
       "MCP server · Remote · sign in with your github account",
     ];
     for (const line of said) expect(text, line).toContain(line);
-    const testIds = ["facts-line", "together-line", "check-history"];
+    const testIds = ["facts-line", "session-beside", "check-history"];
     for (const id of testIds) expect(container.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     expect(container.querySelectorAll('[data-testid="changed-words"]')).toHaveLength(2);
   });
@@ -142,7 +142,7 @@ describe("everything at once, on the build page", () => {
   it("hides the cost from readers until Show readers is on", () => {
     const hidden = { ...making, sessions_meta: { ...making.sessions_meta, [groupKey(g1)]: { ...metas[groupKey(g1)], showCost: undefined } } };
     const [first] = readerSteps(tree, hidden as never, media);
-    expect(first.chat && first.chat.kind === "new" ? first.chat.facts : null).toBe("Long session, about 150,000 words. Smaller models may not read it all at once. · Ran in the background");
+    expect(first.chat && first.chat.kind === "new" ? first.chat.facts : null).toBe("Long session, about 150,000 words. Smaller models may not read it all at once.");
   });
 });
 
@@ -150,7 +150,7 @@ describe("everything at once, in the composer", () => {
   it("draws the List with the lines a maker sees (CA-15 P10: lighter tiles)", () => {
     const { container } = render(createElement(MemoryRouter, null, createElement(BuildList, shapeListProps("everything"))));
     const text = container.textContent ?? "";
-    for (const line of ["Cost about £3.40 and 1.2 million tokens", "At the same time as Session 3 · own copy: fix-totals", "40 test cases", "31 of 40 → 37 of 40 → 40 of 40", "changes its checklist each round", "Agent · Muse Spark Open · 4-bit"]) {
+    for (const line of ["Cost about £3.40 and 1.2 million tokens", "fix-totals · Ran beside Session 3", "40 test cases", "31 of 40 → 37 of 40 → 40 of 40", "changes its checklist each round", "Agent · Muse Spark Open · 4-bit"]) {
       expect(text, line).toContain(line);
     }
     // CA-15 P10: an agent's memory and tidying are optional detail, which the modal and Details hold, not its tile.

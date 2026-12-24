@@ -11,6 +11,7 @@
 import type { Json } from "@/integrations/supabase/types";
 import { categoriesOf, isDelegation } from "@/lib/tools/builtInTools";
 
+import { countSaid } from "./agentCounts";
 import { registerCleaners } from "./tileExtras";
 
 export interface ToolUse {
@@ -55,7 +56,8 @@ export const TOOLS_USED_COPY = {
   tools: "Tools",
   builtIn: "Built in",
   line: (words: readonly string[]) => `Used tools: ${words.join(", ")}`,
-  delegated: (n: number) => `${n.toLocaleString("en-GB")} delegated ${n === 1 ? "agent" : "agents"}`,
+  /** LP-01: a delegation is an agent it started, said as that count is said everywhere. */
+  delegated: (n: number) => countSaid("started", n) as string,
   show: "Show calls",
   hide: "Hide calls",
   calls: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "call" : "calls"}`,
@@ -100,5 +102,5 @@ export function toolsUsedFacts(uses: readonly ToolUse[] | undefined, toolId: str
   };
 }
 
-/** "Used tools: Read files, Write files, 2 delegated agents". */
+/** "Used tools: Read files, Write files, 2 agents started". */
 export const toolsUsedLine = (facts: Pick<ToolsUsedFacts, "categories" | "delegated">): string => TOOLS_USED_COPY.line([...facts.categories, ...(facts.delegated > 0 ? [TOOLS_USED_COPY.delegated(facts.delegated)] : [])]);

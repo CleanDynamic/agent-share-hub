@@ -476,7 +476,7 @@ describe("runs", () => {
     // CA-03 P3: "When I asked" is the normal case and says nothing.
     expect(runsLabel(null)).toBe("");
     expect(runsLabel({ how: "once" })).toBe("");
-    expect(runsLabel({ how: "parallel", count: 3 })).toBe("Several at the same time · 3");
+    expect(runsLabel({ how: "parallel", count: 3 })).toBe("3 ran at once");
     expect(runsLabel({ how: "parallel" })).toBe("Several at the same time");
     expect(runsLabel({ how: "until" })).toBe("Again until a condition was met");
     expect(runsLabel({ how: "until", detail: "until the review has no changes · at most 3 times" })).toBe("Again until the review has no changes · at most 3 times");

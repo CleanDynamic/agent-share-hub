@@ -131,8 +131,32 @@ test.describe("the loops walk", () => {
     await shown.close();
   });
 
+  test("LP-01: counts say what they count, and a session's branch and the sessions beside it (01, 04)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const beside = await read(browser, BESIDE, phone);
+      const line = beside.page.getByTestId("facts-line").filter({ hasText: "feat/wire-commands" });
+      await expect(line).toContainText("feat/wire-commands · Ran beside Sessions 5 and 6");
+      await line.getByRole("button", { name: "Session 6" }).click();
+      await expect(beside.page.locator(":focus")).toContainText("Session 6");
+      await expect(beside.page.getByText(/delegated agent|worker setup|Several at the same time ·/)).toHaveCount(0);
+      expect(beside.errors).toEqual([]);
+      await beside.close();
+      // Step 1's facts, in the viewer a press opens.
+      const { page, errors, close } = await read(browser, PLANNER, phone);
+      await bring(page, PLANNER, 160);
+      await page.locator(`[data-node-id="${PLANNER}"] h3`).first().click();
+      const facts = page.getByTestId("prompt-facts");
+      await expect(facts).toContainText("Planner model");
+      await expect(facts).toContainText("84,000 across 3 subagents");
+      await facts.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${OUT}/lp-01-facts${phone ? "-390" : ""}.png` });
+      expect(errors).toEqual([]);
+      await close();
+    }
+  });
+
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-01: counts say what they count, and a session's branch and the sessions beside it (01, 04)", async () => {});
   test.fixme("LP-02: the window of a piece that defines something opens on the definition (08)", async () => {});
   test.fixme("LP-03: the join, and the picker that offers a branch (06, 21)", async () => {});
   test.fixme("LP-04: one reader and one writer for the build's links", async () => {});

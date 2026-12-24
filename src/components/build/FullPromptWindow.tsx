@@ -35,7 +35,7 @@ import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove"
 import { saidByStep } from "@/lib/build/saidSources";
 import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 
@@ -50,6 +50,7 @@ import { SHAPE_HOW_LABEL, shapeFragment, type OutputShape } from "@/lib/build/an
 import { addRange, bracketed, changesLine, rangeAt, removeRange, type ChangeRange } from "@/lib/build/changes";
 import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
+import { SUBAGENT_FACT_COPY, subagentFactsIn } from "@/lib/build/stepModels";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { routeOf, type RouteBuild } from "@/lib/build/route";
@@ -496,15 +497,19 @@ export function RebuildsRead({ stepId }: { stepId: string }) {
   );
 }
 
-/** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. */
-function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
+/** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. The step viewer draws it for a step with subagents (LP-01). */
+export function PromptFacts({ step, model, modelFromSession = null, tool = null, date = "" }: { step: Step; model: string | null; modelFromSession?: number | null; tool?: string | null; date?: string }) {
   /* LC-05 (R1): the place line under the title already says the harness and the day, so the rows that say them again go. */
   const said = useSaidAbove();
+  /* LP-01 Part 3: a step that started subagents says which model planned, which they ran on and the tokens they recorded. */
+  const started = subagentFactsIn(step);
   /* CN-03 H16: the model's and the harness's names open Builds filtered by them; only the underline is added. */
   const rows: { key: string; label: string; value: ReactNode }[] = [
     ...(model
-      ? [{ key: "model", label: READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
+      ? [{ key: "model", label: started ? SUBAGENT_FACT_COPY.planner : READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
       : []),
+    ...(started?.models.length ? [{ key: "subagent-model", label: SUBAGENT_FACT_COPY.subagent, value: started.models.map((name, at) => <Fragment key={name}>{at > 0 ? ", " : null}<BuildsLink kind="model" name={name} testId="fact-subagent-model-link">{modelLabel(name)}</BuildsLink></Fragment>) }] : []),
+    ...(started?.tokens ? [{ key: "subagent-tokens", label: SUBAGENT_FACT_COPY.tokens, value: started.tokens }] : []),
     ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: <BuildsLink kind="harness" name={tool} testId="fact-harness-link" /> }] : []),
     ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
   ];
@@ -964,7 +969,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               onModel={props.handlers ? (next) => props.handlers?.onModel(step.id, next) : undefined}
             />
           ) : null}
-          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
+          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts step={step} model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
           {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {

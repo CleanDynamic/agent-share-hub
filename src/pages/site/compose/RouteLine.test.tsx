@@ -71,7 +71,7 @@ describe("AG-06: the harness's own tools", () => {
     draw({ tools_used: [...USED, { name: "Agent", calls: 1, from: "import" }] }, [node("s1", "agent_config", "Read it", { subagent: true, model: "Haiku 5.5" }, [], "p1")]);
     const line = screen.getByTestId("route-line");
     expect(line).toHaveTextContent("+ Haiku 5.5 · Subagent");
-    expect(line).toHaveTextContent("Used tools: Read files, Write files, 1 delegated agent");
+    expect(line).toHaveTextContent("Used tools: Read files, Write files, 1 agent started");
     expect(line).not.toHaveTextContent("1 subagent");
   });
 });

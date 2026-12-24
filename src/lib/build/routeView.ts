@@ -97,7 +97,7 @@ export function routeLineOf(step: Step, build: RouteBuild): RouteFacts | null {
   return facts.used ? { ...facts, stops: [], model: null } : null;
 }
 
-/** The line's last links: "+ Sonnet 5.5 · Reviews", "+ Haiku 5.5 · 2 subagents". AG-06: "2 delegated agents" already counts them, so then only their model is said. */
+/** The line's last links: "+ Sonnet 5.5 · Reviews", "+ Haiku 5.5 · 2 subagents". AG-06: "2 agents started" already counts them, so then only their model is said. */
 export const moreModelsOf = (facts: Pick<RouteFacts, "others" | "subagents"> & { used?: RouteFacts["used"] }): string[] => [
   ...facts.others.map((row) => `+ ${row.model} · ${stepRoleLabel(row.role)}`),
   ...facts.subagents.flatMap(({ model, count }) => {

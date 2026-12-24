@@ -20,7 +20,8 @@ import { TEXT_COPY } from "./textFacts";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
-import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
+import { countSaid } from "./agentCounts";
+import { agentBehaviourOf, atOnceLimitOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
@@ -454,8 +455,10 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
     const payload = payloadOf(tile);
     // SW-07a P1: an agent inside a team says the team's answer for each it has not made its own.
     const team = tile.kind === "agent" ? tile.teamBehaviour?.behaviour : undefined;
-    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(team ? mergeBehaviour(agentBehaviourOf(payload), team, ownedOf(payload)) : agentBehaviourOf(payload)) || null);
-    return tile.runs && tile.runs.how !== "once" ? one("When it starts", behaviourLabel(behaviourFromRuns(tile.runs))) : null;
+    const said = hasBehaviourKeys(payload)
+      ? behaviourLabel(team ? mergeBehaviour(agentBehaviourOf(payload), team, ownedOf(payload)) : agentBehaviourOf(payload))
+      : tile.runs && tile.runs.how !== "once" ? behaviourLabel(behaviourFromRuns(tile.runs)) : "";
+    return one("When it starts", [said, countSaid("limit", atOnceLimitOf(payload.at_once_limit))].filter(Boolean).join(" · ") || null);
   }),
   S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,

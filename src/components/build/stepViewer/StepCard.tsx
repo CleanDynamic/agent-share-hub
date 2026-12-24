@@ -15,7 +15,7 @@ import { ChangedText } from "@/components/build/ChangedText";
 import { CodeReader } from "@/components/build/CodeReader";
 import { PieceRecord } from "@/components/build/windowParts";
 import { TileCostLines } from "@/components/build/CostLines";
-import { GapsLine, RebuildsRead, ShapeRead, replyGapsOf } from "@/components/build/FullPromptWindow";
+import { GapsLine, PromptFacts, RebuildsRead, ShapeRead, replyGapsOf } from "@/components/build/FullPromptWindow";
 import { LinkLines } from "@/components/build/LinkLines";
 import { AgentBody as AgentWindowBody, DecisionBody, FieldRows, Facts, PART_WINDOW_COPY, Section, TileBody, type PartWindowProps } from "@/components/build/PartWindow";
 import { PromptReaderSections, readerSectionsOf } from "@/components/build/readerSections";
@@ -30,6 +30,7 @@ import { definesOf } from "@/lib/build/agentCode";
 import { changesLine } from "@/lib/build/changes";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { TriedSection } from "@/components/build/TriedSection";
+import { subagentFactsIn } from "@/lib/build/stepModels";
 import { commandsOf } from "@/lib/build/triedWith";
 import { manualWhereLabel, metLine, resultHolds, type Step } from "@/lib/build/graph";
 import { metaLine } from "@/lib/build/attachments";
@@ -250,6 +251,7 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
         </Came>
       ) : null}
       <GapsLine gaps={replyGapsOf(step)} />
+      {subagentFactsIn(step) ? <PromptFacts step={step} model={settings?.model || step.model} /> : null}
       {step.outputShape ? <ShapeRead shape={step.outputShape} /> : null}
       {step.changes?.length ? <p style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{changesLine(step.changes.length)}</p> : null}
       {isMessage(step) && !sections ? <MessageMetaLine line={metaLine(null, step.settings, step.context)} /> : null}

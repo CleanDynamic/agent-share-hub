@@ -131,7 +131,7 @@ describe("the line under the title", () => {
     expect(teamLineOf(two)).toMatch(/^2 agents · /);
     expect(footerFactsOf(two, undefined, { routed: true })).toEqual([]);
     expect(footerFactsOf(two)).toEqual(["2 agents"]);
-    expect(teamLineOf(team([agent("Worker", { runs: { how: "parallel", count: 12 } })]))).toBe("1 worker setup × 12 runs");
+    expect(teamLineOf(team([agent("Worker", { runs: { how: "parallel", count: 12 } })]))).toBe("1 setup · 12 ran at once");
     expect(teamLineOf(team([]))).toBeNull();
   });
 

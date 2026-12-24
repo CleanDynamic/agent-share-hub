@@ -11,6 +11,7 @@ import { setPromptModel } from "./composePrompts";
 import { effectiveSettings, modelsOnStep, modelsRunOn } from "./effectiveSettings";
 import { addSubagent, buildSteps, nestMoves, nestRefusal, sessionGroups, setExtras, type Step } from "./graph";
 import { extrasOf, sessionFactsLine, sessionModelsOf } from "./sessionFacts";
+import { subagentFactsIn, subagentFactsOf, type ModelStep } from "./stepModels";
 import type { BuildNode, NodeTree } from "./types";
 
 const KEY = "typed-a0000000-0000-4000-8000-000000000001";
@@ -148,5 +149,27 @@ describe("a session that changed model", () => {
     const read = build([prompt("p1", 1)], { model_changes: [{ from_node_id: "gone", model: "Sonnet 5.5" }] });
     expect(effectiveSettings(read, "p1")?.model).toBe("Opus 5.5");
     expect(read.groups[0].models).toBeUndefined();
+  });
+});
+
+describe("LP-01 Part 3: what a step says of its subagents", () => {
+  const started = (tokens?: number, model = "Haiku 5.5", inner: ModelStep[] = []): ModelStep => ({ kind: "agent", model, subagent: tokens ? { tokens } : {}, children: inner });
+  const step = (children: ModelStep[]): ModelStep => ({ kind: "prompt", model: "Opus 5.5", children });
+
+  it("adds the subagents' tokens alone and says how many recorded them", () => {
+    expect(subagentFactsIn(step([started(36_000), started(27_000), started(21_000)]))).toEqual({ models: ["Haiku 5.5"], tokens: "84,000 across 3 subagents" });
+    expect(subagentFactsIn(step([started(36_000), started(), started(21_000, "Sonnet 5.5")]))).toEqual({ models: ["Haiku 5.5", "Sonnet 5.5"], tokens: "57,000 across 2 of 3 subagents" });
+    expect(subagentFactsIn(step([started(500)]))?.tokens).toBe("500 across 1 subagent");
+  });
+
+  it("leaves a subagent's own subagents to it, and says nothing when nothing was recorded or started", () => {
+    expect(subagentFactsIn(step([started(1_000, "Haiku 5.5", [started(9_000)])]))?.tokens).toBe("1,000 across 1 subagent");
+    expect(subagentFactsIn(step([started()]))?.tokens).toBeNull();
+    expect(subagentFactsIn(step([]))).toBeNull();
+  });
+
+  it("keeps a whole count of tokens on a subagent and drops anything else", () => {
+    expect(subagentFactsOf({ tokens: 36_000 })).toEqual({ tokens: 36_000 });
+    for (const tokens of [0, -1, 1.5, "36000"]) expect(subagentFactsOf({ tokens })).toEqual({});
   });
 });

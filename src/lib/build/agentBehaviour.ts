@@ -19,6 +19,7 @@
    that still switch on `runs.how` agree with the new keys. */
 
 import { BACKGROUND_DETAIL_MAX, ONGOING_DETAIL_MAX, SCRIPT_DETAIL_MAX, UNTIL_DETAIL_MAX, WHEN_DETAIL_MAX, parseRuns, runsTakeChannels, untilClause, untilDetail, untilParts, type Runs } from "./graph";
+import { countLabel, countSaid } from "./agentCounts";
 import { limitLabel, runLimitsOf, type RunLimit } from "./runLimit";
 import { registerCleaners } from "./tileExtras";
 import type { Json } from "@/integrations/supabase/types";
@@ -329,10 +330,9 @@ export const BEHAVIOUR_COPY = {
   starts: "When it starts",
   finishes: "What ends each run",
   scheduleEnds: "When the schedule ends",
-  atOnce: "How many at once",
-  /** AG-08: the two counts it was split into. */
-  ranAtOnce: "How many ran at once",
-  atOnceLimit: "Limit at once",
+  /** AG-08: how many ran at once and how many could, each its own count. */
+  ranAtOnce: countLabel("ran"),
+  atOnceLimit: countLabel("limit"),
   startedThisTime: (said: string) => `Started this time: ${said}`,
   finishedThisTime: (said: string) => `Ended this time: ${said}`,
 } as const;
@@ -373,8 +373,8 @@ export function scheduleEndLabel(end: ScheduleEnd): string {
   return SCHEDULE_END_LABEL[end.how];
 }
 
-/** "Several at the same time · 4". */
-export const atOnceLabel = (count: number): string => `Several at the same time · ${count}`;
+/** LP-01: "4 ran at once". */
+export const atOnceLabel = (count: number): string => countSaid("ran", count) as string;
 
 /**
  * The line a tile, a window and the export say for a behaviour. "When I asked", returning its output, one at a time is the normal

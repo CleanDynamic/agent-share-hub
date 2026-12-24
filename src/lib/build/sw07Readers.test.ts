@@ -60,7 +60,7 @@ describe("the export writes each new key under its label", () => {
     expect(text).toContain("- What it is for: Routes support tickets");
     expect(text).toContain("- When it starts: When I asked, When something happened · A new ticket");
     expect(text).toMatch(/- What ends each run: Until the ticket is labelled, at most 3 times/);
-    expect(text).toContain("- How many at once: ");
+    expect(text).toContain("- How many ran at once: 4");
     expect(text).not.toMatch(/^- (Starts|Finishes|At once|Purpose):/m);
   });
 });

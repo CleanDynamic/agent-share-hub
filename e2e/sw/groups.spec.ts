@@ -24,7 +24,7 @@ const step = (page: Page, label: RegExp) => page.getByRole("group", { name: labe
 
 /** The repository stays on Session 1's setup line, never a step. */
 async function expectRepoOnSetupLine(page: Page) {
-  await expect(page.getByTestId("together-line").first()).toContainText("owner/support-bot");
+  await expect(page.getByTestId("facts-line").first()).toContainText("owner/support-bot");
   await expect(step(page, /owner\/support-bot/)).toHaveCount(0);
 }
 

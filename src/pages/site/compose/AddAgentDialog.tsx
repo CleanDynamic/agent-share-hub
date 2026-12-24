@@ -73,7 +73,8 @@ import { TITLE_MAX, type AgentModel, type Runs } from "@/lib/build/graph";
 import { HARNESS_MAP, approvalLabel, modesOf } from "@/lib/build/harnessMap";
 import { HELPERS_LABEL, type Helper } from "@/lib/build/helpers";
 import { INTERNALS_COPY } from "@/lib/build/stepModels";
-import { TEAM_LAYOUTS, TEAM_WORK_COPY, countWords, type LinkCount } from "@/lib/build/teamLinks";
+import { countSaid } from "@/lib/build/agentCounts";
+import { TEAM_LAYOUTS, TEAM_WORK_COPY, type LinkCount } from "@/lib/build/teamLinks";
 import { AGENT_PATTERN_LABEL, LIMITS_MAX, LIMIT_LINE_MAX, OUTPUT_MAX, SAMPLE_MAX, TOGETHER_LABEL, linesOf, type AgentPattern } from "@/lib/build/tileExtras";
 import { TEAM_INSTRUCTIONS_COPY } from "@/lib/build/teamFields";
 import { traceRefusal } from "@/lib/build/trace";
@@ -125,7 +126,6 @@ export const AGENT_DIALOG_COPY = {
   oneAtOnce: "One",
   several: "Several",
   count: "How many",
-  limitOf: (n: string) => `Limit: ${n}`,
   approvals: APPROVALS_COPY.label,
   fromSession: (n: number, label: string) => `From Session ${n}: ${label}`,
   fromTeam: (team: string) => `From ${team}`,
@@ -898,7 +898,7 @@ function Form({ nextNumber, onAdd, onClose, phone, seed, inBuild = [], current, 
   const finishesAnswer = finish ? finishLabel(finish) : null;
   const scheduleEnd = scheduleEndOf(scheduleEnds);
   const scheduleEndsAnswer = scheduleEnd ? scheduleEndLabel(scheduleEnd) : null;
-  const atOnceAnswer = [atOnce !== null ? atOnceLabel(atOnce) : oneSaid || (team && !followTeam.atOnce) ? AGENT_DIALOG_COPY.oneAtOnce : null, atOnceLimit !== null ? AGENT_DIALOG_COPY.limitOf(countWords(atOnceLimit)) : null].filter(Boolean).join(" · ") || null;
+  const atOnceAnswer = [atOnce !== null ? atOnceLabel(atOnce) : oneSaid || (team && !followTeam.atOnce) ? AGENT_DIALOG_COPY.oneAtOnce : null, countSaid("limit", atOnceLimit)].filter(Boolean).join(" · ") || null;
   /** SW-07a P1: the review says "From the team: Once" for an answer it follows, its own answer with "Changed for this agent" else. */
   const reviewOf = (key: keyof BehaviourOwned, answer: string | null) =>
     states[key === "atOnce" ? "at_once" : key]

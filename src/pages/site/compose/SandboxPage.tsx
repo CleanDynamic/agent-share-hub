@@ -3580,6 +3580,7 @@ function SandboxPageBody() {
             onOpenSetup={onOpenSetup}
             mentioned={links.mentioned}
             onBackToPost={links.backToMention}
+            onGoToSession={(key) => links.goTo(refTo({ kind: "session", id: key }), null)}
             reveal={links.reveal}
             onColour={onColour}
             fine={fine}

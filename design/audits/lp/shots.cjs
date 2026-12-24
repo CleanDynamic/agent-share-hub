@@ -21,6 +21,20 @@ const PROMPTS = {
     widths: [1440, 390],
     states: [...GROUPS.map((group) => ({ name: `page-${group}`, shot: "page", build: "cli", group })), ...GROUPS.map((group) => ({ name: `composer-${group}`, shot: "list", build: "cli-plain", group }))],
   },
+  // A planner's step with its facts open, and a session's branch and the sessions it ran beside.
+  "lp-01": {
+    states: [
+      { name: "session-line", shot: "page", build: "cli", group: "parallel", see: ["feat/wire-commands", "Ran beside Sessions"], top: 420 },
+      { name: "composer-session-line", shot: "list", build: "cli", group: "parallel", see: ["feat/wire-commands", "Ran beside Sessions"], top: 420 },
+      { name: "planner-facts", shot: "page", build: "cli", group: "planner", window: true, see: ["Planner model", "84,000 across 3 subagents"], do: async (page) => {
+        await page.locator('[data-node-id] h3', { hasText: "List every config read in the codebase" }).first().click();
+        // The dev page's wide layout picks the step first; its panel opens it.
+        const open = page.getByRole("button", { name: "Open Step 1" }).first();
+        if (await open.isVisible().catch(() => false)) await open.click();
+        await page.getByTestId("prompt-facts").scrollIntoViewIfNeeded({ timeout: 10000 });
+      } },
+    ],
+  },
 };
 
 const prompt = process.argv[2];
