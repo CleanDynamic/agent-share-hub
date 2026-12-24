@@ -62,7 +62,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, updateBuild } from "./builds";
 import { forkBuild } from "./fork";
-import { methodOf } from "./forkRules";
+import { deploymentMethodOf } from "./deployment";
+import { methodOf, readyChecks } from "./forkRules";
+import { holdsLostLink, sameThroughPairs, type RefPairs } from "./rebuildRefs";
 import { writeAnswersComment } from "./rebuildReply";
 import { rebuildPairsOf, writeRebuildStored, type RebuildPairs, type RebuildStored } from "./rebuildStored";
 import {
@@ -473,7 +475,7 @@ export function matchNodes(
           before,
           after,
           sameText(trimToNull(before.title), trimToNull(after.title)) ||
-            sameValue(payloadOf(before), payloadOf(after))
+            canonicalJson(payloadOf(before)) === canonicalJson(payloadOf(after))
         );
       }
     }
@@ -585,10 +587,15 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
   const order = new Map(
     flattenTree(draft.tree).map(({ node }, index) => [node.id, index])
   );
+  const refs: RefPairs = {
+    sourceIds: new Set(flattenTree(source.tree).map(({ node }) => node.id)),
+    draftIds: new Set(order.keys()),
+    draftBySource: matching.draftBySource,
+  };
 
   const changed: NodeChange[] = [];
   for (const { source: before, draft: after } of matching.pairs) {
-    const fields = fieldChanges(before, after, types.get(after.type));
+    const fields = fieldChanges(before, after, types.get(after.type), refs);
     if (fields.length === 0) continue;
     changed.push({
       node_id: after.id,
@@ -605,7 +612,7 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
   changed.sort((a, b) => (order.get(a.node_id) ?? 0) - (order.get(b.node_id) ?? 0));
 
   return {
-    added: matching.addedNodes.map((node) => nodeRef(node, types)),
+    added: withoutReadyChecks(matching.addedNodes, source.tree, refs).map((node) => nodeRef(node, types)),
     removed: matching.removedNodes.map((node) => nodeRef(node, types)),
     changed,
     outcome_changed: !sameText(source.build.outcome, draft.build.outcome),
@@ -619,6 +626,20 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
       named: { draft: offStepLabels(draft.tree, makingOf(draft.build)), source: offStepLabels(source.tree, makingOf(source.build)) },
     },
   };
+}
+
+/**
+ * The steps the rebuilder added: not the check forkBuild adds for each decision that carries the original's answer (`readyChecks`),
+ * while it is as the fork made it. Once it is run or edited it is theirs.
+ */
+function withoutReadyChecks(added: readonly BuildNode[], sourceTree: NodeTree[], refs: RefPairs): BuildNode[] {
+  const made = readyChecks(sourceTree.map((node) => ({ ...node, position: node.position ?? 0 })), () => "");
+  return added.filter((node) => {
+    const at = trimToNull(node.title) || trimToNull(node.note) ? -1 : made.findIndex((check) => check.type === node.type && sameThroughPairs(check.payload, payloadOf(node), refs));
+    if (at < 0) return true;
+    made.splice(at, 1);
+    return false;
+  });
 }
 
 /**
@@ -742,7 +763,8 @@ export function rebuildMarks(source: BuildRecord, draft: BuildRecord): RebuildMa
   const fromStep = new Map((changes.places?.moved ?? []).map((move) => [move.node_id, move.from]));
 
   const marks = new Map<string, StepMark>();
-  for (const node of matching.addedNodes) marks.set(node.id, { kind: "added" });
+  const added = new Set(changes.added.map((node) => node.node_id));
+  for (const node of matching.addedNodes) marks.set(node.id, { kind: added.has(node.id) ? "added" : "unchanged" });
   byDraft.forEach((pair) => {
     const id = pair.draft.id;
     const from = fromStep.get(id);
@@ -800,7 +822,8 @@ export function changeCount(changes: ChangeSet): number {
 function fieldChanges(
   source: BuildNode,
   draft: BuildNode,
-  nodeType: NodeType | undefined
+  nodeType: NodeType | undefined,
+  refs: RefPairs
 ): FieldChange[] {
   const changes: FieldChange[] = [];
 
@@ -814,6 +837,10 @@ function fieldChanges(
   // CA-13 P15: the copy starts without the original's evidence, so the evidence is not a change the rebuilder made.
   const before = methodOf(payloadOf(source));
   const after = methodOf(payloadOf(draft));
+  // SV-27 P3: nor is a front end's address or screenshot, which the fork leaves behind. One the rebuilder gives is.
+  const copied = deploymentMethodOf(source.type, before);
+  // TR-08: a Check counts the commands it lost, and stops proposing an empty list, when their steps are removed.
+  const lostTried = holdsLostLink(before.tried_with, refs);
   const declared = (nodeType?.schema?.fields ?? []) as FieldDef[];
   const labels = new Map(declared.map((field) => [field.key, field.label]));
   const keys = [
@@ -824,7 +851,9 @@ function fieldChanges(
   ];
 
   for (const key of keys) {
-    if (sameValue(before[key], after[key])) continue;
+    if (sameValue(before[key], after[key], refs)) continue;
+    if (key in before && !(key in copied) && blankToNull(after[key]) === null) continue;
+    if (lostTried && (key === "tried_with_removed" || key === "tried_with_proposed")) continue;
     changes.push(fieldChange(key, labels.get(key) ?? key, before[key], after[key]));
   }
 
@@ -854,10 +883,11 @@ function payloadOf(node: BuildNode): Record<string, unknown> {
  * field never filled in say the same thing on a page, and reporting the
  * difference would put "changed" on a build nobody changed. Everything else
  * compares canonically, so re-saving a payload whose keys came back in another
- * order is not a change either.
+ * order is not a change either, and a reference compares by the step it names
+ * (rebuildRefs.ts), since a copy's steps have ids of their own.
  */
-function sameValue(before: unknown, after: unknown): boolean {
-  return canonicalJson(blankToNull(before)) === canonicalJson(blankToNull(after));
+function sameValue(before: unknown, after: unknown, refs: RefPairs): boolean {
+  return sameThroughPairs(blankToNull(before), blankToNull(after), refs);
 }
 
 function blankToNull(value: unknown): unknown {
