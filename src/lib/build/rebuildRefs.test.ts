@@ -71,6 +71,14 @@ describe("changeSet reads a copy's references through its pairs", () => {
     expect(rebuildReadiness(source, draft, changes, "A note").ready).toBe(true);
   });
 
+  it("is sure of a renamed step whose links are untouched", () => {
+    const source = linked();
+    const draft = forked(source);
+    at(draft, 3).title = "Use the rules";
+    expect(rebuildMarks(source, draft).marks.get(copyOf(id(3)))).toMatchObject({ kind: "changed" });
+    expect(count(source, draft)).toBe(1);
+  });
+
   it("counts a link that now names another step, wherever it stands", () => {
     const source = linked();
     const other = copyOf(id(5));

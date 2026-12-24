@@ -468,18 +468,21 @@ export function matchNodes(
       const runs = Math.min(sourceRun.length, draftRun.length);
       for (let i = 0; i < runs; i += 1) {
         // A pair by place alone is sure while one cue still agrees: the title
-        // (an edited step) or the whole payload (a renamed step). With both
-        // gone there is nothing but position, and the composer asks.
+        // (an edited step) or the whole payload (a renamed step, asked below,
+        // once every pair is known). With both gone there is nothing but
+        // position, and the composer asks.
         const [before, after] = [sourceRun[i], draftRun[i]];
         pair(
           before,
           after,
-          sameText(trimToNull(before.title), trimToNull(after.title)) ||
-            canonicalJson(payloadOf(before)) === canonicalJson(payloadOf(after))
+          sameText(trimToNull(before.title), trimToNull(after.title))
         );
       }
     }
   }
+
+  const refs = refPairsOf(sourceTree, draftTree, draftBySource);
+  for (const one of pairs) if (!one.sure) one.sure = sameValue(payloadOf(one.source), payloadOf(one.draft), refs);
 
   return {
     pairs,
@@ -492,6 +495,13 @@ export function matchNodes(
     draftBySource,
   };
 }
+
+/** What a source payload's references are read through (rebuildRefs.ts). */
+const refPairsOf = (source: NodeTree[], draft: NodeTree[], draftBySource: ReadonlyMap<string, string>): RefPairs => ({
+  sourceIds: new Set(flattenTree(source).map(({ node }) => node.id)),
+  draftIds: new Set(flattenTree(draft).map(({ node }) => node.id)),
+  draftBySource,
+});
 
 /** Depth-first, parents before children — the order the tree reads in. */
 function flattenTree(
@@ -587,11 +597,7 @@ export function changeSet(source: BuildRecord, draft: BuildRecord): ChangeSet {
   const order = new Map(
     flattenTree(draft.tree).map(({ node }, index) => [node.id, index])
   );
-  const refs: RefPairs = {
-    sourceIds: new Set(flattenTree(source.tree).map(({ node }) => node.id)),
-    draftIds: new Set(order.keys()),
-    draftBySource: matching.draftBySource,
-  };
+  const refs = refPairsOf(source.tree, draft.tree, matching.draftBySource);
 
   const changed: NodeChange[] = [];
   for (const { source: before, draft: after } of matching.pairs) {
