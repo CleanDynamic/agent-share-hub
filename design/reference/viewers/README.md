@@ -220,4 +220,4 @@ The BP example build has no suggestion thread, video, audio or PDF, no second ve
 
 The figures match the build's own (£2,575,800 from 6 April 2027 and £2,041,200 before it).
 
-**A fixture problem:** the fixture's AIM shares take 100% business relief. Since 6 April 2026, AIM shares get 50% relief. Raise it in the report of any prompt that touches the fixture.
+**The films still say AIM shares.** So do the code and dataset stills (`aimBpr`, `aim_bpr_gbp`) and the page pictures in the other references. The fixture's £600,000 is now unlisted company shares: they take 100% business relief up to £2.5 million, where AIM shares have taken 50% since 6 April 2026. No figure changed. One of the made-up rows, C-0907, holds both these shares and farmland, and the two share the one £2.5 million, as the calculator works it out.

@@ -50,7 +50,7 @@
     <label>Residence <input data-k="residence" value="2,850,000"></label>
     <label>Investments <input data-k="investments" value="4,100,000"></label>
     <label>Pension (defined contribution) <input data-k="pension" value="1,650,000"></label>
-    <label>AIM shares <input data-k="aim" value="600,000"></label>
+    <label>Unlisted company shares <input data-k="unlisted" value="600,000"></label>
     <label>Farmland <input data-k="farmland" value="0"></label>
     <label>Marital status <select data-k="status"><option>Widowed</option><option>Married</option><option>Single</option></select></label>
     <label>Transferred bands <input data-k="transferred" value="100%"></label>
@@ -82,9 +82,9 @@
   let after = true;
   const get = (k) => document.querySelector(`[data-k="${k}"]`).value;
   function calc() {
-    const v = { residence: num(get("residence")), investments: num(get("investments")), pension: num(get("pension")), aim: num(get("aim")), farmland: num(get("farmland")), transferred: num(get("transferred")), charity: num(get("charity")) };
-    const gross = v.residence + v.investments + (after ? v.pension : 0) + v.aim + v.farmland;
-    const qualifying = v.aim + v.farmland, full = Math.min(qualifying, 2500000), relief = full + (qualifying - full) * 0.5;
+    const v = { residence: num(get("residence")), investments: num(get("investments")), pension: num(get("pension")), unlisted: num(get("unlisted")), farmland: num(get("farmland")), transferred: num(get("transferred")), charity: num(get("charity")) };
+    const gross = v.residence + v.investments + (after ? v.pension : 0) + v.unlisted + v.farmland;
+    const qualifying = v.unlisted + v.farmland, full = Math.min(qualifying, 2500000), relief = full + (qualifying - full) * 0.5;
     const nrb = 325000 * (1 + v.transferred / 100);
     const maxR = get("desc") === "Yes" ? 175000 * (1 + v.transferred / 100) : 0;
     const rnrb = Math.min(v.residence, Math.max(0, maxR - Math.max(0, gross - 2000000) / 2));

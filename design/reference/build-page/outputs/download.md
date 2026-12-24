@@ -120,7 +120,7 @@ Synthetic, written for this build
   - to_descendants
   - investments_gbp
   - pension_dc_gbp
-  - aim_bpr_gbp
+  - unlisted_bpr_gbp
   - farmland_apr_gbp
   - charity_pct
   - transferred_nrb_pct
@@ -256,7 +256,7 @@ export function reliefOn(qualifying: number, allowanceLeft = RELIEF_ALLOWANCE): 
 
 export function estateOf(c: ClientEstate, dateOfDeath: string): number {
   const pension = dateOfDeath >= PENSIONS_FROM ? c.pensionDc : 0;
-  return c.residence + c.investments + pension + c.aimBpr + c.farmlandApr;
+  return c.residence + c.investments + pension + c.unlistedBpr + c.farmlandApr;
 }
 
 export const rateFor = (charityShareOfBaseline: number) => (charityShareOfBaseline >= 0.1 ? 0.36 : 0.4);
@@ -409,7 +409,7 @@ export function annualExemption(gifts: Gift[], taxYear: string): number {
 Text:
 
 ```
-Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
+Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, unlisted company shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
 ```
 
 - Model: Sonnet 5.5
