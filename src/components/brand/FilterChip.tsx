@@ -22,6 +22,8 @@ export interface FilterChipProps
   count?: number | string;
   /** The chip is a tab (UI-P38): `role="tab"` with `aria-selected` in place of `aria-pressed`, and only the chosen one in the tab order. */
   tab?: { id: string; controls: string };
+  /** The chip shows or hides something: `aria-expanded` and `aria-controls` in place of `aria-pressed`. */
+  expands?: { open: boolean; controls: string };
   /** Drawn before the label (a phone pill's icon). Absent: nothing. */
   leading?: ReactNode;
 }
@@ -31,6 +33,7 @@ export function FilterChip({
   on = false,
   count,
   tab,
+  expands,
   leading,
   type = "button",
   style,
@@ -58,7 +61,9 @@ export function FilterChip({
       type={type}
       {...(tab
         ? { role: "tab", id: tab.id, "aria-controls": tab.controls, "aria-selected": on, tabIndex: on ? 0 : -1 }
-        : { "aria-pressed": on })}
+        : expands
+          ? { "aria-expanded": expands.open, "aria-controls": expands.controls }
+          : { "aria-pressed": on })}
       {...rest}
       {...handlers}
       style={{

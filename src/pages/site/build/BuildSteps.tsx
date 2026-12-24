@@ -23,7 +23,7 @@ import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
 import type { WorkSize } from "@/lib/openbuilds/types";
-import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useContext } from "react";
+import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
 import { Button } from "@/components/brand/Button";
 import { pieceHash } from "@/lib/build/addresses";
@@ -73,7 +73,8 @@ import { BuildList, type BuildListProps } from "../compose/BuildList";
 import { dividers, type ListResult } from "../compose/buildListModel";
 import { GroupLabelsProvider } from "../compose/groupLabels";
 import { sourceSessions } from "../compose/sourcesModel";
-import { rowLit, useSharedSelection } from "./readerSelection";
+import { BAR_ITEM } from "./postMotion";
+import { rowLit, useReaderPost, useSharedSelection } from "./readerSelection";
 import { addressedStep, landOnTile, landWhenDrawn, mapTileOf, useSelectionAddress } from "./selectionAddress";
 import { PickLight } from "./pickLight";
 import { hasBeforeYouSend, BeforeYouSend } from "./BeforeYouSend";
@@ -587,6 +588,69 @@ const no = async () => false;
 
 /** BP-03 Part 4 (BP README Decision 5): the toggle beside List and Map. */
 export const EXPAND_ALL_COPY = { expand: "Expand all", collapse: "Collapse all" } as const;
+/** Brings the post back once its header has hidden it. */
+export const SHOW_POST_COPY = "Show post";
+
+/** The build's head: a chip in it, and a phone's. */
+const BAR_CHIP: CSSProperties = { background: t.module, color: t.text, fontWeight: 500 };
+const BAR_CHIP_PHONE: CSSProperties = { height: PHONE_PILL, minHeight: PHONE_PILL, fontSize: 14 };
+/** `PhonePills` keeps this under its pills; the chips beside them do too, so the two stand level, and as far apart when they wrap. */
+const PILLS_BELOW = 10;
+
+/**
+ * The build's head: what it holds as a fact, Show post while the post is hidden, Expand all, and List and Map. It says that Show post is
+ * drawn here (`drawsShow`), which is what lets the post hide whole. It reads the hidden post itself, so a press draws this again and
+ * not the List. Its items carry `BAR_ITEM`: what moves to make room for Show post slides (`postMotion.ts`).
+ */
+function StepsBar({ words, phone, mapAvailable, expandAll, lens, onLens }: { words: string; phone: boolean; mapAvailable: boolean; /** Null beside the Map, and with no sessions. */ expandAll: ReactNode; lens: "list" | "map"; onLens: (lens: "list" | "map") => void }) {
+  const post = useReaderPost();
+  const drawsShow = post?.drawsShow;
+  useLayoutEffect(() => drawsShow?.(), [drawsShow]);
+  const showPost = post?.hidden ? (
+    <FilterChip id={post.showId} data-testid="show-post" label={SHOW_POST_COPY} expands={{ open: false, controls: post.groupId }} onClick={() => post.setHidden(false)} style={{ ...BAR_CHIP, ...(phone ? BAR_CHIP_PHONE : null) }} />
+  ) : null;
+  const drawn = mapAvailable || expandAll || showPost;
+  const lenses: { value: "list" | "map"; label: string }[] = [
+    { value: "list", label: "List" },
+    { value: "map", label: "Map" },
+  ];
+  return (
+    <div ref={post?.parts.bar} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <h2 data-testid="steps-meta" {...{ [BAR_ITEM]: "" }} style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
+        {words}
+      </h2>
+      {phone && drawn ? (
+        /* BP-03 Part 4: on a phone Expand all stands at the right of the pill row, in line with the Rebuild pill's edge. Show post stands
+           before it, and where the row has no room for both they go under it together. */
+        <div style={{ flexBasis: `calc(100% + ${2 * PHONE_MARGIN}px)`, margin: `-8px -${PHONE_MARGIN}px -4px`, display: "flex", flexWrap: "wrap", alignItems: mapAvailable ? "flex-end" : "center", justifyContent: "space-between", minWidth: 0 }}>
+          {mapAvailable ? (
+            /* The pills keep a margin's width clear after Map; the chips need half of it, which is what lets all four stand in one row at 390. */
+            <div {...{ [BAR_ITEM]: "" }} style={{ minWidth: 0, marginRight: -PHONE_MARGIN / 2 }}>
+              <PhonePills<"list" | "map"> label="How to look at the build" pills={lenses} value={lens} onChange={onLens} />
+            </div>
+          ) : null}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", paddingRight: PHONE_MARGIN, paddingBottom: mapAvailable ? PILLS_BELOW : 0 }}>
+            {showPost}
+            {expandAll}
+          </div>
+        </div>
+      ) : null}
+      {!phone && drawn ? (
+        /* BP-03 Part 4: on a computer Expand all stands before the List and Map control, at its height; Show post stands before both. */
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {showPost}
+          {expandAll}
+          {mapAvailable ? (
+            <div {...{ [BAR_ITEM]: "" }}>
+              <Segmented<"list" | "map"> label="How to look at the build" items={lenses} value={lens} onChange={onLens} size={28} fontSize={13} />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The line under the Map's head. BP-07: at 1024 and up a click fills Details and a double click opens the step. */
 export const MAP_HINT_COPY = {
   pick: "Click a tile for its details, double-click to read it",
@@ -684,10 +748,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     sessions.length > 0 ? (
       <FilterChip
         data-testid="expand-all"
+        {...{ [BAR_ITEM]: "" }}
         label={allOpen ? EXPAND_ALL_COPY.collapse : EXPAND_ALL_COPY.expand}
         on={allOpen}
         onClick={toggleAll}
-        style={{ background: t.module, color: t.text, fontWeight: 500, ...(phone ? { height: PHONE_PILL, minHeight: PHONE_PILL, fontSize: 14, marginRight: PHONE_MARGIN } : null) }}
+        style={{ ...BAR_CHIP, ...(phone ? BAR_CHIP_PHONE : null) }}
       />
     ) : null;
   /* CA-14 P6: a build with three sessions or more has the session list for its readers; it costs them nothing, so it is always on. */
@@ -1174,51 +1239,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
       {/* Synth 08: the heading is the fact ("3 sessions · 12 steps"), 20/600, with List and Map as pills at its right. */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <h2 data-testid="steps-meta" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
-          {view.counts || "The build"}
-        </h2>
-        {phone && (view.mapAvailable || (!map && expandAll)) ? (
-          /* BP-03 Part 4: on a phone Expand all stands at the right of the pill row, in line with the Rebuild pill's edge. */
-          <div style={{ flexBasis: `calc(100% + ${2 * PHONE_MARGIN}px)`, margin: `-8px -${PHONE_MARGIN}px -4px`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
-            {view.mapAvailable ? (
-              <div style={{ minWidth: 0 }}>
-                <PhonePills<"list" | "map">
-                  label="How to look at the build"
-                  pills={[
-                    { value: "list", label: "List" },
-                    { value: "map", label: "Map" },
-                  ]}
-                  value={lens}
-                  onChange={setLens}
-                />
-              </div>
-            ) : (
-              <span />
-            )}
-            {map ? null : expandAll}
-          </div>
-        ) : null}
-        {!phone && (view.mapAvailable || (!map && expandAll)) ? (
-          /* BP-03 Part 4: on a computer Expand all stands before the List and Map control, at its height. */
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {map ? null : expandAll}
-            {view.mapAvailable ? (
-              <Segmented<"list" | "map">
-                label="How to look at the build"
-                items={[
-                  { value: "list", label: "List" },
-                  { value: "map", label: "Map" },
-                ]}
-                value={lens}
-                onChange={setLens}
-                size={28}
-                fontSize={13}
-              />
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      <StepsBar words={view.counts || "The build"} phone={phone} mapAvailable={view.mapAvailable} expandAll={map ? null : expandAll} lens={lens} onLens={setLens} />
       {shared ? <PickLight need={view.need} sessions={sessions} topIds={topIds} announce={announce} /> : null}
       {/* MV-06: `MomentMap`'s bar says how above it, except on a phone, where the bar is its buttons alone. */}
       {map && (phone || !placesSessions(view)) ? <p style={{ ...text(13, 400, t.label), margin: 0 }}>{hint}</p> : null}

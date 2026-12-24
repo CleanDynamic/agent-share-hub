@@ -1,6 +1,6 @@
-/* CS-03: the post group above the build. From the dev page (`?shot=page`, and `&post=fold` for the folded group): fold and unfold
-   with the keyboard, the folded head reads "Post · <first heading>", a reference link in the post selects and scrolls to its piece;
-   then the page at 1440, 1180, 900 and 390 wide, open and folded.
+/* CS-03: the post group above the build. From the dev page (`?shot=page`, and `&post=fold` for the hidden group): hide and show
+   it with the keyboard, a reference link in the post selects and scrolls to its piece;
+   then the page at 1440, 1180, 900 and 390 wide, open and hidden.
 
      PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run audit -- cs-03-post
 
@@ -22,7 +22,7 @@ const open = async (page: Page, width: number, extra = "", theme: "dusk" | "noon
 };
 
 test.describe("CS-03 the post group", () => {
-  test("folds and unfolds with Enter and Space, and the folded head reads Post · the first heading", async ({ page }) => {
+  test("hides whole and comes back with Enter and Space, focus going from one button to the other", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await open(page, 1440);
@@ -40,18 +40,20 @@ test.describe("CS-03 the post group", () => {
 
     await head.focus();
     await page.keyboard.press("Enter");
-    await expect(head).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("post-group-title")).toContainText("From a brand brief to a live site");
-    await expect(page.getByTestId("post-group-body")).not.toBeVisible();
+    await expect(page.getByTestId("build-thread")).toBeHidden();
+    await expect(page.getByTestId("show-post")).toBeFocused();
+    await expect(page.getByTestId("show-post")).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Space");
     await expect(head).toHaveAttribute("aria-expanded", "true");
+    await expect(head).toBeFocused();
     await expect(page.getByTestId("post-group-body")).toBeVisible();
     expect(errors).toEqual([]);
   });
 
-  test("keeps the choice for the next visit, and ?post=fold draws it folded", async ({ page }) => {
+  test("?post=fold draws it hidden, with Show post", async ({ page }) => {
     await open(page, 1440, "&post=fold");
-    await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("build-thread")).toBeHidden();
+    await expect(page.getByTestId("show-post")).toBeVisible();
   });
 
   test("a reference link in the post selects and scrolls to its piece", async ({ page }) => {
@@ -69,22 +71,21 @@ test.describe("CS-03 the post group", () => {
     await expect(tile).toBeInViewport();
   });
 
-  test("under 768: a full-width row, folded by default", async ({ page }) => {
+  test("under 768: a full-width row, open with the page", async ({ page }) => {
     await open(page, 390);
-    await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "true");
     const box = await page.getByTestId("build-thread").boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(390 - 40);
     await page.getByTestId("post-group-head").click();
-    await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByTestId("build-thread")).toBeHidden();
   });
 
-  test("screenshots at 1440, 1180, 900 and 390, open and folded, in Dusk and Noon", async ({ page }) => {
+  test("screenshots at 1440, 1180, 900 and 390, open and hidden, in Dusk and Noon", async ({ page }) => {
     mkdirSync(OUT, { recursive: true });
     for (const theme of ["dusk", "noon"] as const) {
       for (const width of WIDTHS) {
         for (const fold of [false, true]) {
           await open(page, width, fold ? "&post=fold" : "&post=open", theme);
-          if (width < 768 && !fold) await page.getByTestId("post-group-head").click();
           await page.screenshot({ path: `${OUT}/${theme}-${width}${fold ? "-fold" : ""}.png`, fullPage: false });
         }
       }

@@ -55,24 +55,26 @@ for (const size of WIDTHS) {
       await toStart(page);
       await shot("0-top");
 
-      // desk-02, desk-03 (desktop) and phone-02 (both folded).
+      // desk-02, desk-03 (desktop) and phone-02 (both folded; since then the post hides whole, and Show post brings it back).
       if (size.phone) {
         await page.getByTestId("title-fold").click();
         await page.getByTestId("post-group-head").click();
         await toStart(page);
+        await expect(page.getByTestId("build-thread")).toBeHidden();
         await shot("phone-02-title-and-post-folded");
         await page.getByTestId("title-fold").click();
-        await page.getByTestId("post-group-head").click();
+        await page.getByTestId("show-post").click();
       } else {
         await page.getByTestId("post-group-head").click();
         await toStart(page);
+        await expect(page.getByTestId("build-thread")).toBeHidden();
         await shot("desk-02-post-folded");
-        // As the artefact's walk: the title folds with the post still folded.
+        // As the artefact's walk: the title folds with the post still hidden.
         await page.getByTestId("title-fold").click();
         await toStart(page);
         await shot("desk-03-title-folded");
         await page.getByTestId("title-fold").click();
-        await page.getByTestId("post-group-head").click();
+        await page.getByTestId("show-post").click();
       }
       await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "true");
 

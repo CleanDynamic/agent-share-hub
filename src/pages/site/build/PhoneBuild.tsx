@@ -244,13 +244,12 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
 
 /* ── the post ── */
 
+/** Between the actions and the post under them. */
+const HERO_GAP = 16;
+
 function PhonePost({ thread }: { thread: BuildThreadView }) {
   /* BP-01: no icon row: Save and Share are in the action row, and the comments are at the foot of the page. */
-  return thread.posts.length > 0 ? (
-    <div style={{ ...side, paddingTop: 16, minWidth: 0 }}>
-      <PostGroup thread={thread} phone />
-    </div>
-  ) : null;
+  return thread.posts.length > 0 ? <PostGroup thread={thread} phone gap={HERO_GAP} side={PHONE_MARGIN} /> : null;
 }
 
 /* ── What you need ── */
@@ -402,7 +401,7 @@ export function PhoneBuild(props: BuildViewProps) {
   return (
     <ReaderSelectionProvider>
     <div data-testid="build-view" data-viewport="mobile" style={{ display: "flex", flexDirection: "column", lineHeight: "normal", minWidth: 0, paddingBottom: 24 }}>
-      <section data-testid="build-hero" data-hero={hero.thread ? "thread" : undefined} aria-label="The build" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+      <section data-testid="build-hero" data-hero={hero.thread ? "thread" : undefined} aria-label="The build" style={{ display: "flex", flexDirection: "column", gap: HERO_GAP, minWidth: 0 }}>
         <div data-testid="build-title-block" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <PhoneHead hero={hero} thread={hero.thread} />
           <PhoneActions actions={actions} announce={announce} />
