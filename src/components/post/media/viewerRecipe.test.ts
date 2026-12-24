@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { STEP, VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_DESKTOP_FROM, VIEWER_PHONE, VIEWER_ROUND, VIEWER_TIMING } from "./viewerRecipe";
+import { BLOCK, CODE, COMMENT_BOX, DATASET, LIVE_RESULT, OUTPUT, PANEL, REBUILD, STEP, SUGGESTION, VIEWER_ALT_INSET, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_DESKTOP_FROM, VIEWER_PHONE, VIEWER_ROUND, VIEWER_TIMING } from "./viewerRecipe";
 
 describe("viewerRecipe", () => {
   it("holds the phone's measures from the reference", () => {
@@ -28,6 +28,36 @@ describe("viewerRecipe", () => {
     expect(STEP.links).toEqual({ labelPhone: 12, labelDesktop: 13, line: 24, columnGap: 12, rowGap: 8, pieceGap: 6 });
     expect(STEP.sheet).toEqual({ height: 0.72, radius: 16, handleWidth: 36, handleHeight: 4, side: 20, headingSize: 16, headingLine: 22, headingWeight: 600, topFade: 12 });
     expect(STEP.result).toMatchObject({ weight: 600, phoneSize: 20, phoneLine: 28 });
+  });
+
+  it("holds the one panel's measures from the viewers' reference", () => {
+    expect([PANEL.zoneGap, PANEL.side]).toEqual([24, 24]);
+    expect(PANEL.identity).toMatchObject({ gap: 8, contextSize: 13, titleSize: 19, titleLine: 26, titleWeight: 650, metaSize: 13 });
+    expect(PANEL.story).toEqual({ gap: 16, textSize: 15, textLine: 22 });
+    expect(PANEL.rows).toMatchObject({ label: 96, columnGap: 12, rowGap: 8, labelSize: 13, labelLine: 24 });
+    expect(PANEL.actions).toMatchObject({ columns: 4, icon: 21, target: 48, rule: 1, inset: 4 });
+    expect(PANEL.conversation).toEqual({ headingSize: 15, headingLine: 20, headingWeight: 650, boxBelow: 12, commentsBelow: 12 });
+  });
+
+  it("holds the phone block's and the comment box's measures", () => {
+    expect(BLOCK).toMatchObject({ side: 20, gap: 12, titleSize: 17, titleLine: 23, titleWeight: 650, titleLines: 2, textSize: 15, textLine: 21, textLines: 2 });
+    expect(BLOCK.pills).toMatchObject({ columns: 4, height: 38, gap: 8, icon: 18 });
+    expect(COMMENT_BOX).toMatchObject({ radius: 22, paddingY: 6, paddingX: 16, textSize: 15, textLine: 22, restRows: 1, windowEnd: 24 });
+    expect(COMMENT_BOX.post.height).toBe(32);
+    expect(COMMENT_BOX.foot).toMatchObject({ above: 8, below: 12 });
+  });
+
+  it("stops the phone's comment box under Close", () => {
+    expect(COMMENT_BOX.phoneTop).toBeGreaterThanOrEqual(VIEWER_CLOSE_INSET + VIEWER_ROUND);
+  });
+
+  it("holds a stage for each of the six newer viewers", () => {
+    expect(SUGGESTION.desktop).toMatchObject({ stageSide: 88, stageEnd: 64, columnMax: 400 });
+    expect(OUTPUT.text.maxWidth).toBe(820);
+    expect([LIVE_RESULT.desktop.width, LIVE_RESULT.phone.width]).toEqual([1280, 390]);
+    expect(CODE).toMatchObject({ maxWidth: 940, stageSide: 72, stageEnd: 56 });
+    expect(REBUILD).toMatchObject({ stageSide: 72, columnGap: 16 });
+    expect(DATASET).toMatchObject({ stageSide: 40, phoneSide: 0, stageEnd: 64 });
   });
 
   it("times every change between 200 and 300 ms", () => {

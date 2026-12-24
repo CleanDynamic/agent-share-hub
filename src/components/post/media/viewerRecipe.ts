@@ -1,4 +1,5 @@
-// viewerRecipe: every measure of the picture viewer, in one place (PV-00 Part 1).
+// viewerRecipe: every measure of the viewers, in one place (PV-00 Part 1; the step viewer's from ST-00, the one panel's and the
+// six newer viewers' from VW-00).
 //
 // The numbers are design/reference/picture-viewer/README.md's, which takes the phone's from X's own media viewer. Nothing
 // here is a colour: the backdrop, the round buttons and the shade under the bottom block come from `shade.ts`, and the
@@ -174,6 +175,156 @@ export const STEP = {
   sheet: { height: 0.72, radius: 16, handleWidth: 36, handleHeight: 4, side: 20, headingSize: 16, headingLine: 22, headingWeight: 600, topFade: 12 },
   /** The Result's card, the last item. The desktop's sizes are the prototype's: the README gives the phone's only. */
   result: { weight: 600, phoneSize: 20, phoneLine: 28, phonePadding: 20, desktopSize: 26, desktopLine: 34, desktopPadding: 40 },
+} as const;
+
+/**
+ * The one panel, on the desktop, in all eight viewers (VW-00). The numbers from here to `DATASET` are
+ * design/reference/viewers/README.md's; one marked "prototype" is a gap that README leaves, taken from the scripts beside it.
+ * The panel's width and rule are `VIEWER_DESKTOP`'s.
+ */
+export const PANEL = {
+  /** Four zones, this far apart, with this at each side: what it is, its story, what you can do, the conversation. */
+  zoneGap: 24,
+  side: 24,
+  /** What it is: the context line, the title and the meta line, this far apart. */
+  identity: {
+    gap: 8,
+    /** Between the number badge and the place it names (prototype). */
+    badgeGap: 8,
+    contextSize: 13,
+    contextLine: 18,
+    titleSize: 19,
+    titleLine: 26,
+    titleWeight: 650,
+    metaSize: 13,
+    metaLine: 18,
+  },
+  /** Its story: the item's own words, its rows of label and value, its list of changes. */
+  story: { gap: 16, textSize: 15, textLine: 22 },
+  /** Labels in one column, the values beside them. The value's type and the gaps inside it are the prototype's. */
+  rows: { label: 96, columnGap: 12, rowGap: 8, labelSize: 13, labelLine: 24, valueSize: 14, valueLine: 20, pieceGap: 6 },
+  /** The list of changes, the current one on the control fill (prototype). */
+  list: { gap: 2, paddingY: 8, paddingX: 10, pieceGap: 10, radius: 10, size: 14, line: 20 },
+  /** What you can do: four equal columns between two rules, icons only. The count's size is the prototype's. */
+  actions: { columns: 4, icon: 21, target: 48, rule: 1, inset: 4, countSize: 14 },
+  /** The conversation: the count as its heading, the comment box, then the comments. */
+  conversation: { headingSize: 15, headingLine: 20, headingWeight: 650, boxBelow: 12, commentsBelow: 12 },
+} as const;
+
+/** The phone's block at the foot of the item, in all eight viewers. */
+export const BLOCK = {
+  side: 20,
+  gap: 12,
+  /** The context line, and the meta line (prototype: the desktop's). */
+  contextSize: 13,
+  contextLine: 18,
+  metaSize: 13,
+  metaLine: 18,
+  titleSize: 17,
+  titleLine: 23,
+  titleWeight: 650,
+  titleLines: 2,
+  textSize: 15,
+  textLine: 21,
+  textLines: 2,
+  /** Four pills in equal columns, icons only. The count's type is the prototype's. */
+  pills: { columns: 4, height: 38, gap: 8, icon: 18, countSize: 14, countWeight: 600 },
+  /** The item sits in the room between this, from the screen's top, and this above the block (prototype). */
+  itemTop: 72,
+  itemAbove: 16,
+} as const;
+
+/** The comment box: one component in the panel, the phone's foot and the sheet. */
+export const COMMENT_BOX = {
+  radius: 22,
+  /** Round the words: this above and below, this before them, and `paddingEnd` after Post (prototype). */
+  paddingY: 6,
+  paddingX: 16,
+  paddingEnd: 6,
+  textSize: 15,
+  textLine: 22,
+  /** Post, inside the box at its bottom right. Its padding, its type and the gap before it are the prototype's. */
+  post: { height: 32, paddingX: 14, size: 14, weight: 600, gap: 8 },
+  /** At rest: one line, as tall as Post. */
+  restRows: 1,
+  /** The limits: on the desktop the window less this at each end, on the phone this from the top, under Close. Then it scrolls inside. */
+  windowEnd: 24,
+  phoneTop: 72,
+  /** Pinned to the phone's foot: this above it, below it and (prototype) at each side. */
+  foot: { above: 8, below: 12, side: 16 },
+} as const;
+
+/* One group per new viewer: its stage. The README describes these stages in words, so except where a line says otherwise their
+   sizes are the prototypes' (design/reference/viewers/source/). */
+
+/** VW-02, the suggestion viewer: the step in two versions, side by side on the desktop and in tabs on the phone. */
+export const SUGGESTION = {
+  desktop: { stageSide: 88, stageEnd: 64, columnMax: 400, columnGap: 16, nameGap: 8, groupGap: 20, padding: 16, textSize: 14, textLine: 21 },
+  phone: { side: 16, gap: 12, padding: 16, textSize: 15, textLine: 22 },
+  radius: 12,
+  boxPaddingY: 12,
+  boxPaddingX: 14,
+  /** The two names over the phone's versions (also the rebuild viewer's). */
+  tabs: { height: 32, inset: 3 },
+  /** The Use this bar, under the versions. */
+  bar: { paddingY: 12, paddingStart: 20, paddingEnd: 12, gap: 12, button: 40, tick: 20, tickRadius: 6 },
+} as const;
+
+/** VW-03, the output viewer: one stage for each kind. */
+export const OUTPUT = {
+  /** Text reads in a column at most this wide (the README's), scrolling inside. */
+  text: { maxWidth: 820, stageSide: 96, stageEnd: 64, paddingY: 28, paddingX: 32, phonePadding: 16 },
+  /** An HTML artifact runs at this width and is scaled to fit. */
+  html: { desktopWidth: 1180, phoneWidth: 390, stageSide: 40, stageEnd: 72 },
+  picture: { stageSide: 120 },
+  /** A4 pages, fitted to the height, with "Page 1 of 2" over the foot. */
+  document: { pageWidth: 794, pageHeight: 1123, pageGap: 16, stageEnd: 40, labelUp: 12, labelPaddingY: 6, labelPaddingX: 12, labelSize: 13 },
+  audio: { maxWidth: 760, padding: 28, phonePadding: 18, play: 48, wave: 120, phoneWave: 84, barGap: 2, phoneBarGap: 1.6 },
+  video: { stageSide: 72, radius: 8, controlsTop: 28, controlsX: 14, controlsBottom: 12, track: 4 },
+} as const;
+
+/** VW-04, the live result: the app at the README's two widths, under the Desktop and Phone toggle. */
+export const LIVE_RESULT = {
+  desktop: { width: 1280, height: 800, radius: 10 },
+  phone: { width: 390, height: 844, radius: 28, edge: 8 },
+  stageSide: 48,
+  stageEnd: 48,
+  toggle: { height: 32, inset: 3, below: 14 },
+} as const;
+
+/** VW-05, the code viewer: file tabs, the head line with Copy, and the file with its marks. */
+export const CODE = {
+  maxWidth: 940,
+  stageSide: 72,
+  stageEnd: 56,
+  desktop: { tabSize: 13, headPaddingY: 12, headPaddingX: 16, size: 13, line: 20, numbers: 44, marks: 18 },
+  phone: { tabSize: 12, headPaddingY: 10, headPaddingX: 12, size: 10.5, line: 16, numbers: 30, marks: 12 },
+  copy: { height: 32, icon: 16 },
+} as const;
+
+/** VW-06, the rebuild viewer: a changed step in the original and in the rebuild. Its tabs are the suggestion viewer's. */
+export const REBUILD = {
+  stageSide: 72,
+  columnGap: 16,
+  nameGap: 8,
+  boxPaddingY: 12,
+  boxPaddingX: 14,
+  desktop: { padding: 16, textSize: 14, textLine: 21 },
+  phone: { padding: 14, textSize: 14.5, textLine: 21 },
+} as const;
+
+/** VW-07, the dataset sample viewer: a table that never wraps, edge to edge on the phone. */
+export const DATASET = {
+  stageSide: 40,
+  phoneSide: 0,
+  stageEnd: 64,
+  cellPaddingY: 7,
+  cellPaddingX: 14,
+  headPaddingY: 10,
+  numberPaddingX: 12,
+  textSize: 13,
+  phoneTextSize: 12,
+  textLine: 18,
 } as const;
 
 /** The timings: each change 200 to 300 ms in the composer's easing (`STANDARD`); under reduced motion, none. */
