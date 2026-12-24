@@ -66,11 +66,13 @@ describe("LP-01 Part 2: a session's line", () => {
 });
 
 describe("LP-01 Part 3: a step with subagents", () => {
-  it("draws the plan, the three subagents under their count, and the audit, in the order they are numbered", () => {
+  it("draws the plan, the three delegated tasks under their count, and the audit, in the order they are numbered", () => {
     show(PLANNER);
     const step = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-with"]')].find((one) => one.textContent?.includes("Split the reading three ways")) as HTMLElement;
     const drawn = [...step.querySelectorAll<HTMLElement>('[data-testid="group-label-sent"], [data-testid="group-label-output"], [data-testid="group-label-subagents"], [data-testid="output-tile"], [data-testid="sent-with-tile"]')];
-    expect(drawn.map((one) => (one.dataset.testid?.startsWith("group-label") ? one.textContent : one.textContent?.match(/\d+\.\d+/)?.[0]))).toEqual(["1.1", "3 subagents", "1.2", "1.3", "1.4", "1.5"]);
+    expect(drawn.map((one) => (one.dataset.testid?.startsWith("group-label") ? one.textContent : one.textContent?.match(/\d+\.\d+/)?.[0]))).toEqual(["1.1", "1.2", "1.3", "1.4", "1.5"]);
+    // LP-05: the count is the group's own line.
+    expect(within(step).getByTestId("delegated-toggle").textContent).toBe("3 delegated tasks");
   });
 
   it("lists the planner's model, the subagents' and their tokens with how many recorded them", async () => {

@@ -216,6 +216,8 @@ export interface Making {
   map?: MapSettings;
   /** MS-00: the map sandbox's split tree, read with `mapLayoutOf`. Absent: the plain arrangement from the build (MS-05). */
   map_layout?: MapLayout;
+  /** LP-04: how pieces relate across the build. Read with `buildLinksOf`, written by `buildLinkWrites.ts`. */
+  links?: unknown[];
 }
 
 /**

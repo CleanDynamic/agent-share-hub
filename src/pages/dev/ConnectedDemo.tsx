@@ -42,6 +42,9 @@
 
    - LP-03 `&bring=1` on `list`: Add a manual step after the selected step, open on "What did you bring together?".
 
+   - LP-06 `&ask=beside|repeats|started` on `list`: the questions of a group made by hand, about Session 4, Steps 15 to 18 or Step 3. The
+     menus open the same ones. `&links=none` is the build before any of them is made. Nothing is kept.
+
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
@@ -78,7 +81,7 @@ import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, reader
 import { builtBySession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, unplacedBySession } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
-import { contextRepoSteps, madeFileNamesOf, type Step } from "@/lib/build/graph";
+import { contextRepoSteps, madeFileNamesOf, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
@@ -93,8 +96,13 @@ import { t } from "@/lib/theme/tokens";
 import { AddManualStepDialog } from "@/pages/site/compose/AddManualStepDialog";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { bringTogetherOptions } from "@/pages/site/compose/detailsView";
+import { LinkMaking } from "@/pages/site/compose/LinkMaking";
+import type { LinkAsk } from "@/lib/build/linkMaking";
+import { branchNamesOf } from "@/lib/build/sessionBranches";
+import { sessionsMetaOf, type Making } from "@/lib/build/making";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import { parseLinkTo } from "@/lib/build/linkGroups";
 import { buildLinksOf } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
@@ -147,6 +155,19 @@ const tileRuleKit = (one: TileRuleBuild) => ({ names: one.names, results: [] as 
 const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), "cli-plain": tileRuleKit(TILE_RULE_BUILDS["cli-plain"]), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter), missing: tileRuleKit(TILE_RULE_BUILDS.missing) };
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
+/** LP-06: a build before a group was made by hand: its links, and what the sessions' facts say of each other, taken out. */
+function withoutLinks<B extends { making: Making; groups: SessionGroup[] }>(build: B): B {
+  const { links: _links, ...making } = build.making as Making & { links?: unknown };
+  const meta = Object.fromEntries(Object.entries(sessionsMetaOf(build.making)).map(([key, { parallelWith: _beside, ...entry }]) => [key, entry]));
+  return { ...build, making: { ...making, sessions_meta: meta } as Making, groups: build.groups.map((group) => (group.extras?.parallelWith ? { ...group, extras: { ...group.extras, parallelWith: undefined } } : group)) };
+}
+/** LP-06: what `&ask=` asks about, on the CLI build. */
+function demoAsk(name: string | null, steps: readonly Step[], groups: readonly SessionGroup[]): LinkAsk | null {
+  const at = (number: number) => steps.find((step) => step.number === String(number))?.id ?? "";
+  if (name === "beside") return { kind: "beside", session: groups.find((group) => group.number === 4)?.key ?? "" };
+  if (name === "repeats") return { kind: "repeats", steps: [15, 16, 17, 18].map(at) };
+  return name === "started" ? { kind: "started", step: at(3) } : null;
+}
 const DEMO_BUILD = "connected-bakery";
 function demoRows(): BuildComment[] {
   return CONNECTED_COMMENTS.map((entry) => ({ id: entry.id, buildId: DEMO_BUILD, nodeId: entry.nodeId, parentId: null, authorId: entry.handle, author: { id: entry.handle, username: entry.handle, displayName: entry.handle, avatarUrl: null }, body: entry.body, isHidden: false, createdAt: entry.at, editedAt: null }));
@@ -199,8 +220,11 @@ function ConnectedShots(_: DesignPageProps) {
   const kit = useMemo(() => (isTileRuleName(named) ? { ...TILE_RULE_KITS[named], ...at } : iht ? BUILDS.iht : grouped ? BUILDS.grouped : BUILDS.bakery), [named, at, iht, grouped]);
   // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
   const extra = params.get("extra") === "sw05a";
-  const build = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
+  const bare = params.get("links") === "none";
+  const whole = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
+  const build = useMemo(() => (bare ? withoutLinks(whole) : whole), [bare, whole]);
   const { steps, groups, making, post } = build;
+  const [ask, setAsk] = useState<LinkAsk | null>(() => demoAsk(params.get("ask"), steps, groups));
   const registry = useMemo<PartRegistry>(() => new Map(), []);
   const parts = useMemo(() => listPartsOf(making, groups, theme), [making, groups, theme]);
   const refs = useMemo(() => ({ lookup: refLookup(refGroups({ steps, groups, making })), onGo: none }), [steps, groups, making]);
@@ -257,6 +281,10 @@ function ConnectedShots(_: DesignPageProps) {
       ...(links ? { onBackToPost: links.onBackToPost, groups: links.groups } : null),
     };
   }, [build, making, focus, links]);
+
+  /* LP-05: the build its links are about, and the group whose window the list shot has open. */
+  const [groupOpen, setGroupOpen] = useState<string | null>(null);
+  const linkBuild = useMemo(() => ({ steps, groups, names: { ...branchNamesOf(groups), ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...builtBySession(build.tree, steps).values()].flat() }), [steps, groups, kit.names, build.tree]);
 
   /* CN-03: `&reach=1`, where Step 4 travelled, with the counts and the menu's items the build page gives. */
   const reaching = params.get("reach") === "1" && !grouped && !iht;
@@ -381,12 +409,18 @@ function ConnectedShots(_: DesignPageProps) {
       onAddPrompt: no,
       onAddAgentPrompt: no,
       onAddAgentTo: none,
+      onGoTo: (to: string) => setGroupOpen(parseLinkTo(to) ? to : null),
+      // LP-06: a session's menu, whose first row asks what ran beside it.
+      ...(bare ? { sessionOps: { onTitle: none, onMove: none, onRemove: none, onMergeUp: none, onMoveToPart: none, onWithAbove: none } } : null),
     } as BuildListProps;
     return page(
       <PartRegistryProvider registry={registry}>
-        <BuildLinksProvider making={making}>
+        <BuildLinksProvider making={making} build={linkBuild} edits={{ save: none, remove: none, ask: setAsk }}>
           <GroupLabelsProvider making={making}>
             <BuildList {...props} />
+            {/* LP-05: a group's window as the composer opens it. */}
+            <PartWindow steps={steps} groups={groups} names={props.names} outputs={props.outputs} open={groupOpen} onClose={() => setGroupOpen(null)} onGo={(to) => setGroupOpen(parseLinkTo(to) ? to : null)} audience="maker" />
+            <LinkMaking ask={ask} onSave={() => setAsk(null)} onClose={() => setAsk(null)} adds={{ file: none, setup: none }} />
             {params.get("bring") ? <AddManualStepDialog open onOpenChange={none} available onAdd={none} after={null} start="bring" bring={bringTogetherOptions({ steps, groups, tree: build.tree }, kit.step, { links: buildLinksOf(making) })} /> : null}
           </GroupLabelsProvider>
         </BuildLinksProvider>
@@ -409,7 +443,7 @@ function ConnectedShots(_: DesignPageProps) {
 
   return (
     <PartRegistryProvider registry={registry}>
-      <BuildLinksProvider making={making}>
+      <BuildLinksProvider making={making} build={linkBuild}>
         <PartWindow steps={steps} groups={groups} names={kit.names} open={open ?? `session:${groupKey(groups[kit.session])}`} onClose={none} onGo={none} audience="reader" />
       </BuildLinksProvider>
     </PartRegistryProvider>

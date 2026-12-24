@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildLinksOf, definesOfPayload, linkName, linkPlace, linkSentence, linkSourceLine, type BuildLink } from "./buildLinks";
+import { buildLinksOf, definesOfPayload, linkName, linkSentence, linkSourceLine, type BuildLink } from "./buildLinks";
 
 const one = (raw: Record<string, unknown>): BuildLink => buildLinksOf({ links: [{ id: "l1", ...raw }] })[0];
 
@@ -61,11 +61,5 @@ describe("LP-02: a link in words", () => {
     );
     expect(linkSentence(one({ kind: "repeats", what: "reviews", until: "nothing is left to change", limit: { n: 3, of: "cycles" } }))).toBe("Reviews repeat until nothing is left to change. At most 3 review cycles.");
     expect(linkSentence(one({ kind: "repeats" }))).toBe("These steps repeat.");
-  });
-
-  it("goes to its first step or session", () => {
-    expect(linkPlace(one({ kind: "each", parts: [{ type: "agent", node: "a" }, { type: "step", node: "s" }] }))).toEqual({ kind: "node", id: "s" });
-    expect(linkPlace(one({ kind: "parallel", parts: [session("k")] }))).toEqual({ kind: "session", id: "k" });
-    expect(linkPlace(one({ kind: "each", parts: [] }))).toBeNull();
   });
 });

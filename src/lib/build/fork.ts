@@ -39,6 +39,10 @@
 // (rewritten to the copies), helpers' settings, answer shapes, install lines. See forkRules.ts, which also says why forking your
 // own build strips them too.
 //
+// LP-04 THE LINKS (`making.links`) come along, pointing at the copies: a repeat, sessions beside each other, a fan-out, a wait and what
+// was combined are how it was built. A session keeps its key. At a moment, only the links whose parts all came along. The rest of
+// `making` is the original's and stays there.
+//
 // HIDDEN EVENTS. RLS lets any reader of a published build select every one of
 // its events, hidden included — visibility is enforced by getEvents in the
 // query, not by the database. So a fork of someone else's build takes only the
@@ -47,6 +51,7 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, slugifyTitle, updateBuild } from "./builds";
+import { linksForCopy } from "./buildLinkWrites";
 import { contributorColumnMissing, creditColumn, creditForInsert, noteMissingContributorColumn, withoutCredit } from "./contributors";
 import { getEvents } from "./events";
 import { getNodeTree } from "./nodes";
@@ -213,9 +218,12 @@ export async function forkBuild({
       if (error) throw buildLayerError("forkBuild (node events)", error);
     }
 
-    // The hero, when the node it points at came along.
+    // The hero, when the node it points at came along, and the links between the pieces that did.
     const hero = source.hero_node_id ? copiedNodeIds.get(source.hero_node_id) : undefined;
-    if (hero) return await updateBuild(build.id, { hero_node_id: hero });
+    const links = copiedLinks(source.making, sourceNodes, copiedNodeIds);
+    if (hero || links.length > 0) {
+      return await updateBuild(build.id, { ...(hero ? { hero_node_id: hero } : null), ...(links.length > 0 ? { making: { ...((build.making ?? {}) as Record<string, Json>), links } } : null) });
+    }
 
     return build;
   } catch (error) {
@@ -255,6 +263,18 @@ export async function getForkOrigin(
 }
 
 // --- the copy rules ----------------------------------------------------------
+
+/** LP-04: the source's links with their parts' new ids. A part the source no longer has stays as it was: its link says so there too. */
+function copiedLinks(making: unknown, sourceNodes: readonly BuildNode[], copied: ReadonlyMap<string, string>): Json[] {
+  const had = new Set(sourceNodes.map((node) => node.id));
+  const sessionOf = (node: BuildNode): string[] => [node.payload, node.source_ref].flatMap((held, at) => {
+    const key = held && typeof held === "object" && !Array.isArray(held) ? held[at === 0 ? "session" : "import_session_id"] : null;
+    return typeof key === "string" && key ? [key] : [];
+  });
+  const came = new Set(sourceNodes.filter((node) => copied.has(node.id)).flatMap(sessionOf));
+  const stayed = new Set(sourceNodes.flatMap(sessionOf).filter((key) => !came.has(key)));
+  return linksForCopy(making, { node: (id) => copied.get(id) ?? (had.has(id) ? null : id), session: (key) => (stayed.has(key) ? null : key) });
+}
 
 /** Depth-first, parents before children. */
 function flatten(nodes: NodeTree[]): BuildNode[] {

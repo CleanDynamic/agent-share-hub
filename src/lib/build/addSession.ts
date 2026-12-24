@@ -60,6 +60,8 @@ export interface AddSessionResult {
   collapsed: boolean;
   /** The key of the empty Session 1 it replaced, when it did. */
   replaced: string | null;
+  /** LP-04: a ready-made session's new tiles, in the copy's order. */
+  nodeIds?: string[];
 }
 
 export interface PromptTile {
@@ -563,7 +565,7 @@ export async function addSessionCopy(buildId: string, copy: SessionCopy, workstr
   }
   // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
   await refreshMakingStats(buildId).catch((cause) => console.warn("[addSession] making stats not refreshed", cause));
-  return { buildId, sessionKey: copy.key, tiles: ids.length, collapsed: false, replaced: null };
+  return { buildId, sessionKey: copy.key, tiles: ids.length, collapsed: false, replaced: null, nodeIds: ids };
 }
 
 /**

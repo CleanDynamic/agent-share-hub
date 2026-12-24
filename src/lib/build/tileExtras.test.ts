@@ -33,6 +33,9 @@ describe("a prompt's settings and variables (CA-15 P2)", () => {
   it("cleans a patch, takes empty keys off, and refuses a key the type does not take", () => {
     expect(cleanExtras("prompt", { settings: { model: "", effort: "default", instructions: "" }, variables: [{ name: "a", description: "" }] })).toEqual({ settings: null, variables: null });
     expect(cleanExtras("prompt", { variables: [{ name: "a", description: " one " }] })).toEqual({ variables: [{ name: "a", description: "one" }] });
+    // LP-06: the links a piece holds the design of, each once; none takes the key off.
+    for (const type of ["prompt", "code", "document"]) expect(cleanExtras(type, { defines: [" a ", "b", "a", 3, ""] }), type).toEqual({ defines: ["a", "b"] });
+    expect(cleanExtras("code", { defines: [] })).toEqual({ defines: null });
     expect(() => cleanExtras("prompt", { colour: "red" })).toThrow(/not a field/);
     expect(() => cleanExtras("nope", { a: 1 })).toThrow(/no more fields/);
   });

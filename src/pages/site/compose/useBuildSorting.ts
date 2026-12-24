@@ -190,6 +190,12 @@ const countAbove = (others: readonly Element[], y: number, boxOf: BoxOf): number
   return box.y + box.h / 2 < y;
 }).length;
 
+/** The place in `order` the pointer's line falls at: after the last tile drawn above it. One folded away (a loop's turn, LP-05) is not drawn, and keeps its place. */
+const placeAmong = (others: readonly Element[], order: readonly string[], y: number, boxOf: BoxOf): number => {
+  const above = countAbove(others, y, boxOf);
+  return above > 0 ? order.indexOf(idOf(others[above - 1])) + 1 || above : 0;
+};
+
 export function placeAt(root: HTMLElement, held: Held, model: MoveModel, point: { x: number; y: number }, options: { canTake: (id: string, parent: string) => boolean; collapsed?: ReadonlySet<string>; boxOf?: BoxOf }): Placement {
   const none: Placement = { model, folded: null, sendCandidate: null };
   const boxOf = options.boxOf ?? drawnBox;
@@ -197,7 +203,7 @@ export function placeAt(root: HTMLElement, held: Held, model: MoveModel, point: 
     const found = locate(model, held.id);
     if (!found || found.kind !== "nested") return none;
     const others = itemsOf(root, "nested", found.parent).filter((element) => idOf(element) !== held.id);
-    return { ...none, model: placeNested(model, held.id, countAbove(others, point.y, boxOf)) };
+    return { ...none, model: placeNested(model, held.id, placeAmong(others, (model.nested[found.parent] ?? []).filter((id) => id !== held.id), point.y, boxOf)) };
   }
   if (held.type === "part") {
     const others = itemsOf(root, "part").filter((element) => idOf(element) !== held.id);
@@ -220,7 +226,8 @@ export function placeAt(root: HTMLElement, held: Held, model: MoveModel, point: 
   const key = target.item;
   const closed = Boolean(options.collapsed?.has(key));
   const tiles = itemsOf(root, "tile").filter((element) => containerOf(element) === key && idOf(element) !== held.id);
-  const at = closed ? (model.tiles[key] ?? []).filter((id) => id !== held.id).length : countAbove(tiles, point.y, boxOf);
+  const order = (model.tiles[key] ?? []).filter((id) => id !== held.id);
+  const at = closed ? order.length : placeAmong(tiles, order, point.y, boxOf);
   const next = placeTile(model, held.id, key, at);
   // Over the middle third of a tile that can take it: it may become the target.
   let sendCandidate: string | null = null;

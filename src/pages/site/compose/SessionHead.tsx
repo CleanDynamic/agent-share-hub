@@ -10,6 +10,9 @@
 import { countsWords } from "@/lib/build/stepAndOutputCounts";
 import { usePieceCountsLine } from "@/components/social/pieceCounts";
 import { HelpRequestLine } from "@/components/build/HelpRequestLine";
+import { useLinksHeld } from "@/components/build/DefinedLinks";
+import { LINK_MAKING_COPY } from "./linkMakingCopy";
+import { MENU_RULE } from "./MenuRow";
 import { useRemovedKeysLine } from "./removedKeys";
 import { FindHit } from "@/components/build/FindHit";
 import { useAnnounce } from "./BuildAnnouncer";
@@ -271,6 +274,10 @@ export function SessionHead({ session, tools, phone, tiles, outputs = 0, collaps
   const maker = Boolean(ops) && editable;
   /* CA-20 P3: chosen with others (Cmd, Ctrl or Shift click on the head), it is drawn as selected is. */
   const selection = useBuildSelectionContext();
+  /* LP-06: what a session's menu can say of the ones beside it. */
+  const { edits, build: whole } = useLinksHeld();
+  const ask = edits?.ask;
+  const alone = (whole?.groups ?? []).filter((group) => !group.implicit).length < 2;
   const picked = Boolean(selection?.isPicked("session", session.key)) && editable;
   const handleShown = phone || hovered || focused || drag.held;
   const setRefs = (element: HTMLDivElement | null) => {
@@ -579,6 +586,14 @@ export function SessionHead({ session, tools, phone, tiles, outputs = 0, collaps
               </Menu.Trigger>
               <Menu.Portal>
                 <MenuContent align="end" sideOffset={4} style={menuSurface()}>
+                  {ask ? (
+                    <>
+                      <Row phone={phone} disabled={alone} reason={REASONS.oneSession} onSelect={() => ask({ kind: "beside", session: session.key })}>
+                        {LINK_MAKING_COPY.beside.menu}
+                      </Row>
+                      <Menu.Separator style={MENU_RULE} />
+                    </>
+                  ) : null}
                   <Row phone={phone} disabled={canMove ? !canMove(-1) : first} reason={moveReason("session", -1, canMove ? !canMove(-1) : first)} onSelect={() => ops?.onMove(session.key, -1)}>
                     {SESSION_HEAD_COPY.moveUp}
                   </Row>

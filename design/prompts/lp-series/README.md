@@ -46,7 +46,7 @@ The CS, SW, AG and TR house rules all hold. Plus:
 | LP-06 | Making them by hand: Ran beside other sessions, Repeats, Agents this step started | no |
 | LP-07 | Imports propose groups for the builder to confirm | no |
 | LP-08 | Readers: explicit parentage first, Codex's repeated parent history removed, worktrees read | no |
-| LP-09 | Definition versions for files and code, and turns pinned to them | no |
+| LP-09 | Definition versions for files and code, turns pinned to them, and a loop's lines saying which version they came from | no |
 | LP-10 | Copy: the definition, what it needs, credit, nothing recorded | no |
 | LP-11 | The map: repeat, split and combine over the same ids | no |
 | LP-12 | Phone and large groups: summaries, searchable task lists, return to place | no |

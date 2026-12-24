@@ -89,6 +89,8 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   render: () => ReactNode;
   /** Its answer as one line for the review; null when nothing was recorded. */
   answer: string | null;
+  /** LP-06: the answer is several lines (a loop's When, Then, Continue and Stop), and the review keeps them apart. */
+  answerLines?: boolean;
   /** What the answer came from ("From the import"), said after it on the review; null when the builder gave it here. */
   source?: string | null;
   /** AG-04: its lines in a grouped review. An aside's are under More detail; one in `grouped` is in its group all the same. */
@@ -100,8 +102,8 @@ export interface ProgressionScreen<A> extends ProgressionQuestion<A> {
   back?: () => void;
   /** RT-03: the eyebrow says only where the window is, without "Question n of m" (a pasted config, which ends the window). */
   uncounted?: boolean;
-  /** RT-03: the screen's own primary in place of Skip and Next ("Add 3"). AG-03: with `queue`, it goes through those questions in order, then the review. */
-  primary?: { label: string; onClick?: () => void; disabled?: boolean; queue?: readonly string[] };
+  /** RT-03: the screen's own primary in place of Skip and Next ("Add 3"). AG-03: with `queue`, it goes through those questions in order, then the review. LP-06: with `saves`, it saves the window, so it is filled as Save is. */
+  primary?: { label: string; onClick?: () => void; disabled?: boolean; queue?: readonly string[]; saves?: boolean };
   /** AG-03: line 1 while this screen shows, in place of where the window is ("Add an agent · An agent I made"). */
   eyebrow?: string;
 }
@@ -441,7 +443,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
           <HideSection key={row.id} id={row.id} inline>
             <Row id={`progression-${row.id}`} label={row.title} phone={phone} noRule={index === 0} testId="review-row">
               <div style={REVIEW_LINE}>
-                <span style={REVIEW_ANSWER}>
+                <span style={questions.find((one) => one.id === row.id)?.answerLines ? { ...REVIEW_ANSWER, whiteSpace: "pre-line" } : REVIEW_ANSWER}>
                   {row.answer ?? <span style={REVIEW_NOTE}>{PROGRESSION_COPY.notRecorded}</span>}
                   {row.answer && row.source ? <span style={REVIEW_NOTE}>{` · ${row.source}`}</span> : null}
                 </span>
@@ -591,7 +593,7 @@ export function ProgressionWindow<A, S>({ where, eyebrow: lead, place, nav, ques
           )}
           <div style={FOOT_SIDE}>
             {question?.primary ? (
-              <RecipeButton small phone={phone} data-testid="progression-primary" disabled={question.primary.disabled} onClick={() => question.primary && press(question.primary)}>
+              <RecipeButton variant={question.primary.saves ? "primary" : "secondary"} small phone={phone} data-testid="progression-primary" disabled={question.primary.disabled} onClick={() => question.primary && press(question.primary)}>
                 {question.primary.label}
               </RecipeButton>
             ) : null}

@@ -107,19 +107,19 @@ const NONE = ":none";
 const ADD_LEAD = "lead";
 const ADD_DECIDES = "decides";
 
-interface Pick {
+export interface Pick {
   value: string;
   label: string;
 }
 
 /** A chip in a sentence: pressed, it opens its choices, or with none it opens the sentence's editor. */
-function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { label: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
+export function Chip({ label, says = label, name, missing, picks, value, onPick, onPress, phone }: { label: string; /** The whole of what a short label stands for, read out: "Session 5" for "5". */ says?: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
   const [open, setOpen] = useState(false);
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const style: CSSProperties = { ...CHIP(phone), ...(missing ? { color: t.text2, fontWeight: 400 } : null), ...(state.hovered || open ? { background: hoverFill() } : null), ...ring(state.focusVisible) };
   if (!picks || !onPick) {
     return (
-      <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} onClick={onPress} {...handlers} style={style}>
+      <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} onClick={onPress} {...handlers} style={style}>
         {label}
       </button>
     );
@@ -127,7 +127,7 @@ function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { 
   if (phone) {
     return (
       <>
-        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)} {...handlers} style={style}>
+        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} aria-haspopup="dialog" onClick={() => setOpen(true)} {...handlers} style={style}>
           {label}
         </button>
         <PhonePickList open={open} onClose={() => setOpen(false)} title={name} value={value ?? null} groups={[{ items: picks }]} onPick={(next) => onPick(next)} />
@@ -137,7 +137,7 @@ function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { 
   return (
     <Menu.Root open={open} onOpenChange={setOpen}>
       <Menu.Trigger asChild>
-        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} {...handlers} style={style}>
+        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} {...handlers} style={style}>
           {label}
         </button>
       </Menu.Trigger>
@@ -157,7 +157,7 @@ function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { 
 const SLOT_NAME = (slot: ChipSlot): string => (slot === "limit" ? TOGETHER_COPY.limit : slot === "most" ? TOGETHER_COPY.most : slot === "ran" ? TOGETHER_COPY.ran : TEAM_WORK_COPY.chooseWho);
 
 /** A number, "Chosen during the run" or "Not recorded". Any whole number from 1. */
-export function CountField({ label, value, onChange, phone, unit, units, onUnit }: { label: string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
+export function CountField({ label, value, onChange, phone, unit, units, onUnit, chosen = true }: { label: string; /** LP-04: false where "Chosen during the run" is no answer. LP-06: or the words for it. */ chosen?: boolean | string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
   const uid = useId();
   const [typed, setTyped] = useState(typeof value === "number" ? String(value) : "");
   return (
@@ -181,9 +181,10 @@ export function CountField({ label, value, onChange, phone, unit, units, onUnit 
         <OptionGrid<"run" | "none">
           label={label}
           phone={phone}
-          columns={2}
+          // LP-06: words of their own are longer than half the column holds.
+          columns={typeof chosen === "string" ? 1 : 2}
           items={[
-            { value: "run", label: TEAM_WORK_COPY.chosenInRun },
+            ...(chosen ? [{ value: "run" as const, label: typeof chosen === "string" ? chosen : TEAM_WORK_COPY.chosenInRun }] : []),
             { value: "none", label: TEAM_WORK_COPY.notRecorded },
           ]}
           chosen={value === "run" ? ["run"] : value === null ? ["none"] : []}
@@ -485,7 +486,7 @@ export function TeamTogether({ work, layout, onChange, agents, phone, call }: Te
   );
 }
 
-function AddSentence({ phone, picks, onPick }: { phone: boolean; picks: readonly Pick[]; onPick: (value: string) => void }) {
+export function AddSentence({ phone, picks, onPick }: { phone: boolean; picks: readonly Pick[]; onPick: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   if (picks.length === 0) return null;
   if (phone) {

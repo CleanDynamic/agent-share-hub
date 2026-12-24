@@ -209,6 +209,10 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const registry = useMemo<PartRegistry>(() => new Map(), []);
 
+  /* LP-05: the groups are read from the whole build, so a quoted session still names the ones it ran beside. */
+  const from = drawn?.view;
+  const whole = useMemo(() => from && { steps: from.steps.map((entry) => entry.step), groups: from.map.groups, outputs: from.map.outputs, built: (from.built ?? []).map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })) }, [from]);
+
   if (!drawn) return reading.state === "loading" ? <div data-testid={testId} aria-busy="true" style={{ minHeight: 48 }} /> : null;
   const { slice, view, source, copy } = drawn;
   const editing = piece.kind === "step" && (mark !== undefined || marked !== undefined || editor !== undefined || controls !== undefined);
@@ -258,7 +262,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   ) : (
     <PieceActionsProvider value={{ build: { id: build.id ?? "", slug: build.slug, title: build.title ?? null } }}>
       <PartRegistryProvider registry={registry}>
-        <BuildLinksProvider making={view.making}>
+        <BuildLinksProvider making={view.making} build={whole}>
           <GroupLabelsProvider making={view.making}>
             <BuildList {...props} />
           </GroupLabelsProvider>

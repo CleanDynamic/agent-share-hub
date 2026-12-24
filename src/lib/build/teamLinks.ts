@@ -401,7 +401,8 @@ export const workNames = (work: Partial<TeamWork>, ids: readonly string[]): bool
 
 /** Which part of a link a chip changes. `who:2` is the third of several. */
 export type ChipSlot = "from" | "to" | "by" | "limit" | "most" | "ran" | "add" | `who:${number}` | "decides" | "lead" | "output";
-export type Bit = { text: string } | { chip: ChipSlot; label: string; missing?: true };
+/** `name`: what the chip is called where its label is only part of it, "Session 5" for the 5 of "Sessions 4, 5 and 6". */
+export type Bit = { text: string } | { chip: ChipSlot; label: string; name?: string; missing?: true };
 
 export interface SentenceNames {
   nameOf: (id: string) => string | null;

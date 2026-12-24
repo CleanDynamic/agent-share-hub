@@ -54,8 +54,10 @@ import { edgeTarget, EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepE
 import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
+import { FoldedTurns, LinkGroupTile, OpenGroup, RunFold, StartedTile, useFold } from "./LinkGroupTiles";
+import { foldedIn, foldedTurns, LINK_GROUP_COPY, type BesideGroup, type DelegatedGroup, type LinkGroup, type LoopGroup, type StartedGroup } from "@/lib/build/linkGroups";
 import { drawBranches } from "@/components/build/BranchRows";
-import { useDefinesMark } from "@/components/build/DefinedLinks";
+import { useDefinesMark, useLinksHeld } from "@/components/build/DefinedLinks";
 import { LinkLines } from "@/components/build/LinkLines";
 import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
@@ -74,7 +76,7 @@ import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
 import { repeats, SaidAboveProvider, saidProps, useSaidAbove, type SaidAbove } from "@/lib/build/saidAbove";
-import { FOUND_RING, FindHit, FindProvider, NO_FIND, useFindView, type FindView } from "@/components/build/FindHit";
+import { FOUND_RING, FindHit, FindProvider, NO_FIND, type FindView } from "@/components/build/FindHit";
 import { useItemRing, useRovingList } from "./buildFocus";
 import { CodeLines } from "@/components/code/CodeLines";
 import { CodeMonoLine, CodePartLine } from "./CodePartLine";
@@ -288,7 +290,8 @@ import {
 } from "./refinedStyles";
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
-import { MenuRow } from "./MenuRow";
+import { LINK_MAKING_COPY } from "./linkMakingCopy";
+import { MENU_RULE, MenuRow } from "./MenuRow";
 import { MAKER_UNKNOWN_COPY, UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
@@ -449,6 +452,8 @@ export interface BuildListProps {
   addSession?: Omit<AddSessionRowProps, "phone">;
   /** CA-14 P3: the sessions that are folded to their head, by key. Any session can be. */
   collapsed?: ReadonlySet<string>;
+  /** LP-05: the loops whose middle turns are shown, by the link's id. Absent: the List keeps its own, for as long as it is drawn. */
+  loops?: { open: ReadonlySet<string>; onToggle: (id: string, open: boolean) => void };
   /** CA-14 P3: folding or opening a session. Resolves once it is kept. */
   onToggleCollapsed?: (sessionKey: string, collapsed: boolean) => void;
   /** CA-27 P1: Find in build: the words and the match for the List to draw, the sessions and parts it holds open, and the maker taking one over. */
@@ -604,6 +609,25 @@ function ConvertRows({ step, phone }: { step: Step; phone: boolean }) {
     </>
   );
 }
+
+/** LP-06: what a step can say of the ones it stands with: the selected steps repeat, and the agents it started. First in its menu, with a line under them. */
+function LinkRows({ step, phone }: { step: Step; phone: boolean }) {
+  const ask = useLinksHeld().edits?.ask;
+  const selection = useBuildSelectionContext();
+  if (!ask) return null;
+  const selected = selection?.tiles.has(step.id) ? selection.items.flatMap((item) => (item.kind === "tile" ? [item.id] : [])) : [];
+  const starts = !step.inside && STARTS_AGENTS.includes(step.kind);
+  if (selected.length === 0 && !starts) return null;
+  return (
+    <>
+      {selected.length > 0 ? <MenuRow phone={phone} onSelect={() => ask({ kind: "repeats", steps: selected })}>{LINK_MAKING_COPY.repeats.menu(selected.length)}</MenuRow> : null}
+      {starts ? <MenuRow phone={phone} onSelect={() => ask({ kind: "started", step: step.id })}>{LINK_MAKING_COPY.started.menu}</MenuRow> : null}
+      <Menu.Separator style={MENU_RULE} />
+    </>
+  );
+}
+/** The steps that can start agents of their own. */
+const STARTS_AGENTS: readonly Step["kind"][] = ["prompt", "agent", "team", "code"];
 
 /** CA-20 P7: Ungroup, after Colour, only when the tile is in a group. */
 function UngroupRow({ step, phone }: { step: Step; phone: boolean }) {
@@ -1137,6 +1161,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
   const shownAttachments = useShownAttachments(step);
   const { variant } = useTileVariant();
+  const linkGroups = useLinksHeld().groups;
   const attachmentNumber = (attachment: Attachment) => attachmentNumberOf(step, (step.attachments ?? []).indexOf(attachment));
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
@@ -1152,18 +1177,23 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
       </div>
     );
   }
-  if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
+  // LP-05: the groups the build's links make of what this step started. A fan-out whose conversations were not supplied is one with none.
+  const started = linkGroups?.inStep.get(step.id) ?? NO_GROUPS;
+  const bare = started.filter((group): group is StartedGroup => group.kind === "started" && group.conversations.length === 0);
+  if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0 && bare.length === 0) return null;
   // LC-02: the attached items are headed by their count ("3 attached") and the outputs by theirs, so no item repeats its heading.
   // TR-02: a piece says its own kind, so the outputs need a heading only to part them from what was sent with the step.
   // Its subagents stand among its outputs where the order of both was recorded (`insideOrder`): the pieces are drawn as they are numbered.
   const first = step.backTogether ? sent.filter((tile) => !tile.subagent) : sent;
+  const linked = first.filter((tile) => tile.subagent && started.some((group) => (group.kind === "delegated" ? group.tasks : group.conversations).includes(tile)));
+  const plain = linked.length > 0 ? first.filter((tile) => !linked.includes(tile)) : first;
   const back = cameBackOf(step, outputs);
   const headed = outputs.length > 0 && first.length + shownAttachments.length > 0;
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && first.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
-      {first.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, first.length + shownAttachments.length, first.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
-      {first.map((tile) => (
+      {plain.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, plain.length + shownAttachments.length, plain.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
+      {plain.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
       <SortablePieces phone={props.phone} pieces={shownAttachments} onDrop={shownAttachments.length === (step.attachments ?? []).length ? props.onDropPiece : undefined}>
@@ -1171,11 +1201,13 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
           <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
         ))}
       </SortablePieces>
+      {linked.length > 0 ? <Subagents step={step} subagents={linked} groups={started} props={props} /> : null}
+      {bare.map((group) => <StartedAgents key={group.id} group={group} props={props} />)}
       <SortablePieces phone={props.phone} pieces={back.map((one) => ("kind" in one ? { id: one.id, name: stepTitle(one) } : one))} onDrop={props.onDropPiece}>
         {backRunsOf(back).map((run, place) => (
           <Fragment key={run.subagents ? `subagents-${place}` : `outputs-${place}`}>
-            {run.subagents ? <div data-testid="group-label-subagents"><Quiet>{insideLabelOf(step, run.subagents.length, run.subagents.length)}</Quiet></div> : headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(run.outputs?.length ?? 0)}</Quiet></div> : null}
-            {run.subagents ? run.subagents.map((tile) => <SubagentPiece key={tile.id} step={tile} props={props} />) : null}
+            {run.subagents ? null : headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(run.outputs?.length ?? 0)}</Quiet></div> : null}
+            {run.subagents ? <Subagents step={step} subagents={run.subagents} groups={started} props={props} /> : null}
             {commandRunsOf(run.outputs ?? [], (output) => output.step?.kind === "command").map((commands, at) =>
               commands.kind === "one" ? (
                 <OutputTile key={commands.piece.id} output={commands.piece} of={step} props={props} />
@@ -1191,6 +1223,8 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
     </SaidAboveProvider>
   );
 }
+
+const NO_GROUPS: readonly (StartedGroup | DelegatedGroup)[] = [];
 
 /** What a step came back with, as it is drawn: subagents next to each other held together under their count, and so its outputs. */
 function backRunsOf(back: readonly (GroupOutput | Step)[]): { subagents?: Step[]; outputs?: GroupOutput[] }[] {
@@ -1221,46 +1255,56 @@ function SubagentPiece({ step, props }: { step: Step; props: BuildListProps }) {
  * on one, opens it; a step shown in full has no fold.
  */
 function CommandsRun({ pieces, of, props }: { pieces: readonly GroupOutput[]; of: Step; props: BuildListProps }) {
-  const full = useTileFull();
-  const { current } = useFindView();
-  const { phone } = props;
-  const wanted = pieces.find((piece) => piece.id === current || piece.id === props.selectedId || piece.id === props.ringedId)?.id ?? null;
-  const [open, setOpen] = useState(pieces.length <= RUN_OPEN_MAX || wanted !== null);
-  useEffect(() => {
-    if (wanted) setOpen(true);
-  }, [wanted]);
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const id = `commands-${pieces[0].id}`;
-  const shown = open || full;
+  const fold = useFold(pieces.map((piece) => piece.id), [props.selectedId, props.ringedId], pieces.length <= RUN_OPEN_MAX);
   return (
-    <div data-testid="commands-run" data-open={shown ? "true" : "false"} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      {full ? null : (
-        <button
-          type="button"
-          data-testid="commands-toggle"
-          aria-expanded={shown}
-          aria-controls={shown ? id : undefined}
-          {...handlers}
-          onClick={(event) => {
-            event.stopPropagation();
-            setOpen((was) => !was);
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-          style={{ display: "inline-flex", alignItems: "center", gap: space[2], alignSelf: "flex-start", minHeight: phone ? 44 : 24, padding: `0 ${space[2]}px 0 0`, border: 0, background: "none", cursor: "pointer", borderRadius: r.control, ...text(textStep.meta, 500, state.hovered ? t.text : t.text2), ...tnum, ...ring(state.focusVisible) }}
-        >
-          <Glyph name={shown ? "chevd" : "chev"} size={16} color={t.label} />
-          {COMMAND_COPY.run(pieces.length)}
-        </button>
-      )}
-      {shown ? (
-        <div id={id} role="group" aria-label={COMMAND_COPY.run(pieces.length)} style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-          {pieces.map((piece) => (
-            <OutputTile key={piece.id} output={piece} of={of} props={props} />
-          ))}
-        </div>
-      ) : null}
-    </div>
+    <RunFold testId="commands" words={COMMAND_COPY.run(pieces.length)} fold={fold} phone={props.phone}>
+      {pieces.map((piece) => (
+        <OutputTile key={piece.id} output={piece} of={of} props={props} />
+      ))}
+    </RunFold>
   );
+}
+
+/** LP-05: the tasks a planner delegated, under "3 delegated tasks", folded and opened as a run of commands is. */
+function DelegatedRun({ group, props }: { group: DelegatedGroup; props: BuildListProps }) {
+  const fold = useFold(group.tasks.map((task) => task.id), [props.selectedId, props.ringedId], group.tasks.length <= RUN_OPEN_MAX);
+  return (
+    <RunFold testId="delegated" words={group.name} fold={fold} phone={props.phone} action={<OpenGroup group={group} phone={props.phone} onGo={props.onGoTo} />}>
+      {group.tasks.map((task) => <SubagentPiece key={task.id} step={task} props={props} />)}
+    </RunFold>
+  );
+}
+
+/** A step's subagents, in runs: the ones a link holds as its group, at the first of them; the rest under their count, as before. */
+function subagentRunsOf(subagents: readonly Step[], groups: readonly (StartedGroup | DelegatedGroup)[]): { group?: StartedGroup | DelegatedGroup; steps: Step[] }[] {
+  const holder = new Map(groups.flatMap((group) => (group.kind === "delegated" ? group.tasks : group.conversations).map((step) => [step.id, group] as const)));
+  const out: { group?: StartedGroup | DelegatedGroup; steps: Step[] }[] = [];
+  for (const step of subagents) {
+    const group = holder.get(step.id);
+    const run = group ? out.find((one) => one.group === group) : out[out.length - 1]?.group ? undefined : out[out.length - 1];
+    if (run) run.steps.push(step);
+    else out.push({ group, steps: [step] });
+  }
+  return out;
+}
+
+/** Subagents next to each other in their step: a planner's tasks, the agents of a fan-out, or a count over the ones no link holds. */
+function Subagents({ step, subagents, groups, props }: { step: Step; subagents: readonly Step[]; groups: readonly (StartedGroup | DelegatedGroup)[]; props: BuildListProps }) {
+  const runs = subagentRunsOf(subagents, groups).map(({ group, steps }) => {
+    if (group?.kind === "delegated") return <DelegatedRun key={group.id} group={group} props={props} />;
+    if (group) return <StartedAgents key={group.id} group={group} props={props} />;
+    return (
+      <Fragment key={steps[0].id}>
+        <div data-testid="group-label-subagents"><Quiet>{insideLabelOf(step, steps.length, steps.length)}</Quiet></div>
+        {steps.map((tile) => <SubagentPiece key={tile.id} step={tile} props={props} />)}
+      </Fragment>
+    );
+  });
+  return <>{runs}</>;
+}
+
+function StartedAgents({ group, props }: { group: StartedGroup; props: BuildListProps }) {
+  return <StartedTile group={group} phone={props.phone} picked={[props.selectedId, props.ringedId]} onGo={props.onGoTo} onOpenPiece={props.onEditTile} draw={(step) => <SubagentPiece key={step.id} step={step} props={props} />} />;
 }
 
 /** The two lines of a command's output its tile shows, as they were printed; nothing when its footer says all there is. */
@@ -1790,6 +1834,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()} onCloseAutoFocus={rename.onCloseAutoFocus}>
+          <LinkRows step={step} phone={phone} />
           {props.onEditTile ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(step.id)}>{LIST_COPY.edit}</MenuRow> : null}
           <MenuRow phone={phone} onSelect={rename.ask}>Rename</MenuRow>
           <ConvertRows step={step} phone={phone} />
@@ -1838,9 +1883,12 @@ function BoxRows({ step, phone }: { step: Step; phone: boolean }) {
  * A tile's header: the number in its square, a type line (11.5, `--label`) with the title under it (14 / 500, one line, an
  * ellipsis), the colour (only when one is set) and the ⋯ menu. The drag handle is drawn while the tile is hovered or has focus.
  */
-function TileHeader({ step, nest, phone, typeLine, typeTestId, title, menu: listMenu, selected = false }: { step: Step; nest: ReturnType<typeof useNestTile>; phone: boolean; typeLine: ReactNode; typeTestId: string; title: ReactNode; menu: ReactNode; selected?: boolean }) {
+function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, menu: listMenu, selected = false }: { step: Step; nest: ReturnType<typeof useNestTile>; phone: boolean; typeLine: ReactNode; typeTestId: string; title: ReactNode; menu: ReactNode; selected?: boolean }) {
   const variant = useTileVariant();
   const onMap = variant.variant === "map";
+  /* LP-05: a step that is a turn of a loop says which: "Prompt · turn 1". The Map draws turns itself (LP-11). */
+  const turn = useLinksHeld().groups?.turnOf.get(step.id);
+  const typeLine = turn && !onMap ? <>{kindLine}<span data-testid="turn-of">{` · ${LINK_GROUP_COPY.turn(turn.n)}`}</span></> : kindLine;
   const menu = onMap ? (variant.menu ?? null) : listMenu;
   const badge = variant.badge ?? step.number;
   /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
@@ -2056,6 +2104,9 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
   /* LP-02: a piece that holds the design of a loop, a fan-out or a group says which, with a link to it. The map draws those as lines (LP-11). */
   const defines = useDefinesMark(onMap ? null : step, props.onGoTo, props.phone);
+  /* LP-05: what brought a group's replies together says which: "Combines 1.2, 1.3 and 1.4". */
+  const combines = useLinksHeld().groups?.combines.get(step.id);
+  const before = combines && !onMap ? <span data-testid="combines">{combines}{usedIn ? " · " : null}{usedIn}</span> : usedIn;
   const canShare = useCanShare(step.id);
   const foot = canShare ? (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
@@ -2068,7 +2119,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter lead={defines} first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
+      <TileFooter lead={defines} first={before} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -2258,6 +2309,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                   setRenaming(true);
                 }}
               >
+                <LinkRows step={step} phone={phone} />
                 {props.onEditTile ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(step.id)}>{LIST_COPY.edit}</MenuRow> : null}
                 <MenuRow phone={phone} onSelect={() => (renameNext.current = true)}>Rename</MenuRow>
                 <ConvertRows step={step} phone={phone} />
@@ -3322,7 +3374,7 @@ const labelOf = (tiles: ReadonlyMap<string, Step>, id: string): string => {
 const SESSION_GAP = space[2];
 const PART_GAP = space[2];
 
-function SessionRun({ head, phone: _phone, first: _first, lit = false, found = false, part: partKey = "", hidden = false, tight = false, children }: { head: SourceSession | null; phone: boolean; first: boolean; lit?: boolean; found?: boolean; part?: string; hidden?: boolean; tight?: boolean; children: ReactNode }) {
+function SessionRun({ head, phone, first: _first, lit = false, found = false, part: partKey = "", hidden = false, tight = false, under = false, children }: { head: SourceSession | null; phone: boolean; first: boolean; lit?: boolean; found?: boolean; part?: string; hidden?: boolean; tight?: boolean; /** LP-05: it stands under the group it ran in. */ under?: boolean; children: ReactNode }) {
   const part = usePartRef(head && !head.key.startsWith("typed-legacy-") ? refTo({ kind: "session", id: head.key }) : null);
   // CA-06 P4: a coloured session has a thin line round its head and its tiles, and room inside it only then.
   const colour = head?.colour;
@@ -3333,7 +3385,8 @@ function SessionRun({ head, phone: _phone, first: _first, lit = false, found = f
       {...(head ? { "data-skel-kind": "session", "data-skel-id": head.key, "data-skel-container": partKey, [SLIDE_ATTR]: `session:${head.key}` } : null)}
       data-lit={lit || undefined}
       data-session-colour={colour}
-      style={{ display: "flex", flexDirection: "column", gap: SESSION_GAP, minWidth: 0, ...(colour ? { ...outlineFor(colour), padding: space[3] } : null), ...(lit ? ring(true) : null), ...(found ? FOUND_RING : null), ...(hidden ? { visibility: "hidden" } : null), ...(tight ? { marginTop: -space[3] } : null) }}
+      style={{ display: "flex", flexDirection: "column", gap: SESSION_GAP, minWidth: 0, ...(colour ? { ...outlineFor(colour), padding: space[3] } : null), ...(lit ? ring(true) : null), ...(found ? FOUND_RING : null), ...(hidden ? { visibility: "hidden" } : null), ...(tight ? { marginTop: -space[3] } : null), ...(under ? { marginLeft: phone ? space[2] : space[4] } : null) }}
+      data-under-group={under || undefined}
     >
       {children}
     </div>
@@ -3631,6 +3684,49 @@ export function BuildList(raw: BuildListProps) {
     );
   };
   const runs = listRuns(steps, props.dividers, props.emptySessions ?? []);
+  /* LP-05: the groups the build's links make. A loop shows its first turn and its last; the ones between are folded until asked for, or until something points at one. */
+  const linkGroups = useLinksHeld().groups;
+  /* A piece of the build (a step in a post) draws a group only with every member that stands under it: a turn on its own is a step. */
+  const drawn = new Set([...steps.map((step) => step.id), ...runs.flatMap((run) => run.head?.key ?? [])]);
+  const stands = (group: LinkGroup) => (group.kind === "beside" ? group.members.filter((member) => member.near) : group.kind === "loop" ? group.turns : []).every((one) => drawn.has("key" in one ? one.key : one.id));
+  const loopFolding = (id: string): LoopGroup | null => {
+    const loop = foldedIn(linkGroups, id);
+    return loop && stands(loop) ? loop : null;
+  };
+  const pointedLoop = [props.selectedId, props.ringedId, props.find?.view.current, props.reveal?.id].map((id) => (id ? loopFolding(id)?.id : null)).find(Boolean) ?? null;
+  const pointedAt = [props.selectedId, props.ringedId, props.find?.view.current, props.reveal ? `${props.reveal.id}:${props.reveal.n}` : null].join(" ");
+  const [ownLoops, setOwnLoops] = useState<ReadonlySet<string>>(() => new Set(pointedLoop ? [pointedLoop] : []));
+  const openLoops = props.loops?.open ?? ownLoops;
+  const toggleLoop = (id: string, open: boolean) => (props.loops ? props.loops.onToggle(id, open) : setOwnLoops((before) => new Set(open ? [...before, id] : [...before].filter((one) => one !== id))));
+  useEffect(() => {
+    if (pointedLoop) toggleLoop(pointedLoop, true);
+    // Only when what is pointed at changes, so a loop the reader folds again stays folded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointedLoop, pointedAt]);
+  /** What stands over a session or a step: the groups whose first member it is. */
+  const groupsOver = (over: readonly (BesideGroup | LoopGroup)[] = []) => over.filter(stands).map((group) => <LinkGroupTile key={group.id} group={group} shown={group.kind === "loop" ? group.turns.length - (openLoops.has(group.id) ? 0 : foldedTurns(group).length) : 0} phone={props.phone} onGo={props.onGoTo} />);
+  /** The sessions that stand under the group they ran in. */
+  const underGroup = new Set(linkGroups?.all.flatMap((group) => (group.kind === "beside" && group.members.length > 1 && stands(group) ? group.members.filter((member) => member.near).map((member) => member.key) : [])));
+  /** A run's steps with the loops over their first turns, and the turns between the first and the last folded where they stand. */
+  const drawSteps = (list: readonly Step[]) => {
+    const loopOf = (step?: Step): LoopGroup | null => (step ? loopFolding(step.id) : null);
+    return drawBranches(list, (step) => step, steps, (step) => {
+      const at = list.indexOf(step);
+      const loop = loopOf(step);
+      const over = groupsOver(linkGroups?.aboveStep.get(step.id));
+      if (!loop && over.length === 0) return placed(step);
+      const starts = loop && loopOf(list[at - 1]) !== loop;
+      const inRow = starts ? list.slice(at).findIndex((one) => loopOf(one) !== loop) : 0;
+      const open = loop !== null && openLoops.has(loop.id);
+      return (
+        <Fragment key={step.id}>
+          {over}
+          {loop && starts ? <FoldedTurns group={loop} count={inRow < 0 ? list.length - at : inRow} open={open} phone={props.phone} onToggle={() => toggleLoop(loop.id, !open)} /> : null}
+          {loop && !open ? null : placed(step)}
+        </Fragment>
+      );
+    });
+  };
   const arrival = useArrival({ arriving: base.arriving, landed: Boolean(base.arriving && runs.some((run) => run.head !== incomingHead && run.head?.key === base.arriving?.key)), rootRef: sorting.rootRef, motion, onArrived: base.onArrived });
   const containerOfTile = new Map(runs.flatMap((run) => (run.head ? run.steps.map((step) => [step.id, run.head?.key ?? ""] as const) : [])));
   const numberDigits = String(runs.reduce((most, run) => Math.max(most, run.head?.number ?? 0), 0)).length;
@@ -3711,10 +3807,11 @@ export function BuildList(raw: BuildListProps) {
         const sameStageAs = parts && inPart && key && here > 0 && parts.withAbove?.has(key) ? `Session ${numberByKey.get(inPart.sessions[here - 1]) ?? ""}`.trim() : undefined;
         /* BP-03: on the build page a folded session is one row, and folded rows stand 20 apart (the run's gap less 12), as steps do. */
         const above = inPart ? (here > 0 ? inPart.sessions[here - 1] : null) : (runs[at - 1]?.head?.key ?? null);
-        const tight = Boolean(props.reader && shut && above && props.collapsed?.has(above));
+        const over = groupsOver(linkGroups?.aboveSession.get(key ?? ""));
+        const tight = Boolean(over.length === 0 && props.reader && shut && above && props.collapsed?.has(above));
         const runCounts = countsOfSteps(run.steps, props.outputs);
-        return (
-          <SessionRun key={run.key} head={run.head} phone={props.phone} first={at === 0 || inPart !== null} lit={Boolean(key && props.ringedSession?.key === key)} found={Boolean(key && props.find?.view.current === key)} part={inPart?.view.key} hidden={Boolean(key && sorting.hidden === key)} tight={tight}>
+        const session = (
+          <SessionRun key={run.key} under={Boolean(key && underGroup.has(key))} head={run.head} phone={props.phone} first={at === 0 || inPart !== null} lit={Boolean(key && props.ringedSession?.key === key)} found={Boolean(key && props.find?.view.current === key)} part={inPart?.view.key} hidden={Boolean(key && sorting.hidden === key)} tight={tight}>
             {run.head ? (
               <SessionHead
                 session={run.head}
@@ -3749,7 +3846,7 @@ export function BuildList(raw: BuildListProps) {
                   <>
                     <MentionedLine to={refTo({ kind: "session", id: run.head.key })} phone={props.phone} />
                     <SessionLines session={sameStageAs ? { ...run.head, sameStageAs } : run.head} setup={props.setupEntries?.[run.head.key]} phone={props.phone} onOpenSetupItem={props.onOpenSetupItem} />
-                    {drawBranches(unplacedIn(run).kept, (step) => step, steps, placed)}
+                    {drawSteps(unplacedIn(run).kept)}
                     {drawUnplaced(run)}
                     {drawMakerUnknown(run)}
                     {/* SW-05 Part 3: what the session built, below its steps, unnumbered. */}
@@ -3784,10 +3881,11 @@ export function BuildList(raw: BuildListProps) {
                 )}
               </SessionTiles>
             ) : (
-              drawBranches(run.steps, (step) => step, steps, placed)
+              drawSteps(run.steps)
             )}
           </SessionRun>
         );
+        return over.length > 0 ? <Fragment key={run.key}>{over}{session}</Fragment> : session;
   };
   const drawPart = (part: ListPart, at: number) => {
     const view = part.view;

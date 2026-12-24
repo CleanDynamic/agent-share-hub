@@ -105,12 +105,12 @@ export interface MakingMerge {
   clashes: MakingClash[];
 }
 
-/** Items of a list by `key`. */
-const byKey = (list: unknown): Map<string, Obj> => new Map((Array.isArray(list) ? list : []).filter((item) => item && typeof item === "object" && typeof (item as Obj).key === "string").map((item) => [(item as Obj).key as string, item as Obj]));
+/** Items of a list by `key`, or by another name of theirs. */
+const byKey = (list: unknown, name = "key"): Map<string, Obj> => new Map((Array.isArray(list) ? list : []).filter((item) => item && typeof item === "object" && typeof (item as Obj)[name] === "string").map((item) => [(item as Obj)[name] as string, item as Obj]));
 
 /**
  * Three versions of `making`. Per top-level key: if only one place changed it, that is the value; if both did and differ,
- * a session (inside `sessions_meta`) or a part (inside `workstreams`) is merged item by item and any other key takes mine
+ * a session (inside `sessions_meta`), a part (inside `workstreams`) or a link (LP-04) is merged item by item and any other key takes mine
  * (the clash windows are for the things the maker names: sessions, parts, tiles, the post).
  */
 export function mergeMaking(base: unknown, mine: unknown, theirs: unknown): MakingMerge {
@@ -169,6 +169,13 @@ export function mergeMaking(base: unknown, mine: unknown, theirs: unknown): Maki
         }
       }
       merged[key] = out;
+    } else if (key === "links") {
+      // A link has no name of its own for a clash window to ask about: the same one changed in both places takes mine, as any other key does.
+      const [lb, lm, lt] = [byKey(b[key], "id"), byKey(m[key], "id"), byKey(t[key], "id")];
+      merged[key] = [...new Set([...lt.keys(), ...lm.keys()])].flatMap((id) => {
+        const kept = same(lm.get(id), lb.get(id)) ? lt.get(id) : lm.get(id);
+        return kept ? [kept] : [];
+      });
     } else if (key in m) merged[key] = m[key];
     else delete merged[key];
   }

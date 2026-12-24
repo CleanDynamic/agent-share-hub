@@ -31,6 +31,7 @@ import { parseRefTo, refTo } from "@/lib/build/thread";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
 import { BuildLinksProvider } from "../DefinedLinks";
+import { parseLinkTo } from "@/lib/build/linkGroups";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -86,6 +87,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const names = useMemo(() => inputNamesOf(view.steps, groups, view.map.outputs), [view.steps, groups, view.map.outputs]);
   const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
   const built = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
+  const whole = useMemo(() => ({ steps, groups, names, outputs, built }), [steps, groups, names, outputs, built]);
   const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
 
   /* ── Where it is ── */
@@ -104,6 +106,8 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
 
   const goTo = useCallback(
     (to: string) => {
+      // LP-05: a group's window, over the step it was opened from.
+      if (parseLinkTo(to)) return (setPrompt(null), setPart(to));
       const target = parseRefTo(to);
       if (!target) return;
       const at = target.kind === "node" ? indexOf(target.id) : -1;
@@ -213,7 +217,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   };
 
   return (
-    <BuildLinksProvider making={making}>
+    <BuildLinksProvider making={making} build={whole}>
     <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <PieceActionsProvider value={menu}>

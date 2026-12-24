@@ -268,12 +268,14 @@ export const ALLOW: Record<string, Record<string, string>> = {
     "src/pages/site/notfound/NotFoundPage.tsx|Page not found": "status: the page's title",
   },
   project: {
+    "src/pages/site/compose/linkMakingCopy.ts|A file in the project": "LP-06: the code project a loop was set up in; not a build",
     "src/components/build/FullPromptWindow.tsx|Custom instructions or project knowledge that applied": "an AI provider's Projects feature; not a build",
     "src/components/build/readerSections.tsx|Custom instructions or project knowledge that applied": "the composer's own name for the instructions box (an AI provider's Projects feature); read here to find the box's title",
     "src/components/build/readerSections.tsx|Project files": "what the app could see, an AI provider's Projects feature; not a build",
     "src/pages/site/notfound/notFoundModel.ts|If you were looking for a project, it may have been removed.": "Synth 15: the 404's line for an old /project/ address, the same words ProjectDetail's own state says; not a build",
   },
   workflow: {
+    "src/pages/site/compose/linkMakingCopy.ts|A hook, a script, a workflow or a schedule": "LP-06: a CI workflow file, one of the things that can make a step repeat; not a build",
     "src/pages/site/compose/EditFileDialog.tsx|This file is a workflow": "TR-07: a file from n8n or another automation platform is a Workflow piece; not a build",
     "src/pages/site/compose/detailsModel.ts|The command or workflow": "a tool's command or CI workflow file; not a build",
   },
