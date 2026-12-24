@@ -275,8 +275,8 @@ test.describe("the loops walk", () => {
       await expect(dialog.getByTestId("build-sentence")).toHaveCount(2, { timeout: 20_000 });
       await expect(dialog.getByTestId("group-window-sentences")).toContainText("They <b>shared</b> one database.");
       await frame(page, `lp-04-sentences-${phone ? 390 : 1440}`);
-      // Kept by the page, not by the window.
-      await dialog.getByRole("button", { name: "Done", exact: true }).click();
+      // Kept by the page, not by the window. On a phone the builder's window has four actions and no Done: Close stands at the top (LP-10).
+      await dialog.getByRole("button", { name: phone ? "Close" : "Done", exact: true }).click();
       await expect(page.locator('[data-group-kind="beside"]').first()).toContainText("one database.");
       expect(errors).toEqual([]);
       await close();
