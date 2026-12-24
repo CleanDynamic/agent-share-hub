@@ -69,7 +69,7 @@ describe("LP-09: a loop's window", () => {
 
   it("with a version 3, the builder is told and can read the lines again; a reader is not told", () => {
     window_(having());
-    expect(screen.getByTestId("group-window-newer").textContent).toBe("settings.json has a version 3. These lines are from version 2. Read the lines again");
+    expect(screen.getByTestId("group-window-newer").querySelector("p")?.textContent).toBe("settings.json has a version 3. These lines are from version 2.");
     expect(screen.queryByTestId("group-window-lines-from")).toBeNull();
     // The lines are the ones it had.
     expect(within(screen.getByTestId("group-window-members")).getByText("Claude Code stops after a change")).toBeTruthy();

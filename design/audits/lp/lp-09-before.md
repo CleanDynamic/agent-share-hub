@@ -37,7 +37,9 @@ Checked on `claude/gifted-hawking-ezjdqn` after LP-08. Each version of a file is
 ## Checks for LP-07 to LP-09
 
 - Full suite on LP-08's commit: 16,719 tests, 39 failed, the same 39 that fail on main. LP-07's commit had one more, in `addPieceToDraft.test.ts`, put right in LP-08.
-- Full suite on LP-09's commit: still running when this was pushed. The result is added here when it is in.
+- Full suite on LP-09's commit: 16,740 tests, 41 failed: the 39 that fail on main, and two more.
+  - `lp09.versions.test.tsx` compared the notice's words with a space that went when its link moved to its own line. The test is corrected and passes.
+  - `SandboxPage.sessions.test.tsx`, "a 66-prompt session replaces the empty Session 1", found 67 rows, once, while a build and the walk ran beside it. It passed every time after: alone, and in 8 of 8 runs under load, the same as on LP-08's commit. That test has no loop, so nothing LP-09 added runs in it. The full suite was not run again after the test was corrected.
 - Types are clean. Lint has no errors; the warnings are in files that had them. `vite build` passes.
 - Deno format tests: 31 pass, 2 fail. The same 2 fail on main ("a label is accepted and turned into its id" and "mc06-iht-rows.json is draftOf's rows").
 - The walk passes from LP-05 to LP-09, at 1440 and 390. LP-08's step read a row before it was saved in one run in three; it now waits for the save.
