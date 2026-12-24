@@ -49,7 +49,7 @@ type MouseEvent as ReactMouseEvent } from "react";
 import { Button } from "@/components/brand/Button";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { ThemeKey } from "@/lib/theme/resolve";
-import { EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { edgeTarget, EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepEdgesOf, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
@@ -1300,7 +1300,7 @@ function AttachmentCard({ attachment, number, of, grip, props }: { attachment: A
 }
 
 /** What `stepEdges` reads of the List. */
-const edgeContext = (props: BuildListProps): EdgeContext => ({ steps: props.steps, names: props.names ?? {}, outputs: props.outputs });
+const edgeContext = (props: BuildListProps): EdgeContext => ({ steps: props.steps, names: props.names ?? {}, outputs: props.outputs, groups: props.groups });
 
 /** TR-04 (Decision 5): the steps that use a piece, in its foot: "Used in 5 and 7". Nothing when none does. */
 function UsedInFoot({ id, of, props }: { id: string; /** The step the piece is in: its window's Outputs row outlines this line. */ of?: string; props: BuildListProps }) {
@@ -3373,7 +3373,17 @@ export function ListTile({ step, index, last, props }: { step: Step; index: numb
 function WithInputs({ step, props, children }: { step: Step; props: BuildListProps; children: ReactNode }) {
   const onMap = useOnMap();
   const value = useMemo(
-    () => (onMap ? null : { stepId: step.id, rows: stepEdgesOf(step, edgeContext(props)).inputs.filter((row) => row.use), onSelect: props.onSelect, phone: props.phone }),
+    () => {
+      if (onMap) return null;
+      const rows = stepEdgesOf(step, edgeContext(props)).inputs.filter((row) => row.use);
+      // LP-03: a branch goes to its session; every other input is a step or a piece of the list.
+      const onSelect = (id: string) => {
+        const target = edgeTarget(id, props.groups);
+        if (target.kind === "session") props.onGoTo?.(refTo(target));
+        else props.onSelect(id);
+      };
+      return { stepId: step.id, rows, onSelect, phone: props.phone };
+    },
     [onMap, step, props],
   );
   return <StepInputsContext.Provider value={value}>{children}</StepInputsContext.Provider>;

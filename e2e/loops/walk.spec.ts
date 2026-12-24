@@ -73,8 +73,8 @@ async function open(browser: Browser, seed: Record<string, unknown[]>, path: str
   return { page, errors, close: () => ctx.close() };
 }
 const read = (browser: Browser, id: string, phone = false) => open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${id}`, phone);
-const compose = async (browser: Browser, name: "cli" | "cli-plain" = "cli-plain") => {
-  const shown = await open(browser, draftSeed(name) as Record<string, unknown[]>, `/compose/${(name === "cli" ? cli : plain).build.id}`);
+const compose = async (browser: Browser, name: "cli" | "cli-plain" = "cli-plain", phone = false) => {
+  const shown = await open(browser, draftSeed(name) as Record<string, unknown[]>, `/compose/${(name === "cli" ? cli : plain).build.id}`, phone);
   await shown.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
   return shown;
 };
@@ -182,8 +182,72 @@ test.describe("the loops walk", () => {
     }
   });
 
+  test("LP-03: the join, and what each session says of it (06)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const { page, errors, close } = await read(browser, JOIN, phone);
+      await bring(page, JOIN, phone ? 160 : 260);
+      const inputs = page.locator(`#step-${JOIN}, [data-node-id="${JOIN}"]`).first().getByTestId("step-inputs");
+      await expect(inputs.getByTestId("step-input")).toHaveText(["feat/wire-commandsS4", "test/v1-fixturesS5", "fix/error-messagesS6"]);
+      await frame(page, phone ? "lp-03-join-390" : "06-bp-join");
+      // On the page a branch goes to its session.
+      await inputs.getByRole("button", { name: "feat/wire-commands, Branch · Session 4" }).click();
+      await expect(page.locator(":focus")).toContainText("Session 4");
+      // In the step's viewer it opens its session's window, which says where the work came together and goes back there.
+      await bring(page, JOIN, 160);
+      const card = page.locator(`#step-${JOIN}, [data-node-id="${JOIN}"]`).first();
+      await (phone ? card.getByText("Merge the three branches").first() : card.getByRole("button", { name: "Open manual step" }).last()).click();
+      // A phone keeps the steps either side mounted.
+      const links = page.locator("[data-step-links]").filter({ hasText: "feat/wire-commands" });
+      await expect(links.locator("[data-step-piece]").filter({ hasText: /S[456]$/ })).toHaveCount(3);
+      await frame(page, `lp-03-viewer-${phone ? 390 : 1440}`);
+      await links.getByRole("button", { name: "test/v1-fixtures, Branch · Session 5" }).click();
+      const together = page.getByRole("button", { name: "Came together in Step 14: Merge the three branches" });
+      await expect(together).toBeVisible();
+      await frame(page, `lp-03-session-${phone ? 390 : 1440}`);
+      await together.click();
+      await expect(together).toHaveCount(0);
+      await expect(links).toContainText("test/v1-fixtures");
+      expect(errors).toEqual([]);
+      await close();
+    }
+  });
+
+  test("LP-03: a manual step made by hand picks its inputs from any session (21)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const { page, errors, close } = await compose(browser, "cli", phone);
+      // A phone opens with the later sessions closed: its own Add puts the step at the end.
+      await (phone ? page.getByRole("button", { name: "Add", exact: true }) : page.getByRole("button", { name: "Add step" }).nth(5)).click();
+      await page.getByRole("menuitem", { name: /^Manual step/ }).or(page.getByRole("dialog").getByRole("button", { name: /^Manual step/ })).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByTestId("progression-next").click();
+      await expect(dialog.getByRole("heading", { name: "What did you bring together?" })).toBeVisible();
+      const find = dialog.getByRole("searchbox", { name: "Find a piece or branch" });
+      for (const branch of ["feat/wire-commands", "test/v1-fixtures"]) {
+        await find.fill(branch);
+        await dialog.getByRole("checkbox", { name: new RegExp(`^${branch}`) }).check();
+      }
+      await find.fill("branch");
+      await expect(dialog.getByTestId("input-check-row").filter({ hasText: "of changes" }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "lp-03-bring-390" : "21-m-join");
+      await dialog.getByTestId("progression-next").click();
+      await dialog.getByRole(phone ? "radio" : "button", { name: "Terminal" }).click();
+      await dialog.getByTestId("progression-next").click();
+      await dialog.getByLabel("Line 1").fill("Merge the branches");
+      await dialog.getByTestId("progression-next").click();
+      await dialog.getByTestId("progression-next").click();
+      await dialog.getByTestId("progression-save").click();
+      // It is in the last session, which a phone keeps closed until it is pressed.
+      if (phone) await page.getByRole("button", { name: "Expand Session 9" }).click();
+      await expect(page.getByRole("group", { name: "2 inputs" }).filter({ hasText: "feat/wire-commands" })).toContainText("test/v1-fixturesS5", { timeout: 20_000 });
+      expect(errors).toEqual([]);
+      await close();
+    }
+  });
+
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-03: the join, and the picker that offers a branch (06, 21)", async () => {});
   test.fixme("LP-04: one reader and one writer for the build's links", async () => {});
   test.fixme("LP-05: the four groups and their windows (01, 02, 03, 04, 05, 07, 08)", async () => {});
   test.fixme("LP-06: every group made by hand, from the build with none (11 to 20)", async () => {});

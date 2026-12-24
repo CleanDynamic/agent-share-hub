@@ -5,7 +5,7 @@
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { stepLabel, type SessionGroup, type Step } from "@/lib/build/graph";
-import { stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { EDGES_COPY, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { isMissing } from "@/lib/build/completeness";
 import { TEXT_COPY, approachOf, changeWords, copyAsFresh, copyAsRecorded, type PlanLink, type TextFacts } from "@/lib/build/textFacts";
 import { FactRow, RecipeButton } from "@/pages/site/compose/modalRecipes";
@@ -27,9 +27,9 @@ export interface TextReaderProps {
 }
 
 /** What a piece came back from: what it says it used itself, else what its step had. Its own window and its step's say the same rows. */
-export function pieceInputsOf(step: Step, { steps, parts, names, outputs }: { steps: readonly Step[]; parts: readonly Step[]; names?: Readonly<Record<string, string>>; outputs?: EdgeContext["outputs"] }): PieceRef[] {
+export function pieceInputsOf(step: Step, { steps, parts, groups, names, outputs }: { steps: readonly Step[]; parts: readonly Step[]; groups?: readonly SessionGroup[]; names?: Readonly<Record<string, string>>; outputs?: EdgeContext["outputs"] }): PieceRef[] {
   const of = step.uses.length > 0 || !step.madeIn ? step : parts.find((part) => part.id === step.madeIn?.id);
-  return of ? stepEdgesOf(of, { steps, names: names ?? {}, outputs }).inputs.map((row) => ({ id: row.id, number: row.number, name: row.name, detail: row.kind })) : [];
+  return of ? stepEdgesOf(of, { steps, names: names ?? {}, outputs, groups }).inputs.map((row) => ({ id: row.id, number: row.number, name: row.name, detail: [row.kind, row.session === undefined ? null : EDGES_COPY.session(row.session)].filter(Boolean).join(" · ") })) : [];
 }
 
 const linkRow = (link: PlanLink, words: string): PieceRef => ({ id: link.id, number: link.number, name: link.name, detail: [stepLabel(link.step), words].join(" · ") });

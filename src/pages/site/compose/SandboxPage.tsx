@@ -151,7 +151,7 @@ import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf, writeDropChoice } from "@/lib/build/dropChoices";
 import type { DropChoiceWrite } from "./BuildList";
 import { opensEditDialog } from "./TileEditDialog";
-import { buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
+import { bringTogetherOptions, buildFactsOf, pieces, resolveView, type MediaFacts } from "./detailsView";
 import { mapPiecesOf, sessionMapFor, type MapPieceLike } from "@/lib/build/sessionMap";
 import { centre, partElement } from "@/components/build/partNav";
 import { flashOutline } from "@/components/post/RefLinks";
@@ -3751,6 +3751,7 @@ function SandboxPageBody() {
         after={afterStep ? `${afterStep.number} · ${afterStep.title ?? afterStep.defaultTitle}` : null}
         available={manualAvailable}
         inBuild={inBuild}
+        bring={addManualOpen === true ? bringTogetherOptions({ steps, groups, tree }, afterStep?.id ?? null) : undefined}
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />

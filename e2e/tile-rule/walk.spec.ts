@@ -252,8 +252,8 @@ test.describe("the tile rule walk", () => {
       const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
       const { page } = shown;
       await expect(page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
-      // Part 1: two inputs, each by the piece's own number.
-      expect(await inputsOf(page, "Write the schema from the audit")).toEqual(["config-by-command.md 2.1", "config-issues.md 3.1"]);
+      // Part 1: two inputs, each by the piece's own number. They come from two sessions, so each says which (LP-03).
+      expect(await inputsOf(page, "Write the schema from the audit")).toEqual(["config-by-command.md 2.1 S1", "config-issues.md 3.1 S2"]);
       expect(await inputsOf(page, "Add the migration from v1 files")).toEqual(["src/config/schema.ts 4.2"]);
       // Part 2: the piece says which steps use it.
       const schema = page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" });
@@ -341,8 +341,8 @@ test.describe("the tile rule walk", () => {
     await box.press("Enter");
     await expect(page.locator(`[data-node-id="${STEP_5}"]`).first()).toHaveAttribute("aria-label", /^Step 6:/);
     const now = await links();
-    /** 4 and up are one more: "5.4" is "6.4"; the pieces before the new step keep their numbers. */
-    const shifted = (line: string, used: boolean) => (used ? line.replace(/\d+/g, (n) => String(Number(n) >= 4 ? Number(n) + 1 : Number(n))) : line.replace(/(\d+)\.(\d+)$/, (_, n: string, k: string) => `${Number(n) >= 4 ? Number(n) + 1 : n}.${k}`));
+    /** 4 and up are one more: "5.4" is "6.4"; the pieces before the new step keep their numbers, and every session after them keeps its own ("6.4 S3"). */
+    const shifted = (line: string, used: boolean) => (used ? line.replace(/\d+/g, (n) => String(Number(n) >= 4 ? Number(n) + 1 : Number(n))) : line.replace(/(\d+)\.(\d+)(?=(?: S\d+)?$)/, (_, n: string, k: string) => `${Number(n) >= 4 ? Number(n) + 1 : n}.${k}`));
     expect(Object.keys(now).sort()).toEqual(Object.keys(was).sort());
     for (const [key, line] of Object.entries(was)) expect(now[key], key).toBe(shifted(line, key.startsWith("used ")));
     await bring(page, STEP_5, 420);

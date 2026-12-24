@@ -4,10 +4,11 @@
    (`fileInk(order, theme)`), because it depends on the theme. */
 
 import { sameFileOf } from "./codeReader";
-import { KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type Step, type Use } from "./graph";
+import { groupKey, groupOfStep, KIND_NAME, kindNameOf, stepLabel, stepTitle, untitledName, type SessionGroup, type Step, type Use } from "./graph";
 import { MOMENT_MAP_COPY } from "./mapMoments";
 import type { GroupOutput, LaterVersion } from "./stepGroups";
 import { stepsNote } from "./stepsNote";
+import type { RefTarget } from "./thread";
 
 /** The words the sections and rows say, in one place (every string in a `*_COPY` object). */
 export const EDGES_COPY = {
@@ -36,6 +37,9 @@ export const EDGES_COPY = {
   branch: "Branch",
   /** TR-04: what stands after the name of an input that has no number: "test/fixtures/v1 repo". */
   unnumbered: (kind: string) => kind.toLowerCase(),
+  /** LP-03: the session a piece came from, after its name ("feat/wire-commands S4") and in its row ("Branch · Session 4"). */
+  sessionMark: (n: number) => `S${n}`,
+  session: (n: number) => `Session ${n}`,
 } as const;
 
 /** One piece a step takes in or makes: a tab on its tile and a row in its window. */
@@ -54,6 +58,8 @@ export interface EdgeRow {
   later?: LaterVersion;
   /** AG-01: the earlier version of an agent this step used: "v1", or "v1, not kept". */
   version?: string;
+  /** LP-03: the session it came from: on every input of a step that brings sessions together, and on a session's branch wherever it is taken in. */
+  session?: number;
   /** The step it came from, as the tab says it when it is pointed at ("Step 3"); null for a file or a tool. */
   note: string | null;
   /** Its place in the order the build first takes things in: the colour, as the Map's for one build. */
@@ -83,6 +89,8 @@ export interface EdgeContext {
   names: Readonly<Record<string, string>>;
   /** TR-04: what each step made, by step id (`groupOutputs`): the pieces an input may point at, each with its number. */
   outputs?: Readonly<Record<string, readonly GroupOutput[]>>;
+  /** LP-03: the build's sessions, so an input can say which one it came from. Absent: none is said. */
+  groups?: readonly SessionGroup[];
 }
 
 const pieces = new WeakMap<object, Map<string, { piece: GroupOutput; stepId: string }>>();
@@ -119,6 +127,36 @@ export function tabOfUse(use: Use, user: Step, ctx: EdgeContext): { name: string
   const maker = everyStep(ctx.steps).find((one) => one.id === use.node_id) ?? null;
   const name = use.kind === "output" ? (maker ? outputNameOf(maker) : null) : (pieceOf(ctx, use.node_id)?.piece.name ?? ctx.names[use.node_id] ?? null);
   return name ? { name, maker } : null;
+}
+
+/** LP-03: where a row's `open` goes: the step or piece, or the session whose branch it is. */
+export const edgeTarget = (open: string, groups: EdgeContext["groups"]): RefTarget => ({ kind: groups?.some((group) => groupKey(group) === open) ? "session" : "node", id: open });
+
+/** LP-03: the session each input of a step came from, by the input's id: the session of the step that made it, or whose branch it is. */
+export function inputSessionsOf(step: Step, ctx: EdgeContext): Map<string, SessionGroup> {
+  const out = new Map<string, SessionGroup>();
+  const groups = ctx.groups ?? [];
+  if (groups.length === 0) return out;
+  for (const use of step.uses) {
+    const tab = tabOfUse(use, step, ctx);
+    if (!tab) continue;
+    const maker = tab.maker?.id ?? pieceOf(ctx, use.node_id)?.stepId;
+    const top = maker ? ctx.steps.find((one) => one.id === maker || everyStep(one.children).some((child) => child.id === maker)) : undefined;
+    const from = use.kind === "branch" ? groups.find((group) => !group.implicit && groupKey(group) === use.node_id) : top ? groupOfStep(groups, top) : undefined;
+    if (from) out.set(use.node_id, from);
+  }
+  return out;
+}
+
+/**
+ * LP-03: a join, worked out and never stored: the sessions of a step's inputs when they come from more than one, else nothing. The step's
+ * own session counts only through its branch: a step that takes another session's file and carries on from its own work joins nothing.
+ */
+export function joinedSessionsOf(step: Step, ctx: EdgeContext): Map<string, SessionGroup> {
+  const from = inputSessionsOf(step, ctx);
+  const own = groupOfStep(ctx.groups ?? [], step);
+  const counted = new Set([...from].filter(([id, group]) => group !== own || step.uses.some((use) => use.kind === "branch" && use.node_id === id)).map(([, group]) => group));
+  return counted.size > 1 ? from : new Map();
 }
 
 const orders = new WeakMap<readonly Step[], Map<string, number>>();
@@ -163,6 +201,8 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
   const order = takenOrderOf(ctx);
   const all = everyStep(ctx.steps);
   const inputs: EdgeRow[] = [];
+  const joined = joinedSessionsOf(step, ctx);
+  const from = step.uses.some((use) => use.kind === "branch") ? inputSessionsOf(step, ctx) : joined;
   for (const use of step.uses) {
     const tab = tabOfUse(use, step, ctx);
     if (!tab) continue;
@@ -171,14 +211,16 @@ export function stepEdgesOf(step: Step, ctx: EdgeContext, made: readonly MadeFil
     const number = piece?.number ?? tab.maker?.number ?? null;
     const kind = piece ? kindOfPiece(piece) : tab.maker ? kindNameOf(tab.maker) : use.kind === "tool" ? KIND_NAME.tool : use.kind === "branch" ? EDGES_COPY.branch : KIND_NAME.file;
     const later = piece?.later ?? tab.maker?.codeView?.later;
+    const session = (joined.get(use.node_id) ?? (use.kind === "branch" ? from.get(use.node_id) : undefined))?.number;
     inputs.push({
       key: `u-${use.node_id}`,
       id: use.node_id,
       name: tab.name,
-      place: EDGES_COPY.place(number, kind),
+      place: [EDGES_COPY.place(number, kind), session === undefined ? null : EDGES_COPY.session(session)].filter(Boolean).join(" · "),
       number,
       kind,
       ...(later ? { later } : null),
+      ...(session === undefined ? null : { session }),
       note: tab.maker && use.kind === "output" ? stepLabel(tab.maker.number) : null,
       order: order.get(use.node_id) ?? 0,
       open: use.node_id,

@@ -40,6 +40,8 @@
      group is about, in `page` (the build page) and `list` (the composer's List). `&build=cli-plain` is the build without that data,
      and the same `&group=` opens it on the step the group's making flow starts from.
 
+   - LP-03 `&bring=1` on `list`: Add a manual step after the selected step, open on "What did you bring together?".
+
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
 import { UseThisShot } from "./ConnectedUseThis";
@@ -88,7 +90,9 @@ import { ReaderSelectionProvider } from "@/pages/site/build/readerSelection";
 import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
+import { AddManualStepDialog } from "@/pages/site/compose/AddManualStepDialog";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
+import { bringTogetherOptions } from "@/pages/site/compose/detailsView";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -382,6 +386,7 @@ function ConnectedShots(_: DesignPageProps) {
         <BuildLinksProvider making={making}>
           <GroupLabelsProvider making={making}>
             <BuildList {...props} />
+            {params.get("bring") ? <AddManualStepDialog open onOpenChange={none} available onAdd={none} after={null} start="bring" bring={bringTogetherOptions({ steps, groups, tree: build.tree }, kit.step)} /> : null}
           </GroupLabelsProvider>
         </BuildLinksProvider>
       </PartRegistryProvider>,
@@ -403,7 +408,9 @@ function ConnectedShots(_: DesignPageProps) {
 
   return (
     <PartRegistryProvider registry={registry}>
-      <PartWindow steps={steps} groups={groups} names={kit.names} open={open ?? `session:${groupKey(groups[kit.session])}`} onClose={none} onGo={none} audience="reader" />
+      <BuildLinksProvider making={making}>
+        <PartWindow steps={steps} groups={groups} names={kit.names} open={open ?? `session:${groupKey(groups[kit.session])}`} onClose={none} onGo={none} audience="reader" />
+      </BuildLinksProvider>
     </PartRegistryProvider>
   );
 }

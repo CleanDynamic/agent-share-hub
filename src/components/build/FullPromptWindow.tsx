@@ -97,7 +97,7 @@ import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { InputsSection, OutputsSection, UsedInChips } from "./EdgeSections";
 import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
-import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { edgeTarget, EDGES_COPY, everyStep, outputNameOf, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
 import { ShareWhatYouGot, useSayCopied } from "./justCopied";
@@ -768,8 +768,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
     ) : null;
   /* WD-04: Inputs and Outputs are the tile's tabs, read by `stepEdgesOf`. A tile sent with the prompt is an input row, so "Sent with
      it" is not a section of its own; "Step n" stays, because Inputs does not say which step a nested tile belongs to. */
-  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []);
-  const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo({ kind: "node", id })) : undefined;
+  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs, groups: props.groups }, props.outputs?.[step.id] ?? []);
+  const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo(edgeTarget(id, props.groups))) : undefined;
   const editsDetails = maker && step.kind === "prompt" && props.details && props.handlers;
   const editView = editsDetails ? props.details?.(step.id) : null;
   const inputsBlock = edges ? (
@@ -884,7 +884,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         {readerKit ? <CreditLine credit={step.credit} /> : null}
         {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
       </WindowHeader>
-      <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs }}>
+      <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs, groups: props.groups }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <HideScope sections={sectionsDrawn} values={held} scopeKey={step.id} enabled={hideOn}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>

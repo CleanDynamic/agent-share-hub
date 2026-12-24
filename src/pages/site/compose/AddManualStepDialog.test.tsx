@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AddManualStepDialog, MANUAL_DIALOG_COPY, type AddManualStepDialogProps } from "./AddManualStepDialog";
+import type { InputOption } from "./detailsModel";
 import { next, openQuestion, questionTitle, saveProgression } from "./progressionKit";
 
 let phone = false;
@@ -49,6 +50,74 @@ function walk(place: () => void, lines: string[]) {
   next();
   next();
 }
+
+describe("LP-03 Part 3: What did you bring together? (picture 21)", () => {
+  const session = (order: number, tool: string) => ({ order, label: `Session ${order} · ${tool}` });
+  const branch = (key: string, name: string, order: number, tool: string): InputOption => ({ key: `branch:${key}`, use: { kind: "branch", node_id: key }, label: name, sub: "Branch", name, kind: "Branch", note: "4 steps of changes", group: session(order, tool) });
+  const bring: InputOption[] = [
+    branch("s4", "feat/wire-commands", 4, "Codex"),
+    { key: "file:t", use: { kind: "file", node_id: "t" }, label: "test/build.test.ts", sub: "17.2 · Code", name: "test/build.test.ts", kind: "Code", number: "17.2", group: session(5, "Cursor") },
+    branch("s5", "test/v1-fixtures", 5, "Cursor"),
+    branch("s6", "fix/error-messages", 6, "Claude Code"),
+  ];
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+
+  it("is the second question, with each session's branch, then its pieces, under its session", () => {
+    open({ bring });
+    expect(screen.getByTestId("progression-eyebrow").textContent).toContain("Question 1 of 5");
+    next();
+    expect(questionTitle()).toBe("What did you bring together?");
+    expect(screen.getByText("Pick from any session.")).toBeTruthy();
+    expect(screen.getAllByRole("group").filter((group) => /^Session/.test(group.textContent ?? "")).map((group) => [...group.querySelectorAll("label")].map((row) => row.textContent))).toEqual([
+      ["feat/wire-commandsBranch · 4 steps of changes"],
+      ["test/v1-fixturesBranch · 4 steps of changes", "test/build.test.tsCode · 17.2"],
+      ["fix/error-messagesBranch · 4 steps of changes"],
+    ]);
+    expect(screen.queryByText("Files and tools")).toBeNull();
+  });
+
+  it("a search hides rows and keeps what was ticked, and the step is saved with its inputs in the order listed", () => {
+    const props = open({ bring });
+    next();
+    fireEvent.click(box(/fix\/error-messages/));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Find a piece or branch" }), { target: { value: "codex" } });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    fireEvent.click(box(/feat\/wire-commands/));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing here" } });
+    expect(screen.getByText("Nothing matches.")).toBeTruthy();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    expect([box(/feat\/wire/).checked, box(/test\/v1/).checked, box(/fix\/error/).checked]).toEqual([true, false, true]);
+    next();
+    where("Terminal");
+    next();
+    fireEvent.change(line(), { target: { value: "Merge the branches" } });
+    next();
+    next();
+    expect(screen.getAllByTestId("review-row")[1].textContent).toContain("feat/wire-commands, fix/error-messages");
+    save();
+    expect(props.onAdd).toHaveBeenCalledWith(expect.objectContaining({ lines: ["Merge the branches"], uses: [{ kind: "branch", node_id: "s4" }, { kind: "branch", node_id: "s6" }] }));
+  });
+
+  it("saves no inputs when it was skipped", () => {
+    const props = open({ bring });
+    next();
+    fireEvent.click(box(/feat\/wire/));
+    fireEvent.click(screen.getByTestId("progression-skip"));
+    where("Terminal");
+    next();
+    fireEvent.change(line(), { target: { value: "npm test" } });
+    next();
+    next();
+    save();
+    expect(props.onAdd).toHaveBeenCalledTimes(1);
+    expect((props.onAdd as ReturnType<typeof vi.fn>).mock.calls[0][0]).not.toHaveProperty("uses");
+  });
+
+  it("is not asked of a step that is there: its inputs are in its window", () => {
+    open({ bring, start: "who", edit: { title: "Edit manual step", onSave: vi.fn() } as never });
+    expect(screen.getByTestId("progression-eyebrow").textContent).toContain("of 4");
+  });
+});
 
 describe("Add › Manual step, the Manual step progression (SW-08 P2)", () => {
   it("asks four questions, one a screen, and says where the step will go", () => {

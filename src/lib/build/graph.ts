@@ -2902,7 +2902,7 @@ const commandLine = (command: string): string => command.trim().split(/\r?\n/)[0
 export async function addManualStep(
   buildId: string,
   tree: readonly NodeTree[],
-  input: { tool?: string; text?: string; lines?: readonly string[]; where?: ManualWhere | null; media_id?: string | null; session?: string | null; gate?: object; /** TR-10: the command the builder ran by hand. */ command?: CommandInput },
+  input: { tool?: string; text?: string; lines?: readonly string[]; where?: ManualWhere | null; media_id?: string | null; session?: string | null; gate?: object; /** TR-10: the command the builder ran by hand. */ command?: CommandInput; /** LP-03: the branches and pieces it brought together, each once. */ uses?: readonly Use[] },
 ): Promise<BuildNode> {
   await requireLiveType("addManualStep", MANUAL_STEP_TYPE);
   if (input.command) {
@@ -2929,6 +2929,8 @@ export async function addManualStep(
   if (where) payload.where = wherePayload(where);
   if (input.media_id) payload.media_id = input.media_id;
   if (input.session) payload.session = input.session;
+  const uses = (input.uses ?? []).filter((use, at, all) => USE_KINDS.includes(use.kind) && use.node_id && all.findIndex((one) => useKey(one) === useKey(use)) === at);
+  if (uses.length > 0) payload.uses = uses.map(({ kind, node_id }) => ({ kind, node_id })) as unknown as Json;
   return placeTopNode(buildId, tree, { type: MANUAL_STEP_TYPE, title: null, payload: payload as Json });
 }
 

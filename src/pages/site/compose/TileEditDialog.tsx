@@ -688,7 +688,7 @@ function RepoEdit({ view, handlers, inBuild, onClose }: TileEditDialogProps & { 
 export function TileEditDialog(props: TileEditDialogProps) {
   const { view, steps, groups, names, outputs, onNavigate } = props;
   const place = useMemo(() => ({ steps, groups, names, onNavigate }), [steps, groups, names, onNavigate]);
-  const edges = useMemo(() => ({ steps, names, outputs }), [steps, names, outputs]);
+  const edges = useMemo(() => ({ steps, names, outputs, groups }), [steps, names, outputs, groups]);
   const id = view && "id" in view ? view.id : null;
   /** RT-07: the step's route, for the model fields inside the forms. */
   const route = useMemo(() => {

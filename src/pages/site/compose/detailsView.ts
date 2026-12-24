@@ -60,6 +60,7 @@ import {
   inputRows,
   usedBy,
   type ChecklistRow,
+  type InputOption,
   type InputPieces,
   type NamedPiece,
 } from "./detailsModel";
@@ -148,12 +149,25 @@ function piecesOf(ctx: ViewContext): ReturnType<typeof pieces> {
 
 const held = new WeakMap<readonly NodeTree[], InputPieces>();
 /** TR-04: every piece the build's steps made, numbered, and which are versions of one file. Read once per tree. */
-function heldBy(ctx: ViewContext): InputPieces {
+function heldBy(ctx: Pick<ViewContext, "steps" | "tree">): InputPieces {
   const known = held.get(ctx.tree);
   if (known) return known;
   const read: InputPieces = { outputs: groupOutputs(stepGroupsOf(ctx.steps, ctx.tree)), firstVersionOf: (id) => codeVersionsOf(ctx.tree, id).versions[0]?.id ?? id };
   held.set(ctx.tree, read);
   return read;
+}
+
+/**
+ * LP-03 (picture 21): what a manual step about to be added after `afterId` can bring together: each session's branch and pieces, and a
+ * step's own result where it made none. Empty unless more than one session has something: then there is nothing to bring together.
+ */
+export function bringTogetherOptions(ctx: Pick<ViewContext, "steps" | "groups" | "tree">, afterId: string | null): InputOption[] {
+  const held = heldBy(ctx);
+  const at = afterId ? ctx.steps.findIndex((step) => step.id === afterId) + 1 : ctx.steps.length;
+  const added = { id: "new-manual-step", number: "", kind: "manual", title: null, defaultTitle: "", text: "", uses: [], children: [] } as unknown as Step;
+  const steps = [...ctx.steps.slice(0, at), added, ...ctx.steps.slice(at)];
+  const options = inputOptions(added, steps, ctx.groups, [], [], makersOf(ctx.tree), held).filter((option) => option.group && !(option.use.kind === "output" && held.outputs[option.use.node_id]?.length));
+  return new Set(options.map((option) => option.group?.order)).size > 1 ? options : [];
 }
 
 const routeBuildOf = (ctx: ViewContext, all: ReturnType<typeof pieces>): RouteBuild => ({ steps: ctx.steps, groups: ctx.groups, names: Object.fromEntries(Object.values(all.byId).map((piece) => [piece.id, piece.name])) });

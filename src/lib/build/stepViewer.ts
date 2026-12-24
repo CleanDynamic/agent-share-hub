@@ -12,9 +12,10 @@ import { mainResultOf } from "@/lib/classify/results";
 import type { BuildComment } from "@/lib/social/types";
 import { countComment, emptyCounts, type PieceCount } from "@/lib/social/work";
 import { toolName } from "@/lib/tools/registry";
-import { groupKind, groupOfStep, madeFilesOf, type Step } from "./graph";
+import { groupKey, groupKind, groupOfStep, madeFilesOf, type SessionGroup, type Step } from "./graph";
 import type { Making } from "./making";
 import { readerMap, readerResults, readerSteps, shortDate, type ReaderStep } from "./readerSteps";
+import { branchOf } from "./sessionBranches";
 import { groupPlaces, shownNumberOf, stepGroupsOf } from "./stepGroups";
 import type { NodeTree } from "./types";
 import { windowKindOf, windowOrder } from "./windowPlace";
@@ -28,6 +29,8 @@ export interface StepViewerLink {
   name: string;
   /** The item a press moves to; null for a piece that is no item (6.2), which opens its own window above the viewer. */
   item: string | null;
+  /** LP-03: the session whose branch it is, by number; `id` is then the session's key. */
+  session?: number;
 }
 
 export interface StepViewerPlace {
@@ -76,7 +79,7 @@ export interface StepViewerResult {
 export type StepViewerItem = StepViewerStep | StepViewerResult;
 
 /** Each node with a number, or a name the page reads for it, as a link. */
-function linksOf(tree: readonly NodeTree[], entries: readonly ReaderStep[]): (id: string) => StepViewerLink | null {
+function linksOf(tree: readonly NodeTree[], entries: readonly ReaderStep[], groups: readonly SessionGroup[]): (id: string) => StepViewerLink | null {
   const steps = entries.map((entry) => entry.step);
   const items = new Set(steps.map((step) => step.id));
   const links = new Map<string, StepViewerLink>();
@@ -88,6 +91,10 @@ function linksOf(tree: readonly NodeTree[], entries: readonly ReaderStep[]): (id
   for (const [id, place] of groupPlaces(stepGroupsOf(steps, tree))) add(id, shownNumberOf(place), place.piece.name);
   for (const step of windowOrder(steps)) add(step.id, step.number || null, step.title ?? step.defaultTitle);
   for (const entry of entries) for (const named of [...entry.attach, ...entry.makes, ...entry.tools]) add(named.id, null, named.name);
+  for (const group of groups) {
+    const branch = group.implicit ? null : branchOf(group);
+    if (branch) links.set(groupKey(group), { id: groupKey(group), number: null, name: branch, item: null, session: group.number });
+  }
   return (id) => links.get(id) ?? null;
 }
 
@@ -101,7 +108,7 @@ export function stepViewerItemsOf(
 ): StepViewerItem[] {
   const entries = readerSteps(tree, build.making);
   const { groups } = readerMap(tree, build.making);
-  const linkOf = linksOf(tree, entries);
+  const linkOf = linksOf(tree, entries, groups);
   const linksTo = (ids: readonly string[]) => [...new Set(ids)].map(linkOf).filter(present);
   const nestedIn = new Map(stepGroupsOf(entries.map((entry) => entry.step), tree).map((group) => [group.id, group.pieces.filter((piece) => piece.role === "sent").map((piece) => piece.id)]));
 

@@ -115,9 +115,9 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
     },
     [indexOf, steps],
   );
-  const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: "node", id: link.id })), [goTo]);
+  const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: link.session === undefined ? "node" : "session", id: link.id })), [goTo]);
   const openable = useMemo(() => new Set([...allParts(steps), ...built.map((piece) => piece.step)].map((step) => step.id)), [steps, built]);
-  const canOpen = useCallback((link: StepViewerLink) => link.item !== null || openable.has(link.id), [openable]);
+  const canOpen = useCallback((link: StepViewerLink) => link.item !== null || link.session !== undefined || openable.has(link.id), [openable]);
   const goInside = useCallback(
     (slug: string, id: string) => {
       if (slug !== build.slug) return false;

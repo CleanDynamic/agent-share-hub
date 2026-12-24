@@ -4,6 +4,7 @@
 
    1. Who did it? The builder, or someone else with a name or a role (`who`).
    2. Where? The places (`WHERE_CHOICES`), then the app picker or the website link, as before. Required.
+   While more than one session has work to pick from (LP-03), What did you bring together? comes second: its inputs, from any session.
    3. What was done? Numbered lines, up to `MANUAL_LINES_MAX`, on the notepad layer. Enter adds the next line. Required.
    4. What came of it? One picture, then As planned or Needed changes, with one optional line on what changed (`outcome`).
 
@@ -17,12 +18,14 @@ import { useId, useRef, useState } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { foundLines, foundOption, foundText, preparedDescription, type Found } from "@/lib/build/describeIt";
-import { MANUAL_LINES_MAX, MANUAL_TEXT_MAX, MANUAL_TOOL_MAX, WHERE_KINDS, type ManualWhere, type WhereKind } from "@/lib/build/graph";
+import { MANUAL_LINES_MAX, MANUAL_TEXT_MAX, MANUAL_TOOL_MAX, WHERE_KINDS, type ManualWhere, type Use, type WhereKind } from "@/lib/build/graph";
 import { toolFor, toolName } from "@/lib/tools/registry";
 import { MEDIA_MAX_BYTES, mediaKindFor } from "@/lib/build/media";
 import { ANSWER_LINE_MAX, OUTCOMES, OUTCOME_LABEL, WHO_BY, WHO_LABEL, WHO_NAME_MAX, outcomeLabel, whoLabel, type Outcome, type OutcomeHow, type Who, type WhoBy } from "@/lib/build/stepAnswers";
 
 import { ChoiceRows } from "./ChoiceRows";
+import type { InputOption } from "./detailsModel";
+import { InputChecklist } from "./InputChecklist";
 import { ModalShell, type EditMode } from "./ModalFrame";
 import { Alert, Block, BlockHead, FieldInput, FileButton, FileLine, GROW, Inline, LabelText, MODAL_WIDTH, OptionGrid, PANEL_LIST, PhonePictureButtons, RecipeButton, Row, SegmentedField, TextLink } from "./modalRecipes";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
@@ -40,6 +43,7 @@ export const MANUAL_DIALOG_COPY = {
   addLine: "Add a line",
   siteLink: "Website link",
   subtitle: "Work done outside AI",
+  anySession: "Pick from any session.",
   after: (step: string) => `Goes after ${step}`,
   picture: "Picture",
   addPicture: "Add a picture",
@@ -48,6 +52,8 @@ export const MANUAL_DIALOG_COPY = {
   /** SW-08 P2: the Manual step progression's questions, in their order. */
   questions: {
     who: "Who did it?",
+    /** LP-03: asked while more than one session has work to pick from. */
+    bring: "What did you bring together?",
     where: "Where?",
     what: "What was done?",
     came: "What came of it?",
@@ -86,6 +92,8 @@ export interface AddManualStepInput {
   outcome?: Outcome;
   /** SW-09: the builder's description, saved as the step's note once it is added. */
   note?: string;
+  /** LP-03: the branches and pieces it brought together: its inputs. */
+  uses?: Use[];
 }
 
 /** CA-18: what the form starts with on a step that is there. */
@@ -109,6 +117,8 @@ export interface AddManualStepDialogProps {
   onAdd?: (input: AddManualStepInput) => void;
   /** The tools the build already uses, first in the tool picker. */
   inBuild?: readonly string[];
+  /** LP-03: the branches and pieces of every session it could bring together (`bringTogetherOptions`). Empty: the question is not asked. */
+  bring?: readonly InputOption[];
   seed?: ManualSeed | null;
   /** `before` and `after` are kept under More detail. */
   edit?: EditMode<AddManualStepInput>;
@@ -130,9 +140,10 @@ interface Held {
   kept: string | null;
   outcome: OutcomeHow | null;
   changed: string;
+  brought: string[];
 }
 
-function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, after, start }: Pick<AddManualStepDialogProps, "available" | "onAdd" | "inBuild" | "seed" | "edit" | "after" | "start"> & { onClose: () => void; phone: boolean }) {
+function Form({ available, onAdd, onClose, phone, inBuild = [], bring = [], seed, edit, after, start }: Pick<AddManualStepDialogProps, "available" | "onAdd" | "inBuild" | "bring" | "seed" | "edit" | "after" | "start"> & { onClose: () => void; phone: boolean }) {
   const [whoBy, setWhoBy] = useState<WhoBy | null>(seed?.who?.by ?? null);
   const [whoName, setWhoName] = useState(seed?.who?.name ?? "");
   const [kind, setKind] = useState<WhereKind>(seed?.where?.kind ?? "app");
@@ -144,6 +155,7 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
   const [fileError, setFileError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<OutcomeHow | null>(seed?.outcome?.how ?? null);
   const [changed, setChanged] = useState(seed?.outcome?.detail ?? "");
+  const [brought, setBrought] = useState<string[]>([]);
   const lineRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [description, setDescription] = useState("");
   const uid = useId();
@@ -191,7 +203,8 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
   const input = (): AddManualStepInput => {
     const said = who();
     const result = came();
-    return { where: where(), lines: done, file, ...(seed?.picture && kept === null && !file ? { pictureRemoved: true } : null), ...(said ? { who: said } : null), ...(result ? { outcome: result } : null) };
+    const uses = bring.filter((option) => brought.includes(option.key)).map((option) => option.use);
+    return { where: where(), lines: done, file, ...(seed?.picture && kept === null && !file ? { pictureRemoved: true } : null), ...(said ? { who: said } : null), ...(result ? { outcome: result } : null), ...(uses.length > 0 ? { uses } : null) };
   };
   const opened = useRef(JSON.stringify({ ...input(), file: null }));
 
@@ -213,7 +226,7 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
     }
   };
 
-  const snapshot = (): Held => ({ whoBy, whoName, kind, picked, site, lines, file, kept, outcome, changed });
+  const snapshot = (): Held => ({ whoBy, whoName, kind, picked, site, lines, file, kept, outcome, changed, brought });
   const restore = (held: Held) => {
     setWhoBy(held.whoBy);
     setWhoName(held.whoName);
@@ -225,6 +238,7 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
     setKept(held.kept);
     setOutcome(held.outcome);
     setChanged(held.changed);
+    setBrought(held.brought);
   };
 
   const placeAnswer = placeOk ? [WHERE_CHOICES.find((choice) => choice.value === kind)?.label ?? null, kind === "app" ? appName : kind === "site" ? site.trim() : null].filter(Boolean).join(" · ") : null;
@@ -247,6 +261,20 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
         </Block>
       ),
     },
+    /* An existing step's inputs are in its window; only a step being added is asked for them here. */
+    ...(!edit && bring.length > 0
+      ? [{
+          id: "bring",
+          title: MANUAL_DIALOG_COPY.questions.bring,
+          help: MANUAL_DIALOG_COPY.anySession,
+          answer: bring.filter((option) => brought.includes(option.key)).map((option) => option.name ?? option.label).join(", ") || null,
+          render: () => (
+            <Block noRule testId="manual-bring">
+              <InputChecklist options={bring} chosen={brought} onChange={setBrought} phone={phone} />
+            </Block>
+          ),
+        }]
+      : []),
     {
       id: "where",
       title: MANUAL_DIALOG_COPY.questions.where,
@@ -394,13 +422,13 @@ function Form({ available, onAdd, onClose, phone, inBuild = [], seed, edit, afte
   );
 }
 
-export function AddManualStepDialog({ open, onOpenChange, after, available, onAdd, inBuild, seed, edit, approval, start }: AddManualStepDialogProps) {
+export function AddManualStepDialog({ open, onOpenChange, after, available, onAdd, inBuild, bring, seed, edit, approval, start }: AddManualStepDialogProps) {
   const phone = useIsPhone();
   const close = () => onOpenChange(false);
   if (!approval) {
     // SW-08 P2: the Manual step progression. Each opening starts clean: the form mounts only while open.
     if (!open) return null;
-    return <Form available={available} after={after} inBuild={inBuild} seed={seed} edit={edit} start={start} onAdd={onAdd} onClose={close} phone={phone} />;
+    return <Form available={available} after={after} inBuild={inBuild} bring={bring} seed={seed} edit={edit} start={start} onAdd={onAdd} onClose={close} phone={phone} />;
   }
   // SV-28 P4: an Approval step keeps its own window.
   return (

@@ -567,6 +567,13 @@ describe("adding", () => {
     await expect(addManualStep(BUILD, tree, { tool: "Figma", text: "x".repeat(141) })).rejects.toThrow(/140/);
   });
 
+  it("LP-03: a manual step is written once with what it brought together, each input once, and with none when there is none", async () => {
+    const branch = (key: string) => ({ kind: "branch" as const, node_id: key });
+    await addManualStep(BUILD, [], { tool: "Terminal", text: "Merge", uses: [branch("s4"), branch("s6"), branch("s4"), { kind: "made up" as never, node_id: "x" }] });
+    await addManualStep(BUILD, [], { tool: "Terminal", text: "Merge", uses: [] });
+    expect(upsertNode.mock.calls.map(([row]) => (row.payload as { uses?: unknown }).uses)).toEqual([[branch("s4"), branch("s6")], undefined]);
+  });
+
   it("makes a team holding one agent, and puts an agent inside a team after its others", async () => {
     upsertNode.mockImplementation(async (row: Record<string, unknown>) => ({ ...row, id: row.type === "team" ? "tm" : "new" }));
     const made = await addTeam(BUILD, [], { name: "Crew", model: "claude-sonnet-5-5" });

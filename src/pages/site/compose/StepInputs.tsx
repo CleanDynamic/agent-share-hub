@@ -20,8 +20,12 @@ import { text } from "./refinedStyles";
 /** The inputs of the step a tile draws, read once by the List and drawn by the tile's head. */
 export const StepInputsContext = createContext<{ stepId: string; rows: readonly EdgeRow[]; onSelect: (id: string) => void; phone: boolean } | null>(null);
 
-/** What stands after the name: the piece's number, or its kind in a word for one with no number. A whole step's result says its number in its name. */
-export const referenceMark = (row: Pick<EdgeRow, "number" | "kind" | "note">): string | null => (row.note ? null : (row.number ?? EDGES_COPY.unnumbered(row.kind)));
+/**
+ * What stands after the name: the piece's number, or its kind in a word for one with no number. A whole step's result says its number in
+ * its name. LP-03: where sessions come together, the session it came from too: "2.1 S1", and "S4" alone after a branch.
+ */
+export const referenceMark = (row: Pick<EdgeRow, "number" | "kind" | "note" | "session">): string | null =>
+  [row.note ? null : (row.number ?? (row.session === undefined ? EDGES_COPY.unnumbered(row.kind) : null)), row.session === undefined ? null : EDGES_COPY.sessionMark(row.session)].filter(Boolean).join(" ") || null;
 
 function InputReference({ stepId, row, onSelect, phone }: { stepId: string; row: EdgeRow; onSelect: (id: string) => void; phone: boolean }) {
   const link = (on: boolean) => linkRow(stepId, row.key, on);
@@ -33,6 +37,7 @@ function InputReference({ stepId, row, onSelect, phone }: { stepId: string; row:
       data-edge-tab={row.key}
       data-testid="step-input"
       data-hit=""
+      aria-label={row.session === undefined ? undefined : `${row.name}, ${row.place}`}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(row.open);
