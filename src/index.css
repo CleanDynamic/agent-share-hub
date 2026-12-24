@@ -1049,6 +1049,11 @@ input:-webkit-autofill:focus {
   border-radius: 0;
 }
 
+/* VW-01: a viewer's words cut to their lines on the phone: line-clamp counts lines, and draws its ellipsis, only through blocks. */
+[data-viewer-clamped] [data-post-body] {
+  display: block !important;
+}
+
 /* Publish-page focus ring — accessible keyboard focus */
 .publish-focus:focus-visible {
   outline: 2px solid rgba(232,87,26,0.30) !important;
