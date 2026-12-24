@@ -20,7 +20,7 @@ import { BuildSentences, ReadSentence, type SentencePieces } from "./BuildSenten
 
 const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
 const tree = nestNodes(nodes as unknown as BuildNode[]);
-const view = readerViewOf({ making: build.making as Making as never }, tree, new Map())!;
+const view = readerViewOf({ making: build.making as unknown as Making as never }, tree, new Map())!;
 const steps = view.steps.map((entry) => entry.step);
 const sessions = view.map.groups ?? [];
 const from: SentencePieces = { pieces: linkPiecesOf({ steps, groups: sessions, outputs: view.map.outputs, built: [...builtBySession(tree, steps).values()].flat() }), sessions, steps };

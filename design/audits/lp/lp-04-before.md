@@ -16,3 +16,28 @@ Checked on `claude/beautiful-cray-5cjm5x` after LP-03. The build's links are sto
 - Part 2: `linkSentences.ts` puts a link into AG-08's words and chips; `BuildSentences.tsx` edits them with AG-08's own editor -> verified by: `linkSentences.test.ts`, `BuildSentences.test.tsx`, the walk.
 - Part 3: `forkBuild` writes the links with new ids; Add to a draft copies the ones whose parts all came -> verified by: `fork.test.ts`, `addPieceToDraft.test.ts`.
 - Part 4: the tests above. Pictures of the editor are in LP-05's group window: `design/audits/lp/lp-05/`.
+
+## Differences from the prompt
+
+| The prompt or its picture | What was built |
+|---|---|
+| Removing a group removes the link. | Removing a recorded group of sessions also clears the pairs in its sessions' facts. The group would come back from them otherwise. |
+| A piece that was removed says "Step removed". | A session says "Session removed" and a setup "Setup removed". |
+| A rebuild copies the links. | It copies only the links out of `builds.making`. A group read from the original's session facts is written on the copy as a link, with its source kept. |
+| "Add to a draft" was not in the prompt. | A step's or a session's links come along when every part was copied, with new ids. A link whose join step was not copied is kept without it. |
+| The sentences on a page. | They are read and edited in the group's window, which is LP-05's. |
+
+## Done
+
+- **Part 1:** `buildLinks.ts` reads every kind and `buildLinkWrites.ts` is the one writer. `parallelWith` and a recorded `parallel` link stay in step both ways.
+- **Part 2:** each link is a sentence with chips, in AG-08's words and editor. A person's own sentence is shown as text.
+- **Part 3:** a rebuild and "Add to a draft" keep the links.
+- **Part 4:** `buildLinks.test.ts`, `buildLinkWrites.test.ts`, `linkSentences.test.ts`, `BuildSentences.test.tsx`, `fork.test.ts` and `addPieceToDraft.test.ts`. The walk's LP-04 step, at 1440 and 390, adds a sentence with markup in it and reads it back as text. Pictures: `design/audits/lp/lp-04/`, 8.
+
+### Checks
+
+Run with LP-06's: see `lp-06-before.md`.
+
+## For Miles
+
+- Nothing to answer.

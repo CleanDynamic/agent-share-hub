@@ -29,6 +29,8 @@ export interface LinkPieces {
   sessionOf: (stepId: string) => SessionGroup | null;
   /** Every agent of the build a step can start from, in order. */
   setups: readonly Step[];
+  /** The pieces that hold a link's design (`Step.defines`), one a file: the newest version. */
+  definers: (linkId: string) => LinkPiece[];
   nameOf: LinkNames;
 }
 
@@ -66,7 +68,13 @@ export function linkPiecesOf({ built = [], ...ctx }: Pick<EdgeContext, "steps" |
     if (part.type === "agent") return setupName(found, part.version);
     return found.made ? found.made.name : stepWord(found.number);
   };
-  return { piece, session, sessionOf: (id) => placed.get(id) ?? null, setups, nameOf };
+  const definers = (linkId: string): LinkPiece[] => {
+    const files = new Map<string, LinkPiece>();
+    // Every version of a file starts its chain at the same id.
+    for (const found of pieces.values()) if (found.step?.defines?.includes(linkId)) files.set(found.step.codeView?.chain[0] ?? found.id, found);
+    return [...files.values()];
+  };
+  return { piece, session, definers, sessionOf: (id) => placed.get(id) ?? null, setups, nameOf };
 }
 
 /** "Issue reader v1": a setup in the version a link names, or the one it is at. */

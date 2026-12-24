@@ -36,6 +36,15 @@ export const RULED: CSSProperties = { margin: 0, borderTop: `1px solid ${t.hairl
 export const NUMBER_CHIP: CSSProperties = { ...tnum, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "20px", color: t.text2, background: t.control, borderRadius: r.control, padding: `0 ${space[2]}px`, textAlign: "center" };
 export const PIECE_GRID: CSSProperties = { display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", columnGap: space[3], alignItems: "start", width: "100%", boxSizing: "border-box", padding: `${space[2]}px 0`, borderTop: `1px solid ${t.hairline}` };
 
+/** WD-01: the body: 24 in from the window's edges (a phone's sheet pads itself), its sections 32 apart; it scrolls on a computer. */
+export const partBody = (phone: boolean): CSSProperties => ({
+  display: "flex",
+  flexDirection: "column",
+  gap: space[8],
+  minWidth: 0,
+  ...(phone ? { padding: `${space[4]}px 0` } : { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: space[6] }),
+});
+
 export function WindowSection({ title, count, action, testId, children }: { title: string; count?: string | null; action?: ReactNode; testId?: string; children: ReactNode }) {
   return (
     <section data-testid={testId} style={SECTION}>
@@ -71,7 +80,8 @@ export function Goes({ children, label, onOpen, testId }: { children: ReactNode;
       style={{ display: "flex", alignItems: "center", gap: space[2], width: "100%", minHeight: phone ? 44 : 24, padding: 0, border: 0, background: "none", textAlign: "left", cursor: "pointer", borderRadius: r.control, ...text(textStep.body, 400, t.text), textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, ...ring(state.focusVisible) }}
     >
       <span style={{ flexGrow: 1, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
-      <Glyph name="chev" size={16} color={t.label} />
+      {/* A long name wraps beside it, never over it. */}
+      <span style={{ display: "inline-flex", flexShrink: 0 }}><Glyph name="chev" size={16} color={t.label} /></span>
     </button>
   );
 }

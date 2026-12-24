@@ -239,12 +239,3 @@ export function linkSourceLabel(link: Pick<BuildLink, "source" | "sourceSession"
 
 /** "Set up · From the file": the design and what happened are told apart, with where it was read. */
 export const linkSourceLine = (link: BuildLink, reading?: LinkReading): string => [link.intent ? (link.intent === "set_up" ? LINK_COPY.setUp : LINK_COPY.recorded) : null, linkSourceLabel(link, reading)].filter(Boolean).join(" · ");
-
-/** Where a link goes until its group has an address of its own (LP-05): its first step, or its first session. */
-export function linkPlace(link: BuildLink): { kind: "node" | "session"; id: string } | null {
-  for (const part of link.parts) {
-    if (part.type === "step") return { kind: "node", id: part.node };
-    if (part.type === "session") return { kind: "session", id: part.key };
-  }
-  return null;
-}

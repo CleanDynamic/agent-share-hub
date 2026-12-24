@@ -28,7 +28,6 @@ const SETUP = named("Have an agent review every change before you stop");
 const SETTINGS_1 = named(".claude/settings.json");
 const SETTINGS_2 = named(".claude/settings.json", 1);
 const REVIEW = named(".claude/agents/review.md");
-const TURN_1 = named("Make every schema error name the file and the line");
 const TURN_3 = named("Name the file when a key is missing, and give the review two minutes");
 const REVIEWS = "50000003-0000-4000-8000-000000000004";
 
@@ -58,12 +57,12 @@ const card = (id: string) => document.getElementById(`step-${id}`) as HTMLElemen
 const order = (dialog: HTMLElement, ids: readonly string[]) => [...dialog.querySelectorAll<HTMLElement>("[data-testid]")].map((node) => node.dataset.testid as string).filter((id) => ids.includes(id));
 
 describe("LP-02 Part 3: the mark", () => {
-  it("is in the foot of settings.json and review.md, and goes to the loop's first turn", async () => {
+  it("is in the foot of settings.json and review.md, and opens the loop's window (LP-05)", async () => {
     show(SETUP);
     await screen.findAllByTestId("output-tile");
     for (const id of [SETTINGS_1, REVIEW]) expect(within(card(id)).getByTestId("tile-footer-facts").textContent).toMatch(/^Defines Reviews repeat/);
     fireEvent.click(within(card(REVIEW)).getByRole("button", { name: "Defines Reviews repeat" }));
-    await waitFor(() => expect(card(TURN_1)).toBeTruthy());
+    expect(within(await screen.findByTestId("group-window")).getByRole("heading", { name: "Reviews repeat" })).toBeTruthy();
   });
 
   it("is on the one version made in a turn, never on the turns, and nowhere a piece defines nothing", async () => {

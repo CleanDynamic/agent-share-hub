@@ -7,6 +7,13 @@
 import { LINK_COPY, linkName, type BuildLink, type BuildLinkPart } from "./buildLinks";
 import { LINK_KINDS, TEAM_WORK_COPY, sentenceOf, limitWords, type Bit, type ChipSlot, type LinkKind, type LinkPart } from "./teamLinks";
 
+/** What the composer's history and its notices say of a change to a link. */
+export const LINK_WRITE_COPY = {
+  saved: "Changed how the work fits together",
+  removed: "Removed a sentence about how the work fits together",
+  failed: "Couldn't save how the work fits together. Try again.",
+} as const;
+
 export const LINK_SENTENCE_COPY = {
   removed: { step: "Step removed", session: "Session removed", agent: "Setup removed" },
   chooseSteps: "Choose steps",
@@ -37,6 +44,8 @@ export interface LinkSentence {
   /** The builder is shown what is still to choose; a reader only what was said. */
   builder?: boolean;
   nameOf: LinkNames;
+  /** False where the page says beside it where the work came together. */
+  where?: boolean;
 }
 
 const WORDS_OF = { person: TEAM_WORK_COPY.person, code: TEAM_WORK_COPY.code } as const;
@@ -63,7 +72,7 @@ const starterOf = (link: BuildLink): number => link.parts.findIndex((part) => pa
 const joined = (chips: Bit[], last: string): Bit[] => chips.flatMap((chip, at): Bit[] => (at === 0 ? [chip] : [{ text: at === chips.length - 1 ? ` ${last} ` : ", " }, chip]));
 
 /** The link's own sentence, then where its work came together. */
-export function linkBits(link: BuildLink, { builder = false, nameOf }: LinkSentence): Bit[] {
+export function linkBits(link: BuildLink, { builder = false, nameOf, where: saysWhere = true }: LinkSentence): Bit[] {
   const chip = (at: number, slot: ChipSlot = `who:${at}`): Bit => ({ chip: slot, ...partLabel(link.parts[at], nameOf) });
   const recorded = link.intent !== "set_up";
   const who = whoOf(link).map((at) => chip(at));
@@ -72,6 +81,7 @@ export function linkBits(link: BuildLink, { builder = false, nameOf }: LinkSente
   const limit: Bit[] = link.limit ? [{ text: `${link.until ? "," : ""} and ${stops} after ` }, { chip: "limit", label: limitWords(link.limit) }] : [];
   /** "Their work came together in Step 14." */
   const together = (lead: string): Bit[] => {
+    if (!saysWhere) return [];
     if (link.joinedIn === "not_applicable") return [{ text: ` ${LINK_SENTENCE_COPY.separate}` }];
     if (typeof link.joinedIn === "object") return [{ text: ` ${lead} ` }, { chip: "by", ...partLabel({ type: "step", node: link.joinedIn.node }, nameOf) }, { text: "." }];
     return builder ? [{ text: ` ${lead} ` }, { chip: "by", label: link.joinedIn === "not_recorded" ? TEAM_WORK_COPY.notRecorded.toLowerCase() : LINK_SENTENCE_COPY.chooseWhere, missing: true }, { text: "." }] : [];

@@ -4,6 +4,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { sessionsOfLink, type BuildLink, type BuildLinkPart, type LinkRule } from "@/lib/build/buildLinks";
 import { LINK_LINE_MAX } from "@/lib/build/buildLinkWrites";
 import { stepTitle, groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
@@ -50,14 +51,15 @@ function picksFor(link: BuildLink, slot: ChipSlot, { sessions, steps, pieces }: 
   return { picks: list.map(([pick]) => pick), partOf: (value) => list.find(([pick]) => pick.value === value)?.[1] ?? null };
 }
 
-/** One sentence to read: its chips go to their pieces. */
-export function ReadSentence({ link, pieces, onOpen }: { link: BuildLink; pieces: LinkPieces; onOpen?: (part: BuildLinkPart) => void }) {
-  const bits = linkBits(link, { nameOf: pieces.nameOf });
+/** One sentence to read: its chips go to their pieces. `where` false: the page says beside it where the work came together. */
+export function ReadSentence({ link, pieces, onOpen, where }: { link: BuildLink; pieces: LinkPieces; onOpen?: (part: BuildLinkPart) => void; where?: boolean }) {
+  const phone = useIsPhone();
+  const bits = linkBits(link, { nameOf: pieces.nameOf, where });
   if (bits.length === 0) return null;
   const chip = (bit: Extract<Bit, { chip: ChipSlot }>): ReactNode => {
     const part = partAt(link, bit.chip);
     const goes = part && !bit.missing && "node" in part ? part : part && !bit.missing && "key" in part ? part : null;
-    return goes && onOpen ? <Chip label={bit.label} name={SENTENCES_COPY.part} phone={false} onPress={() => onOpen(goes)} /> : bit.label;
+    return goes && onOpen ? <Chip label={bit.label} name={SENTENCES_COPY.part} phone={phone} onPress={() => onOpen(goes)} /> : bit.label;
   };
   return (
     <p data-testid="build-sentence" style={SENTENCE}>
@@ -178,11 +180,13 @@ export function BuildSentences({ links, from, about, phone, onChange, onRemove }
                     );
                   })}
                 </p>
-                {link.kind === "custom" || link.kind === "repeats" ? (
-                  <TextLink phone={phone} aria-label={TOGETHER_COPY.editOne(bitsText(bits))} onClick={() => setEditing(open ? null : link.id)}>{TOGETHER_COPY.edit}</TextLink>
-                ) : (
-                  <TextLink phone={phone} aria-label={`${TOGETHER_COPY.remove}: ${bitsText(bits)}`} onClick={() => remove(link)}>{TOGETHER_COPY.takeOut}</TextLink>
-                )}
+                <span style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                  {link.kind === "custom" || link.kind === "repeats" ? (
+                    <TextLink phone={phone} aria-label={TOGETHER_COPY.editOne(bitsText(bits))} onClick={() => setEditing(open ? null : link.id)}>{TOGETHER_COPY.edit}</TextLink>
+                  ) : (
+                    <TextLink phone={phone} aria-label={`${TOGETHER_COPY.remove}: ${bitsText(bits)}`} onClick={() => remove(link)}>{TOGETHER_COPY.takeOut}</TextLink>
+                  )}
+                </span>
               </div>
               {open ? <Words link={link} phone={phone} onChange={change} onRemove={() => remove(link)} onDone={() => setEditing(null)} /> : null}
             </div>

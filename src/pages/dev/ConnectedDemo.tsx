@@ -95,6 +95,7 @@ import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { bringTogetherOptions } from "@/pages/site/compose/detailsView";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import { parseLinkTo } from "@/lib/build/linkGroups";
 import { buildLinksOf } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
@@ -147,6 +148,8 @@ const tileRuleKit = (one: TileRuleBuild) => ({ names: one.names, results: [] as 
 const TILE_RULE_KITS = { cli: tileRuleKit(TILE_RULE_BUILDS.cli), "cli-plain": tileRuleKit(TILE_RULE_BUILDS["cli-plain"]), newsletter: tileRuleKit(TILE_RULE_BUILDS.newsletter), missing: tileRuleKit(TILE_RULE_BUILDS.missing) };
 
 /** CS-04: the build page's kit and its comments, seeded into a cache of their own, so the windows read them without asking the server. `?as=builder` sees Edit. */
+/** LP-05: a group's window has its Edit; the demo keeps nothing. */
+const DEMO_EDITS = { save: () => undefined, remove: () => undefined };
 const DEMO_BUILD = "connected-bakery";
 function demoRows(): BuildComment[] {
   return CONNECTED_COMMENTS.map((entry) => ({ id: entry.id, buildId: DEMO_BUILD, nodeId: entry.nodeId, parentId: null, authorId: entry.handle, author: { id: entry.handle, username: entry.handle, displayName: entry.handle, avatarUrl: null }, body: entry.body, isHidden: false, createdAt: entry.at, editedAt: null }));
@@ -257,6 +260,10 @@ function ConnectedShots(_: DesignPageProps) {
       ...(links ? { onBackToPost: links.onBackToPost, groups: links.groups } : null),
     };
   }, [build, making, focus, links]);
+
+  /* LP-05: the build its links are about, and the group whose window the list shot has open. */
+  const [groupOpen, setGroupOpen] = useState<string | null>(null);
+  const linkBuild = useMemo(() => ({ steps, groups, names: { ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...builtBySession(build.tree, steps).values()].flat() }), [steps, groups, kit.names, build.tree]);
 
   /* CN-03: `&reach=1`, where Step 4 travelled, with the counts and the menu's items the build page gives. */
   const reaching = params.get("reach") === "1" && !grouped && !iht;
@@ -381,12 +388,15 @@ function ConnectedShots(_: DesignPageProps) {
       onAddPrompt: no,
       onAddAgentPrompt: no,
       onAddAgentTo: none,
+      onGoTo: (to: string) => setGroupOpen(parseLinkTo(to) ? to : null),
     } as BuildListProps;
     return page(
       <PartRegistryProvider registry={registry}>
-        <BuildLinksProvider making={making}>
+        <BuildLinksProvider making={making} build={linkBuild} edits={DEMO_EDITS}>
           <GroupLabelsProvider making={making}>
             <BuildList {...props} />
+            {/* LP-05: a group's window as the composer opens it. */}
+            <PartWindow steps={steps} groups={groups} names={props.names} outputs={props.outputs} open={groupOpen} onClose={() => setGroupOpen(null)} onGo={(to) => setGroupOpen(parseLinkTo(to) ? to : null)} audience="maker" />
             {params.get("bring") ? <AddManualStepDialog open onOpenChange={none} available onAdd={none} after={null} start="bring" bring={bringTogetherOptions({ steps, groups, tree: build.tree }, kit.step, { links: buildLinksOf(making) })} /> : null}
           </GroupLabelsProvider>
         </BuildLinksProvider>
@@ -409,7 +419,7 @@ function ConnectedShots(_: DesignPageProps) {
 
   return (
     <PartRegistryProvider registry={registry}>
-      <BuildLinksProvider making={making}>
+      <BuildLinksProvider making={making} build={linkBuild}>
         <PartWindow steps={steps} groups={groups} names={kit.names} open={open ?? `session:${groupKey(groups[kit.session])}`} onClose={none} onGo={none} audience="reader" />
       </BuildLinksProvider>
     </PartRegistryProvider>

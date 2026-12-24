@@ -59,6 +59,41 @@ const PROMPTS = {
   },
 };
 
+/** LP-05: a group's window, opened from its box or its step. */
+const openGroup = (kind) => async (page) => {
+  await page.locator(`[data-testid="link-group"][data-group-kind="${kind}"]`).first().getByRole("button", { name: /^Open (group|loop): / }).click();
+  await page.getByTestId("group-window").waitFor({ timeout: 10000 });
+};
+const inGroup = (kind) => async (page) => {
+  await page.locator(`[data-testid="link-group"][data-group-kind="${kind}"]`).first().evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 80));
+};
+// LP-05: the four groups on the page, the loop in the composer, and the three windows.
+PROMPTS["lp-05"] = {
+  states: [
+    { name: "planner", shot: "page", build: "cli", group: "planner", see: ["3 delegated tasks", /^Combines/], top: 100 },
+    { name: "fan-out", shot: "page", build: "cli", group: "fan-out", see: ["20 agents from 2 setups", "Show the 20 tasks"], top: 100 },
+    { name: "beside", shot: "page", build: "cli", group: "parallel", window: true, see: ["3 sessions ran beside each other"], do: inGroup("beside") },
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: ["Reviews repeat", "2 turns folded here"], do: inGroup("loop") },
+    { name: "composer-loop", shot: "list", build: "cli", group: "loop", window: true, see: ["Reviews repeat", "2 turns folded here"], do: inGroup("loop") },
+    { name: "beside-window", shot: "page", build: "cli", group: "parallel", window: true, see: ["How they worked together"], do: openGroup("beside") },
+    { name: "loop-window", shot: "page", build: "cli", group: "loop", window: true, see: ["How it repeats"], do: openGroup("loop") },
+    { name: "fan-out-window", shot: "page", build: "cli", group: "fan-out", window: true, see: ["Agents reported"], do: async (page) => {
+      await page.getByRole("button", { name: "Open group: 20 agents from 2 setups" }).first().click();
+      await page.getByTestId("group-window").waitFor({ timeout: 10000 });
+    } },
+  ],
+};
+// LP-04: a group's sentences in the composer, open to edit. They stand in the group's window (LP-05).
+PROMPTS["lp-04"] = {
+  states: [
+    { name: "sentences", shot: "list", build: "cli", group: "parallel", window: true, see: ["Add a sentence"], do: async (page) => {
+      await openGroup("beside")(page);
+      await page.getByTestId("group-window").getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByTestId("build-sentences").scrollIntoViewIfNeeded();
+    } },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

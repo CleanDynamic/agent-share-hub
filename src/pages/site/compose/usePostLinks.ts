@@ -20,6 +20,7 @@ import { t } from "@/lib/theme/tokens";
 import { FOLD } from "@/lib/build/buildMotion";
 import { groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
 import { refLookup, type RefEntry, type RefGroup } from "@/lib/build/postRefs";
+import { parseLinkTo } from "@/lib/build/linkGroups";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 
 import { goToIt } from "./buildMotion";
@@ -151,6 +152,12 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
   /** CA-22 P6: a component inside a folded session unfolds that session first, and is gone to once it has opened. */
   const goTo = useCallback(
     (to: string, words: HTMLElement | null) => {
+      // LP-05: a group of links has a window and no place of its own: it opens over the page, in place of the window it was asked for in.
+      if (parseLinkTo(to)) {
+        setOpenPromptId(null);
+        setOpenPart(to);
+        return;
+      }
       const target = parseRefTo(to);
       const closed = fold?.current?.closed;
       if (closed && closed.size > 0 && target?.kind === "node") {
@@ -165,7 +172,7 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
       }
       goToNow(to, words);
     },
-    [fold, steps, groups, goToNow],
+    [fold, steps, groups, goToNow, setOpenPromptId],
   );
 
   /** The words a link is made of: to the middle, focused, outlined. */

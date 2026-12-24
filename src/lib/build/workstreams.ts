@@ -8,6 +8,7 @@
 // (`sessionLayout.getSessionOrder`), and it is always the parts in their order, each part's sessions in theirs, so session
 // and tile numbers keep counting straight down the List. Every change here returns the new order with the change.
 
+import { groupKey, shownGroups, type SessionGroup } from "./graph";
 import {
   WORKSTREAM_MAX,
   newWorkstreamKey,
@@ -67,6 +68,12 @@ export const workstreamMark = (index: number, labels: PartLabels): string => wor
 /** "Part B · Support agent", or "Part B" when it has no name. */
 export function workstreamTitle(part: Pick<Workstream, "name">, index: number, labels: PartLabels): string {
   return part.name ? `${workstreamLabel(index, labels)} · ${part.name}` : workstreamLabel(index, labels);
+}
+
+/** LP-05: the part each session is in, as it is labelled ("Part 2"), by the session's key. Undefined for a build that draws no parts. */
+export function partNamesOf(making: unknown, groups: readonly SessionGroup[]): ReadonlyMap<string, string> | undefined {
+  const parts = workstreamsOf(making, shownGroups(groups).map(groupKey));
+  return hasParts(parts) ? new Map(parts.flatMap((part) => part.sessions.map((key) => [key, workstreamLabel(part.index, partLabelsOf(making))] as const))) : undefined;
 }
 
 /** The labelling a build uses, read from its `making`. */

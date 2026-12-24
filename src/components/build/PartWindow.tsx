@@ -62,6 +62,9 @@ import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { edgeTarget, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
+import { GroupWindow } from "./GroupWindow";
+import { partBody } from "./windowParts";
+import { parseLinkTo } from "@/lib/build/linkGroups";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { toolName } from "@/lib/tools/registry";
 import { modelLabel } from "@/lib/models/registry";
@@ -166,15 +169,6 @@ function shortDay(iso: string | null): string {
   const at = new Date(`${iso.slice(0, 10)}T12:00:00`);
   return Number.isNaN(at.getTime()) ? "" : `${at.getDate()} ${MONTHS[at.getMonth()]}`;
 }
-
-/** WD-01: the body: 24 in from the window's edges (a phone's sheet pads itself), its sections 32 apart; it scrolls on a computer. */
-const partBody = (phone: boolean): CSSProperties => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: space[8],
-  minWidth: 0,
-  ...(phone ? { padding: `${space[4]}px 0` } : { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: space[6] }),
-});
 
 /** Every part of the build, inside agents, teams and steps too, but never an agent's instructions. */
 export function allParts(steps: readonly Step[]): Step[] {
@@ -1055,8 +1049,15 @@ export default PartWindow;
 
 /** LC-00: the window says its step's number and title in its header; what a line inside repeats of them is left out. */
 export function PartWindow(props: PartWindowProps) {
+  const phone = useIsPhone();
+  // LP-05: a group is no piece: its window is opened by its link (`link:<id>`).
+  const group = parseLinkTo(props.open);
   const target = parseRefTo(props.open);
   const step = target?.kind === "node" ? (allParts(props.steps).find((candidate) => candidate.id === target.id) ?? props.built?.find((piece) => piece.step.id === target.id)?.step) : undefined;
+  if (group) {
+    const back = props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null;
+    return <GroupWindow id={group} onClose={props.onClose} onGo={props.onGo} status={back} onCloseAutoFocus={props.onCloseAutoFocus} audience={props.audience} />;
+  }
   return (
     <SaidAboveProvider said={step ? { ...saidByStep(step), ...windowPlaceSaidOf(step, props.groups) } : {}}>
       <PartWindowBody {...props} />

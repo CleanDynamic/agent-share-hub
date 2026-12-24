@@ -40,7 +40,8 @@ import { Row } from "@/components/brand/Row";
 import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
-import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import { LinksHeldProvider, useLinksOf } from "@/components/build/DefinedLinks";
+import { foldedIn, parseLinkTo } from "@/lib/build/linkGroups";
 import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
@@ -596,6 +597,16 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   const local = useStepsList(view, phone);
   const { lens, setLens, ringed, open, setOpen, go, raw, names, flat, map } = local;
 
+  /* LP-05: the groups the build's links make, and the loops whose folded turns are shown, for this visit. */
+  const windowOutputs = useMemo(() => (view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined), [view.map, raw]);
+  const linkBuild = useMemo(() => ({ steps: raw, groups: view.groups ?? view.map?.groups, names, outputs: windowOutputs, built: builtPieces }), [raw, view.groups, view.map, names, windowOutputs, builtPieces]);
+  const held = useLinksOf({ making: view.making, build: linkBuild });
+  const [openLoops, setOpenLoops] = useState<ReadonlySet<string>>(() => new Set());
+  const showTurn = (id: string) => {
+    const loop = foldedIn(held.groups, id)?.id;
+    if (loop) setOpenLoops((before) => (before.has(loop) ? before : new Set([...before, loop])));
+  };
+
   /* CS-02 (README Decision 7): 1024 and up, Details stands beside the List and a click selects; below that, and on a phone,
      a click or tap opens the step's window at once. BP-07: the Map does the same. */
   const tier = useWidthTier();
@@ -645,10 +656,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     if (allOpen) {
       setFolded(new Set(sessions.map((session) => session.key)));
       setFull(new Set());
+      setOpenLoops(new Set());
       setExpandedAll(false);
     } else {
       setFolded(new Set());
       setFoldedParts(new Set());
+      setOpenLoops(new Set(held.groups?.all.map((group) => group.id)));
       setFull(new Set([...steps.map((entry) => entry.step.id), ...(view.built ?? []).map((piece) => piece.entry.step.id)]));
       setExpandedAll(true);
     }
@@ -691,7 +704,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* A tile a link, an address or a window names is never left inside a folded session. */
   const targetId = open ?? ringed ?? (part ? (parseRefTo(part)?.kind === "node" ? (parseRefTo(part)?.id ?? null) : null) : null);
   useEffect(() => {
-    if (targetId) unfold(sessionHolding(targetId) ?? sessionHolding(holderOf(targetId) ?? ""));
+    if (!targetId) return;
+    unfold(sessionHolding(targetId) ?? sessionHolding(holderOf(targetId) ?? ""));
+    showTurn(targetId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetId]);
   /* BP-06 Part 4: a step picked while it is hidden opens its part and its session, through the same state a click on their heads
@@ -705,6 +720,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const partKey = key ? partsModel?.partOf.get(key) : undefined;
     if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
     unfold(key);
+    showTurn(id);
   };
   const revealStep = (id: string) => {
     openHolders(id);
@@ -913,8 +929,14 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     focusable(el).focus({ preventScroll: true });
     if (id) flashOutline(el);
   };
+  /** LP-05: a group's window, over the page or in place of the window it was asked for in. */
+  const openGroup = (to: string) => {
+    setOpen(null);
+    setPart(to);
+  };
   /** A row in a team's or a session's window: that part, in view and open. */
   const goPart = (to: string) => {
+    if (parseLinkTo(to)) return openGroup(to);
     const target = parseRefTo(to);
     if (!target) return;
     const group = target.kind === "session" ? view.groups?.find((candidate) => groupKey(candidate) === target.id) : undefined;
@@ -1026,7 +1048,6 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           onMouseLeave: () => window.clearTimeout(hover.current),
         }
       : null;
-  const windowOutputs = view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined;
   const listProps: BuildListProps = {
     reader: true,
     // SW-02 P2, TR-02: what each step brought back, inside it, numbered in its group.
@@ -1065,7 +1086,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPart(refTo({ kind: "session", id: key }));
     },
+    loops: { open: openLoops, onToggle: (id: string, show: boolean) => setOpenLoops((before) => new Set(show ? [...before, id] : [...before].filter((one) => one !== id))) },
     onGoTo: (to: string) => {
+      if (parseLinkTo(to)) {
+        sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        return openGroup(to);
+      }
       const target = parseRefTo(to);
       if (target?.kind === "session") landOnHead("session", target.id);
       else if (target?.kind === "node") goToStep(target.id);
@@ -1088,7 +1114,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   } as BuildListProps;
 
   return (
-    <BuildLinksProvider making={view.making}>
+    <LinksHeldProvider value={held}>
     <PieceActionsProvider value={pieceCopy}>
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
@@ -1228,7 +1254,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     </div>
     </TeamLinesContext.Provider>
     </PieceActionsProvider>
-    </BuildLinksProvider>
+    </LinksHeldProvider>
   );
 }
 

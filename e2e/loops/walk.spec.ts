@@ -173,10 +173,10 @@ test.describe("the loops walk", () => {
       await expect(dialog.getByTestId("defined-file")).toHaveText(".claude/agents/review.md");
       await expect(dialog.getByTestId("defined-sentence")).toContainText("When Claude Code stops after a change, a review agent reads the diff.");
       await page.waitForTimeout(300);
-      await frame(page, phone ? "lp-02-window-390" : "08-w-loop");
-      // The group it defines: the first turn of the loop.
+      await frame(page, `lp-02-window-${phone ? 390 : 1440}`);
+      // The group it defines, in its own window (LP-05).
       await dialog.getByTestId("defined-group").click();
-      await expect(page.getByText("Make every schema error name the file and the line").first()).toBeVisible();
+      await expect(page.getByTestId("group-window").getByRole("heading", { name: "Reviews repeat" })).toBeVisible();
       expect(errors).toEqual([]);
       await close();
     }
@@ -252,9 +252,107 @@ test.describe("the loops walk", () => {
     }
   });
 
+  test("LP-04: one reader and one writer for the build's links", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const { page, errors, close } = await compose(browser, "cli", phone);
+      const opener = page.getByRole("button", { name: "Open group: 3 sessions ran beside each other" });
+      await opener.scrollIntoViewIfNeeded();
+      await opener.click();
+      const dialog = page.getByTestId("group-window");
+      await expect(dialog.getByTestId("build-sentence").first()).toContainText("ran beside each other");
+      await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+      // Another sentence, in the builder's own words, written down as text.
+      await dialog.getByRole("button", { name: /Add a sentence/ }).click();
+      await page.getByText("Something else, in your words").first().click();
+      const words = dialog.getByTestId("sentence-editor").getByRole("textbox").first();
+      await words.fill("They <b>shared</b> one database.");
+      await words.press("Tab");
+      await dialog.getByRole("button", { name: "Done editing" }).click();
+      await expect(dialog.getByTestId("build-sentence")).toHaveCount(2, { timeout: 20_000 });
+      await expect(dialog.getByTestId("group-window-sentences")).toContainText("They <b>shared</b> one database.");
+      await frame(page, `lp-04-sentences-${phone ? 390 : 1440}`);
+      // Kept by the page, not by the window.
+      await dialog.getByRole("button", { name: "Done", exact: true }).click();
+      await expect(page.locator('[data-group-kind="beside"]').first()).toContainText("one database.");
+      expect(errors).toEqual([]);
+      await close();
+    }
+  });
+
+  test("LP-05: the four groups and their windows (01, 02, 03, 04, 05, 07, 08)", async ({ browser }) => {
+    test.setTimeout(400_000);
+    for (const phone of [false, true]) {
+      const size = phone ? "-390" : "";
+      const shoot = (page: Page, picture: string, name: string) => frame(page, phone ? `lp-05-${name}-390` : picture);
+      const to = async (page: Page, selector: string, top: number) => {
+        await page.locator(selector).first().waitFor({ timeout: 60_000 });
+        await page.evaluate(([one, at]) => window.scrollBy(0, (document.querySelector(one as string)?.getBoundingClientRect().top ?? 0) - (at as number)), [selector, top] as const);
+        await page.waitForTimeout(400);
+      };
+
+      // The planner: its plan, its tasks, then what combined them.
+      const planner = await read(browser, PLANNER, phone);
+      await bring(planner.page, PLANNER, phone ? 100 : 160);
+      await expect(planner.page.getByTestId("delegated-toggle").first()).toHaveText("3 delegated tasks");
+      await expect(planner.page.getByTestId("combines").first()).toContainText("Combines 1.2, 1.3 and 1.4");
+      await shoot(planner.page, "01-bp-planner", "planner");
+      expect(planner.errors).toEqual([]);
+      await planner.close();
+
+      // The agents a step started, and their window.
+      const fan = await read(browser, FAN_OUT, phone);
+      await bring(fan.page, FAN_OUT, phone ? 100 : 260);
+      const started = fan.page.getByTestId("started-group").first();
+      await expect(started).toContainText("How many ran at once: Not recorded · 14 conversations were not supplied");
+      await shoot(fan.page, "02-bp-swarm", "swarm");
+      await started.getByRole("button", { name: "Show the 20 tasks" }).click();
+      await expect(started.getByTestId("sent-with-tile")).toHaveCount(6);
+      await fan.page.getByRole("button", { name: "Open group: 20 agents from 2 setups" }).first().click();
+      await expect(fan.page.getByTestId("group-window")).toContainText("Issue reader · v1");
+      await fan.page.waitForTimeout(300);
+      await shoot(fan.page, "03-w-swarm", "swarm-window");
+      expect(fan.errors).toEqual([]);
+      await fan.close();
+
+      // The sessions beside each other; a member in another part goes to its own place; the window.
+      const beside = await read(browser, BESIDE, phone);
+      await to(beside.page, '[data-group-kind="beside"]', phone ? 80 : 140);
+      await expect(beside.page.locator('[data-group-kind="beside"]').first().getByTestId("group-session").nth(2)).toContainText("in Part 3");
+      await shoot(beside.page, "04-bp-parallel", "parallel");
+      await beside.page.getByRole("button", { name: "Open group: 3 sessions ran beside each other" }).first().click();
+      const group = beside.page.getByTestId("group-window");
+      await expect(group.getByTestId("group-window-joined")).toContainText("Merge the three branches");
+      await beside.page.waitForTimeout(300);
+      await shoot(beside.page, "05-w-group", "parallel-window");
+      // The step it came together in, from the window, by its own address.
+      await group.getByRole("button", { name: /^Step 14: Merge the three branches/ }).click();
+      await expect(group).toHaveCount(0);
+      expect(beside.errors).toEqual([]);
+      await beside.close();
+
+      // The loop: a link into a folded turn opens it; the rest stay folded until asked for.
+      const loop = await read(browser, LOOP, phone);
+      await to(loop.page, '[data-group-kind="loop"]', phone ? 80 : 200);
+      await expect(loop.page.getByTestId("folded-turns").first()).toContainText("2 turns folded here");
+      await shoot(loop.page, "07-bp-loop", "loop");
+      await loop.page.getByRole("button", { name: "Open loop: Reviews repeat" }).first().click();
+      const window_ = loop.page.getByTestId("group-window");
+      await expect(window_.getByTestId("group-window-tasks")).toContainText("4 turns recorded");
+      await loop.page.waitForTimeout(300);
+      await shoot(loop.page, "08-w-loop", "loop-window");
+      await window_.getByRole("button", { name: "Done", exact: true }).click();
+      expect(loop.errors).toEqual([]);
+      await loop.close();
+      const deep = await read(browser, idOf(cli, "Count the lines in YAML from one"), phone);
+      await expect(deep.page.getByTestId("turn-of").filter({ hasText: "turn 2" }).first()).toBeVisible({ timeout: 60_000 });
+      await deep.page.screenshot({ path: `${OUT}/lp-05-folded-turn${size}.png` });
+      expect(deep.errors).toEqual([]);
+      await deep.close();
+    }
+  });
+
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-04: one reader and one writer for the build's links", async () => {});
-  test.fixme("LP-05: the four groups and their windows (01, 02, 03, 04, 05, 07, 08)", async () => {});
   test.fixme("LP-06: every group made by hand, from the build with none (11 to 20)", async () => {});
   test.fixme("LP-07: an import proposes, the builder confirms (10)", async () => {});
   test.fixme("LP-08: the readers keep parentage, and take a repeated history out", async () => {});

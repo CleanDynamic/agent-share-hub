@@ -62,7 +62,7 @@ import type { RawClash } from "@/lib/build/staleWrites";
 import { RECONNECTED } from "@/lib/build/reconnect";
 import { goalRefusal, patchMaking, type Making, type SessionGoal } from "@/lib/build/making";
 import { countCases, isTestFileName, TEST_FILE_MAX_BYTES } from "@/lib/build/testCases";
-import { extrasOf, extrasRefusal, readResultFile, togetherChanges, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
+import { extrasOf, extrasRefusal, readResultFile, withExtras, type SessionExtras } from "@/lib/build/sessionFacts";
 import { claudePromptOf, runsWhenLine, type WorkflowEvent } from "@/lib/build/runsFrom";
 import { excludedModelsOf, isLegacySession, isTypedSession, sessionMetaChanged, sessionOrderOf, sessionsMetaOf, sessionToolsOf, setSessionMeta, storedWorkstreamsOf, todayDay, newSessionKey, type MakingSession, type SessionMeta, type Workstream } from "@/lib/build/making";
 import { defaultWorkstream, labelsOf, orderByWorkstream, orderWithNewSession, workstreamKeyOf, workstreamLabel, workstreamMark, workstreamsOf } from "@/lib/build/workstreams";
@@ -211,9 +211,11 @@ import type { Drawn } from "@/lib/build/buildSelection";
 import { VERSION_COPY } from "@/lib/build/agentVersions";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
-import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import { BuildLinksProvider, type LinkEdits } from "@/components/build/DefinedLinks";
 import { buildLinksOf } from "@/lib/build/buildLinks";
-import { setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import { removeBuildLink, saveBuildLink, setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import { LINK_WRITE_COPY } from "@/lib/build/linkSentences";
+import type { BuildLink } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "./groupLabels";
 import { RemovedKeysProvider } from "./removedKeys";
 import { POSTING_COPY, scanBuildForSecrets, type BuildTexts } from "@/lib/build/secretScan";
@@ -1378,6 +1380,28 @@ function SandboxPageBody() {
     },
     [claim, ensureBuild, entryFor, refreshRecord],
   );
+
+  /** LP-05: a link changed or taken away in its group's window: a step of the build's history, and no piece it names is touched. */
+  const linkEdits = useMemo<LinkEdits>(() => {
+    const write = async (sentence: string, run: (id: string) => Promise<unknown>): Promise<void> => {
+      try {
+        await track(sentence, async () => {
+          const id = await ensureBuild();
+          await run(id);
+          await refreshRecord(id);
+        });
+      } catch (cause) {
+        // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
+        console.error("[Sandbox] link not saved", cause);
+        sayFailed(cause, LINK_WRITE_COPY.failed, () => void write(sentence, run));
+      }
+    };
+    return {
+      save: (link: BuildLink) => void write(LINK_WRITE_COPY.saved, (id) => saveBuildLink(id, link, entryFor)),
+      remove: (id: string) => void write(LINK_WRITE_COPY.removed, (build) => removeBuildLink(build, id)),
+    };
+  }, [track, ensureBuild, refreshRecord, entryFor]);
+  const linkBuild = useMemo(() => ({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, built: Object.values(builtBySessionKey).flat() }), [steps, groups, listFacts.names, groupOutputsByStep, builtBySessionKey]);
 
   /** CA-06 P4: a session's colour, or none; an old build's run of typed prompts has no colour button, so is never here. */
   const onSessionColour = useCallback(
@@ -3426,7 +3450,7 @@ function SandboxPageBody() {
     : null;
 
   return (
-    <BuildLinksProvider making={makingDrawn}>
+    <BuildLinksProvider making={makingDrawn} build={linkBuild} edits={linkEdits}>
     <BoxTitleSinkContext.Provider value={titleSink}>
     <UnsentContext.Provider value={unsent}>
     <MotionChannelContext.Provider value={motion}>

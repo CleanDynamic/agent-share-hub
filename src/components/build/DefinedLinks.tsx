@@ -2,16 +2,21 @@
 
    THE MARK, in its tile's foot: "Defines Reviews repeat", a link to the group. THE WINDOW, straight after the definition itself: the
    variables to replace and what it needs to run, then "Used by", the link as a sentence with where it was read. What was recorded
-   follows, as before. A page gives the build's links through `BuildLinksProvider`; with none, nothing here draws. */
+   follows, as before. A page gives the build's links through `BuildLinksProvider`; with none, nothing here draws.
+
+   LP-05: the same provider works out the groups the links make (`linkGroupsOf`), once, from the whole build, for the List, the windows
+   and the step viewer. In the composer it also says how a link is written. */
 
 import { createContext, Fragment, useContext, useMemo, type ReactNode } from "react";
 
-import { buildLinksOf, LINK_COPY, linkName, linkPlace, linkSentence, linkSourceLine, type BuildLink } from "@/lib/build/buildLinks";
+import { buildLinksOf, LINK_COPY, linkName, linkSentence, linkSourceLine, type BuildLink } from "@/lib/build/buildLinks";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
+import { linkGroupsOf, linkTo, type LinkBuild, type LinkGroups } from "@/lib/build/linkGroups";
 import type { EdgeContext } from "@/lib/build/stepEdges";
 import type { Step } from "@/lib/build/graph";
 import { refTo } from "@/lib/build/thread";
 import { variablesFor } from "@/lib/build/tileExtras";
+import { partNamesOf } from "@/lib/build/workstreams";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
@@ -23,14 +28,49 @@ import { READER_SECTION_COPY } from "./readerSections";
 import { Goes, QUIET, RULED, WindowSection } from "./windowParts";
 
 const NO_LINKS: readonly BuildLink[] = [];
-const BuildLinksContext = createContext<readonly BuildLink[]>(NO_LINKS);
 
-export function BuildLinksProvider({ making, children }: { making: unknown; children: ReactNode }) {
-  const links = useMemo(() => buildLinksOf(making), [making]);
-  return <BuildLinksContext.Provider value={links}>{children}</BuildLinksContext.Provider>;
+/** How the composer writes a link: one it changed or added, and one it takes away. Absent where a page only reads. */
+export interface LinkEdits {
+  save: (link: BuildLink) => void;
+  remove: (id: string) => void;
 }
 
-export const useBuildLinks = (): readonly BuildLink[] => useContext(BuildLinksContext);
+export interface LinksHeld {
+  links: readonly BuildLink[];
+  /** Null with no links, or where the page gave no build to find their pieces in. */
+  groups: LinkGroups | null;
+  build: LinkBuild | null;
+  edits?: LinkEdits;
+}
+
+const BuildLinksContext = createContext<LinksHeld>({ links: NO_LINKS, groups: null, build: null });
+
+/** `build`: the whole build the links are about, never the slice a page draws of it. */
+interface LinksGiven {
+  making: unknown;
+  build?: Omit<LinkBuild, "partOf">;
+  edits?: LinkEdits;
+}
+
+/** The links and their groups, for a page that reads them itself as well as giving them (`LinksHeldProvider`). */
+export function useLinksOf({ making, build: given, edits }: LinksGiven): LinksHeld {
+  const links = useMemo(() => buildLinksOf(making), [making]);
+  const { steps, outputs, groups, names, built } = given ?? {};
+  return useMemo<LinksHeld>(() => {
+    if (!steps) return { links, groups: null, build: null, edits };
+    const build: LinkBuild = { steps, outputs, groups, names, built, partOf: partNamesOf(making, groups ?? []) };
+    return { links, groups: links.length > 0 ? linkGroupsOf(links, build, { builder: Boolean(edits) }) : null, build, edits };
+  }, [links, making, steps, outputs, groups, names, built, edits]);
+}
+
+export const LinksHeldProvider = BuildLinksContext.Provider;
+
+export function BuildLinksProvider({ children, ...given }: LinksGiven & { children: ReactNode }) {
+  return <LinksHeldProvider value={useLinksOf(given)}>{children}</LinksHeldProvider>;
+}
+
+export const useBuildLinks = (): readonly BuildLink[] => useContext(BuildLinksContext).links;
+export const useLinksHeld = (): LinksHeld => useContext(BuildLinksContext);
 
 interface Defined {
   link: BuildLink;
@@ -46,21 +86,16 @@ function definedBy(step: Pick<Step, "defines"> | null | undefined, links: readon
   });
 }
 
-const refOf = (link: BuildLink): string | null => {
-  const place = linkPlace(link);
-  return place ? refTo(place.kind === "node" ? { kind: "node", id: place.id } : { kind: "session", id: place.id }) : null;
-};
-
-/** The mark in a tile's foot; null for a piece that defines nothing. `onGo` takes the group's place, as a link's `to`. */
+/** The mark in a tile's foot; null for a piece that defines nothing. `onGo` takes the group's window, as a link's `to`. */
 export function useDefinesMark(step: Pick<Step, "defines"> | null, onGo: ((to: string) => void) | undefined, phone: boolean): ReactNode {
   const marks = definedBy(step, useBuildLinks());
   if (marks.length === 0) return null;
   return marks.map(({ link, name }, at) => {
-    const to = refOf(link);
+    const to = linkTo(link.id);
     return (
       <Fragment key={link.id}>
         {at > 0 ? " · " : null}
-        {to && onGo ? (
+        {onGo ? (
           <TextButton target={phone} underline style={{ ...(phone ? null : { minHeight: 0, display: "inline" }), ...text(textStep.meta, 500, t.text2) }} onClick={(event) => (event.stopPropagation(), onGo(to))}>
             {LINK_COPY.defines(name)}
           </TextButton>
@@ -130,11 +165,10 @@ export function useDefined(step: Step, { steps, outputs, onGo, variables = true 
       ) : null}
       <WindowSection testId="defined-used-by" title={LINK_COPY.usedBy}>
         {defined.map(({ link, name }) => {
-          const to = refOf(link);
           const source = linkSourceLine(link);
           return (
             <div key={link.id} style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
-              <Row testId="defined-group" name={name} onOpen={to && onGo ? () => onGo(to) : undefined} />
+              <Row testId="defined-group" name={name} onOpen={onGo && (() => onGo(linkTo(link.id)))} />
               <p data-testid="defined-sentence" style={{ ...text(textStep.body, 400, t.text2), margin: 0, lineHeight: "22px", overflowWrap: "anywhere" }}>{linkSentence(link)}</p>
               {source ? <p style={QUIET}>{source}</p> : null}
             </div>
