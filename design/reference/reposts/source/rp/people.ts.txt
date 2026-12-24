@@ -1,0 +1,3 @@
+export interface Person { id: string; name: string; handle: string; avatarUrl: null }
+const p = (handle: string, name: string): Person => ({ id: `u-${handle}`, name, handle, avatarUrl: null });
+export const AMARA = p("amara", "Amara Bennett"), TOM = p("tom", "Tom Okafor"), PRIYA = p("priya", "Priya Shah"), ANA = p("ana", "Ana Reyes"), KIT = p("kit", "Kit Ward"), MAYA = p("maya", "Maya Chen"), LEE = p("lee", "Lee Park");

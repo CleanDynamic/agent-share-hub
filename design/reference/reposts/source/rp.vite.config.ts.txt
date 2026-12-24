@@ -1,0 +1,6 @@
+import { defineConfig } from "vite"; import react from "@vitejs/plugin-react"; import path from "path";
+const at = (p: string) => path.resolve(__dirname, p);
+export default defineConfig({ root: at("rp"), base: "./", publicDir: at("public"), envDir: at("rp"), plugins: [react()], server: { port: 8099, fs: { strict: false } },
+  define: { "import.meta.env.VITE_SUPABASE_URL": '"https://example.invalid"', "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": '"none"' },
+  resolve: { alias: [{ find: "@/integrations/supabase/client", replacement: at("rp/supabaseStub.ts") }, { find: "@/contexts/AuthContext", replacement: at("rp/authStub.tsx") }, { find: "@", replacement: at("src") }] },
+  build: { outDir: "/tmp/rpout", emptyOutDir: true, copyPublicDir: false, assetsInlineLimit: (f: string) => (f.endsWith(".svg") ? true : false), chunkSizeWarningLimit: 9000, rolldownOptions: { input: at("rp/app.html"), output: { codeSplitting: false } } } });

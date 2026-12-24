@@ -1,0 +1,25 @@
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { menuItem, menuSurface } from "@/pages/site/compose/refinedStyles";
+import { placeLine } from "@/components/build/stepViewer/stepViewerCopy";
+import type { StepViewerPlace } from "@/lib/build/stepViewer";
+import { toast } from "sonner";
+import { sessions } from "./data";
+import { useReposts } from "./repost";
+export function Place({ place, day, id }: { place: StepViewerPlace; day: boolean; id: string }) {
+  const rp = useReposts(), text = placeLine(place, day), word = `Session ${place.session}`, [a, b] = text.split(word);
+  const key = sessions.find((s) => s.number === place.session)?.key;
+  return <>{a}<button type="button" onClick={() => key && rp.openSession(key, id)} style={{ appearance: "none", border: 0, background: "none", padding: 0, font: "inherit", color: "inherit", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer" }}>{word}</button>{b}</>;
+}
+export function StepMore() {
+  const phone = useIsPhone();
+  return (
+    <Menu.Root>
+      <Menu.Trigger asChild><button type="button" aria-label="More for this step" style={{ appearance: "none", border: 0, background: "none", color: "inherit", width: 44, height: 32, margin: "-4px -10px -4px 0", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none", cursor: "pointer" }}><MobileIcon name="more" size={20} /></button></Menu.Trigger>
+      <Menu.Portal><Menu.Content align="end" sideOffset={4} collisionPadding={12} style={{ ...menuSurface(), zIndex: 200, minWidth: 220 }}>
+        {(["Copy link", "Rebuild from here", "Add to a draft", "Discuss in a space", "Watch"] as const).map((x) => <Menu.Item key={x} onSelect={() => toast(x === "Copy link" ? "Copied." : `${x}: opens as it does today.`)} style={menuItem(false, phone)}>{x}</Menu.Item>)}
+      </Menu.Content></Menu.Portal>
+    </Menu.Root>
+  );
+}

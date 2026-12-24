@@ -1,0 +1,162 @@
+// A whole session in the viewer: the session's real step tiles, all open, one scroll.
+import * as Dialog from "@radix-ui/react-dialog";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import { Avatar } from "@/components/brand/Avatar";
+import { PieceView } from "@/components/build/PieceView";
+import { BarButton, BarGroup, Pill, PillGroup } from "@/components/post/media/viewerControls";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { StepsFullContext } from "@/pages/site/compose/stepFull";
+import { NumberBadge } from "@/pages/site/compose/tileRecipes";
+import { ToolMark } from "@/pages/site/compose/refinedPieces";
+import { toolName } from "@/lib/tools/registry";
+import { buttonStyle } from "@/lib/theme/controls";
+import { t } from "@/lib/theme/tokens";
+import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { toast } from "sonner";
+import { BUILD_ID, N, SLUG, TITLE, sessionOf, sessions, stepOf, stepsIn, view } from "./data";
+import { AMARA, KIT, PRIYA, TOM, type Person } from "./people";
+import { plainButton } from "./cards";
+import { useReposts } from "./repost";
+import type { Piece } from "./drafts";
+import { Attach, COPY_LINE, PieceTile } from "./work";
+
+const text = (size: number, line: number, color: string = t.text, weight = 400): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: `${line}px`, color, fontWeight: weight });
+const FULL = { isFull: () => true, toggle: () => undefined, all: true };
+const THREAD: Record<string, { who: Person; age: string; text: string; works?: Piece[] }[]> = {
+  [N[9]]: [{ who: TOM, age: "11d", text: "Estates just over £2m hit an edge case in our tests. Worth asking for a check that the taper never takes the residence band below zero." }, { who: AMARA, age: "11d", text: "Good catch, added to the property tests." }, { who: PRIYA, age: "9d", text: "We had the same edge. This is the prompt that catches it for us.", works: [{ kind: "step", id: "x1n1", day: "15 Dec" }] }],
+};
+const titleOf = (g: any): string => g.title ?? g.extras?.title ?? g.label ?? "";
+
+export function SessionReader({ start, at, onClose, onSession }: { start: string; at?: string | null; onClose: () => void; onSession: (key: string) => void }) {
+  const phone = useIsPhone(), rp = useReposts();
+  const g = sessionOf(start), list = useMemo(() => stepsIn(start), [start]);
+  const place = sessions.findIndex((s) => s.key === start);
+  const [more, setMore] = useState<typeof THREAD>({}), [held, setHeld] = useState<Record<string, Piece[]>>({});
+  const [now, setNow] = useState(at ?? list[0]?.step.id), [jump, setJump] = useState(false), [pinned, setPinned] = useState<string | null>(null), [saved, setSaved] = useState(false), [drafts, setDrafts] = useState<Record<string, string>>({}), [sheet, setSheet] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const skey = `session:${SLUG}:${start}`;
+  const go = (id: string, smooth = false) => { const el = scroller.current?.querySelector<HTMLElement>(`[data-read="${id}"]`); if (el && scroller.current) scroller.current.scrollTo({ top: el.offsetTop - (phone ? 12 : 20), behavior: smooth ? "smooth" : "auto" }); setNow(id); };
+  useEffect(() => { setNow(at ?? list[0]?.step.id); if (at) requestAnimationFrame(() => requestAnimationFrame(() => go(at))); else scroller.current?.scrollTo({ top: 0 }); setPinned(null); /* eslint-disable-next-line */ }, [start, at]);
+  const onScroll = () => { const box = scroller.current; if (!box) return; let cur = list[0]?.step.id; for (const e of list) { const el = box.querySelector<HTMLElement>(`[data-read="${e.step.id}"]`); if (el && el.offsetTop - 80 <= box.scrollTop) cur = e.step.id; } if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4 && list.length) cur = list[list.length - 1].step.id; setNow(cur); };
+  const idx = Math.max(0, list.findIndex((e) => e.step.id === now));
+  const counts = (id: string) => (THREAD[id]?.length ?? 0) + (more[id]?.length ?? 0);
+  const comment = (id: string) => { setPinned(id); if (phone) setSheet(true); };
+  const target = pinned ? stepOf(pinned) : null;
+
+  const said = [...(THREAD[pinned ?? start] ?? []), ...(more[pinned ?? start] ?? [])];
+  const conversation = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <h3 style={{ ...text(16, 22, t.text, 600), flex: 1 }}>{`${said.length || "No"} ${said.length === 1 ? "comment" : "comments"} on ${target ? `Step ${target.step.number}` : "this session"}`}</h3>
+        {target ? <button type="button" onClick={() => { setPinned(null); setSheet(false); }} style={{ ...plainButton, ...text(13, 18, t.text2, 500), textDecoration: "underline", textUnderlineOffset: 3, minHeight: 32 }}>Back to the session</button> : null}
+      </div>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}><textarea className="rp-bare rp-say" aria-label={target ? `Comment on Step ${target.step.number}` : `Comment on Session ${g.number}`} placeholder={target ? `Comment on Step ${target.step.number}` : `Comment on Session ${g.number}`} rows={1} value={drafts[pinned ?? start] ?? ""} onChange={(e) => setDrafts({ ...drafts, [pinned ?? start]: e.target.value })} style={{ width: "100%", boxSizing: "border-box", minHeight: 44, padding: "11px 14px", border: 0, borderRadius: 22, background: t.control, color: t.text, fontFamily: FIGTREE, fontSize: 15, lineHeight: "22px", resize: "none", outline: "none", flex: 1 }} />{(drafts[pinned ?? start] ?? "").trim() || held[pinned ?? start]?.length ? <button type="button" onClick={() => { const k = pinned ?? start; setMore({ ...more, [k]: [...(more[k] ?? []), { who: KIT, age: "now", text: (drafts[k] ?? "").trim(), works: held[k] }] }); setDrafts({ ...drafts, [k]: "" }); setHeld({ ...held, [k]: [] }); }} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Post</button> : null}</div>
+      <div style={{ marginTop: -6 }}><Attach quiet pieces={held[pinned ?? start] ?? []} onChange={(p) => setHeld({ ...held, [pinned ?? start]: p })} />{(held[pinned ?? start] ?? []).map((p, i) => <PieceTile key={i} piece={p} size="phone" own raised live={false} onRemove={() => setHeld({ ...held, [pinned ?? start]: held[pinned ?? start].filter((_, q) => q !== i) })} />)}{held[pinned ?? start]?.length ? <p style={{ ...text(13, 18, t.label), marginTop: 8 }}>{COPY_LINE}</p> : null}</div>
+      {said.map((c, i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr)", columnGap: 10 }}><Avatar size={32} userId={c.who.id} name={c.who.name} /><div><p style={text(13, 18, t.label)}><b style={{ color: t.text, fontWeight: 600 }}>{c.who.name}</b>{` @${c.who.handle} · ${c.age}`}</p><p style={{ ...text(15, 20), marginTop: 2 }}>{c.text}</p>{(c.works ?? []).map((p, j) => <PieceTile key={j} piece={p} size="phone" raised={!phone} />)}</div></div>
+      ))}
+    </div>
+  );
+
+  const reading = (
+    <div ref={scroller} onScroll={onScroll} data-session-scroll="" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", position: "relative", padding: phone ? "8px 12px 24px" : "20px 40px 64px" }}>
+      <div style={{ maxWidth: 760, margin: "0 auto" }}>
+        <div style={{ padding: phone ? "4px 4px 16px" : "0 0 20px", display: "flex", gap: 12, alignItems: "center" }}>
+          <ToolMark tool={g.tool} size={24} />
+          <div style={{ minWidth: 0 }}><h2 style={text(20, 26, t.text, 600)}>{titleOf(g)}</h2><p style={text(13, 18, t.label)}>{[toolName(g.tool ?? ""), g.model, `${list.length} ${list.length === 1 ? "step" : "steps"}`].filter(Boolean).join(" · ")}</p></div>
+        </div>
+        <StepsFullContext.Provider value={FULL}>
+          {list.map((e) => {
+            const k = `step:${SLUG}:${e.step.id}`;
+            return (
+              <section key={e.step.id} className="rp-read" data-read={e.step.id} aria-label={`Step ${e.step.number}, ${e.title}`} style={{ marginBottom: phone ? 20 : 28 }}>
+                <div onClickCapture={(ev) => { const el = ev.target as HTMLElement; if (el.closest('[data-number-badge],[data-testid="tile-number"]')) { ev.stopPropagation(); rp.openStep(e.step.id, ev.currentTarget); } }}>
+                  <PieceView piece={{ kind: "step", id: e.step.id }} build={{ id: BUILD_ID, slug: SLUG, title: TITLE }} reader={view as never} phone={phone} noLink />
+                </div>
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  <StepButton icon="reply" name={`Comment on Step ${e.step.number}`} label="Comment" count={counts(e.step.id)} onPress={() => comment(e.step.id)} />
+                  <StepButton icon="repost" name={`Repost Step ${e.step.number}`} label="Repost" on={rp.isOn(k)} count={rp.count(k)} onPress={() => rp.press({ kind: "step", slug: SLUG, id: e.step.id })} />
+                </div>
+              </section>
+            );
+          })}
+        </StepsFullContext.Provider>
+        <div style={{ padding: "12px 0 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+          <p style={text(15, 20, t.label)}>End of session</p>
+          <div style={{ display: "flex", gap: 8 }}>
+            {place > 0 ? <button type="button" onClick={() => onSession(sessions[place - 1].key!)} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Previous session</button> : null}
+            {place < sessions.length - 1 ? <button type="button" onClick={() => onSession(sessions[place + 1].key!)} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Next session</button> : <button type="button" onClick={() => toast("Opens the build's Result.")} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Result</button>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const bar = (
+    <div style={{ flex: "none", position: "relative", zIndex: 5, display: "flex", alignItems: "center", gap: 8, minHeight: 56, padding: phone ? "0 8px" : "0 20px", background: phone ? t.bg : "transparent" }}>
+      <Dialog.Close asChild><button type="button" aria-label="Close" style={{ ...plainButton, width: 44, height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.text }}><MobileIcon name="close" size={22} /></button></Dialog.Close>
+      <button type="button" aria-expanded={jump} onClick={() => setJump(!jump)} style={{ ...plainButton, flex: 1, minWidth: 0, minHeight: 44, textAlign: phone ? "left" : "center" }}>
+        <span style={{ display: "block", ...text(15, 20, t.text, 600) }}>{`Session ${g.number} of ${sessions.length}`}</span>
+        <span data-reading="" style={{ display: "inline-flex", alignItems: "center", gap: 4, ...text(13, 18, t.label), fontVariantNumeric: "tabular-nums" }}>{list.length ? `Step ${list[idx].step.number} · ${idx + 1} of ${list.length}` : ""}<MobileIcon name="chev" size={14} /></span>
+      </button>
+      <button type="button" aria-label="Previous session" disabled={place === 0} onClick={() => onSession(sessions[place - 1].key!)} style={{ ...plainButton, width: 44, height: 44, opacity: place === 0 ? 0.3 : 1, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.text }}><MobileIcon name="back" size={20} /></button>
+      <button type="button" aria-label="Next session" disabled={place === sessions.length - 1} onClick={() => onSession(sessions[place + 1].key!)} style={{ ...plainButton, width: 44, height: 44, opacity: place === sessions.length - 1 ? 0.3 : 1, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.text }}><MobileIcon name="chevr" size={20} /></button>
+      {jump ? (
+        <div style={{ position: "absolute", top: "100%", left: phone ? 8 : "50%", right: phone ? 8 : "auto", width: phone ? undefined : 420, transform: phone ? undefined : "translateX(-50%)", background: t.window, boxShadow: t.windowShadow, borderRadius: 12, padding: 8 }}>
+          {list.map((e) => <button key={e.step.id} type="button" onClick={() => { setJump(false); go(e.step.id, true); }} style={{ ...plainButton, display: "flex", width: "100%", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 10px", boxSizing: "border-box", borderRadius: 8, background: e.step.id === now ? t.control : "none" }}><NumberBadge>{e.step.number}</NumberBadge><span style={text(15, 20)}>{e.title}</span></button>)}
+        </div>
+      ) : null}
+    </div>
+  );
+  const on = rp.isOn(skey);
+  const press = () => rp.press({ kind: "session", slug: SLUG, key: start });
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 50 }} />
+        <Dialog.Content aria-describedby={undefined} data-testid="session-reader" onOpenAutoFocus={(e) => e.preventDefault()} style={{ position: "fixed", inset: 0, zIndex: 51, background: t.bg, color: t.text, display: "flex", outline: "none" }}>
+          <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>{`Session ${g.number}: ${titleOf(g)}`}</Dialog.Title>
+          <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", position: "relative" }}>
+            {bar}
+            {reading}
+            {phone ? (
+              <div style={{ flex: "none", padding: "10px 16px 14px", background: t.surface, borderTop: `1px solid ${t.hairlineModule}` }}>
+                <p style={{ ...text(13, 18, t.label), marginBottom: 8 }}>{`Session ${g.number} · ${titleOf(g)}`}</p>
+                <PillGroup>
+                  <Pill label={`Comment on Session ${g.number}`} icon="reply" onPress={() => { setPinned(null); setSheet(true); }} testId="session-comment" />
+                  <Pill label={on ? "Undo repost" : `Repost Session ${g.number}`} icon={"repost" as never} pressed={on} count={rp.count(skey)} onPress={press} testId="session-repost" />
+                  <Pill label="Copy" icon="copy" onPress={() => toast("Copied.")} testId="session-copy" />
+                  <Pill label={saved ? "Unsave" : "Save"} icon={saved ? "savef" : "save"} pressed={saved} onPress={() => setSaved(!saved)} testId="session-save" />
+                </PillGroup>
+              </div>
+            ) : null}
+            {phone && sheet ? (
+              <div style={{ position: "absolute", inset: 0, zIndex: 8, background: t.scrim, display: "flex", alignItems: "flex-end" }} onClick={() => setSheet(false)}>
+                <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxHeight: "72%", overflowY: "auto", boxSizing: "border-box", background: t.window, borderRadius: "16px 16px 0 0", padding: "10px 20px 24px" }}><div style={{ width: 36, height: 4, borderRadius: 2, background: t.controlOn, margin: "0 auto 14px" }} />{conversation}</div>
+              </div>
+            ) : null}
+          </div>
+          {phone ? null : (
+            <aside aria-label="The session" style={{ width: 400, flex: "none", boxSizing: "border-box", padding: 24, overflowY: "auto", background: t.surface, borderLeft: `1px solid ${t.hairlineModule}` }}>
+              <p style={{ margin: 0, fontFamily: DM_MONO, fontSize: 13, lineHeight: "18px", color: t.label }}>{`Session ${g.number} of ${sessions.length} · ${toolName(g.tool ?? "")}`}</p>
+              <h3 style={{ ...text(17, 24, t.text, 600), marginTop: 8 }}>{titleOf(g)}</h3>
+              <p style={{ ...text(15, 20, t.text2), marginTop: 8 }}>{TITLE}</p>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}><Avatar size={20} userId={AMARA.id} name={AMARA.name} style={{ borderRadius: 5 }} /><span style={text(13, 18, t.text, 600)}>{AMARA.name}</span><span style={text(13, 18, t.label)}>@amara</span></div>
+              <BarGroup>
+                <BarButton label={on ? "Undo repost" : `Repost Session ${g.number}`} icon={"repost" as never} pressed={on} count={rp.count(skey)} onPress={press} testId="session-repost" />
+                <BarButton label="Copy" icon="copy" onPress={() => toast("Copied.")} testId="session-copy" />
+                <BarButton label={saved ? "Unsave" : "Save"} icon={saved ? "savef" : "save"} pressed={saved} onPress={() => setSaved(!saved)} testId="session-save" />
+              </BarGroup>
+              <div style={{ marginTop: 16 }}>{conversation}</div>
+            </aside>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function StepButton({ icon, name, label, count, on, onPress }: { icon: string; name: string; label: string; count: number; on?: boolean; onPress: () => void }) {
+  return <button type="button" aria-label={name} title={name} aria-pressed={on} onClick={onPress} style={{ appearance: "none", border: 0, height: 36, padding: "0 12px", borderRadius: 999, background: "transparent", color: on ? t.brandAccent : t.text2, display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", ...text(14, 20, on ? t.brandAccent : t.text2, 500), marginLeft: label === "Comment" ? -4 : 0 }}><MobileIcon name={icon as never} size={18} />{on ? "Reposted" : label}{count ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{count}</span> : null}</button>;
+}

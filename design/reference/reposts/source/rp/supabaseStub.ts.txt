@@ -1,0 +1,7 @@
+// The prototype asks no server: every read answers "nothing", every write answers "done".
+const done = { data: null, error: null, count: 0 };
+const chain: any = new Proxy(function () {}, {
+  get: (_t, key) => (key === "then" ? (ok: (v: unknown) => unknown) => Promise.resolve(done).then(ok) : chain),
+  apply: () => chain,
+});
+export const supabase: any = chain;

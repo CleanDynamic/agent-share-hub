@@ -1,0 +1,59 @@
+import { QueryClient } from "@tanstack/react-query";
+import { nestNodes } from "@/lib/build/nodes";
+import type { NodeTree } from "@/lib/build/types";
+import type { GalleryBuild, GalleryMedia } from "@/lib/build/gallery";
+import type { Classification } from "@/lib/classify/types";
+import { emptyDeclared } from "@/lib/classify/record";
+import { nestComments, type BuildComment } from "@/lib/social";
+import { readerViewOf } from "@/pages/site/build/readerView";
+import { MAYA } from "./people";
+import { build as raw, making, media, nodes, posted, N, S } from "../e2e/build-page/build";
+import calculator from "../design/reference/build-page/pictures/calculator.jpg?url";
+import bill from "../design/reference/build-page/pictures/bill.jpg?url";
+import print from "../design/reference/build-page/pictures/print.jpg?url";
+import timeline from "../design/reference/build-page/pictures/timeline.jpg?url";
+
+export { N, S };
+export const NOW = Date.parse("2026-12-24T14:30:00Z");
+export const ago = (min: number) => new Date(NOW - min * 60_000).toISOString();
+export const SLUG = raw.slug;
+export const TITLE = raw.title;
+export const tree = nestNodes(nodes as never) as NodeTree[];
+export const record = { build: { ...posted, making }, tree, tray: [], events: [], nodeTypes: [], maker: { username: "amara", displayName: "Amara Bennett", avatarUrl: null } };
+export const view = readerViewOf(record.build as never, tree as never, new Map(media.map((m) => [m.id, m])) as never)!;
+const files: Record<string, string> = { "calculator.jpg": calculator, "bill.jpg": bill, "print.jpg": print, "timeline.jpg": timeline };
+export const SRC = new Map(media.map((m) => [m.path, files[m.path.split("/").pop() as string]] as const));
+export const PICTURE = calculator;
+export const steps = view.steps.map((e) => e.step);
+export const sessions = view.map.groups!;
+export const stepOf = (id: string) => view.steps.find((e) => e.step.id === id)!;
+export const sessionOf = (key: string) => sessions.find((g) => g.key === key)!;
+export const stepsIn = (key: string) => { const g = sessionOf(key); return view.steps.filter((e) => g.stepNumbers.includes(e.step.number)); };
+
+const own = (value: string) => `custom:${value}`;
+export const FACTS: Classification = { version: 1, declared: { ...emptyDeclared(), field: [{ custom: "Finance" }], task: [{ custom: "Work out a tax bill", primary: true }], setting: [], data: [], age: null, stack: [{ custom: "Claude" }, { custom: "Claude Code" }] } as never, derived: {} as never, disputes: {}, questions_dismissed: [] } as never;
+void own;
+export const gallery = { ...posted, rebuild_count: 3, media: media as unknown as GalleryMedia[], nodes: [], models_used: [], parent_build_id: null, source_title_at_fork: null, source_handle_at_fork: null } as unknown as GalleryBuild;
+
+const who = (id: string, username: string, displayName: string) => ({ id, username, displayName, avatarUrl: null });
+const c = (id: string, author: ReturnType<typeof who>, body: string, nodeId: string | null, min: number, parentId: string | null = null, extra: Partial<BuildComment> = {}): BuildComment => ({ id, buildId: raw.id, nodeId, parentId, authorId: author.id, author, body, isHidden: false, createdAt: ago(min), editedAt: null, ...extra });
+const PRIYA = who("u-priya", "priya", "Priya Shah"), AMARA = who("u-amara", "amara", "Amara Bennett"), TOM = who("u-tom", "tom", "Tom Okafor");
+const rows: BuildComment[] = [
+  c("c1", PRIYA, "We run a similar desk in Edinburgh. The pension change from April 2027 was the part our planners kept getting wrong by hand, so the before and after toggle is exactly what we need.", null, 21 * 1440),
+  c("c2", AMARA, "Thanks. The toggle reads the date of death, so the same estate shows both bills side by side.", null, 21 * 1440 - 90, "c1"),
+  c("c3", TOM, "Estates just over £2m hit an edge case in our tests. Worth asking for a check that the taper never takes the residence band below zero.", N[9], 11 * 1440),
+  c("c4", AMARA, "Good catch, added to the property tests.", N[9], 11 * 1440 - 40, "c3"),
+  c("c5", PRIYA, "We had the same edge. This is the prompt that catches it for us.", N[9], 9 * 1440, null, { works: [{ kind: "step", id: "x1n1", day: "15 Dec" }] } as never),
+];
+export function client() {
+  const q = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false } } });
+  q.setQueryDefaults([], { staleTime: Infinity });
+  q.setQueryData(["build", "getBuildBySlug", SLUG], record);
+  q.setQueryData(["build", "getMediaForBuild", raw.id], media);
+  q.setQueryData(["build-comments", raw.id], { pages: [{ rows, comments: nestComments(rows), nextAfter: null }], pageParams: [undefined] });
+  q.setQueryData(["build-part-comments", raw.id], { node: { [N[9]]: { comments: 3, suggestions: 0 } }, session: {}, part: {} });
+  q.setQueryData(["library", "savedInBuild", raw.id, "u-kit"], new Map());
+  return q;
+}
+export const BUILD_ID = raw.id;
+void MAYA;

@@ -1,0 +1,228 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { SiteFrameView } from "@/components/shell/SiteFrame";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { useResolvedTheme, useTheme } from "@/contexts/ThemeContext";
+import { devChrome } from "@/pages/dev/frameChrome";
+import { visionHomeProps } from "@/dev/fixtures/vision/home";
+import { HomeView, BuildItem, RebuildItem } from "@/pages/site/home/HomeView";
+import { BuildPost } from "@/pages/site/home/PhoneHome";
+import { StepViewer } from "@/components/build/stepViewer/StepViewer";
+import { buildPieceDirectory } from "@/pages/site/build/commentPieces";
+import { PostCard } from "@/components/post/PostCard";
+import { X_FEED, type XSize } from "@/components/gallery/xFeed";
+import type { GalleryBuild } from "@/lib/build/gallery";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+import { AMARA, ANA, KIT, LEE, MAYA, PRIYA, TOM } from "./people";
+import { BUILD_ID, FACTS, N, NOW, S, SLUG, SRC, TITLE, ago, gallery, record, sessions, tree, view } from "./data";
+import { PieceCard, RepostLine, WordsCard, plainButton, type Words } from "./cards";
+import { RepostContext, keyOf, type Reposts, type Target } from "./repost";
+import { RepostWindow, type Sent } from "./window";
+import { SessionReader } from "./session";
+import { PostPage, THREADS } from "./post";
+import { CopyReader } from "./work";
+import type { Piece } from "./drafts";
+
+const step = (n: number): Target => ({ kind: "step", slug: SLUG, id: N[n] });
+const session = (key: string): Target => ({ kind: "session", slug: SLUG, key });
+const whole: Target = { kind: "build", slug: SLUG };
+
+const PRIYA_WORDS = "We did the residence band taper by hand for two years. Naming every figure with its tax year in the prompt is the part I'd copy first.";
+const ANA_WORDS = "Same rule for benefits calculators. Dates in the constant names saved us in April.";
+const KIT_WORDS = "Adding this to our payroll engine today. The 40 worked cases matter as much as the prompt.";
+const FEED: Words[] = [
+  { id: "w-priya", author: PRIYA, age: "38m", text: PRIYA_WORDS, target: step(9), replies: 4, likes: 18, reposts: 3 },
+  { id: "w-ana", author: ANA, age: "2h", text: "If you only read one session of this, read this one. Prompt, engine, 40 checked cases, then property tests. That order is why it can be trusted with real numbers.", target: session(S.engine), replies: 2, likes: 11, reposts: 1 },
+];
+const chainOf = (target: Target): Words[] => [
+  { id: `c1-${target.kind}`, author: PRIYA, age: "38m", text: PRIYA_WORDS, target, replies: 4, likes: 18, reposts: 3 },
+  { id: `c2-${target.kind}`, author: ANA, age: "21m", text: ANA_WORDS, earlier: [{ author: PRIYA, text: PRIYA_WORDS }], target, replies: 1, likes: 6, reposts: 1 },
+  { id: `c3-${target.kind}`, author: KIT, age: "4m", text: KIT_WORDS, earlier: [{ author: ANA, text: ANA_WORDS }, { author: PRIYA, text: PRIYA_WORDS }], target, replies: 0, likes: 2, reposts: 0 },
+];
+
+const HELP = {
+  id: "help-1", to: "/openbuilds/topics/help-1", author: { id: MAYA.id, name: MAYA.name, handle: MAYA.handle, avatarUrl: null }, age: "3h", spaces: [{ slug: "apps", name: "Apps and coding" }], kind: "Ask for help",
+  heading: "My Lovable app signs in locally but not after deployment",
+  text: "On my laptop the magic link works. On the Vercel address it sends me back to localhost:5173 and I'm signed out again. I've redeployed twice. Which setting am I missing?",
+  attachments: [], stillOpen: true, state: { answered: false, by: "Maya" }, tags: [], replies: null, pinned: false, hidden: null, engagementBuild: null,
+} as never;
+const scottish = { ...gallery, id: "b-scot", slug: "iht-calculator-scotland", title: "Inheritance tax calculator for Scottish estates", creator_id: PRIYA.id, media: [], cover_media_id: null, post_doc: null, parent_build_id: BUILD_ID, source_title_at_fork: TITLE, source_handle_at_fork: "amara", rebuild_count: 0, published_at: ago(300) } as unknown as GalleryBuild;
+
+const COUNTS: Record<string, number> = { [keyOf(whole)]: 7, [keyOf(step(9))]: 4, [keyOf(session(S.engine))]: 2, "build:iht-calculator-scotland": 1, "help:help-1": 3 };
+
+function Item({ size, line, children }: { size: XSize; line?: ReactNode; children: ReactNode }) {
+  return <div data-testid="rp-item" style={{ padding: X_FEED[size].padding }}>{line}{children}</div>;
+}
+/** The site's own item, with the line above it: the item keeps its padding, so only the line is inset. */
+function Under({ size, line, children }: { size: XSize; line: ReactNode; children: ReactNode }) {
+  const m = X_FEED[size];
+  return <div data-testid="rp-item"><div style={{ padding: `12px 16px 0 ${m.padLeft}px`, marginBottom: -10 }}>{line}</div>{children}</div>;
+}
+
+export function App() {
+  const phone = useIsPhone(), theme = useResolvedTheme(), { setTheme } = useTheme() as any;
+  const [viewName, setView] = useState(() => (location.hash.slice(1) || "feed"));
+  const [on, setOn] = useState<Set<string>>(new Set());
+  const [win, setWin] = useState<Target | null>(null);
+  const [mine, setMine] = useState<(Sent & { id: string })[]>([]);
+  const [stepOpen, setStepOpen] = useState<{ id: string; from: HTMLElement | null } | null>(null);
+  const [copy, setCopy] = useState<{ piece: Piece; at?: string } | null>(null);
+  const [post, setPost] = useState<{ id: string; reply?: boolean } | null>(null);
+  const [reader, setReader] = useState<{ key: string; at: string | null } | null>(null);
+  const [scope, setScope] = useState<"following" | "everyone">("following");
+  const navigate = useNavigate(), where = useLocation();
+  // A link in the prototype has no page behind it: it says where it would go.
+  useEffect(() => { if (where.pathname !== "/") { toast(where.pathname.startsWith("/profile") ? "Opens the profile." : where.pathname.startsWith("/openbuilds") ? "Opens the post." : where.pathname.startsWith("/b2") ? "Opens the build page." : "Opens the page."); navigate("/", { replace: true }); } }, [where, navigate]);
+
+  const show = useCallback((name: string) => {
+    setWin(null); setStepOpen(null); setReader(null); setCopy(null); setPost(name === "thread" ? { id: "t-ana" } : null); setView(name);
+    if (name === "write") setWin(step(9));
+    if (name === "window") setWin(step(9));
+    if (name === "step") setStepOpen({ id: N[9], from: null });
+    if (name === "session") setReader({ key: S.engine, at: null });
+    window.scrollTo(0, 0);
+  }, []);
+  useEffect(() => {
+    show(location.hash.slice(1) || "feed");
+    const hear = (e: MessageEvent) => { const d = e.data; if (d?.rp === "show") { toast.dismiss(); show(d.view); } if (d?.rp === "theme") setTheme(d.theme); };
+    const hash = () => show(location.hash.slice(1) || "feed");
+    window.addEventListener("message", hear); window.addEventListener("hashchange", hash);
+    window.parent?.postMessage({ rp: "ready" }, "*");
+    return () => { window.removeEventListener("message", hear); window.removeEventListener("hashchange", hash); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const undo = useCallback((key: string) => { setOn((s) => { const n = new Set(s); n.delete(key); return n; }); setMine((m) => m.filter((x) => keyOf(x.target) !== key || x.text || x.pieces.length || x.more.length)); }, []);
+  const reposts = useMemo<Reposts>(() => ({
+    isOn: (k) => on.has(k), count: (k) => (COUNTS[k] ?? 0) + (on.has(k) ? 1 : 0),
+    press: (target) => { const k = keyOf(target); if (on.has(k)) { undo(k); toast("Repost undone."); } else setWin(target); },
+    openStep: (id, from = null) => { setStepOpen({ id, from }); },
+    openCopy: (piece, at) => setCopy({ piece, at }),
+    openPost: (id, reply) => { setPost({ id, reply }); window.scrollTo(0, 0); },
+    openSession: (key, at = null) => { setStepOpen(null); setReader({ key, at: at ?? null }); },
+  }), [on, undo]);
+  const send = (sent: Sent) => {
+    const k = keyOf(sent.target), id = `me-${Date.now()}`;
+    setWin(null);
+    if (sent.to !== "Followers") { toast(`Opens Start a post in ${sent.to}, with this in it.`); return; }
+    setMine((m) => [{ ...sent, id }, ...m]);
+    if (!sent.text && !sent.pieces.length && !sent.more.length) { setOn((s) => new Set(s).add(k)); toast("Reposted", { action: { label: "Undo", onClick: () => undo(k) } }); }
+    else toast("Posted", { action: { label: "Undo", onClick: () => setMine((m) => m.filter((x) => x.id !== id)) } });
+  };
+
+  const written = (m: Sent & { id: string }): Words => { const p = m.target.kind === "post" ? postOf(m.target.id) : null; return { id: m.id, author: KIT, age: "now", text: m.text, target: p ? p.target : m.target, earlier: p ? [{ author: p.author, text: p.text }, ...(p.earlier ?? [])] : [], tile: m.target.kind === "help" ? <div style={{ background: t.module, borderRadius: 14, padding: 14 }} inert={true as never}>{helpCard(phone ? "phone" : "desktop")}</div> : undefined, works: m.pieces, thread: m.more.map((x) => ({ text: x.text, works: x.pieces })), replies: 0, likes: 0, reposts: 0 }; };
+  const known = [...THREADS, ...FEED, ...["step", "session", "build"].flatMap((k) => chainOf(k === "step" ? step(9) : k === "session" ? session(S.engine) : whole))];
+  function postOf(id: string): Words | null {
+    const [root, n] = id.split("~");
+    const own = mine.find((m) => m.id === root), p = known.find((x) => x.id === root) ?? (own ? written(own) : null);
+    if (!p || !n) return p;
+    const x = p.thread![Number(n) - 2];
+    return { id, author: p.author, age: p.age, text: x.text, works: x.works, target: null, replies: x.replies ?? 0, likes: x.likes ?? 0, reposts: x.reposts ?? 0, part: { of: root, n: Number(n), total: p.thread!.length + 1 } };
+  }
+  const helpCard = (size: XSize) => <PostCard card={HELP} x={size} phone={size === "phone" ? "home" : undefined} topic={{ replies: 5, onReply: () => toast("Opens Maya's question, at its reply box."), likes: 9, liked: false, onLike: () => undefined, repost: { on: on.has("help:help-1"), count: 3 + (on.has("help:help-1") ? 1 : 0), onPress: () => reposts.press({ kind: "help", id: "help-1" }) }, save: { saved: false, onSave: () => undefined } }} />;
+  const buildItem = { kind: "build", key: "b", at: gallery.published_at, build: gallery, maker: AMARA, modelsUsed: [], plaque: gallery, classification: FACTS, engagement: { counts: { likes: 41, comments: 5 }, liked: false, saved: false } } as never;
+  const rebuildItem = { kind: "rebuild", key: "r", at: scottish.published_at, maker: PRIYA, note: "Swapped in legal rights and prior rights, which take a share before the will does. Everything else is Amara's engine, untouched.", source: { title: TITLE, handle: "amara" }, build: scottish, plaque: scottish, engagement: { counts: { likes: 7, comments: 1 }, liked: false, saved: false } } as never;
+  const buildCard = (size: XSize) => (size === "phone" ? <BuildPost item={buildItem} srcByPath={SRC as never} now={NOW} /> : <BuildItem item={buildItem} srcByPath={SRC as never} now={NOW} />);
+
+  const custom = (key: string, draw: (size: XSize) => ReactNode) => ({ kind: "build", key, render: (size: XSize) => <div key={key}>{draw(size)}</div> });
+  const own = mine.map((m) => custom(m.id, (size) => {
+    if (m.text || m.pieces.length || m.more.length) return <Item size={size}><WordsCard size={size} post={written(m)} /></Item>;
+    const line = <RepostLine people={[KIT]} age="now" size={size} words="You reposted" />;
+    if (m.target.kind === "post") return <Item size={size} line={line}><WordsCard size={size} post={postOf(m.target.id)!} /></Item>;
+    if (m.target.kind === "build") return <Under size={size} line={line}>{buildCard(size)}</Under>;
+    if (m.target.kind === "help") return <Item size={size} line={line}>{helpCard(size)}</Item>;
+    return <Item size={size} line={line}><PieceRow target={m.target as never} size={size} /></Item>;
+  }));
+  const items = [
+    ...own,
+    custom("f1", (s) => <Under size={s} line={<RepostLine people={[TOM, LEE, ANA]} size={s} />}>{buildCard(s)}</Under>),
+    custom("f0", (s) => <Item size={s}><WordsCard size={s} post={THREADS[0]} /></Item>),
+    custom("f2", (s) => <Item size={s}><WordsCard size={s} post={FEED[0]} /></Item>),
+    custom("f3", (s) => <Item size={s} line={<RepostLine people={[TOM]} age="1h" size={s} />}><PieceRow target={{ kind: "step", slug: SLUG, id: N[11] } as never} size={s} /></Item>),
+    custom("f4", (s) => <Item size={s}><WordsCard size={s} post={FEED[1]} /></Item>),
+    custom("f5", (s) => <Item size={s} line={<RepostLine people={[LEE]} age="2h" size={s} />}>{helpCard(s)}</Item>),
+    custom("f6", (s) => <Under size={s} line={<RepostLine people={[AMARA]} age="4h" size={s} />}><RebuildItem item={rebuildItem} srcByPath={new Map() as never} now={NOW} /></Under>),
+  ];
+  const everyone = items.filter((x) => ["f0", "f2", "f4"].includes(x.key) || mine.some((m) => m.id === x.key && (m.text || m.pieces.length || m.more.length))).concat([custom("e1", (s) => buildCard(s))] as never);
+  const base = visionHomeProps("populated");
+  const home = { ...base, now: NOW, scope, onScopeChange: setScope, newCount: 0, since: null, feed: { ...base.feed, items: (scope === "following" ? items : everyone) as never }, srcByPath: SRC as never, onAddSession: () => toast("Opens the session."), sessions: { status: "ready", data: { total: 2, rows: [{ id: "vs1", title: "Move payroll constants into one file", meta: "22 Dec · In 1 draft" }, { id: "vs2", title: "Write the tests for overtime rounding", meta: "20 Dec" }] } }, drafts: { status: "ready", data: { total: 2, rows: [{ id: "d1", title: "Payroll engine for a small charity", untitled: false, meta: "4 sessions · edited 1h ago" }, { id: "d2", title: "Rota planner", untitled: false, meta: "2 sessions · edited 3d ago" }] } }, requests: { status: "ready", data: [{ id: "help-1", title: "My Lovable app signs in locally but not after deployment", detail: "Apps and coding", href: "/openbuilds/topics/help-1" }] }, published: { status: "ready", data: { total: 1, rows: [{ id: "p1", title: "Inbox triage in one prompt", slug: "inbox-triage", href: "/b2/inbox-triage", published: "3 Oct" }] } } } as never;
+
+  const source = useMemo(() => ({ build: { id: BUILD_ID, slug: SLUG, title: TITLE, builderId: AMARA.id, published: true, rebuildCount: 3 }, tree, making: record.build.making, pieces: buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build: { id: BUILD_ID, title: TITLE, slug: SLUG }, files: view.map.files, outputs: view.map.outputs, made: view.made, built: view.built } as never), engagement: { counts: { likes: 41, comments: 5 }, liked: false, saved: false } }), []);
+  const size: XSize = phone ? "phone" : "desktop";
+  return (
+    <TooltipProvider>
+      <RepostContext.Provider value={reposts}>
+        {viewName === "chain" ? <Chain size={size} /> : viewName === "states" ? <States size={size} /> : post ? (
+          <SiteFrameView viewport={phone ? "mobile" : "desktop"} {...devChrome({ theme: theme as never, current: "home" as never, trail: [{ label: "Home" }], dockCurrent: "home" })}><PostPage key={post.id} post={postOf(post.id) ?? THREADS[0]} reply={post.reply} size={size} onBack={() => setPost(null)} onAdd={(more) => setMine((m) => m.map((x) => (x.id === post.id ? { ...x, more: [...x.more, more] } : x)))} mine={mine.some((m) => m.id === post.id)} /></SiteFrameView>
+        ) : (
+          <SiteFrameView viewport={phone ? "mobile" : "desktop"} {...devChrome({ theme: theme as never, current: "home" as never, trail: [{ label: "Home" }], dockCurrent: "home" })}><HomeView {...(home as any)} /></SiteFrameView>
+        )}
+        {reader ? <SessionReader start={reader.key} at={reader.at} onClose={() => setReader(null)} onSession={(key) => setReader({ key, at: null })} /> : null}
+        {stepOpen ? <StepViewer key={stepOpen.id} source={source as never} view={view as never} openId={stepOpen.id} returnTo={stepOpen.from} onClose={() => setStepOpen(null)} /> : null}
+        {win ? <RepostWindow key={keyOf(win)} from={win} post={win.kind === "post" ? postOf(win.id) : null} start={viewName === "write" ? WRITING : undefined} help={win.kind === "help" ? <div style={{ background: t.module, borderRadius: 14, padding: 14 }} inert={true as never}>{helpCard(size)}</div> : null} onClose={() => setWin(null)} onSend={send} words={viewName === "window" && win.kind === "step" ? "Adding this to our payroll engine today. Constants with the tax year beside them, then tests before anything else." : ""} /> : null}
+        {copy ? <CopyReader key={JSON.stringify(copy)} piece={copy.piece} at={copy.at} onClose={() => setCopy(null)} /> : null}
+        <Toaster />
+      </RepostContext.Provider>
+    </TooltipProvider>
+  );
+}
+const WRITING = [{ text: "Trying Amara's order on our payroll. Rules table first, then the engine, then checks.", pieces: [] }, { text: "This is the prompt I ended up with. The part that mattered was reading every rate by name.", pieces: [{ kind: "step" as const, id: "d1n2" }] }];
+
+function PieceRow({ target, size }: { target: never; size: XSize }) { return <PieceCard target={target} size={size} comments={(target as { id?: string }).id === N[9] ? 3 : 0} />; }
+
+function Board({ size, children, top }: { size: XSize; children: ReactNode; top?: ReactNode }) {
+  return <div style={{ minHeight: "100vh", background: t.bg, color: t.text, fontFamily: FIGTREE }}><div style={{ maxWidth: 600, margin: "0 auto", paddingBottom: 48 }}>{top}{children}</div></div>;
+}
+const Label = ({ children }: { children: ReactNode }) => <h2 style={{ margin: 0, padding: "28px 16px 4px", fontFamily: FIGTREE, fontSize: 17, lineHeight: "24px", fontWeight: 600, color: t.text }}>{children}</h2>;
+const Panel = ({ children }: { children: ReactNode }) => <div style={{ background: t.surface, borderRadius: 12, margin: "8px 8px 0" }}>{children}</div>;
+
+function Chain({ size }: { size: XSize }) {
+  const [what, setWhat] = useState<"step" | "session" | "build">("step");
+  const target = what === "step" ? step(9) : what === "session" ? session(S.engine) : whole;
+  const [a, b, c] = chainOf(target);
+  return (
+    <Board size={size} top={
+      <div role="tablist" aria-label="What is reposted" style={{ position: "sticky", top: 0, zIndex: 4, background: t.bg, padding: "12px 16px", display: "flex", gap: 8 }}>
+        {(["step", "session", "build"] as const).map((k) => <button key={k} role="tab" aria-selected={what === k} onClick={() => setWhat(k)} style={{ ...plainButton, height: 36, padding: "0 14px", borderRadius: 999, background: what === k ? t.text : t.control, color: what === k ? t.bg : t.text, fontFamily: FIGTREE, fontSize: 14, fontWeight: 500 }}>{k === "step" ? "Step" : k === "session" ? "Session" : "Whole build"}</button>)}
+      </div>}>
+      <div key={what}>
+      <Label>Tom reposts it. Ana reposts Tom.</Label>
+      <Panel>{what === "build" ? <BuildCardAt size={size} line={<RepostLine people={[ANA, TOM]} size={size} />} /> : <Item size={size} line={<RepostLine people={[ANA, TOM]} size={size} />}><PieceRow target={target as never} size={size} /></Item>}</Panel>
+      <Label>Priya adds words</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={a} /></Item></Panel>
+      <Label>Tom reposts Priya’s words</Label>
+      <Panel><Item size={size} line={<RepostLine people={[TOM]} age="12 min" size={size} />}><WordsCard size={size} post={{ ...a, id: a.id }} /></Item></Panel>
+      <Label>Ana adds words to Priya’s</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={b} /></Item></Panel>
+      <Label>Kit adds words to Ana’s</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={c} /></Item></Panel>
+      </div>
+    </Board>
+  );
+}
+function BuildCardAt({ size, line }: { size: XSize; line: ReactNode }) {
+  const item = { kind: "build", key: "b", at: gallery.published_at, build: gallery, maker: AMARA, modelsUsed: [], plaque: gallery, classification: FACTS, engagement: { counts: { likes: 41, comments: 5 }, liked: false, saved: false } } as never;
+  return <Under size={size} line={line}>{size === "phone" ? <BuildPost item={item} srcByPath={SRC as never} now={NOW} /> : <BuildItem item={item} srcByPath={SRC as never} now={NOW} />}</Under>;
+}
+const Gone = ({ children }: { children: ReactNode }) => <div style={{ background: t.module, borderRadius: 14, padding: "14px 16px", fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.label }}>{children}</div>;
+function States({ size }: { size: XSize }) {
+  const a = chainOf(step(9))[0], c = chainOf(step(9))[2];
+  return (
+    <Board size={size}>
+      <Label>Amara edited the step afterwards</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={{ ...a, id: "s1", note: <>Changed since · <button type="button" onClick={() => toast("Opens Step 4 as it is now.")} style={{ ...plainButton, color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>See Step 4 now</button></> }} /></Item></Panel>
+      <Label>The step was removed</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={{ ...a, id: "s3", tile: <Gone>Step removed</Gone> }} /></Item></Panel>
+      <Label>Amara took her work out of the post</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={{ ...a, id: "s4", text: "Not how I'd write a tax engine.", replies: 0, likes: 0, reposts: 0, tile: <Gone>Removed by the builder</Gone> }} /></Item></Panel>
+      <Label>Ana deleted her post in the middle</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={{ ...c, id: "s5" }} gone={{ first: "Post removed" }} /></Item></Panel>
+      <Label>You blocked Ana</Label>
+      <Panel><Item size={size}><WordsCard size={size} post={{ ...c, id: "s6" }} gone={{ first: "Post from someone you blocked" }} /></Item></Panel>
+    </Board>
+  );
+}

@@ -1,0 +1,5 @@
+import type { ReactNode } from "react";
+const user = { id: "u-kit", email: "" } as any;
+const state = { session: null, user, profile: { id: "u-kit", username: "kit", display_name: "Kit Ward", avatar_url: null, is_admin: false } as any, isLoggedIn: true, isAdmin: false, isCreator: true, loading: false, profileLoading: false, signOut: async () => undefined, refreshProfile: async () => undefined };
+export const AuthProvider = ({ children }: { children: ReactNode }) => <>{children}</>;
+export const useAuth = () => state;
