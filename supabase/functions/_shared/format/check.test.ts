@@ -255,3 +255,29 @@ Deno.test("MC-04: the composed document limit is the intake's own, 400,000 chara
   assertEquals(MAX_COMPOSED_CHARS, MAX_RAW_TEXT_CHARS);
   assertEquals(MAX_COMPOSED_CHARS, 400_000);
 });
+
+Deno.test("LP-07: a link that says how the work fits together names parts the document holds, and a group says where it joined", () => {
+  const doc = example("iht");
+  const [a, b] = doc.sessions.map((s: Doc) => s.key);
+  const step = stepsOf(doc)[0].key;
+  const beside = (more: Doc = {}) => ({ id: "l1", kind: "parallel", parts: [{ type: "session", key: a }, { type: "session", key: b }], source: "session", intent: "recorded", ...more });
+  const at = doc.links.length;
+  const checked = (...links: Doc[]) => checkBuild({ ...doc, links: [...doc.links, ...links] });
+
+  const joined = checked(beside({ joined_in: step }));
+  assertEquals(joined.errors, []);
+  assert(!codes(joined.gaps).includes("no_join"));
+  for (const link of [beside(), beside({ joined_in: "not_recorded" })]) {
+    const open = checked(link);
+    assertEquals(open.errors, []);
+    assertEquals(open.gaps.filter((g) => g.code === "no_join").map((g) => g.path), [`/links/${at}`]);
+  }
+  // Work that stayed separate has no join to miss, and nor does a loop.
+  assert(!codes(checked(beside({ joined_in: "not_applicable" })).gaps).includes("no_join"));
+  assert(!codes(checked({ id: "l2", kind: "repeats", parts: [{ type: "step", node: step }], source: "session", intent: "recorded" }).gaps).includes("no_join"));
+
+  const missing = checked(beside({ parts: [{ type: "session", key: MARKER }, { type: "step", node: MARKER }], joined_in: MARKER, definition: { node: MARKER } }));
+  assertEquals(missing.errors.filter((e) => e.code === "missing_link").map((e) => e.path), [`/links/${at}/parts/0/key`, `/links/${at}/parts/1/node`, `/links/${at}/definition/node`, `/links/${at}/joined_in`]);
+  assert(!JSON.stringify(missing).includes(MARKER), "never repeats what was written");
+  assertEquals(checked(beside(), beside()).errors.map((e) => e.path), [`/links/${at + 1}/id`]);
+});

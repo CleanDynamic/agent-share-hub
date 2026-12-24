@@ -21,6 +21,7 @@ import { toolFor } from "@/lib/tools/registry";
 
 import { customEntryOf, CUSTOM_NAME_MAX } from "./customEntry";
 import { AGENT_TYPE, FILE_TYPE, TOOL_TYPE } from "./graph";
+import { importedFactsIn, type ImportedFacts } from "./importedFacts";
 import type { GroupRows } from "./importGroups";
 import type { ProposedNode, ProposedToolCall, TranscriptProposal } from "./intake";
 import { SESSION_TITLE_MAX, isTypedSession, todayDay, type SessionMeta } from "./making";
@@ -134,6 +135,10 @@ export interface ImportRun {
   steps: ReadonlyMap<number, StepRun>;
   /** What is not a prompt and stands as a step of its own: the nodes of an n8n run, a workflow's file. */
   tiles: readonly { type: string; title: string | null; payload: Record<string, Json>; sourceRef: ProposedNode["source_ref"] }[];
+  /** LP-07: when it ran and where it worked, and what in it went round or was started: what groups are proposed from. */
+  facts: ImportedFacts | null;
+  repeats: NonNullable<TranscriptProposal["repeats"]>;
+  starts: readonly RunLink[];
 }
 
 function subagentOf(node: ProposedNode, known: ReadonlySet<string>, calls: readonly ProposedToolCall[] | undefined): RunSubagent {
@@ -147,6 +152,29 @@ function subagentOf(node: ProposedNode, known: ReadonlySet<string>, calls: reado
     title: said(node.title).slice(0, TITLE_MAX) || null,
     payload: { subagent: true, system_prompt: "", ...(model ? { model: modelNameOf(model) } : null), ...facts, ...ownCallsOf(calls, said(raw.agent_id) || node.local_id) } as Record<string, Json>,
   };
+}
+
+/** LP-07: what a step's agents were started from, and whether a plan came first: a group the import can propose. */
+interface RunLink {
+  kind: "each" | "combines";
+  turn: number;
+  /** The setup every agent came from, by its name. */
+  setup?: string;
+  agents: number;
+}
+
+/** A step whose record holds a plan written before two or more of its subagents is a planner's; else each setup it started twice or more. */
+function startsOf(proposal: TranscriptProposal): RunLink[] {
+  const turns = proposal.events.filter((event) => event.kind === "prompt").map((event) => event.source_ref.index).sort((a, b) => a - b);
+  return turns.flatMap((turn, at): RunLink[] => {
+    const next = turns[at + 1] ?? Number.POSITIVE_INFINITY;
+    const inside = proposal.nodes.filter((node) => node.source_ref.index >= turn && node.source_ref.index < next);
+    const own = inside.filter((node) => isSubagent(node) && !said((node.payload as Raw).started_by));
+    const orderOf = (node: ProposedNode): number => (typeof (node.payload as Raw).order === "number" ? ((node.payload as Raw).order as number) : Number.POSITIVE_INFINITY);
+    const planned = inside.some((node) => node.type === "text" && (node.payload as Raw).variant === "plan" && !said((node.payload as Raw).subagent) && own.filter((agent) => orderOf(agent) > orderOf(node)).length > 1);
+    if (planned) return [{ kind: "combines", turn, agents: own.length }];
+    return (proposal.started ?? []).filter((one) => one.turn === turn && one.setup && one.agents > 1).map((one) => ({ kind: "each", turn, setup: one.setup as string, agents: one.agents }));
+  });
 }
 
 /** A Tool tile's name: the listed tool's, else a custom entry. */
@@ -238,6 +266,9 @@ export function runOfProposal(proposal: TranscriptProposal, harness: string | nu
     captured: { how: capture.kind, format: capture.format, ...(capture.version ? { version: capture.version } : null) },
     steps,
     tiles: proposal.nodes.flatMap((node) => tilesOf(node, tool)),
+    facts: importedFactsIn(proposal) ?? null,
+    repeats: proposal.repeats ?? [],
+    starts: startsOf(proposal),
   };
 }
 
@@ -319,6 +350,27 @@ export function runTiles(run: ImportRun | null, buildId: string, sessionKey: str
   }));
 }
 
+/** How many times something has to have started a turn before it is a loop: a hook's first is already the second time round. */
+const LOOP_TIMES = { hook: 1, loop: 2, schedule: 2, script: 2 } as const;
+
+/** LP-07: the links this import can propose, over the rows its steps landed as, for `linkProposals.ts`. Nothing here is a group yet. */
+function foundLinks(run: ImportRun, sessionKey: string, groups: readonly GroupRows[]): Record<string, Json>[] {
+  const landed = new Map(groups.map((group) => [(group.prompt.source_ref as { index?: number } | null)?.index ?? -1, group]));
+  const read = { source: "session", source_session: sessionKey, intent: "recorded" };
+  const loops = run.repeats.flatMap(({ by, name, turns, times }) => {
+    const parts = turns.flatMap((turn) => (landed.get(turn)?.prompt.id ? [{ type: "step", node: landed.get(turn)?.prompt.id as string }] : []));
+    return parts.length > 0 && times >= LOOP_TIMES[by] ? [{ kind: "repeats", parts, counts: { reported: times, included: parts.length }, found: by, ...(name ? { named: name } : null), ...read }] : [];
+  });
+  const starts = run.starts.flatMap(({ kind, turn, setup, agents }): object[] => {
+    const group = landed.get(turn);
+    if (!group?.prompt.id) return [];
+    const own = (group.inside ?? []).filter((row) => row.parent_id === group.prompt.id && row.id);
+    if (kind === "combines") return own.length > 1 ? [{ kind, parts: own.map((row) => ({ type: "step", node: row.id as string })), found: "plan", ...read }] : [];
+    return [{ kind, parts: [{ type: "step", node: group.prompt.id }], counts: { reported: agents, included: own.length }, found: "setup", named: setup as string, ...read }];
+  });
+  return [...loops, ...starts].map((link, at) => ({ id: `${sessionKey}:${at + 1}`, ...link }) as unknown as Record<string, Json>);
+}
+
 /** What the session's entry takes from the run. `groups` are the rows it was written with, which name the steps a model changed at. */
 export function runMeta(run: ImportRun | null, sessionKey: string, groups: readonly GroupRows[]): Partial<SessionMeta> {
   if (!run) return {};
@@ -326,7 +378,10 @@ export function runMeta(run: ImportRun | null, sessionKey: string, groups: reado
     const step = run.steps.get((group.prompt.source_ref as { index?: number } | null)?.index ?? -1);
     return step?.changedTo && group.prompt.id ? [{ from_node_id: group.prompt.id, model: step.changedTo }] : [];
   });
+  const links = foundLinks(run, sessionKey, groups);
   return {
+    ...(run.facts ? { imported: run.facts } : null),
+    ...(links.length > 0 ? { proposed_links: links } : null),
     ...(run.tool ? { tool: run.tool } : null),
     ...(run.model ? { model: run.model } : null),
     ...(isTypedSession(sessionKey) ? { date: run.day ?? todayDay() } : null),

@@ -32,7 +32,7 @@ import { useDatasetUse } from "@/hooks/useDatasetUse";
 import { listHelpRequests } from "@/lib/openbuilds/connections";
 import { QUIET_LINE } from "./tileRecipes";
 import { removedLine } from "@/components/compose/rebuildRemoved";
-import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, type ComponentProps, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { flushSync } from "react-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -174,6 +174,10 @@ import { refGroups, refLookup } from "@/lib/build/postRefs";
 import { makingWithGroupColours, previewGroupColour, withGroupColours, type ReferenceGroup } from "@/lib/build/referenceGroups";
 import { setReferenceGroups } from "@/lib/build/referenceGroupsWrite";
 import { NOTICE_ROOM, ReferenceNotice } from "./referencePieces";
+import { useWindowSize } from "./DetailsAside";
+import { THREE_PANELS_FROM } from "./detailsLayout";
+import { ModalShell } from "./ModalFrame";
+import { ProposalPanel, ProposalStrip, proposalHeading, type ConfirmedProposal } from "./ProposalPanel";
 import { OfflineStrip, SignedOutStrip, OtherTabStrip, Strips } from "./saveStrips";
 import { useConnectionWatch, useOffline, usePendingWrites, useReconnected } from "./usePendingWrites";
 import { useLeaveGuard } from "./useLeaveGuard";
@@ -215,7 +219,9 @@ import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSente
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { BuildLinksProvider, type LinkEdits } from "@/components/build/DefinedLinks";
 import { buildLinksOf, sessionsOfLink } from "@/lib/build/buildLinks";
-import { removeBuildLink, saveBuildLink, setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import { dismissProposal, removeBuildLink, saveBuildLink, saveProposal, setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import { linkPiecesOf } from "@/lib/build/linkPieces";
+import { linkProposalsOf } from "@/lib/build/linkProposals";
 import type { LinkAsk, MadeLink } from "@/lib/build/linkMaking";
 import { LINK_WRITE_COPY } from "@/lib/build/linkSentences";
 import type { BuildLink } from "@/lib/build/buildLinks";
@@ -508,14 +514,15 @@ function SandboxPageBody() {
   const useThis = useUseThis({ buildId, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSuggestion, takeGroup: prompts.takeGroupSuggestion, current: nodes.current });
   /* CN-02 H22: `?source=<step>&from=<source step>` opens the same panel for a change the rebuild's source made after the rebuild. */
   const sourceChange = useSourceChange({ build, tree: nodes.tree, steps: savedSteps, phone, track: buildHistory.track, take: prompts.takeSourceChange, current: nodes.current });
-  const strips =
-    sessionEnded || offline || twoTabs.changedElsewhere || useThis || sourceChange ? (
+  const stripsOf = (proposal: ReactNode) =>
+    proposal || sessionEnded || offline || twoTabs.changedElsewhere || useThis || sourceChange ? (
       <Strips>
         {sessionEnded ? <SignedOutStrip /> : null}
         {offline ? <OfflineStrip /> : null}
         {twoTabs.changedElsewhere ? <OtherTabStrip onShow={() => void twoTabs.showChanges()} /> : null}
         {useThis}
         {sourceChange}
+        {proposal}
       </Strips>
     ) : null;
   /* CA-17 P5: the sessions of a part, for its picker's "Also colour its sessions that have no colour", and the parts with the previewed colour on. */
@@ -1443,7 +1450,46 @@ function SandboxPageBody() {
       sayFailed(cause, LINK_WRITE_COPY.failed);
     }
   };
+  /** LP-07: the groups the imports point to, one at a time: grouped with what the builder changed, or not now. */
+  const onGroupProposal = async ({ key, link, others, defines, adds }: ConfirmedProposal): Promise<void> => {
+    setProposalOpen(false);
+    const id = adds ?? crypto.randomUUID();
+    try {
+      await track(LINK_WRITE_COPY.grouped, async () => {
+        const build = await ensureBuild();
+        await saveProposal(build, [{ ...link, id }, ...others], key, entryFor);
+        if (defines.length > 0) await prompts.setDefines(id, defines);
+        await refreshRecord(build);
+      }, { notice: true });
+    } catch (cause) {
+      // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
+      console.error("[Sandbox] proposed group not saved", cause);
+      sayFailed(cause, LINK_WRITE_COPY.failed);
+    }
+  };
+  const onNotNow = async (key: string): Promise<void> => {
+    setProposalOpen(false);
+    try {
+      await track(LINK_WRITE_COPY.notNow, async () => {
+        const build = await ensureBuild();
+        await dismissProposal(build, key);
+        await refreshRecord(build);
+      }, { notice: true });
+    } catch (cause) {
+      // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
+      console.error("[Sandbox] proposal not left out", cause);
+      sayFailed(cause, LINK_WRITE_COPY.failed, () => void onNotNow(key));
+    }
+  };
   const linkBuild = useMemo(() => ({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, built: Object.values(builtBySessionKey).flat() }), [steps, groups, listFacts.names, groupOutputsByStep, builtBySessionKey]);
+
+  const linkPieces = useMemo(() => linkPiecesOf(linkBuild), [linkBuild]);
+  const proposals = useMemo(() => (compose.isOwner ? linkProposalsOf({ making: references.making, build: linkBuild, pieces: linkPieces, tree: nodes.tree }) : []), [compose.isOwner, references.making, linkBuild, linkPieces, nodes.tree]);
+  const { width: windowWidth } = useWindowSize();
+  const detailsBeside = !phone && windowWidth >= THREE_PANELS_FROM;
+  const [proposalOpen, setProposalOpen] = useState(false);
+  const proposalPanel = (headless: boolean) =>
+    proposals.length > 0 ? <ProposalPanel key={proposals[0].key} proposal={proposals[0]} waiting={proposals.length} build={linkBuild} pieces={linkPieces} phone={phone} headless={headless} onGroup={(made) => void onGroupProposal(made)} onNotNow={(key) => void onNotNow(key)} /> : undefined;
 
   /** CA-06 P4: a session's colour, or none; an old build's run of typed prompts has no colour button, so is never here. */
   const onSessionColour = useCallback(
@@ -3547,7 +3593,7 @@ function SandboxPageBody() {
         loadError={compose.loadError ?? undefined}
         save={mergeSave(viewProps.save, thread.save, writesFailed ? "error" : "idle", offline ? "offline" : "idle", sessionEnded ? "paused" : "idle")}
         pendingWrites={pending}
-        strips={strips}
+        strips={stripsOf(proposals.length > 0 && !detailsBeside ? <ProposalStrip proposal={proposals[0]} onShow={() => setProposalOpen(true)} /> : null)}
         lastSavedAt={latestOf(viewProps.lastSavedAt, thread.lastSavedAt)}
         onRetrySave={onRetrySave}
         onPublish={onPublish}
@@ -3584,10 +3630,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -3824,6 +3870,11 @@ function SandboxPageBody() {
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
+      {proposals.length > 0 ? (
+        <ModalShell open={proposalOpen && !detailsBeside} onOpenChange={setProposalOpen} title={proposalHeading(proposals[0])} testId="proposal-dialog">
+          <div style={phone ? undefined : { overflowY: "auto", padding: 24 }}>{proposalPanel(true)}</div>
+        </ModalShell>
+      ) : null}
       <LinkMaking ask={linkAsk} onClose={() => setLinkAsk(null)} onSave={(made) => void onMakeLink(made)} adds={{ file: () => setAddCodeWhereOpen(true), setup: () => setAddAgentOpen(true) }} />
       <AddCheckDialog open={addCheckOpen} onOpenChange={(open) => { setAddCheckOpen(open); if (!open) setReviewed(null); }} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={reviewed?.id ?? testedStepOf(steps, afterStep?.id ?? null)} reviewedBy={reviewed} />
       <AddCodeWhereDialog

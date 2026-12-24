@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
+import { beforeProposal } from "../fixtures/map-visualiser/loops";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
@@ -465,7 +466,40 @@ test.describe("the loops walk", () => {
   }
 
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-07: an import proposes, the builder confirms (10)", async () => {});
+  for (const phone of [false, true]) {
+    test(`LP-07: an import proposes, the builder confirms, at ${phone ? 390 : 1440} (10)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const seed = draftSeed("cli") as Record<string, Record<string, unknown>[]>;
+      const proposed = { ...seed, builds: seed.builds.map((row) => (row.id === cli.build.id ? { ...row, making: beforeProposal(row.making as Record<string, unknown>) } : row)) };
+      const { page, errors, close } = await open(browser, proposed, `/compose/${cli.build.id}`, phone);
+      await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+      const show = async () => {
+        if (phone) await page.getByTestId("proposal-show").click();
+        return page.getByTestId("proposal-panel");
+      };
+      let panel = await show();
+      await expect(panel.getByTestId("proposal-why")).toHaveText("Each worked in its own worktree of typed-config");
+      await expect(panel.getByRole("checkbox")).toHaveCount(3);
+      await expect(panel.getByTestId("proposal-where")).toContainText("Step 14 · Merge the three branches");
+      await expect(page.locator('[data-testid="link-group"][data-group-kind="beside"]')).toHaveCount(0);
+      if (!phone) await bring(page, idOf(cli, "Replace reads in build and serve"), 480);
+      await frame(page, phone ? "lp-07-proposal-390" : "10-comp-proposal");
+      // Not now leaves the build as it was, and it does not ask again.
+      await panel.getByRole("button", { name: "Not now" }).click();
+      await expect(page.getByTestId("proposal-panel")).toHaveCount(0);
+      await expect(page.locator('[data-testid="link-group"][data-group-kind="beside"]')).toHaveCount(0);
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      panel = await show();
+      await panel.getByRole("button", { name: "Group them" }).click();
+      const group = page.locator('[data-testid="link-group"][data-group-kind="beside"]').first();
+      await expect(group).toContainText("3 sessions ran beside each other");
+      await expect(page.getByTestId("proposal-panel")).toHaveCount(0);
+      await group.evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 120));
+      await frame(page, `lp-07-grouped-${phone ? 390 : 1440}`);
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
   test.fixme("LP-08: the readers keep parentage, and take a repeated history out", async () => {});
   test.fixme("LP-09: a turn is pinned to the version it used (08)", async () => {});
   test.fixme("LP-10: Copy gives what runs (09)", async () => {});

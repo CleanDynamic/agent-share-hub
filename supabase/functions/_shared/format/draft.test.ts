@@ -162,3 +162,14 @@ Deno.test("supabase/tests/mc06-iht-rows.json is draftOf's rows of the iht exampl
   if (Deno.env.get("UPDATE_FORMAT")) await Deno.writeTextFile(path, `${JSON.stringify(ihtRows())}\n`);
   assertEquals(JSON.parse(await Deno.readTextFile(path)), ihtRows());
 });
+
+Deno.test("LP-07: how the sessions fit together waits as a proposal on the first session, and is no use of a piece", () => {
+  const doc = iht();
+  const plain = draftOf(doc, () => true);
+  assert(plain.sessions.every((s) => !("composed_key" in s.meta) && !("proposed_links" in s.meta)));
+  const link = { id: "l1", kind: "parallel", parts: doc.sessions.slice(0, 2).map((s: { key: string }) => ({ type: "session", key: s.key })), joined_in: "not_recorded", source: "session", intent: "recorded" };
+  const rows = draftOf({ ...doc, links: [...doc.links, link] }, () => true);
+  assertEquals(rows.sessions[0].meta.proposed_links, [{ ...link, found: "composed" }]);
+  assertEquals(rows.sessions.map((s) => s.meta.composed_key), doc.sessions.map((s: { key: string }) => s.key));
+  assertEquals(rows.nodes, plain.nodes);
+});

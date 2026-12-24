@@ -32,6 +32,9 @@ export const STEP_KINDS = ["prompt", "code_prompt", "manual", "check"] as const;
 /** What a step can hold: the tile kinds of tileSections.ts that are not steps, the Result or a session, plus command and text. */
 export const PIECE_KINDS = ["code", "file", "tool", "agent", "team", "decision", "system_prompt", "dataset", "retrieval", "repo", "command", "text"] as const;
 
+/** LP-07: the links whose members work side by side, so their work can come together. */
+const GROUP_KINDS = new Set(["parallel", "each", "combines"]);
+
 /** Words a model reaches for when it makes an output a step. Each is an output, never a step. */
 const OUTPUT_WORDS = new Set<string>([...PIECE_KINDS.filter((k) => k !== "command"), "plan", "workflow", "output", "result", "document", "image"]);
 
@@ -333,8 +336,30 @@ export function checkBuild(input: unknown): CheckResult {
   const must = (value: unknown, path: string, ok: (k: string) => boolean, what: string) => {
     if (typeof value === "string" && !ok(value)) err("missing_link", path, `Names ${what} the document does not hold.`);
   };
+  // LP-07: a link that says how the work fits together names its parts; it holds none, and a group says where its work came together.
+  const linkIds = new Set<string>();
+  const buildLink = (link: Obj, path: string) => {
+    if (typeof link.id === "string") {
+      if (linkIds.has(link.id)) err("duplicate_key", `${path}/id`, "Two links have this id.");
+      linkIds.add(link.id);
+    }
+    const isStep = (k: string) => stepKeys.has(k) || pieceKeys.has(k);
+    list(link.parts).forEach((part, i) => {
+      if (!isObj(part)) return;
+      if (part.type === "session") must(part.key, `${path}/parts/${i}/key`, (k) => sessionKeys.has(k), "a session");
+      if (part.type === "step") must(part.node, `${path}/parts/${i}/node`, isStep, "a step or piece");
+      if (part.type === "agent") must(part.node, `${path}/parts/${i}/node`, anyKey, "an agent");
+    });
+    if (isObj(link.definition)) must(link.definition.node, `${path}/definition/node`, anyKey, "a piece");
+    must(link.source_session, `${path}/source_session`, (k) => sessionKeys.has(k), "a session");
+    const joined = link.joined_in;
+    if (joined === undefined || joined === "not_recorded") {
+      if (GROUP_KINDS.has(String(link.kind))) gap("no_join", path, "A group with no join: the sources do not record where its work came together. Say so to the builder; do not add a step for it.");
+    } else if (joined !== "not_applicable") must(joined, `${path}/joined_in`, isStep, "a step or piece");
+  };
   list(doc.links).forEach((link, l) => {
     if (!isObj(link)) return;
+    if ("kind" in link) return buildLink(link, `/links/${l}`);
     must(link.from, `/links/${l}/from`, (k) => pieceKeys.has(k), "a piece");
     must(link.to, `/links/${l}/to`, (k) => stepKeys.has(k) || pieceKeys.has(k), "a step or piece");
   });

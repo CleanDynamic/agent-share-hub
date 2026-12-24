@@ -196,6 +196,12 @@ export interface ParseResult<
   capture?: ProposedCapture;
   /** MC-11: session changes with their turn, from readers that record them. Absent otherwise. */
   session_events?: SessionEvent[];
+  /** LP-07: where the session worked and what started it, as the source records it. Absent when it says none of it. */
+  place?: ProposedPlace;
+  /** LP-07: what the source records starting another turn by itself: a hook, the harness's own loop, a scheduled task or a script. */
+  repeats?: ProposedRepeat[];
+  /** LP-07: the agents each step started, by the setup the call named. Counted from the calls, so an agent whose log was not sent counts too. */
+  started?: ProposedStart[];
   /**
    * MC-12: the other branches the source holds (an edit, a regeneration, a
    * rewind), offered in review and never read as prompts that followed. Absent
@@ -214,6 +220,42 @@ export interface ParseResult<
    * and asks the builder what they changed. Absent when it carries none.
    */
   reuse?: ReuseCredit[];
+}
+
+/**
+ * LP-07: a session's place beside others. A folder is its last name only. A
+ * branch is said and proves nothing: `worktree` is set only when the folder or
+ * a list of worktrees says that the session had a copy of its own.
+ */
+export interface ProposedPlace {
+  /** The session's id in its harness. */
+  log?: string;
+  repository?: string;
+  worktree?: string;
+  branch?: string;
+  /** What the record says started it: another session's `log`, or "team:" and the team's name. */
+  launched_from?: string;
+  /** Its first and last recorded times, as UTC. Absent when any of them does not say its zone. */
+  from?: string;
+  to?: string;
+}
+
+/** LP-07: something that started another turn by itself. `turns` are the steps it went round in, by `source_ref.index`. */
+export interface ProposedRepeat {
+  by: "hook" | "loop" | "schedule" | "script";
+  /** The hook's event, the harness's command or the script's file name. */
+  name: string | null;
+  turns: number[];
+  /** How many times it started one. */
+  times: number;
+}
+
+/** LP-07: agents one step started from one setup. */
+export interface ProposedStart {
+  turn: number;
+  /** The setup's name as the call gives it; null when it names none. */
+  setup: string | null;
+  agents: number;
 }
 
 /**

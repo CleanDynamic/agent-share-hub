@@ -14,6 +14,24 @@ export const CLI_LINKS = {
   reviews: "50000003-0000-4000-8000-000000000004",
 } as const;
 
+/** LP-07: what the imports of Sessions 4, 5 and 6 recorded, by their number. One launch, three worktrees; Session 6's log has no times. */
+export const CLI_IMPORTED: Readonly<Record<number, Record<string, string>>> = {
+  4: { from: "2026-11-05T10:02:00.000Z", to: "2026-11-05T10:31:00.000Z", repository: "typed-config", worktree: "wire-commands", branch: "feat/wire-commands", launched_from: "team:typed-config" },
+  5: { from: "2026-11-05T10:04:00.000Z", to: "2026-11-05T10:28:00.000Z", repository: "typed-config", worktree: "v1-fixtures", branch: "test/v1-fixtures", launched_from: "team:typed-config" },
+  6: { repository: "typed-config", worktree: "error-messages", branch: "fix/error-messages", launched_from: "team:typed-config" },
+};
+
+/** A build's `making` before anyone said how its work fits together, with what those three imports recorded. */
+export function beforeProposal<T extends { session_order?: unknown; sessions_meta?: unknown }>(making: T): T {
+  const { links: _links, ...rest } = making as T & { links?: unknown };
+  const order = (making.session_order ?? []) as string[];
+  const meta = Object.fromEntries(Object.entries(making.sessions_meta as Record<string, Record<string, unknown>>).map(([key, { parallelWith: _beside, ...entry }]) => {
+    const imported = CLI_IMPORTED[order.indexOf(key) + 1];
+    return [key, imported ? { ...entry, imported } : entry];
+  }));
+  return { ...rest, sessions_meta: meta } as T;
+}
+
 /* `order`: a step's place for each piece it came back with, subagents and outputs in one count, as its session recorded them. */
 const plan = (items: string[]) => ({ later: true, variant: "plan", text: items.map((item) => `- ${item}`).join("\n"), plan: { kind: "proposed_approach", items: items.map((text) => ({ text, recorded_state: "completed" })) } });
 

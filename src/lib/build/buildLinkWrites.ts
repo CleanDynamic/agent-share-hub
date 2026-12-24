@@ -9,6 +9,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { redactSecrets } from "@/lib/secrets/scan";
 
 import { besidePairs, buildLinksOf, sessionsOfLink, storedLinksOf, RULE_LINES, type BuildLink, type BuildLinkPart, type LinkCounts } from "./buildLinks";
+import { withAnswered } from "./linkProposals";
 import { patchMaking, sessionsMetaOf, type SessionMeta } from "./making";
 import { extrasOf, togetherChanges, withExtras } from "./sessionFacts";
 
@@ -151,6 +152,11 @@ export function withTogether(making: Raw, key: string, next: readonly string[], 
   return { ...withRaw(making, links), ...(Object.keys(changes).length > 0 ? { sessions_meta: entries } : null) };
 }
 
+/* ── LP-07: proposals ── */
+
+/** `making` with a proposal grouped: its link and the sentences written beside it, and that it was answered. */
+export const withProposal = (making: Raw, links: readonly BuildLink[], answered: string, entryFor: EntryFor = nobody): Raw => withAnswered(links.reduce((now, link) => withLink(now, link, entryFor), making), answered);
+
 /* ── copies ── */
 
 /** Where a piece went in a copy: its new id or key, or null when it did not come along. */
@@ -194,6 +200,9 @@ const whole = (before: Raw, after: Raw): Raw | null => (before === after ? null 
 export const saveBuildLink = (buildId: string, link: BuildLink, entryFor?: EntryFor): Promise<Raw> => patchMaking(buildId, (making) => whole(making, withLink(making, link, entryFor)));
 export const removeBuildLink = (buildId: string, id: string): Promise<Raw> => patchMaking(buildId, (making) => whole(making, withoutLink(making, id)));
 export const setSessionsTogether = (buildId: string, key: string, next: readonly string[], entryFor?: EntryFor): Promise<Raw> => patchMaking(buildId, (making) => whole(making, withTogether(making, key, next, entryFor)));
+export const saveProposal = (buildId: string, links: readonly BuildLink[], answered: string, entryFor?: EntryFor): Promise<Raw> => patchMaking(buildId, (making) => whole(making, withProposal(making, links, answered, entryFor)));
+/** Not now: no link, no session and no step is written, only that it was asked. */
+export const dismissProposal = (buildId: string, answered: string): Promise<Raw> => patchMaking(buildId, (making) => whole(making, withAnswered(making, answered)));
 /** Links that came with a copy, after the ones the build has. */
 export const addCopiedLinks = (buildId: string, links: readonly Json[]): Promise<unknown> => (links.length === 0 ? Promise.resolve() : patchMaking(buildId, (making) => ({ links: [...rawLinks(making), ...links] })));
 

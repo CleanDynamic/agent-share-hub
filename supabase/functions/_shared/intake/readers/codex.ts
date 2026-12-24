@@ -34,12 +34,14 @@
 // Token counts are never added up. Reasoning is not carried.
 // =============================================================================
 
+import { entryText } from "../bundle.ts";
 import type { ParseOptions, ParseResult, ProposedEvent, SourceRef } from "../envelope.ts";
 import { mark } from "../inferred.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
 import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { jsonLines } from "./claude-code.ts";
+import { placeOf, remoteName, RepeatLog, scriptsIn } from "./beside.ts";
 import { SessionDraft } from "./pieces.ts";
 import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
@@ -192,6 +194,13 @@ function patchFiles(patch: string): { path: string; source: string | null; secti
   return files;
 }
 
+/** The thread that started this one, when the header says it is a subagent's. */
+export function parentThreadOf(meta: Rec): string | null {
+  const source = isRec(meta.source) ? meta.source : {};
+  const spawn = isRec(source.subagent) && isRec(source.subagent.thread_spawn) ? source.subagent.thread_spawn : {};
+  return str(spawn.parent_thread_id) ?? str(meta.parent_thread_id);
+}
+
 interface Pending {
   localId: string | null;
   step: ProposedEvent<Source, "prompt"> | null;
@@ -208,6 +217,8 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   const pending = new Map<string, Pending>();
   let sessionId: string | null = null;
   let version: string | null = null;
+  let launchedFrom: string | null = null;
+  let repository: string | null = null;
   let reasoning = 0;
   let otherTools = 0;
   let otherEvents = 0;
@@ -359,6 +370,8 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
         const git = isRec(payload.git) ? payload.git : isRec(meta.git) ? meta.git : {};
         const branch = str(git.branch);
         if (branch) draft.session("branch", branch, at);
+        launchedFrom ??= parentThreadOf(meta);
+        repository ??= remoteName(str(git.repository_url));
         break;
       }
       case "turn_context": {
@@ -435,6 +448,8 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   }
   if (missing > 0) reading.missing_references.push(`${missing} message ${missing === 1 ? "block is" : "blocks are"} kept by the rollout as missing.`);
 
+  const place = placeOf({ cwd: draft.cwd, log: sessionId, branch: draft.sessionEvents.find((e) => e.kind === "branch")?.value, launched_from: launchedFrom, repository, times: lines.map(({ rec }) => str(rec.timestamp)) });
+  const repeats = new RepeatLog().found(draft.events, scriptsIn(bundle.entries.map((e) => ({ name: e.name, text: () => entryText(e) })), draft.nodes));
   const warnings = lossWarnings(reading);
   return {
     envelope: {
@@ -458,6 +473,8 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
       warnings,
       capture: { harness: "codex", kind: "session_log", format, version: version },
       session_events: draft.sessionEvents,
+      ...(place ? { place } : {}),
+      ...(repeats.length > 0 ? { repeats } : {}),
     },
     reading,
     sessionId,

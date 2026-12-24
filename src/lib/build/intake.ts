@@ -136,6 +136,10 @@ export interface TranscriptProposal {
   capture?: { harness: string | null; kind: "export_file" | "session_log" | "paste" | "share_page"; format: string; version: string | null };
   /** MC-11: what changed in the session, by turn. RT-10 reads the models. */
   session_events?: { turn: number; kind: string; value: string | null; at: string | null }[];
+  /** LP-07: where it worked, what went round by itself and the agents each step started. Read by `linkProposals.ts`. */
+  place?: { log?: string; repository?: string; worktree?: string; branch?: string; launched_from?: string; from?: string; to?: string };
+  repeats?: { by: "hook" | "loop" | "schedule" | "script"; name: string | null; turns: number[]; times: number }[];
+  started?: { turn: number; setup: string | null; agents: number }[];
 }
 
 /** Rejected over this by the function, with a 413 that says to split the paste. */
@@ -224,6 +228,9 @@ export async function requestProposal(
     warnings: proposal.warnings ?? [],
     ...(proposal.capture ? { capture: proposal.capture } : null),
     ...(proposal.session_events ? { session_events: proposal.session_events } : null),
+    ...(proposal.place ? { place: proposal.place } : null),
+    ...(proposal.repeats ? { repeats: proposal.repeats } : null),
+    ...(proposal.started ? { started: proposal.started } : null),
   };
 }
 

@@ -44,6 +44,7 @@
 
    - LP-06 `&ask=beside|repeats|started` on `list`: the questions of a group made by hand, about Session 4, Steps 15 to 18 or Step 3. The
      menus open the same ones. `&links=none` is the build before any of them is made. Nothing is kept.
+   - LP-07 `&propose=1` on `list`: the build before any of them, with what the imports of Sessions 4, 5 and 6 recorded, and the group they point to.
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
 
@@ -73,7 +74,7 @@ import { nestComments, type BuildComment } from "@/lib/social";
 import { MediaViewerProvider } from "@/components/post/media/MediaViewer";
 import { PostThread } from "@/components/post/PostThread";
 import { PostRefsProvider } from "@/components/post/RefLinks";
-import { useIsPhone, useWidthTier } from "@/components/shell/useMinWidth";
+import { useIsPhone, useMinWidth, useWidthTier } from "@/components/shell/useMinWidth";
 import { CONNECTED_COMMENTS, CONNECTED_MEDIA_BY_ID, CONNECTED_NAMES, CONNECTED_RESPONSE, CONNECTED_SRC, connectedBuild } from "@/dev/fixtures/connected";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { groupKey } from "@/lib/build/graph";
@@ -102,7 +103,13 @@ import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { sessionsMetaOf, type Making } from "@/lib/build/making";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
-import { parseLinkTo } from "@/lib/build/linkGroups";
+import { parseLinkTo, type LinkBuild } from "@/lib/build/linkGroups";
+import { linkPiecesOf } from "@/lib/build/linkPieces";
+import { linkProposalsOf } from "@/lib/build/linkProposals";
+import { extrasOf } from "@/lib/build/sessionFacts";
+import { DETAILS_GAP, DETAILS_MIN, DETAILS_PAD, THREE_PANELS_FROM } from "@/pages/site/compose/detailsLayout";
+import { ModalShell } from "@/pages/site/compose/ModalFrame";
+import { ProposalPanel, ProposalStrip, proposalHeading } from "@/pages/site/compose/ProposalPanel";
 import { buildLinksOf } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
@@ -119,6 +126,7 @@ import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/de
 import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
+import { beforeProposal } from "../../../e2e/fixtures/map-visualiser/loops";
 import { isTileRuleName, loopGroupOf, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
@@ -161,12 +169,45 @@ function withoutLinks<B extends { making: Making; groups: SessionGroup[] }>(buil
   const meta = Object.fromEntries(Object.entries(sessionsMetaOf(build.making)).map(([key, { parallelWith: _beside, ...entry }]) => [key, entry]));
   return { ...build, making: { ...making, sessions_meta: meta } as Making, groups: build.groups.map((group) => (group.extras?.parallelWith ? { ...group, extras: { ...group.extras, parallelWith: undefined } } : group)) };
 }
+/** LP-07: the same build with what its imports recorded, so the group they point to is proposed. */
+function withProposed<T extends { making: unknown; groups: readonly SessionGroup[] }>(build: T): T {
+  const making = beforeProposal(build.making as Making);
+  const meta = sessionsMetaOf(making);
+  return { ...build, making, groups: build.groups.map((group) => ({ ...group, extras: extrasOf(meta[groupKey(group)]) })) };
+}
 /** LP-06: what `&ask=` asks about, on the CLI build. */
 function demoAsk(name: string | null, steps: readonly Step[], groups: readonly SessionGroup[]): LinkAsk | null {
   const at = (number: number) => steps.find((step) => step.number === String(number))?.id ?? "";
   if (name === "beside") return { kind: "beside", session: groups.find((group) => group.number === 4)?.key ?? "" };
   if (name === "repeats") return { kind: "repeats", steps: [15, 16, 17, 18].map(at) };
   return name === "started" ? { kind: "started", step: at(3) } : null;
+}
+/** LP-07: the proposal where the composer puts it: beside the steps when Details stands there, else behind one line above them. */
+function ProposedShot({ build, making, children }: { build: LinkBuild; making: unknown; children: React.ReactNode }) {
+  const phone = useIsPhone();
+  const beside = useMinWidth(THREE_PANELS_FROM);
+  const [open, setOpen] = useState(false);
+  const pieces = useMemo(() => linkPiecesOf(build), [build]);
+  const [proposal] = useMemo(() => linkProposalsOf({ making, build, pieces }), [making, build, pieces]);
+  if (!proposal) return <>{children}</>;
+  const panel = (headless: boolean) => <ProposalPanel proposal={proposal} build={build} pieces={pieces} phone={phone} headless={headless} onGroup={() => setOpen(false)} onNotNow={() => setOpen(false)} />;
+  if (beside) {
+    return (
+      <div style={{ display: "flex", alignItems: "flex-start", gap: DETAILS_GAP }}>
+        <div style={{ flex: "1 1 auto", minWidth: 0 }}>{children}</div>
+        <div style={{ position: "sticky", top: DETAILS_GAP, width: DETAILS_MIN, flexShrink: 0, boxSizing: "border-box", padding: DETAILS_PAD }}>{panel(false)}</div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <ProposalStrip proposal={proposal} onShow={() => setOpen(true)} />
+      {children}
+      <ModalShell open={open} onOpenChange={setOpen} title={proposalHeading(proposal)} testId="proposal-dialog">
+        <div style={phone ? undefined : { overflowY: "auto", padding: 24 }}>{panel(true)}</div>
+      </ModalShell>
+    </>
+  );
 }
 const DEMO_BUILD = "connected-bakery";
 function demoRows(): BuildComment[] {
@@ -222,7 +263,8 @@ function ConnectedShots(_: DesignPageProps) {
   const extra = params.get("extra") === "sw05a";
   const bare = params.get("links") === "none";
   const whole = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
-  const build = useMemo(() => (bare ? withoutLinks(whole) : whole), [bare, whole]);
+  const proposing = params.get("propose") !== null;
+  const build = useMemo(() => (proposing ? withProposed(whole) : bare ? withoutLinks(whole) : whole), [proposing, bare, whole]);
   const { steps, groups, making, post } = build;
   const [ask, setAsk] = useState<LinkAsk | null>(() => demoAsk(params.get("ask"), steps, groups));
   const registry = useMemo<PartRegistry>(() => new Map(), []);
@@ -417,7 +459,7 @@ function ConnectedShots(_: DesignPageProps) {
       <PartRegistryProvider registry={registry}>
         <BuildLinksProvider making={making} build={linkBuild} edits={{ save: none, remove: none, ask: setAsk }}>
           <GroupLabelsProvider making={making}>
-            <BuildList {...props} />
+            {proposing ? <ProposedShot build={linkBuild} making={making}><BuildList {...props} /></ProposedShot> : <BuildList {...props} />}
             {/* LP-05: a group's window as the composer opens it. */}
             <PartWindow steps={steps} groups={groups} names={props.names} outputs={props.outputs} open={groupOpen} onClose={() => setGroupOpen(null)} onGo={(to) => setGroupOpen(parseLinkTo(to) ? to : null)} audience="maker" />
             <LinkMaking ask={ask} onSave={() => setAsk(null)} onClose={() => setAsk(null)} adds={{ file: none, setup: none }} />

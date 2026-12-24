@@ -135,6 +135,21 @@ PROMPTS["lp-06"] = {
   ],
 };
 
+// LP-07: the group three imports point to, in the details column, and behind its line where the column is not beside the steps.
+PROMPTS["lp-07"] = {
+  states: [
+    { name: "proposal", shot: "list", build: "cli", group: "parallel", window: true, query: "&propose=1", see: ["Each worked in its own worktree of typed-config", "Group them"], do: async (page) => {
+      const show = page.getByTestId("proposal-show");
+      if (await show.isVisible()) await show.click();
+      await page.getByTestId("proposal-panel").waitFor({ timeout: 10000 });
+      await page.getByTestId("proposal-why").scrollIntoViewIfNeeded();
+      // The panel stands beside Session 4, as the composer has it.
+      if (page.viewportSize().width > 1100) await page.locator("[data-node-id]", { hasText: "Replace reads in build and serve" }).first().evaluate((card) => window.scrollBy(0, card.getBoundingClientRect().top - 160));
+    } },
+    { name: "strip", shot: "list", build: "cli", group: "parallel", window: true, query: "&propose=1", see: [/^Sessions that ran beside each other/], do: async (page) => page.evaluate(() => window.scrollTo(0, 0)) },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

@@ -52,7 +52,18 @@
     "links": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/Link"
+        "if": {
+          "type": "object",
+          "required": [
+            "kind"
+          ]
+        },
+        "then": {
+          "$ref": "#/$defs/BuildLink"
+        },
+        "else": {
+          "$ref": "#/$defs/Link"
+        }
       }
     },
     "classification": {
@@ -1162,6 +1173,290 @@
           "$ref": "#/$defs/Key"
         }
       }
+    },
+    "BuildLink": {
+      "type": "object",
+      "description": "How sessions, steps and agents worked together. It names pieces by key and holds none of its own.",
+      "required": [
+        "id",
+        "kind",
+        "parts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Key"
+        },
+        "kind": {
+          "enum": [
+            "repeats",
+            "parallel",
+            "each",
+            "waits",
+            "combines",
+            "custom"
+          ]
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/LinkPart"
+          }
+        },
+        "definition": {
+          "type": "object",
+          "required": [
+            "node"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/Key"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        },
+        "what": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "until": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "limit": {
+          "type": "object",
+          "required": [
+            "n",
+            "of"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "n": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "of": {
+              "enum": [
+                "times",
+                "cycles",
+                "turns",
+                "tool_calls",
+                "minutes",
+                "usd",
+                "retries",
+                "depth",
+                "agents"
+              ]
+            }
+          }
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "when": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "then": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "continue": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "stop": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reported": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "enum": [
+                    "chosen_during",
+                    "not_recorded"
+                  ]
+                }
+              ]
+            },
+            "included": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "at_once": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "enum": [
+                    "not_recorded"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "tasks": {
+          "anyOf": [
+            {
+              "enum": [
+                "chosen_during"
+              ]
+            },
+            {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            }
+          ]
+        },
+        "joined_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Key"
+            },
+            {
+              "enum": [
+                "not_recorded",
+                "not_applicable"
+              ]
+            }
+          ]
+        },
+        "source": {
+          "enum": [
+            "file",
+            "session",
+            "you_said",
+            "built_in"
+          ]
+        },
+        "source_session": {
+          "$ref": "#/$defs/Key"
+        },
+        "intent": {
+          "enum": [
+            "set_up",
+            "recorded"
+          ]
+        }
+      }
+    },
+    "LinkPart": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": [
+            "step",
+            "session",
+            "agent",
+            "person",
+            "code",
+            "custom"
+          ]
+        },
+        "node": {
+          "$ref": "#/$defs/Key"
+        },
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "step",
+                  "agent"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "node"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "session"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "custom"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ]
+          }
+        }
+      ]
     },
     "Classification": {
       "type": "object",

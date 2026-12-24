@@ -45,6 +45,7 @@ import { sha256Text } from "../content-hash.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
 import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
+import { placeOf, RepeatLog, scriptsIn, StartLog } from "./beside.ts";
 import { SessionDraft } from "./pieces.ts";
 import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
@@ -232,6 +233,10 @@ interface WalkContext {
   pending: Map<string, Pending>;
   seenBlocks: Set<string>;
   readSubagents: Set<string>;
+  repeats: RepeatLog;
+  started: StartLog;
+  /** The team the session was in, when its records name one. */
+  team: { name: string | null };
   counts: { replayed: number; meta: number; toolResults: number; otherTools: number; partial: number; thinking: number; spilledFound: number; spilledMissing: number; subagentMissing: number };
 }
 
@@ -267,6 +272,11 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
     localId = draft.plan({ kind: "proposed_approach", heading: headingOf(input.plan), text: input.plan, items: planItems(input.plan), states_from: "Claude Code's plan mode", at, ref: r, subagent: sub });
   } else if (name !== "Task" && name !== "Agent") {
     ctx.counts.otherTools += 1;
+  }
+  if (sub === null) {
+    if (name === "Task" || name === "Agent") ctx.started.add(turnOf(ctx), str(input.subagent_type));
+    // A job set to run once goes round nothing.
+    if (name === "CronCreate" && input.recurring !== false) ctx.repeats.set("schedule", name, str(input.prompt));
   }
   // RT-10: every call by its name; an MCP tool with the server its name carries.
   const mcp = mcpName(name);
@@ -361,6 +371,19 @@ function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: st
   }
 }
 
+/** The step a record falls in, by its turn; null before the first prompt. */
+const turnOf = (ctx: WalkContext): number | null => ctx.draft.openStep?.source_ref.index ?? null;
+
+/** Claude Code's own loop: the words `/loop` was given, without how often. */
+function loopedPrompt(text: string): string | null {
+  if (!/<command-name>\/loop<\/command-name>/.test(text)) return null;
+  const given = text.match(/<command-args>([\s\S]*?)<\/command-args>/)?.[1].trim() ?? "";
+  return given.replace(/^\d+\s*(?:s|m|h|d)\s+/i, "") || null;
+}
+
+/** The hook that sent the harness back to work, in Claude Code's own words. */
+const hookOf = (text: string): string | null => text.match(/^\s*(Stop|SubagentStop|TaskCompleted|TeammateIdle) hook feedback:/)?.[1] ?? null;
+
 function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void {
   const message = isRec(rec.message) ? rec.message : {};
   const content = message.content;
@@ -386,7 +409,11 @@ function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void
     ctx.draft.session("compaction", null, at);
     return;
   }
+  const main = ctx.subagent === null && rec.isSidechain !== true;
   if (not !== null) {
+    const hook = main && not === "meta" ? hookOf(text) : null;
+    if (hook) ctx.repeats.turn("hook", hook, turnOf(ctx));
+    else if (main) ctx.repeats.sent(text, turnOf(ctx));
     ctx.counts.meta += 1;
     return;
   }
@@ -396,6 +423,13 @@ function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void
     return;
   }
   ctx.draft.prompt(text, at, ref(ctx, line, str(rec.uuid)));
+  ctx.repeats.sent(text, turnOf(ctx));
+  const looped = loopedPrompt(text);
+  if (looped) {
+    // The command sends its words at once, and then again.
+    ctx.repeats.set("loop", "/loop", looped);
+    ctx.repeats.turn("loop", "/loop", turnOf(ctx));
+  }
   const images = imagesOf(content);
   if (images.length > 0) {
     const step = ctx.draft.openStep;
@@ -451,6 +485,7 @@ function onRecord(ctx: WalkContext, line: Line): void {
     }
     const branch = str(rec.gitBranch);
     if (branch) ctx.draft.session("branch", branch, at);
+    ctx.team.name ??= str(rec.teamName);
     const version = str(rec.version);
     if (version) ctx.draft.session("version", version, at);
   }
@@ -518,6 +553,9 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
     pending: new Map(),
     seenBlocks: new Set(),
     readSubagents: new Set(),
+    repeats: new RepeatLog(),
+    started: new StartLog(),
+    team: { name: null },
     counts: { replayed: 0, meta: 0, toolResults: 0, otherTools: 0, partial: 0, thinking: 0, spilledFound: 0, spilledMissing: 0, subagentMissing: 0 },
   };
   if (profile) walk(ctx, lines);
@@ -555,6 +593,15 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
   }
   if (sessionIds.size > 1) reading.grouping_doubts.push(`The log names ${sessionIds.size} session ids; it was read as one session.`);
 
+  const place = placeOf({
+    cwd: draft.cwd,
+    log: sessionIds.size === 1 ? [...sessionIds][0] : null,
+    branch: draft.sessionEvents.find((e) => e.kind === "branch")?.value,
+    times: lines.map((l) => str(l.rec.timestamp)),
+    launched_from: ctx.team.name ? `team:${ctx.team.name}` : null,
+  });
+  const repeats = ctx.repeats.found(draft.events, scriptsIn(bundle.entries.map((e) => ({ name: e.name, text: () => entryText(e) })), draft.nodes));
+  const started = ctx.started.found();
   const warnings = lossWarnings(reading);
   const envelope: ParseResult<DetectedFormat, Source, "prompt"> = {
     events: draft.events,
@@ -577,6 +624,9 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
     warnings,
     capture: { harness: "claude-code", kind: "session_log", format, version: version },
     session_events: draft.sessionEvents,
+    ...(place ? { place } : {}),
+    ...(repeats.length > 0 ? { repeats } : {}),
+    ...(started.length > 0 ? { started } : {}),
   };
   return {
     envelope,
