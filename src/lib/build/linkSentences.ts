@@ -11,6 +11,9 @@ import { LINK_KINDS, TEAM_WORK_COPY, sentenceOf, limitWords, type Bit, type Chip
 export const LINK_WRITE_COPY = {
   saved: "Changed how the work fits together",
   removed: "Removed a sentence about how the work fits together",
+  /** LP-06: what each flow adds, and a group taken away. */
+  added: { beside: "Added a group of sessions", repeats: "Added a loop", started: "Added the agents a step started" },
+  groupRemoved: "Removed a group",
   failed: "Couldn't save how the work fits together. Try again.",
 } as const;
 

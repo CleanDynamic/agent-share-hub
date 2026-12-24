@@ -290,7 +290,8 @@ import {
 } from "./refinedStyles";
 import { NO_APP, REPEAT_COPY, repeatedTiles, type SourceSession } from "./sourcesModel";
 import { MenuContent, MenuSubContent } from "./ComposeMenu";
-import { MenuRow } from "./MenuRow";
+import { LINK_MAKING_COPY } from "./linkMakingCopy";
+import { MENU_RULE, MenuRow } from "./MenuRow";
 import { MAKER_UNKNOWN_COPY, UnplacedFiles } from "./UnplacedFiles";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
@@ -608,6 +609,25 @@ function ConvertRows({ step, phone }: { step: Step; phone: boolean }) {
     </>
   );
 }
+
+/** LP-06: what a step can say of the ones it stands with: the selected steps repeat, and the agents it started. First in its menu, with a line under them. */
+function LinkRows({ step, phone }: { step: Step; phone: boolean }) {
+  const ask = useLinksHeld().edits?.ask;
+  const selection = useBuildSelectionContext();
+  if (!ask) return null;
+  const selected = selection?.tiles.has(step.id) ? selection.items.flatMap((item) => (item.kind === "tile" ? [item.id] : [])) : [];
+  const starts = !step.inside && STARTS_AGENTS.includes(step.kind);
+  if (selected.length === 0 && !starts) return null;
+  return (
+    <>
+      {selected.length > 0 ? <MenuRow phone={phone} onSelect={() => ask({ kind: "repeats", steps: selected })}>{LINK_MAKING_COPY.repeats.menu(selected.length)}</MenuRow> : null}
+      {starts ? <MenuRow phone={phone} onSelect={() => ask({ kind: "started", step: step.id })}>{LINK_MAKING_COPY.started.menu}</MenuRow> : null}
+      <Menu.Separator style={MENU_RULE} />
+    </>
+  );
+}
+/** The steps that can start agents of their own. */
+const STARTS_AGENTS: readonly Step["kind"][] = ["prompt", "agent", "team", "code"];
 
 /** CA-20 P7: Ungroup, after Colour, only when the tile is in a group. */
 function UngroupRow({ step, phone }: { step: Step; phone: boolean }) {
@@ -1814,6 +1834,7 @@ function TileMenu({ step, noun, index, last, props, rename }: { step: Step; noun
       </Menu.Trigger>
       <Menu.Portal>
         <MenuContent align="end" sideOffset={4} style={menuSurface()} onClick={(event) => event.stopPropagation()} onCloseAutoFocus={rename.onCloseAutoFocus}>
+          <LinkRows step={step} phone={phone} />
           {props.onEditTile ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(step.id)}>{LIST_COPY.edit}</MenuRow> : null}
           <MenuRow phone={phone} onSelect={rename.ask}>Rename</MenuRow>
           <ConvertRows step={step} phone={phone} />
@@ -2288,6 +2309,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
                   setRenaming(true);
                 }}
               >
+                <LinkRows step={step} phone={phone} />
                 {props.onEditTile ? <MenuRow phone={phone} onSelect={() => props.onEditTile?.(step.id)}>{LIST_COPY.edit}</MenuRow> : null}
                 <MenuRow phone={phone} onSelect={() => (renameNext.current = true)}>Rename</MenuRow>
                 <ConvertRows step={step} phone={phone} />

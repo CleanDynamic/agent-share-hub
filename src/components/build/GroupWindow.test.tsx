@@ -1,6 +1,6 @@
 // LP-05: a group's window in the composer, where its sentences are edited in place, and the order the step viewer goes through a group in.
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -26,16 +26,37 @@ const links = (build.making as { links: { id: string; kind: string }[] }).links;
 const idOf = (kind: string) => links.find((one) => one.kind === kind)?.id as string;
 
 describe("LP-05: the composer's group window", () => {
-  const edits = { save: vi.fn(), remove: vi.fn() } satisfies LinkEdits;
+  const edits = { save: vi.fn(), remove: vi.fn(), ask: vi.fn() } satisfies LinkEdits;
   beforeEach(() => vi.clearAllMocks());
-  const open = (id: string, on: LinkEdits | undefined = edits, onGo = vi.fn()) => {
-    render(<BuildLinksProvider making={making} build={whole} edits={on}><PartWindow steps={steps} groups={reader.map.groups ?? []} outputs={reader.map.outputs} open={linkTo(id)} onClose={vi.fn()} onGo={onGo} audience="maker" /></BuildLinksProvider>);
+  const open = (id: string, on: LinkEdits | null = edits, onGo = vi.fn()) => {
+    render(<BuildLinksProvider making={making} build={whole} edits={on ?? undefined}><PartWindow steps={steps} groups={reader.map.groups ?? []} outputs={reader.map.outputs} open={linkTo(id)} onClose={vi.fn()} onGo={onGo} audience="maker" /></BuildLinksProvider>);
     return { dialog: screen.getByTestId("group-window"), onGo };
   };
 
-  it("Edit opens the sentences where they stand; one taken away takes the link and no piece", async () => {
+  it("LP-06: Edit goes back into its questions, and Remove group takes the link alone", () => {
+    for (const kind of ["parallel", "repeats", "each"]) {
+      const { dialog } = open(idOf(kind));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+      expect(edits.ask, kind).toHaveBeenLastCalledWith({ kind: "edit", id: idOf(kind) });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Remove group" }));
+      expect(edits.remove, kind).toHaveBeenLastCalledWith(idOf(kind), "group");
+      cleanup();
+    }
+    // The tasks a planner delegated were read from its session: there are no questions to go back into.
+    const { dialog } = open(idOf("combines"));
+    expect(within(dialog).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "Remove group" })).toBeTruthy();
+    expect(edits.save).not.toHaveBeenCalled();
+  });
+
+  it("a reader's group window has neither", () => {
+    const { dialog } = open(idOf("repeats"), null);
+    expect(within(dialog).queryByRole("button", { name: /^(Edit|Edit sentences|Remove group)$/ })).toBeNull();
+  });
+
+  it("Edit sentences opens the sentences where they stand; one taken away takes the link and no piece", async () => {
     const { dialog } = open(idOf("parallel"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit sentences" }));
     const sentences = within(dialog).getByTestId("build-sentences");
     expect(within(sentences).getAllByTestId("sentence")).toHaveLength(1);
     fireEvent.click(within(sentences).getByRole("button", { name: /^Remove/ }));
@@ -46,7 +67,7 @@ describe("LP-05: the composer's group window", () => {
   it("a loop's sentence stands only while it is edited: its lines say it already", () => {
     const { dialog } = open(idOf("repeats"));
     expect(within(dialog).queryByTestId("build-sentence")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit sentences" }));
     fireEvent.click(within(dialog).getByRole("button", { name: /^Edit: / }));
     const what = within(dialog).getByLabelText("What repeats?");
     expect((what as HTMLInputElement).value).toBe("reviews");

@@ -48,4 +48,4 @@ Run with LP-06's: see `lp-06-before.md`.
 
 ## For Miles
 
-- **Should the loop's chips name sessions or tools?** Picture 04 names tools ("Codex, Cursor and Claude Code"). I used session numbers because two of the sessions could use the same tool.
+- **Should the group's chips name sessions or tools?** Picture 04 names tools ("Codex, Cursor and Claude Code"). I used session numbers because two of the sessions could use the same tool.

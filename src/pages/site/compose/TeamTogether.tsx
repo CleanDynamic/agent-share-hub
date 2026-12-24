@@ -157,7 +157,7 @@ export function Chip({ label, name, missing, picks, value, onPick, onPress, phon
 const SLOT_NAME = (slot: ChipSlot): string => (slot === "limit" ? TOGETHER_COPY.limit : slot === "most" ? TOGETHER_COPY.most : slot === "ran" ? TOGETHER_COPY.ran : TEAM_WORK_COPY.chooseWho);
 
 /** A number, "Chosen during the run" or "Not recorded". Any whole number from 1. */
-export function CountField({ label, value, onChange, phone, unit, units, onUnit, chosen = true }: { label: string; /** LP-04: false where "Chosen during the run" is no answer. */ chosen?: boolean; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
+export function CountField({ label, value, onChange, phone, unit, units, onUnit, chosen = true }: { label: string; /** LP-04: false where "Chosen during the run" is no answer. LP-06: or the words for it. */ chosen?: boolean | string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
   const uid = useId();
   const [typed, setTyped] = useState(typeof value === "number" ? String(value) : "");
   return (
@@ -181,9 +181,10 @@ export function CountField({ label, value, onChange, phone, unit, units, onUnit,
         <OptionGrid<"run" | "none">
           label={label}
           phone={phone}
-          columns={2}
+          // LP-06: words of their own are longer than half the column holds.
+          columns={typeof chosen === "string" ? 1 : 2}
           items={[
-            ...(chosen ? [{ value: "run" as const, label: TEAM_WORK_COPY.chosenInRun }] : []),
+            ...(chosen ? [{ value: "run" as const, label: typeof chosen === "string" ? chosen : TEAM_WORK_COPY.chosenInRun }] : []),
             { value: "none", label: TEAM_WORK_COPY.notRecorded },
           ]}
           chosen={value === "run" ? ["run"] : value === null ? ["none"] : []}

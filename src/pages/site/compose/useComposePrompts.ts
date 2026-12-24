@@ -17,6 +17,7 @@ import type { AgentFile } from "@/lib/agents/agentSource";
 import type { AnswerFroms, AnswerStates } from "@/lib/agents/answerSource";
 import type { ReplyKind } from "@/lib/build/replyKind";
 import type { ConnectionParts } from "@/lib/build/connectionParts";
+import { definesOfPayload } from "@/lib/build/buildLinks";
 import { DEPLOYMENT_KIND_NAME } from "@/lib/build/deployment";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -328,6 +329,8 @@ export interface ComposePrompts {
   setReplyKind: (id: string, kind: ReplyKind) => void;
   /** CA-15: set or clear a tile's optional keys (a prompt's settings and variables, a tool's permissions ...); null clears one. */
   setExtras: (id: string, patch: Record<string, unknown>) => void;
+  /** LP-06: exactly these pieces hold this link's design. */
+  setDefines: (link: string, ids: readonly string[]) => Promise<void>;
   /** CA-15 P2: replace a prompt's text now (the window's "Mark selection as a variable"), keeping everything else it carries. */
   setTextOf: (id: string, text: string) => void;
   setCheckCases: (id: string, cases: readonly CheckCase[]) => void;
@@ -834,6 +837,19 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the response. Try again.", (node) => setPromptReplyKind(node, kind));
   const setExtrasOf = (id: string, patch: Record<string, unknown>) =>
     void writeStep(id, "Couldn't save the optional fields. Try again.", (node) => setExtras(node, patch, nodes.current()));
+  /** LP-06: exactly these pieces hold a link's design: it is put on the ones that did not say so and taken off the ones that no longer do. */
+  const setDefines = (link: string, ids: readonly string[]): Promise<void> =>
+    attempt(
+      "Couldn't save which files define it. Try again.",
+      async () => {
+        for (const node of allNodes(nodes.current())) {
+          const now = definesOfPayload((node.payload ?? {}) as Record<string, unknown>);
+          if (now.includes(link) === ids.includes(node.id)) continue;
+          nodes.record(node.id, await setExtras(rowOf(node), { defines: ids.includes(node.id) ? [...now, link] : now.filter((id) => id !== link) }, nodes.current()));
+        }
+      },
+      undefined,
+    );
   const setDeployment = (id: string, payload: Record<string, unknown>) =>
     void writeStep(id, "Couldn't save the deployment. Try again.", (node) => setDeploymentTile(node, payload));
   const setTextOf = (id: string, text: string) =>
@@ -1365,5 +1381,5 @@ export function useComposePrompts({
     return [...saved, ...local];
   }, [nodes.tree, hidden, texts, drafts, sessions]);
 
-  return { addText, addCommand, setCommand: setCommandOf, orderPieces, placeInStep: placeInStepOf, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
+  return { setDefines, addText, addCommand, setCommand: setCommandOf, orderPieces, placeInStep: placeInStepOf, setWritten, setFileOf, setTried: setTriedOf, rows, focus, setText, move, remove, write, add, drop, isAdded, relabel, flush, addNow, rename, setChanges, setReply, setReplyKind: setReplyKindOf, setExtras: setExtrasOf, setTextOf, setCheckRuns: setCheckRunsOf, setCheckCases: setCasesOf, setCheckText: setCheckTextOf, setCodeSource: setCodeSourceOf, setModelRun: setModelRunOf, setAgentNotes: setAgentNotesOf, setNote: setNoteOf, accept, dismiss, removeUse: removeUseFrom, setRuns: setRunsOf, setModel: setModelOf, takeSuggestion: takeSuggestionOf, setFields, setResultMarks, setColour, setBoxTitles, removeInside, orderAttachments: orderAttachmentsOf, removeAttachment, replaceAttachmentMedia, addMadeFile, removeMadeFile, addPiece, addResultOf, addToolTile, addDeploymentTile, setDeployment, addSystemPromptTile, addDatasetTile, addRepoTile, addRetrievalTile, addAgentOrTeam, addTeamOf, addTeamAgentsOf, addDecisionTile, setDecision: setDecisionOf, setRuntime: setRuntimeOf, setRunsWhen: setRunsWhenOf, setAgent, keepVersion, removeVersion, addNote, addAgentTo, addSubagentTo, addPromptTo, setInstructions: setInstructionsOf, addManual, setManual, setManualPicture, addCodeSteps, addCheckStep, claimSession, setSessionOf, nest, settleFile, keepOwnStep, makeSetup, keepSentWith, ignoreSentWith, setConnection, takeGroupSuggestion: takeGroupSuggestionOf, takeSourceChange: takeSourceChangeOf };
 }

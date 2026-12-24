@@ -102,6 +102,8 @@ import { BuildAnnouncer, noticeWords, useAnnounce } from "./BuildAnnouncer";
 import { AddMenu, SandboxView, type AddMenuProps, type PanelState, type SandboxCounts, type SandboxMissingItem, type SandboxLens } from "./SandboxView";
 import type { PanelName } from "./PanelBoundary";
 import type { AddManualStepDialog as AddManualStepDialogImpl, AddManualStepInput } from "./AddManualStepDialog";
+import type { LinkMaking as LinkMakingImpl } from "./LinkMaking";
+import { LINK_MAKING_COPY } from "./linkMakingCopy";
 import type { AddResultDialog as AddResultDialogImpl, AddResultInput } from "./AddResultDialog";
 import type { AddToolDialog as AddToolDialogImpl, AddToolInput } from "./AddToolDialog";
 import type { DeploymentWindow as DeploymentWindowImpl } from "./DeploymentDialog";
@@ -212,8 +214,9 @@ import { VERSION_COPY } from "@/lib/build/agentVersions";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { BuildLinksProvider, type LinkEdits } from "@/components/build/DefinedLinks";
-import { buildLinksOf } from "@/lib/build/buildLinks";
+import { buildLinksOf, sessionsOfLink } from "@/lib/build/buildLinks";
 import { removeBuildLink, saveBuildLink, setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import type { LinkAsk, MadeLink } from "@/lib/build/linkMaking";
 import { LINK_WRITE_COPY } from "@/lib/build/linkSentences";
 import type { BuildLink } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "./groupLabels";
@@ -289,6 +292,7 @@ const JUMP_GAP = 24;
 const VERSION_NOTICE_MS = 20_000;
 
 /** SV-26 P3: these windows load the first time they open, or at idle once the composer is ready (lazyWindow.tsx). */
+const LinkMaking = lazyWindow<ComponentProps<typeof LinkMakingImpl>>(() => import("./LinkMaking").then((m) => ({ default: m.LinkMaking })), (p) => p.ask !== null);
 const AddManualStepDialog = lazyWindow<ComponentProps<typeof AddManualStepDialogImpl>>(() => import("./AddManualStepDialog").then((m) => ({ default: m.AddManualStepDialog })), (p) => p.open);
 const AddResultDialog = lazyWindow<ComponentProps<typeof AddResultDialogImpl>>(() => import("./AddResultDialog").then((m) => ({ default: m.AddResultDialog })), (p) => p.open);
 /** SV-27 P7: the deployment window, its own chunk. */
@@ -1381,26 +1385,64 @@ function SandboxPageBody() {
     [claim, ensureBuild, entryFor, refreshRecord],
   );
 
+  /** LP-06: the questions open for a group made by hand, or null. */
+  const [linkAsk, setLinkAsk] = useState<LinkAsk | null>(null);
   /** LP-05: a link changed or taken away in its group's window: a step of the build's history, and no piece it names is touched. */
   const linkEdits = useMemo<LinkEdits>(() => {
-    const write = async (sentence: string, run: (id: string) => Promise<unknown>): Promise<void> => {
+    const write = async (sentence: string, run: (id: string) => Promise<unknown>, notice = false): Promise<void> => {
       try {
         await track(sentence, async () => {
           const id = await ensureBuild();
           await run(id);
           await refreshRecord(id);
-        });
+        }, { notice });
       } catch (cause) {
         // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
         console.error("[Sandbox] link not saved", cause);
-        sayFailed(cause, LINK_WRITE_COPY.failed, () => void write(sentence, run));
+        sayFailed(cause, LINK_WRITE_COPY.failed, () => void write(sentence, run, notice));
       }
     };
     return {
       save: (link: BuildLink) => void write(LINK_WRITE_COPY.saved, (id) => saveBuildLink(id, link, entryFor)),
-      remove: (id: string) => void write(LINK_WRITE_COPY.removed, (build) => removeBuildLink(build, id)),
+      remove: (id: string, what?: "group") => void write(what ? LINK_WRITE_COPY.groupRemoved : LINK_WRITE_COPY.removed, (build) => removeBuildLink(build, id), Boolean(what)),
+      ask: setLinkAsk,
     };
   }, [track, ensureBuild, refreshRecord, entryFor]);
+  /** LP-06: a group made by hand: the step it came together in when one is added, the link, and the pieces that define it, as one step to undo. */
+  const onMakeLink = async (made: MadeLink): Promise<void> => {
+    const there = buildLinksOf(references.making).some((one) => one.id === made.link.id);
+    const sentence = there ? LINK_WRITE_COPY.saved : LINK_WRITE_COPY.added[made.link.kind === "parallel" ? "beside" : made.link.kind === "each" ? "started" : "repeats"];
+    try {
+      await track(
+        sentence,
+        async () => {
+          const id = await ensureBuild();
+          let { link } = made;
+          let key = made.addStep?.session ?? null;
+          // An old build's run of typed prompts has no key of its own until it is written about.
+          for (const legacy of sessionsOfLink(link).filter(isLegacySession)) {
+            const next = await claim(legacy);
+            if (!next) return;
+            link = { ...link, parts: link.parts.map((part) => (part.type === "session" && part.key === legacy ? { ...part, key: next } : part)) };
+            if (key === legacy) key = next;
+          }
+          if (made.addStep) {
+            const { afterId, sessions, uses } = made.addStep;
+            const step = await prompts.addManual({ tool: CODE_MANUAL_TOOL, text: LINK_MAKING_COPY.beside.step(sessions), file: null, afterId, session: key, uses });
+            if (step) link = { ...link, joinedIn: { node: step } };
+          }
+          await saveBuildLink(id, link, entryFor);
+          if (made.defines) await prompts.setDefines(link.id, made.defines);
+          await refreshRecord(id);
+        },
+        { notice: true },
+      );
+    } catch (cause) {
+      // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
+      console.error("[Sandbox] group not saved", cause);
+      sayFailed(cause, LINK_WRITE_COPY.failed);
+    }
+  };
   const linkBuild = useMemo(() => ({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, built: Object.values(builtBySessionKey).flat() }), [steps, groups, listFacts.names, groupOutputsByStep, builtBySessionKey]);
 
   /** CA-06 P4: a session's colour, or none; an old build's run of typed prompts has no colour button, so is never here. */
@@ -3782,6 +3824,7 @@ function SandboxPageBody() {
         approval={addManualOpen === "approval" ? { steps, afterId: afterStep?.id ?? null } : undefined}
         onAdd={(input) => void (input.gate ? stepOf.approval : stepOf.manual)(input)}
       />
+      <LinkMaking ask={linkAsk} onClose={() => setLinkAsk(null)} onSave={(made) => void onMakeLink(made)} adds={{ file: () => setAddCodeWhereOpen(true), setup: () => setAddAgentOpen(true) }} />
       <AddCheckDialog open={addCheckOpen} onOpenChange={(open) => { setAddCheckOpen(open); if (!open) setReviewed(null); }} onAdd={(input) => void stepOf.check(input)} evalChoices={evalChoicesOf(steps, testedStepOf(steps, null))} testsChoices={addCheckOpen ? testsChoicesOf(tree, groups, steps) : []} testsFirst={reviewed?.id ?? testedStepOf(steps, afterStep?.id ?? null)} reviewedBy={reviewed} />
       <AddCodeWhereDialog
         open={addCodeWhereOpen}

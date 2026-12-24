@@ -26,6 +26,7 @@ import { PostedLine } from "./PostedLine";
 import type { Attachment } from "@/lib/build/attachments";
 import { DEPLOYMENT_GROUP_HEAD, deploymentMenuEntries, type DeploymentKind } from "@/lib/build/deployment";
 import * as Menu from "@radix-ui/react-dropdown-menu";
+import { MENU_RULE } from "./MenuRow";
 import * as Popover from "@radix-ui/react-popover";
 import { MoreHorizontal, PanelRightClose, PanelRightOpen, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -410,8 +411,6 @@ function AddLabel({ name, line, enabled = true }: { name: string; line: string; 
     </>
   );
 }
-
-const MENU_RULE = { height: 1, margin: `${space[1]}px 0`, background: t.hairline } as const;
 
 const addItem = (enabled: boolean): CSSProperties => ({
   ...menuItem(enabled, false),

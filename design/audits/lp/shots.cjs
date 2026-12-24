@@ -88,9 +88,50 @@ PROMPTS["lp-04"] = {
   states: [
     { name: "sentences", shot: "list", build: "cli", group: "parallel", window: true, see: ["Add a sentence"], do: async (page) => {
       await openGroup("beside")(page);
-      await page.getByTestId("group-window").getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByTestId("group-window").getByRole("button", { name: "Edit sentences" }).click();
       await page.getByTestId("build-sentences").scrollIntoViewIfNeeded();
     } },
+  ],
+};
+
+// LP-06: the two menus, and every question of the three flows, on the build before any group is made; then a group's Edit and Remove group.
+const next = (page) => page.getByTestId("progression-next").click();
+const flow = async (page) => page.getByTestId("link-making").waitFor({ timeout: 15000 });
+const bareCli = (name, ask, see, act, more) => ({ name, shot: "list", build: "cli", group: { beside: "parallel", repeats: "loop", started: "fan-out" }[ask], window: true, query: `&links=none&ask=${ask}`, see, do: async (page) => { await flow(page); await act?.(page); }, ...more });
+const besides = async (page) => {
+  for (const n of [5, 6]) await page.getByRole("checkbox", { name: new RegExp(`^Session ${n}`) }).check({ timeout: 10000 });
+};
+const fromFile = async (page) => {
+  await page.getByText("A file in the project", { exact: true }).click({ timeout: 10000 });
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole(page.viewportSize().width === 390 ? "option" : "menuitemradio", { name: /settings\.json/ }).first().click();
+};
+PROMPTS["lp-06"] = {
+  states: [
+    { name: "session-menu", shot: "list", build: "cli", group: "parallel", window: true, query: "&links=none", see: ["Ran beside other sessions…"], do: async (page) => {
+      const options = page.getByRole("button", { name: /^Session 4 options/ }).first();
+      await options.evaluate((button) => window.scrollBy(0, button.getBoundingClientRect().top - 200));
+      await options.click();
+    } },
+    { name: "step-menu", shot: "list", build: "cli", group: "fan-out", window: true, query: "&links=none", see: ["Agents this step started…"], do: async (page) => {
+      const card = page.locator("[data-node-id]", { hasText: "Find every open issue about config and say what each needs" }).first();
+      await card.evaluate((at) => window.scrollBy(0, at.getBoundingClientRect().top - 200));
+      await card.getByRole("button", { name: /options/i }).first().click();
+    } },
+    bareCli("beside-1", "beside", ["Which sessions ran at the same time as this one?", "test/v1-fixtures"], besides),
+    bareCli("beside-2", "beside", ["Where did their work come together?", "Add a step for it"], async (page) => (await besides(page), await next(page))),
+    bareCli("repeats-1", "repeats", ["What made it repeat?", "I asked each time"], fromFile),
+    bareCli("repeats-2", "repeats", ["When did it go round again, and when did it stop?", "What repeats?"], async (page) => (await fromFile(page), await next(page))),
+    bareCli("repeats-3", "repeats", ["Which files define it?"], async (page) => (await fromFile(page), await next(page), await next(page))),
+    bareCli("started-1", "started", ["How many agents did it start?"], async (page) => page.getByLabel("Agents: number").fill("20")),
+    bareCli("started-2", "started", ["What setups did they start from?", "Their tasks"], async (page) => (await next(page), await page.getByRole("checkbox", { name: /^Issue reader/ }).check(), await page.getByText("Chosen during the work", { exact: true }).last().click())),
+    bareCli("started-3", "started", ["Where were their replies combined?"], async (page) => (await next(page), await next(page))),
+    { name: "edit", shot: "list", build: "cli", group: "loop", window: true, see: ["What made it repeat?"], do: async (page) => {
+      await openGroup("loop")(page);
+      await page.getByTestId("group-window-edit").click();
+      await flow(page);
+    } },
+    { name: "remove", shot: "list", build: "cli", group: "loop", window: true, see: ["Remove group"], do: openGroup("loop") },
   ],
 };
 

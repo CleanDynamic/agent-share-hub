@@ -192,6 +192,8 @@ export const LINK_COPY = {
 } as const;
 
 const upper = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+/** A clause that does not say how it joins on follows "when": "the review asks for changes". */
+const opens = (clause: string): string => (/^(when|while|until|if|as|after|before|once|every|each|at|by|on|up to)\b/i.test(clause) ? clause : `when ${clause}`);
 const ended = (words: string): string => (/[.!?]$/.test(words) ? words : `${words}.`);
 
 /** What a group is called: "Reviews repeat", "20 agents from 2 setups". Null for a link that is not a loop, a fan-out or a group of sessions. */
@@ -217,8 +219,8 @@ export function linkSentence(link: BuildLink): string {
   const start = rule.when && rule.then ? `When ${rule.when}, ${rule.then}` : rule.then ? upper(rule.then) : rule.when ? `${name} when ${rule.when}` : link.until ? `${name} until ${link.until}` : name;
   return [
     ended(start),
-    rule.continue ? ended(`It takes another turn when ${rule.continue}`) : null,
-    rule.stop ? ended(`It stops ${rule.stop}`) : link.limit ? ended(limitLabel(link.limit)) : null,
+    rule.continue ? ended(`It takes another turn ${opens(rule.continue)}`) : null,
+    rule.stop ? ended(`It stops ${opens(rule.stop)}`) : link.limit ? ended(limitLabel(link.limit)) : null,
   ].filter(Boolean).join(" ");
 }
 

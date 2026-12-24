@@ -23,6 +23,8 @@ export interface LinkPiece {
 }
 
 export interface LinkPieces {
+  /** Every piece, in the build's order. */
+  all: readonly LinkPiece[];
   piece: (id: string) => LinkPiece | null;
   session: (key: string) => SessionGroup | null;
   /** The session a top-level step is in. */
@@ -74,7 +76,7 @@ export function linkPiecesOf({ built = [], ...ctx }: Pick<EdgeContext, "steps" |
     for (const found of pieces.values()) if (found.step?.defines?.includes(linkId)) files.set(found.step.codeView?.chain[0] ?? found.id, found);
     return [...files.values()];
   };
-  return { piece, session, definers, sessionOf: (id) => placed.get(id) ?? null, setups, nameOf };
+  return { all: [...pieces.values()], piece, session, definers, sessionOf: (id) => placed.get(id) ?? null, setups, nameOf };
 }
 
 /** "Issue reader v1": a setup in the version a link names, or the one it is at. */

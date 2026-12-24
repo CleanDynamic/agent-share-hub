@@ -113,7 +113,7 @@ test.describe("the loops walk", () => {
     test.setTimeout(300_000);
     const shown = await compose(browser);
     const { page } = shown;
-    // Session 4's menu, Step 11's menu, Add step, and Step 11's input picker, as they are today.
+    // Session 4's menu, Step 11's menu and Add step, as they stood before LP-06: its own step takes 11, 14 and 19 again.
     await bring(page, idOf(plain, "Replace reads in build and serve"), 320);
     await page.getByRole("button", { name: /^Session 4 options/ }).first().click();
     await expect(page.getByRole("menu").first()).toBeVisible();
@@ -261,7 +261,7 @@ test.describe("the loops walk", () => {
       await opener.click();
       const dialog = page.getByTestId("group-window");
       await expect(dialog.getByTestId("build-sentence").first()).toContainText("ran beside each other");
-      await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+      await dialog.getByRole("button", { name: "Edit sentences" }).click();
       // Another sentence, in the builder's own words, written down as text.
       await dialog.getByRole("button", { name: /Add a sentence/ }).click();
       await page.getByText("Something else, in your words").first().click();
@@ -352,8 +352,119 @@ test.describe("the loops walk", () => {
     }
   });
 
+  for (const phone of [false, true]) {
+    const size = phone ? 390 : 1440;
+    test(`LP-06: every group made by hand, from the build with none, at ${size} (11 to 20)`, async ({ browser }) => {
+      test.setTimeout(400_000);
+      const { page, errors, close } = await compose(browser, "cli-plain", phone);
+      const shoot = (name: string, shown = page) => frame(shown, phone ? `lp-06-${name}-390` : name);
+      const flow = page.getByTestId("link-making");
+      const next = () => flow.getByTestId("progression-next").click();
+      const done = () => flow.getByTestId("progression-primary").click();
+      const says = (words: string) => flow.getByText(words, { exact: true }).click();
+      const card = (title: string) => page.locator(`[data-node-id="${idOf(plain, title)}"]`).first();
+      const stepMenu = async (title: string) => {
+        // On a phone a session is folded until it is asked for.
+        const folded = page.getByRole("button", { name: "Expand Session 2" });
+        if (phone && (await folded.count())) await folded.click();
+        await bring(page, idOf(plain, title), phone ? 200 : 320);
+        await card(title).getByRole("button", { name: /options/i }).first().click();
+      };
+      const item = (name: string | RegExp) => page.getByRole("menuitem", { name });
+
+      // Ran beside other sessions: Session 4's menu, its two questions, and a step added for where the work came together.
+      const four = page.getByRole("button", { name: /^Session 4 options/ }).first();
+      await four.waitFor({ timeout: 60_000 });
+      await four.evaluate((button) => window.scrollBy(0, button.getBoundingClientRect().top - 240));
+      await four.click();
+      await expect(item("Ran beside other sessions…")).toBeVisible();
+      await page.waitForTimeout(250);
+      await shoot("11-m-session-menu");
+      await item("Ran beside other sessions…").click();
+      for (const n of [5, 6]) await flow.getByText(new RegExp(`^Session ${n} · `)).first().click();
+      await shoot("12-m-group-1");
+      await next();
+      await says("Add a step for it");
+      await shoot("13-m-group-2");
+      await done();
+      const beside = page.locator('[data-group-kind="beside"]').first();
+      await expect(beside).toContainText("3 sessions ran beside each other", { timeout: 20_000 });
+      await expect(page.getByText("Brought the work of 3 sessions together").first()).toBeVisible();
+      await beside.scrollIntoViewIfNeeded();
+      await shoot("lp-06-made-beside");
+
+      // Agents this step started: only what was recorded, and no conversation needed.
+      await stepMenu("Summarise the 40 config issues");
+      await item("Agents this step started…").click();
+      await flow.getByLabel("Agents: number").fill("20");
+      await shoot("17-m-fan-1");
+      await next();
+      await says("Chosen during the work");
+      await shoot("18-m-fan-2");
+      await next();
+      await says("config-issues.md");
+      await done();
+      await expect(page.getByTestId("started-group").first()).toContainText("20 conversations were not supplied", { timeout: 20_000 });
+
+      // Repeats: the steps selected first, on a computer with Ctrl held.
+      if (!phone) {
+        const turns = ["Tests for build and serve", "Tests for deploy and init", "312 tests pass"];
+        for (const title of turns) {
+          await bring(page, idOf(plain, title), 320);
+          await card(title).locator("h3").first().click({ modifiers: ["ControlOrMeta"] });
+        }
+        await stepMenu(turns[2]);
+        await expect(item("Repeats… · 3 selected")).toBeVisible();
+        await page.waitForTimeout(250);
+        await shoot("14-m-step-menu");
+        await item("Repeats… · 3 selected").click();
+        // The builder asked each time: nothing is made.
+        await says("I asked each time");
+        await done();
+        await expect(flow).toHaveCount(0);
+        await expect(page.locator('[data-group-kind="loop"]')).toHaveCount(0);
+        await stepMenu(turns[2]);
+        await item("Repeats… · 3 selected").click();
+        await says("Describe it instead");
+        await flow.getByLabel("What happened").fill("When the tests failed, I sent the errors back. Repeat until all of them passed.");
+        await shoot("15-m-loop-1");
+        await next();
+        await expect(flow.getByLabel("Stop")).toHaveValue("Until all of them passed");
+        await flow.getByLabel("What repeats?").fill("test fixes");
+        await shoot("16-m-loop-2");
+        await next();
+        await done();
+        const loop = page.locator('[data-group-kind="loop"]').first();
+        await expect(loop).toContainText("Test fixes repeat", { timeout: 20_000 });
+        // Its window: back into its questions, then the group alone removed.
+        await loop.getByRole("button", { name: /^Open loop: / }).click();
+        const shown = page.getByTestId("group-window");
+        await shown.getByTestId("group-window-edit").click();
+        await expect(flow.getByTestId("progression-review")).toContainText("Until all of them passed");
+        await shoot("lp-06-edit");
+        await page.keyboard.press("Escape");
+        await loop.getByRole("button", { name: /^Open loop: / }).click();
+        await shown.getByTestId("group-window-remove").click();
+        await expect(page.locator('[data-group-kind="loop"]')).toHaveCount(0, { timeout: 20_000 });
+        for (const title of turns) await expect(card(title)).toBeVisible();
+
+        // Text inside a step was already in Add step (TR-10).
+        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "Add step" }).nth(2).click();
+        const add = page.getByRole("menu", { name: "Add step" });
+        await expect(add).toBeVisible();
+        await shoot("19-m-add");
+        await add.getByRole("menuitem", { name: /^Text/ }).click();
+        await expect(page.getByRole("dialog").first()).toBeVisible();
+        await page.waitForTimeout(300);
+        await shoot("20-m-text");
+      }
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
+
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-06: every group made by hand, from the build with none (11 to 20)", async () => {});
   test.fixme("LP-07: an import proposes, the builder confirms (10)", async () => {});
   test.fixme("LP-08: the readers keep parentage, and take a repeated history out", async () => {});
   test.fixme("LP-09: a turn is pinned to the version it used (08)", async () => {});

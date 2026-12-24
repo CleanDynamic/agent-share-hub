@@ -4,7 +4,8 @@
    sentences with where they were read; where it came together; and the facts, each one that was not recorded saying so. What is a
    group's is worked out (`linkGroups.ts`), and every row goes to the piece itself, which this holds no copy of.
 
-   In the composer Edit opens the sentences where they stand (`BuildSentences`). On the build page the builder's Edit goes to the composer. */
+   In the composer Edit sentences opens the sentences where they stand (`BuildSentences`). LP-06: Edit goes back into the questions the
+   group was made with, and Remove group takes away the link alone: every step, session and setup it named stays as it was. On the build page the builder's Edit goes to the composer. */
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -17,6 +18,7 @@ import { groupKey, stepLabel, stepTitle, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
 import { conversationFacts, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
 import type { LinkPiece, LinkPieces } from "@/lib/build/linkPieces";
+import { hasQuestions } from "@/lib/build/linkMaking";
 import { limitLabel } from "@/lib/build/runLimit";
 import { ISOLATION_LABEL } from "@/lib/build/sessionAccess";
 import { SUBAGENT_FACT_COPY } from "@/lib/build/stepModels";
@@ -42,6 +44,9 @@ export const GROUP_WINDOW_COPY = {
   definition: "Definition",
   facts: "Facts",
   edit: "Edit",
+  /** LP-06: the sentences keep their own Edit; the group's, in the footer, goes back into its questions. */
+  editSentences: "Edit sentences",
+  remove: "Remove group",
   editDone: "Done editing",
   done: "Done",
   turn: (n: number) => `Turn ${n}`,
@@ -316,7 +321,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
                   testId="group-window-sentences"
                   title={GROUP_WINDOW_COPY.together}
                   count={!editing && read.length > 1 ? String(read.length) : null}
-                  action={edit ? <TextLink phone={phone} aria-expanded={edits ? editing : undefined} onClick={edit}>{editing ? GROUP_WINDOW_COPY.editDone : GROUP_WINDOW_COPY.edit}</TextLink> : null}
+                  action={edit ? <TextLink phone={phone} aria-expanded={edits ? editing : undefined} onClick={edit}>{editing ? GROUP_WINDOW_COPY.editDone : edits ? GROUP_WINDOW_COPY.editSentences : GROUP_WINDOW_COPY.edit}</TextLink> : null}
                 >
                   {editing && edits ? (
                     <BuildSentences links={sentences} from={{ pieces: pieces, sessions: build.groups ?? [], steps: build.steps }} about={group.link.parts} phone={phone} onChange={edits.save} onRemove={edits.remove} />
@@ -333,6 +338,8 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
               <Facts rows={factsOf(group, Boolean(edits))} />
             </div>
             <WindowFooter phone={phone} statusTestId="group-window-status" status={status}>
+              {edits ? <RecipeButton variant="ghost" phone={phone} data-testid="group-window-remove" onClick={() => (onClose(), edits.remove(group.id, "group"))}>{GROUP_WINDOW_COPY.remove}</RecipeButton> : null}
+              {edits?.ask && hasQuestions(group.link) ? <RecipeButton phone={phone} data-testid="group-window-edit" onClick={() => { leaving.current = true; onClose(); edits.ask?.({ kind: "edit", id: group.id }); }}>{GROUP_WINDOW_COPY.edit}</RecipeButton> : null}
               <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>
             </WindowFooter>
           </div>

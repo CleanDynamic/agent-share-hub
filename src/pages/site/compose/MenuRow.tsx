@@ -4,10 +4,15 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import type { ReactNode } from "react";
 
 import { shortcutLabel, type ShortcutId } from "@/lib/build/shortcuts";
+import { space } from "@/lib/theme/space";
+import { t } from "@/lib/theme/tokens";
 
 import { menuItem } from "./refinedStyles";
 import { COUNT } from "./modalRecipes";
 import { useReason } from "./removePieces";
+
+/** The line between two groups of rows. */
+export const MENU_RULE = { height: 1, margin: `${space[1]}px 0`, background: t.hairline } as const;
 
 export function MenuRow({ children, disabled, hint, onSelect, phone, reason, shortcut }: { children: ReactNode; disabled?: boolean; /** CS-09: a second line under the label. Read as the item's description, not part of its name. */ hint?: string; onSelect?: () => void; phone: boolean; reason?: string; shortcut?: ShortcutId }) {
   const why = useReason(disabled ? reason : undefined);

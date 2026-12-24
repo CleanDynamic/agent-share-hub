@@ -391,6 +391,12 @@ export const lineCleaner =
   };
 
 /** The keys each node type's extras write, and how each is cleaned: a cleaner returns the value to store, or null to take the key off. */
+/** LP-06: the links a piece holds the design of, by id (`definesOfPayload` reads them). None: the key comes off. */
+const definesCleaner: Cleaner = (value) => {
+  const ids = Array.isArray(value) ? [...new Set(value.map((id) => clean(id)).filter(Boolean))] : [];
+  return ids.length > 0 ? ids : null;
+};
+
 const CLEANERS: Record<string, Record<string, Cleaner>> = {
   agent_config: {
     limits: (value) => {
@@ -478,6 +484,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     },
   },
   code: {
+    defines: definesCleaner,
     filename: lineCleaner("The file path", 200),
     tool: lineCleaner("The tool", 80),
     model: lineCleaner("The model", 80),
@@ -489,6 +496,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
     caption: lineCleaner("A caption", 140),
   },
   prompt: {
+    defines: definesCleaner,
     settings: (value) => {
       const raw = isRecord(value) ? value : {};
       if (clean(raw.instructions).length > SETTINGS_INSTRUCTIONS_MAX) throw new ShownError(`Custom instructions: ${SETTINGS_INSTRUCTIONS_MAX} characters max`);
@@ -513,6 +521,7 @@ const CLEANERS: Record<string, Record<string, Cleaner>> = {
   },
   /* Prompt attachments: a File node's note and, on a picture, the day it was captured. */
   document: {
+    defines: definesCleaner,
     note: lineCleaner("A note", ATTACHMENT_NOTE_MAX),
     captured_at: (value) => {
       const day = clean(value);

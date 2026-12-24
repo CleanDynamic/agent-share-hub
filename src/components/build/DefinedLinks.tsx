@@ -12,6 +12,7 @@ import { createContext, Fragment, useContext, useMemo, type ReactNode } from "re
 import { buildLinksOf, LINK_COPY, linkName, linkSentence, linkSourceLine, type BuildLink } from "@/lib/build/buildLinks";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
 import { linkGroupsOf, linkTo, type LinkBuild, type LinkGroups } from "@/lib/build/linkGroups";
+import type { LinkAsk } from "@/lib/build/linkMaking";
 import type { EdgeContext } from "@/lib/build/stepEdges";
 import type { Step } from "@/lib/build/graph";
 import { refTo } from "@/lib/build/thread";
@@ -32,7 +33,10 @@ const NO_LINKS: readonly BuildLink[] = [];
 /** How the composer writes a link: one it changed or added, and one it takes away. Absent where a page only reads. */
 export interface LinkEdits {
   save: (link: BuildLink) => void;
-  remove: (id: string) => void;
+  /** `group`: the whole group was taken away from its window, where the sentence alone is one of several. */
+  remove: (id: string, what?: "group") => void;
+  /** LP-06: opens the questions that make a group by hand, or that one's again. */
+  ask?: (asked: LinkAsk) => void;
 }
 
 export interface LinksHeld {
