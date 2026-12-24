@@ -85,7 +85,7 @@ gifts.ts with taper bands and the exemption; 612 gifts placed on 238 timelines.
 Step 8.1. src/engine/gifts.ts
 
 Step 9. Build the desk calculator as an artifact
-Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, AIM shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
+Build a Claude artifact for the planning desk using iht.ts and gifts.ts. Left: the estate by asset (residence, investments, pension, unlisted company shares, farmland), marital status, transferred bands, charity share and date of death. Right: the bill, a waterfall from gross estate to tax, the residence band taper drawn as a line, and the gift timeline. A toggle compares a death before and after 6 April 2027. Header shows {client ref} only. A Print button makes one A4 page for the client file. Pounds with commas, no client names anywhere.
 Built the artifact: two columns, a waterfall chart, the pension toggle and a one-page print view.
 
 Step 9.1. iht-desk-calculator.html
