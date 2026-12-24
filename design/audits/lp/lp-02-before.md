@@ -38,4 +38,4 @@ Reads and draws only: nothing here writes a link or a `defines`. Checked on `cla
 
 ## For Miles
 
-- A link has a name only through `what`, which the reference's stored shape does not list. LP-04 writes the links: say if `what` should be in the shape, or if a loop should be named another way.
+- **Answered and done.** `what` is in the reference's stored shape, for `repeats` only. The heading is worked out from it and never stored; with no `what` it is "These steps repeat", and no name is taken from a file. LP-04's and LP-06's prompts say so, and the reader ignores `what` on any other kind of link.

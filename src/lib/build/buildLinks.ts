@@ -16,7 +16,7 @@ export interface BuildLink {
   /** "repeats", "parallel", "each", "waits", "combines" or one of AG-08's. */
   kind: string;
   parts: BuildLinkPart[];
-  /** `repeats`: what does, "reviews". */
+  /** `repeats` only: what does, "reviews". Its heading is worked out from it (`linkName`), never stored and never guessed from a file. */
   what?: string;
   until?: string;
   limit?: RunLimit;
@@ -59,7 +59,7 @@ function linkOf(raw: unknown): BuildLink[] {
   const joined = said(raw.joined_in);
   return [{
     id, kind, parts: Array.isArray(raw.parts) ? raw.parts.flatMap(partOf) : [],
-    ...words(["what", "until"], raw),
+    ...words(kind === "repeats" ? ["what", "until"] : ["until"], raw),
     ...(limit ? { limit } : null),
     ...(Object.keys(rule).length > 0 ? { rule } : null),
     ...(definition ? { definition } : null),

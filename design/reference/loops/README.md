@@ -35,6 +35,7 @@ builds.making.links: [
     kind: "repeats" | "parallel" | "each" | "waits" | "combines" | <AG-08 kinds>,
     parts: [{ type: "step", node: id } | { type: "session", key } | { type: "agent", node: id, version? } | { type: "person" } | { type: "code" } | { type: "custom", text }],
     definition?: { node: id, version?: string },   // the piece that holds the design
+    what?: string,                     // `repeats` only: what repeats, as plain text ("reviews")
     until?: string, limit?: Limit,                 // AG-08's typed limits ("At most 3 review cycles")
     rule?: { when?: string, then?: string, continue?: string, stop?: string },   // a loop's four lines
     counts?: { reported?: number | "not_recorded" | "chosen_during", included?: number, at_once?: number | "not_recorded" },
@@ -45,6 +46,8 @@ builds.making.links: [
   }
 ]
 ```
+
+`what` is AG-08's own field, kept for `repeats` and no other kind. The heading is worked out from it and never stored: "Reviews repeat". With no `what` the heading is "These steps repeat". A name is never guessed from a file.
 
 A definition piece is marked by `payload.defines: [link id]` on the File, Code, Workflow or Prompt that holds it, so Copy knows what to hand over.
 

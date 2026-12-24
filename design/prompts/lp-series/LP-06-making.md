@@ -20,7 +20,7 @@ Writes a `parallel` link with `intent: "recorded"`, source "You said", and `para
 ## Part 3: Repeats (3 questions)
 
 1. What made it repeat? (A file in the project: pick or add it; The harness's own loop; I asked each time, which stops here and changes nothing; Describe it instead)
-2. When did it go round again, and when did it stop? (When, Then, Continue, Stop, filled from a picked file where it can be read, as text, never run)
+2. When did it go round again, and when did it stop? (When, Then, Continue, Stop, filled from a picked file where it can be read, as text, never run). With them, an optional "What repeats?" field ("reviews") sets `what`. It is never asked on its own, never needed to go on and never filled from a file, so the flow stays at three questions
 3. Which files define it? (pieces in the build, ticked; sets `defines`)
 Writes a `repeats` link with the selected steps as turns.
 

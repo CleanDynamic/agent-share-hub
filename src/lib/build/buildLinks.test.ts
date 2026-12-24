@@ -18,6 +18,12 @@ describe("LP-02: the build's links, read defensively", () => {
     expect(one({ kind: "parallel" }).joinedIn).toBeUndefined();
   });
 
+  it("reads `what` as plain text, on a loop only", () => {
+    expect(one({ kind: "repeats", what: " <b>reviews</b> " }).what).toBe("<b>reviews</b>");
+    expect(one({ kind: "each", what: "reviews" }).what).toBeUndefined();
+    expect(one({ kind: "parallel", what: "reviews" }).what).toBeUndefined();
+  });
+
   it("reads a piece's `defines`, once each", () => {
     expect(definesOfPayload({ defines: ["a", " a ", "", 3, "b"] })).toEqual(["a", "b"]);
     expect(definesOfPayload({ defines: "a" })).toEqual([]);
@@ -31,6 +37,9 @@ describe("LP-02: a link in words", () => {
     expect(linkName(one({ kind: "repeats", what: "reviews" }))).toBe("Reviews repeat");
     expect(linkName(one({ kind: "repeats", what: "the test run" }))).toBe("The test run repeats");
     expect(linkName(one({ kind: "repeats" }))).toBe("These steps repeat");
+    // Nothing said, or not as text: the name is never taken from the file that holds the design.
+    expect(linkName(one({ kind: "repeats", what: "  ", definition: { node: "review.md" } }))).toBe("These steps repeat");
+    expect(linkName(one({ kind: "repeats", what: { name: "reviews" } }))).toBe("These steps repeat");
     expect(linkName(one({ kind: "each", counts: { reported: 20 }, parts: [{ type: "agent", node: "a" }, { type: "agent", node: "b" }] }))).toBe("20 agents from 2 setups");
     expect(linkName(one({ kind: "each", counts: { reported: "not_recorded" } }))).toBe("Starts one for each");
     expect(linkName(one({ kind: "waits" }))).toBeNull();
