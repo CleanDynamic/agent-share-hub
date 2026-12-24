@@ -1487,7 +1487,7 @@ function SandboxPageBody() {
       sayFailed(cause, LINK_WRITE_COPY.failed, () => void onNotNow(key));
     }
   };
-  const linkBuild = useMemo(() => ({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, built: [...Object.values(builtBySessionKey).flat(), ...madeAsBuilt] }), [steps, groups, listFacts.names, groupOutputsByStep, builtBySessionKey, madeAsBuilt]);
+  const linkBuild = useMemo(() => ({ steps, groups, names: listFacts.names, outputs: groupOutputsByStep, built: [...Object.values(builtBySessionKey).flat(), ...madeAsBuilt], tree: nodes.tree, credit: { build: compose.build?.title ?? "", by: profile?.username ?? "" } }), [steps, groups, listFacts.names, groupOutputsByStep, builtBySessionKey, madeAsBuilt, nodes.tree, compose.build?.title, profile?.username]);
 
   const linkPieces = useMemo(() => linkPiecesOf(linkBuild), [linkBuild]);
   const proposals = useMemo(() => (compose.isOwner ? linkProposalsOf({ making: references.making, build: linkBuild, pieces: linkPieces, tree: nodes.tree }) : []), [compose.isOwner, references.making, linkBuild, linkPieces, nodes.tree]);

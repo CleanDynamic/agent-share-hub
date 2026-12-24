@@ -48,7 +48,7 @@ import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
-import { UsedVersion, useBuildLinks, useDefined } from "@/components/build/DefinedLinks";
+import { RecordedIn, useBuildLinks, useDefined } from "@/components/build/DefinedLinks";
 import { cameTogetherOf, JOIN_COPY } from "@/lib/build/joins";
 import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
@@ -62,6 +62,7 @@ import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { edgeTarget, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
+import { GroupCopyWindow } from "./GroupCopyWindow";
 import { GroupWindow } from "./GroupWindow";
 import { partBody } from "./windowParts";
 import { parseLinkTo } from "@/lib/build/linkGroups";
@@ -952,7 +953,7 @@ function PartWindowBody(props: PartWindowProps) {
               }
             >
               {step && readerKit ? <CreditLine credit={step.credit} /> : null}
-              <UsedVersion id={step?.id ?? (group && groupKey(group))} />
+              <RecordedIn id={step?.id ?? (group && groupKey(group))} onGo={props.onGo} />
             </WindowHeader>
             <div data-testid="part-body" style={partBody(phone)}>
               {step && (step.kind === "agent" || step.kind === "team") ? (
@@ -1057,7 +1058,8 @@ export function PartWindow(props: PartWindowProps) {
   const step = target?.kind === "node" ? (allParts(props.steps).find((candidate) => candidate.id === target.id) ?? props.built?.find((piece) => piece.step.id === target.id)?.step) : undefined;
   if (group) {
     const back = props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null;
-    return <GroupWindow id={group} onClose={props.onClose} onGo={props.onGo} status={back} onCloseAutoFocus={props.onCloseAutoFocus} audience={props.audience} />;
+    if (group.copy) return <GroupCopyWindow id={group.id} onClose={props.onClose} onCloseAutoFocus={props.onCloseAutoFocus} />;
+    return <GroupWindow id={group.id} onClose={props.onClose} onGo={props.onGo} status={back} onCloseAutoFocus={props.onCloseAutoFocus} audience={props.audience} />;
   }
   return (
     <SaidAboveProvider said={step ? { ...saidByStep(step), ...windowPlaceSaidOf(step, props.groups) } : {}}>

@@ -59,7 +59,7 @@ import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { BuildsLink } from "./BuildsLink";
-import { UsedVersion, useDefined } from "./DefinedLinks";
+import { RecordedIn, useDefined } from "./DefinedLinks";
 import { useStepReachValue } from "./StepReach";
 import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -882,7 +882,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         }
       >
         {readerKit ? <CreditLine credit={step.credit} /> : null}
-        <UsedVersion id={step.id} />
+        <RecordedIn id={step.id} onGo={props.onGo} />
         {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
       </WindowHeader>
       <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs, groups: props.groups }}>

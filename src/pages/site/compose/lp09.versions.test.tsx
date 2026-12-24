@@ -7,7 +7,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
 import { MAP_VISUALISER_BUILDS } from "../../../../e2e/fixtures/map-visualiser";
 import { CLI_LINKS } from "../../../../e2e/fixtures/map-visualiser/loops";
-import { BuildLinksProvider, UsedVersion } from "@/components/build/DefinedLinks";
+import { BuildLinksProvider, RecordedIn } from "@/components/build/DefinedLinks";
 import { GroupWindow } from "@/components/build/GroupWindow";
 import type { BuildLink } from "@/lib/build/buildLinks";
 import type { LinkBuild } from "@/lib/build/linkGroups";
@@ -92,7 +92,7 @@ describe("LP-09: a loop's window", () => {
   });
 
   it("each turn's window says which version it used", () => {
-    drawn(having(), <>{["15", "16", "17", "18", "19"].map((n) => <div key={n} data-testid={`w${n}`}><UsedVersion id={idOf(n)} /></div>)}</>, false);
+    drawn(having(), <>{["15", "16", "17", "18", "19"].map((n) => <div key={n} data-testid={`w${n}`}><RecordedIn id={idOf(n)} /></div>)}</>, false);
     expect(["15", "16", "17", "18", "19"].map((n) => screen.getByTestId(`w${n}`).textContent)).toEqual([...Array(3).fill("Used version 1 of settings.json"), "Used version 2 of settings.json", ""]);
   });
 });

@@ -35,7 +35,7 @@ import { beforeProposal, withNewerSettings } from "../fixtures/map-visualiser/lo
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
-import { writeZip } from "../../src/lib/build/zip";
+import { readZip, writeZip } from "../../src/lib/build/zip";
 import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 import { contactSheet } from "../tile-rule/sheet";
 
@@ -605,7 +605,41 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
-  test.fixme("LP-10: Copy gives what runs (09)", async () => {});
+  for (const phone of [false, true]) {
+    test(`LP-10: Copy gives the definition and what it needs, at ${phone ? 390 : 1440} (09)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const size = phone ? 390 : 1440;
+      // The build's read embeds its builder, which the fake database does not do by itself.
+      const seed = seedFor("cli") as Record<string, Record<string, unknown>[]>;
+      const maker = seed.profiles[0];
+      const { page, errors, close } = await open(browser, { ...seed, builds: [{ ...seed.builds[0], maker }] }, `/b2/${cli.build.slug}#node-${LOOP}`, phone);
+      const loop = page.locator('[data-testid="link-group"][data-group-kind="loop"]').first();
+      await loop.getByRole("button", { name: "Copy the loop: Reviews repeat" }).click();
+      const copy = page.getByTestId("group-copy");
+      await expect(copy.getByRole("heading", { name: "Reviews repeat" })).toBeFocused();
+      await expect(copy.getByTestId("group-copy-credit")).toHaveText(`From ${cli.build.title} by @${maker.username}`);
+      await expect(copy.getByTestId("group-copy-needs")).toContainText("{base_branch} and {max_reviews} in review.md");
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "lp-10-copy-390" : "09-w-copy");
+
+      // The download is the files the window names, and nothing a turn said.
+      const [download] = await Promise.all([page.waitForEvent("download"), copy.getByTestId("group-copy-download").click()]);
+      expect(download.suggestedFilename()).toMatch(/\.zip$/);
+      const files = readZip(readFileSync((await download.path()) as string)).map(({ path, data }) => [path, new TextDecoder().decode(data)]);
+      expect(files.map(([path]) => path)).toEqual([".claude/settings.json", ".claude/agents/review.md", "README.md"]);
+      for (const [, text] of files) expect(text).not.toContain("Make every schema error name the file and the line");
+      await page.keyboard.press("Escape");
+      await expect(copy).toHaveCount(0);
+
+      // From the group's own window; and from the menu of the file that defines it.
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      await page.getByTestId("group-window-copy").click();
+      await expect(copy).toBeVisible();
+      await expect(page.getByTestId("group-window")).toHaveCount(0);
+      expect(errors, String(size)).toEqual([]);
+      await close();
+    });
+  }
   test.fixme("LP-11: the map's bracket and join", async () => {});
   test.fixme("LP-12: the phone, and large groups (22, 23)", async () => {});
 

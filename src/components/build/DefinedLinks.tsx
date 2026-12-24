@@ -10,9 +10,11 @@
 import { createContext, Fragment, useContext, useMemo, type ReactNode } from "react";
 
 import { buildLinksOf, LINK_COPY, linkName, linkSentence, linkSourceLine, type BuildLink } from "@/lib/build/buildLinks";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
 import { chainOf } from "@/lib/build/definitionVersions";
-import { linkGroupsOf, linkTo, type LinkBuild, type LinkGroups } from "@/lib/build/linkGroups";
+import { GROUP_COPY_COPY, groupRecording } from "@/lib/build/groupCopy";
+import { copyTo, linkGroupsOf, linkTo, type LinkBuild, type LinkGroups } from "@/lib/build/linkGroups";
 import type { LinkAsk } from "@/lib/build/linkMaking";
 import type { EdgeContext } from "@/lib/build/stepEdges";
 import type { Step } from "@/lib/build/graph";
@@ -23,7 +25,7 @@ import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
 import { TextButton } from "@/pages/site/compose/composeControls";
-import { FactRow } from "@/pages/site/compose/modalRecipes";
+import { FactRow, TextLink } from "@/pages/site/compose/modalRecipes";
 import { text } from "@/pages/site/compose/refinedStyles";
 
 import { READER_SECTION_COPY } from "./readerSections";
@@ -60,12 +62,13 @@ interface LinksGiven {
 /** The links and their groups, for a page that reads them itself as well as giving them (`LinksHeldProvider`). */
 export function useLinksOf({ making, build: given, edits }: LinksGiven): LinksHeld {
   const links = useMemo(() => buildLinksOf(making), [making]);
-  const { steps, outputs, groups, names, built } = given ?? {};
+  const { steps, outputs, groups, names, built, tree, credit } = given ?? {};
+  const [from, by] = [credit?.build, credit?.by];
   return useMemo<LinksHeld>(() => {
     if (!steps) return { links, groups: null, build: null, edits };
-    const build: LinkBuild = { steps, outputs, groups, names, built, partOf: partNamesOf(making, groups ?? []) };
+    const build: LinkBuild = { steps, outputs, groups, names, built, tree, credit: from && by ? { build: from, by } : null, partOf: partNamesOf(making, groups ?? []) };
     return { links, groups: links.length > 0 ? linkGroupsOf(links, build, { builder: Boolean(edits) }) : null, build, edits };
-  }, [links, making, steps, outputs, groups, names, built, edits]);
+  }, [links, making, steps, outputs, groups, names, built, tree, from, by, edits]);
 }
 
 export const LinksHeldProvider = BuildLinksContext.Provider;
@@ -91,10 +94,21 @@ function definedBy(step: Pick<Step, "defines"> | null | undefined, links: readon
   });
 }
 
-/** LP-09: in the window of a turn of a loop, which version of its file it used. Nothing for a step that is no turn, or one that cannot be told. */
-export function UsedVersion({ id }: { id: string | null | undefined }): ReactNode {
-  const said = useLinksHeld().groups?.usedVersion.get(id ?? "") ?? [];
-  return said.map((line) => <p key={line} data-testid="used-version" style={QUIET}>{line}</p>);
+/**
+ * In the window of a turn of a loop, or a conversation an agent had. LP-09: which version of the loop's file it used, where that can be
+ * told. LP-10: its own Copy copies it alone, so the way to what set it up stands here.
+ */
+export function RecordedIn({ id, onGo }: { id: string | null | undefined; onGo?: (to: string) => void }): ReactNode {
+  const { groups } = useLinksHeld();
+  const phone = useIsPhone();
+  const said = groups?.usedVersion.get(id ?? "") ?? [];
+  const group = onGo ? groupRecording(id, groups) : null;
+  return (
+    <>
+      {said.map((line) => <p key={line} data-testid="used-version" style={QUIET}>{line}</p>)}
+      {group ? <span data-testid="copy-instead" style={{ alignSelf: "flex-start", marginLeft: -4 }}><TextLink phone={phone} onClick={() => onGo?.(copyTo(group.id))}>{GROUP_COPY_COPY.instead[group.kind]}</TextLink></span> : null}
+    </>
+  );
 }
 
 /** The mark in a tile's foot; null for a piece that defines nothing. `onGo` takes the group's window, as a link's `to`. */
@@ -149,7 +163,8 @@ const nameOf = (step: Step): string => step.filename ?? step.title ?? step.defau
  * defines nothing, so its window is as it was. `variables`: false where the window lists them itself (a workflow's "To use").
  */
 export function useDefined(step: Step, { steps, outputs, onGo, variables = true }: { steps: readonly Step[]; outputs?: EdgeContext["outputs"]; onGo?: (to: string) => void; variables?: boolean }): ReactNode {
-  const links = useBuildLinks();
+  const { links, groups } = useLinksHeld();
+  const phone = useIsPhone();
   const defined = definedBy(step, links);
   if (defined.length === 0) return null;
   const replace = variables ? variablesFor(step.text, step.variables ?? []) : [];
@@ -177,11 +192,13 @@ export function useDefined(step: Step, { steps, outputs, onGo, variables = true 
       <WindowSection testId="defined-used-by" title={LINK_COPY.usedBy}>
         {defined.map(({ link, name }) => {
           const source = linkSourceLine(link);
+          const copied = groups?.byId.get(link.id);
           return (
             <div key={link.id} style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
               <Row testId="defined-group" name={name} onOpen={onGo && (() => onGo(linkTo(link.id)))} />
               <p data-testid="defined-sentence" style={{ ...text(textStep.body, 400, t.text2), margin: 0, lineHeight: "22px", overflowWrap: "anywhere" }}>{linkSentence(link)}</p>
               {source ? <p style={QUIET}>{source}</p> : null}
+              {copied && onGo ? <span style={{ marginLeft: -4 }}><TextLink phone={phone} onClick={() => onGo(copyTo(link.id))}>{GROUP_COPY_COPY.button[copied.kind]}</TextLink></span> : null}
             </div>
           );
         })}

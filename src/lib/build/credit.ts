@@ -28,6 +28,12 @@ export interface StepCredit {
   updatedFrom?: string;
 }
 
+/** LP-10: the build a copy comes from and its builder's handle, for the line that goes with it. */
+export interface CopyCredit {
+  build: string;
+  by: string;
+}
+
 export const CREDIT_COPY = {
   suggested: (by: string, day: string) => (day ? `Suggested by @${by} · used ${day}` : `Suggested by @${by}`),
   from: (build: string, by: string) => `From ${build} by @${by}`,

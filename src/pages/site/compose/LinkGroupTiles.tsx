@@ -14,7 +14,8 @@ import { useLinksHeld } from "@/components/build/DefinedLinks";
 import { useFindView } from "@/components/build/FindHit";
 import { stepLabel, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
-import { LINK_GROUP_COPY, linkTo, sentencesAbout, tasksToggle, turnsLine, type BesideGroup, type Joined, type LinkGroup, type LoopGroup, type MemberRow, type StartedGroup } from "@/lib/build/linkGroups";
+import { GROUP_COPY_COPY } from "@/lib/build/groupCopy";
+import { copyTo, LINK_GROUP_COPY, linkTo, sentencesAbout, tasksToggle, turnsLine, type BesideGroup, type Joined, type LinkGroup, type LoopGroup, type MemberRow, type StartedGroup } from "@/lib/build/linkGroups";
 import { stepsWords } from "@/lib/build/stepAndOutputCounts";
 import { refTo } from "@/lib/build/thread";
 import { markFor } from "@/lib/models/marks";
@@ -72,6 +73,18 @@ function GroupHead({ group, line, phone, onGo }: { group: LinkGroup; line: strin
         {line ? <p data-testid="group-line" style={LINE}>{line}</p> : null}
       </div>
       {onGo ? <GroupLink phone={phone} label={`${open}: ${group.name}`} onClick={() => onGo(linkTo(group.id))}>{open}</GroupLink> : null}
+    </div>
+  );
+}
+
+/** A group's last line, with Copy at its end: the definition and what it needs, in its own window (LP-10). */
+function GroupFoot({ group, phone, onGo, children }: { group: LinkGroup; phone: boolean; onGo: Go; children?: ReactNode }) {
+  const copy = GROUP_COPY_COPY.button[group.kind];
+  if (!children && !onGo) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: space[3], minWidth: 0 }}>
+      <div style={{ flex: "1 1 200px", minWidth: 0 }}>{children}</div>
+      {onGo ? <GroupLink phone={phone} label={`${copy}: ${group.name}`} onClick={() => onGo(copyTo(group.id))}>{copy}</GroupLink> : null}
     </div>
   );
 }
@@ -151,7 +164,7 @@ function BesideTile({ group, phone, onGo }: { group: BesideGroup; phone: boolean
           ))}
         </div>
       ) : null}
-      <JoinLine joined={group.joined} lead={LINK_GROUP_COPY.cameTogether} phone={phone} onGo={onGo} />
+      <GroupFoot group={group} phone={phone} onGo={onGo}><JoinLine joined={group.joined} lead={LINK_GROUP_COPY.cameTogether} phone={phone} onGo={onGo} /></GroupFoot>
     </GroupBox>
   );
 }
@@ -176,7 +189,7 @@ function LoopTile({ group, shown, phone, onGo }: { group: LoopGroup; shown: numb
           {whole.map(({ session, id, n }) => (session ? <SessionRow key={id} turn={n} member={{ key: id, session, title: session.title ?? session.tool ?? `Session ${session.number}`, line: [`Session ${session.number}`, session.title ? session.tool : null].filter(Boolean).join(" · "), steps: session.stepNumbers.length, near: true }} onGo={onGo} /> : null))}
         </div>
       ) : null}
-      <p data-testid="loop-turns" style={{ ...LINE, ...tnum }}>{turnsLine(group, shown)}</p>
+      <GroupFoot group={group} phone={phone} onGo={onGo}><p data-testid="loop-turns" style={{ ...LINE, ...tnum }}>{turnsLine(group, shown)}</p></GroupFoot>
     </GroupBox>
   );
 }
@@ -284,7 +297,7 @@ export function StartedTile({ group, phone, picked, onGo, onOpenPiece, draw }: {
           {words && !fold.full ? <GroupLink phone={phone} expanded={fold.shown} controls={fold.shown ? id : undefined} onClick={fold.toggle}>{fold.shown ? words.hide : words.show}</GroupLink> : null}
         </div>
       ) : null}
-      {group.coverage ? <p data-testid="group-coverage" style={{ ...QUIET, ...tnum }}>{group.coverage}</p> : null}
+      <GroupFoot group={group} phone={phone} onGo={onGo}>{group.coverage ? <p data-testid="group-coverage" style={{ ...QUIET, ...tnum }}>{group.coverage}</p> : null}</GroupFoot>
       <JoinLine joined={group.joined && typeof group.joined === "object" && group.joined.inside ? null : group.joined} lead={LINK_GROUP_COPY.replies} phone={phone} onGo={onGo} />
       {words && fold.shown ? (
         <div id={id} role="group" aria-label={words.show} style={{ ...COLUMN, gap: space[2] }}>

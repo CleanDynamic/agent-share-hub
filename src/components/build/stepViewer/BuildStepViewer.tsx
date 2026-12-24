@@ -19,7 +19,7 @@ export function BuildStepViewer({ slug, openId, returnTo, onClose }: { slug: str
   const source = useMemo<StepViewerSource | null>(() => {
     if (!view || !build || !tree || !published || !there) return null;
     return {
-      build: { id: build.id, slug, title: build.title, builderId: build.builderId, published, rebuildCount: 0 },
+      build: { id: build.id, slug, title: build.title, builderId: build.builderId, published, rebuildCount: 0, by: build.builder ?? null },
       tree,
       making: making ?? null,
       pieces: buildPieceDirectory({ steps: view.steps, groups: view.map.groups ?? [], making: view.making, build: { id: build.id, title: build.title, slug }, files: view.map.files, outputs: view.map.outputs, made: view.made, built: view.built, setup: view.setup }),

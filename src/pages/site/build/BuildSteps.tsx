@@ -41,7 +41,8 @@ import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
 import { LinksHeldProvider, useLinksOf } from "@/components/build/DefinedLinks";
-import { foldedIn, parseLinkTo } from "@/lib/build/linkGroups";
+import { groupDefinedBy } from "@/lib/build/groupCopy";
+import { copyTo, foldedIn, parseLinkTo } from "@/lib/build/linkGroups";
 import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
@@ -599,7 +600,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* LP-05: the groups the build's links make, and the loops whose folded turns are shown, for this visit. */
   const windowOutputs = useMemo(() => (view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined), [view.map, raw]);
-  const linkBuild = useMemo(() => ({ steps: raw, groups: view.groups ?? view.map?.groups, names, outputs: windowOutputs, built: builtPieces }), [raw, view.groups, view.map, names, windowOutputs, builtPieces]);
+  const linkBuild = useMemo(() => ({ steps: raw, groups: view.groups ?? view.map?.groups, names, outputs: windowOutputs, built: builtPieces, tree: view.tree, credit: view.credit }), [raw, view.groups, view.map, names, windowOutputs, builtPieces, view.tree, view.credit]);
   const held = useLinksOf({ making: view.making, build: linkBuild });
   const [openLoops, setOpenLoops] = useState<ReadonlySet<string>>(() => new Set());
   const showTurn = (id: string) => {
@@ -1006,6 +1007,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const textOf = (entries: readonly ReaderStep[]) => entries.map(copyTextOf).join("\n\n");
     return {
       copy: (size: WorkSize, piece: PieceRef) => {
+        // LP-10: a file or a prompt that a group is set up in copies as that: the files, and what they need.
+        const group = size === "step" ? groupDefinedBy(flat.get(piece.id ?? "")?.step, held.groups) : null;
+        if (group) {
+          setOpen(null);
+          setPart(copyTo(group.id));
+          return;
+        }
         const entries = size === "step" ? [flat.get(piece.id ?? "")].filter((entry): entry is ReaderStep => Boolean(entry)) : size === "session" ? (bySession.get(piece.key ?? "") ?? []) : (piece.keys ?? []).flatMap((key) => bySession.get(key) ?? []);
         if (entries.length > 0)
           void view.onCopy(textOf(entries)).then((done) => {
@@ -1015,7 +1023,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           });
       },
     };
-  }, [steps, flat, view, announce, sayCopied]);
+  }, [steps, flat, view, announce, sayCopied, held.groups, setOpen]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];

@@ -30,8 +30,9 @@ import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
-import { BuildLinksProvider } from "../DefinedLinks";
-import { parseLinkTo } from "@/lib/build/linkGroups";
+import { LinksHeldProvider, useLinksOf } from "../DefinedLinks";
+import { groupDefinedBy } from "@/lib/build/groupCopy";
+import { copyTo, parseLinkTo } from "@/lib/build/linkGroups";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -87,7 +88,8 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const names = useMemo(() => inputNamesOf(view.steps, groups, view.map.outputs), [view.steps, groups, view.map.outputs]);
   const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
   const built = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
-  const whole = useMemo(() => ({ steps, groups, names, outputs, built }), [steps, groups, names, outputs, built]);
+  const whole = useMemo(() => ({ steps, groups, names, outputs, built, tree, credit: { build: build.title ?? "", by: build.by ?? "" } }), [steps, groups, names, outputs, built, tree, build.title, build.by]);
+  const held = useLinksOf({ making, build: whole });
   const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
 
   /* ── Where it is ── */
@@ -139,7 +141,19 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
 
   /* ── What it does ── */
 
-  const actions = useStepActions(build);
+  const stepActions = useStepActions(build);
+  /* LP-10: a step that a group is set up in copies as that, in the group's Copy window. */
+  const actions = useMemo(
+    () => ({
+      ...stepActions,
+      onCopy: (item: StepViewerStep) => {
+        const group = groupDefinedBy(item.entry.step, held.groups);
+        if (group) goTo(copyTo(group.id));
+        else stepActions.onCopy(item);
+      },
+    }),
+    [stepActions, held.groups, goTo],
+  );
   const own = useEngagement(source.engagement || !build.published ? [] : [build.id]);
   const engagement = source.engagement ?? (own.loaded ? { counts: own.counts[build.id], liked: own.liked.has(build.id), saved: own.saved.has(build.id) } : null);
   const request = { build: { id: build.id, slug: build.slug, title: build.title ?? "" }, items: [], index: 0, srcByPath: new Map(), returnTo };
@@ -217,7 +231,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   };
 
   return (
-    <BuildLinksProvider making={making} build={whole}>
+    <LinksHeldProvider value={held}>
     <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <PieceActionsProvider value={menu}>
@@ -260,7 +274,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
         </PieceActionsProvider>
       </StepViewerGoProvider>
     </div>
-    </BuildLinksProvider>
+    </LinksHeldProvider>
   );
 }
 

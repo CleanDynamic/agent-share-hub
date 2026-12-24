@@ -17,7 +17,8 @@ import { linkSourceLine } from "@/lib/build/buildLinks";
 import { chainOf, withRuleFrom } from "@/lib/build/definitionVersions";
 import { groupKey, stepLabel, stepTitle, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
-import { conversationFacts, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
+import { GROUP_COPY_COPY } from "@/lib/build/groupCopy";
+import { conversationFacts, copyTo, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
 import type { LinkPiece, LinkPieces } from "@/lib/build/linkPieces";
 import { hasQuestions, type LinkAsk } from "@/lib/build/linkMaking";
 import { limitLabel } from "@/lib/build/runLimit";
@@ -318,7 +319,10 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
           data-testid="group-window"
           data-group-kind={group.kind}
           aria-describedby={undefined}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            heading.current?.focus();
+          }}
           onCloseAutoFocus={(event) => {
             if (leaving.current) return event.preventDefault();
             onCloseAutoFocus?.(event);
@@ -361,7 +365,9 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
             <WindowFooter phone={phone} statusTestId="group-window-status" status={status}>
               {edits ? <RecipeButton variant="ghost" phone={phone} data-testid="group-window-remove" onClick={() => (onClose(), edits.remove(group.id, "group"))}>{GROUP_WINDOW_COPY.remove}</RecipeButton> : null}
               {edits?.ask && hasQuestions(group.link) ? <RecipeButton phone={phone} data-testid="group-window-edit" onClick={() => ask({ kind: "edit", id: group.id })}>{GROUP_WINDOW_COPY.edit}</RecipeButton> : null}
-              <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>
+              {/* The builder's sheet has no room for a fourth: its Close is at the top. */}
+              {phone && edits ? null : <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>}
+              <RecipeButton variant="primary" phone={phone} data-testid="group-window-copy" onClick={() => onGo(copyTo(group.id))}>{GROUP_COPY_COPY.button[group.kind]}</RecipeButton>
             </WindowFooter>
           </div>
         </Dialog.Content>

@@ -5,8 +5,10 @@ import { getMediaById, signedMediaUrl } from "./media";
 import type { Step } from "./graph";
 import { stepTitle } from "./graph";
 import { promptZip, promptZipName } from "./promptZip";
+import { saveBlob } from "@/lib/saveText";
 
-async function mediaBytes(mediaId: string): Promise<Uint8Array | null> {
+/** A kept upload's bytes, through its signed address; null when it cannot be fetched. */
+export async function mediaBytes(mediaId: string): Promise<Uint8Array | null> {
   const media = await getMediaById(mediaId);
   const url = media ? await signedMediaUrl(media, { width: "original" }) : null;
   if (!url) return null;
@@ -17,15 +19,6 @@ async function mediaBytes(mediaId: string): Promise<Uint8Array | null> {
 export async function downloadPromptWithFiles(step: Step): Promise<string[]> {
   const { zip, missing } = await promptZip(step, mediaBytes);
   const blob = new Blob([zip as unknown as BlobPart], { type: "application/zip" });
-  const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(blob) : null;
-  if (!objectUrl) return missing;
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = promptZipName(stepTitle(step));
-  anchor.rel = "noopener";
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(objectUrl);
+  saveBlob(blob, promptZipName(stepTitle(step)));
   return missing;
 }

@@ -8,7 +8,7 @@ import { MAP_VISUALISER_BUILDS } from "../../../e2e/fixtures/map-visualiser";
 import { readerViewOf } from "@/pages/site/build/readerView";
 
 import { buildLinksOf, type BuildLink } from "./buildLinks";
-import { foldedIn, foldedTurns, groupEyebrow, linkGroupsOf, linkTo, loopLines, parseLinkTo, sentencesAbout, tasksToggle, turnsLine, type BesideGroup, type DelegatedGroup, type LinkBuild, type LoopGroup, type StartedGroup } from "./linkGroups";
+import { copyTo, foldedIn, foldedTurns, groupEyebrow, linkGroupsOf, linkTo, loopLines, parseLinkTo, sentencesAbout, tasksToggle, turnsLine, type BesideGroup, type DelegatedGroup, type LinkBuild, type LoopGroup, type StartedGroup } from "./linkGroups";
 import { nestNodes } from "./nodes";
 import { builtBySession } from "./placement";
 import { partNamesOf } from "./workstreams";
@@ -145,6 +145,7 @@ it("LP-05: a group's sentences are its own, then the others about its pieces", (
 });
 
 it("LP-05: a group's window is opened by its link's id", () => {
-  expect(parseLinkTo(linkTo("facts:typed-a+typed-b"))).toBe("facts:typed-a+typed-b");
+  expect(parseLinkTo(linkTo("facts:typed-a+typed-b"))).toEqual({ id: "facts:typed-a+typed-b", copy: false });
+  expect(parseLinkTo(copyTo("facts:typed-a+typed-b"))).toEqual({ id: "facts:typed-a+typed-b", copy: true });
   expect([parseLinkTo(null), parseLinkTo("node:x"), parseLinkTo("link:")]).toEqual([null, null, null]);
 });

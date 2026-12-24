@@ -165,6 +165,21 @@ PROMPTS["lp-09"] = {
   ],
 };
 
+// LP-10: what Copy gives for the loop, for the agents a step started, and the way to it from a turn's own window.
+const openCopy = (name) => async (page) => {
+  await page.getByRole("button", { name }).first().click();
+  await page.getByTestId("group-copy").waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-10"] = {
+  states: [
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: ["What you get", "With hooks and agents", "Download 3 files"], do: openCopy("Copy the loop: Reviews repeat") },
+    { name: "setups", shot: "page", build: "cli", group: "fan-out", window: true, see: ["Readable, not runnable as is"], do: openCopy(/^Copy the setups: /) },
+    { name: "loop-window", shot: "list", build: "cli", group: "loop", window: true, see: ["Copy the loop", "Remove group"], do: openGroup("loop") },
+    { name: "tile", shot: "page", build: "cli", group: "loop", window: true, see: ["Copy the loop"], do: inGroup("loop") },
+    { name: "turn", shot: "prompt", build: "cli", group: "loop", window: true, see: ["Copy the loop instead"] },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

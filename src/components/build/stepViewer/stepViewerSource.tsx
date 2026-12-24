@@ -17,6 +17,8 @@ export interface StepViewerBuild {
   /** A draft has no comments, no rebuilds and nothing to save. */
   published: boolean;
   rebuildCount: number;
+  /** LP-10: the builder's handle, for the credit a group's Copy keeps. */
+  by?: string | null;
 }
 
 /** The build as the viewer needs it: its record, its tree, and the reader's view of it. */

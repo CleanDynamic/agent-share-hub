@@ -309,6 +309,7 @@ function ConnectedShots(_: DesignPageProps) {
     const reading = readerSteps(build.tree, making, new Map());
     const map = readerMap(build.tree, making, new Map());
     return {
+      credit: { build: kit.build.title, by: "maya" },
       steps: reading,
       // SW-05: what each session built, and each session's Setup row.
       built: readerBuilt(build.tree, making, new Map()),
@@ -331,11 +332,11 @@ function ConnectedShots(_: DesignPageProps) {
       focus,
       ...(links ? { onBackToPost: links.onBackToPost, groups: links.groups } : null),
     };
-  }, [build, making, focus, links]);
+  }, [build, making, focus, links, kit.build.title]);
 
   /* LP-05: the build its links are about, and the group whose window the list shot has open. */
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
-  const linkBuild = useMemo(() => ({ steps, groups, names: { ...branchNamesOf(groups), ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...[...builtBySession(build.tree, steps).values()].flat(), ...madePieces(build.tree, steps)] }), [steps, groups, kit.names, build.tree]);
+  const linkBuild = useMemo(() => ({ steps, groups, names: { ...branchNamesOf(groups), ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...[...builtBySession(build.tree, steps).values()].flat(), ...madePieces(build.tree, steps)], tree: build.tree, credit: { build: kit.build.title, by: "maya" } }), [steps, groups, kit.names, build.tree, kit.build.title]);
 
   /* CN-03: `&reach=1`, where Step 4 travelled, with the counts and the menu's items the build page gives. */
   const reaching = params.get("reach") === "1" && !grouped && !iht;
@@ -489,7 +490,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "prompt") {
-    return reach(<BuildLinksProvider making={making} build={linkBuild}><FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} /></BuildLinksProvider>);
+    return reach(<BuildLinksProvider making={making} build={linkBuild}><FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} onGo={none} /></BuildLinksProvider>);
   }
 
   return (

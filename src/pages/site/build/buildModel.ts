@@ -44,6 +44,7 @@ import {
 import { mapOf, partLabelsOf, sessionOrderOf, sessionsCollapsedOf, sessionsMetaOf, storedWorkstreamsOf, type Making, type MakingSession } from "@/lib/build/making";
 import type { PortableCost } from "@/lib/build/portable";
 import type { BuiltPiece } from "@/lib/build/placement";
+import type { CopyCredit } from "@/lib/build/credit";
 import type { NeedGroup, ReaderBuilt, ReaderMapData, ReaderResult, ReaderStep } from "@/lib/build/readerSteps";
 import { setupEntriesOf, type SetupEntry } from "@/lib/build/placement";
 import type { BylineLink } from "./bylineLinks";
@@ -253,6 +254,8 @@ export interface BuildViewerView {
 export interface BuildStepsView {
   /** AG-07: the build's tiles, for an agent's window. Absent: it says what its step says. */
   tree?: readonly NodeTree[];
+  /** LP-10: the build and its builder, for the credit a group's Copy keeps. */
+  credit?: CopyCredit | null;
   steps: readonly ReaderStep[];
   /** SV-28 P7: an agent's or team's setup prompt, assembled on the click (its module loads then); null when it has none. */
   setupPrompt?: (id: string) => Promise<string | null>;

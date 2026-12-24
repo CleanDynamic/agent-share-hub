@@ -11,7 +11,7 @@ import { kindNameOf, stepTitle, type Step } from "./graph";
 import { originNote } from "./promptOrigin";
 
 /** A code fence longer than any run of backticks inside the text, so the text appears whole. */
-function fence(body: string, info: string): string {
+export function fence(body: string, info: string): string {
   const longest = Math.max(2, ...(body.match(/`+/g) ?? []).map((run) => run.length));
   const marks = "`".repeat(longest + 1);
   return `${marks}${info}\n${body}\n${marks}`;
