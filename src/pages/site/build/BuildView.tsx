@@ -727,9 +727,8 @@ function Hero({
 
 /**
  * The builder's byline, as the title block draws it: the avatar, the name, "@handle · posted 6 Oct", the contributors and Follow.
- * PV-04: one component, so the desktop picture viewer's panel draws the same line.
  */
-export function BuildByline({ maker, thread, phone, flush = false, links }: { maker?: BuildHeroView["maker"]; thread?: Pick<BuildThreadView, "follow" | "published">; phone: boolean; /** The viewer's panel: no space above. */ flush?: boolean; /** CN-02 H2, H22: the title block's byline only. */ links?: BuildHeroView["links"] }) {
+export function BuildByline({ maker, thread, phone, links }: { maker?: BuildHeroView["maker"]; thread?: Pick<BuildThreadView, "follow" | "published">; phone: boolean; /** CN-02 H2, H22: the title block's byline only. */ links?: BuildHeroView["links"] }) {
   const follow = thread?.follow;
   const handle = (maker?.handle ?? "").trim();
   const name = (maker?.name ?? "").trim() || handle || "";
@@ -748,7 +747,7 @@ export function BuildByline({ maker, thread, phone, flush = false, links }: { ma
   return (
     <>
       {name || handle || published || (links?.length ?? 0) > 0 ? (
-        <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: flush ? 0 : 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
+        <div data-testid="build-author-row" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, marginTop: 8, minWidth: 0, maxWidth: 680, whiteSpace: "nowrap" }}>
           {maker ? <Avatar size={20} userId={maker.userId} name={name || "Builder"} src={maker.avatarUrl} /> : null}
           {/* CN-02: with links, the source's title gives way before the handle, and the handle before the name. */}
           {name ? <span style={{ ...text(15, 600, t.text), flex: linked ? "none" : "0 100 auto", minWidth: 0, ...ellipsis }}>{nameNode}</span> : null}
@@ -950,13 +949,13 @@ function DesktopBuild(props: BuildViewProps) {
           {post && steps ? (
             <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
               {title}
-              <PostGroup thread={post} phone={false} byline={<BuildByline maker={hero.maker} thread={post} phone={false} flush />} />
+              <PostGroup thread={post} phone={false} maker={hero.maker?.name} />
               <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn />
             </div>
           ) : (
             <>
               {title}
-              {post ? <PostGroup thread={post} phone={false} byline={<BuildByline maker={hero.maker} thread={post} phone={false} flush />} /> : null}
+              {post ? <PostGroup thread={post} phone={false} maker={hero.maker?.name} /> : null}
               {steps ? <BuildPanel viewer={viewer} steps={steps} phone={false} announce={announce} inColumn /> : null}
             </>
           )}

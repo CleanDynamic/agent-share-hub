@@ -11,7 +11,7 @@ import { LIVE_URL, VIEWER_BYTES } from "./fixture-viewers";
 
 /** Set to true by the prompt that builds the viewer, once its section passes. Until then its walks skip with the message beside it. */
 export const READY = {
-  panel: false,
+  panel: true,
   suggestion: false,
   output: false,
   result: false,

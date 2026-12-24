@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { stepViewerItemsOf } from "@/lib/build/stepViewer";
 
-import { STEP_VIEWER_COPY, itemCounter, itemTitle, placeLine } from "./stepViewerCopy";
+import { STEP_VIEWER_COPY, itemCounter, itemTitle, placeLine, stepMeta } from "./stepViewerCopy";
 import { STEP, numberOf, rows, source, tree } from "./testing";
 
 const files = readdirSync(__dirname).filter((name) => /\.tsx?$/.test(name) && !/\.test\.|^testing|Copy\.ts$/.test(name));
@@ -24,8 +24,8 @@ describe("the step viewer's words", () => {
     if (step.kind !== "step") throw new Error("the engine is a step");
     const n = numberOf(STEP);
     const total = items.length - 1;
-    expect(placeLine(step.place, false)).toBe(`Step ${n} of ${total} · Session 3 · Claude Code`);
-    expect(placeLine(step.place, true)).toMatch(/ · 25\u00a0Nov/);
+    expect(placeLine(step.place)).toBe(`Step ${n} of ${total} · Session 3 · Claude Code`);
+    expect(stepMeta(step)).toBe(`25 Nov · ${step.entry.step.words} words`);
     expect(itemCounter(step)).toBe(`${n} / ${total}`);
     expect(itemTitle(step)).toBe(`Step ${n}, Write the engine from the rules table`);
     expect(STEP_VIEWER_COPY.commentOn(step.number)).toBe(`Comment on Step ${n}`);

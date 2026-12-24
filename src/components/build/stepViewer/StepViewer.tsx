@@ -56,8 +56,8 @@ export interface StepLayoutProps {
   buildActions: ViewerActions | null;
   canOpen: (link: StepViewerLink) => boolean;
   onGo: (link: StepViewerLink) => void;
-  /** The step's comments with its box. `suggestAt`: Suggest an edit was pressed, so the box opens for the edit. */
-  renderConversation: (item: StepViewerStep, how: { sheet: boolean; suggestAt: number | null }) => ReactNode;
+  /** The step's comments with its box; on the Result, the build's. `suggestAt`: Suggest an edit was pressed, so the box opens for the edit. */
+  renderConversation: (item: StepViewerItem, how: { sheet: boolean; suggestAt: number | null }) => ReactNode;
 }
 
 export interface StepViewerProps {
@@ -220,14 +220,14 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
     onGo: goLink,
     renderConversation: (item, { sheet, suggestAt }) => (
       <Comments
-        key={item.id}
+        key={item.kind === "step" ? item.id : "result"}
         id="step-viewer-comments"
         build={build}
         builderId={build.builderId}
         pieces={source.pieces}
-        request={suggestAt === null ? null : { at: suggestAt, piece: { kind: "step", id: item.id }, mode: "suggest" }}
+        request={suggestAt === null || item.kind !== "step" ? null : { at: suggestAt, piece: { kind: "step", id: item.id }, mode: "suggest" }}
         inViewer
-        scope={{
+        scope={item.kind !== "step" ? undefined : {
           nodeId: item.id,
           box: STEP_VIEWER_COPY.commentOn(item.number),
           head: (comments, suggestions) => conversationHead(comments, item.entry.step.credit, suggestions),

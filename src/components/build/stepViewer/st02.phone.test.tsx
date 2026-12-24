@@ -1,9 +1,8 @@
-// ST-02: the step viewer on the phone: its numbers come from the recipe; Up, Down and Escape; the sheet's focus; a number moves the
-// track and a piece opens its window above; a count of 0 is not drawn; the Result is the build's.
+// ST-02: the step viewer on the phone: its numbers come from the recipe; Up, Down and Escape; the sheet's focus; a count of 0 is not drawn; the Result is the build's.
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { STEP as RECIPE } from "@/components/post/media/viewerRecipe";
+import { BLOCK, STEP as RECIPE } from "@/components/post/media/viewerRecipe";
 
 import { N, STEP, counts, mountViewer, namesStep, numberOf, rows, width } from "./testing";
 
@@ -54,10 +53,10 @@ describe("the step viewer on the phone", () => {
     expect(words.style.fontSize).toBe(`${RECIPE.phoneCard.textSize}px`);
     expect(words.style.lineHeight).toBe(`${RECIPE.phoneCard.textLine}px`);
     const block = item.querySelector<HTMLElement>("[data-viewer-block]")!;
-    expect(block.style.marginTop).toBe(`${RECIPE.phoneCard.aboveBlock}px`);
-    expect(block.style.gap).toBe(`${RECIPE.phoneBlock.gap}px`);
-    expect(within(block).getByText("Write the engine from the rules table").style.fontSize).toBe(`${RECIPE.phoneBlock.titleSize}px`);
-    expect(within(block).getByPlaceholderText(`Comment on Step ${numberOf(STEP)}`)).toBeTruthy();
+    expect(block.style.marginTop).toBe(`${BLOCK.itemAbove}px`);
+    expect(block.style.gap).toBe(`${BLOCK.gap}px`);
+    expect(within(block).getByText("Write the engine from the rules table").style.fontSize).toBe(`${BLOCK.titleSize}px`);
+    expect(within(item).getByPlaceholderText(`Comment on Step ${numberOf(STEP)}`)).toBeTruthy();
   });
 
   it("says the step's title once, and never in the card", () => {
@@ -88,20 +87,13 @@ describe("the step viewer on the phone", () => {
     expect(document.activeElement).toBe(screen.getByText("the card"));
   });
 
-  it("a number moves the track to its step", () => {
+  it("says its place, title, day and length, and four pills; what it takes in and gives is the panel's", () => {
     const viewer = open();
-    fireEvent.click(within(now(viewer)).getByRole("button", { name: namesStep(N[11]) }));
-    expect(at(viewer).getAttribute("data-step-id")).toBe(N[11]);
-  });
-
-  it("a piece inside the step opens its window above, and closing it stays on the step", async () => {
-    const viewer = open();
-    fireEvent.click(now(viewer).querySelector(`[data-step-piece="${N[10]}"]`)!);
-    const above = await screen.findByTestId("part-window");
-    expect(above.textContent).toContain("src/engine/iht.ts");
-    fireEvent.keyDown(above, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByTestId("part-window")).toBeNull());
-    expect(at(screen.getByTestId("step-viewer")).getAttribute("data-step-id")).toBe(STEP);
+    const block = now(viewer).querySelector<HTMLElement>("[data-viewer-block]")!;
+    expect(block.querySelector("[data-viewer-context]")!.textContent).toMatch(/Step \d+ of \d+ · Session 3 · Claude Code$/);
+    expect(block.querySelector("[data-viewer-meta]")!.textContent).toMatch(/^25 Nov · \d+ words$/);
+    expect(within(within(block).getByRole("group", { name: "Actions" })).getAllByRole("button").map((button) => button.dataset.testid)).toEqual(["step-comment", "step-suggest", "step-rebuild", "step-save"]);
+    expect(block.querySelector("[data-step-piece]")).toBeNull();
   });
 
   it("opened on a piece inside a step, shows its step with the piece's window above", async () => {
@@ -175,6 +167,15 @@ describe("the step viewer on the phone", () => {
     expect(at(viewer).getAttribute("data-viewer-current")).toBe(last);
   });
 
+  it("the Result's Comment opens the build's comments in the sheet", async () => {
+    const viewer = open();
+    for (let i = 0; i < 40 && at(viewer).getAttribute("data-viewer-item") !== "result"; i++) fireEvent.keyDown(now(viewer), { key: "ArrowDown" });
+    fireEvent.click(within(now(viewer)).getByTestId("viewer-comment"));
+    const sheet = await waitFor(() => document.querySelector<HTMLElement>("[data-step-sheet]")!);
+    const box = within(sheet).getByRole("textbox", { name: "Add a comment" });
+    expect(box.compareDocumentPosition(within(sheet).getAllByTestId("comment")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("an agent says its instructions and when it starts once, then the blocks its window reads (AG-07)", () => {
     const card = now(open(N[22])).querySelector<HTMLElement>("[data-step-card]")!;
     expect(card.querySelectorAll("[data-step-words]")).toHaveLength(1);
@@ -186,11 +187,13 @@ describe("the step viewer on the phone", () => {
 
   it("a swipe that ends over the button it began on is not a press of it", () => {
     const viewer = open();
-    const chip = within(now(viewer)).getByRole("button", { name: namesStep(N[13]) });
-    fireEvent.pointerDown(chip, { clientX: 100, clientY: 600, button: 0 });
-    fireEvent.pointerMove(chip, { clientX: 100, clientY: 500 });
-    fireEvent.pointerUp(chip, { clientX: 100, clientY: 400 });
-    fireEvent.click(chip);
-    expect(at(viewer).getAttribute("data-step-id")).toBe(N[11]);
+    const from = Number(at(viewer).getAttribute("data-viewer-current"));
+    const pill = within(now(viewer)).getByTestId("step-comment");
+    fireEvent.pointerDown(pill, { clientX: 100, clientY: 600, button: 0 });
+    fireEvent.pointerMove(pill, { clientX: 100, clientY: 500 });
+    fireEvent.pointerUp(pill, { clientX: 100, clientY: 400 });
+    fireEvent.click(pill);
+    expect(at(viewer).getAttribute("data-viewer-current")).toBe(String(from + 1));
+    expect(document.querySelector("[data-step-sheet]")).toBeNull();
   });
 });

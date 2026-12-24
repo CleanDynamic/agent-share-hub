@@ -13,7 +13,7 @@
    head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. BP-01: the group opens by default at every width,
    and a fold lasts for this visit only: nothing is stored. */
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { FramePieces } from "@/pages/site/compose/framePieces";
 import { WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "@/pages/site/compose/workstreamRecipes";
@@ -88,11 +88,11 @@ export interface PostGroupProps {
   phone: boolean;
   /** The dev shots draw the group folded (`?post=fold`). The page itself never passes it: the post opens with the page. */
   startFolded?: boolean;
-  /** PV-04: the builder's byline as the page draws it, for the desktop viewer's panel. */
-  byline?: ReactNode;
+  /** VW-01: the builder's name, for the picture viewer's meta line. */
+  maker?: string | null;
 }
 
-export function PostGroup({ thread, phone, startFolded = false, byline }: PostGroupProps) {
+export function PostGroup({ thread, phone, startFolded = false, maker }: PostGroupProps) {
   const buildId = thread.build.id;
   const mapView = thread.map ? thread.mapView : undefined;
   /* BP-01: the post opens with the page at every width; a fold lasts for this visit and nothing is stored. */
@@ -102,8 +102,8 @@ export function PostGroup({ thread, phone, startFolded = false, byline }: PostGr
 
   /* PV-01: a press on any picture opens every picture the build's post shows, then its Map, on the one pressed. */
   const viewerBuild = useMemo<ViewerBuildValue>(
-    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath, engagement: thread.engagement, rebuildCount: thread.build.rebuild_count ?? 0, renderMap: mapView ? ({ phone: onPhone }) => <ViewerMap view={mapView} phone={onPhone} /> : undefined, byline, renderComments: thread.comments }),
-    [byline, thread.comments, mapView, thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
+    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath, engagement: thread.engagement, rebuildCount: thread.build.rebuild_count ?? 0, renderMap: mapView ? ({ phone: onPhone }) => <ViewerMap view={mapView} phone={onPhone} /> : undefined, maker: maker ? { name: maker, day: thread.published ?? null } : undefined, renderComments: thread.comments }),
+    [maker, thread.published, thread.comments, mapView, thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
   );
 
   if (thread.posts.length === 0) return null;

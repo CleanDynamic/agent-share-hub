@@ -9,7 +9,7 @@
 // One build only: the items are this build's pictures, then its Map. Nothing follows the Map.
 
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { CARD_THREAD_WIDTH, useSignedMedia, type CardMedia, type MediaSrcMap } from "@/components/gallery/cardMedia";
 import type { RowEngagement } from "@/components/social/EngagementRow";
@@ -24,13 +24,12 @@ import { shortDate, type BuildStepsView } from "@/pages/site/build/buildModel";
 import { readerViewOf } from "@/pages/site/build/readerView";
 import { ViewerMap } from "@/pages/site/build/ViewerMap";
 
+import { COMMENTS_SHEET } from "./ConversationSheet";
 import { MediaViewerProvider, ViewerBuildProvider, type ViewerBuildValue } from "./MediaViewer";
 
 const STALE_TIME = 60_000;
 
-const LazyByline = lazy(() => import("@/pages/site/build/BuildView").then((module) => ({ default: module.BuildByline })));
-
-/** The builder as the panel's byline draws them. */
+/** The builder, for the panel's meta line. */
 export interface ViewerMaker {
   name: string;
   handle: string | null;
@@ -43,7 +42,7 @@ export interface BuildViewerScopeProps {
   build: { id: string | null; slug: string; title: string; rebuild_count?: number | null; published_at?: string | null };
   /**
    * A topic's own pictures that attach this build: the items stay the topic's pictures and only the build's Map joins them, last. The
-   * viewer has no actions, no comments and no byline then, because the pictures are not the build's.
+   * viewer has no actions, no comments and no builder then, because the pictures are not the build's.
    */
   mapOnly?: boolean;
   /** The posts the card holds, with their media and signed sources: what opens the viewer at once. */
@@ -96,16 +95,6 @@ function ScopeLoader({ build, posts, mediaById, srcByPath, engagement, maker, ma
     return viewerItemsOf(docOfPosts(own), allMedia, { map: viewerMapOf(stepsView) });
   }, [fullPosts, posts, allMedia, stepsView]);
 
-  const byline = useMemo<ReactNode>(
-    () =>
-      maker && !mapOnly ? (
-        <Suspense fallback={null}>
-          <LazyByline maker={{ ...maker, contributors: [] }} thread={{ published: shortDate(build.published_at) }} phone={false} flush />
-        </Suspense>
-      ) : undefined,
-    [maker, mapOnly, build.published_at],
-  );
-
   const value = useMemo<ViewerBuildValue>(
     () => ({
       build: { id: buildId ?? "", slug: build.slug, title: build.title },
@@ -115,10 +104,10 @@ function ScopeLoader({ build, posts, mediaById, srcByPath, engagement, maker, ma
       engagement: counts ?? undefined,
       rebuildCount: build.rebuild_count ?? 0,
       renderMap: stepsView ? ({ phone }) => <ViewerMap view={stepsView} phone={phone} /> : undefined,
-      byline,
-      renderComments: !mapOnly && loaded && loaded.status !== "draft" ? () => <Comments id="viewer-comments" build={{ id: loaded.id, slug: loaded.slug }} builderId={loaded.creator_id} pieces={null} request={null} /> : undefined,
+      maker: maker && !mapOnly ? { name: maker.name, day: shortDate(build.published_at) } : undefined,
+      renderComments: !mapOnly && loaded && loaded.status !== "draft" ? ({ sheet }) => <Comments id="viewer-comments" build={{ id: loaded.id, slug: loaded.slug }} builderId={loaded.creator_id} pieces={null} request={null} inViewer sheet={sheet ? COMMENTS_SHEET : undefined} /> : undefined,
     }),
-    [buildId, mapOnly, build.slug, build.title, build.rebuild_count, items, allSrc, counts, stepsView, byline, loaded],
+    [buildId, mapOnly, build.slug, build.title, build.rebuild_count, items, allSrc, counts, stepsView, maker, build.published_at, loaded],
   );
 
   useEffect(() => onValue(value), [value, onValue]);
@@ -131,8 +120,8 @@ export function BuildViewerScope({ build, posts, mediaById, srcByPath, engagemen
   const onOpened = useCallback(() => setWanted(true), []);
   /* Until the build has been read: the card's own pictures, in the build's order. */
   const own = useMemo<ViewerBuildValue>(
-    () => ({ build: { id: build.id ?? "", slug: build.slug, title: build.title }, joinsPictures: mapOnly, items: viewerItemsOf(docOfPosts(posts), mediaById), srcByPath, engagement: mapOnly ? undefined : (engagement ?? undefined), rebuildCount: build.rebuild_count ?? 0 }),
-    [build.id, build.slug, build.title, build.rebuild_count, mapOnly, posts, mediaById, srcByPath, engagement],
+    () => ({ build: { id: build.id ?? "", slug: build.slug, title: build.title }, joinsPictures: mapOnly, items: viewerItemsOf(docOfPosts(posts), mediaById), srcByPath, engagement: mapOnly ? undefined : (engagement ?? undefined), rebuildCount: build.rebuild_count ?? 0, maker: maker && !mapOnly ? { name: maker.name, day: shortDate(build.published_at) } : undefined }),
+    [build.id, build.slug, build.title, build.rebuild_count, build.published_at, mapOnly, posts, mediaById, srcByPath, engagement, maker],
   );
   return (
     <ViewerBuildProvider value={loaded ?? own}>

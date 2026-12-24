@@ -9,7 +9,7 @@ import { ihtBuild } from "@/dev/fixtures/iht";
 import { viewerItemsOf } from "@/lib/post/viewerItems";
 
 import { MediaViewerProvider, ViewerBuildProvider, useMediaViewer, type ViewerBuildValue } from "./MediaViewer";
-import { VIEWER_PHONE } from "./viewerRecipe";
+import { BLOCK, COMMENT_BOX } from "./viewerRecipe";
 
 // jsdom has no PointerEvent: a mouse event carries the coordinates the swipe reads.
 if (typeof window.PointerEvent === "undefined") {
@@ -27,7 +27,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: false, 
 
 const HEAD = "8 sessions · 1 agent · 22 steps · 24 Nov–1 Dec";
 const items = viewerItemsOf(ihtBuild.read.post, ihtBuild.media, { map: { head: HEAD } });
-const value: ViewerBuildValue = { build: { ...ihtBuild.ref }, items, srcByPath: new Map(), engagement: { counts: { likes: 2, comments: 3 }, liked: false, saved: false }, rebuildCount: 1 };
+const value: ViewerBuildValue = { build: { ...ihtBuild.ref }, items, srcByPath: new Map(), engagement: { counts: { likes: 2, comments: 3 }, liked: false, saved: false }, rebuildCount: 1, maker: { name: "Amara Bennett", day: "2 Dec" } };
 
 function Opener({ at }: { at: number }) {
   const open = useMediaViewer();
@@ -68,11 +68,22 @@ describe("the phone viewer", () => {
   it("sizes the bottom block from the recipe", () => {
     const viewer = openAt(0);
     const block = viewer.querySelector<HTMLElement>("[data-viewer-block]")!;
-    expect(block.style.padding).toBe(`${VIEWER_PHONE.captionAbove}px ${VIEWER_PHONE.side}px ${VIEWER_PHONE.commentBottom}px`);
-    const stage = viewer.querySelector<HTMLElement>("[data-viewer-stage]")!;
-    expect(stage.style.inset).toBe(`${VIEWER_PHONE.pictureRoom}px 0`);
+    const foot = COMMENT_BOX.foot.above + COMMENT_BOX.post.height + 2 * COMMENT_BOX.paddingY + COMMENT_BOX.foot.below;
+    expect([block.style.paddingLeft, block.style.paddingRight, block.style.paddingBottom]).toEqual([`${BLOCK.side}px`, `${BLOCK.side}px`, `${BLOCK.gap + foot}px`]);
+    expect([block.style.gap, block.style.marginTop]).toEqual([`${BLOCK.gap}px`, `${BLOCK.itemAbove}px`]);
+    expect(viewer.querySelector<HTMLElement>("section[data-viewer-index]")!.style.paddingTop).toBe(`${BLOCK.itemTop}px`);
     const pill = within(viewer).getAllByTestId("viewer-like")[0];
-    expect(pill.style.height).toBe(`${VIEWER_PHONE.pillHeight}px`);
+    expect(pill.style.height).toBe(`${BLOCK.pills.height}px`);
+  });
+
+  it("says the step, the build, who and when, and which picture, over the four pills", () => {
+    const viewer = openAt(0);
+    const block = viewer.querySelector<HTMLElement>("[data-viewer-block]")!;
+    const pictures = items.length - 1;
+    expect(within(block).getByRole("heading").textContent).toBe(ihtBuild.ref.title);
+    expect(block.querySelector("[data-viewer-meta]")?.textContent).toBe(`Amara Bennett · 2 Dec · picture 1 of ${pictures}`);
+    expect(within(block).getByRole("group", { name: "Actions" }).querySelectorAll("button")).toHaveLength(BLOCK.pills.columns);
+    expect(within(viewer).queryByTestId("viewer-share")).toBeNull();
   });
 
   it("draws the counts, and none for zero", () => {

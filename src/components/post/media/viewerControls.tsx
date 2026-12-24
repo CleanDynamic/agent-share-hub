@@ -1,14 +1,12 @@
 // viewerControls: the controls every full screen viewer is made of, written once (PV-02, PV-04; ST-02): the round buttons, and the
 // site's comment box as the phone pins it to the foot. The actions are `ViewerPanel`'s and `ViewerBlock`'s (VW-01).
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
-import { MobileIcon } from "@/components/brand/MobileIcon";
-import type { MobileIconName } from "@/components/brand/mobileIcons";
 import { GrowingCommentBox } from "@/components/social/GrowingCommentBox";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendComment, bumpPartCount } from "@/hooks/useBuildComments";
@@ -17,15 +15,11 @@ import { signInButton } from "@/lib/copy/copy";
 import { isPermissionError } from "@/lib/errors/permission";
 import { addComment } from "@/lib/social";
 import { buttonStyle } from "@/lib/theme/controls";
-import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { FIGTREE } from "@/lib/theme/type";
 
 import { PICTURE_INK, PICTURE_SHADE } from "./shade";
-import { VIEWER_COPY, actionName } from "./viewerCopy";
-import { VIEWER_DESKTOP, VIEWER_PHONE, VIEWER_ROUND, VIEWER_ROUND_ICON } from "./viewerRecipe";
-
-const P = VIEWER_PHONE;
-const D = VIEWER_DESKTOP;
+import { VIEWER_COPY } from "./viewerCopy";
+import { VIEWER_ROUND, VIEWER_ROUND_ICON } from "./viewerRecipe";
 
 /* ── The comment box ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -94,101 +88,6 @@ function RefHook({ box, to }: { box: React.MutableRefObject<HTMLTextAreaElement 
     return () => to(null);
   }, [box, to]);
   return null;
-}
-
-/* ── The phone's pills ────────────────────────────────────────────────────────────────────────────────────────────── */
-
-const pillBase: CSSProperties = {
-  appearance: "none",
-  border: 0,
-  margin: 0,
-  padding: 0,
-  height: P.pillHeight,
-  borderRadius: 999,
-  background: t.control,
-  color: t.text,
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 6,
-  cursor: "pointer",
-  fontFamily: FIGTREE,
-  fontSize: P.countSize,
-  fontWeight: P.countWeight,
-};
-
-export interface ViewerActionProps {
-  label: string;
-  icon: MobileIconName;
-  count?: number | null;
-  noun?: readonly [string, string];
-  pressed?: boolean;
-  onPress: () => void;
-  testId: string;
-  ref?: Ref<HTMLButtonElement>;
-}
-
-export function Pill({ label, icon, count, noun, pressed, onPress, round = false, testId, ref }: ViewerActionProps & { round?: boolean }) {
-  const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = actionName(label, count, noun);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={name}
-      aria-pressed={pressed}
-      data-testid={testId}
-      onClick={onPress}
-      style={{ ...pillBase, ...(round ? { width: P.pillHeight, flex: "none" } : { flex: "1 1 0", minWidth: 0 }), color: pressed ? t.action : t.text }}
-    >
-      <MobileIcon name={icon} size={P.icon} />
-      {shown !== null ? <span style={{ fontVariantNumeric: "tabular-nums" }}>{shown}</span> : null}
-    </button>
-  );
-}
-
-/** The row the pills stand in. */
-export function PillGroup({ children }: { children: ReactNode }) {
-  return (
-    <div role="group" aria-label={VIEWER_COPY.actions} data-viewer-actions="" style={{ display: "flex", alignItems: "center", gap: P.pillGap }}>
-      {children}
-    </div>
-  );
-}
-
-/* ── The desktop's bar ────────────────────────────────────────────────────────────────────────────────────────────── */
-
-export function BarButton({ label, icon, count, noun, pressed, onPress, testId, ref }: ViewerActionProps) {
-  const shown = typeof count === "number" && count > 0 ? count : null;
-  const name = actionName(label, count, noun);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={name}
-      aria-pressed={pressed}
-      data-testid={testId}
-      onClick={onPress}
-      style={{ appearance: "none", border: 0, margin: 0, padding: "0 8px", minWidth: D.barTarget, minHeight: D.barTarget, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, background: "transparent", color: pressed ? t.action : t.label, cursor: "pointer" }}
-    >
-      <MobileIcon name={icon} size={D.barIcon} />
-      {shown !== null ? <span style={{ fontFamily: DM_MONO, fontSize: D.barCount, lineHeight: "20px", fontVariantNumeric: "tabular-nums" }}>{shown}</span> : null}
-    </button>
-  );
-}
-
-/** The bar: its actions spread evenly across the panel between two rules. */
-export function BarGroup({ children }: { children: ReactNode }) {
-  return (
-    <div
-      role="group"
-      aria-label={VIEWER_COPY.actions}
-      data-viewer-actions=""
-      style={{ display: "flex", alignItems: "center", justifyContent: "space-around", marginTop: D.barBelow, marginLeft: -D.panelPadding, marginRight: -D.panelPadding, padding: `${D.barInset}px ${D.panelPadding}px`, borderTop: `${D.rule}px solid ${t.hairline}`, borderBottom: `${D.rule}px solid ${t.hairline}` }}
-    >
-      {children}
-    </div>
-  );
 }
 
 /* ── The round buttons ────────────────────────────────────────────────────────────────────────────────────────────── */

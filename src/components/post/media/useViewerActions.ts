@@ -11,6 +11,8 @@ import { useSaveAndShare } from "@/components/social/useSaveAndShare";
 import { useAuth } from "@/contexts/AuthContext";
 
 import type { ViewerBuildValue } from "./MediaViewer";
+import { VIEWER_COPY } from "./viewerCopy";
+import type { ViewerAction } from "./viewerItem";
 import type { BuildViewerRequest } from "./viewerRequest";
 
 /** What each item needs of the build's actions: one set for the whole viewer, so a press is the same on every item. */
@@ -64,3 +66,14 @@ export function useViewerActions(request: BuildViewerRequest, build: ViewerBuild
     [live, build?.rebuildCount, like.likes, like.liked, saveShare.saved, isLoggedIn, own.slug, location.key],
   );
 }
+
+const N = VIEWER_COPY.nouns;
+const rebuild = (actions: ViewerActions): ViewerAction => ({ key: "viewer-rebuild", label: VIEWER_COPY.rebuild, icon: "rebuild", count: actions.rebuildCount, noun: N.rebuild, onPress: actions.onRebuild });
+const like = (actions: ViewerActions): ViewerAction => ({ key: "viewer-like", label: actions.liked ? VIEWER_COPY.unlike : VIEWER_COPY.like, icon: actions.liked ? "heartf" : "heart", count: actions.likes, noun: N.like, pressed: actions.liked, onPress: actions.onLike });
+const save = (actions: ViewerActions): ViewerAction => ({ key: "viewer-save", label: actions.saved ? VIEWER_COPY.unsave : VIEWER_COPY.save, icon: actions.saved ? "savef" : "save", pressed: actions.saved, onPress: actions.onSave });
+
+/** The panel's four: no Comment, because the comments are right under them. */
+export const buildPanelActions = (actions: ViewerActions | null): ViewerAction[] => (actions ? [rebuild(actions), like(actions), save(actions), { key: "viewer-share", label: VIEWER_COPY.share, icon: "share", onPress: actions.onShare }] : []);
+/** The phone's four. */
+export const buildPills = (actions: ViewerActions | null, onComment: (from: HTMLElement) => void): ViewerAction[] =>
+  actions ? [{ key: "viewer-comment", label: VIEWER_COPY.comment, icon: "reply", count: actions.commentCount, noun: N.comment, onPress: onComment }, rebuild(actions), like(actions), save(actions)] : [];

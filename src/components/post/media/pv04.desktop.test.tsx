@@ -9,7 +9,7 @@ import { ihtBuild } from "@/dev/fixtures/iht";
 import { viewerItemsOf } from "@/lib/post/viewerItems";
 
 import { MediaViewerProvider, ViewerBuildProvider, useMediaViewer, type ViewerBuildValue } from "./MediaViewer";
-import { VIEWER_DESKTOP, VIEWER_TIMING } from "./viewerRecipe";
+import { PANEL, VIEWER_DESKTOP, VIEWER_TIMING } from "./viewerRecipe";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: false, user: null }) }));
 const reduced = vi.hoisted(() => ({ value: false }));
@@ -23,7 +23,7 @@ const value: ViewerBuildValue = {
   srcByPath: new Map(),
   engagement: { counts: { likes: 2, comments: 3 }, liked: false, saved: false },
   rebuildCount: 1,
-  byline: <span data-testid="byline">Amara</span>,
+  maker: { name: "Amara Bennett", day: "2 Dec" },
   renderComments: () => (
     <section data-testid="comments">
       <h2>3 comments</h2>
@@ -71,8 +71,17 @@ describe("the desktop viewer", () => {
     expect(stage.style.right).toBe(`${VIEWER_DESKTOP.panelWidth}px`);
     const panel = viewer.querySelector<HTMLElement>("[data-viewer-panel]")!;
     expect(panel.style.width).toBe(`${VIEWER_DESKTOP.panelWidth}px`);
-    expect(panel.style.padding).toBe(`${VIEWER_DESKTOP.panelPadding}px`);
-    // jsdom drops a style written with var(); the colours (`t.surface`, `t.hairline`) are checked on the real page by the walk.
+    expect(panel.style.padding).toBe(`${PANEL.side}px`);
+    // jsdom drops a style written with var(); the colours (`t.module`, `t.treeLine`) are checked on the real page by the walk.
+  });
+
+  it("says the build, who and when, and which picture; the Map is not a picture", () => {
+    const viewer = openAt(1);
+    const panel = viewer.querySelector<HTMLElement>("[data-viewer-panel]")!;
+    expect(within(panel).getByRole("heading", { name: ihtBuild.ref.title }).style.fontSize).toBe(`${PANEL.identity.titleSize}px`);
+    expect(panel.querySelector("[data-viewer-meta]")?.textContent).toBe(`Amara Bennett · 2 Dec · picture 2 of ${items.length - 1}`);
+    cleanup();
+    expect(openAt(items.length - 1).querySelector("[data-viewer-panel] [data-viewer-meta]")?.textContent).toBe("Amara Bennett · 2 Dec");
   });
 
   it("hides each arrow at its end", () => {
@@ -115,10 +124,9 @@ describe("the desktop viewer", () => {
     const names = within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
     expect(names).toEqual(["Rebuild, 1 rebuild", "Like, 2 likes", "Save", "Share"]);
     expect(within(viewer).queryByRole("button", { name: /^Comment/ })).toBeNull();
-    expect(bar.style.marginTop).toBe(`${VIEWER_DESKTOP.barBelow}px`);
   });
 
-  it("puts the comments' heading on the caption's left edge, 16 below the bar", () => {
+  it("puts the comments' heading on the caption's left edge", () => {
     // jsdom has no layout: each element's left is the sum of its own and its ancestors' margins and padding, as a browser lays out
     // a block column. The walk measures the real page (film-desktop.spec.ts).
     const viewer = openAt(0);
@@ -131,7 +139,6 @@ describe("the desktop viewer", () => {
     const caption = viewer.querySelector<HTMLElement>("[data-viewer-caption]")!;
     const heading = within(viewer.querySelector<HTMLElement>("[data-viewer-comments]")!).getByRole("heading");
     expect(leftOf(heading)).toBe(leftOf(caption));
-    expect(viewer.querySelector<HTMLElement>("[data-viewer-comments]")!.style.marginTop).toBe(`${VIEWER_DESKTOP.commentsBelow}px`);
   });
 
   it("eases the panel's height from one caption's to the next, the old lines out before the new come in", () => {

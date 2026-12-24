@@ -22,31 +22,8 @@ export const VIEWER_ALT_INSET = 8;
 
 /** The phone layout. */
 export const VIEWER_PHONE = {
-  /** The picture is fitted to the screen's width and to its height less this at the top and the bottom, then centred on the whole screen. */
+  /** The Map starts this far from the screen's top. */
   pictureRoom: 72,
-  /** The bottom block's side margins. */
-  side: 20,
-  /** The comment box, up from the screen's bottom. */
-  commentBottom: 12,
-  /** The actions, above the comment box. */
-  actionsAbove: 12,
-  /** The step line, above the pills. */
-  stepAbove: 16,
-  /** The caption, above the step line. */
-  captionAbove: 12,
-  /** The action pills: Comment, Rebuild and Like share the width; Save and Share are rounds this size. */
-  pillHeight: 40,
-  pillGap: 8,
-  /** `MobileIcon` (`reply`, `rebuild`, `heart`, `save`, `share`). */
-  icon: 20,
-  /** A count beside its icon; a count of 0 is not drawn. */
-  countSize: 16,
-  countWeight: 600,
-  /** The caption: 16 on 22 at 600, at most three lines with an ellipsis until it is opened. */
-  captionSize: 16,
-  captionLine: 22,
-  captionWeight: 600,
-  captionLines: 3,
   /** How far past the last item a swipe gives before it settles (the reference film's 70). */
   endGive: 70,
   /** The Map is fitted to the screen's width less twice this, and starts at the top room. */
@@ -68,29 +45,12 @@ export const VIEWER_PHONE = {
 export const VIEWER_DESKTOP = {
   /** The panel of the post's words, actions and comments, on the right. */
   panelWidth: 400,
-  panelPadding: 24,
   /** The panel's left rule. */
   rule: 1,
   /** Each picture fits the stage less this at each side... */
   stageSide: 88,
   /** ...and this at the top and the bottom. */
   stageEnd: 64,
-  /** The caption, below the byline. */
-  captionBelow: 12,
-  /** The caption: 17 on 24, in full. */
-  captionSize: 17,
-  captionLine: 24,
-  /** The step line, below the caption. */
-  stepBelow: 8,
-  /** The action bar: below the step line, the panel's full width, a rule above and below with this inside each. */
-  barBelow: 16,
-  barInset: 4,
-  /** Rebuild, Like, Save and Share, spread evenly: phone icons at 22 on 44 targets, counts 15. */
-  barIcon: 22,
-  barTarget: 44,
-  barCount: 15,
-  /** The comments, below the bar. */
-  commentsBelow: 16,
   /** The counter "2 / 5", from the stage's top. */
   counterTop: 16,
   /** PV-05: the Map card in the stage: this at the sides, at the top and at the bottom, and this padding inside. */
@@ -101,17 +61,16 @@ export const VIEWER_DESKTOP = {
 } as const;
 
 /**
- * The step viewer (ST-00): the same frame with a step's card in the picture's place. The numbers are
- * design/reference/step-viewer/README.md's; what it takes from the picture viewer unchanged (the round Close, the pills, the
- * comment box's place, the panel, the action bar, the timings) is read from the groups above and not written again.
+ * The step viewer (ST-00): the same frame with a step's card in the picture's place. Its panel and its phone block are `PANEL`'s and
+ * `BLOCK`'s. The numbers are
+ * design/reference/step-viewer/README.md's; what it takes from the picture viewer unchanged (the round Close, the timings) is read from the groups above and not written again.
  */
 export const STEP = {
   /** The step card on the phone: in the picture's place, as tall as its content up to its space, and centred in it. */
   phoneCard: {
     side: 16,
-    /** From the screen's top, and above the bottom block. */
+    /** From the screen's top. */
     top: 72,
-    aboveBlock: 16,
     radius: 12,
     padding: 16,
     gap: 12,
@@ -165,12 +124,6 @@ export const STEP = {
   frame: { radius: 8, rule: 1, codePaddingY: 10, fileGap: 10, fileSize: 12 },
   /** A card taller than its space scrolls inside, and its last 40 fade until the end is reached. */
   cardFade: 40,
-  /** The phone's bottom block: the title, the place line, the links, the pills, the comment box. */
-  phoneBlock: { side: 20, gap: 12, titleSize: 16, titleLine: 22, titleWeight: 600, titleLines: 2, placeSize: 13 },
-  /** The lines above the desktop panel's action bar: the place line, the title, the links; then the conversation's heading. */
-  panel: { placeSize: 13, titleBelow: 8, titleSize: 17, titleLine: 24, titleWeight: 600, linksBelow: 16, headingBelow: 16, headingSize: 16, headingLine: 22, headingWeight: 600 },
-  /** Sent with it, Made, Made by and Used in: a label column and the pieces wrapping beside it. */
-  links: { labelPhone: 12, labelDesktop: 13, line: 24, columnGap: 12, rowGap: 8, pieceGap: 6 },
   /** The phone's conversation sheet. */
   sheet: { height: 0.72, radius: 16, handleWidth: 36, handleHeight: 4, side: 20, headingSize: 16, headingLine: 22, headingWeight: 600, topFade: 12 },
   /** The Result's card, the last item. The desktop's sizes are the prototype's: the README gives the phone's only. */

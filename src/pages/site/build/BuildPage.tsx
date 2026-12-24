@@ -146,6 +146,7 @@ import { useRelations } from "@/lib/relations/useRelations";
 import { sourceChangesOf } from "@/lib/build/sourceChanges";
 import { readStepVersions } from "@/lib/build/sourceChangesRead";
 import { bylineLinksOf } from "./bylineLinks";
+import { COMMENTS_SHEET } from "@/components/post/media/ConversationSheet";
 import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
 import { EMPTY_DRAFT, discussDraftFor, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
@@ -1475,12 +1476,12 @@ function BuildPageBody() {
                 engagement: engagementFor(engagement, build.id),
                 map: viewerMapOf(reader),
                 mapView: stepsView,
-                /* PV-04: the same comments, in the desktop viewer's panel; a Comment press on the page stays with the page's copy. */
+                /* PV-04: the same comments, in the picture viewer; a Comment press on the page stays with the page's copy. */
                 ...(build.status !== "draft"
                   ? {
-                      comments: () => (
+                      comments: ({ sheet }) => (
                         <PieceActionsProvider value={pieceActions ?? {}}>
-                          <Comments id="viewer-comments" build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={null} />
+                          <Comments id="viewer-comments" build={{ id: build.id, slug: build.slug }} builderId={build.creator_id} pieces={pieceDirectory} request={null} inViewer sheet={sheet ? COMMENTS_SHEET : undefined} />
                         </PieceActionsProvider>
                       ),
                     }
