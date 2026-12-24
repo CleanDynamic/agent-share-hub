@@ -51,9 +51,9 @@ const PROMPTS = {
     states: [
       { name: "join", shot: "page", build: "cli", group: "join", see: ["feat/wire-commands", "S4", "S5", "S6"], top: 180 },
       { name: "session-window", shot: "part", build: "cli", group: "parallel", window: true, see: ["Came together in", "Step 14"] },
-      { name: "bring-together", shot: "list", build: "cli", group: "join", window: true, query: "&bring=1", see: ["What did you bring together?", "Session 4 · Codex"], do: async (page) => {
+      { name: "bring-together", shot: "list", build: "cli", group: "parallel", window: true, query: "&bring=1", see: ["What did you bring together?", "Session 4 · Codex"], do: async (page) => {
         for (const branch of ["feat/wire-commands", "test/v1-fixtures"]) await page.getByRole("checkbox", { name: new RegExp(`^${branch}`) }).check({ timeout: 10000 });
-        await page.getByText("Session 4 · Codex").first().scrollIntoViewIfNeeded();
+        await page.getByRole("searchbox", { name: "Find a piece or branch" }).scrollIntoViewIfNeeded();
       } },
     ],
   },

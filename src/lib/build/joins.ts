@@ -53,3 +53,33 @@ export function cameTogetherOf(group: SessionGroup, ctx: EdgeContext, links: rea
   if (beside.some((link) => link.joinedIn === "not_applicable")) return { said: "not_applicable" };
   return beside.length > 0 || (group.extras?.parallelWith?.length ?? 0) > 0 ? { said: "not_recorded" } : null;
 }
+
+/** The sessions one ran beside, itself among them, in build order: what its own facts say (LP-01) and what a group says. Empty when it ran beside none. */
+export function besideSession(group: SessionGroup, groups: readonly SessionGroup[], links: readonly BuildLink[]): SessionGroup[] {
+  const key = groupKey(group);
+  const keys = new Set([key, ...(group.extras?.parallelWith ?? [])]);
+  for (const link of links) {
+    const members = link.kind === "parallel" ? link.parts.flatMap((part) => (part.type === "session" ? [part.key] : [])) : [];
+    if (members.includes(key)) members.forEach((member) => keys.add(member));
+  }
+  const beside = groups.filter((one) => keys.has(groupKey(one)));
+  return beside.length > 1 ? beside : [];
+}
+
+/**
+ * The order "What did you bring together?" lists the build's sessions in, for a step about to be added to `session`. First the sessions its
+ * own ran beside, itself among them, in build order; for a session that ran beside none, the nearest earlier ones that ran beside each
+ * other and whose work has not all come together yet. Then every other session, newest first. It only orders them: the builder says which.
+ */
+export function sessionsToBringTogether(session: SessionGroup | undefined, ctx: EdgeContext, links: readonly BuildLink[]): SessionGroup[] {
+  const groups = ctx.groups ?? [];
+  const waits = (one: SessionGroup): boolean => {
+    const together = cameTogetherOf(one, ctx, links);
+    return together !== null && "said" in together && together.said === "not_recorded";
+  };
+  const own = session ? besideSession(session, groups, links) : [];
+  const newestFirst = [...groups].reverse();
+  const earlier = newestFirst.slice(session ? newestFirst.indexOf(session) + 1 : 0);
+  const first = own.length > 0 ? own : (earlier.map((one) => besideSession(one, groups, links)).find((beside) => beside.some(waits)) ?? []);
+  return [...first, ...newestFirst.filter((one) => !first.includes(one))];
+}

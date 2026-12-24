@@ -47,7 +47,13 @@ Checked on `claude/nice-planck-6x4xwz` after LP-02. A join is worked out from th
 - `npx tsc -p tsconfig.app.json --noEmit`: no errors. `npm run lint`: 737 errors, the same number as before LP-00, none in a file changed here.
 - Walks: loops, `mv-06`, `mv-07` and tile-rule. Three tests fail here and on the tree before LP-00: `tile-rule/walk` "TR-11: a phone reads a step", `agents/tools-used` "a connection's four parts" and `sw/groups` "the prompt window lists what was sent with the step".
 
+### Checks after the four answers
+
+- `npm test`: 16,505 passed, 41 failed. 40 also fail on the tree before LP-00. The other counted a step's outputs without its subagents (`tileRule.test.ts`); it now checks the shared count, and passes. `insideOrder.list.test.tsx` (3) was added after that count.
+- Types: no errors. Lint: no errors in a file changed here.
+- Walks: loops, `sw/session-progression`, `mv-06` and `mv-07` pass. In tile-rule, 17 pass and "TR-11: a phone reads a step" fails, as before LP-00. Its contact sheet, which only makes pictures, was not made again.
+
 ## For Miles
 
 - On a phone, pressing a step in Contents does not bring it into view (TR-11's walk). It was so before this series, and is not fixed here.
-- In a build with many pieces the new question's list is long, and it lists every session in order, so the branches of the latest sessions are far down. The search finds them ("branch" lists only the branches). Say if the sessions that ran beside each other should come first.
+- **Answered and done.** "What did you bring together?" listed every session in build order. It now lists the step's own session and the ones that ran beside it first, in build order; for a session that ran beside none, the nearest earlier ones that ran beside each other and have not all come together; then every other session, newest first (`sessionsToBringTogether` in `joins.ts`). Branches stay first within a session, the search covers every session and nothing is ticked in advance. A step's own Inputs are picked in build order, as before.

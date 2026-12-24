@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildLinksOf } from "./buildLinks";
 import { buildSteps, sessionGroups, type SessionGroup, type Step } from "./graph";
-import { cameTogetherOf, joinOf } from "./joins";
+import { cameTogetherOf, joinOf, sessionsToBringTogether } from "./joins";
 import { groupOutputs, stepGroupsOf } from "./stepGroups";
 import { branchNamesOf } from "./sessionBranches";
 import { stepEdgesOf, type EdgeContext } from "./stepEdges";
@@ -100,5 +100,48 @@ describe("LP-03 Part 2: where a session's work came together", () => {
     expect(cameTogetherOf(groups[0], ctx, link("not_recorded"))).toEqual({ said: "not_recorded" });
     expect(cameTogetherOf(groups[0], ctx, link("not_applicable"))).toEqual({ said: "not_applicable" });
     expect(cameTogetherOf(groups[2], ctx, link("not_applicable"))).toBeNull();
+  });
+});
+
+describe("the order sessions are offered in, when work is brought together", () => {
+  const KEYS = ["typed-1", "typed-2", "typed-3", "typed-4", "typed-5", "typed-6"];
+  const session = (n: number) => KEYS[n - 1];
+  /** Six sessions with a prompt and a file each. `beside` are the sets that ran beside each other; `joins` are steps of the last session, with the sessions whose branches they take. */
+  const order = (from: number, { beside = [], joins = [], links = [] }: { beside?: number[][]; joins?: number[][]; links?: object[] } = {}) => {
+    at = 0;
+    const tree = [
+      ...KEYS.flatMap((key, i) => [node(`p${i}`, "prompt", { text: "Go", session: key }), file(`f${i}`, `p${i}`)]),
+      ...joins.map((taken, i) => node(`j${i}`, "manual_step", { text: "Merge", tool: "Terminal", session: session(6), uses: uses(...taken.map(session)) })),
+    ];
+    const steps = buildSteps(tree);
+    const meta = Object.fromEntries(KEYS.map((key, i) => [key, { ownCopy: `b${i + 1}`, parallelWith: beside.filter((set) => set.includes(i + 1)).flatMap((set) => set.filter((n) => n !== i + 1).map(session)) }]));
+    const groups = sessionGroups(steps, [], {}, meta as never, KEYS);
+    const ctx: EdgeContext = { steps, names: branchNamesOf(groups), outputs: groupOutputs(stepGroupsOf(steps, tree)), groups };
+    return numbers(sessionsToBringTogether(groups[from - 1], ctx, buildLinksOf({ links })));
+  };
+
+  it("the step's own session and the ones that ran beside it first, in build order, then the rest newest first", () => {
+    expect(order(3, { beside: [[2, 3, 5]] })).toEqual([2, 3, 5, 6, 4, 1]);
+  });
+
+  it("reads who ran beside whom from a group too", () => {
+    const link = { id: "g", kind: "parallel", parts: [2, 4].map((n) => ({ type: "session", key: session(n) })) };
+    expect(order(4, { links: [link] })).toEqual([2, 4, 6, 5, 3, 1]);
+  });
+
+  it("a session that ran beside none is offered the nearest earlier ones whose work has not come together", () => {
+    const beside = [[1, 2], [3, 4]];
+    expect(order(6, { beside })).toEqual([3, 4, 6, 5, 2, 1]);
+    // Sessions 3 and 4 came together in Session 6, so the ones before them are next.
+    expect(order(6, { beside, joins: [[3, 4]] })).toEqual([1, 2, 6, 5, 4, 3]);
+    // One of three was brought in: the group still waits.
+    expect(order(6, { beside: [[2, 3, 4]], joins: [[2, 3]] })).toEqual([2, 3, 4, 6, 5, 1]);
+    expect(order(6, { beside, joins: [[3, 4], [1, 2]] })).toEqual([6, 5, 4, 3, 2, 1]);
+  });
+
+  it("only earlier ones, and never work somebody said does not come together", () => {
+    expect(order(2, { beside: [[4, 5]] })).toEqual([6, 5, 4, 3, 2, 1]);
+    const link = { id: "g", kind: "parallel", joined_in: "not_applicable", parts: [3, 4].map((n) => ({ type: "session", key: session(n) })) };
+    expect(order(6, { links: [link] })).toEqual([6, 5, 4, 3, 2, 1]);
   });
 });

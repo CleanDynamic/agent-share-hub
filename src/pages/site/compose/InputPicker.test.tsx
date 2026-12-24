@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildSteps, inputRefusal, makersOf, sessionGroups } from "@/lib/build/graph";
+import { buildSteps, groupKey, inputRefusal, makersOf, sessionGroups } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import type { InputOption } from "./detailsModel";
@@ -99,6 +99,19 @@ describe("LP-03: a session's branch, and what a new manual step can bring togeth
     expect(keys(null)).toEqual(["file:c3", `branch:${S2}`]);
     // After Step 2 all there is came from Session 2: its branch, and the one file at its version there.
     expect(keys("p2")).toEqual([]);
+  });
+
+  it("lists the sessions in the order work comes together, and the step's own Inputs still in build order", () => {
+    const from = withTools("p3");
+    const heads = (options: readonly InputOption[], query = "") => inputRowGroups(options, query).map((group) => group.head);
+    const late = bringTogetherOptions(from, null, { session: S2 });
+    // None ran beside another: the newest session first, a branch still before its session's pieces, and a search covers them all.
+    expect(heads(late)).toEqual(["Session 3", "Session 2 · Codex"]);
+    expect(inputRowGroups(late)[1].rows[0].name).toBe("fix-totals");
+    expect(heads(late, "session 2")).toEqual(["Session 2 · Codex"]);
+    const beside = { ...from, groups: from.groups.map((group) => ({ ...group, extras: { ...group.extras, parallelWith: from.groups.filter((other) => other !== group).map(groupKey) } })) };
+    expect(heads(bringTogetherOptions(beside, null, { session: S2 }))).toEqual(["Session 2 · Codex", "Session 3"]);
+    expect(heads((resolveView(from) as unknown as { options: InputOption[] }).options)).toEqual([INPUT_PICKER_COPY.outside, "Session 1 · Claude Code", "Session 2 · Codex"]);
   });
 
   it("offers nothing while only one session has something", () => {

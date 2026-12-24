@@ -95,6 +95,7 @@ import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { bringTogetherOptions } from "@/pages/site/compose/detailsView";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
+import { buildLinksOf } from "@/lib/build/buildLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
 
@@ -386,7 +387,7 @@ function ConnectedShots(_: DesignPageProps) {
         <BuildLinksProvider making={making}>
           <GroupLabelsProvider making={making}>
             <BuildList {...props} />
-            {params.get("bring") ? <AddManualStepDialog open onOpenChange={none} available onAdd={none} after={null} start="bring" bring={bringTogetherOptions({ steps, groups, tree: build.tree }, kit.step)} /> : null}
+            {params.get("bring") ? <AddManualStepDialog open onOpenChange={none} available onAdd={none} after={null} start="bring" bring={bringTogetherOptions({ steps, groups, tree: build.tree }, kit.step, { links: buildLinksOf(making) })} /> : null}
           </GroupLabelsProvider>
         </BuildLinksProvider>
       </PartRegistryProvider>,

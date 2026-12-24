@@ -223,6 +223,11 @@ test.describe("the loops walk", () => {
       const dialog = page.getByRole("dialog");
       await dialog.getByTestId("progression-next").click();
       await expect(dialog.getByRole("heading", { name: "What did you bring together?" })).toBeVisible();
+      // Added in Session 6: it and the two it ran beside come first, in build order. Added at the end, in Session 9, which ran beside none:
+      // Sessions 4 to 6 came together in Step 14, so the newest come first. Nothing is ticked.
+      const heads = dialog.getByTestId("input-checklist").getByRole("group");
+      for (const [at, head] of (phone ? ["Session 9", "Session 8", "Session 7"] : ["Session 4", "Session 5", "Session 6"]).entries()) await expect(heads.nth(at)).toContainText(head);
+      await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(0);
       const find = dialog.getByRole("searchbox", { name: "Find a piece or branch" });
       for (const branch of ["feat/wire-commands", "test/v1-fixtures"]) {
         await find.fill(branch);
