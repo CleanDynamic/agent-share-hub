@@ -467,7 +467,6 @@ test.describe("the loops walk", () => {
     });
   }
 
-  /* One step per later prompt: `test.fixme` until the prompt fills it. */
   for (const phone of [false, true]) {
     test(`LP-07: an import proposes, the builder confirms, at ${phone ? 390 : 1440} (10)`, async ({ browser }) => {
       test.setTimeout(300_000);
@@ -767,6 +766,97 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
+
+  for (const phone of [false, true]) {
+    test(`LP-13: the composer draws the four groups and opens each, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const { page, errors, close } = await compose(browser, "cli", phone);
+      // Sessions the composer has folded are opened, so every group is on the page.
+      for (const number of [1, 2, 4, 6]) {
+        const folded = page.getByRole("button", { name: `Expand Session ${number}`, exact: true });
+        if (await folded.isVisible().catch(() => false)) await folded.click();
+      }
+      // The draft is still filling in above them.
+      await page.waitForTimeout(1500);
+      for (const [name, kind] of [["Open group: 3 delegated tasks", "delegated"], ["Open group: 20 agents from 2 setups", "started"], ["Open group: 3 sessions ran beside each other", "beside"], ["Open loop: Reviews repeat", "loop"]]) {
+        await page.getByRole("button", { name }).first().click();
+        const dialog = page.getByTestId("group-window");
+        await expect(dialog).toHaveAttribute("data-group-kind", kind);
+        // The builder can change it, and take the group away without its pieces.
+        await expect(dialog.getByTestId("group-window-remove")).toBeVisible();
+        await page.waitForTimeout(300);
+        await frame(page, `lp-13-composer-${kind}-${phone ? 390 : 1440}`);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("button", { name }).first()).toBeFocused();
+      }
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
+
+  /* The report's five reader tasks, on the plain build and on the one with groups. Each says where the answer stands and how many
+     presses it takes; what that means is in `design/audits/lp/lp-13-before.md`. */
+  test("LP-13: the five reader tasks, plain against groups", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const column = async (page: Page) => (await page.getByTestId("build-steps").first().innerText()).replace(/\s+/g, " ");
+    const spread = async (page: Page) => {
+      const all = page.getByRole("button", { name: "Expand all" });
+      if (await all.isVisible().catch(() => false)) await all.click();
+      await page.waitForTimeout(800);
+    };
+
+    const before = await open(browser, seedFor("cli-plain"), `/b2/${plain.build.slug}`);
+    await before.page.getByTestId("build-steps").waitFor({ timeout: 60_000 });
+    await spread(before.page);
+    const told = await column(before.page);
+    // 1 to 5: nothing in the plain column answers them. The nearest it comes to the second is the line the Map's stages give.
+    expect(told).not.toMatch(/repeat|ran beside|brought together|combines|not supplied|How many ran at once/i);
+    expect(told).toContain("Same stage as Session 4");
+    await expect(before.page.getByRole("button", { name: /^Copy the (loop|group|setups)/ })).toHaveCount(0);
+    await frame(before.page, "lp-13-tasks-plain");
+    expect(before.errors).toEqual([]);
+    await before.close();
+
+    const { page, errors, close } = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}`);
+    await page.getByTestId("build-steps").waitFor({ timeout: 60_000 });
+    await spread(page);
+    const group = (kind: string) => page.locator(`[data-testid="link-group"][data-group-kind="${kind}"]`).first();
+    const started = page.getByTestId("started-group").first();
+    const dialog = page.getByTestId("group-window");
+
+    // 1. What makes the review repeat: on the tile; the file itself is one press away.
+    await expect(group("loop")).toContainText("Set up in .claude/settings.json");
+    await expect(group("loop")).toContainText("When the review asks for changes");
+    await group("loop").getByRole("button", { name: /^Open loop: / }).click();
+    await expect(dialog.getByTestId("group-window-code")).toContainText('"Stop"');
+    await page.keyboard.press("Escape");
+    // 2. Which sessions ran beside each other, and 3. where their work came together: on the tile.
+    await expect(group("beside").getByTestId("group-session")).toHaveCount(3);
+    await expect(group("beside")).toContainText("Sessions 4, 5 and 6 ran beside each other");
+    await expect(group("beside").getByTestId("group-join")).toContainText("Step 14 · Merge the three branches");
+    // 4. What another builder needs: Copy, which says what stays behind.
+    await group("loop").getByRole("button", { name: /^Copy the loop: / }).click();
+    const copy = page.getByTestId("group-copy");
+    await expect(copy.getByTestId("group-copy-needs")).toContainText("Claude Code");
+    await expect(copy.getByTestId("group-copy-left")).toContainText("recorded turns");
+    await page.keyboard.press("Escape");
+    // 5. What is missing from the fan-out: on the tile.
+    await expect(started.getByTestId("group-coverage")).toContainText("14 conversations were not supplied");
+
+    // The misreadings the report asks to watch for. A count is never said to be how many ran at once.
+    await expect(started).toContainText("How many ran at once: Not recorded");
+    await expect(started).not.toContainText(/20 (ran )?at once/);
+    // Combining is not approval: the join is a manual step, and no group says approved, passed or checked.
+    for (const kind of ["beside", "loop"]) await expect(group(kind)).not.toContainText(/approved|passed|checked|verified/i);
+    // A definition is what somebody set up, never something this site did.
+    await expect(group("loop")).toContainText("Set up in");
+    await expect(group("loop")).not.toContainText(/OpenBuilds|Recorded/);
+    await group("loop").scrollIntoViewIfNeeded();
+    await frame(page, "lp-13-tasks-groups");
+    expect(errors).toEqual([]);
+    await close();
+  });
 
   test("contact sheets: each frame beside its picture", async ({ browser }) => {
     test.setTimeout(120_000);

@@ -6,6 +6,7 @@ The reference for the LP series (`design/prompts/lp-series/`). It holds the deci
 - **Wording that replaces the pictures.** Pictures `04` and `05` say "Codex, Cursor and Claude Code work beside each other". The page says "Sessions 4, 5 and 6 ran beside each other". The group is made of sessions, two can share a tool, and the rows above already show each one's tool. The numbers are written together, and each is its own chip that opens its session. The link stores each session's key, never its number, so the chips stay right when sessions move. A team's sentences still name agents.
 - `research/00-brief.md`: the brief sent to Perplexity. `research/01-loops-parallel-fanout.md`: its report, 19 December 2026, signed links removed. Where this README and the report differ, this README wins.
 - `source/`: the scripts and specs that drew the pictures. Reference only.
+- **Where the pictures and the page differ.** The page shows what the fixture holds, so step counts and dates differ from the pictures. A session a builder described is "The builder said" to a reader and "You said" to the builder.
 
 ## What changes
 
@@ -34,7 +35,7 @@ builds.making.links: [
   {
     id: string,                        // stable, for comments and the map
     kind: "repeats" | "parallel" | "each" | "waits" | "combines" | <AG-08 kinds>,
-    parts: [{ type: "step", node: id } | { type: "session", key } | { type: "agent", node: id, version? } | { type: "person" } | { type: "code" } | { type: "custom", text }],
+    parts: [{ type: "step", node: id } | { type: "session", key } | { type: "agent", node: id, version?, count? } | { type: "person" } | { type: "code" } | { type: "custom", text }],
     definition?: { node: id, version?: string },   // the piece that holds the design
     what?: string,                     // `repeats` only: what repeats, as plain text ("reviews")
     until?: string, limit?: Limit,                 // AG-08's typed limits ("At most 3 review cycles")
@@ -47,7 +48,10 @@ builds.making.links: [
     intent: "set_up" | "recorded"
   }
 ]
+builds.making.links_answered: [string]   // LP-07: the proposals already answered, by the pieces each was about, so none is asked twice
 ```
+
+An agent part's `count` is how many started from that setup ("14 issue readers"). Sessions whose facts say they ran beside each other (`parallelWith`) make a group with no stored link; it is worked out as the page is read, and its id starts with `facts:`.
 
 `what` is AG-08's own field, kept for `repeats` and no other kind. The heading is worked out from it and never stored: "Reviews repeat". With no `what` the heading is "These steps repeat". A name is never guessed from a file.
 
@@ -70,6 +74,9 @@ Added to `design/prompts/cs-series/CONNECTIVITY.md` in LP-00.
 | Set up to / Recorded | Design / what happened |
 | Included | How many of the reported pieces were supplied |
 | Tasks chosen during the work | The roles or tasks were not fixed beforehand |
+| Brought together in / Combined in | Where sessions' changes, or agents' replies, came together. Neither says anybody approved them |
+| Not supplied | Conversations that were reported and did not come with the build |
+| Setup not recorded | Conversations in a list of tasks whose setup nobody said |
 
 Out: swarm (as a kind or heading), synthesiser (as a kind), orchestrator, run, trace, span, worker (on screen), strong, cheap, saving.
 
@@ -109,10 +116,12 @@ Waiting for all, taking the first answer, continuing with those that returned, a
 | Shell loop | The script, its prompt, the task-file format, empty task state |
 | Chat harnesses | The prompt and schedule as text; "Readable, not runnable as is" |
 
+Every copy also has a `README.md` written for it: the group's own lines, its files, what they need and the credit. A group that nothing defines (sessions beside each other) gives that file alone.
+
 ## Sample data the pictures show
 
 The CLI fixture build:
 - **Session 1 · Claude Code:** Step 1, Opus 5.5, plans (1.1), three Haiku 5.5 subagents read src/commands, src/config and test/ (1.2 to 1.4), config-audit.md combines them (1.5). Tokens 84,000 across 3 subagents.
-- **Session 2 · Cursor:** Step 5 starts 20 agents from 2 setups (Issue reader v1, 14; Repro writer v1, 6), tasks chosen during the work, 6 conversations included, how many at once not recorded; config-issues.md combines them.
+- **Session 2 · Cursor:** Step 3 starts 20 agents from 2 setups (Issue reader v1, 14; Repro writer v1, 6), tasks chosen during the work, 6 conversations included, how many at once not recorded; config-issues.md combines them.
 - **Sessions 4, 5 and 6** ran beside each other: Codex on feat/wire-commands, Cursor on test/v1-fixtures, Claude Code on fix/error-messages (Session 6 is in Part 3). Step 14, a manual step in Session 5, merges the three branches; one conflict, fixed by hand.
 - **Session 6:** Reviews repeat. When Claude Code stops after a change, a review agent reads the diff; continue when it asks for changes; stop after 3 reviews or when the builder stops it. Defined in `.claude/settings.json` (version 2) and `.claude/agents/review.md`. 4 turns recorded, 2 shown.

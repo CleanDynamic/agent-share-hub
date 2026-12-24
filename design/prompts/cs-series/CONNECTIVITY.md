@@ -129,6 +129,9 @@ How pieces relate across a build. None of these is a new kind of piece: a group 
 | Set up to, Recorded | The design, and what happened | |
 | Included | How many of the reported pieces were supplied ("6 conversations included") | |
 | Tasks chosen during the work | The roles or tasks were not fixed beforehand | |
+| Brought together in, Combined in | Where sessions' changes, or agents' replies, came together | Approved, Checked |
+| Not supplied | Conversations that were reported and did not come with the build | Missing, Failed |
+| Setup not recorded | Conversations in a list of tasks whose setup nobody said | |
 
 ### Step windows (WD series)
 

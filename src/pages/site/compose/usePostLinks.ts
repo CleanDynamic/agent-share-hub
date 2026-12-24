@@ -80,6 +80,8 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
   /** Back to the post was pressed: the words get focus as the window lets it go. */
   const pendingBack = useRef<{ to: string; words: HTMLElement | null } | null>(null);
   const shownTo = useRef<string | null>(null);
+  /** LP-12: what opened a group's window from the page: it takes focus back when the window closes. */
+  const groupOpener = useRef<HTMLElement | null>(null);
 
   const onMentions = useCallback((tos: string[]) => {
     setMentioned((previous) => (previous.size === tos.length && tos.every((to) => previous.has(to)) ? previous : new Set(tos)));
@@ -160,6 +162,8 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
     (to: string, words: HTMLElement | null) => {
       // LP-05: a group of links has a window and no place of its own: it opens over the page, in place of the window it was asked for in.
       if (parseLinkTo(to)) {
+        const at = document.activeElement;
+        if (at instanceof HTMLElement && at !== document.body && !at.closest('[role="dialog"]')) groupOpener.current = at;
         setOpenPromptId(null);
         setOpenPart(to);
         return;
@@ -220,6 +224,13 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
         event.preventDefault();
         pendingBack.current = null;
         afterPaint(() => showWords(back.to, back.words));
+        return;
+      }
+      const opener = groupOpener.current;
+      groupOpener.current = null;
+      if (!to && opener?.isConnected) {
+        event.preventDefault();
+        opener.focus({ preventScroll: true });
         return;
       }
       if (!to) return;
