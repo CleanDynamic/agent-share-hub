@@ -213,6 +213,7 @@ import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSente
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { buildLinksOf } from "@/lib/build/buildLinks";
+import { setSessionsTogether } from "@/lib/build/buildLinkWrites";
 import { GroupLabelsProvider } from "./groupLabels";
 import { RemovedKeysProvider } from "./removedKeys";
 import { POSTING_COPY, scanBuildForSecrets, type BuildTexts } from "@/lib/build/secretScan";
@@ -1351,22 +1352,23 @@ function SandboxPageBody() {
     [claim, ensureBuild, groups, refreshRecord],
   );
 
-  /** CA-05 P5: the sessions one ran at the same time as. The pairing is written on both sides, so the Map and the List agree. */
+  /** What a session's entry starts as when a link names it and it has none (LP-04). */
+  const entryFor = useCallback(
+    (key: string): SessionMeta | null => {
+      const group = groups.find((candidate) => groupKey(candidate) === key);
+      return group ? fallbackMeta(group, key) : null;
+    },
+    [groups],
+  );
+
+  /** CA-05 P5: the sessions one ran at the same time as. LP-04: written on every side, and in the group that holds them, in one step. */
   const onSessionTogether = useCallback(
     async function again(key: string, next: string[]): Promise<void> {
       try {
         const self = isLegacySession(key) ? await claim(key) : key;
         if (!self) return;
         const id = await ensureBuild();
-        const metas = sessionsMetaOf(made);
-        const changes = togetherChanges(Object.fromEntries(Object.entries(metas).map(([other, meta]) => [other, meta.parallelWith])), self, next);
-        for (const [other, list] of Object.entries(changes)) {
-          const group = groups.find((candidate) => groupKey(candidate) === other);
-          await setSessionMeta(id, other, (stored) => {
-            const before = stored ?? fallbackMeta(group, other);
-            return withExtras(before, { ...extrasOf(before), parallelWith: list });
-          });
-        }
+        await setSessionsTogether(id, self, next, entryFor);
         await refreshRecord(id);
       } catch (cause) {
         // eslint-disable-next-line no-console -- a deliberate log, as before (SV-26)
@@ -1374,7 +1376,7 @@ function SandboxPageBody() {
         sayFailed(cause, "Couldn't save Ran alongside. Try again.", () => void again(key, next));
       }
     },
-    [claim, ensureBuild, groups, made, refreshRecord],
+    [claim, ensureBuild, entryFor, refreshRecord],
   );
 
   /** CA-06 P4: a session's colour, or none; an old build's run of typed prompts has no colour button, so is never here. */

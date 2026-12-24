@@ -107,13 +107,13 @@ const NONE = ":none";
 const ADD_LEAD = "lead";
 const ADD_DECIDES = "decides";
 
-interface Pick {
+export interface Pick {
   value: string;
   label: string;
 }
 
 /** A chip in a sentence: pressed, it opens its choices, or with none it opens the sentence's editor. */
-function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { label: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
+export function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { label: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
   const [open, setOpen] = useState(false);
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const style: CSSProperties = { ...CHIP(phone), ...(missing ? { color: t.text2, fontWeight: 400 } : null), ...(state.hovered || open ? { background: hoverFill() } : null), ...ring(state.focusVisible) };
@@ -157,7 +157,7 @@ function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { 
 const SLOT_NAME = (slot: ChipSlot): string => (slot === "limit" ? TOGETHER_COPY.limit : slot === "most" ? TOGETHER_COPY.most : slot === "ran" ? TOGETHER_COPY.ran : TEAM_WORK_COPY.chooseWho);
 
 /** A number, "Chosen during the run" or "Not recorded". Any whole number from 1. */
-export function CountField({ label, value, onChange, phone, unit, units, onUnit }: { label: string; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
+export function CountField({ label, value, onChange, phone, unit, units, onUnit, chosen = true }: { label: string; /** LP-04: false where "Chosen during the run" is no answer. */ chosen?: boolean; value: LinkCount | null; onChange: (value: LinkCount | null) => void; phone: boolean; unit?: LimitUnit; /** The kinds to offer; every one when not given. */ units?: readonly LimitUnit[]; onUnit?: (unit: LimitUnit) => void }) {
   const uid = useId();
   const [typed, setTyped] = useState(typeof value === "number" ? String(value) : "");
   return (
@@ -183,7 +183,7 @@ export function CountField({ label, value, onChange, phone, unit, units, onUnit 
           phone={phone}
           columns={2}
           items={[
-            { value: "run", label: TEAM_WORK_COPY.chosenInRun },
+            ...(chosen ? [{ value: "run" as const, label: TEAM_WORK_COPY.chosenInRun }] : []),
             { value: "none", label: TEAM_WORK_COPY.notRecorded },
           ]}
           chosen={value === "run" ? ["run"] : value === null ? ["none"] : []}
@@ -485,7 +485,7 @@ export function TeamTogether({ work, layout, onChange, agents, phone, call }: Te
   );
 }
 
-function AddSentence({ phone, picks, onPick }: { phone: boolean; picks: readonly Pick[]; onPick: (value: string) => void }) {
+export function AddSentence({ phone, picks, onPick }: { phone: boolean; picks: readonly Pick[]; onPick: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   if (picks.length === 0) return null;
   if (phone) {

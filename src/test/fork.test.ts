@@ -408,6 +408,26 @@ describe("forkBuild at an ordinal", () => {
     ]);
   });
 
+  it("LP-04: keeps the links whose parts all came along, pointing at the copies", async () => {
+    const link = (id: string, parts: unknown[], more: Record<string, unknown> = {}) => ({ id, kind: "repeats", parts, source: "you_said", intent: "recorded", ...more });
+    const step = (node: string) => ({ type: "step", node });
+    const making = {
+      sessions_meta: { "typed-1": { tool: "codex", date: "2026-07-28" } },
+      links: [link("l1", [step("n-tool"), step("n-prompt")], { what: "checks", joined_in: "n-result" }), link("l2", [step("n-tool"), step("n-result")]), link("l3", [step("n-tool"), step("n-gone")])],
+    };
+    Object.assign(state.tables.builds[0], { making });
+    const fork = await forkBuild({ sourceBuildId: SOURCE, atEventOrdinal: 6 });
+    const id = (title: string) => forkedNodes().find((node) => node.title === title)?.id;
+    // Where the work came together stayed behind; the link whose turn stayed behind did too; a part the source had already lost is still said to be.
+    expect((fork.making as unknown as { links: unknown[] }).links).toEqual([link("l1", [step(id("n-tool") as string), step(id("n-prompt") as string)], { what: "checks" }), link("l3", [step(id("n-tool") as string), step("n-gone")])]);
+    // The rest of `making` is the original's.
+    expect(fork.making).not.toHaveProperty("sessions_meta");
+
+    state.tables.builds = state.tables.builds.filter((build) => build.id === SOURCE);
+    const whole = await forkBuild({ sourceBuildId: SOURCE });
+    expect((whole.making as unknown as { links: { id: string }[] }).links.map((one) => one.id)).toEqual(["l1", "l2", "l3"]);
+  });
+
   it("moves the hero when its node came along", async () => {
     const fork = await forkBuild({ sourceBuildId: SOURCE, atEventOrdinal: 6 });
     const agent = forkedNodes().find((node) => node.title === "n-agent");

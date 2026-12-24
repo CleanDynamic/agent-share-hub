@@ -87,7 +87,7 @@ function alsoDefinedIn(step: Step, defined: readonly Defined[], pieces: readonly
   const byFile = new Map<string, Step>();
   for (const piece of others) {
     const file = fileOf(piece);
-    if (!byFile.has(file) || !defined.some(({ link }) => link.definition === byFile.get(file)?.id)) byFile.set(file, piece);
+    if (!byFile.has(file) || !defined.some(({ link }) => link.definition?.node === byFile.get(file)?.id)) byFile.set(file, piece);
   }
   return [...byFile.values()];
 }

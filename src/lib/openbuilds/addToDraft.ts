@@ -16,6 +16,7 @@ import type { BuildNode } from "@/lib/build/types";
 import { currentSnapshotOf, type LibrarySavedItem } from "@/lib/library/savedItems";
 import { currentUserId } from "@/lib/social/types";
 
+import { copyLinks } from "./addPieceToDraft";
 import { signedOut } from "./types";
 
 export type StepToCopy = { kind: "published"; buildId: string; nodeId: string } | { kind: "copy"; snapshot: Record<string, unknown> };
@@ -45,4 +46,8 @@ export async function addStepToDraft(draftId: string, snapshot: Record<string, u
       return ref ? ({ ...row, source_ref: { ...ref, saved_item_id: null } } as BuildNode) : row;
     });
   await writeNodeRows(rows);
+  // LP-04: a link of its build that names this step and nothing else ("this step started one for each task") comes with it.
+  const from = snapshot.source as { buildId?: unknown; nodeId?: unknown } | undefined;
+  const [copy] = rows;
+  if (copy && typeof from?.buildId === "string" && typeof from.nodeId === "string") await copyLinks(draftId, from.buildId, { node: (id) => (id === from.nodeId ? copy.id : null), session: () => null });
 }
