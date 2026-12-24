@@ -29,6 +29,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { Link as JoinIcon, Unlink as SplitIcon } from "lucide-react";
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -82,7 +83,7 @@ import { REF_COPY } from "@/components/post/RefLinks";
 import { ColourButton } from "@/components/brand/ColourButton";
 import { MemberLabel } from "./groupLabels";
 import { REF_KIND, refKindOf } from "@/lib/build/postRefs";
-import { groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
+import { attachmentNumberOf, cameBackOf, groupCountIds, insideLabelOf, parentNumberOf, placeNameOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
 import { WORKFLOW_COPY, WORKFLOW_TILE_NODES, type WorkflowFacts } from "@/lib/build/workflowFacts";
 import { COMMAND_COPY, commandRunsOf, commandSampleOf, RUN_OPEN_MAX, type CommandFacts } from "@/lib/build/commandFacts";
 import { planSampleOf } from "@/lib/build/textFacts";
@@ -255,7 +256,7 @@ import { WORKSTREAM_HEAD_COPY, WorkstreamHead, type WorkstreamHeadView, type Wor
 import { ToolPicker } from "./ToolPicker";
 import { SortablePiece, SortablePieces } from "./sortablePieces";
 import { canMovePiece, PIECE_ORDER_COPY, pieceRowOf } from "@/lib/build/pieceOrder";
-import { DragHandle, NestList, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
+import { DragHandle, NestList, NoNest, TAKES, useComposeDnd, useComposeDndHost, useNestTile, useTileNear } from "./listNest";
 import { EmptyPlace, SkeletonLayer } from "./skeleton";
 import { useBuildSorting, viewOf, type Commit, type DropAsk, type IncomingAdd } from "./useBuildSorting";
 import { DropMenu } from "./DropMenu";
@@ -982,9 +983,9 @@ const ITEM_BODY: CSSProperties = { gridColumn: 3, minWidth: 0 };
 const ITEM_NAME: CSSProperties = { ...text(textStep.body, 500, t.text), overflowWrap: "anywhere", minWidth: 0, flexGrow: 1 };
 
 /** A tile inside another: its number in the step ("1.2") and the step it is part of. It can hold more tiles. */
-function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
+function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a tile dragged among its step's pieces, in place of its own. */ grip?: ReactNode; props: BuildListProps }) {
   const focus = useItemRing(step.id);
-  const nest = useNestTile(step.id);
+  const nest = useNestTile(step.id, Boolean(grip));
   const hidden = useContext(ListRefsContext).hidden === step.id;
   const cardRef = useCardRef(step.id, nest.setRef);
   const picked = usePicked(step.id);
@@ -1039,7 +1040,7 @@ function SentWithTile({ step, props }: { step: Step; props: BuildListProps }) {
         ...(hidden ? { visibility: "hidden" } : null),
       }}
     >
-      <DragHandle label={`Move ${gripName(step)}`} nest={nest} />
+      {grip ?? <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       {step.number ? <InnerNumber number={step.number} /> : <span />}
       <div style={ITEM_HEAD}>
         {step.subagent ? <SubagentEyebrow step={step} /> : <span style={{ ...ITEM_NAME, color: step.title ? t.text : t.text2 }}>{headWords}</span>}
@@ -1136,7 +1137,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   // they stay stored as attachments. On the map they follow the Files and Picture parts it shows (`useShownAttachments`).
   const shownAttachments = useShownAttachments(step);
   const { variant } = useTileVariant();
-  const attachmentNumber = (attachment: Attachment) => (step.number ? `${step.number}.${1 + sent.length + (step.attachments ?? []).indexOf(attachment)}` : "");
+  const attachmentNumber = (attachment: Attachment) => attachmentNumberOf(step, (step.attachments ?? []).indexOf(attachment));
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
   // SW-03 P1: the map draws the instruction only (`GROUP_VARIANT_RULE`): what was sent with it and what came back are counted in
@@ -1154,12 +1155,15 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0) return null;
   // LC-02: the attached items are headed by their count ("3 attached") and the outputs by theirs, so no item repeats its heading.
   // TR-02: a piece says its own kind, so the outputs need a heading only to part them from what was sent with the step.
-  const headed = outputs.length > 0 && (sent.length > 0 || shownAttachments.length > 0);
+  // Its subagents stand among its outputs where the order of both was recorded (`insideOrder`): the pieces are drawn as they are numbered.
+  const first = step.backTogether ? sent.filter((tile) => !tile.subagent) : sent;
+  const back = cameBackOf(step, outputs);
+  const headed = outputs.length > 0 && first.length + shownAttachments.length > 0;
   return (
     <SaidAboveProvider said={saidByStep(step)}>
-    <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && sent.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
-      {sent.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, sent.length + shownAttachments.length, sent.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
-      {sent.map((tile) => (
+    <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && first.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
+      {first.length + shownAttachments.length > 0 ? <div data-testid="group-label-sent"><Quiet>{insideLabelOf(step, first.length + shownAttachments.length, first.filter((tile) => tile.subagent).length)}</Quiet></div> : null}
+      {first.map((tile) => (
         <SentWithTile key={tile.id} step={tile} props={props} />
       ))}
       <SortablePieces phone={props.phone} pieces={shownAttachments} onDrop={shownAttachments.length === (step.attachments ?? []).length ? props.onDropPiece : undefined}>
@@ -1167,19 +1171,47 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
           <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
         ))}
       </SortablePieces>
-      {headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(outputs.length)}</Quiet></div> : null}
-      <SortablePieces phone={props.phone} pieces={outputs} onDrop={props.onDropPiece}>
-        {commandRunsOf(outputs, (output) => output.step?.kind === "command").map((run, at) =>
-          run.kind === "one" ? (
-            <OutputTile key={run.piece.id} output={run.piece} of={step} props={props} />
-          ) : (
-            /* TR-10: by its place, so moving its first command does not fold it shut. */
-            <CommandsRun key={`run-${at}`} pieces={run.pieces} of={step} props={props} />
-          ),
-        )}
+      <SortablePieces phone={props.phone} pieces={back.map((one) => ("kind" in one ? { id: one.id, name: stepTitle(one) } : one))} onDrop={props.onDropPiece}>
+        {backRunsOf(back).map((run, place) => (
+          <Fragment key={run.subagents ? `subagents-${place}` : `outputs-${place}`}>
+            {run.subagents ? <div data-testid="group-label-subagents"><Quiet>{insideLabelOf(step, run.subagents.length, run.subagents.length)}</Quiet></div> : headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(run.outputs?.length ?? 0)}</Quiet></div> : null}
+            {run.subagents ? run.subagents.map((tile) => <SubagentPiece key={tile.id} step={tile} props={props} />) : null}
+            {commandRunsOf(run.outputs ?? [], (output) => output.step?.kind === "command").map((commands, at) =>
+              commands.kind === "one" ? (
+                <OutputTile key={commands.piece.id} output={commands.piece} of={step} props={props} />
+              ) : (
+                /* TR-10: by its place, so moving its first command does not fold it shut. */
+                <CommandsRun key={`run-${at}`} pieces={commands.pieces} of={step} props={props} />
+              ),
+            )}
+          </Fragment>
+        ))}
       </SortablePieces>
     </div>
     </SaidAboveProvider>
+  );
+}
+
+/** What a step came back with, as it is drawn: subagents next to each other held together under their count, and so its outputs. */
+function backRunsOf(back: readonly (GroupOutput | Step)[]): { subagents?: Step[]; outputs?: GroupOutput[] }[] {
+  const out: { subagents?: Step[]; outputs?: GroupOutput[] }[] = [];
+  for (const one of back) {
+    const last = out[out.length - 1];
+    if ("kind" in one) {
+      if (last?.subagents) last.subagents.push(one);
+      else out.push({ subagents: [one] });
+    } else if (last?.outputs) last.outputs.push(one);
+    else out.push({ outputs: [one] });
+  }
+  return out;
+}
+
+/** A subagent numbered among the outputs of its step: it moves among them as they do. */
+function SubagentPiece({ step, props }: { step: Step; props: BuildListProps }) {
+  return (
+    <SortablePiece id={step.id} phone={props.phone} slot={null}>
+      {(grip) => (grip ? <NoNest><SentWithTile step={step} grip={grip} props={props} /></NoNest> : <SentWithTile step={step} props={props} />)}
+    </SortablePiece>
   );
 }
 

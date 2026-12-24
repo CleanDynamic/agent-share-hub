@@ -5,7 +5,7 @@
 import type { PieceDirectory, PieceView } from "@/components/social/pieces";
 import { groupKey, shownGroups, type SessionGroup } from "@/lib/build/graph";
 import { groupSnapshotOf, type GroupOutputRef } from "@/lib/build/groupSnapshot";
-import { outputsOfFiles, placeNameOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
+import { attachmentNumberOf, outputsOfFiles, placeNameOf, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { refKindOf } from "@/lib/build/postRefs";
 import type { ReaderBuilt, ReaderStep } from "@/lib/build/readerSteps";
 import { PLACEMENT_COPY, type SetupEntry } from "@/lib/build/placement";
@@ -112,14 +112,13 @@ export function buildPieceDirectory({ steps, groups, making, build, files = [], 
     const made: GroupOutputRef[] = (outputs[step.id] ?? []).map(({ id, number, name }) => ({ id, number, name }));
     /* Every top-level step heads a group, even a group of one, so a tile added to it later reads as added. */
     const grouped = top.has(step.id);
-    const at = (i: number) => `${step.number}.${i}`;
     const snapshot = grouped
       ? groupSnapshotOf(
           head,
           step.number,
           [
             ...entry.sentWith.map(tileSnapOf),
-            ...attachments.map((attachment, i) => ({ id: attachment.id, type: "document", title: attachment.name, note: attachment.note ?? null, payload: {}, number: at(1 + entry.sentWith.length + i) })),
+            ...attachments.map((attachment, i) => ({ id: attachment.id, type: "document", title: attachment.name, note: attachment.note ?? null, payload: {}, number: attachmentNumberOf(step, i) })),
           ],
           made,
         )
@@ -129,7 +128,7 @@ export function buildPieceDirectory({ steps, groups, making, build, files = [], 
     titles.set(step.number, entry.title);
     /* An attachment and an output are tiles of the group too: named "Step 1.3", so an output in a comment can come from one. */
     if (!top.has(step.id)) continue;
-    const tiles = [...attachments.map((attachment, i) => ({ id: attachment.id, number: at(1 + entry.sentWith.length + i), name: attachment.name })), ...made];
+    const tiles = [...attachments.map((attachment, i) => ({ id: attachment.id, number: attachmentNumberOf(step, i), name: attachment.name })), ...made];
     const whole = new Map((piecesOf.get(step.id) ?? []).map((piece) => [piece.step.id, piece]));
     for (const tile of tiles) {
       const name = `Step ${tile.number}`;

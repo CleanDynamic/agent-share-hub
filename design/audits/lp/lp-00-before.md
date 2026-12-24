@@ -111,5 +111,19 @@ It can. No table and no migration are needed for LP-04.
 
 ## For Miles
 
-- The plan a step came back with numbers after its subagents (1.4), while the picture has it first (1.1). Everywhere else on the site a step's subagents come before what it made. Say if a plan should be the exception.
+- **Answered and done.** The plan a step came back with was numbered after its subagents. It is no exception: subagents are part of what came back, so when every subagent and output of a step has an `order` they are numbered together by it, and when any has none the subagents stay first. The sample's plan is 1.1, its subagents 1.2 to 1.4 and `config-audit.md` 1.5, as in picture `01`. See "Numbers" below.
 - `src/pages/dev/windowShell.test.tsx` ("ModalShell (adding)": the title is 20/500) fails on main without this work. It is not touched here.
+
+## Numbers: a step's subagents and outputs in one recorded order
+
+- One sort, `src/lib/build/insideOrder.ts`, read by `buildSteps` (`graph.ts`) and `stepGroupsOf` (`stepGroups.ts`). The composer's List, the windows' order, comments, reordering and the light rows read the same numbers.
+- The sample data gives Session 1's and Session 2's subagents and outputs their `order`. `cli-plain` has none, so it is as it was.
+- Tests: `insideOrder.test.ts`, `loops.test.ts` and `lp01.test.tsx` (the drawing).
+- Pictures: `design/audits/lp/lp-00/numbers-planner-dusk-1440.png` and `-390.png`. The other LP-00 pictures are the pages before the series and are left as they were.
+
+| Difference | What was done |
+| --- | --- |
+| The order can also be changed by hand. | A subagent of a step with a recorded order moves among its step's pieces, as an output does, and not out to another step by dragging. One without still moves as before. |
+| A piece added by hand to a step whose pieces are all in order. | It goes last. A subagent moved in from another step gives up its old place and goes last too. |
+| The composer drew subagents above everything a step brought back. | They are drawn in number order, with "3 subagents" as the heading of each run of them. An output that follows them has a heading only when something was sent with the step. |
+| The number offered for a new tile inside a step counted the subagents, though the tile is put before them. | It is now the number the tile gets. |

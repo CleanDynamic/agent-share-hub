@@ -14,6 +14,7 @@ export const CLI_LINKS = {
   reviews: "50000003-0000-4000-8000-000000000004",
 } as const;
 
+/* `order`: a step's place for each piece it came back with, subagents and outputs in one count, as its session recorded them. */
 const plan = (items: string[]) => ({ later: true, variant: "plan", text: items.map((item) => `- ${item}`).join("\n"), plan: { kind: "proposed_approach", items: items.map((text) => ({ text, recorded_state: "completed" })) } });
 
 /** `.claude/settings.json`, first as Session 3 wrote it, then as Step 17 changed it. Text, never run. */
@@ -38,7 +39,7 @@ const LOAD = ['import { readFileSync } from "node:fs";', "", 'import { migrate }
 const LOAD_MERGED = ['import { readFileSync } from "node:fs";', "", 'import { explain } from "./errors";', 'import { migrate } from "./migrate";', 'import { config } from "./schema";', "", "export function load(file: string) {", '  const read = config.safeParse(migrate(readFileSync(file, "utf8")));', "  if (!read.success) throw new Error(explain(file, read.error));", "  return read.data;", "}", "// Both branches changed this function."].join("\n");
 
 /** What an issue reader or a repro writer was given and what it sent back. Six of the 20 conversations were supplied. */
-const issue = (title: string, returned: string, messages: number, from: "Issue reader" | "Repro writer") => ({ kind: "agent_config" as const, title, payload: { model: "GPT-5.5", system_prompt: "", returned, messages }, from: [from, 1] as [string, number] });
+const issue = (order: number, title: string, returned: string, messages: number, from: "Issue reader" | "Repro writer") => ({ kind: "agent_config" as const, title, payload: { order, model: "GPT-5.5", system_prompt: "", returned, messages }, from: [from, 1] as [string, number] });
 /** A review the hook started: a Check inside the turn it read. */
 const review = (title: string, passing: string) => ({ kind: "eval_run" as const, title, payload: { tested: "The diff since the last turn", passing, method: "review", reviewer: "model", reviewer_model: "Opus 5.5" } });
 
@@ -55,12 +56,12 @@ const cliSessions: SessionSpec[] = [
         title: "List every config read in the codebase",
         makes: [
           ["text", "Split the reading three ways, then merge", plan(["Read src/commands, src/config and test/ at the same time", "Have each return a list of keys and defaults", "Merge the three lists into config-audit.md"])],
-          ["document", "config-audit.md", { size: 9_200, summary: "Every config read, with its default and the file that reads it" }],
+          ["document", "config-audit.md", { order: 5, size: 9_200, summary: "Every config read, with its default and the file that reads it" }],
         ],
         inside: [
-          { kind: "agent_config", title: "Read src/commands and list each config key", payload: { model: "Haiku 5.5", system_prompt: "", returned: "31 keys", messages: 14, tokens: 36_000 } },
-          { kind: "agent_config", title: "Read src/config and list defaults", payload: { model: "Haiku 5.5", system_prompt: "", returned: "18 defaults", messages: 9, tokens: 27_000 } },
-          { kind: "agent_config", title: "Read test/ and list keys the tests set", payload: { model: "Haiku 5.5", system_prompt: "", returned: "12 keys", messages: 8, tokens: 21_000 } },
+          { kind: "agent_config", title: "Read src/commands and list each config key", payload: { order: 2, model: "Haiku 5.5", system_prompt: "", returned: "31 keys", messages: 14, tokens: 36_000 } },
+          { kind: "agent_config", title: "Read src/config and list defaults", payload: { order: 3, model: "Haiku 5.5", system_prompt: "", returned: "18 defaults", messages: 9, tokens: 27_000 } },
+          { kind: "agent_config", title: "Read test/ and list keys the tests set", payload: { order: 4, model: "Haiku 5.5", system_prompt: "", returned: "12 keys", messages: 8, tokens: 21_000 } },
         ],
       }),
       read.steps[1],
@@ -72,18 +73,18 @@ const cliSessions: SessionSpec[] = [
     steps: [
       with_(issues.steps[0], {
         title: "Find every open issue about config and say what each needs",
-        makes: [["document", "config-issues.md", { size: 12_300, summary: "What each of the 40 issues needs, duplicates merged" }]],
+        makes: [["document", "config-issues.md", { order: 7, size: 12_300, summary: "What each of the 40 issues needs, duplicates merged" }]],
         setups: [
           { kind: "agent_config", title: "Issue reader", payload: { model: "GPT-5.5", system_prompt: "Read one issue and return a short summary: what the person expected, what happened and what would fix it." } },
           { kind: "agent_config", title: "Repro writer", payload: { model: "GPT-5.5", system_prompt: "Write the smallest config file that fails the way the issue says." } },
         ],
         inside: [
-          issue("Issue 212: outDir is ignored in YAML", "a summary: the loader reads only JSON", 6, "Issue reader"),
-          issue("Issue 230: a typo in a key is silent", "a summary: the CLI starts with the default and says nothing", 5, "Issue reader"),
-          issue("Issue 241: port is read twice", "a summary: serve reads it from the file, then from the environment", 7, "Issue reader"),
-          issue("Issue 255: no file says which key won", "a summary: nothing says where a value came from", 4, "Issue reader"),
-          issue("A YAML file whose outDir is ignored", "a 3 line file that builds into dist", 9, "Repro writer"),
-          issue("A file with a mistyped key", "a 2 line file that starts on the default port", 8, "Repro writer"),
+          issue(1, "Issue 212: outDir is ignored in YAML", "a summary: the loader reads only JSON", 6, "Issue reader"),
+          issue(2, "Issue 230: a typo in a key is silent", "a summary: the CLI starts with the default and says nothing", 5, "Issue reader"),
+          issue(3, "Issue 241: port is read twice", "a summary: serve reads it from the file, then from the environment", 7, "Issue reader"),
+          issue(4, "Issue 255: no file says which key won", "a summary: nothing says where a value came from", 4, "Issue reader"),
+          issue(5, "A YAML file whose outDir is ignored", "a 3 line file that builds into dist", 9, "Repro writer"),
+          issue(6, "A file with a mistyped key", "a 2 line file that starts on the default port", 8, "Repro writer"),
         ],
       }),
     ],

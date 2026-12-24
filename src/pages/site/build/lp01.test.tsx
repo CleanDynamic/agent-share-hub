@@ -53,6 +53,11 @@ describe("LP-01 Part 2: a session's line", () => {
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/Session 6/));
   });
 
+  it("leaves how a session was kept apart to its window", () => {
+    show(idOf("Replace reads in build and serve"));
+    expect(screen.getAllByTestId("facts-line").map((line) => line.textContent).join()).not.toMatch(/isolation|worktree/i);
+  });
+
   it("says a model its subagents share with it once", () => {
     show(idOf("Find every open issue about config and say what each needs"));
     expect(document.body.textContent).toContain("GPT-5.5 for 6 subagents");
@@ -61,6 +66,13 @@ describe("LP-01 Part 2: a session's line", () => {
 });
 
 describe("LP-01 Part 3: a step with subagents", () => {
+  it("draws the plan, the three subagents under their count, and the audit, in the order they are numbered", () => {
+    show(PLANNER);
+    const step = [...document.querySelectorAll<HTMLElement>('[data-testid="sent-with"]')].find((one) => one.textContent?.includes("Split the reading three ways")) as HTMLElement;
+    const drawn = [...step.querySelectorAll<HTMLElement>('[data-testid="group-label-sent"], [data-testid="group-label-output"], [data-testid="group-label-subagents"], [data-testid="output-tile"], [data-testid="sent-with-tile"]')];
+    expect(drawn.map((one) => (one.dataset.testid?.startsWith("group-label") ? one.textContent : one.textContent?.match(/\d+\.\d+/)?.[0]))).toEqual(["1.1", "3 subagents", "1.2", "1.3", "1.4", "1.5"]);
+  });
+
   it("lists the planner's model, the subagents' and their tokens with how many recorded them", async () => {
     const steps = buildSteps(nestNodes(rows));
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><FullPromptWindow steps={steps} openId={PLANNER} mode="reader" onClose={vi.fn()} /></MemoryRouter></QueryClientProvider>);

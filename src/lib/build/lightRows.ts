@@ -20,6 +20,8 @@ export interface LightFields {
   made_by?: string | null;
   /** TR-02: a piece's place among what its step brought back (`payload.order`; "order" is a word PostgREST keeps for itself). */
   made_order?: unknown;
+  /** A subagent is numbered after a step's other tiles, or among what it brought back (`insideOrder`). */
+  subagent?: unknown;
   /** SW-05: a repository's usages, so a repository placed as setup is not numbered among the steps. */
   usage?: unknown;
   /** SW-05a: a repository Provided as model context the builder left as its own step. */
@@ -38,18 +40,18 @@ export interface LightFields {
 export type LightRow = { id: string; parent_id: string | null; position: number | null; type: string; title?: string | null } & LightFields;
 
 export const LIGHT_COLUMNS =
-  "source_ref, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, made_by:payload->>made_by, made_order:payload->order, usage:payload->usage, own_step:payload->own_step, uses:payload->uses, attached:payload->attached, unplaced:payload->unplaced, ask:payload->>ask";
+  "source_ref, tested:payload->tested, setup:payload->setup, step:payload->step, text:payload->>text, session:payload->>session, made_by:payload->>made_by, made_order:payload->order, subagent:payload->subagent, usage:payload->usage, own_step:payload->own_step, uses:payload->uses, attached:payload->attached, unplaced:payload->unplaced, ask:payload->>ask";
 
 /** The same fields from a payload held whole (a draft's copied children). */
 export function lightFieldsOf(payload: Record<string, unknown> | null | undefined): LightFields {
   const p = payload ?? {};
   const str = (value: unknown): string | null => (typeof value === "string" ? value : null);
-  return { tested: p.tested, setup: p.setup, step: p.step, session: str(p.session), made_by: str(p.made_by), made_order: p.order, usage: p.usage, own_step: p.own_step, uses: p.uses, attached: p.attached, unplaced: p.unplaced, text: str(p.text), ask: str(p.ask) };
+  return { tested: p.tested, setup: p.setup, step: p.step, session: str(p.session), made_by: str(p.made_by), made_order: p.order, subagent: p.subagent, usage: p.usage, own_step: p.own_step, uses: p.uses, attached: p.attached, unplaced: p.unplaced, text: str(p.text), ask: str(p.ask) };
 }
 
 /** A flat row as the node the build's readers take, with no children. */
 export function lightNode(row: LightRow): NodeTree {
-  const { tested, setup, step, session, made_by, made_order, usage, own_step, uses, attached, unplaced, text, ask } = row;
+  const { tested, setup, step, session, made_by, made_order, subagent, usage, own_step, uses, attached, unplaced, text, ask } = row;
   return {
     id: row.id,
     parent_id: row.parent_id,
@@ -57,7 +59,7 @@ export function lightNode(row: LightRow): NodeTree {
     type: row.type,
     title: row.title ?? null,
     source_ref: row.source_ref ?? null,
-    payload: { tested, setup, step, session, made_by, order: made_order, usage, own_step, uses, attached, unplaced, text, ask },
+    payload: { tested, setup, step, session, made_by, order: made_order, subagent, usage, own_step, uses, attached, unplaced, text, ask },
     children: [],
   } as unknown as NodeTree;
 }

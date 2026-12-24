@@ -109,6 +109,7 @@ import { redactEntry } from "./mcpConfig";
 import { toolUsesOf, type ToolUse } from "./toolsUsed";
 import { modelsAcross, switchesOf } from "./modelChanges";
 import { isVersioned, keepsVersion, usedLinesOf, versionOf, withAgentVersion, withNewVersion } from "./agentVersions";
+import { comesBackTogether, insideOrder, orderOf } from "./insideOrder";
 import { isSubagentNode, mainOf, nestOrder, promptModelsOf, subagentFactsOf, subagentPatch, subagentsIn, withMainModel, withSubagentModels, RETURNED_MAX, SUBAGENT_ROLE, SUBAGENT_MESSAGES_MAX, type SubagentFacts } from "./stepModels";
 import { ranAsOf, routeLinksOf, servedByOf, withRouteTool, withoutRouteRefs, type RouteLink, type RouteRef } from "./routeShape";
 import { asksForOf, originOf, type AsksFor, type PromptOrigin } from "./promptOrigin";
@@ -266,10 +267,12 @@ export interface Step {
   check?: CheckFacts;
   /**
    * CA-04 P2: the tiles sent with this step, at the same time, in the same message: the nodes whose `parent_id` is
-   * this step (not an agent or a team, whose children keep their meaning), in position order. Each can hold more.
+   * this step (not an agent or a team, whose children keep their meaning), in the order they are numbered. Each can hold more.
    * Absent when it holds none.
    */
   sentWith?: Step[];
+  /** Its subagents are numbered among its outputs, after everything sent with it, because every one of both says its place (`insideOrder`). */
+  backTogether?: true;
   /** CA-04 P2, a tile inside another: the step it is sent with, as its eyebrow names it ("prompt 2", "order-form.tsx"). */
   inside?: { id: string; label: string };
   /** TR-03: a piece a step brought back (code, a file, a command or a text): the step it sits in, with that step's number. Its own `number` is its place in it, "4.2". */
@@ -1562,40 +1565,52 @@ export function sentWithLabel(step: Pick<Step, "kind" | "number" | "title" | "fi
   return step.title ?? KIND_NAME[step.kind].toLowerCase();
 }
 
+/** The pieces of a step that are not nested in it, which take numbers beside the ones that are: a prompt's attachments, and its outputs. */
+interface PiecesOf {
+  attached: (node: NodeTree) => readonly NodeTree[];
+  made: (node: NodeTree) => readonly NodeTree[];
+}
+const NO_PIECES: PiecesOf = { attached: () => [], made: () => [] };
+
 /**
  * One node read as a step, with what it holds. An agent's children are its instructions then its prompts; a team's
  * are its agents (an agent in a team has children only when it has prompts of its own, numbered one level further,
  * "3.1.2"). Any other step's children are the tiles sent with it (CA-04 P2), read the same way, to `NEST_DEPTH_MAX` levels.
  * TR-02 (tile rule Decision 2): the instruction is the step, so a tile sent with Step 3 is Step 3.1, 3.2 and on.
  */
-function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, team?: Payload): Step {
+function readStep(node: NodeTree, number: string, kind: StepKind, depth: number, team?: Payload, pieces: PiecesOf = NO_PIECES): Step {
   // RT-06: a subagent is read like any step that holds others, not as an agent with prompts of its own.
   const subagent = !team && isSubagentNode(node);
   if (kind === "agent" && !subagent) {
     const prompts = byPosition((node.children ?? []).filter((child) => child.type === PROMPT_TYPE));
     if (team && prompts.length === 0) return stepFor(node, number, kind, [], team);
     // SW-02: a prompt inside an agent is read like any prompt, so what is sent with it is numbered one level further.
-    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(readStep(child, sub(number, i + 2), "prompt", depth + 1), child))], team);
+    return stepFor(node, number, kind, [instructionsOf(node, sub(number, 1)), ...prompts.map((child, i) => withJob(readStep(child, sub(number, i + 2), "prompt", depth + 1, undefined, pieces), child))], team);
   }
   if (kind === "team") {
     const agents = byPosition((node.children ?? []).filter((child) => child.type === AGENT_TYPE));
-    return stepFor(node, number, kind, agents.map((child, i) => readStep(child, sub(number, i + 1), "agent", depth, payloadOf(node))));
+    return stepFor(node, number, kind, agents.map((child, i) => readStep(child, sub(number, i + 1), "agent", depth, payloadOf(node), pieces)));
   }
   const base = stepFor(node, number, kind);
   const step: Step = subagent ? { ...base, defaultTitle: SUBAGENT_COPY.title, subagent: subagentFactsOf(payloadOf(node)) } : base;
   if (depth >= NEST_DEPTH_MAX) return step;
   const label = sentWithLabel(step);
   // TR-02 (tile rule Decision 2): the step is n, and each tile sent with it n.1, n.2 in its stored order.
-  // RT-06: a subagent holds what it started the same way, so one inside it is 6.3.1. A step's subagents are numbered after its other parts.
-  const sent = nestOrder(byPosition((node.children ?? []).filter(isSentWithNode))).map((child, i) => ({
-    ...readStep(child, sub(number, i + 1), kindOfNode(child) as StepKind, depth + 1),
+  // RT-06: a subagent holds what it started the same way, so one inside it is 6.3.1. `insideOrder` says where its subagents stand.
+  const nested = byPosition((node.children ?? []).filter(isSentWithNode));
+  const subagents = nested.filter(isSubagentNode);
+  // Only a top-level step's outputs are drawn inside it and numbered (`stepGroupsOf`).
+  const made = depth === 0 ? pieces.made(node) : [];
+  const inside = insideOrder({ tiles: nested.filter((child) => !isSubagentNode(child)), subagents, attached: pieces.attached(node), made }, (one) => one);
+  const sent = inside.flatMap((child, i) => (nested.includes(child) ? [{
+    ...readStep(child, sub(number, i + 1), kindOfNode(child) as StepKind, depth + 1, undefined, pieces),
     inside: { id: step.id, label },
-  }));
+  }] : []));
   if (sent.length === 0) return step;
   // CA-05 P7: a check's cases are the rows of the test files sent with it, counted only when every one of them was.
   const files = sent.filter((tile) => tile.kind === "file" && /\.(csv|json|jsonl)$/i.test(tile.filename ?? ""));
   const cases = files.length > 0 && files.every((tile) => tile.rows) ? files.reduce((sum, tile) => sum + (tile.rows ?? 0), 0) : 0;
-  return { ...withSubagents({ ...step, sentWith: sent }), ...(step.kind === "check" && step.check && cases > 0 ? { check: { ...step.check, cases } } : null) };
+  return { ...withSubagents({ ...step, sentWith: sent }), ...(comesBackTogether(subagents, made) ? { backTogether: true as const } : null), ...(step.kind === "check" && step.check && cases > 0 ? { check: { ...step.check, cases } } : null) };
 }
 
 /**
@@ -1639,7 +1654,18 @@ export function buildStepsBare(tree: readonly NodeTree[]): Step[] {
   // SW-05: what a session built and a repository placed as setup by its Usage are not numbered steps (`sitsOffSteps`). TR-02: nor is
   // anything a step made (`outputsInSteps`): it is drawn once, inside that step.
   const top = numberedSteps(tree);
-  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0)), tree)), tree, top.map((node) => node.id))), makersOf(tree)), tree, owners);
+  const attached = attachedReader(tree, owners);
+  const made = new Map<string, NodeTree[]>();
+  const makers = makersOf(tree);
+  for (const node of treeNodes(tree)) {
+    const maker = makers.get(node.id);
+    if (maker) made.set(maker, [...(made.get(maker) ?? []), node]);
+  }
+  const pieces: PiecesOf = {
+    attached: (node) => (node.type === PROMPT_TYPE ? [...attached.own({ id: node.id, uses: usesOf(node) }), ...attached.again(node.id).map((link) => link.file)] : []),
+    made: (node) => made.get(node.id) ?? [],
+  };
+  return withAttachments(withMadeLinks(withPipeline(withWaits(withReach(withUsedVersions(top.map((node, index) => readStep(node, String(index + 1), kindOfNode(node) as StepKind, 0, undefined, pieces)), tree)), tree, top.map((node) => node.id))), makers), tree, owners, attached);
 }
 
 /**
@@ -1757,33 +1783,47 @@ function attachmentOf(node: Pick<BuildNode, "id" | "payload">): Attachment {
   };
 }
 
+/** What is attached to a prompt: its own files, in the order of its inputs, and each file sent again with where it stands among them (SW-04a). */
+interface AttachedReader {
+  own: (prompt: Pick<Step, "id" | "uses">) => NodeTree[];
+  again: (promptId: string) => { file: NodeTree; at: number }[];
+}
+
+function attachedReader(tree: readonly NodeTree[], owners: ReadonlyMap<string, string>): AttachedReader {
+  const byId = new Map(treeNodes(tree).map((node) => [node.id, node]));
+  return {
+    own: ({ id, uses }) => uses.flatMap((use) => (use.kind === "file" && owners.get(use.node_id) === id && byId.has(use.node_id) ? [byId.get(use.node_id) as NodeTree] : [])),
+    again: (promptId) => {
+      const prompt = byId.get(promptId);
+      return (prompt?.type === PROMPT_TYPE ? sentAgainOf(prompt.payload) : []).flatMap((link) => {
+        const file = byId.get(link.node_id);
+        return file?.type === FILE_TYPE ? [{ file, at: link.at }] : [];
+      });
+    },
+  };
+}
+
 /**
  * Each prompt carries its attachments, in the order of its inputs; a short text with attachments is named with their count.
  * SW-04a: a file sent again (`payload.sent_again`) is drawn among them in its place, as the original File with the number of the
  * step it was first sent with or made by ("From Step 3"). It is one file: it stays the first step's attachment.
  */
-function withAttachments(steps: Step[], tree: readonly NodeTree[], owners: ReadonlyMap<string, string>): Step[] {
-  const byId = new Map(treeNodes(tree).map((node) => [node.id, node]));
-  const linked = (id: string): SentAgain[] => (byId.get(id)?.type === PROMPT_TYPE ? sentAgainOf(byId.get(id)?.payload) : []);
-  const anyLinks = [...byId.keys()].some((id) => linked(id).length > 0);
-  if (owners.size === 0 && !anyLinks) return steps;
+function withAttachments(steps: Step[], tree: readonly NodeTree[], owners: ReadonlyMap<string, string>, attached: AttachedReader): Step[] {
+  const nodes = treeNodes(tree);
+  if (owners.size === 0 && !nodes.some((node) => attached.again(node.id).length > 0)) return steps;
   const numbers = new Map(flattenSteps(steps).map((step) => [step.id, step.number]));
   const firstPlace = (fileId: string): string | undefined => {
-    const file = byId.get(fileId);
-    const at = owners.get(fileId) ?? (file ? makersOf(tree).get(file.id) : null);
+    const at = owners.get(fileId) ?? makersOf(tree).get(fileId);
     return at ? numbers.get(at) : undefined;
   };
   const apply = (step: Step): Step => {
     const inner = { ...step, children: step.children.map(apply), ...(step.sentWith ? { sentWith: step.sentWith.map(apply) } : null) };
     if (step.kind !== "prompt") return inner;
-    const own = step.uses.flatMap((use) => (use.kind === "file" && owners.get(use.node_id) === step.id && byId.has(use.node_id) ? [attachmentOf(byId.get(use.node_id) as NodeTree)] : []));
-    const links = linked(step.id).flatMap((link) => {
-      const file = byId.get(link.node_id);
-      if (!file || file.type !== FILE_TYPE) return [];
-      const from = firstPlace(link.node_id);
-      return [{ item: { ...attachmentOf(file), ...(from ? { from } : null) }, at: link.at }];
+    const links = attached.again(step.id).map(({ file, at }) => {
+      const from = firstPlace(file.id);
+      return { item: { ...attachmentOf(file), ...(from ? { from } : null) }, at };
     });
-    const attachments = withLinks(own, links);
+    const attachments = withLinks(attached.own(step).map(attachmentOf), links);
     if (attachments.length === 0) return inner;
     return { ...inner, attachments, defaultTitle: step.summary ? step.defaultTitle : attachmentsTitle(step.defaultTitle, step.words, attachments.length) };
   };
@@ -2501,7 +2541,7 @@ export async function addSubagent(buildId: string, tree: readonly NodeTree[], pa
   return placeChildNode(buildId, tree, parentId, {
     type: AGENT_TYPE,
     title: name,
-    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentPatch(subagentFactsOf(subagentPatch(facts))) } as unknown as Json,
+    payload: { subagent: true, system_prompt: "", ...(ran ? { model: ran } : null), ...subagentPatch(subagentFactsOf(subagentPatch(facts))), ...subagentPlaceIn(tree, parentId) } as unknown as Json,
   });
 }
 
@@ -3647,11 +3687,42 @@ function holderOf(caller: string, tree: readonly NodeTree[], stepId: string): st
   return stepId;
 }
 
-/** The place after the last piece of a step, when every piece it has says its own; else none, so the pieces keep the order they are stored in. */
-function nextOrderIn(tree: readonly NodeTree[], stepId: string): number | undefined {
+/** What a step came back with, apart: its outputs, and the subagents it started. */
+function cameBackIn(tree: readonly NodeTree[], stepId: string): { made: NodeTree[]; subagents: NodeTree[] } {
   const makers = makersOf(tree);
-  const orders = flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => payloadOf(node).order);
-  return orders.every((order): order is number => typeof order === "number") ? Math.max(0, ...orders) + 1 : undefined;
+  const nodes = flattenTree(tree);
+  return { made: nodes.filter((node) => makers.get(node.id) === stepId), subagents: nodes.filter((node) => node.parent_id === stepId && isSubagentNode(node)) };
+}
+
+const lastOrder = (nodes: readonly NodeTree[]): number => Math.max(0, ...nodes.map((node) => orderOf(node) ?? 0));
+
+/**
+ * The place after the last piece of a step, when every piece it has says its own; else none, so the pieces keep the order they are stored in.
+ * Subagents that all say theirs are counted: they are numbered among the outputs (`insideOrder`).
+ */
+function nextOrderIn(tree: readonly NodeTree[], stepId: string): number | undefined {
+  const { made, subagents } = cameBackIn(tree, stepId);
+  if (!made.every((node) => orderOf(node) !== null)) return undefined;
+  return lastOrder(comesBackTogether(subagents, made) ? [...made, ...subagents] : made) + 1;
+}
+
+/** The keys that keep a subagent put in a step from undoing the order its others were recorded in: it goes last. None where they have no order to keep. */
+function subagentPlaceIn(tree: readonly NodeTree[], stepId: string, id?: string): { order?: number } {
+  const { made, subagents: all } = cameBackIn(tree, stepId);
+  const subagents = all.filter((node) => node.id !== id);
+  return comesBackTogether(subagents, made) ? { order: lastOrder([...made, ...subagents]) + 1 } : {};
+}
+
+/**
+ * A subagent just moved into another step: its place among what its old step came back with means nothing there, so it goes last, or has
+ * no place where the others have none. `tree` holds it in its new step. Null when there is nothing to write.
+ */
+export async function settleSubagent(tree: readonly NodeTree[], id: string): Promise<BuildNode | null> {
+  const node = flattenTree(tree).find((one) => one.id === id);
+  if (!node || !isSubagentNode(node)) return null;
+  const { order, order_by: _orderBy, ...payload } = payloadOf(node);
+  const place = subagentPlaceIn(tree, node.parent_id as string, id);
+  return order === undefined && place.order === undefined ? null : upsertNode(withPayload(node, { ...payload, ...place }));
 }
 
 /** TR-10: the keys that put a new piece after a step's others when they say their places; none for a step's first piece, whose place is not in question. */
@@ -3682,18 +3753,22 @@ export async function setCommand(node: BuildNode, input: CommandInput): Promise<
 
 /**
  * TR-10 Part 2b: the pieces a step brought back, in the order the builder gave them. Every one of them then says its place, so none is
- * left in the order it was stored in, and each says who set it. Only `order` and `order_by` change.
+ * left in the order it was stored in, and each says who set it. Only `order` and `order_by` change. Subagents numbered among the outputs
+ * (`insideOrder`) are ordered with them. Subagents that stand before outputs with no order stay before them: the outputs' places follow theirs.
  */
 export async function orderPieces(tree: readonly NodeTree[], stepId: string, ids: readonly string[]): Promise<BuildNode[]> {
-  const makers = makersOf(tree);
-  const mine = new Map(flattenTree(tree).filter((node) => makers.get(node.id) === stepId).map((node) => [node.id, node]));
+  const { made, subagents } = cameBackIn(tree, stepId);
+  const withSubagents = subagents.some((node) => ids.includes(node.id));
+  const mine = new Map([...made, ...(withSubagents ? subagents : [])].map((node) => [node.id, node]));
   if (mine.size !== ids.length || new Set(ids).size !== ids.length || !ids.every((id) => mine.has(id))) throw refuse("orderPieces", "Those are not the pieces of that step.");
+  const before = withSubagents ? 0 : lastOrder(subagents);
   const written: BuildNode[] = [];
   for (const [at, id] of ids.entries()) {
     const node = mine.get(id) as NodeTree;
     const payload = payloadOf(node);
-    if (payload.order === at + 1 && payload.order_by === "builder") continue;
-    written.push(await upsertNode(withPayload(node, { ...payload, order: at + 1, order_by: "builder" })));
+    const order = before + at + 1;
+    if (payload.order === order && payload.order_by === "builder") continue;
+    written.push(await upsertNode(withPayload(node, { ...payload, order, order_by: "builder" })));
   }
   return written;
 }

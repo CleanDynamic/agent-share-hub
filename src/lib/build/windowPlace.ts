@@ -13,7 +13,7 @@
 
 import { CODE_PROMPT_NAME, groupKey, groupKind, stepLabel, groupOfStep, type SessionGroup, type Step } from "./graph";
 import { REF_KIND, refKindOf } from "./postRefs";
-import { STEP_GROUP_COPY } from "./stepGroups";
+import { cameBackOf, STEP_GROUP_COPY } from "./stepGroups";
 import { instructionWord } from "./stepKind";
 import type { SaidAbove } from "./saidAbove";
 import { toolName } from "@/lib/tools/registry";
@@ -117,13 +117,14 @@ export function windowPlaceOf(step: Step, groups: readonly SessionGroup[], tool?
 /** What each step brought back, by the step's id, as `madeOutputs` gives it; only those with their own `step` have a window. */
 export type MadeInSteps = Readonly<Record<string, readonly { step?: Step }[]>>;
 
-/** Every step a window can show, in List order: each step, then what is inside it, what was sent with it and, given `made`, what it brought back (TR-03). */
+/** Every step a window can show, in List order: each step, then what is inside it, what was sent with it and, given `made`, what it brought back (TR-03), its subagents among it where they are numbered so. */
 export function windowOrder(steps: readonly Step[], made?: MadeInSteps): Step[] {
-  return steps.flatMap((step) => [
-    step,
-    ...windowOrder([...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])], made),
-    ...(made?.[step.id] ?? []).flatMap((one) => (one.step ? [one.step] : [])),
-  ]);
+  return steps.flatMap((step) => {
+    const inside = [...step.children.filter((child) => !isInstructions(child)), ...(step.sentWith ?? [])];
+    const outputs = (made?.[step.id] ?? []).flatMap((one) => (one.step ? [one.step] : []));
+    const back = made ? cameBackOf(step, outputs) : [];
+    return [step, ...windowOrder(inside.filter((one) => !back.includes(one)), made), ...back.flatMap((one) => (outputs.includes(one) ? [one] : windowOrder([one], made)))];
+  });
 }
 
 /** The steps either side of `id` in List order; null at either end, both null when `id` is not a step. */

@@ -24,7 +24,7 @@ Size, importance, being reused, or having a big window never make a piece a step
 ## Decisions
 
 1. **The SW series already groups.** `src/lib/build/stepGroups.ts` and `src/lib/build/placement.ts` (SW-02, SW-05) work out which group each node belongs to from stored nodes. This series finishes that model; it does not replace it. No node id changes. Nesting uses what is stored today (`parent_id`, `payload.made_by`, a prompt's attachments); TR-00 records exactly which.
-2. **Numbers.** A step is `n`. The pieces inside it are `n.1`, `n.2`, … in display order: what was sent with it, then what came back, in recorded order. This replaces SW Decision 2, where the instruction itself was `n.1`; under this series the instruction is the step and has no second number. Inputs that link to earlier pieces are not numbered again: they show the number of the piece they point at.
+2. **Numbers.** A step is `n`. The pieces inside it are `n.1`, `n.2`, … in display order: what was sent with it, then what came back, in recorded order. Subagents are part of what came back: when every subagent and output of a step has an `order`, they are numbered together by it; when any of them has none, the subagents come before the outputs, as before (LP series, `src/lib/build/insideOrder.ts`). This replaces SW Decision 2, where the instruction itself was `n.1`; under this series the instruction is the step and has no second number. Inputs that link to earlier pieces are not numbered again: they show the number of the piece they point at.
 3. **One home.** A piece has one full tile: inside the step that sent or made it. The right-hand panel, a later step's inputs, the map, the Result, comments and Library all show a reference that opens the same piece, with the same comment count. No second card.
 4. **Counts.** A build's and a session's step count counts steps only (rule 1 and 2). Outputs are counted separately: "3 steps · 7 outputs". The CLI fixture goes from 30 steps to 17. Every place a step count shows (build cards, profiles, Builds table, classification, the session head) reads one function.
 5. **Identity is the id, position is the number.** Comments, suggestions, notifications, Library items, inputs, "Before you send it", Check links and post attachments store node ids (and a version where one exists, `src/lib/build/codeVersions.ts`). Numbers are worked out when drawn. Inserting a step renumbers everything after it and breaks nothing. Words people typed ("see step 5") are left as written.
@@ -74,6 +74,10 @@ Agent, Team, Tool, Dataset, Repository, Decision and Retrieval keep their curren
 All additive. Old builds read as before. Keys are read through the existing payload readers, never by new ad hoc parsing.
 
 ```
+subagent payload {
+  order?: number,                   // position in the step as recorded, shared with the outputs; absent = not recorded (Decision 2)
+}
+
 command payload {
   made_by: node id,                 // the step that asked for it; absent for a hand-run command (Manual step)
   order: number | null,             // position in the step as recorded; null = Order not recorded

@@ -30,12 +30,12 @@ describe("the CLI fixture with the LP sample data", () => {
     expect(keys).toHaveLength(9);
   });
 
-  it("Step 1 holds three subagents, the plan and the audit", () => {
+  it("Step 1 holds the plan, three subagents and the audit, in the order recorded", () => {
     expect(group("1").pieces.slice(1).map((piece) => `${piece.number} ${piece.name}`)).toEqual([
-      "1.1 Read src/commands and list each config key",
-      "1.2 Read src/config and list defaults",
-      "1.3 Read test/ and list keys the tests set",
-      "1.4 Split the reading three ways, then merge",
+      "1.1 Split the reading three ways, then merge",
+      "1.2 Read src/commands and list each config key",
+      "1.3 Read src/config and list defaults",
+      "1.4 Read test/ and list keys the tests set",
       "1.5 config-audit.md",
     ]);
     const tokens = rows.filter((row) => row.parent_id === group("1").id).map((row) => row.payload.tokens as number);

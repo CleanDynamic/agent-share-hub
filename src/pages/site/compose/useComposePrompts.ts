@@ -124,6 +124,7 @@ import {
   setModelRun,
   setStepTitle,
   nestStep,
+  settleSubagent,
   NEST_COPY,
   dismissSentWith,
   setToolConnection,
@@ -1299,6 +1300,8 @@ export function useComposePrompts({
           const node = findNode(nodes.current(), move.id);
           if (node) nodes.record(node.id, { ...rowOf(node), parent_id: move.parent_id, position: move.position });
         }
+        const settled = parentId && moved?.parent_id !== parentId ? await settleSubagent(nodes.current(), id) : null;
+        if (settled) nodes.record(settled.id, settled);
         // RT-05: a Tool tile moved in or out of a step joins or leaves that step's own route.
         if (moved?.type === TOOL_TYPE && moved.parent_id !== parentId) {
           const from = moved.parent_id ? findNode(nodes.current(), moved.parent_id) : null;

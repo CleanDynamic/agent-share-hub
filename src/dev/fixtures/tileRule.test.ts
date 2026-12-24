@@ -7,7 +7,7 @@ import { nestNodes } from "@/lib/build/nodes";
 
 import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_LEGACY, seedFor } from "../../../e2e/fixtures/map-visualiser";
 
-type Row = { id: string; type: string; title: string | null; position: number; payload: Record<string, unknown> };
+type Row = { id: string; parent_id?: string | null; type: string; title: string | null; position: number; payload: Record<string, unknown> };
 const rowsOf = (nodes: readonly Record<string, unknown>[]) => nodes as unknown as Row[];
 const MADE = new Set(["code", "document", "command", "text"]);
 
@@ -27,7 +27,9 @@ describe("the fixture under the tile rule (TR-00 Part 1)", () => {
           expect(steps.has(by), `${row.id} made_by`).toBe(true);
           orders.set(by, [...(orders.get(by) ?? []), row.payload.order as number]);
         }
-        for (const list of orders.values()) expect(list).toEqual(list.map((_, i) => i + 1));
+        // LP-00: a subagent with an order is counted with the outputs of the step it is in, as its session recorded them.
+        for (const row of rows) if (row.type === "agent_config" && row.parent_id && typeof row.payload.order === "number") orders.set(row.parent_id, [...(orders.get(row.parent_id) ?? []), row.payload.order]);
+        for (const list of orders.values()) expect([...list].sort((a, b) => a - b)).toEqual(list.map((_, i) => i + 1));
       });
 
       it("draws no made file as a tile of its own", () => {

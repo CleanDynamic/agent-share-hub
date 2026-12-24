@@ -270,10 +270,11 @@ function OwnDnd({ phone, sorting, children }: { phone: boolean; sorting: Sorting
  * A tile's part in the drag: the ref its card takes (it is a place to drop), the handle's props, and whether the tile
  * held can go into it right now. Outside a `NestList`, nothing: no handle and no drop.
  */
-export function useNestTile(id: string) {
+export function useNestTile(id: string, among = false) {
   const state = useContext(NestContext);
   const disabled = !state;
-  const drag = useDraggable({ id, disabled });
+  // `among`: a tile dragged among the pieces of its step (`SortablePieces`), which holds this id there.
+  const drag = useDraggable({ id: among ? `among:${id}` : id, disabled });
   const takes = Boolean(state?.send && state.send === id);
   // G8: a press anywhere on the tile picks it up (the keys stay on the grip, its activator).
   const listeners = (drag.listeners ?? {}) as Record<string, ((event: unknown) => void) | undefined>;
@@ -293,6 +294,9 @@ export function useNestTile(id: string) {
 
 const coarsePointer = (): boolean => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 const TOUCH_SURFACE: CSSProperties = { WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" };
+
+/** What is drawn inside it is not dragged into other steps: a subagent dragged among the pieces of its step, and what it holds. */
+export const NoNest = ({ children }: { children: ReactNode }) => <NestContext.Provider value={null}>{children}</NestContext.Provider>;
 
 /** A tile under a held tile that can take it: the selected fill, and its edge in `--text2`. */
 export const TAKES: CSSProperties = { background: t.selectedFill, borderColor: t.text2 };
