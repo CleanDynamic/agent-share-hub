@@ -633,7 +633,7 @@ const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost", 
 function SessionSection({ section }: { section: SessionReaderSection }) {
   return (
     <Section label={section.label}>
-      <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>
+      <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0, ...(section.key === "own-copy" ? { fontFamily: DM_MONO, overflowWrap: "anywhere" } : null) }}>
         {section.value}
       </p>
       {/* SW-06a P2: the harness's note on the approvals, under the value as under the chosen option. */}

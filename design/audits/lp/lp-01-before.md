@@ -45,4 +45,4 @@ Display only. Checked on `claude/nice-planck-6x4xwz` after LP-00.
 
 ## For Miles
 
-- "Isolation: git worktree" stands before the branch on the same line. The pictures show the branch alone. Say if the isolation should move to the session's window.
+- **Answered and done.** "Isolation: git worktree" stood before the branch on the session's line. Every isolation value (git worktree, container, virtual machine, no isolation) is now in the session's window, under "Own copy of the code", with or without a branch. The line keeps the branch or folder, "Ran beside ..." and "In the background". The composer's details panel and session window say it in the same place. "Where it worked" keeps the environment and whether it could install packages. The question "Where did it run?" still asks for it, and it can be changed beside Own copy of the code too.

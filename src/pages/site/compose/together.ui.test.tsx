@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { readerSteps } from "@/lib/build/readerSteps";
+import { ISOLATION_LABEL } from "@/lib/build/sessionAccess";
 import type { NodeTree } from "@/lib/build/types";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
@@ -78,6 +79,19 @@ describe("Session window › Ran at the same time as, Own copy of the code", () 
     fireEvent.blur(field);
     save();
     expect(onSessionExtras).toHaveBeenCalledWith("typed-b", { cost: 2, currency: "GBP", ownCopy: "fix-totals" });
+  });
+});
+
+describe("Session window › how it was kept apart, beside Own copy of the code", () => {
+  it.each([
+    [{ ownCopy: "fix-totals", isolation: "worktree" as const }, "fix-totals · Git worktree"],
+    [{ isolation: "none" as const }, "No isolation"],
+    [{ isolation: "container" as const }, "Container"],
+  ])("says it with or without a branch: %o", (extras, said) => {
+    mount(session({ extras }));
+    expect(screen.getByRole("button", { name: /^Own copy of the code/ }).textContent).toContain(said);
+    openRow("Own copy of the code");
+    expect((within(screen.getByRole("radiogroup", { name: "Isolation" })).getByRole("radio", { checked: true }) as HTMLInputElement).closest("label")?.textContent).toBe(ISOLATION_LABEL[extras.isolation]);
   });
 });
 

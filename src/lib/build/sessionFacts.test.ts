@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { sessionsMetaOf } from "./making";
 import { methodOf } from "./forkRules";
-import { proposedAccess } from "./sessionAccess";
+import { ISOLATIONS, proposedAccess } from "./sessionAccess";
 import { copiedFacts, figureOf, sessionDetailLines, sessionLengthOf } from "./sessionFacts";
 import { modelWithId, besideOf, togetherChanges, extrasOf, extrasRefusal, FACTS_COPY, readResultFile, sessionFactsLine, withExtras } from "./sessionFacts";
 
@@ -124,9 +124,12 @@ describe("SV-30 P4: environment, isolation and access", () => {
   const facts = { environment: "cloud_sandbox", isolation: "worktree", can_install: true, access: [{ system: "code", scope: "write" }, { system: "tests", scope: "write" }, { system: "prod_logs", scope: "read" }, { system: "deploy", scope: "write" }, { system: "feature_flags", scope: "write" }] };
   it("saves each key through the one path, and says them as facts", () => {
     expect(extrasOf({ ...facts })).toEqual(facts);
-    expect(sessionFactsLine({ extras: facts as never }, "reader")).toBe("Cloud sandbox · Isolation: git worktree · Could install packages");
+    expect(sessionFactsLine({ extras: facts as never }, "reader")).toBe("Cloud sandbox · Could install packages");
     expect(sessionDetailLines({ extras: facts as never }, "reader")).toEqual(["Access: Code (write) · Tests (write) · Production logs (read) · Deploy (write) · Feature flags (write)"]);
     expect(sessionsMetaOf({ sessions_meta: { "typed-1": { tool: null, date: "2026-10-20", ...facts } } })["typed-1"]).toMatchObject(facts);
+  });
+  it("leaves every kind of isolation to the session's window", () => {
+    for (const isolation of ISOLATIONS) expect(sessionFactsLine({ extras: { isolation } }, "maker"), isolation).toBeNull();
   });
   it("reads nothing it does not know and keeps a system once", () => {
     expect(extrasOf({ environment: "laptop", isolation: "jail", can_install: "yes", access: [{ system: "code", scope: "admin" }, { system: "fax", scope: "read" }] })).toEqual({});

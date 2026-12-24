@@ -30,6 +30,8 @@ import { goalLine } from "@/lib/build/making";
 import { HELPERS_LABEL, HELPER_JOB_LABEL } from "@/lib/build/helpers";
 import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { isolationOf } from "@/lib/build/sessionAccess";
+import { SESSION_READER_COPY } from "@/lib/build/sessionReader";
 import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
 import { modelLabel } from "@/lib/models/registry";
 import { categoriesOf } from "@/lib/tools/builtInTools";
@@ -623,7 +625,7 @@ const SESSION: readonly SectionDef[] = [
     return rows([["Cost", extras.cost !== undefined ? `about ${money(extras)}` : null], ["Tokens", extras.tokens !== undefined ? extras.tokens.toLocaleString("en-GB") : null], ["Background", extras.background ? "Ran in the background" : null]]);
   }),
   S("started", "Started with", "The command that opened the session", (tile) => (tile.kind === "session" ? prose(tile.extras?.startedWith ?? "", null, { code: true, copy: true }) : null)),
-  S("own", "Own copy of the code", "The branch or folder it worked in", (tile) => (tile.kind === "session" ? one("Own copy of the code", tile.extras?.ownCopy) : null)),
+  S("own", "Own copy of the code", "The branch or folder it worked in, and how it was kept apart", (tile) => (tile.kind === "session" ? rows([[SESSION_READER_COPY.ownCopy, tile.extras?.ownCopy], [SESSION_READER_COPY.isolation, isolationOf(tile.extras ?? {})]]) : null)),
   S("together", "At the same time as", "The sessions it ran beside", (tile) => {
     if (tile.kind !== "session") return null;
     const keys = tile.extras?.parallelWith ?? [];

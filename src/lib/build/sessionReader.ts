@@ -1,18 +1,20 @@
 // SW-06 Part 4: what a reader sees of a session in its window on the build page, as sections of label and value, in the order the
-// Session progression asks them (README Decision 8): the model's effort, where it worked, its approvals, what it worked until,
+// Session progression asks them (README Decision 8): the model's effort, where it worked, its own copy of the code and how it was kept apart, its approvals, what it worked until,
 // then time, tokens and cost. Harness, model and date are the facts line above them; setup and the steps follow. A fact that was
 // not recorded is left out; nothing about questions, Skip or Not recorded reaches a reader. PURE.
 
 import { APPROVALS_COPY } from "./agentFields";
 import { approvalLabel, approvalNote } from "./harnessMap";
 import { goalLine, type SessionGoal } from "./making";
-import { accessLine, environmentLine } from "./sessionAccess";
+import { accessLine, environmentLine, isolationOf } from "./sessionAccess";
 import { FACTS_COPY, sessionLengthOf, type RunFacts, type SessionExtras } from "./sessionFacts";
 import { SESSION_EFFORT_LABEL } from "./tileExtras";
 
 export const SESSION_READER_COPY = {
   effort: "Reasoning effort",
   where: "Where it worked",
+  ownCopy: "Own copy of the code",
+  isolation: "Isolation",
   approvals: APPROVALS_COPY.label,
   access: "Access",
   goal: "Worked until",
@@ -24,7 +26,7 @@ export const SESSION_READER_COPY = {
 } as const;
 
 export interface SessionReaderSection {
-  key: "effort" | "where" | "approvals" | "access" | "goal" | "cost" | "length" | "note";
+  key: "effort" | "where" | "own-copy" | "isolation" | "approvals" | "access" | "goal" | "cost" | "length" | "note";
   label: string;
   value: string;
   /** SW-06a P2: the approvals' harness note, said under the value. */
@@ -37,6 +39,10 @@ export function sessionReaderSections({ tool, extras = {}, goal, run }: { tool: 
   if (extras.effort && extras.effort !== "default") out.push({ key: "effort", label: SESSION_READER_COPY.effort, value: SESSION_EFFORT_LABEL[extras.effort] });
   const where = environmentLine(extras);
   if (where) out.push({ key: "where", label: SESSION_READER_COPY.where, value: where });
+  // The line under the session's head says the branch or folder; how it was kept apart is said here only, beside it, with or without one.
+  if (extras.ownCopy?.trim()) out.push({ key: "own-copy", label: SESSION_READER_COPY.ownCopy, value: extras.ownCopy.trim() });
+  const isolation = isolationOf(extras);
+  if (isolation) out.push({ key: "isolation", label: SESSION_READER_COPY.isolation, value: isolation });
   if (extras.approval_mode) {
     const note = approvalNote(extras.approval_mode, tool);
     out.push({ key: "approvals", label: SESSION_READER_COPY.approvals, value: approvalLabel(extras.approval_mode, tool), ...(note ? { note } : null) });
