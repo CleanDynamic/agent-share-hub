@@ -34,17 +34,19 @@
 // Token counts are never added up. Reasoning is not carried.
 // =============================================================================
 
+import { entryText } from "../bundle.ts";
 import type { ParseOptions, ParseResult, ProposedEvent, SourceRef } from "../envelope.ts";
 import { mark } from "../inferred.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
 import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
 import { jsonLines } from "./claude-code.ts";
+import { noteLag, placeOf, remoteName, RepeatLog, StartLog } from "./beside.ts";
 import { SessionDraft } from "./pieces.ts";
 import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
 
-export const READER_VERSION = "1.0.0";
+export const READER_VERSION = "1.1.0";
 
 const SOURCE = "codex";
 type Source = typeof SOURCE;
@@ -192,22 +194,124 @@ function patchFiles(patch: string): { path: string; source: string | null; secti
   return files;
 }
 
+/** A time as a number; not one when it does not say its zone. */
+const zoned = (at: string | null | undefined): number => (at && /(?:Z|[+-]\d\d:?\d\d)$/i.test(at) ? Date.parse(at) : Number.NaN);
+
+/** The name Codex gave a subagent's thread. */
+function nicknameOf(meta: Rec): string | null {
+  const spawn = isRec(meta.source) && isRec(meta.source.subagent) && isRec(meta.source.subagent.thread_spawn) ? meta.source.subagent.thread_spawn : {};
+  return str(spawn.agent_role) ?? str(spawn.agent_nickname);
+}
+
+/** The thread that started this one, when the header says it is a subagent's. */
+export function parentThreadOf(meta: Rec): string | null {
+  const source = isRec(meta.source) ? meta.source : {};
+  const spawn = isRec(source.subagent) && isRec(source.subagent.thread_spawn) ? source.subagent.thread_spawn : {};
+  return str(spawn.parent_thread_id) ?? str(meta.parent_thread_id);
+}
+
 interface Pending {
   localId: string | null;
   step: ProposedEvent<Source, "prompt"> | null;
+}
+
+/** LP-08: a call that starts another thread, and its place in the step it was made in. */
+interface Spawn {
+  step: ProposedEvent<Source, "prompt"> | null;
+  order: number | null;
+  by: string | null;
+  title: string | null;
+  task: string | null;
+  returned: string | null;
+}
+const SPAWN_TOOLS = new Set(["spawn_agent", "collab_spawn_agent"]);
+
+type Line = ReturnType<typeof jsonLines>["lines"][number];
+
+const metaIn = (rec: Rec): Rec | null => (rec.type === "session_meta" && isRec(rec.payload) ? (isRec(rec.payload.meta) ? rec.payload.meta : rec.payload) : null);
+const threadOf = (lines: readonly Line[]): { id: string | null; parent: string | null; at: string | null } => {
+  const head = lines.map(({ rec }) => metaIn(rec)).find((meta) => meta !== null) ?? null;
+  return { id: head ? str(head.id) : null, parent: head ? parentThreadOf(head) : null, at: head ? str(head.timestamp) : null };
+};
+
+/** What a record says, apart from when it was written: a copy of it can be written later. */
+const sameness = (rec: Rec): string => JSON.stringify([rec.type, rec.payload]);
+/** Whether a record is something only the thread that wrote it can hold: an answer, a call or what a call returned. */
+const isWork = (rec: Rec): boolean => {
+  const payload = isRec(rec.payload) ? rec.payload : {};
+  return (rec.type === "response_item" && payload.role !== "user" && payload.role !== "developer") || (rec.type === "event_msg" && payload.type === "agent_message");
+};
+const isMessage = (rec: Rec): boolean => isRec(rec.payload) && (rec.payload.type === "user_message" || rec.payload.type === "message") && rec.payload.role !== "assistant";
+
+/**
+ * LP-08: a child's log can begin with its parent's history. What of it is the child's own: the records after the run the parent's log holds
+ * too, in the same order, and after any written before the child was started. `told` is false when it does begin so, and nothing here says
+ * where its own work starts.
+ */
+export function ownRecords(lines: Line[], parent: readonly Line[] | null): { own: Line[]; repeated: number; told: boolean } {
+  const { parent: parentId, at } = threadOf(lines);
+  const from = lines.findIndex(({ rec }) => metaIn(rec) !== null) + 1;
+  if (!parentId || from === 0) return { own: lines, repeated: 0, told: true };
+  // The parent's own header, copied with its history, is no session of the child's.
+  const copied = lines.some(({ rec }, i) => i >= from && metaIn(rec)?.id === parentId);
+  const born = zoned(at);
+
+  const held = (parent ?? []).filter(({ rec }) => metaIn(rec) === null).map(({ rec }) => sameness(rec));
+  let next = 0;
+  let end = from;
+  let work = false;
+  let said = from;
+  for (let i = from; i < lines.length; i += 1) {
+    const { rec } = lines[i];
+    if (metaIn(rec)) continue;
+    const earlier = zoned(str(rec.timestamp)) < born;
+    const found = held.indexOf(sameness(rec), next);
+    if (found < 0 && !earlier) break;
+    if (found >= 0) next = found + 1;
+    work ||= isWork(rec) || earlier;
+    // A setting the two share is no proof by itself: the run ends at the last thing that was said or done.
+    if (earlier || isWork(rec) || isMessage(rec)) end = i + 1;
+    if (isWork(rec) || earlier) said = i + 1;
+  }
+  // One message in common, with nothing done in answer, can be the child's own words.
+  if (!work && !copied) return { own: lines, repeated: 0, told: true };
+  // Without a header to say so, the run ends at the last work the two share: a message after it is the child's own first one.
+  const cut = copied ? end : said;
+  const gone = lines.slice(from, cut);
+  return { own: [...lines.slice(0, from), ...lines.slice(cut).filter(({ rec }) => metaIn(rec)?.id !== parentId)], repeated: gone.length, told: gone.some(({ rec }) => metaIn(rec) === null) || !copied };
 }
 
 export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope: ParseResult<DetectedFormat, Source, "prompt">; reading: ReaderReading; sessionId: string | null; recognised: boolean } {
   const bundle = bundleOf(file);
   const entry = bundle.selected[0] ?? "session.jsonl";
   const reading = emptyReading();
-  const { lines, unreadable } = jsonLines(file.text);
-  const profile = profileOf(lines);
+  const { lines: whole, unreadable } = jsonLines(file.text);
+  const profile = profileOf(whole);
   const format: DetectedFormat = profile?.format ?? "codex_rollout";
+  // LP-08: the other threads the import holds, by their ids.
+  const threads = new Map<string, { name: string; lines: Line[]; parent: string | null; at: string | null }>();
+  for (const other of bundle.entries) {
+    if (other.name === entry || !other.name.endsWith(".jsonl")) continue;
+    const read = jsonLines(entryText(other)).lines;
+    const thread = threadOf(read);
+    if (thread.id) threads.set(thread.id, { name: other.name, lines: read, parent: thread.parent, at: thread.at });
+  }
+  const main = threadOf(whole);
+  const { own: lines, repeated, told } = ownRecords(whole, main.parent ? (threads.get(main.parent)?.lines ?? null) : null);
+  let copied = repeated;
   const draft = new SessionDraft<Source>(SOURCE, options.session_id, "Codex", reading);
-  const pending = new Map<string, Pending>();
+  let pending = new Map<string, Pending>();
+  const spawns = new Map<string, Spawn>();
+  /** The call that started each thread, by the thread's id. */
+  const startedBy = new Map<string, string>();
+  const started = new StartLog();
+  /** The subagent being read; null in the session's own log. */
+  let who: string | null = null;
+  let from = entry;
   let sessionId: string | null = null;
   let version: string | null = null;
+  let launchedFrom: string | null = null;
+  let repository: string | null = null;
   let reasoning = 0;
   let otherTools = 0;
   let otherEvents = 0;
@@ -218,7 +322,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   // Codex's reconstruction reads the person's words from user_message events when the rollout has them.
   const hasUserEvents = lines.some(({ rec }) => rec.type === "event_msg" && isRec(rec.payload) && rec.payload.type === "user_message");
 
-  const refOf = (index: number, id?: string | null): Partial<SourceRef> => ({ entry, record_index: index, ...(id ? { record_id: id } : {}) });
+  const refOf = (index: number, id?: string | null): Partial<SourceRef> => ({ entry: from, record_index: index, ...(id ? { record_id: id } : {}) });
 
   const prompt = (text: string, at: string | null, index: number, contentMissing: boolean) => {
     draft.prompt(text, at, refOf(index));
@@ -231,7 +335,7 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   const onCall = (name: string, args: Rec | null, rawInput: string | null, callId: string | null, at: string | null, index: number, namespace: string | null = null) => {
     // RT-10: every call by its name; an MCP tool with its server, from its name or the call's namespace.
     const mcp = mcpName(name) ?? (namespace?.startsWith("mcp__") ? { server: namespace.slice(5).replace(/__$/, ""), name } : null);
-    draft.tool(mcp?.name ?? name, { server: mcp?.server });
+    draft.tool(mcp?.name ?? name, { server: mcp?.server, subagent: who });
     let localId: string | null = null;
     if (SHELL_TOOLS.has(name) && args) {
       const cmd = commandOf(args.command ?? args.cmd);
@@ -244,20 +348,26 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
           end: { kind: "not_recorded" },
           at,
           ref: refOf(index, callId),
+          subagent: who,
         });
       }
     } else if (name === "update_plan" && args) {
       const items = arr(args.plan).filter(isRec).map((p) => ({ text: str(p.step) ?? "", ...(str(p.status) ? { recorded_state: str(p.status) as string } : {}) }));
       const explanation = str(args.explanation);
-      localId = draft.plan({ kind: "task_list", text: [explanation, ...items.map((i) => `- ${i.text}`)].filter(Boolean).join("\n"), items, states_from: "Codex's plan (update_plan)", at, ref: refOf(index, callId) });
+      localId = draft.plan({ kind: "task_list", text: [explanation, ...items.map((i) => `- ${i.text}`)].filter(Boolean).join("\n"), items, states_from: "Codex's plan (update_plan)", at, ref: refOf(index, callId), subagent: who });
+      if (who === null) started.plan(draft.openStep?.source_ref.index ?? null);
     } else if (name === "apply_patch") {
       const patch = rawInput ?? (args ? str(args.input) ?? str(args.patch) : null);
       if (patch) {
         for (const f of patchFiles(patch)) {
           if (f.deleted) continue;
-          draft.code({ path: f.path, source: f.source, patch: f.source === null ? f.section : null, tool: name, at, ref: refOf(index, callId) });
+          draft.code({ path: f.path, source: f.source, patch: f.source === null ? f.section : null, tool: name, at, ref: refOf(index, callId), subagent: who });
         }
       }
+    } else if (SPAWN_TOOLS.has(name) && callId) {
+      const role = args ? str(args.agent_type) ?? str(args.agent_role) : null;
+      spawns.set(callId, { step: draft.openStep, order: draft.reserve(), by: who, title: args ? str(args.task_name) ?? str(args.name) ?? role : null, task: args ? str(args.message) ?? str(args.prompt) : null, returned: null });
+      if (who === null) started.add(draft.openStep?.source_ref.index ?? null, role);
     } else {
       otherTools += 1;
     }
@@ -270,6 +380,11 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
     const p = pending.get(callId);
     if (!p) return;
     pending.delete(callId);
+    if (spawns.has(callId)) {
+      const told = parseArgs(readOutput(raw).output) ?? parseArgs(raw);
+      const thread = told ? str(told.agent_id) ?? str(told.thread_id) ?? str(told.new_thread_id) : null;
+      if (thread) startedBy.set(thread, callId);
+    }
     if (!p.localId) return;
     const read = readOutput(raw);
     draft.completeCommand(p.localId, { end: read.end, output: read.output, duration_ms: read.duration_ms });
@@ -282,6 +397,8 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
         const role = str(item.role);
         const text = textOf(item.content);
         const lost = missingBlocks(item.content) + (item.status === "incomplete" ? 1 : 0);
+        // What a subagent was sent is its call's input, and what it wrote is its own: neither is the step's.
+        if (who !== null) return;
         if (role === "user") {
           if (hasUserEvents) return; // the user_message event carries it
           if (INJECTED.test(text)) {
@@ -333,101 +450,164 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
     }
   };
 
-  for (const { rec, index } of lines) {
-    const at = str(rec.timestamp);
-    if (format === "codex_rollout_legacy") {
-      if (index === lines[0].index && typeof rec.id === "string" && !rec.type) {
-        sessionId = rec.id;
+  const read = (records: readonly Line[]) => {
+    for (const { rec, index } of records) {
+      const at = str(rec.timestamp);
+      if (format === "codex_rollout_legacy") {
+        if (index === whole[0].index && typeof rec.id === "string" && !rec.type) {
+          sessionId = rec.id;
+          continue;
+        }
+        if (rec.record_type === "state") continue;
+        onItem(rec, at, index);
         continue;
       }
-      if (rec.record_type === "state") continue;
-      onItem(rec, at, index);
-      continue;
-    }
-    const payload = isRec(rec.payload) ? rec.payload : {};
-    switch (str(rec.type)) {
-      case "session_meta": {
-        const meta = isRec(payload.meta) ? payload.meta : payload;
-        sessionId = str(meta.id) ?? sessionId;
-        const cwd = str(meta.cwd);
-        if (cwd && draft.cwd === null) {
-          draft.cwd = cwd;
-          draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
-        }
-        version = str(meta.cli_version) ?? version;
-        if (version) draft.session("version", version, at);
-        const git = isRec(payload.git) ? payload.git : isRec(meta.git) ? meta.git : {};
-        const branch = str(git.branch);
-        if (branch) draft.session("branch", branch, at);
-        break;
-      }
-      case "turn_context": {
-        const model = str(payload.model);
-        if (model) draft.session("model", model, at);
-        const effort = str(payload.effort) ?? str(payload.reasoning_effort);
-        if (effort) draft.session("effort", effort, at);
-        const approval = str(payload.approval_policy);
-        if (approval) draft.session("approval", approval, at);
-        const sandbox = typeof payload.sandbox_policy === "string"
-          ? payload.sandbox_policy
-          : isRec(payload.sandbox_policy) ? str(payload.sandbox_policy.mode) ?? str(payload.sandbox_policy.type) : null;
-        if (sandbox) draft.session("sandbox", sandbox, at);
-        const cwd = str(payload.cwd);
-        if (cwd) {
-          if (draft.cwd === null) draft.cwd = cwd;
-          draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
-        }
-        break;
-      }
-      case "response_item":
-        onItem(payload, at, index);
-        break;
-      case "event_msg": {
-        const t = str(payload.type);
-        if (t === "user_message") {
-          const text = str(payload.message) ?? "";
-          if (INJECTED.test(text)) injected += 1;
-          else prompt(text, at, index, false);
-        } else if (t === "exec_command_end") {
-          const callId = str(payload.call_id);
-          const p = callId ? pending.get(callId) : undefined;
-          if (p?.localId) {
-            const d = payload.duration;
-            const ms = typeof d === "number" ? d * 1000 : isRec(d) && typeof d.secs === "number" ? d.secs * 1000 + (typeof d.nanos === "number" ? d.nanos / 1e6 : 0) : null;
-            const output = str(payload.aggregated_output) ?? ([str(payload.stdout), str(payload.stderr)].filter(Boolean).join("\n") || null);
-            draft.completeCommand(p.localId, {
-              end: typeof payload.exit_code === "number" ? { kind: "exit", code: payload.exit_code } : undefined,
-              duration_ms: ms,
-              output,
-            });
+      const payload = isRec(rec.payload) ? rec.payload : {};
+      switch (str(rec.type)) {
+        case "session_meta": {
+          if (who !== null) break;
+          const meta = isRec(payload.meta) ? payload.meta : payload;
+          sessionId = str(meta.id) ?? sessionId;
+          const cwd = str(meta.cwd);
+          if (cwd && draft.cwd === null) {
+            draft.cwd = cwd;
+            draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
           }
-        } else if (t === "turn_aborted") {
-          for (const [id, p] of pending) {
-            if (p.localId) draft.completeCommand(p.localId, { end: { kind: "interrupted" } });
-            pending.delete(id);
-          }
-        } else {
-          otherEvents += 1; // agent messages repeat response items; token counts are never added up
+          version = str(meta.cli_version) ?? version;
+          if (version) draft.session("version", version, at);
+          const git = isRec(payload.git) ? payload.git : isRec(meta.git) ? meta.git : {};
+          const branch = str(git.branch);
+          if (branch) draft.session("branch", branch, at);
+          launchedFrom ??= parentThreadOf(meta);
+          repository ??= remoteName(str(git.repository_url));
+          break;
         }
-        break;
+        case "turn_context": {
+          if (who !== null) break;
+          const model = str(payload.model);
+          if (model) draft.session("model", model, at);
+          const effort = str(payload.effort) ?? str(payload.reasoning_effort);
+          if (effort) draft.session("effort", effort, at);
+          const approval = str(payload.approval_policy);
+          if (approval) draft.session("approval", approval, at);
+          const sandbox = typeof payload.sandbox_policy === "string"
+            ? payload.sandbox_policy
+            : isRec(payload.sandbox_policy) ? str(payload.sandbox_policy.mode) ?? str(payload.sandbox_policy.type) : null;
+          if (sandbox) draft.session("sandbox", sandbox, at);
+          const cwd = str(payload.cwd);
+          if (cwd) {
+            if (draft.cwd === null) draft.cwd = cwd;
+            draft.session("cwd", cwd.split(/[\\/]/).filter(Boolean).pop() ?? null, at);
+          }
+          break;
+        }
+        case "response_item":
+          onItem(payload, at, index);
+          break;
+        case "event_msg": {
+          const t = str(payload.type);
+          if (t === "user_message") {
+            if (who !== null) break;
+            const text = str(payload.message) ?? "";
+            if (INJECTED.test(text)) injected += 1;
+            else prompt(text, at, index, false);
+          } else if (t === "exec_command_end") {
+            const callId = str(payload.call_id);
+            const p = callId ? pending.get(callId) : undefined;
+            if (p?.localId) {
+              const d = payload.duration;
+              const ms = typeof d === "number" ? d * 1000 : isRec(d) && typeof d.secs === "number" ? d.secs * 1000 + (typeof d.nanos === "number" ? d.nanos / 1e6 : 0) : null;
+              const output = str(payload.aggregated_output) ?? ([str(payload.stdout), str(payload.stderr)].filter(Boolean).join("\n") || null);
+              draft.completeCommand(p.localId, {
+                end: typeof payload.exit_code === "number" ? { kind: "exit", code: payload.exit_code } : undefined,
+                duration_ms: ms,
+                output,
+              });
+            }
+          } else if (t === "collab_agent_spawn_end" || t === "collab_agent_spawn_begin") {
+            const [call, thread] = [str(payload.call_id), str(payload.new_thread_id)];
+            if (call && thread && !startedBy.has(thread)) startedBy.set(thread, call);
+          } else if (t === "turn_aborted") {
+            for (const [id, p] of pending) {
+              if (p.localId) draft.completeCommand(p.localId, { end: { kind: "interrupted" } });
+              pending.delete(id);
+            }
+          } else {
+            otherEvents += 1; // agent messages repeat response items; token counts are never added up
+          }
+          break;
+        }
+        case "compacted":
+          if (who === null) draft.session("compaction", null, at);
+          break;
+        default:
+          noteLoss(reading, "unknown_record_type");
       }
-      case "compacted":
-        draft.session("compaction", null, at);
-        break;
-      default:
-        noteLoss(reading, "unknown_record_type");
     }
-  }
+  };
+  read(lines);
+
+  /** Each thread this one started, in the step its call was made in, then the ones that thread started. What came with no parent is not guessed at. */
+  const readThreads = (parent: string, inside: ProposedEvent<Source, "prompt"> | null) => {
+    for (const [id, thread] of threads) {
+      if (readIds.has(id) || (startedBy.has(id) ? spawns.get(startedBy.get(id) as string)?.by !== (parent === sessionId ? null : parent) : thread.parent !== parent)) continue;
+      readIds.add(id);
+      const spawn = spawns.get(startedBy.get(id) ?? "");
+      // The log names its parent, and no call of the parent's names it: the last step begun before it, with no place in it.
+      const step = spawn?.step ?? inside ?? stepAt(thread.at);
+      const mine = ownRecords(thread.lines, thread.parent === main.id ? whole : (threads.get(thread.parent ?? "")?.lines ?? null));
+      copied += mine.repeated;
+      if (!mine.told) notTold += 1;
+      const meta = thread.lines.map(({ rec }) => metaIn(rec)).find((one) => one !== null) ?? {};
+      const model = mine.own.map(({ rec }) => (rec.type === "turn_context" && isRec(rec.payload) ? str(rec.payload.model) : null)).find((one) => one !== null) ?? null;
+      const wrote = mine.own.filter(({ rec }) => rec.type === "response_item" && isRec(rec.payload) && rec.payload.type === "message" && (rec.payload.role === "assistant" || (rec.payload.role === "user" && !INJECTED.test(textOf(rec.payload.content)))));
+      const last = [...wrote].reverse().find(({ rec }) => (rec.payload as Rec).role === "assistant");
+      draft.within(step, () => {
+        draft.subagent({
+          agent_id: id,
+          title: spawn?.title ?? nicknameOf(meta),
+          task: spawn?.task ?? null,
+          model,
+          returned: last ? textOf((last.rec.payload as Rec).content).split("\n").map((line) => line.trim()).find(Boolean) ?? null : null,
+          messages: wrote.length,
+          at: thread.at,
+          ref: { entry: thread.name },
+          started_by: parent === sessionId ? null : parent,
+          order: spawn?.order ?? null,
+        });
+        const [was, wasFrom, open] = [who, from, pending];
+        [who, from, pending] = [id, thread.name, new Map()];
+        read(mine.own);
+        [who, from, pending] = [was, wasFrom, open];
+      }, { ordered: false });
+      readThreads(id, step);
+    }
+  };
+  /** The step a time falls in; null when it does not say its zone, or no step had begun. */
+  const stepAt = (at: string | null) => {
+    const when = zoned(at);
+    return Number.isNaN(when) ? null : (draft.events.filter((event) => zoned(event.occurred_at) <= when).pop() ?? null);
+  };
+  const readIds = new Set<string>();
+  let notTold = told ? 0 : 1;
+  if (sessionId) readThreads(sessionId, null);
+  const apart = [...threads.keys()].filter((id) => !readIds.has(id) && id !== main.parent).length;
 
   let open = 0;
   for (const [, p] of pending) if (p.localId) open += 1;
   noteLoss(reading, "result_not_recorded", open);
+  noteLag(bundle, draft);
+  const repeats = new RepeatLog().found(draft, bundle);
   draft.finish();
+  noteLoss(reading, "parent_history_repeated", copied);
+  noteLoss(reading, "parent_history_not_told_apart", notTold);
   noteLoss(reading, "unreadable_line", unreadable);
   noteLoss(reading, "reasoning_not_carried", reasoning);
 
   if (profile) {
-    reading.recognition.push(`${format === "codex_rollout" ? "Codex rollout" : "Codex rollout, earlier form"}${version ? `, version ${version}` : ""}: ${profile.seen}, ${lines.length} records.`);
+    reading.recognition.push(`${format === "codex_rollout" ? "Codex rollout" : "Codex rollout, earlier form"}${version ? `, version ${version}` : ""}: ${profile.seen}, ${whole.length} records.`);
+    if (copied > 0) reading.recognition.push(`${copied} records at the start of a child's log repeat its parent's history: read once, in the parent.`);
+    if (readIds.size > 0) reading.recognition.push(`${readIds.size} subagent ${readIds.size === 1 ? "thread" : "threads"} read, each in the step that started it.`);
     reading.recognition.push(`${draft.stepCount} prompts${hasUserEvents ? " (from user_message events)" : ""}, ${draft.nodes.length} pieces inside them, ${outputs} call outputs joined by call_id.`);
     if (injected > 0) reading.recognition.push(`${injected} injected context messages were not the person's words.`);
     if (otherTools > 0) reading.recognition.push(`${otherTools} other tool calls stay in the source.`);
@@ -435,6 +615,11 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
   }
   if (missing > 0) reading.missing_references.push(`${missing} message ${missing === 1 ? "block is" : "blocks are"} kept by the rollout as missing.`);
 
+  if (apart > 0) reading.grouping_doubts.push(`${apart} other ${apart === 1 ? "thread" : "threads"} in the bundle that this session did not start: each is a session of its own.`);
+  if (notTold > 0) reading.missing_references.push(`${notTold} child ${notTold === 1 ? "log starts" : "logs start"} with the history of a parent whose log is not in the bundle.`);
+
+  const place = placeOf({ bundle, nodes: draft.nodes, cwd: draft.cwd, log: sessionId, branch: draft.sessionEvents.find((e) => e.kind === "branch")?.value, launched_from: launchedFrom, repository, times: lines.map(({ rec }) => str(rec.timestamp)) });
+  const starts = started.found();
   const warnings = lossWarnings(reading);
   return {
     envelope: {
@@ -458,6 +643,9 @@ export function parseCodex(file: IntakeFile, options: ParseOptions): { envelope:
       warnings,
       capture: { harness: "codex", kind: "session_log", format, version: version },
       session_events: draft.sessionEvents,
+      ...(place ? { place } : {}),
+      ...(repeats.length > 0 ? { repeats } : {}),
+      ...(starts.length > 0 ? { started: starts } : {}),
     },
     reading,
     sessionId,

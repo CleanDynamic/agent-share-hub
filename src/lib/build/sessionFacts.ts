@@ -10,6 +10,7 @@
 // Costs are always said as "about". A cost read from a Claude Code result file is in the file's own currency (US
 // dollars) and is shown in it; it is never converted, because no rate is known here.
 
+import { importedFactsOf, type ImportedFacts } from "./importedFacts";
 import { modelChangesOf, type ModelChange } from "./modelChanges";
 import { ACCESS_SYSTEMS, ENVIRONMENTS, ISOLATIONS, accessLine, accessOf, environmentLine, type AccessEntry, type Environment, type Isolation } from "./sessionAccess";
 import { reviewLine, reviewOf, reviewRefusal, type SessionReview } from "./sessionReview";
@@ -73,6 +74,12 @@ export interface SessionExtras {
   model_changes?: ModelChange[];
   /** RT-10: how an imported session was got. For the importer; never shown to readers. */
   captured?: Captured;
+  /** LP-07: when an import ran and which copy of the project it worked in, for proposing groups. For the importer, as `captured` is. */
+  imported?: ImportedFacts;
+  /** LP-07: the links its import or the tool that composed the draft found, not yet confirmed. Read by `linkProposals.ts` alone. */
+  proposed_links?: unknown[];
+  /** LP-07: a composed session's key in the document it came from, which the proposed links name it by. */
+  composed_key?: string;
 }
 
 /** RT-10, Decision 10: where an import came from, and which version of the export it read. */
@@ -129,7 +136,7 @@ export const MODEL_ID_MAX = 80;
 /** A session over this many words is "long". */
 export const LONG_SESSION_WORDS = 100_000;
 
-const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note", "model_changes", "captured"] as const;
+const EXTRA_KEYS = ["cost", "currency", "tokens", "ms", "traceUrl", "cached", "words", "showCost", "background", "startedWith", "parallelWith", "ownCopy", "model_id", "effort", "environment", "isolation", "can_install", "access", "approval_mode", "messages", "compactions", "from_run", "outputs", "showOutputs", "review", "from_original", "note", "model_changes", "captured", "imported", "proposed_links", "composed_key"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -191,6 +198,10 @@ export function extrasOf(entry: unknown): SessionExtras {
   if (changes.length > 0) out.model_changes = changes;
   const captured = capturedOf(entry.captured);
   if (captured) out.captured = captured;
+  const imported = importedFactsOf(entry.imported);
+  if (imported) out.imported = imported;
+  if (Array.isArray(entry.proposed_links) && entry.proposed_links.length > 0) out.proposed_links = entry.proposed_links;
+  if (typeof entry.composed_key === "string" && entry.composed_key.trim()) out.composed_key = entry.composed_key.trim();
   return out;
 }
 

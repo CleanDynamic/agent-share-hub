@@ -9,11 +9,12 @@ import type { BuildLink, BuildLinkPart, LinkCounts, LinkRule } from "./buildLink
 import { RULE_LINES, sessionsOfLink } from "./buildLinks";
 import type { Step, Use } from "./graph";
 import { loopLines } from "./linkGroups";
-import type { LinkPiece } from "./linkPieces";
+import { chainOf, pinned, ruleFromAfter, sameFile, type LinesRead } from "./definitionVersions";
+import type { LinkPiece, LinkPieces } from "./linkPieces";
 import { clauseOf, limitOfStop } from "./loopFiles";
 
 /** What the builder asked for: from a session's menu, a step's, or Edit in a group's window. */
-export type LinkAsk = { kind: "beside"; session: string } | { kind: "repeats"; steps: readonly string[] } | { kind: "started"; step: string } | { kind: "edit"; id: string };
+export type LinkAsk = { kind: "beside"; session: string } | { kind: "repeats"; steps: readonly string[] } | { kind: "started"; step: string } | { kind: "edit"; id: string; /** LP-09: a loop's lines, read again from the newest version of their file. */ again?: true };
 
 /** What a flow makes: the link, the pieces that hold its design, and the step to add where the work came together. */
 export interface MadeLink {
@@ -24,7 +25,7 @@ export interface MadeLink {
   addStep?: { uses: Use[]; afterId: string | null; session: string | null; sessions: number };
 }
 
-export type LinkFlow = { kind: "beside"; self: string; link: BuildLink | null } | { kind: "repeats"; steps: readonly string[]; link: BuildLink | null } | { kind: "started"; step: string; link: BuildLink | null };
+export type LinkFlow = { kind: "beside"; self: string; link: BuildLink | null } | { kind: "repeats"; steps: readonly string[]; link: BuildLink | null; again?: true } | { kind: "started"; step: string; link: BuildLink | null };
 
 const turnsOf = (link: BuildLink): string[] => link.parts.flatMap((part) => (part.type === "step" ? [part.node] : []));
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((one) => b.includes(one));
@@ -34,7 +35,7 @@ export function linkFlowOf(ask: LinkAsk, links: readonly BuildLink[]): LinkFlow 
   if (ask.kind === "edit") {
     const link = links.find((one) => one.id === ask.id);
     if (link?.kind === "parallel") return sessionsOfLink(link).length > 0 ? { kind: "beside", self: sessionsOfLink(link)[0], link } : null;
-    if (link?.kind === "repeats") return { kind: "repeats", steps: turnsOf(link), link };
+    if (link?.kind === "repeats") return { kind: "repeats", steps: turnsOf(link), link, ...(ask.again && link.ruleFrom ? { again: true } : null) };
     const step = link?.kind === "each" ? turnsOf(link)[0] : undefined;
     return link && step ? { kind: "started", step, link } : null;
   }
@@ -86,6 +87,9 @@ export interface RepeatsAnswers {
   /** The file it was read from, and every piece that defines it. */
   file: string | null;
   defines: readonly string[];
+  /** LP-09: the file the lines were just read from, and whether that was the newer version of the one they were from. */
+  read?: LinesRead | null;
+  again?: boolean;
 }
 /** The answer a link already holds. One the builder described stays theirs, whichever files they ticked. */
 export const repeatsBy = (link: BuildLink | null): RepeatsBy | null => (!link ? null : link.source === "built_in" ? "harness" : link.definition && link.source !== "you_said" ? "file" : "words");
@@ -96,27 +100,29 @@ export const ruleWords = (link: BuildLink | null): LinkRule =>
 
 const clausesOf = (typed: LinkRule): LinkRule => Object.fromEntries(RULE_LINES.flatMap((key) => (clauseOf(key, typed[key] ?? "") ? [[key, clauseOf(key, typed[key] as string)]] : [])));
 
-/** `versionOf`: a file's version, where it has more than one. Null for "I asked each time". */
-export function repeatsLink(id: string, steps: readonly string[], answers: RepeatsAnswers, versionOf: (node: string) => string | null, was: BuildLink | null = null): BuildLink | null {
+/** The definition is the version the turns used, and stays the one the link names while the file is the same. Null for "I asked each time". */
+export function repeatsLink(id: string, steps: readonly string[], answers: RepeatsAnswers, pieces: Pick<LinkPieces, "all" | "piece" | "session">, was: BuildLink | null = null): BuildLink | null {
   if (answers.by === "asked") return null;
   const rule = clausesOf(answers.rule);
   const file = answers.file && answers.defines.includes(answers.file) ? answers.file : (answers.defines[0] ?? null);
-  const kept = was?.definition?.node === file ? was?.definition : null;
-  const version = file ? versionOf(file) : null;
-  const definition = kept ?? (file ? { node: file, ...(version ? { version } : null) } : null);
+  const kept = file && was?.definition && sameFile(was.definition.node, file, pieces) ? was.definition : null;
+  const parts = was?.parts ?? steps.map((node) => ({ type: "step" as const, node }));
+  const definition = kept ?? (file ? pinned(file, { parts }, pieces) : null);
+  const ruleFrom = ruleFromAfter(rule, was, pieces, answers.read, answers.again);
   const fromFile = answers.by === "file" && definition !== null;
   const stopChanged = rule.stop !== was?.rule?.stop;
   const limit = limitOfStop(rule.stop) ?? (stopChanged ? null : was?.limit);
   /** Edited without another answer to "What made it repeat?": where it was read, and whether it was set up or happened, stay as they were. */
   const kind = was && repeatsBy(was) === answers.by && (answers.by !== "file" || fromFile) ? was : null;
-  const link = without(started(id, "repeats", was), ["what", "until", "limit", "rule", "definition", "source", "intent"]);
+  const link = without(started(id, "repeats", was), ["what", "until", "limit", "rule", "ruleFrom", "definition", "source", "intent"]);
   return {
     ...link,
-    parts: was?.parts ?? steps.map((node) => ({ type: "step", node })),
+    parts,
     ...(answers.what.trim() ? { what: answers.what.trim() } : null),
     ...(Object.keys(rule).length > 0 ? { rule } : null),
     ...(limit ? { limit } : null),
     ...(definition ? { definition } : null),
+    ...(ruleFrom ? { ruleFrom } : null),
     // What a file or the harness sets up is a design. In the builder's own words, it is what happened.
     source: kind?.source ?? (fromFile ? "file" : answers.by === "harness" ? "built_in" : "you_said"),
     intent: kind?.intent ?? (fromFile || answers.by === "harness" ? "set_up" : "recorded"),
@@ -192,14 +198,13 @@ const filenameOf = (piece: LinkPiece): string => piece.step?.filename ?? piece.m
 
 /** The pieces that define a link once these files are ticked: a ticked file's other versions that already did still do. */
 export function definersKept(link: string, ticked: readonly string[], pieces: readonly LinkPiece[]): string[] {
-  const chains = pieces.flatMap(({ id, step }) => (ticked.includes(id) && step?.codeView ? [step.codeView.chain[0]] : []));
-  const older = pieces.filter(({ step }) => step?.defines?.includes(link) && step.codeView && chains.includes(step.codeView.chain[0]));
+  const chains = pieces.flatMap(({ id, step }) => (ticked.includes(id) && step ? [chainOf(step)[0]] : []));
+  const older = pieces.filter(({ step }) => step?.defines?.includes(link) && chains.includes(chainOf(step)[0]));
   return [...new Set([...ticked, ...older.map((piece) => piece.id)])];
 }
 
 /** The files and code of a build that can hold a design, one row a file at its newest version, the likely ones first; then its prompts. */
 export function definitionChoices(pieces: readonly LinkPiece[]): FileChoice[] {
-  const chainOf = (step: Step): readonly string[] => step.codeView?.chain ?? [step.id];
   const files = pieces.filter(({ step }) => step && (step.kind === "code" || step.kind === "file") && !NO_TEXT.test(step.filename ?? ""));
   const newest = files.filter(({ step }, at) => !files.some((other, index) => index !== at && chainOf(other.step as Step)[0] === chainOf(step as Step)[0] && chainOf(other.step as Step).indexOf(other.id) > chainOf(step as Step).indexOf((step as Step).id)));
   const choice = (piece: LinkPiece): FileChoice => {

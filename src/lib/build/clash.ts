@@ -169,6 +169,9 @@ export function mergeMaking(base: unknown, mine: unknown, theirs: unknown): Maki
         }
       }
       merged[key] = out;
+    } else if (key === "links_answered") {
+      // LP-07: an answer given in either place stands.
+      merged[key] = [...new Set([t[key], m[key]].flatMap((said) => (Array.isArray(said) ? said : [])))];
     } else if (key === "links") {
       // A link has no name of its own for a clash window to ask about: the same one changed in both places takes mine, as any other key does.
       const [lb, lm, lt] = [byKey(b[key], "id"), byKey(m[key], "id"), byKey(t[key], "id")];

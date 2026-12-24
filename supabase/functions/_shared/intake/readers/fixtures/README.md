@@ -64,3 +64,12 @@ tools, models, subagents and losses. Where each shape was read from is in the re
 | `aider-0.86.1.md` | Aider's chat history |
 | `claude-code-export-2.1.txt` | Claude Code's `/export` text |
 | `n8n-execution.json` | One n8n run with its data |
+
+## LP-08: loops, subagents and worktrees
+
+In `lp-08/`. Synthetic, like the rest: every word, path and id is invented. `src/test/loopReaders.test.ts` reads them.
+
+| Fixture | What it is |
+| --- | --- |
+| `claude-code-loop/` | Claude Code 2.1.353. `session.jsonl`: a to-do list, then two subagents started together; one's result names it, the other is named only by a progress record, and its log runs on into the next step. A Stop hook that sends the agent round twice. `.claude/settings.json`: the hook, never run. `worktrees.txt`: what `git worktree list --porcelain` prints, with the session's folder second |
+| `codex-child/` | Codex 0.163.0. `session.jsonl`: a plan, then `spawn_agent`. `threads/child.jsonl`: the thread it started, whose log begins with its parent's header and history, word for word, before its own turn |

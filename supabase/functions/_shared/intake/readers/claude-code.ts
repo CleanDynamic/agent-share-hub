@@ -40,16 +40,17 @@
 
 import type { ParseOptions, ParseResult, ProposedEvent, ProposedItem, SourceRef } from "../envelope.ts";
 import { entryNamed, entryText } from "../bundle.ts";
-import type { SourceBundle } from "../bundle.ts";
+import type { BundleEntry, SourceBundle } from "../bundle.ts";
 import { sha256Text } from "../content-hash.ts";
 import { bundleOf, detection, emptyReading, noteLoss, READ_OUTCOME, readerResult } from "../reader.ts";
 import { lossWarnings } from "../losses.ts";
 import type { Detection, IntakeFile, IntakeReader, ReaderReading, ReaderResult, SchemaProvenance } from "../reader.ts";
+import { noteLag, placeOf, RepeatLog, StartLog } from "./beside.ts";
 import { SessionDraft } from "./pieces.ts";
 import { mcpName } from "./session-file.ts";
 import type { CommandEnd } from "./pieces.ts";
 
-export const READER_VERSION = "1.0.0";
+export const READER_VERSION = "1.1.0";
 
 const SOURCE = "claude-code";
 type Source = typeof SOURCE;
@@ -209,6 +210,8 @@ function planItems(text: string): { text: string }[] {
     .map((m) => ({ text: m[1] }));
 }
 
+const agentIdOf = (entry: BundleEntry): string => entry.name.replace(/^subagents\/agent-/, "").replace(/\.jsonl$/, "");
+
 const headingOf = (text: string): string | null => text.split("\n").map((l) => l.match(/^#{1,3}\s+(.*\S)/)).find(Boolean)?.[1] ?? null;
 
 // -----------------------------------------------------------------------------
@@ -221,6 +224,14 @@ interface Pending {
   input: Rec;
   /** The step open when the call was made: what the call produces goes there. */
   step: ProposedEvent<Source, "prompt"> | null;
+  /** The place in it the call was made at, held for what it produces. */
+  order: number | null;
+}
+
+/** LP-08: what a record says started a subagent: the call, or the message its step begins with. */
+interface ParentLink {
+  call?: string;
+  prompt?: string;
 }
 
 interface WalkContext {
@@ -232,7 +243,17 @@ interface WalkContext {
   pending: Map<string, Pending>;
   seenBlocks: Set<string>;
   readSubagents: Set<string>;
-  counts: { replayed: number; meta: number; toolResults: number; otherTools: number; partial: number; thinking: number; spilledFound: number; spilledMissing: number; subagentMissing: number };
+  repeats: RepeatLog;
+  started: StartLog;
+  /** The team the session was in, when its records name one, and its own name there. */
+  team: { name: string | null; agent: string | null };
+  /** Every call that starts an agent, by its id, for a log that is only found by what names it. */
+  calls: Map<string, Pending & { by: string | null }>;
+  /** A stream carries a subagent's messages itself, each naming the call that started it: by that call's id. */
+  streamed: Map<string, Line[]>;
+  /** What the records say started each subagent, by its id. */
+  parents: Map<string, ParentLink>;
+  counts: { replayed: number; meta: number; toolResults: number; otherTools: number; partial: number; thinking: number; spilledFound: number; spilledMissing: number; subagentMissing: number; teammates: number };
 }
 
 function ref(ctx: WalkContext, line: Line, recordId?: string | null): Partial<SourceRef> {
@@ -247,6 +268,7 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
   const r = ref(ctx, line, id);
   const sub = ctx.subagent;
   let localId: string | null = null;
+  let order: number | null = null;
   const filePath = str(input.file_path) ?? str(input.notebook_path);
   if (name === "Bash" && typeof input.command === "string") {
     localId = draft.command({ command: input.command, shell: "bash", tool: name, end: { kind: "not_recorded" }, at, ref: r, subagent: sub });
@@ -257,7 +279,7 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
       localId = draft.code({ path: filePath, source: input.content, tool: name, at, ref: r, subagent: sub });
     }
   } else if ((name === "Edit" || name === "MultiEdit") && filePath) {
-    localId = null; // written when its result arrives: the result keeps the file before the edit
+    order = draft.reserve(); // written when its result arrives: the result keeps the file before the edit
   } else if (name === "NotebookEdit" && filePath && typeof input.new_source === "string") {
     localId = draft.code({ path: filePath, source: null, change: { old_text: "", new_text: input.new_source }, tool: name, at, ref: r, subagent: sub });
   } else if (name === "TodoWrite" && Array.isArray(input.todos)) {
@@ -265,13 +287,51 @@ function onToolUse(ctx: WalkContext, line: Line, block: Rec, at: string | null):
     localId = draft.plan({ kind: "task_list", text: items.map((i) => `- ${i.text}`).join("\n"), items, states_from: "Claude Code's to-do list", at, ref: r, subagent: sub });
   } else if (name === "ExitPlanMode" && typeof input.plan === "string") {
     localId = draft.plan({ kind: "proposed_approach", heading: headingOf(input.plan), text: input.plan, items: planItems(input.plan), states_from: "Claude Code's plan mode", at, ref: r, subagent: sub });
-  } else if (name !== "Task" && name !== "Agent") {
+  } else if (AGENT_CALLS.has(name)) {
+    order = draft.reserve();
+  } else {
     ctx.counts.otherTools += 1;
+  }
+  if (sub === null) {
+    const turn = turnOf(ctx);
+    if (AGENT_CALLS.has(name) && !teammateIn(input)) ctx.started.add(turn, str(input.subagent_type));
+    if (localId && draft.node(localId)?.payload.variant === "plan") ctx.started.plan(turn);
+    // A job set to run once goes round nothing.
+    if (name === "CronCreate" && input.recurring !== false) ctx.repeats.set("schedule", name, str(input.prompt), turn === null ? null : { turn });
   }
   // RT-10: every call by its name; an MCP tool with the server its name carries.
   const mcp = mcpName(name);
   draft.tool(mcp?.name ?? name, { server: mcp?.server, subagent: sub });
-  if (id) ctx.pending.set(id, { localId, name, input, step: draft.openStep });
+  if (id) {
+    const call: Pending = { localId, name, input, step: draft.openStep, order };
+    ctx.pending.set(id, call);
+    if (AGENT_CALLS.has(name)) ctx.calls.set(id, { ...call, by: sub });
+  }
+}
+
+const AGENT_CALLS = new Set(["Task", "Agent"]);
+
+/** A call that adds a teammate, whose work is a session of its own. */
+function teammateIn(input: Rec): { team: string; name: string } | null {
+  const [team, name] = [str(input.team_name)?.trim(), str(input.name)?.trim()];
+  return team && name ? { team, name } : null;
+}
+
+/** LP-08: what the records say of who started whom, wherever they stand: a result, a progress record or a hook's own fields. */
+function parentsIn(lines: Line[], into: Map<string, ParentLink>): void {
+  for (const { rec } of lines) {
+    const message = isRec(rec.message) ? rec.message : {};
+    const result = isRec(rec.toolUseResult) ? rec.toolUseResult : {};
+    // A message's own `agentId` is who wrote it, not whom it started.
+    const own = isRec(rec.data) ? rec.data : isRec(rec.attachment) ? rec.attachment : "message" in rec ? {} : rec;
+    const answered = arr(message.content).filter((b) => isRec(b) && b.type === "tool_result").map((b) => str((b as Rec).tool_use_id))[0];
+    const agent = str(result.agentId) ?? str(result.agent_id) ?? str(own.agentId) ?? str(own.agent_id);
+    const call = answered ?? str(rec.parentToolUseID) ?? str(own.parentToolUseID) ?? str(own.toolUseID) ?? str(own.tool_use_id);
+    const prompt = str(own.prompt_id) ?? str(own.promptId);
+    if (!agent || (!call && !prompt)) continue;
+    const held = into.get(agent) ?? {};
+    into.set(agent, { ...(call ? { call } : null), ...(prompt ? { prompt } : null), ...held });
+  }
 }
 
 /** RT-06: a subagent's own model, and the messages in its transcript: each one sent to it, and each one it wrote, once. */
@@ -330,12 +390,26 @@ function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: st
     const source = applyEdits(str(meta.originalFile), edits);
     const change = { old_text: edits.map((e) => e.old).join("\n…\n"), new_text: edits.map((e) => e.neu).join("\n…\n") };
     draft.within(pending.step, () =>
-      draft.code({ path: filePath, source, change: source === null ? change : null, tool: pending.name, at, ref: ref(ctx, line, id), subagent: ctx.subagent })
+      draft.code({ path: filePath, source, change: source === null ? change : null, tool: pending.name, at, ref: ref(ctx, line, id), subagent: ctx.subagent, order: pending.order })
     );
     return;
   }
-  if (pending.name === "Task" || pending.name === "Agent") {
-    const agentId = str(meta.agentId) ?? str(meta.agent_id);
+  if (AGENT_CALLS.has(pending.name)) {
+    const agentId = str(meta.agentId) ?? str(meta.agent_id) ?? [...ctx.parents].find(([, by]) => by.call === id)?.[0] ?? null;
+    const mate = teammateIn(pending.input);
+    if (mate) {
+      ctx.counts.teammates += 1;
+      if (agentId) ctx.readSubagents.add(`subagents/agent-${agentId}.jsonl`);
+      draft.within(pending.step, () =>
+        draft.subagent({ agent_id: str(meta.teammate_id) ?? agentId ?? id, title: mate.name, task: str(pending.input.prompt), messages: 0, at, ref: ref(ctx, line, id), started_by: ctx.subagent, order: pending.order, teammate: mate }));
+      return;
+    }
+    const streamed = ctx.streamed.get(id);
+    if (streamed) {
+      draft.within(pending.step, () =>
+        draft.subagent({ agent_id: id, title: str(pending.input.description), task: str(pending.input.prompt), ...conversationOf(streamed), returned: firstSaid(text), at, ref: ref(ctx, line, id), started_by: ctx.subagent, order: pending.order }));
+      return;
+    }
     if (!agentId) return;
     const entry = entryNamed(ctx.bundle, `subagents/agent-${agentId}.jsonl`);
     if (!entry) {
@@ -343,23 +417,45 @@ function onToolResult(ctx: WalkContext, line: Line, rec: Rec, block: Rec, at: st
       noteLoss(draft.reading, "subagent_log_not_supplied");
       return;
     }
-    ctx.readSubagents.add(entry.name);
-    const { lines } = jsonLines(entryText(entry));
-    draft.within(pending.step, () => {
-      draft.subagent({
-        agent_id: agentId,
-        title: str(pending.input.description),
-        task: str(pending.input.prompt),
-        ...conversationOf(lines),
-        returned: text.split("\n").map((said) => said.trim()).find((said) => said !== "") ?? null,
-        at,
-        ref: ref(ctx, line, id),
-        started_by: ctx.subagent,
-      });
-      walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, lines);
-    });
+    readSubagent(ctx, { agentId, entry, call: pending, by: ctx.subagent, returned: text, at, ref: ref(ctx, line, id) });
   }
 }
+
+const firstSaid = (text: string | null): string | null => text?.split("\n").map((said) => said.trim()).find((said) => said !== "") ?? null;
+
+/** A subagent's card at the place its call was made, then its own work. No call: the step is known, and where in it is not. */
+function readSubagent(ctx: WalkContext, { agentId, entry, call, step = call?.step ?? null, by, returned, at, ref: from }: { agentId: string; entry: BundleEntry; call: Pending | null; step?: Pending["step"]; by: string | null; returned: string | null; at: string | null; ref: Partial<SourceRef> }): void {
+  ctx.readSubagents.add(entry.name);
+  const { lines } = jsonLines(entryText(entry));
+  parentsIn(lines, ctx.parents);
+  ctx.draft.within(step, () => {
+    ctx.draft.subagent({
+      agent_id: agentId,
+      title: call ? str(call.input.description) : null,
+      task: call ? str(call.input.prompt) : null,
+      ...conversationOf(lines),
+      returned: firstSaid(returned),
+      at,
+      ref: from,
+      started_by: by,
+      order: call?.order ?? null,
+    });
+    walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, lines);
+  }, { ordered: call !== null });
+}
+
+/** The step a record falls in, by its turn; null before the first prompt. */
+const turnOf = (ctx: WalkContext): number | null => ctx.draft.openStep?.source_ref.index ?? null;
+
+/** Claude Code's own loop: the words `/loop` was given, without how often. */
+function loopedPrompt(text: string): string | null {
+  if (!/<command-name>\/loop<\/command-name>/.test(text)) return null;
+  const given = text.match(/<command-args>([\s\S]*?)<\/command-args>/)?.[1].trim() ?? "";
+  return given.replace(/^\d+\s*(?:s|m|h|d)\s+/i, "") || null;
+}
+
+/** The hook that sent the harness back to work, in Claude Code's own words. */
+const hookOf = (text: string): string | null => text.match(/^\s*(Stop|SubagentStop|TaskCompleted|TeammateIdle) hook feedback:/)?.[1] ?? null;
 
 function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void {
   const message = isRec(rec.message) ? rec.message : {};
@@ -386,7 +482,11 @@ function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void
     ctx.draft.session("compaction", null, at);
     return;
   }
+  const main = ctx.subagent === null && rec.isSidechain !== true;
   if (not !== null) {
+    const hook = main && not === "meta" ? hookOf(text) : null;
+    if (hook) ctx.repeats.turn("hook", hook, turnOf(ctx));
+    else if (main) ctx.repeats.sent(text, turnOf(ctx));
     ctx.counts.meta += 1;
     return;
   }
@@ -396,6 +496,14 @@ function onUser(ctx: WalkContext, line: Line, rec: Rec, at: string | null): void
     return;
   }
   ctx.draft.prompt(text, at, ref(ctx, line, str(rec.uuid)));
+  ctx.repeats.sent(text, turnOf(ctx));
+  const looped = loopedPrompt(text);
+  if (looped) {
+    // The command sends its words at once, and then again.
+    const turn = turnOf(ctx);
+    ctx.repeats.set("loop", "/loop", looped, turn === null ? null : { turn });
+    ctx.repeats.sent(looped, turn);
+  }
   const images = imagesOf(content);
   if (images.length > 0) {
     const step = ctx.draft.openStep;
@@ -434,6 +542,12 @@ function onRecord(ctx: WalkContext, line: Line): void {
   const { rec } = line;
   const type = str(rec.type);
   const at = str(rec.timestamp);
+  const parent = ctx.stream && ctx.subagent === null ? str(rec.parent_tool_use_id) : null;
+  if (parent && (type === "user" || type === "assistant")) {
+    if (!ctx.streamed.get(parent)?.some((held) => held.rec.uuid === rec.uuid && rec.uuid !== undefined)) ctx.streamed.set(parent, [...(ctx.streamed.get(parent) ?? []), line]);
+    ctx.draft.within(ctx.calls.get(parent)?.step ?? ctx.draft.openStep, () => onRecord({ ...ctx, subagent: parent }, line));
+    return;
+  }
   // A resumed session carries records it already holds: the same uuid is read once.
   const uuid = str(rec.uuid);
   if (uuid) {
@@ -451,6 +565,8 @@ function onRecord(ctx: WalkContext, line: Line): void {
     }
     const branch = str(rec.gitBranch);
     if (branch) ctx.draft.session("branch", branch, at);
+    ctx.team.name ??= str(rec.teamName);
+    ctx.team.agent ??= str(rec.agentName);
     const version = str(rec.version);
     if (version) ctx.draft.session("version", version, at);
   }
@@ -518,16 +634,50 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
     pending: new Map(),
     seenBlocks: new Set(),
     readSubagents: new Set(),
-    counts: { replayed: 0, meta: 0, toolResults: 0, otherTools: 0, partial: 0, thinking: 0, spilledFound: 0, spilledMissing: 0, subagentMissing: 0 },
+    repeats: new RepeatLog(),
+    started: new StartLog(),
+    team: { name: null, agent: null },
+    calls: new Map(),
+    parents: new Map(),
+    streamed: new Map(),
+    counts: { replayed: 0, meta: 0, toolResults: 0, otherTools: 0, partial: 0, thinking: 0, spilledFound: 0, spilledMissing: 0, subagentMissing: 0, teammates: 0 },
   };
+  parentsIn(lines, ctx.parents);
+  for (const entry of bundle.entries) if (/(^|\/)hooks?[^/]*\.jsonl$/i.test(entry.name) && entry.name !== mainName) parentsIn(jsonLines(entryText(entry)).lines, ctx.parents);
+  ctx.repeats.scheduled(bundle.entries);
   if (profile) walk(ctx, lines);
 
-  // Subagent logs the bundle holds that no call in the main log named: on the session, said once.
-  const unlinked = bundle.entries.filter((e) => e.name.startsWith("subagents/") && e.name.endsWith(".jsonl") && !ctx.readSubagents.has(e.name));
-  for (const entry of unlinked) {
-    const agentId = entry.name.replace(/^subagents\/agent-/, "").replace(/\.jsonl$/, "");
-    draft.within(null, () => walk({ ...ctx, entry: entry.name, subagent: agentId, pending: new Map() }, jsonLines(entryText(entry)).lines));
+  // Subagent logs no call's result named. One whose parent a record does name goes in the step that started it; the rest are on the
+  // session, said once: a time is no parent. A teammate's log is a session of its own.
+  const unlinked: BundleEntry[] = [];
+  let mates = 0;
+  // Until none is left that names its parent: a log read here can hold the call that started another one.
+  for (let left = bundle.entries, size = -1; left.length !== size;) {
+    size = left.length;
+    left = left.filter((entry) => {
+      if (!entry.name.startsWith("subagents/") || !entry.name.endsWith(".jsonl") || ctx.readSubagents.has(entry.name)) return false;
+      const agentId = agentIdOf(entry);
+      const from = ctx.parents.get(agentId);
+      const call = from?.call ? ctx.calls.get(from.call) : undefined;
+      const step = call?.step ?? (from?.prompt ? draft.events.find((event) => event.source_ref.record_id === from.prompt) : undefined) ?? null;
+      if (!step) return true;
+      readSubagent(ctx, { agentId, entry, call: call ?? null, step, by: call?.by ?? null, returned: null, at: null, ref: { entry: entry.name } });
+      return false;
+    });
+    if (left.length === size) unlinked.push(...left);
   }
+  for (const entry of [...unlinked]) {
+    const own = jsonLines(entryText(entry)).lines;
+    if (own.some(({ rec }) => str(rec.teamName) && str(rec.agentName))) {
+      mates += 1;
+      unlinked.splice(unlinked.indexOf(entry), 1);
+      continue;
+    }
+    draft.within(null, () => walk({ ...ctx, entry: entry.name, subagent: agentIdOf(entry), pending: new Map() }, own));
+  }
+  if (mates > 0) reading.missing_references.push(`${mates} teammate ${mates === 1 ? "log is" : "logs are"} in the bundle: each is a session of its own, to add by itself.`);
+  noteLag(bundle, draft);
+  const repeats = ctx.repeats.found(draft, bundle);
   draft.finish();
 
   noteLoss(reading, "unreadable_line", unreadable);
@@ -540,6 +690,7 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
     );
     reading.recognition.push(`${draft.stepCount} prompts, ${draft.nodes.length} pieces inside them, ${ctx.counts.toolResults} tool results paired by id.`);
     if (ctx.readSubagents.size + unlinked.length > 0) reading.recognition.push(`${ctx.readSubagents.size + unlinked.length} subagent logs read from the bundle.`);
+    if (ctx.counts.teammates > 0) reading.recognition.push(`${ctx.counts.teammates} ${ctx.counts.teammates === 1 ? "teammate" : "teammates"} started: each one's work is a session of its own.`);
     if (ctx.counts.spilledFound > 0) reading.recognition.push(`${ctx.counts.spilledFound} spilled outputs read from the bundle's tool-results.`);
     if (ctx.counts.otherTools > 0) reading.recognition.push(`${ctx.counts.otherTools} other tool calls (reads, searches) stay in the source.`);
     if (ctx.counts.meta > 0) reading.recognition.push(`${ctx.counts.meta} user-shaped records were not the person's words.`);
@@ -555,6 +706,17 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
   }
   if (sessionIds.size > 1) reading.grouping_doubts.push(`The log names ${sessionIds.size} session ids; it was read as one session.`);
 
+  const place = placeOf({
+    cwd: draft.cwd,
+    log: sessionIds.size === 1 ? [...sessionIds][0] : null,
+    branch: draft.sessionEvents.find((e) => e.kind === "branch")?.value,
+    times: lines.map((l) => str(l.rec.timestamp)),
+    launched_from: ctx.team.name ? `team:${ctx.team.name}` : null,
+    agent: ctx.team.agent,
+    bundle,
+    nodes: draft.nodes,
+  });
+  const started = ctx.started.found();
   const warnings = lossWarnings(reading);
   const envelope: ParseResult<DetectedFormat, Source, "prompt"> = {
     events: draft.events,
@@ -577,6 +739,9 @@ export function parseClaudeCode(file: IntakeFile, options: ParseOptions): { enve
     warnings,
     capture: { harness: "claude-code", kind: "session_log", format, version: version },
     session_events: draft.sessionEvents,
+    ...(place ? { place } : {}),
+    ...(repeats.length > 0 ? { repeats } : {}),
+    ...(started.length > 0 ? { started } : {}),
   };
   return {
     envelope,

@@ -3,6 +3,7 @@
    longer has is not found, and its link says so (`LINK_SENTENCE_COPY.removed`). */
 
 import type { BuildLinkPart } from "./buildLinks";
+import { chainOf } from "./definitionVersions";
 import { groupKey, stepTitle, type SessionGroup, type Step } from "./graph";
 import type { LinkNames } from "./linkSentences";
 import type { BuiltPiece } from "./placement";
@@ -73,7 +74,12 @@ export function linkPiecesOf({ built = [], ...ctx }: Pick<EdgeContext, "steps" |
   const definers = (linkId: string): LinkPiece[] => {
     const files = new Map<string, LinkPiece>();
     // Every version of a file starts its chain at the same id.
-    for (const found of pieces.values()) if (found.step?.defines?.includes(linkId)) files.set(found.step.codeView?.chain[0] ?? found.id, found);
+    for (const found of pieces.values()) {
+      if (!found.step?.defines?.includes(linkId)) continue;
+      const chain = chainOf(found.step);
+      const held = files.get(chain[0]);
+      if (!held || chainOf(held.step).length <= chain.length) files.set(chain[0], found);
+    }
     return [...files.values()];
   };
   return { all: [...pieces.values()], piece, session, definers, sessionOf: (id) => placed.get(id) ?? null, setups, nameOf };

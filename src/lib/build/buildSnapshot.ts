@@ -23,7 +23,7 @@ import type { BuildNode, NodeTree } from "./types";
  * The slices of `making` a snapshot keeps. A key the build did not have is put back as absent. MV-08: the Map's rows, boxes and
  * background are kept too, so Undo and Redo cover the Map editor's edits. LP-04: and the build's links (`buildLinks.ts`).
  */
-export const MAKING_KEYS = ["sessions_meta", "session_order", "workstreams", "sessions_collapsed", "part_labels", "map", "sessions", "session_tools", "map_moments", "map_boxes", "map_canvas", "links"] as const;
+export const MAKING_KEYS = ["sessions_meta", "session_order", "workstreams", "sessions_collapsed", "part_labels", "map", "sessions", "session_tools", "map_moments", "map_boxes", "map_canvas", "links", "links_answered"] as const;
 
 export interface BuildSnapshot {
   /** Every placed node row, parents first, in position order. */

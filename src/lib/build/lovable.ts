@@ -197,6 +197,7 @@ async function readEntry(buffer: ArrayBuffer, view: DataView, entry: ZipEntry): 
  *   conversations.json, or conversations-000.json and on   -> ChatGPT's or Claude's data export
  *   session.json with messages.jsonl beside it             -> Kiro's export
  *   one .jsonl that no subagent wrote, with those that did -> Claude Code's session
+ *                                                             LP-08: with what set its loops up and which worktree it had
  * The main file is first, so a long archive keeps it.
  */
 export function harnessEntries(entries: readonly ZipEntry[]): { entries: ZipEntry[]; main: string } | null {
@@ -210,8 +211,27 @@ export function harnessEntries(entries: readonly ZipEntry[]): { entries: ZipEntr
   const subagent = (name: string) => /(^|\/)(subagents|sub-executions)\/|(^|\/)agent-[^/]+\.jsonl$/i.test(name);
   const mains = log && entries.some((entry) => entry.name === `${folder}session.json`) ? [log] : lines.filter((entry) => !subagent(entry.name));
   if (mains.length !== 1) return null;
-  const rest = entries.filter((entry) => entry !== mains[0] && (/\.jsonl$/i.test(entry.name) || entry.name === `${folder}session.json` || /(^|\/)tool-results\//i.test(entry.name)));
+  const rest = entries.filter((entry) => entry !== mains[0] && (/\.jsonl$/i.test(entry.name) || entry.name === `${folder}session.json` || /(^|\/)tool-results\//i.test(entry.name) || BESIDE_LOG.test(entry.name)));
   return { entries: [mains[0], ...rest].slice(0, MAX_BUNDLE_ENTRIES), main: mains[0].name };
+}
+
+/** LP-08: files that say how a session was set up: its harness's settings and hooks, its schedule, a script, and `git worktree list`'s output. */
+const BESIDE_LOG = /(^|\/)(settings(\.local)?\.json|hooks[^/]*\.json|scheduled_tasks\.json|[^/]*worktree[^/]*\.txt|[^/]+\.sh)$/i;
+
+/** LP-08: the thread the others in an archive were started from, where every log is one of Codex's and one of them started the rest. */
+export function firstThread(logs: readonly { name: string; text: string }[]): string | null {
+  const heads = logs.map(({ name, text }) => {
+    try {
+      const { type, payload } = JSON.parse(text.split("\n", 1)[0]) as { type?: string; payload?: { id?: string; meta?: { id?: string } } };
+      const meta = payload?.meta ?? payload;
+      const parent = JSON.stringify(meta ?? {}).match(/"parent_thread_id":"([^"]+)"/)?.[1];
+      return type === "session_meta" && meta?.id ? { name, id: meta.id, parent } : null;
+    } catch {
+      return null;
+    }
+  });
+  const roots = heads.filter((head) => head && !heads.some((other) => other?.id === head.parent));
+  return heads.every(Boolean) && roots.length === 1 ? (roots[0]?.name ?? null) : null;
 }
 
 /**
@@ -222,7 +242,7 @@ function bundleOfFiles(files: readonly { name: string; text: string }[], main: s
   const at = (name: string): string =>
     name === main || !main.endsWith(".jsonl") || /(^|\/)messages\.jsonl$/i.test(main)
       ? name
-      : name.replace(/^.*?((?:subagents|tool-results)\/[^/]+)$/i, "$1").replace(/^(?!subagents\/).*?(agent-[^/]+\.jsonl)$/i, "subagents/$1");
+      : name.replace(/^.*?((?:subagents|tool-results)\/[^/]+)$/i, "$1").replace(/^(?!subagents\/).*?(agent-[^/]+\.jsonl)$/i, "subagents/$1").replace(/^.*?(\.(?:claude|codex)\/[^/]+)$/i, "$1");
   const seen = new Set<string>();
   const entries = files.flatMap((file) => {
     const name = at(file.name);
@@ -289,17 +309,28 @@ export async function readArchive(file: File): Promise<string> {
   }
 
   // RT-10: a harness's own export or session folder, sent as one bundle with its files kept apart.
-  const harness = harnessEntries(entries);
-  if (harness) {
+  const filesOf = async (from: readonly ZipEntry[]): Promise<{ name: string; text: string }[]> => {
     let budget = MAX_ARCHIVE_TEXT_CHARS;
     const files: { name: string; text: string }[] = [];
-    for (const entry of harness.entries) {
+    for (const entry of from) {
       const text = await readEntry(buffer, view, entry);
       budget -= text.length;
       if (budget < 0) break;
       files.push({ name: entry.name, text });
     }
+    return files;
+  };
+  const harness = harnessEntries(entries);
+  if (harness) {
+    const files = await filesOf(harness.entries);
     if (files.some((file) => file.name === harness.main)) return bundleOfFiles(files, harness.main);
+  }
+  const logs = entries.filter((entry) => /\.jsonl$/i.test(entry.name));
+  if (logs.length > 1 && logs.length <= MAX_BUNDLE_ENTRIES) {
+    const files = await filesOf([...logs, ...entries.filter((entry) => BESIDE_LOG.test(entry.name))].slice(0, MAX_BUNDLE_ENTRIES));
+    const read = files.filter((file) => /\.jsonl$/i.test(file.name));
+    const main = read.length === logs.length ? firstThread(read) : null;
+    if (main) return bundleOfFiles(files, main);
   }
 
   const manifest = entries.find((entry) => MANIFEST_ENTRY.test(entry.name));

@@ -36,6 +36,8 @@ const EVENTS: Record<string, (harness: string) => string> = {
   SubagentStop: () => "a subagent stops",
   PreCompact: () => "the chat is about to be summarised",
 };
+/** LP-07: when a hook starts, as a clause: "Claude Code stops". Null for an event with no words of its own. */
+export const hookClause = (event: string, harness: string): string | null => EVENTS[event]?.(harness) ?? null;
 const HARNESS_FOLDERS: readonly [RegExp, string][] = [[/(^|\/)\.claude\//, "Claude Code"], [/(^|\/)\.cursor\//, "Cursor"], [/(^|\/)\.codex\//, "Codex"]];
 
 function hooksRule(name: string, root: Raw): LinkRule | null {

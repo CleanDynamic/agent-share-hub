@@ -9,7 +9,7 @@ import { codeFactsOf, LANGUAGE_LABEL, type CodeFacts } from "./codeFields";
 import { codeInsideOf, changesCounts, CODE_INSIDE_COPY } from "./codeInside";
 import { codeRoleOf, type CodeRole } from "./codeRole";
 import { codeVersionsOf } from "./codeVersions";
-import { CODE_TYPE, type Step } from "./graph";
+import { CODE_TYPE, FILE_TYPE, type Step } from "./graph";
 import type { DiffLine } from "./lineDiff";
 import type { LaterVersion } from "./stepGroups";
 import type { NodeTree } from "./types";
@@ -176,12 +176,15 @@ export function codeViewOf(tree: readonly NodeTree[], id: string): CodeView | nu
  */
 export function withCodeViews(steps: Step[], tree: readonly NodeTree[]): Step[] {
   const byId = new Set(flat(tree).filter((node) => node.type === CODE_TYPE).map((node) => node.id));
+  // LP-09: a file keeps its versions as code does. It has no reader of its own, so only the chain goes on it.
+  const files = new Set(flat(tree).filter((node) => node.type === FILE_TYPE && payloadOf(node).based_on).map((node) => node.id));
   const visit = (step: Step): Step => {
     const children = step.children.length > 0 ? step.children.map(visit) : step.children;
     const sentWith = step.sentWith ? step.sentWith.map(visit) : undefined;
     const view = step.kind === "code" && byId.has(step.id) ? codeViewOf(tree, step.id) : null;
-    if (!view && children === step.children && !sentWith) return step;
-    return { ...step, children, ...(sentWith ? { sentWith } : null), ...(view ? { codeView: view } : null) };
+    const fileChain = files.has(step.id) ? codeVersionsOf(tree, step.id).versions.map(({ id }) => id) : null;
+    if (!view && !fileChain && children === step.children && !sentWith) return step;
+    return { ...step, children, ...(sentWith ? { sentWith } : null), ...(view ? { codeView: view } : null), ...(fileChain ? { fileChain } : null) };
   };
   return steps.map(visit);
 }

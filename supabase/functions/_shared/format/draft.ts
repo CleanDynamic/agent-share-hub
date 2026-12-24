@@ -459,6 +459,14 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     node({ key: "result", type: "result", title: null, parent: null, made_by: null, session: null, position: position++, payload, values });
   }
 
+  // LP-07: how the sessions and steps fit together is proposed, never written as said. It waits on the first session's entry, by the
+  // document's keys, which each session then keeps, until the builder groups it or says not now (`src/lib/build/linkProposals.ts`).
+  const proposed = list(d.links).filter((link): link is Obj => isObj(link) && "kind" in link).map((link): Obj => ({ ...link, found: "composed" }));
+  if (proposed.length > 0 && rows.sessions.length > 0) {
+    rows.sessions.forEach((session) => { session.meta.composed_key = session.key; });
+    rows.sessions[0].meta.proposed_links = proposed;
+  }
+
   // Links: the thing that uses a piece names it.
   const held = new Set(rows.nodes.map((n) => n.key));
   for (const link of list(d.links)) {

@@ -14,7 +14,12 @@ export const LINK_WRITE_COPY = {
   removed: "Removed a sentence about how the work fits together",
   /** LP-06: what each flow adds, and a group taken away. */
   added: { beside: "Added a group of sessions", repeats: "Added a loop", started: "Added the agents a step started" },
+  /** LP-07: a proposed group confirmed, whatever its kind, and one the builder does not want now. */
+  grouped: "Added a proposed group",
+  notNow: "Left a proposed group out",
   groupRemoved: "Removed a group",
+  /** LP-09: a file a loop used was changed. */
+  newVersion: "Saved as a new version. The turns before it keep the version they used.",
   failed: "Couldn't save how the work fits together. Try again.",
 } as const;
 

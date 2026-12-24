@@ -18,7 +18,7 @@ sessions                 one per session in a harness or chat app, in the order 
     pieces               everything the step sent or made, inside it
     events               what happened: a milestone, a breakage, a deploy, a note
   pieces                 a piece no step made, as the source has it
-links                    a later step using an earlier piece
+links                    a later step using an earlier piece, or how sessions and steps worked together
 classification           what was built, how, and with what
 gaps                     what the sources do not record
 ```
@@ -107,6 +107,27 @@ Write these first, in this order: the steps' prompts, quoted; the pieces each st
 A key names a session, a step, a piece or a setup item. Keys are unique in the document, are made of letters, digits, `.`, `_`, `:` and `-`, and are never content. Every link, `tried_with`, `result.files`, `parts[].sessions`, `revision_of` and `gaps[].where` names a key the document holds. A workflow's edges and `to_use[].where` name that workflow's own node keys.
 
 An input is a link, never a copy. A piece sent with a later step that repeats an earlier piece is an error: link to the earlier one.
+
+`links` also says how the work fits together, when a source records it. Such a link has an `id`, a `kind` and `parts`, and names each part by its key; it holds no step or session of its own.
+
+| `kind` | Says | `parts` |
+| --- | --- | --- |
+| `parallel` | Sessions ran beside each other | Two or more sessions |
+| `repeats` | Steps went round again | Each turn's step |
+| `each` | A step started several agents, one for each thing | The step, then each setup with its `count` |
+| `combines` | A step delegated tasks and combined what came back | Each task |
+
+```json
+{ "id": "l1", "kind": "parallel", "source": "session", "intent": "recorded",
+  "parts": [{ "type": "session", "key": "s4" }, { "type": "session", "key": "s5" }], "joined_in": "s5-merge" }
+```
+
+- `joined_in` is the step where the work came together: an ordinary step that used it. When the sources name none, write `"not_recorded"`, or `"not_applicable"` when the work stayed separate. Never add a step for it.
+- `intent` is `set_up` for a design (a hook, a schedule, an agent's instructions) and `recorded` for what happened. A hook's `rule` is its `when`, `then`, `continue` and `stop`, and `definition.node` is the piece it was read from.
+- `counts` are the source's own: `reported`, `included`, `at_once`. Leave out what it does not say.
+- Two branches do not say that sessions ran beside each other, and nor does prose. Leave the link out unless a source records it.
+
+The builder is asked about every one of these before it shows.
 
 ## Classification
 

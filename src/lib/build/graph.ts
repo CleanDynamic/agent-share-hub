@@ -226,6 +226,8 @@ export interface Step {
   filename?: string | null;
   /** WD-14, code only: what a reader is told of it (the mono line, Changes, Made by, Versions), worked out from the tree. */
   codeView?: CodeView;
+  /** LP-09: every version of a file up to this one, oldest first, where it has more than one. Code says it in `codeView.chain`. */
+  fileChain?: string[];
   /** CA-02 P7, code only: "start reading here". */
   entrypoint?: boolean;
   /** SV-30 P9, code only: what it belongs to, and where it runs. */
@@ -3266,6 +3268,11 @@ export interface CodeSourcePatch {
 }
 
 export async function setCodeSource(node: BuildNode, patch: CodeSourcePatch): Promise<BuildNode> {
+  return upsertNode(withPayload(node, withOriginal(node.type, payloadOf(node), codePatched(node, patch), node.source_ref, patch.keepOriginal) as Payload));
+}
+
+/** The code's payload with the change in it, under Add's rules. */
+export function codePatched(node: BuildNode, patch: CodeSourcePatch): Payload {
   if (node.type !== CODE_TYPE) throw refuse("setCodeSource", "Only code has lines.");
   let payload = { ...payloadOf(node) };
   if (patch.source !== undefined) {
@@ -3281,7 +3288,7 @@ export async function setCodeSource(node: BuildNode, patch: CodeSourcePatch): Pr
     if (patch.languageSet) payload.language_set = true;
   }
   if (patch.part !== undefined) payload = withPart(payload, patch.part);
-  return upsertNode(withPayload(node, withOriginal(node.type, payloadOf(node), payload, node.source_ref, patch.keepOriginal) as Payload));
+  return payload;
 }
 
 /**
@@ -3802,6 +3809,25 @@ export async function setText(node: BuildNode, input: TextInput): Promise<BuildN
   // A plan's list is stored once, as its items, so the words an edit is compared with are the words without it.
   const was = { ...payloadOf(node), text: approachOf(textFactsOf(payloadOf(node))) };
   return upsertNode(withPayload(node, withOriginal(node.type, was, textPayloadOf(input, payloadOf(node)), node.source_ref, input.keepOriginal) as Payload));
+}
+
+/** Said of one version, or of where it stood, so a new one starts without it. */
+const VERSION_OWN_KEYS = ["made_by", "order", "order_by", "step", "attached", "as_imported", "changed_after", "changed_note", "earlier_effect", "what_happened"] as const;
+
+/**
+ * LP-09: new text for a file or code that turns of a loop already used: a piece of its own, after the newest version (`after`), so the
+ * turns keep the one they had. Nobody said which step it was changed in, so it stands as a piece whose step was not recorded, in the
+ * same session, and the builder can move it into one. The version it was made from is not touched.
+ */
+export async function addVersion(buildId: string, tree: readonly NodeTree[], node: BuildNode, after: string, next: Record<string, unknown>): Promise<BuildNode> {
+  if (node.type !== CODE_TYPE && node.type !== FILE_TYPE) throw refuse("addVersion", "Only a file or code has versions here.");
+  const payload: Record<string, unknown> = { ...next, based_on: after, unplaced: true };
+  for (const key of VERSION_OWN_KEYS) delete payload[key];
+  const maker = makersOf(tree).get(node.id) ?? node.parent_id;
+  const holder = treeNodes(tree).find((one) => one.id === maker);
+  const session = payload.session ?? (holder ? payloadOf(holder).session : undefined);
+  if (typeof session === "string") payload.session = session;
+  return placeTopNode(buildId, tree, { type: node.type, title: node.title, payload: payload as Json });
 }
 
 /** TR-07 Part 5: a file's name, what it is, and, when it is a workflow, its platform and To use it rows (`filePayloadOf`). */

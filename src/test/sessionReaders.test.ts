@@ -252,9 +252,10 @@ describe("MC-11 Part 2: the Claude Code reader", () => {
     assertTileRule(result);
   });
 
+  // LP-08: both subagents were started before either one's work, so their places are the calls'.
   it("puts the plan, both subagents with their commands and the first file inside step 1, in the log's order", () => {
     const pieces = piecesOfStep(result, 1);
-    expect(pieces.map((n) => [n.type, payload(n).order])).toEqual([["text", 1], ["agent_config", 2], ["command", 3], ["agent_config", 4], ["command", 5], ["code", 6]]);
+    expect(pieces.map((n) => [n.type, payload(n).order])).toEqual([["text", 1], ["agent_config", 2], ["command", 4], ["agent_config", 3], ["command", 5], ["code", 6]]);
     const plan = payload(pieces[0]);
     expect(plan.variant).toBe("plan");
     expect(plan.plan).toMatchObject({ kind: "task_list", states_from: "Claude Code's to-do list" });

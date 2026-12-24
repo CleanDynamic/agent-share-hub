@@ -135,6 +135,36 @@ PROMPTS["lp-06"] = {
   ],
 };
 
+// LP-07: the group three imports point to, in the details column, and behind its line where the column is not beside the steps.
+PROMPTS["lp-07"] = {
+  states: [
+    { name: "proposal", shot: "list", build: "cli", group: "parallel", window: true, query: "&propose=1", see: ["Each worked in its own worktree of typed-config", "Group them"], do: async (page) => {
+      const show = page.getByTestId("proposal-show");
+      if (await show.isVisible()) await show.click();
+      await page.getByTestId("proposal-panel").waitFor({ timeout: 10000 });
+      await page.getByTestId("proposal-why").scrollIntoViewIfNeeded();
+      // The panel stands beside Session 4, as the composer has it.
+      if (page.viewportSize().width > 1100) await page.locator("[data-node-id]", { hasText: "Replace reads in build and serve" }).first().evaluate((card) => window.scrollBy(0, card.getBoundingClientRect().top - 160));
+    } },
+    { name: "strip", shot: "list", build: "cli", group: "parallel", window: true, query: "&propose=1", see: [/^Sessions that ran beside each other/], do: async (page) => page.evaluate(() => window.scrollTo(0, 0)) },
+  ],
+};
+
+// LP-09: the loop pinned to version 2, a file with a version 3 after its turns, its lines read again, and what one turn says it used.
+const readAgain = async (page) => {
+  await openGroup("loop")(page);
+  await page.getByRole("button", { name: "Read the lines again" }).click();
+  await page.getByTestId("read-again-line").first().waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-09"] = {
+  states: [
+    { name: "loop-window", shot: "page", build: "cli", group: "loop", window: true, see: ["From settings.json, version 2", "Older turns used version 1"], do: openGroup("loop") },
+    { name: "newer", shot: "list", build: "cli", group: "loop", window: true, query: "&newer=1", see: [/^settings\.json has a version 3/, "Read the lines again"], do: openGroup("loop") },
+    { name: "read-again", shot: "list", build: "cli", group: "loop", window: true, query: "&newer=1", see: ["Save these lines"], do: readAgain },
+    { name: "turn", shot: "prompt", build: "cli", group: "loop", window: true, see: ["Used version 1 of settings.json"] },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

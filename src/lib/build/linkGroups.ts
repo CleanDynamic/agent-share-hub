@@ -7,6 +7,7 @@
 
 import { countSaid } from "./agentCounts";
 import { linkName, linkSourceLine, sessionsOfLink, type BuildLink, type BuildLinkPart, type LinkReading, type LinkRule, RULE_LINES } from "./buildLinks";
+import { linesFromOf, shortName, versionsUsed, type LinesFrom } from "./definitionVersions";
 import { groupKey, plainPreview, stepTitle, type SessionGroup, type Step } from "./graph";
 import { joinOf } from "./joins";
 import { linkPiecesOf, stepWord, type LinkPiece, type LinkPieces } from "./linkPieces";
@@ -29,6 +30,10 @@ export const LINK_GROUP_COPY = {
   setUpBy: "Set up by the builder",
   setUpIn: (file: string, version?: string) => [`Set up in ${file}`, version ? `version ${version}` : null].filter(Boolean).join(" · "),
   lines: { when: "When", then: "Then", continue: "Continue", stop: "Stop" } satisfies Record<keyof LinkRule, string>,
+  usedVersion: (version: number, file: string) => `Used version ${version} of ${file}`,
+  olderTurns: (versions: readonly number[]) => `Older turns used ${versions.length > 1 ? "versions" : "version"} ${list(versions.map(String))}`,
+  linesFrom: (file: string, version: string) => `From ${file}, version ${version}`,
+  newerVersion: (file: string, newest: string, version: string) => `${file} has a version ${newest}. These lines are from version ${version}.`,
   turns: (n: number) => `${n.toLocaleString("en-GB")} ${n === 1 ? "turn" : "turns"} recorded`,
   turnsNotRecorded: "How many turns: Not recorded",
   included: (n: number) => `${n.toLocaleString("en-GB")} included`,
@@ -100,6 +105,10 @@ export interface LoopGroup extends GroupBase {
   /** The turns the build holds, in order. */
   turns: Turn[];
   reported: number | "not_recorded" | null;
+  /** LP-09: "Older turns used version 1", where the turns did not all use the version the loop is set up in. */
+  older: string | null;
+  /** Which version of a file its lines are from, and whether there is a newer one. */
+  from: LinesFrom | null;
 }
 
 export interface SetupCard {
@@ -155,6 +164,8 @@ export interface LinkGroups {
   inStep: ReadonlyMap<string, (StartedGroup | DelegatedGroup)[]>;
   /** The turn a step is. */
   turnOf: ReadonlyMap<string, { n: number; group: LoopGroup }>;
+  /** LP-09: the version of its loop's file a turn used, said by its step or session. */
+  usedVersion: ReadonlyMap<string, readonly string[]>;
   /** What a piece combines, for its foot: "Combines 1.2, 1.3 and 1.4". */
   combines: ReadonlyMap<string, string>;
   pieces: LinkPieces;
@@ -245,7 +256,17 @@ export function linkGroupsOf(links: readonly BuildLink[], build: LinkBuild, read
     const homes = [...new Set(stepsIn(link).flatMap((piece) => piece.home ?? []))].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const held: Omit<Turn, "n">[] = homes.length > 0 ? homes.map((step) => ({ id: step.id, step, session: null })) : inOrder(link).map((session) => ({ id: groupKey(session), step: null, session }));
     const reported = link.counts?.reported;
-    return { ...base(link, null), kind: "loop", lines: loopLines(link), turns: held.map((turn, at) => ({ ...turn, n: at + 1 })), reported: typeof reported === "number" ? Math.max(reported, held.length) : reported === "not_recorded" ? reported : null };
+    return { ...base(link, null), kind: "loop", lines: loopLines(link), turns: held.map((turn, at) => ({ ...turn, n: at + 1 })), reported: typeof reported === "number" ? Math.max(reported, held.length) : reported === "not_recorded" ? reported : null, older: olderTurns(link), from: linesFromOf(link, pieces) };
+  };
+
+  /** LP-09: "Used version 1 of settings.json", by the turn's step or session. */
+  const usedVersion = new Map<string, string[]>();
+  const olderTurns = (link: BuildLink): string | null => {
+    const used = versionsUsed(link, pieces);
+    const file = link.definition && pieces.piece(link.definition.node);
+    if (file) for (const [turn, version] of used) usedVersion.set(turn, [...(usedVersion.get(turn) ?? []), LINK_GROUP_COPY.usedVersion(version, shortName(file))]);
+    const versions = [...new Set([...used.values(), ...(used.size > 0 ? [Number(link.definition?.version)] : [])])].filter(Boolean).sort((a, b) => a - b);
+    return versions.length > 1 ? LINK_GROUP_COPY.olderTurns(versions.slice(0, -1)) : null;
   };
 
   const claimed = new Set<string>();
@@ -318,7 +339,7 @@ export function linkGroupsOf(links: readonly BuildLink[], build: LinkBuild, read
       if (what && group.joined && typeof group.joined === "object") combines.set(group.joined.id, LINK_GROUP_COPY.combines(what));
     }
   }
-  return { all, byId: new Map(all.map((group) => [group.id, group])), aboveSession, aboveStep, inStep, turnOf, combines, pieces };
+  return { all, byId: new Map(all.map((group) => [group.id, group])), aboveSession, aboveStep, inStep, turnOf, usedVersion, combines, pieces };
 }
 
 /** "4 turns recorded · 2 shown": how many there were, how many are here when that is fewer, and how many are drawn. */

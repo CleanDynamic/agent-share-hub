@@ -62,6 +62,8 @@ export interface GroupRows {
   /** RT-10: the subagents the prompt started, inside it, each after the one that started it. */
   inside?: BuildNodeInsert[];
   files: BuildNodeInsert[];
+  /** LP-08: a tile's id in its import, for what the import says of it. */
+  localId?: string;
 }
 
 const rowsOfGroup = (group: GroupRows): BuildNodeInsert[] => [group.prompt, ...(group.inside ?? []), ...group.files];

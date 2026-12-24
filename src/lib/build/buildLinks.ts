@@ -40,8 +40,10 @@ export interface BuildLink {
   until?: string;
   limit?: RunLimit;
   rule?: LinkRule;
-  /** The piece that holds the design, in the version the link names. */
+  /** The piece that holds the design, in the version the recorded turns used (`definitionVersions.ts`). */
   definition?: { node: string; version?: string };
+  /** LP-09: the file the four lines were read from, and its version. Absent when the builder typed them, and on a loop made before it. */
+  ruleFrom?: { node: string; version: string };
   counts?: LinkCounts;
   /** `each`: the tasks, one a line, or that they were chosen as it went. */
   tasks?: "chosen_during" | string[];
@@ -94,6 +96,7 @@ function linkOf(raw: unknown): BuildLink[] {
   const rule = isRecord(raw.rule) ? words(RULE_LINES, raw.rule) : {};
   const limit = runLimitOf(raw.limit);
   const definition = isRecord(raw.definition) ? { node: said(raw.definition.node), version: versionOf(raw.definition.version) } : null;
+  const from = isRecord(raw.rule_from) ? { node: said(raw.rule_from.node), version: versionOf(raw.rule_from.version) } : null;
   const counts = countsOf(raw.counts);
   const tasks = raw.tasks === "chosen_during" ? raw.tasks : Array.isArray(raw.tasks) ? raw.tasks.map(said).filter(Boolean) : [];
   const joined = said(raw.joined_in);
@@ -104,6 +107,7 @@ function linkOf(raw: unknown): BuildLink[] {
     ...(limit ? { limit } : null),
     ...(Object.keys(rule).length > 0 ? { rule } : null),
     ...(definition?.node ? { definition: { node: definition.node, ...(definition.version ? { version: definition.version } : null) } } : null),
+    ...(from?.node && from.version ? { ruleFrom: from } : null),
     ...(Object.keys(counts).length > 0 ? { counts } : null),
     ...(tasks.length > 0 ? { tasks } : null),
     ...(joined ? { joinedIn: joined === "not_recorded" || joined === "not_applicable" ? joined : { node: joined } } : null),

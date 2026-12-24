@@ -7,7 +7,7 @@
    The last question's button is Done, which saves. What is there already, and Edit in a group's window, open on the review. The words are
    text: a picked file is read for its lines (`loopFiles.ts`), and nothing in it is run. Counts never need the conversations. */
 
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useLinksHeld } from "@/components/build/DefinedLinks";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -18,16 +18,21 @@ import { joinOf } from "@/lib/build/joins";
 import { LINK_GROUP_COPY, type LinkBuild } from "@/lib/build/linkGroups";
 import { besideLink, definersKept, definitionChoices, linkFlowOf, repeatsBy, repeatsLink, ruleWords, startedAnswers, startedLink, tasksIn, whereOf, type BesideAnswers, type CameTogetherAnswer, type LinkAsk, type LinkFlow, type MadeLink, type RepeatsBy, type SetupAnswer, type StartedAnswers } from "@/lib/build/linkMaking";
 import { linkPiecesOf, stepWord, type LinkPiece, type LinkPieces } from "@/lib/build/linkPieces";
-import { ruleOfFile, ruleOfWords } from "@/lib/build/loopFiles";
+import { linesFromOf, linesReadOf, newestOf, saysAny } from "@/lib/build/definitionVersions";
+import { ruleOfWords } from "@/lib/build/loopFiles";
 import { branchNamesOf, branchOf, branchUse } from "@/lib/build/sessionBranches";
 import type { EdgeContext } from "@/lib/build/stepEdges";
 import type { LinkCount } from "@/lib/build/teamLinks";
+import { space } from "@/lib/theme/space";
+import { t } from "@/lib/theme/tokens";
+import { textStep } from "@/lib/theme/type";
 
 import { CheckRows, type CheckRow } from "./CheckRows";
 import { ChoiceRows } from "./ChoiceRows";
 import { LINK_MAKING_COPY } from "./linkMakingCopy";
-import { Alert, Block, FieldArea, FieldInput, Hint, Inline, LabelText, NARROW, Row, TextLink } from "./modalRecipes";
+import { Alert, Block, BlockHead, FieldArea, FieldInput, Hint, Inline, LabelText, NARROW, Row, TextLink } from "./modalRecipes";
 import { PickMenu } from "./PickMenu";
+import { text } from "./refinedStyles";
 import { ProgressionWindow, type ProgressionScreen } from "./ProgressionWindow";
 import { shortDate } from "./sourcesModel";
 import { CountField } from "./TeamTogether";
@@ -178,6 +183,30 @@ function Beside({ flow, build, phone, onSave, onClose, start }: FlowProps<Extrac
 
 /* ── repeats ── */
 
+const asTyped = (rule: LinkRule): LinkRule => Object.fromEntries(Object.entries(rule).map(([key, line]) => [key, line.charAt(0).toUpperCase() + line.slice(1)]));
+
+/** LP-09: a line as the loop has it now, beside the field that holds the newer version's. On a phone one stands over the other. */
+function ReadAgainLine({ label, now, given, version, value, onChange, phone, first }: { label: string; now: string | undefined; given: boolean; version: string; value: string; onChange: (value: string) => void; phone: boolean; first: boolean }) {
+  const COPY = LINK_MAKING_COPY.repeats;
+  const side: CSSProperties = { display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 };
+  return (
+    <Block label={label} noRule={first} testId="read-again-line">
+      <BlockHead label={label} />
+      <div style={{ display: "grid", gridTemplateColumns: phone ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)", columnGap: space[4], rowGap: space[3], alignItems: "start" }}>
+        <div data-testid="line-now" style={side}>
+          <Hint>{COPY.now}</Hint>
+          <span style={{ ...text(textStep.body, 400, now ? t.text : t.label), overflowWrap: "anywhere" }}>{now || COPY.empty}</span>
+        </div>
+        <div style={side}>
+          <Hint>{COPY.newVersion(version)}</Hint>
+          <FieldArea phone={phone} rows={2} titled={false} aria-label={COPY.newLine(label, version)} value={value} maxLength={LINK_LINE_MAX} onChange={(event) => onChange(event.target.value)} />
+          {!given && now ? <Hint testId="line-kept">{COPY.keptLine(version)}</Hint> : null}
+        </div>
+      </div>
+    </Block>
+  );
+}
+
 function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: FlowProps<Extract<LinkFlow, { kind: "repeats" }>>) {
   const COPY = LINK_MAKING_COPY.repeats;
   const uid = useId();
@@ -185,12 +214,22 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
   const files = useMemo(() => definitionChoices(pieces.all), [pieces]);
   const fileOf = (node: string | null) => files.find((one) => one.id === node);
   const [by, setBy] = useState<RepeatsBy | null>(() => repeatsBy(flow.link));
-  const [picked, setPicked] = useState<string | null>(flow.link?.definition?.node ?? null);
+  /** The row that offers a file is its newest version's, whichever one the loop names. */
+  const rowOf = (node: string) => newestOf(node, pieces)?.id ?? node;
+  const named = flow.link?.definition ? rowOf(flow.link.definition.node) : null;
+  const [picked, setPicked] = useState<string | null>(named);
   const [words, setWords] = useState("");
+  /** LP-09: the lines of the file's newer version, when the builder asked to read them again. They stand beside the ones the loop has. */
+  const [again] = useState(() => {
+    const from = flow.again && flow.link ? linesFromOf(flow.link, pieces) : null;
+    const read = from?.newer ? linesReadOf(from.newer.node, pieces) : null;
+    return from && read ? { name: from.name, read, some: saysAny(read.rule) } : null;
+  });
+  const now = ruleWords(flow.link);
   /** Only what the builder typed or kept: a line they left is the one the file they pick says, whichever file that is. */
-  const [typed, setTyped] = useState<LinkRule>(() => ruleWords(flow.link));
+  const [typed, setTyped] = useState<LinkRule>(() => ({ ...ruleWords(flow.link), ...(again ? asTyped(again.read.rule) : null) }));
   const [what, setWhat] = useState(flow.link?.what ?? "");
-  const [ticked, setTicked] = useState<string[] | null>(() => (flow.link ? [...new Set([...(flow.link.definition ? [flow.link.definition.node] : []), ...pieces.definers(flow.link.id).map((piece) => piece.id)])] : null));
+  const [ticked, setTicked] = useState<string[] | null>(() => (flow.link ? [...new Set([...(named ? [named] : []), ...pieces.definers(flow.link.id).map((piece) => rowOf(piece.id))])] : null));
   const adding = useAdded(files.map((one) => one.id));
   if (adding.added) {
     setBy("file");
@@ -200,12 +239,9 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
   }
   const file = by === "file" ? picked : null;
   /** The file the loop already names: its lines may be the builder's by now, and nothing is read into them again by itself. */
-  const kept = by === "file" && repeatsBy(flow.link) === "file" && picked === flow.link?.definition?.node;
-  const read = useMemo((): LinkRule => {
-    const found = by === "file" && !kept ? files.find((one) => one.id === picked) : undefined;
-    const lines = found ? ruleOfFile(found.name, found.text) : by === "words" ? ruleOfWords(words) : {};
-    return Object.fromEntries(Object.entries(lines).map(([key, line]) => [key, line.charAt(0).toUpperCase() + line.slice(1)]));
-  }, [kept, by, picked, words, files]);
+  const kept = by === "file" && repeatsBy(flow.link) === "file" && picked === named;
+  const fromFile = useMemo(() => (by === "file" && !kept && picked ? linesReadOf(picked, pieces) : null), [kept, by, picked, pieces]);
+  const read = useMemo((): LinkRule => asTyped(fromFile ? fromFile.rule : by === "words" ? ruleOfWords(words) : {}), [fromFile, by, words]);
   const rule: LinkRule = { ...read, ...typed };
   const defines = ticked ?? (file ? [file] : []);
   const held = () => ({ by, picked, words, typed, what, ticked });
@@ -213,7 +249,7 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
   const opened = useRef(JSON.stringify(held()));
 
   const save = () => {
-    const link = by && repeatsLink(id, flow.steps, { by, rule, what, file, defines }, (node) => fileOf(node)?.version ?? null, flow.link);
+    const link = by && repeatsLink(id, flow.steps, { by, rule, what, file, defines, ...(again?.some ? { read: again.read, again: true } : { read: fromFile }) }, pieces, flow.link);
     if (link) onSave({ link, defines: definersKept(id, defines, pieces.all) });
   };
   const steps = flow.steps.flatMap((node) => pieces.piece(node)?.step ?? []);
@@ -253,13 +289,16 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
     {
       id: "when",
       title: COPY.when,
-      help: Object.keys(read).length === 0 ? undefined : by === "words" ? COPY.filledFromWords : fileName ? COPY.filled(fileName) : undefined,
+      ...(again?.some ? { primary: { label: COPY.saveLines, onClick: save, saves: true } } : null),
+      help: again ? (again.some ? COPY.readAgain : COPY.noneRead)(again.name, again.read.version) : Object.keys(read).length === 0 ? undefined : by === "words" ? COPY.filledFromWords : fileName ? COPY.filled(fileName) : undefined,
       shownWhen: (answers) => answers.by !== "asked",
       answerLines: true,
       answer: [...said, ...(what.trim() ? [`${COPY.what} ${what.trim()}`] : [])].join("\n") || null,
       render: () => (
         <div data-testid="link-rule">
-          {RULE_LINES.map((key, at) => (
+          {RULE_LINES.map((key, at) => again?.some ? (
+            <ReadAgainLine key={key} first={at === 0} label={COPY.lines[key]} now={now[key]} given={Boolean(again.read.rule[key])} version={again.read.version} phone={phone} value={rule[key] ?? ""} onChange={(line) => setTyped((was) => ({ ...was, [key]: line }))} />
+          ) : (
             <Row key={key} id={`${uid}-${key}`} label={COPY.lines[key]} phone={phone} noRule={at === 0}>
               <FieldInput phone={phone} id={`${uid}-${key}`} value={rule[key] ?? ""} maxLength={LINK_LINE_MAX} onChange={(event) => setTyped((now) => ({ ...now, [key]: event.target.value }))} />
             </Row>
@@ -293,7 +332,7 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
       questions={questions}
       answers={{ by }}
       held={flow.link !== null}
-      start={start}
+      start={start ?? (again ? "when" : null)}
       snapshot={held}
       restore={(was) => {
         setBy(was.by);

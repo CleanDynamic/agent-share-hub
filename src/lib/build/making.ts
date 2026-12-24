@@ -218,6 +218,8 @@ export interface Making {
   map_layout?: MapLayout;
   /** LP-04: how pieces relate across the build. Read with `buildLinksOf`, written by `buildLinkWrites.ts`. */
   links?: unknown[];
+  /** LP-07: the proposed groups the builder has answered, by what each is about (`linkProposals.ts`). */
+  links_answered?: string[];
 }
 
 /**
