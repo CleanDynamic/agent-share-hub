@@ -1024,13 +1024,14 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
   const parent = parentNumberOf(step.number);
   const partLine = parent && !repeats(said, { kind: "partOf", stepNumber: parent }) ? insideWords(step) : null;
   const title = step.title ?? (step.kind === "code" ? named : step.kind === "file" ? step.filename : stepTitle(step));
+  const groupName = [step.number || null, kind, insideWords(step)].filter(Boolean).join(" · ");
   const headWords = step.kind === "dataset" ? datasetTypeLine(step, title ?? null) : [kind === KIND_NAME.prompt ? null : kind, title].filter(Boolean).join(" · ");
   return (
     <div
       ref={cardRef}
       {...nest.surface}
       role="group"
-      aria-label={`${[step.number || null, kind, insideWords(step)].filter(Boolean).join(" · ")}: ${stepTitle(step)}`}
+      aria-label={`${groupName}: ${stepTitle(step)}`}
       data-testid="sent-with-tile"
       data-kind={step.kind}
       data-skel-kind="nested"
@@ -1075,7 +1076,7 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
         {props.reader && step.inside && parentNumberOf(step.number) ? (
           <ReaderMenu step={step} noun={kind} phone={props.phone} inStep={{ number: parentNumberOf(step.number) ?? "", onOpen: () => step.inside && props.onSelect(step.inside.id) }} />
         ) : step.inside && !props.reader ? (
-          <InsideMenu id={step.id} name={step.number || stepTitle(step)} of={{ id: step.inside.id, number: parentNumberOf(step.number) }} onEdit={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} onRemove={() => props.onRemove(step.id)} props={props} />
+          <InsideMenu id={step.id} name={groupName} of={{ id: step.inside.id, number: parentNumberOf(step.number) }} onEdit={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} onRemove={() => props.onRemove(step.id)} props={props} />
         ) : null}
       </div>
       {step.subagent ? (

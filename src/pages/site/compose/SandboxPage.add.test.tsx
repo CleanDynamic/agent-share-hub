@@ -76,9 +76,9 @@ async function openAdd(phone: boolean) {
   return phone ? within(opened) : null;
 }
 
-/** TR-10: on a computer the steps and the pieces inside one are on the first screen; every other type sits under More types, opened first. Prompt 24: a phone's
-    Add sheet lists every entry at once. */
-const FIRST_SCREEN = /^(Prompt|Manual step|Code|Check|Approval|File|Dataset|Repository)\b/;
+/** TR-10: on a computer the steps are on the first screen. These builds have no step a piece could go inside, so the pieces sit with
+    every other type under More types, opened first. Prompt 24: a phone's Add sheet lists every entry at once. */
+const FIRST_SCREEN = /^(Prompt|Manual step|Code prompt|Check|Approval)\b/;
 async function openMore(phone: boolean, sheet: ReturnType<typeof within> | null, name: RegExp) {
   if (FIRST_SCREEN.test(name.source.replace(/^\^/, ""))) return;
   if (sheet) return;
@@ -130,7 +130,9 @@ describe.each([
     [/^Tool/, /which tool/i],
     // SW-08 P2: the Manual step progression's window is named by its first question.
     [/^Manual step/, /who did it/i],
-    [/^Code/, /code/i],
+    [/^Code prompt/, /code/i],
+    // TR-04: Code asks for its place first.
+    [/^Code(?! prompt)/, /where does it go/i],
     [/^System prompt/, /system prompt/i],
     [/^Dataset/, /dataset/i],
     [/^Repository/, /github repository/i],

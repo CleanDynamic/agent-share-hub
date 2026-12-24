@@ -222,6 +222,8 @@ describe("CA-14 P5 · adding to the right session", () => {
   it("Tool from a session's row saves the tile into that session", async () => {
     await twoSessions();
     fireEvent.keyDown(addRows()[0], { key: "Enter" });
+    // TR-10: a tool is under More types, opened first.
+    fireEvent.click(await screen.findByTestId("add-more-types"));
     await chooseAdd(/^Tool/);
     const dialog = await screen.findByTestId("add-tool-dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: /(^|, )Tool$/ }));

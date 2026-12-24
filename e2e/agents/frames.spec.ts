@@ -42,6 +42,8 @@ test("frames", async ({ browser }) => {
   await page.waitForTimeout(600); await shot(page, "p5b");
   await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(400);
   await page.getByTestId("title-add").click(); await page.waitForTimeout(700);
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Agent/ }).first().click(); await page.waitForTimeout(1000);
   // AG-02: what is being recorded comes before the name.
   await page.getByRole("radio", { name: /^An agent I made/ }).check({ force: true }); await page.getByTestId("progression-next").click(); await page.waitForTimeout(400);

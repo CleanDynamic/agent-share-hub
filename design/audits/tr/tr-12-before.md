@@ -42,6 +42,16 @@ Follows TR-11 on the same branch, and closes the series.
 - Part 3: the walk has no empty step left. It reads both builds in full for the words above and for a piece drawn twice, and follows a comment on 5.4 to 6.4 in the composer. That step found a fault in TR-10: Details never showed a piece's comments. It is fixed. Contact sheets of all 14 pictures are in `tr-12/`.
 - Part 4: the reference README now has the keys TR-06 to TR-10 added (`states_by`, `by`, `as_imported`, `unplaced`, `order_by`), which node types are live, the phone's missing link, and the newsletter's real step count.
 
+### After #726
+
+#726 was merged while the full suite was still running. What the suite then found is in the follow-up:
+
+- A prompt sent inside a step had a menu button named "2.1 options"; it now says its kind and step.
+- The numbers a build had when it was opened were copied into state by an effect, which `sessionNumbers.test.ts` forbids. They are held in a ref.
+- Tests and browser specs that looked for Agent, Tool, File, Code, Dataset or Repository on the first screen of Add now open More types.
+
+Left failing, the same way on main before TR-10: the unit tests in `gallery`, `sitemap`, `storageList`, `ux10Migration`, `openbuilds.budget`, `readRpcs`, `typeSize`, `copyRules`, `windowShell`, `TileOptions`, `buildFormat`, `wordsOut`, `customEntry`, `compositor`, `listMotion`, `wholeTile`, `SandboxPage.sessions` (one that also passes when run alone), `graph`, `graph.ca15`, `notificationPrefs`, `tileSections`, `tileSections.match` and `ca20.p5`, two in `lookRules` that pass but take longer than the 5 second limit; and the browser specs `agents/paths`, `agents/walk` ("four agents") and `routes/real-cases`.
+
 ### Differences
 
 - The newsletter build reads 9 steps, not the reference's 7: its RSS feed Tool and House style System prompt are stored as steps (TR-00 found this). Left as it is.

@@ -63,6 +63,8 @@ async function addPrompt(page: Page, text: string, model?: string) {
 /** Add step > Tool in the last session: the window's first question, its picker open. */
 async function openAddTool(page: Page) {
   await page.getByRole("button", { name: "Add step" }).last().click();
+  // TR-10: under More types, which stays open once opened.
+  if ((await page.getByTestId("add-more-types").getAttribute("aria-expanded")) === "false") await page.getByTestId("add-more-types").click();
   await page.getByRole("menuitem", { name: /^Tool/ }).first().click();
   await expect(page.getByTestId("progression-title")).toHaveText("Which tool?");
   await page.getByRole("button", { name: /(^|, )Tool$/ }).click();

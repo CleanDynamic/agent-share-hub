@@ -49,7 +49,8 @@ const SESSION_EXTRAS_AS: Record<string, string> = { "Cost and tokens": "What it 
 
 /** SW-07: the kinds whose window is a progression are held by their review, below. */
 const PROGRESSION_KINDS: readonly TileKind[] = ["tool", "agent", "team", "manual", "check"];
-const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", "dataset", ...PROGRESSION_KINDS].includes(kind));
+/** TR-10: a command and a text are written in windows of their own (AddCommandDialog, AddTextDialog), never in TileEditDialog. */
+const WINDOW_KINDS: readonly TileKind[] = TILE_KINDS.filter((kind) => !["prompt", "file", "session", "dataset", "command", "text", ...PROGRESSION_KINDS].includes(kind));
 
 /** WD-07: Details' dataset section, and the field of the dataset window that holds it. */
 const DATASET_WINDOW_AS: Record<string, string> = {
