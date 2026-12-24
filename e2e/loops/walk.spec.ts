@@ -260,7 +260,7 @@ test.describe("the loops walk", () => {
       await opener.scrollIntoViewIfNeeded();
       await opener.click();
       const dialog = page.getByTestId("group-window");
-      await expect(dialog.getByTestId("build-sentence").first()).toContainText("ran beside each other");
+      await expect(dialog.getByTestId("build-sentence").first()).toContainText("Sessions 4, 5 and 6 ran beside each other");
       await dialog.getByRole("button", { name: "Edit sentences" }).click();
       // Another sentence, in the builder's own words, written down as text.
       await dialog.getByRole("button", { name: /Add a sentence/ }).click();

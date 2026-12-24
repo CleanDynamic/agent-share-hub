@@ -22,7 +22,7 @@ Checked on `claude/beautiful-cray-5cjm5x` after LP-04. A group is one of the bui
 | The prompt or its picture | What was built |
 |---|---|
 | Picture 04: "Set up by the builder · branches from the session facts". | "Recorded · The builder said · branches from the session facts". The sample link is a recorded one, and the README asks that "set up to" and "recorded" always read differently. |
-| Pictures 04 and 05: "Codex, Cursor and Claude Code work beside each other, each in its own worktree of typed-config." | "Session 4, Session 5 and Session 6 ran beside each other." Two sessions can use one tool, so the chips name sessions. Each session's isolation is in the window's Facts. |
+| Pictures 04 and 05: "Codex, Cursor and Claude Code work beside each other, each in its own worktree of typed-config." | "Sessions 4, 5 and 6 ran beside each other." Two sessions can use one tool, so the chips name sessions. Each session's isolation is in the window's Facts. |
 | Pictures 01 and 02 have no "Open group" on the planner or the fan-out. | Both have it. Without it their windows could not be reached. |
 | Picture 02: the output under the step is 3.1. | It is 3.7: the six conversations are numbered first (LP-01). |
 | Picture 05's Facts: "Elapsed time: 26 minutes". | Left out. Decision 13 keeps start and end times out of the build. |
@@ -46,6 +46,6 @@ Checked on `claude/beautiful-cray-5cjm5x` after LP-04. A group is one of the bui
 
 Run with LP-06's: see `lp-06-before.md`.
 
-## For Miles
+## Decided
 
-- **Should the group's chips name sessions or tools?** Picture 04 names tools ("Codex, Cursor and Claude Code"). I used session numbers because two of the sessions could use the same tool.
+- **The group's sentence names sessions, not tools.** The numbers are written together: "Sessions 4, 5 and 6 ran beside each other", each number its own chip that opens its session. The link keeps each session's key, so the numbers follow when sessions move. A team's sentences still name agents. The loops reference says this replaces the wording in pictures 04 and 05.

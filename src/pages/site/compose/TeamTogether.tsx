@@ -113,13 +113,13 @@ export interface Pick {
 }
 
 /** A chip in a sentence: pressed, it opens its choices, or with none it opens the sentence's editor. */
-export function Chip({ label, name, missing, picks, value, onPick, onPress, phone }: { label: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
+export function Chip({ label, says = label, name, missing, picks, value, onPick, onPress, phone }: { label: string; /** The whole of what a short label stands for, read out: "Session 5" for "5". */ says?: string; name: string; missing?: boolean; picks?: readonly Pick[]; value?: string; onPick?: (value: string) => void; onPress?: () => void; phone: boolean }) {
   const [open, setOpen] = useState(false);
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const style: CSSProperties = { ...CHIP(phone), ...(missing ? { color: t.text2, fontWeight: 400 } : null), ...(state.hovered || open ? { background: hoverFill() } : null), ...ring(state.focusVisible) };
   if (!picks || !onPick) {
     return (
-      <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} onClick={onPress} {...handlers} style={style}>
+      <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} onClick={onPress} {...handlers} style={style}>
         {label}
       </button>
     );
@@ -127,7 +127,7 @@ export function Chip({ label, name, missing, picks, value, onPick, onPress, phon
   if (phone) {
     return (
       <>
-        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} aria-haspopup="dialog" onClick={() => setOpen(true)} {...handlers} style={style}>
+        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} aria-haspopup="dialog" onClick={() => setOpen(true)} {...handlers} style={style}>
           {label}
         </button>
         <PhonePickList open={open} onClose={() => setOpen(false)} title={name} value={value ?? null} groups={[{ items: picks }]} onPick={(next) => onPick(next)} />
@@ -137,7 +137,7 @@ export function Chip({ label, name, missing, picks, value, onPick, onPress, phon
   return (
     <Menu.Root open={open} onOpenChange={setOpen}>
       <Menu.Trigger asChild>
-        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${label}`} {...handlers} style={style}>
+        <button type="button" data-testid="sentence-chip" data-missing={missing || undefined} aria-label={`${name}: ${says}`} {...handlers} style={style}>
           {label}
         </button>
       </Menu.Trigger>

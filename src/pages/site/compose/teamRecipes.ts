@@ -17,7 +17,10 @@ export const CHIP = (phone: boolean): CSSProperties => ({
   ...text(textStep.meta, 500, t.text),
   display: "inline-flex",
   alignItems: "center",
+  justifyContent: "center",
   minHeight: phone ? size.touch : space[6],
+  // A session's number is one digit, and is pressed like any other chip.
+  minWidth: phone ? size.touch : space[6],
   maxWidth: "100%",
   padding: `0 ${space[2]}px`,
   border: 0,

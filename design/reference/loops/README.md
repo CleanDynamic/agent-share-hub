@@ -3,6 +3,7 @@
 The reference for the LP series (`design/prompts/lp-series/`). It holds the decisions, the stored shape, the words, the counts rules, the join table, the import rules, what Copy gives, and the pictures.
 
 - `pictures/`: the CLI fixture build redrawn with the proposal on the real pages. `01` to `10` are reading (build page, windows, the composer's proposal); `11` to `21` are making by hand in the composer; `22` and `23` are the phone. Each is a screenshot of the real page with the change drawn in by `source/groups.js.txt` and `source/making.js.txt`.
+- **Wording that replaces the pictures.** Pictures `04` and `05` say "Codex, Cursor and Claude Code work beside each other". The page says "Sessions 4, 5 and 6 ran beside each other". The group is made of sessions, two can share a tool, and the rows above already show each one's tool. The numbers are written together, and each is its own chip that opens its session. The link stores each session's key, never its number, so the chips stay right when sessions move. A team's sentences still name agents.
 - `research/00-brief.md`: the brief sent to Perplexity. `research/01-loops-parallel-fanout.md`: its report, 19 December 2026, signed links removed. Where this README and the report differ, this README wins.
 - `source/`: the scripts and specs that drew the pictures. Reference only.
 
@@ -17,7 +18,7 @@ The build keeps its one story: part, session, step, the pieces inside a step. Wh
 3. **Five links, in the AG-08 shape.** `repeats`, `parallel` (shown as "works beside"), `each` (new: "starts one for each"), `waits` and `combines`. AG-08's link shape is used as it is; its parts may now be steps (node id) and sessions (session key) as well as agents. Links that belong to a team stay on the team. Links across the build go in `builds.making.links`, beside `sessions_meta`. No table and no migration unless LP-00 finds a reason.
 4. **Sessions that ran at the same time use `parallelWith`.** `sessionFacts.ts` already stores `parallelWith` (the other sessions' keys) and `ownCopy` (the branch or folder). A group of sessions is worked out from them. "Set up to run together" and "recorded as overlapping" stay apart through each link's source.
 5. **Every link says where it came from.** From the file, From Session n, You said, Built in (AG's labels). Never a confidence score.
-6. **Design and history apart.** "Set up to start 20" and "20 recorded" are different sentences. A recorded turn or delegated task points at the version of the definition it used (AG-01 for agents; LP-09 for files and code). Editing a definition never rewrites the turns.
+6. **Design and history apart.** "Set up to start 20" and "20 recorded" are different sentences. A recorded turn or delegated task points at the version of the definition it used (AG-01 for agents; LP-09 for files and code). Editing a definition never rewrites the turns. It never rewrites a loop's four lines either: they stay as they are, and say which version of the file they were read from, until the builder reads them again and confirms (`rule_from`, LP-09).
 7. **A join is an ordinary step.** It is the step that uses the earlier work as inputs (TR-04). What happened decides its kind (table below). Nothing adds a join, an approval or a synthesis on its own.
 8. **Counts say what they count.** Reported, included and at once are separate. Coverage is said ("6 conversations included"). Counts never reconcile into a made-up total.
 9. **Groups follow parts.** Sessions next to each other in one part fold under their group. A session in another part stays in its part and the group links to it ("in Part 3"). Moving a session in the story never changes its facts or links.
@@ -38,6 +39,7 @@ builds.making.links: [
     what?: string,                     // `repeats` only: what repeats, as plain text ("reviews")
     until?: string, limit?: Limit,                 // AG-08's typed limits ("At most 3 review cycles")
     rule?: { when?: string, then?: string, continue?: string, stop?: string },   // a loop's four lines
+    rule_from?: { node: id, version: string },     // LP-09: the file the lines were read from, and its version. Left out when the builder typed them
     counts?: { reported?: number | "not_recorded" | "chosen_during", included?: number, at_once?: number | "not_recorded" },
     tasks?: "chosen_during" | string[],
     joined_in?: id | "not_recorded" | "not_applicable",
@@ -48,6 +50,8 @@ builds.making.links: [
 ```
 
 `what` is AG-08's own field, kept for `repeats` and no other kind. The heading is worked out from it and never stored: "Reviews repeat". With no `what` the heading is "These steps repeat". A name is never guessed from a file.
+
+`rule_from` and `definition.version` answer different questions, and neither is worked out from the other. `rule_from.version` is the version the four lines describe. `definition.version` is the version recorded turns used, and LP-09 sets it when turns are recorded or confirmed.
 
 A definition piece is marked by `payload.defines: [link id]` on the File, Code, Workflow or Prompt that holds it, so Copy knows what to hand over.
 

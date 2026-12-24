@@ -68,7 +68,7 @@ describe("LP-04: a build's sentences", () => {
     };
     expect(text(of("combines"))).toBe("1.2, 1.3 and 1.4 were combined in config-audit.md.");
     expect(text(of("each"))).toBe("Step 3 started one Issue reader v1 or Repro writer v1 for each task. Their replies were combined in config-issues.md.");
-    expect(text(of("parallel"))).toBe("Session 4, Session 5 and Session 6 ran beside each other. Their work came together in Step 14.");
+    expect(text(of("parallel"))).toBe("Sessions 4, 5 and 6 ran beside each other. Their work came together in Step 14.");
     expect(text(of("repeats"))).toBe("Reviews repeat in Step 15, Step 16, Step 17 and Step 18 and stop after 3 review cycles.");
   });
 
@@ -84,7 +84,7 @@ describe("LP-04: a build's sentences", () => {
   it("changes a session, and where the work came together", async () => {
     const stored = edit(build.making as Record<string, unknown>, (link) => link.kind === "parallel");
     await choose(screen.getByRole("button", { name: "Which one: Session 6" }), /^Session 7/);
-    expect(sentences()[0]).toContain("Session 4, Session 5 and Session 7");
+    expect(sentences()[0]).toContain("Sessions 4, 5 and 7");
     expect(stored().find((link) => link.kind === "parallel")?.parts[2]).toEqual({ type: "session", key: groupKey(sessions[6]) });
     await choose(screen.getByRole("button", { name: "Where it came together: Step 14" }), "Not recorded");
     expect(stored().find((link) => link.kind === "parallel")).not.toHaveProperty("joinedIn");

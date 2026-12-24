@@ -217,6 +217,15 @@ describe("LP-06 Part 3: Repeats", () => {
     expect([...(made.defines ?? [])].sort()).toEqual([...said].sort());
   });
 
+  it("a line the builder cleared stays cleared: Edit never reads the file again by itself", () => {
+    const { when: _cleared, ...rule } = cli.links.find((link) => link.id === CLI_LINKS.reviews)!.rule!;
+    const stored = (cli.making.links as Raw[]).map((link) => (link.id === CLI_LINKS.reviews ? { ...link, rule } : link));
+    open({ ...cli, making: { ...cli.making, links: stored } }, { kind: "edit", id: CLI_LINKS.reviews });
+    expect(screen.getByTestId("link-making").textContent).not.toContain("When: ");
+    fireEvent.click(screen.getByTestId("progression-save"));
+    expect(onSave.mock.calls[0][0].link.rule).toEqual(rule);
+  });
+
   it("a file added over the window is the one picked", () => {
     const file = vi.fn();
     const ask = repeats(plain, ["9", "10"]);

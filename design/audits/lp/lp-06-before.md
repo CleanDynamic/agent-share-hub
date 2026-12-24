@@ -63,6 +63,7 @@ Run on LP-04, LP-05 and LP-06 together, in this branch.
 - The loops walk: LP-00 to LP-06 and the contact sheets pass at 1440 and 390.
 - `mv-06` and `mv-07` pass. In `tile-rule/walk`, `sw/groups` and `agents/tools-used`, 19 pass and 3 fail: "TR-11: a phone reads a step", "the prompt window lists what was sent with the step" and "a connection's four parts". All three fail on `main` too.
 
-## For Miles
+## Decided
 
-- **Should a ticked file be read again when it changes?** The four lines are filled from the file when the questions are answered. If a newer version of the file is added later, the group keeps the lines it has until someone presses Edit.
+- **A loop's lines don't update by themselves when their file gets a newer version.** The builder may have edited them, and older turns ran on the older file. LP-09 stores the version they were read from (`rule_from`), tells the builder when there is a newer one, and lets them read the lines again. It is in LP-09's prompt and the loops reference, and nothing of it is built here.
+- **Edit no longer reads the file again.** It used to fill a line the builder had cleared from the file as it is now, so the line came back when they saved. It now shows the lines as they are kept. A file is read only when the builder picks it.

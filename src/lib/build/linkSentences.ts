@@ -1,8 +1,9 @@
 /* LP-04 Part 2: a link of the build as a sentence, in AG-08's shape: words with chips in them. PURE.
 
-   "Session 4, Session 5 and Session 6 ran beside each other. Their work came together in Step 14." A chip is a step, a session, a setup or
-   where the work came together; the page says what each is called (`LinkNames`). What was set up and what was recorded are never the same
-   words. AG-08's other kinds are put through its own `sentenceOf`, with each part's place in the link standing for an agent's id. */
+   "Sessions 4, 5 and 6 ran beside each other. Their work came together in Step 14." A chip is a step, a session, a setup or where the
+   work came together; the page says what each is called (`LinkNames`). Sessions are named and never their tools, which two can share: their
+   numbers are written together, in order, each its own chip. What was set up and what was recorded are never the same words. AG-08's other
+   kinds are put through its own `sentenceOf`, with each part's place in the link standing for an agent's id. */
 
 import { LINK_COPY, linkName, type BuildLink, type BuildLinkPart } from "./buildLinks";
 import { LINK_KINDS, TEAM_WORK_COPY, sentenceOf, limitWords, type Bit, type ChipSlot, type LinkKind, type LinkPart } from "./teamLinks";
@@ -19,6 +20,7 @@ export const LINK_WRITE_COPY = {
 
 export const LINK_SENTENCE_COPY = {
   removed: { step: "Step removed", session: "Session removed", agent: "Setup removed" },
+  sessions: "Sessions",
   chooseSteps: "Choose steps",
   chooseSessions: "Choose sessions",
   chooseStep: "Choose a step",
@@ -47,6 +49,8 @@ export interface LinkSentence {
   /** The builder is shown what is still to choose; a reader only what was said. */
   builder?: boolean;
   nameOf: LinkNames;
+  /** A session's number as the build stands: a link keeps its key and never its number. */
+  numberOf: (key: string) => number | undefined;
   /** False where the page says beside it where the work came together. */
   where?: boolean;
 }
@@ -72,14 +76,39 @@ export function whoOf(link: BuildLink): number[] {
 /** The step that started a fan-out, by its place. */
 const starterOf = (link: BuildLink): number => link.parts.findIndex((part) => part.type === "step");
 
-const joined = (chips: Bit[], last: string): Bit[] => chips.flatMap((chip, at): Bit[] => (at === 0 ? [chip] : [{ text: at === chips.length - 1 ? ` ${last} ` : ", " }, chip]));
+type ChipBit = Extract<Bit, { chip: ChipSlot }>;
+
+/** Each thing a list names, with "and" or "or" before the last. */
+const joined = (named: readonly Bit[][], last: string): Bit[] => named.flatMap((bits, at): Bit[] => (at === 0 ? bits : [{ text: at === named.length - 1 ? ` ${last} ` : ", " }, ...bits]));
+
+/** What a list names: sessions next to each other are one thing, "Sessions 4, 5 and 6", in the order of their numbers. */
+function namedIn(link: BuildLink, who: readonly number[], numberOf: LinkSentence["numberOf"], chip: (at: number) => ChipBit): Bit[][] {
+  const runs: { at: number; number?: number }[][] = [];
+  for (const at of who) {
+    const part = link.parts[at];
+    const number = part.type === "session" ? numberOf(part.key) : undefined;
+    const last = runs[runs.length - 1];
+    if (number !== undefined && last?.[0].number !== undefined) last.push({ at, number });
+    else runs.push([{ at, number }]);
+  }
+  return runs.map((run) => {
+    if (run.length === 1) return [chip(run[0].at)];
+    const inOrder = [...run].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+    const numbers = inOrder.map(({ at, number }): Bit[] => {
+      const whole = chip(at);
+      return [{ ...whole, label: String(number), name: whole.label }];
+    });
+    return [{ text: `${LINK_SENTENCE_COPY.sessions} ` }, ...joined(numbers, "and")];
+  });
+}
 
 /** The link's own sentence, then where its work came together. */
-export function linkBits(link: BuildLink, { builder = false, nameOf, where: saysWhere = true }: LinkSentence): Bit[] {
-  const chip = (at: number, slot: ChipSlot = `who:${at}`): Bit => ({ chip: slot, ...partLabel(link.parts[at], nameOf) });
+export function linkBits(link: BuildLink, { builder = false, nameOf, numberOf, where: saysWhere = true }: LinkSentence): Bit[] {
+  const chip = (at: number, slot: ChipSlot = `who:${at}`): ChipBit => ({ chip: slot, ...partLabel(link.parts[at], nameOf) });
   const recorded = link.intent !== "set_up";
-  const who = whoOf(link).map((at) => chip(at));
-  const list = (none: string, last = "and"): Bit[] => (who.length > 0 ? [...joined(who, last), ...(builder ? [{ text: " " }, { chip: "add", label: LINK_SENTENCE_COPY.add, missing: true } as Bit] : [])] : builder ? [{ chip: "add", label: none, missing: true }] : []);
+  const who = whoOf(link);
+  const named = namedIn(link, who, numberOf, chip);
+  const list = (none: string, last = "and"): Bit[] => (who.length > 0 ? [...joined(named, last), ...(builder ? [{ text: " " }, { chip: "add", label: LINK_SENTENCE_COPY.add, missing: true } as Bit] : [])] : builder ? [{ chip: "add", label: none, missing: true }] : []);
   const stops = (link.what ? /s$/i.test(link.what) : who.length !== 1) ? "stop" : "stops";
   const limit: Bit[] = link.limit ? [{ text: `${link.until ? "," : ""} and ${stops} after ` }, { chip: "limit", label: limitWords(link.limit) }] : [];
   /** "Their work came together in Step 14." */
@@ -103,7 +132,7 @@ export function linkBits(link: BuildLink, { builder = false, nameOf, where: says
     case "each": {
       const at = starterOf(link);
       const by: Bit = at < 0 ? { chip: "from", label: LINK_SENTENCE_COPY.chooseStep, missing: true } : chip(at, "from");
-      const setups = who.length > 0 ? joined(who, "or") : [{ text: "agent" }];
+      const setups = who.length > 0 ? joined(named, "or") : [{ text: "agent" }];
       return [...(at < 0 && !builder ? [{ text: "A step" }] : [by]), { text: recorded ? " started one " : " is set up to start one " }, ...setups, { text: " for each task." }, ...together(recorded ? "Their replies were combined in" : "Their replies are combined in")];
     }
     case "waits": {

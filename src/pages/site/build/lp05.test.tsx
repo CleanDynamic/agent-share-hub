@@ -173,7 +173,7 @@ describe("LP-05: a group's own window", () => {
     expect(within(dialog).getByRole("heading", { name: "3 sessions ran beside each other" })).toBeTruthy();
     expect(text(dialog, "group-window-members")).toContain("Session 4Wire the commands · Codexfeat/wire-commands · Git worktree");
     expect(text(dialog, "group-window-members")).toContain("in Part 3");
-    expect(text(dialog, "group-window-sentences")).toContain("Session 4, Session 5 and Session 6 ran beside each other.");
+    expect(text(dialog, "group-window-sentences")).toContain("Sessions 4, 5 and 6 ran beside each other.");
     expect(text(dialog, "group-window-joined")).toContain("Step 14Merge the three branches");
     // A fact nobody recorded says so, for the session it is of.
     expect(text(dialog, "group-window-facts")).toContain("Session 6: Not recorded");

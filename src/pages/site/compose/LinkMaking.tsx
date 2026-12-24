@@ -187,7 +187,7 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
   const [by, setBy] = useState<RepeatsBy | null>(() => repeatsBy(flow.link));
   const [picked, setPicked] = useState<string | null>(flow.link?.definition?.node ?? null);
   const [words, setWords] = useState("");
-  /** Only what the builder typed: a line they left is the one the file says, whichever file that is. */
+  /** Only what the builder typed or kept: a line they left is the one the file they pick says, whichever file that is. */
   const [typed, setTyped] = useState<LinkRule>(() => ruleWords(flow.link));
   const [what, setWhat] = useState(flow.link?.what ?? "");
   const [ticked, setTicked] = useState<string[] | null>(() => (flow.link ? [...new Set([...(flow.link.definition ? [flow.link.definition.node] : []), ...pieces.definers(flow.link.id).map((piece) => piece.id)])] : null));
@@ -199,11 +199,13 @@ function Repeats({ flow, build, pieces, phone, adds, onSave, onClose, start }: F
     adding.taken();
   }
   const file = by === "file" ? picked : null;
+  /** The file the loop already names: its lines may be the builder's by now, and nothing is read into them again by itself. */
+  const kept = by === "file" && repeatsBy(flow.link) === "file" && picked === flow.link?.definition?.node;
   const read = useMemo((): LinkRule => {
-    const found = by === "file" ? files.find((one) => one.id === picked) : undefined;
+    const found = by === "file" && !kept ? files.find((one) => one.id === picked) : undefined;
     const lines = found ? ruleOfFile(found.name, found.text) : by === "words" ? ruleOfWords(words) : {};
     return Object.fromEntries(Object.entries(lines).map(([key, line]) => [key, line.charAt(0).toUpperCase() + line.slice(1)]));
-  }, [by, picked, words, files]);
+  }, [kept, by, picked, words, files]);
   const rule: LinkRule = { ...read, ...typed };
   const defines = ticked ?? (file ? [file] : []);
   const held = () => ({ by, picked, words, typed, what, ticked });

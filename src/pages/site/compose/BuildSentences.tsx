@@ -37,6 +37,9 @@ export interface SentencePieces {
   steps: readonly Step[];
 }
 
+/** What the sentences call each part, as the build stands. */
+const namesIn = ({ nameOf, session }: LinkPieces) => ({ nameOf, numberOf: (key: string) => session(key)?.number });
+
 /** The choices of one chip: only the kinds of part the sentence takes there. */
 function picksFor(link: BuildLink, slot: ChipSlot, { sessions, steps, pieces }: SentencePieces): { picks: Pick[]; partOf: (value: string) => BuildLinkPart | null } {
   const step = (one: Step): [Pick, BuildLinkPart] => [{ value: `step:${one.id}`, label: `${stepWord(one.number)} · ${stepTitle(one)}` }, { type: "step", node: one.id }];
@@ -54,12 +57,12 @@ function picksFor(link: BuildLink, slot: ChipSlot, { sessions, steps, pieces }: 
 /** One sentence to read: its chips go to their pieces. `where` false: the page says beside it where the work came together. */
 export function ReadSentence({ link, pieces, onOpen, where }: { link: BuildLink; pieces: LinkPieces; onOpen?: (part: BuildLinkPart) => void; where?: boolean }) {
   const phone = useIsPhone();
-  const bits = linkBits(link, { nameOf: pieces.nameOf, where });
+  const bits = linkBits(link, { ...namesIn(pieces), where });
   if (bits.length === 0) return null;
   const chip = (bit: Extract<Bit, { chip: ChipSlot }>): ReactNode => {
     const part = partAt(link, bit.chip);
     const goes = part && !bit.missing && "node" in part ? part : part && !bit.missing && "key" in part ? part : null;
-    return goes && onOpen ? <Chip label={bit.label} name={SENTENCES_COPY.part} phone={phone} onPress={() => onOpen(goes)} /> : bit.label;
+    return goes && onOpen ? <Chip label={bit.label} says={bit.name} name={SENTENCES_COPY.part} phone={phone} onPress={() => onOpen(goes)} /> : bit.label;
   };
   return (
     <p data-testid="build-sentence" style={SENTENCE}>
@@ -153,7 +156,7 @@ export function BuildSentences({ links, from, about, phone, onChange, onRemove }
     <div data-testid="build-sentences">
       <div role="list" aria-label={TEAM_WORK_COPY.what}>
         {shown.map((link) => {
-          const bits = linkBits(link, { nameOf: from.pieces.nameOf, builder: true });
+          const bits = linkBits(link, { ...namesIn(from.pieces), builder: true });
           const open = editing === link.id;
           return (
             <div key={link.id} role="listitem" data-testid="sentence" style={SENTENCE_ROW}>
@@ -168,8 +171,9 @@ export function BuildSentences({ links, from, about, phone, onChange, onRemove }
                     const last = without && saysEnough(without) ? [{ value: NONE, label: bit.chip === "by" ? TOGETHER_COPY.notSaid : TOGETHER_COPY.takeOut }] : [];
                     return (
                       <Chip
-                        key={at}
+                        key={bit.chip}
                         label={bit.label}
+                        says={bit.name}
                         name={bit.chip === "by" ? SENTENCES_COPY.where : SENTENCES_COPY.part}
                         missing={bit.missing}
                         phone={phone}
