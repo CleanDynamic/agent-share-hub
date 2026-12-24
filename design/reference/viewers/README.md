@@ -25,8 +25,8 @@ All of it was drawn on the live build page (`/b2/<slug>`, the BP example build) 
 | `openbuilds-five-viewers.mp4` | Outputs, the live result, code, rebuilds and dataset samples, desktop then phone for each (2:41) |
 | `source/panel-kit.js.txt` | The panel and the phone block: every measurement and the comment box |
 | `source/suggestion-viewer.js.txt`, `source/five-viewers.js.txt` | The prototype viewers |
-| `source/*.spec.ts.txt` | The walks and the panel stills. Paths point at the files here and at `design/audits/vw/` |
-| `source/fixture-suggestions.ts.txt` | What the suggestion film adds to the BP fixture |
+| `e2e/viewers/*.spec.ts` | The walks and the panel stills, moved out of `source/` by VW-00 and driving the real viewers. Their frames go to `design/audits/vw/` |
+| `e2e/viewers/fixture-suggestions.ts`, `fixture-viewers.ts` | What the walks add to the BP fixture. Test only |
 | `source/assets/` | The made-up outputs the films used (see "Made up for the films") |
 
 ## The panel (desktop)

@@ -11,7 +11,7 @@ Plan file. Record every output kind ST-00's and VW-00's audits found, and for ea
 - how its source is signed;
 - what draws it today.
 
-Record Decision 5's state: whether a safe way to run an HTML artifact exists.
+Record Decision 5's state: whether `VITE_ARTIFACT_FRAME_URL` is set and the second Netlify site answers.
 
 ## Part 1: items
 
@@ -32,7 +32,7 @@ Each item knows its step, the step that made it, its kind, its size and its sign
 
 As the reference README's table says:
 - **Text:** reads full width.
-- **HTML artifact:** runs live, fenced as Decision 5 says, or falls back to its picture and Open.
+- **HTML artifact:** runs live from the page in `artifact-frame/`, at `VITE_ARTIFACT_FRAME_URL`, fenced as Decision 5 says. This part builds that page, its policy and the message that carries the HTML to it. With the setting absent it falls back to its picture, or the file's card, with Download and no "Open in a new tab".
 - **Picture:** as the picture viewer.
 - **PDF and documents:** page down with "Page n of m".
 - **Audio:** shows its waveform, worked out from the file in the browser.
@@ -54,5 +54,7 @@ Draw each with what the repo has. List any kind that needs more.
   - the items and their order;
   - each kind picks its stage;
   - the HTML frame has `sandbox="allow-scripts"` and never `allow-same-origin`;
-  - the fallback shows when running is not allowed.
+  - the fallback shows when `VITE_ARTIFACT_FRAME_URL` is not set, with Download and nothing that opens the artifact;
+  - the page's policy allows inline scripts and no network, forms or top navigation, and names only OpenBuilds as its framer;
+  - nothing makes a `blob:` or same-address page out of an artifact.
 - **Playwright:** the outputs section of the five-viewers walk at both sizes.
