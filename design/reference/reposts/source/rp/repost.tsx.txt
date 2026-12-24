@@ -1,0 +1,7 @@
+import type { Piece } from "./drafts";
+import { createContext, useContext } from "react";
+export type Target = { kind: "build"; slug: string } | { kind: "session"; slug: string; key: string } | { kind: "step"; slug: string; id: string } | { kind: "post"; id: string } | { kind: "help"; id: string };
+export const keyOf = (x: Target): string => (x.kind === "build" ? `build:${x.slug}` : x.kind === "session" ? `session:${x.slug}:${x.key}` : x.kind === "step" ? `step:${x.slug}:${x.id}` : `${x.kind}:${x.id}`);
+export interface Reposts { isOn: (key: string) => boolean; count: (key: string) => number; press: (target: Target) => void; openStep: (id: string, from?: HTMLElement | null) => void; openSession: (key: string, step?: string | null) => void; openCopy: (piece: Piece, at?: string) => void; openPost: (id: string, reply?: boolean) => void }
+export const RepostContext = createContext<Reposts>({ isOn: () => false, count: () => 0, press: () => undefined, openStep: () => undefined, openSession: () => undefined, openCopy: () => undefined, openPost: () => undefined });
+export const useReposts = () => useContext(RepostContext);

@@ -1,0 +1,14 @@
+/* A step's own tile inside a card: the step and its words; what it took in and made is one line under them. */
+.rp-tile [data-testid="drag-handle-slot"],.rp-read [data-testid="drag-handle-slot"],.rp-read [data-testid="output-slot"]{display:none!important}
+.rp-tile [data-testid="step-inputs"],.rp-tile [data-testid="sent-with"],.rp-tile [data-testid="prompt-reply"],.rp-tile [data-testid="step-foot"]{display:none!important}
+.rp-tile [data-testid="prompt-body"]{white-space:normal!important;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:4!important;overflow:hidden}
+.rp-tile[data-tight] [data-testid="prompt-body"]{-webkit-line-clamp:1!important}
+.rp-bare,.rp-bare:focus,.rp-bare:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
+.rp-tile [data-testid="step-card"]{background:transparent!important;box-shadow:none!important}
+.rp-tile .rp-t,.rp-tile [data-rp-title]{white-space:normal!important}
+textarea.rp-post{min-height:40px!important;background:transparent!important;border-radius:0!important}
+textarea.rp-say{background:var(--control)!important;border-radius:22px!important}
+.rp-copy [data-testid="prompt-body"]{white-space:pre-wrap!important;-webkit-line-clamp:none!important;display:block!important;overflow:visible!important}
+.rp-copy h3{white-space:normal!important}
+textarea::placeholder{color:var(--label)}
+.rp-tile h3{white-space:normal!important}

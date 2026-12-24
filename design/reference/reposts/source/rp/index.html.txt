@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reposts and full sessions, on the site</title>
+<meta name="claude:search" content="A working prototype of reposting on OpenBuilds, drawn with the site's own components. Press through the Home feed, reposts of reposts, the repost window, writing a thread, a thread with replies that carry work from drafts, the step viewer, a whole session in the viewer and what shows when work is edited or removed. Phone and desktop sizes on any screen, dark and light.">
+<style>
+@font-face{font-family:Geist;src:url(fonts/Geist-Variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#050605;--bar:#121513;--ink:#EDEFEC;--soft:#A4AAA5;--ctl:#242925;color-scheme:dark}
+:root[data-room=noon]{--bg:#e9ecea;--bar:#fff;--ink:#141715;--soft:#59605b;--ctl:#e3e7e4;color-scheme:light}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/20px Geist,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+header{flex:none;background:var(--bar);display:flex;align-items:center;gap:12px;padding:0 12px}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1}nav::-webkit-scrollbar{display:none}
+nav button{flex:none;height:44px;padding:0 12px;color:var(--soft);font-weight:500;position:relative}
+nav button[aria-current=true]{color:var(--ink)}nav button[aria-current=true]::after{content:"";position:absolute;inset:auto 12px 0;height:3px;border-radius:2px;background:#6BE2A0}
+.set{display:flex;gap:4px;flex:none;background:var(--ctl);border-radius:8px;padding:3px}.set button{height:32px;padding:0 12px;border-radius:6px;font-size:14px;color:var(--soft)}.room{flex:none;height:36px;padding:0 14px;border-radius:8px;background:var(--ctl);font-size:14px;font-weight:500}.set button[aria-pressed=true]{background:var(--bar);color:var(--ink)}
+#say{flex:none;margin:0;padding:10px 16px;color:var(--soft);font-size:14px;text-align:center;text-wrap:balance}
+#stage{flex:1;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;position:relative}
+iframe{border:0;display:block;background:#050605;flex:none}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft)}
+.wide #stage{padding:0 0 16px}.wide .p iframe{border-radius:28px;box-shadow:0 0 0 1px var(--ctl)}
+.near{display:none}#pan{display:none}
+@media(max-width:767px){header{flex-wrap:wrap;gap:0 8px;padding:0 12px 8px}nav{flex:1 0 100%}.size{margin-right:auto}.set button{height:36px}.room,.near{height:42px}.d .near{display:block;flex:none;padding:0 14px;border-radius:8px;background:var(--ctl);font-size:14px;font-weight:500}.d.z #pan{display:block;flex:none;height:36px;width:calc(100% - 32px);margin:0 16px;accent-color:#6BE2A0}.d #say{display:none}#say{padding:8px 12px;font-size:13px;line-height:18px}.set button{padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<header><nav aria-label="Views" id="nav"></nav>
+<div class="set size" role="group" aria-label="Size"><button data-s="phone">Phone</button><button data-s="desktop">Desktop</button></div>
+<button id="near" class="near">Zoom in</button><button id="room" class="room">Light</button></header>
+<input id="pan" type="range" min="0" max="100" value="50" aria-label="Move left and right"><p id="say"></p><div id="stage"><span id="wait">Loading the site’s components</span></div>
+<script>{
+const V=[["feed","Feed","Press any repost, step, session or picture. Example data; the clients and figures are made up."],
+["write","Write a thread","A repost with a second post, carrying a step from your draft. Press Attach work to add more."],
+["thread","Thread","A repost that became a thread. Reply to it, and attach a session or step of your own."],
+["chain","Reposts of reposts","The same step, passed on five ways. Switch it to a session or the whole build."],
+["window","Repost window","The exact step under your words. Press This step to switch to the session or the whole build."],
+["step","Step","Repost passes on this step. Session 3 opens the whole session at it."],
+["session","Session","Every step open in one scroll. Each step has its own Repost, and so does the session."],
+["states","Changed or removed","What a repost shows once the work or a post in it has changed."]];
+const $=i=>document.getElementById(i),root=document.documentElement;let view="feed",size=innerWidth>=1000?"desktop":"phone",room="dusk",near=false,f=null;
+$("nav").innerHTML=V.map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join("");
+const tell=m=>f&&f.contentWindow.postMessage(m,"*");
+const fit=()=>{const s=$("stage"),w=s.clientWidth,h=s.clientHeight,big=innerWidth>=768;document.body.classList.toggle("wide",big);s.classList.toggle("p",size==="phone");if(!f)return;
+ if(!big&&size==="desktop"){const k=near?Math.min(1,(w-12)/600):w/1280,H=near?h/k:Math.max(820,h/k);f.style.cssText=`position:absolute;left:0;top:0;width:1280px;height:${H}px;transform-origin:0 0;transform:translateX(${near?-(1280*k-w)*$("pan").value/100:0}px) scale(${k})`;return}
+ if(!big){f.style.cssText=`width:${w}px;height:${h}px`;return}
+ const H=h-16;if(size==="phone"){const k=Math.min(1,H/844);f.style.cssText=`width:390px;height:844px;transform:scale(${k});transform-origin:top center`}
+ else{const W=Math.max(1200,w),k=w/W;f.style.cssText=`width:${W}px;height:${h/k}px;transform:scale(${k});transform-origin:top center`}};
+const mark=()=>{document.body.classList.toggle("d",size==="desktop");document.body.classList.toggle("z",near);$("near").textContent=near?"Zoom out":"Zoom in";document.querySelectorAll("[data-v]").forEach(b=>{const on=b.dataset.v===view;b.setAttribute("aria-current",on);if(on)b.scrollIntoView({block:"nearest",inline:"center"})});document.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===size));$("say").textContent=V.find(v=>v[0]===view)[2];$("room").textContent=room==="dusk"?"Light":"Dark";root.dataset.room=room};
+const mid={feed:50,write:50,thread:50,chain:50,window:50,step:100,session:0,states:50};const go=v=>{$("pan").value=mid[v]??50;view=V.some(x=>x[0]===v)?v:"feed";mark();fit();tell({rp:"show",view});try{history.replaceState(null,"","#"+view)}catch(e){}};
+addEventListener("message",e=>{if(f&&e.source===f.contentWindow&&e.data&&e.data.rp==="ready"){$("wait")?.remove();tell({rp:"theme",theme:room});tell({rp:"show",view})}});
+addEventListener("resize",fit);addEventListener("hashchange",()=>go(location.hash.slice(1)));
+$("nav").onclick=e=>{const b=e.target.closest("[data-v]");if(b)go(b.dataset.v)};
+document.querySelector(".size").onclick=e=>{const b=e.target.closest("[data-s]");if(b){size=b.dataset.s;mark();fit();tell({rp:"show",view:"feed"});setTimeout(()=>tell({rp:"show",view}),150)}};
+$("near").onclick=()=>{near=!near;mark();fit()};$("pan").oninput=fit;
+$("room").onclick=()=>{room=room==="dusk"?"noon":"dusk";mark();tell({rp:"theme",theme:room})};
+view=V.some(x=>x[0]===location.hash.slice(1))?location.hash.slice(1):"feed";mark();
+f=document.createElement("iframe");f.title="The site with reposts";f.src="app.html#"+view;$("stage").append(f);fit();
+}</script></body></html>

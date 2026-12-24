@@ -1,0 +1,513 @@
+diff --git a/e2e/build-page/build.ts b/e2e/build-page/build.ts
+index 42dea8e85..7627ed37b 100644
+--- a/e2e/build-page/build.ts
++++ b/e2e/build-page/build.ts
+@@ -91,7 +91,7 @@ export const nodes = [
+   node(8, "repo", S.engine, null, { step: true, url: "github.com/planning-desk/iht-engine", ownership: "own", description: "The desk's calculation engine and its tests.", usage: ["dependency"], language: "TypeScript", licence_spdx: "UNLICENSED", author: "planning-desk" }),
+   node(9, "prompt", S.engine, "Write the engine from the rules table", { model: "Opus 5.5", uses: [out(3), out(7)], text: "In iht-engine, write src/engine/iht.ts from iht-rules-2026-27.md. Pure functions only: residenceBand with the taper and a transferred band, reliefOn with the £2.5m allowance and 50% above it, estateOf that adds the pension only for deaths from 6 April 2027, and rateFor with the 36% charity rate. Every figure is a named constant with the tax year in a comment. Then run it over estates-clean.csv and show me five estates in full.", reply: "Wrote iht.ts with 5 constants and 4 functions. Ran 238 estates; C-0147 owes £2,575,800 for a death after 6 April 2027 and £2,041,200 before it." }),
+   node(10, "code", S.engine, "src/engine/iht.ts", { source: ENGINE, language: "ts", filename: "src/engine/iht.ts", tool: "claude-code", made_by: N[9] }),
+-  node(11, "eval_run", S.engine, "Engine matches 40 worked cases", { tested: "Runs iht.ts over 40 estates worked by hand by the desk's tax specialist", passing: "Every tax figure matches to the pound", passed: 40, total: 40, run_at: "2026-11-26", uses: [out(10)], cases: [{ input: "C-0147, death 1 May 2027", expected: "£2,575,800", actual: "£2,575,800", passed: true }, { input: "C-0147, death 1 Dec 2026", expected: "£2,041,200", actual: "£2,041,200", passed: true }, { input: "C-0212, farmland £3.2m", expected: "£2,062,000", actual: "£2,062,000", passed: true }, { input: "C-0455, second death", expected: "£132,000", actual: "£132,000", passed: true }] }),
++  node(11, "eval_run", S.engine, "Engine matches 40 worked cases", { tested: "Runs iht.ts over 40 estates worked by hand by the desk's tax specialist", passing: "Every tax figure matches to the pound", passed: 40, total: 40, run_at: "2026-11-26", uses: [out(10)], cases: [] }),
+   node(12, "prompt", S.engine, "Property tests for the taper", { model: "Sonnet 5.5", uses: [out(10)], text: "Add property-based tests with fast-check: the residence band never rises as the estate grows; relief is never more than the qualifying value; moving a death across 6 April 2027 changes the estate by exactly the pension value.", reply: "3 properties, 1,000 runs each, all pass." }),
+ 
+   node(13, "prompt", S.edges, "Find the edge cases a banker will meet", { model: "GPT-5.5", uses: [out(10)], text: "Read src/engine/iht.ts. List the estates where a banker's rough sum goes wrong: an estate over £2.35m with one residence band, a second death with both bands transferred, a pension that pushes an estate past the taper, farmland over £2.5m with a spouse's unused allowance. Write each as a failing test first.", reply: "7 edge cases; 2 failed first (transferred residence band, the pension date) and pass now." }),
+@@ -175,7 +175,7 @@ const grid = (step: number | null, ...items: number[]) => ({ type: "postMediaGri
+ export const postDoc = {
+   type: "doc",
+   content: [
+-    p(t("A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at Coutts in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.")),
++    p(t("A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at a bank in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.")),
+     p(t("Every client and figure here is hypothetical.")),
+     grid(17, 0),
+     { type: "postBreak" },
+diff --git a/e2e/build-page/copy.expected.txt b/e2e/build-page/copy.expected.txt
+index 09583ca64..2ef9a234f 100644
+--- a/e2e/build-page/copy.expected.txt
++++ b/e2e/build-page/copy.expected.txt
+@@ -2,7 +2,7 @@ Inheritance tax desk calculator
+ 
+ A Claude artifact a private banker uses to work out a client's inheritance tax bill under the 2026/27 rules, from hypothetical test data to a printed summary.
+ 
+-A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at Coutts in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.
++A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at a bank in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.
+ Every client and figure here is hypothetical.
+ 
+ The figures come from the rules table, gathered in Gemini with web search. The engine matches 40 estates worked by hand to the pound.
+diff --git a/src/components/brand/glyphs.ts b/src/components/brand/glyphs.ts
+index 4e2946c5d..ab8790f89 100644
+--- a/src/components/brand/glyphs.ts
++++ b/src/components/brand/glyphs.ts
+@@ -38,7 +38,8 @@ export const GLYPHS = {
+   comment: "M2.75 3.75h10.5v7H7l-3 2.5v-2.5H2.75z",
+   save: "M4.5 2.75h7v10.5L8 10.75l-3.5 2.5z",
+   share: "M8 2.5v8M5 5.5l3-3 3 3M3.5 9.5v4h9v-4",
+-  rebuild: "M12.75 3v3h-3M3.25 13v-3h3M12.4 6A4.75 4.75 0 0 0 3.6 5.25M3.6 10a4.75 4.75 0 0 0 8.8.75",
++  rebuild: "M8 6.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM3.9 13.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM12.1 13.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM8 6.4v1.1M3.9 10V9.2c0-1 .7-1.7 1.7-1.7h4.8c1 0 1.7.7 1.7 1.7v.8",
++  repost: "M2.5 7.2V5.9c0-1 .8-1.8 1.8-1.8h8.2M10.4 2l2.1 2.1-2.1 2.1M13.5 8.8v1.3c0 1-.8 1.8-1.8 1.8H3.5M5.6 14l-2.1-2.1 2.1-2.1",
+   listBullet: "M6.5 4.5h7M6.5 8h7M6.5 11.5h7M3 4.25h.5v.5H3zM3 7.75h.5v.5H3zM3 11.25h.5v.5H3z",
+   listNumber: "M6.5 4.5h7M6.5 8h7M6.5 11.5h7M2.75 3.25v2.5M2.25 7h1.5l-1.5 2h1.5M2.25 10.75h1.5l-.75 1 .75 1h-1.5",
+   italic: "M9.5 3.5h-3M9.5 12.5h-3M9 3.5l-2 9",
+diff --git a/src/components/brand/mobileIcons.ts b/src/components/brand/mobileIcons.ts
+index 23a66cbfe..b027e79d6 100644
+--- a/src/components/brand/mobileIcons.ts
++++ b/src/components/brand/mobileIcons.ts
+@@ -28,7 +28,8 @@ export const MOBILE_ICONS = {
+   heart: `<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z"/>`,
+   heartf: `<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z" fill="currentColor"/>`,
+   reply: `<path d="M12 4a8 8 0 0 0-6.9 12L4 20l4-1.1A8 8 0 1 0 12 4z"/>`,
+-  rebuild: `<rect x="3" y="4" width="10" height="3" rx="1.5"/><path d="M14.5 5.5H16a3.5 3.5 0 0 1 3.5 3.5v3"/><path d="m17 10 2.5 2.5L22 10"/><rect x="11" y="17" width="10" height="3" rx="1.5"/><path d="M9.5 18.5H8A3.5 3.5 0 0 1 4.5 15v-3"/><path d="M2 14l2.5-2.5L7 14"/>`,
++  rebuild: `<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M12 8.4V12M6 15.6V14a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1.6"/>`,
++  repost: `<path d="M4 11V8.5A2.5 2.5 0 0 1 6.5 6H19M16 3l3 3-3 3M20 13v2.5a2.5 2.5 0 0 1-2.5 2.5H5M8 21l-3-3 3-3"/>`,
+   save: `<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/>`,
+   savef: `<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z" fill="currentColor"/>`,
+   copy: `<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>`,
+diff --git a/src/components/build/stepViewer/DesktopStepViewer.tsx b/src/components/build/stepViewer/DesktopStepViewer.tsx
+index a0440b613..cfcfcd4ff 100644
+--- a/src/components/build/stepViewer/DesktopStepViewer.tsx
++++ b/src/components/build/stepViewer/DesktopStepViewer.tsx
+@@ -16,6 +16,8 @@ import type { StepViewerItem, StepViewerStep } from "@/lib/build/stepViewer";
+ import { t } from "@/lib/theme/tokens";
+ import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+ 
++import { Place, StepMore } from "../../../../rp/place";
++import { useReposts } from "../../../../rp/repost";
+ import { ResultCard, StepCard } from "./StepCard";
+ import { StepLinks } from "./StepLinks";
+ import { STEP_VIEWER_COPY, itemCounter, itemTitle, placeLine } from "./stepViewerCopy";
+@@ -30,8 +32,8 @@ function Lines({ item, props }: { item: StepViewerItem; props: StepLayoutProps }
+   const title = item.kind === "step" ? item.title : item.buildTitle;
+   return (
+     <>
+-      <p style={{ margin: 0, fontFamily: DM_MONO, fontSize: P.placeSize, lineHeight: "18px", color: t.label }}>{item.kind === "step" ? placeLine(item.place, true) : STEP_VIEWER_COPY.endOfBuild(item.steps)}</p>
+-      {title ? <h2 style={{ margin: `${P.titleBelow}px 0 0`, fontFamily: FIGTREE, fontSize: P.titleSize, lineHeight: `${P.titleLine}px`, fontWeight: P.titleWeight, color: t.text, overflowWrap: "anywhere" }}>{title}</h2> : null}
++      <p style={{ margin: 0, fontFamily: DM_MONO, fontSize: P.placeSize, lineHeight: "18px", color: t.label }}>{item.kind === "step" ? <Place place={item.place} day id={item.id} /> : STEP_VIEWER_COPY.endOfBuild(item.steps)}</p>
++      {title ? <h2 style={{ margin: `${P.titleBelow}px 0 0`, fontFamily: FIGTREE, fontSize: P.titleSize, lineHeight: `${P.titleLine}px`, fontWeight: P.titleWeight, color: t.text, overflowWrap: "anywhere", display: "flex", alignItems: "flex-start", gap: 8 }}><span style={{ flex: 1 }}>{title}</span>{item.kind === "step" ? <StepMore /> : null}</h2> : null}
+       {item.kind === "step" && item.sentWith.length + item.made.length + item.usedIn.length + (item.madeBy ? 1 : 0) > 0 ? (
+         <div style={{ marginTop: P.linksBelow }}>
+           <StepLinks item={item} phone={false} steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} />
+@@ -47,14 +49,16 @@ function StepBar({ item, props, onSuggest }: { item: StepViewerStep; props: Step
+   const { published } = source.build;
+   const { suggestions } = actions.counts(item);
+   const saved = actions.isSaved(item.id);
++  const rp = useReposts();
++  const rk = `step:${source.build.slug}:${item.id}`;
+   return (
+     <BarGroup>
++      {published ? <BarButton label={rp.isOn(rk) ? "Undo repost" : "Repost"} icon="repost" pressed={rp.isOn(rk)} count={rp.count(rk)} noun={["repost", "reposts"]} onPress={() => rp.press({ kind: "step", slug: source.build.slug, id: item.id })} testId="step-repost" /> : null}
+       {actions.builder ? (
+         <BarButton label={STEP_WINDOW_COPY.edit} icon="compose" count={suggestions} noun={STEP_VIEWER_COPY.nouns.suggestion} onPress={() => actions.onEdit(item.id)} testId="step-edit" />
+       ) : published ? (
+         <BarButton label={STEP_WINDOW_COPY.suggest} icon="compose" count={suggestions} noun={STEP_VIEWER_COPY.nouns.suggestion} onPress={onSuggest} testId="step-suggest" />
+       ) : null}
+-      {published ? <BarButton label={STEP_WINDOW_COPY.rebuild} icon="rebuild" onPress={() => actions.onRebuild(item.id)} testId="step-rebuild" /> : null}
+       <BarButton label={STEP_VIEWER_COPY.copy} icon="copy" onPress={() => actions.onCopy(item)} testId="step-copy" />
+       {published ? <BarButton label={saved ? STEP_VIEWER_COPY.unsave : STEP_VIEWER_COPY.save} icon={saved ? "savef" : "save"} pressed={saved} onPress={() => actions.onSave(item.id)} testId="step-save" /> : null}
+     </BarGroup>
+diff --git a/src/components/build/stepViewer/PhoneStepViewer.tsx b/src/components/build/stepViewer/PhoneStepViewer.tsx
+index a0e981e33..173c36f3a 100644
+--- a/src/components/build/stepViewer/PhoneStepViewer.tsx
++++ b/src/components/build/stepViewer/PhoneStepViewer.tsx
+@@ -16,6 +16,8 @@ import { pieceHash } from "@/lib/build/addresses";
+ import type { StepViewerItem, StepViewerResult, StepViewerStep } from "@/lib/build/stepViewer";
+ import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+ 
++import { Place, StepMore } from "../../../../rp/place";
++import { useReposts } from "../../../../rp/repost";
+ import { ConversationSheet } from "./ConversationSheet";
+ import { ResultCard, StepCard } from "./StepCard";
+ import { StepLinks } from "./StepLinks";
+@@ -36,15 +38,17 @@ function StepPills({ item, props, onSheet }: { item: StepViewerStep; props: Step
+   const comment = useRef<HTMLButtonElement | null>(null);
+   const suggest = useRef<HTMLButtonElement | null>(null);
+   const saved = actions.isSaved(item.id);
++  const rp = useReposts();
++  const rk = `step:${source.build.slug}:${item.id}`;
+   return (
+     <PillGroup>
+       {published ? <Pill ref={comment} label={STEP_WINDOW_COPY.comment} icon="reply" count={counts.comments} noun={STEP_VIEWER_COPY.nouns.comment} onPress={() => comment.current && onSheet("comment", comment.current)} testId="step-comment" /> : null}
++      {published ? <Pill label={rp.isOn(rk) ? "Undo repost" : "Repost"} icon="repost" pressed={rp.isOn(rk)} count={rp.count(rk)} noun={["repost", "reposts"]} onPress={() => rp.press({ kind: "step", slug: source.build.slug, id: item.id })} testId="step-repost" /> : null}
+       {actions.builder ? (
+         <Pill label={STEP_WINDOW_COPY.edit} icon="compose" count={counts.suggestions} noun={STEP_VIEWER_COPY.nouns.suggestion} onPress={() => actions.onEdit(item.id)} testId="step-edit" />
+       ) : published ? (
+         <Pill ref={suggest} label={STEP_WINDOW_COPY.suggest} icon="compose" count={counts.suggestions} noun={STEP_VIEWER_COPY.nouns.suggestion} onPress={() => suggest.current && onSheet("suggest", suggest.current)} testId="step-suggest" />
+       ) : null}
+-      {published ? <Pill label={STEP_WINDOW_COPY.rebuild} icon="rebuild" onPress={() => actions.onRebuild(item.id)} testId="step-rebuild" /> : null}
+       <Pill round label={STEP_VIEWER_COPY.copy} icon="copy" onPress={() => actions.onCopy(item)} testId="step-copy" />
+       {published ? <Pill round label={saved ? STEP_VIEWER_COPY.unsave : STEP_VIEWER_COPY.save} icon={saved ? "savef" : "save"} pressed={saved} onPress={() => actions.onSave(item.id)} testId="step-save" /> : null}
+     </PillGroup>
+@@ -55,10 +59,10 @@ function StepBlock({ item, props, onSheet }: { item: StepViewerStep; props: Step
+   const { build } = props.source;
+   return (
+     <>
+-      <h2 title={item.title} style={titleStyle}>
++      <div style={{ display: "flex", alignItems: "flex-start", gap: 8, color: PICTURE_INK }}><h2 title={item.title} style={{ ...titleStyle, flex: 1 }}>
+         {item.title}
+-      </h2>
+-      <p style={placeStyle}>{placeLine(item.place, false)}</p>
++      </h2><StepMore /></div>
++      <p style={placeStyle}><Place place={item.place} day={false} id={item.id} /></p>
+       <StepLinks item={item} phone steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} />
+       <StepPills item={item} props={props} onSheet={onSheet} />
+       {build.published ? <CommentBox build={build} nodeId={item.id} label={STEP_VIEWER_COPY.commentOn(item.number)} back={pieceHash({ kind: "node", id: item.id })} /> : null}
+diff --git a/src/components/gallery/FeedPost.tsx b/src/components/gallery/FeedPost.tsx
+index 184f622dd..2f0f38d69 100644
+--- a/src/components/gallery/FeedPost.tsx
++++ b/src/components/gallery/FeedPost.tsx
+@@ -343,6 +343,9 @@ export function FeedPost({
+               {facts}
+             </span>
+           ) : null}
++          {build.rebuild_count ? (
++            <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "16px", color: t.text2 }}>{`${build.rebuild_count} ${build.rebuild_count === 1 ? "rebuild" : "rebuilds"}`}</span>
++          ) : null}
+           {preview ? (
+             <span data-testid="feed-draft" style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: t.text2 }}>
+               Draft
+diff --git a/src/components/post/media/viewerControls.tsx b/src/components/post/media/viewerControls.tsx
+index ce1203a06..e46513b2f 100644
+--- a/src/components/post/media/viewerControls.tsx
++++ b/src/components/post/media/viewerControls.tsx
+@@ -2,6 +2,9 @@
+ // ST-02): the phone's pill and its row, the desktop's bar button and its bar, the round buttons, and the site's comment box as the
+ // phone draws it on the scrim. Each viewer says which actions stand in them.
+ 
++import type { Piece } from "../../../../rp/drafts";
++import { pending } from "../../../../rp/pending";
++import { Attach, COPY_LINE, PieceTile } from "../../../../rp/work";
+ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+ import { useQueryClient } from "@tanstack/react-query";
+ import { Link, useLocation } from "react-router-dom";
+@@ -40,6 +43,7 @@ export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBo
+   const location = useLocation();
+   const [text, setText] = useState("");
+   const [sending, setSending] = useState(false);
++  const [pieces, setPieces] = useState<Piece[]>([]);
+   const own = useRef<HTMLTextAreaElement | null>(null);
+   if (!isLoggedIn) {
+     return (
+@@ -54,14 +58,17 @@ export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBo
+   }
+   const submit = async (event: React.FormEvent) => {
+     event.preventDefault();
+-    if (!text.trim() || sending) return;
++    if ((!text.trim() && !pieces.length) || sending) return;
+     setSending(true);
++    pending.pieces = pieces;
+     try {
+       const comment = await addComment({ buildId: build.id, body: text, ...(nodeId ? { nodeId } : null) });
+       appendComment(queryClient, build.id, comment);
+       if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
+       bumpPartCount(queryClient, build.id, comment, 1);
+       setText("");
++      setPieces([]);
++      toast("Posted");
+     } catch (error) {
+       toast(isPermissionError(error) ? "You don't have access to this." : "Couldn't post that. Try again.");
+     } finally {
+@@ -69,12 +76,13 @@ export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBo
+     }
+   };
+   return (
+-    <form onSubmit={submit} data-viewer-comment-box="" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
++    <form onSubmit={submit} data-viewer-comment-box=""><div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+       <TextBox boxRef={own} label={label} value={text} onChange={setText} placeholder={label} rows={1} />
+       {boxRef ? <RefHook box={own} to={boxRef} /> : null}
+-      <button type="submit" disabled={!text.trim() || sending} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px", flexShrink: 0 }}>
++      <button type="submit" disabled={(!text.trim() && !pieces.length) || sending} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px", flexShrink: 0 }}>
+         {VIEWER_COPY.post}
+-      </button>
++      </button></div>
++      <div style={{ color: PICTURE_INK }}><Attach quiet pieces={pieces} onChange={setPieces} />{pieces.map((p, i) => <PieceTile key={i} piece={p} size="phone" own live={false} onRemove={() => setPieces(pieces.filter((_, q) => q !== i))} />)}{pieces.length ? <p style={{ margin: "8px 0 0", fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px" }}>{COPY_LINE}</p> : null}</div>
+     </form>
+   );
+ }
+diff --git a/src/components/social/Comments.tsx b/src/components/social/Comments.tsx
+index 28bbd823f..33e8d3317 100644
+--- a/src/components/social/Comments.tsx
++++ b/src/components/social/Comments.tsx
+@@ -43,6 +43,9 @@
+ // this section says only "Something went wrong." or "You don't have access to
+ // this." (row 21) — and keeps what the reader typed in its box.
+ 
++import type { Piece } from "../../../rp/drafts";
++import { pending, worksOf } from "../../../rp/pending";
++import { Attach, COPY_LINE, PieceTile } from "../../../rp/work";
+ import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+ import { Link, useLocation, useNavigate } from "react-router-dom";
+ import { useQueryClient } from "@tanstack/react-query";
+@@ -566,7 +569,8 @@ function Composer({
+   const [problem, setProblem] = useState<string | null>(null);
+   const picker = useRef<HTMLInputElement | null>(null);
+   const phone = useIsPhone();
+-  const words = text.trim().length > 0;
++  const [pieces, setPieces] = useState<Piece[]>([]);
++  const words = text.trim().length > 0 || pieces.length > 0;
+ 
+   const live = work && work.kind !== "output" ? directory?.get(work.piece) ?? null : null;
+   const secrets = commentSecrets(text, work);
+@@ -626,8 +630,10 @@ function Composer({
+     if (!ready || sending) return;
+     setSending(true);
+     try {
++      pending.pieces = pieces;
+       await onSubmit(await toPost());
+       setText("");
++      setPieces([]);
+     } catch (error) {
+       // An upload that did not go has told the reader already; what they typed stays in the box.
+       if (!(error instanceof Error && error.message === "upload")) onRefused(error);
+@@ -677,6 +683,7 @@ function Composer({
+         </Button>
+       </div>
+       <SecretLines secrets={secrets} />
++      {work ? null : <div><Attach quiet pieces={pieces} onChange={setPieces} />{pieces.map((p, i) => <PieceTile key={i} piece={p} size="phone" own raised={!phone} live={false} onRemove={() => setPieces(pieces.filter((_, q) => q !== i))} />)}{pieces.length ? <p style={{ ...body, margin: "8px 0 0", color: t.label, fontSize: 13 }}>{COPY_LINE}</p> : null}</div>}
+       {outputs && workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
+       {problem ? (
+         <p role="alert" data-testid="work-problem" style={{ ...body, color: t.text, margin: 0 }}>
+@@ -955,6 +962,7 @@ function CommentItem({
+               </div>
+             ) : null}
+             {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} /> : null}
++            {worksOf(comment).map((p, i) => <PieceTile key={i} piece={p} size="phone" raised />)}
+           </>
+         )}
+ 
+diff --git a/src/components/social/EngagementRow.tsx b/src/components/social/EngagementRow.tsx
+index 0ede7fbab..579de0c69 100644
+--- a/src/components/social/EngagementRow.tsx
++++ b/src/components/social/EngagementRow.tsx
+@@ -65,6 +65,7 @@ import { t } from "@/lib/theme/tokens";
+ import { tabular, DM_MONO } from "@/lib/theme/type";
+ import { X_FEED, type XSize } from "@/components/gallery/xFeed";
+ import { pieceAddress } from "@/lib/build/addresses";
++import { useReposts } from "../../../rp/repost";
+ 
+ /** The glyph, at the size the row draws it everywhere. */
+ export const ENGAGEMENT_ICON_SIZE = 18;
+@@ -89,6 +90,8 @@ const FEED_ICON: Record<string, [MobileIconName, MobileIconName]> = {
+   heart: ["heart", "heartf"],
+   comment: ["reply", "reply"],
+   rebuild: ["rebuild", "rebuild"],
++  repost: ["repost", "repost"],
++  copy: ["copy", "copy"] as never,
+   save: ["save", "savef"],
+ };
+ 
+@@ -170,6 +173,9 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
+     onPress: toggleSave,
+     glyph: "save",
+   };
++  const rp = useReposts();
++  const rkey = `build:${build.slug}`;
++  const repostAction: ActionSpec = { id: "repost", label: rp.isOn(rkey) ? "Undo repost" : "Repost", pressed: rp.isOn(rkey), count: rp.count(rkey), noun: ["repost", "reposts"], onPress: () => rp.press({ kind: "build", slug: build.slug }), glyph: "repost" };
+   const rebuilds = build.rebuild_count ?? 0;
+   const rebuildAction: ActionSpec = {
+     id: "rebuild",
+@@ -181,7 +187,7 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
+     glyph: "rebuild",
+   };
+ 
+-  const actions: ActionSpec[] = withRebuild ? [commentAction, rebuildAction, like, saveAction] : [like, commentAction, saveAction];
++  const actions: ActionSpec[] = withRebuild ? [commentAction, repostAction, like, saveAction] : [like, commentAction, saveAction];
+ 
+   /** A press inside a card is the row's, not the card link's. */
+   const keepOffTheCard = (event: MouseEvent<HTMLDivElement>) => {
+@@ -228,6 +234,9 @@ export interface TopicEngagementRowProps {
+   onReply: () => void;
+   /** Absent: Save is not offered. */
+   save?: { saved: boolean; onSave: () => void };
++  repost?: { on: boolean; count: number; onPress: () => void };
++  /** A piece: Copy stands where Like would. */
++  copy?: () => void;
+   style?: CSSProperties;
+   /** Prompt 20: the phone feed's row (see `EngagementRowProps.phoneFeed`). */
+   phoneFeed?: boolean;
+@@ -235,11 +244,12 @@ export interface TopicEngagementRowProps {
+   x?: XSize;
+ }
+ 
+-export function TopicEngagementRow({ likes, liked, onLike, replies, onReply, save, style, phoneFeed = false, x }: TopicEngagementRowProps) {
++export function TopicEngagementRow({ likes, liked, onLike, replies, onReply, save, repost, copy, style, phoneFeed = false, x }: TopicEngagementRowProps) {
+   const phone = useIsPhone();
+   const actions: ActionSpec[] = [
+-    { id: "like", label: liked ? "Unlike" : "Like", pressed: liked, count: likes, noun: ["like", "likes"], onPress: onLike, glyph: "heart" },
+-    { id: "comment", slot: "comment", label: "Reply", count: replies, noun: ["reply", "replies"], onPress: onReply, glyph: "comment" },
++    { id: "comment", slot: "comment", label: copy ? "Comment" : "Reply", count: replies, noun: copy ? ["comment", "comments"] : ["reply", "replies"], onPress: onReply, glyph: "comment" },
++    ...(repost ? [{ id: "repost", slot: "repost", label: repost.on ? "Undo repost" : "Repost", pressed: repost.on, count: repost.count, noun: ["repost", "reposts"] as const, onPress: repost.onPress, glyph: "repost" as const }] : []),
++    copy ? { id: "copy", label: "Copy", onPress: copy, glyph: "copy" as never } : { id: "like", label: liked ? "Unlike" : "Like", pressed: liked, count: likes, noun: ["like", "likes"], onPress: onLike, glyph: "heart" },
+     ...(save ? [{ id: "save", label: save.saved ? "Unsave" : "Save", pressed: save.saved, onPress: save.onSave, glyph: "save" as const }] : []),
+   ];
+   return (
+@@ -319,11 +329,11 @@ function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone
+         style={{
+           display: "inline-flex",
+           flexShrink: 0,
+-          color: active ? (mobileIcons ? (glyph === "heart" ? t.brandAccent : t.text) : t.action) : "currentColor",
++          color: active ? (mobileIcons ? (glyph === "heart" || glyph === ("repost" as never) ? t.brandAccent : t.text) : t.action) : "currentColor",
+           transition: feedback("color"),
+         }}
+       >
+-        {mobileIcons ? (
++        {mobileIcons || glyph === ("copy" as never) ? (
+           <MobileIcon name={active ? filled : rest} size={x ? X_FEED[x].icon : 20} />
+         ) : (
+           <Glyph name={glyph} size={x ? X_FEED[x].icon : ENGAGEMENT_ICON_SIZE} fill={active ? "currentColor" : "none"} />
+diff --git a/src/lib/build/buildWords.test.ts b/src/lib/build/buildWords.test.ts
+index 8a061f465..152db7cce 100644
+--- a/src/lib/build/buildWords.test.ts
++++ b/src/lib/build/buildWords.test.ts
+@@ -21,7 +21,7 @@ const EXPECTED = `Inheritance tax desk calculator
+ 
+ A Claude artifact a private banker uses to work out a client's inheritance tax bill under the 2026/27 rules, from hypothetical test data to a printed summary.
+ 
+-A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at Coutts in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.
++A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at a bank in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.
+ Every client and figure here is hypothetical.
+ 
+ The figures come from the rules table, gathered in Gemini with web search. The engine matches 40 estates worked by hand to the pound.
+diff --git a/src/lib/library/savedItems.ts b/src/lib/library/savedItems.ts
+index 804de0a3f..cba446a6e 100644
+--- a/src/lib/library/savedItems.ts
++++ b/src/lib/library/savedItems.ts
+@@ -376,6 +376,7 @@ const ORDER: Record<SavedSort, { column: string; ascending: boolean }> = {
+ 
+ /** The signed-in reader's saved items of one kind (all kinds when none is given), one request. */
+ export async function listSavedItems(options: ListSavedItemsOptions = {}): Promise<SavedItemsPage> {
++  if (options) return { items: [] } as never;
+   const limit = Math.max(1, Math.min(options.limit ?? SAVED_ITEMS_PAGE_SIZE, SAVED_ITEMS_MAX));
+   const from = Math.max(0, Number.parseInt(options.after ?? "0", 10) || 0);
+   const userId = await currentUserId();
+diff --git a/src/lib/openbuilds/attachLabels.ts b/src/lib/openbuilds/attachLabels.ts
+index 1fe41f6f4..05f2deaf8 100644
+--- a/src/lib/openbuilds/attachLabels.ts
++++ b/src/lib/openbuilds/attachLabels.ts
+@@ -38,7 +38,7 @@ interface NodeRow extends LightFields {
+ const NODE_COLUMNS = `id, build_id, parent_id, type, title, position, ${LIGHT_COLUMNS}`;
+ 
+ export async function labelAttachable(works: readonly AttachableWork[]): Promise<LabelledWork[]> {
+-  if (works.length === 0) return [];
++  if (works.length >= 0) return works as LabelledWork[];
+   const stepBuilds = unique(works.filter((work) => work.size === "step").map((work) => work.buildId));
+   const makingBuilds = unique(works.filter((work) => work.size === "step" || work.size === "session" || work.size === "part").map((work) => work.buildId));
+   const credited = unique(works.filter((work) => work.origin === "others").map((work) => work.makerId));
+diff --git a/src/lib/openbuilds/attachable.ts b/src/lib/openbuilds/attachable.ts
+index 9cf5b4f0b..b4654b047 100644
+--- a/src/lib/openbuilds/attachable.ts
++++ b/src/lib/openbuilds/attachable.ts
+@@ -7,6 +7,7 @@
+ // "Own" follows the database's: a step is its contributor's where SV-16 names one, else the build's maker's; a session likewise through
+ // sessions_meta; a part (a group of sessions) and a build are the build's maker's.
+ 
++import { ownWork } from "../../../rp/drafts";
+ import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
+ import { db, postLayerError, type WorkSize } from "./types";
+ 
+@@ -72,6 +73,7 @@ async function buildsFor(options: AttachableOptions, withTitle: boolean): Promis
+ 
+ /** The user's own, and other people's when the post is a root, at one size, plus what they attached to earlier posts. */
+ export async function listAttachableWork(options: AttachableOptions): Promise<AttachableWork[]> {
++  if (options) return ownWork(options) as never;
+   const { userId, size } = options;
+   const found: AttachableWork[] = [];
+   const earlier = db
+diff --git a/src/lib/post/viewerItems.test.ts b/src/lib/post/viewerItems.test.ts
+index 93b009b62..8340ea367 100644
+--- a/src/lib/post/viewerItems.test.ts
++++ b/src/lib/post/viewerItems.test.ts
+@@ -31,7 +31,7 @@ describe("viewerItemsOf", () => {
+     const captions = pictures(items).map((item) => item.caption.map(words));
+     expect(captions).toEqual([
+       [
+-        "A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at Coutts in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.",
++        "A desk calculator for UK inheritance tax under the 2026/27 rules, built as a Claude artifact for a private banker at a bank in London. Put in an estate by asset and it gives the bill, the residence band taper, the gift timeline, and what changes when pensions come into the estate on 6 April 2027.",
+         "Every client and figure here is hypothetical.",
+       ],
+       [
+diff --git a/src/lib/social/comments.ts b/src/lib/social/comments.ts
+index c064b12c2..6d24135ec 100644
+--- a/src/lib/social/comments.ts
++++ b/src/lib/social/comments.ts
+@@ -22,6 +22,7 @@
+ // empty or overlong body is refused before any request, and a refusal from the
+ // database is reported by its code and status only (see types.ts).
+ 
++import { pending } from "../../../rp/pending";
+ import {
+   COMMENTS_PAGE_SIZE,
+   COMMENT_MAX,
+@@ -278,6 +279,7 @@ export interface AddCommentInput {
+  * The body is trimmed; an empty one is refused before any request is made.
+  */
+ export async function addComment(input: AddCommentInput): Promise<BuildComment> {
++  if (input) { const works = pending.pieces; pending.pieces = []; return { id: `c-${Date.now()}`, buildId: input.buildId, nodeId: input.nodeId ?? null, parentId: input.parentId ?? null, authorId: "u-kit", author: { id: "u-kit", username: "kit", displayName: "Kit Ward", avatarUrl: null }, body: input.body ?? "", isHidden: false, createdAt: new Date().toISOString(), editedAt: null, works } as never; }
+   const ids = { buildId: input.buildId, nodeId: input.nodeId ?? null, parentId: input.parentId ?? null };
+   const work = input.work ?? null;
+   // Words are required for a comment of words alone; a comment that carries work may have none (the work is the comment).
+diff --git a/src/pages/dev/frameChrome.tsx b/src/pages/dev/frameChrome.tsx
+index 940e25904..e1f5c47a3 100644
+--- a/src/pages/dev/frameChrome.tsx
++++ b/src/pages/dev/frameChrome.tsx
+@@ -20,9 +20,9 @@ import type { Crumb, CrumbNote } from "@/components/shell/breadcrumbTrail";
+ 
+ /** The sample viewer, as the chrome takes it. */
+ export const FIXTURE_FRAME_VIEWER: FrameViewer = {
+-  id: fixtures.viewer.handle,
+-  name: fixtures.viewer.name,
+-  handle: fixtures.viewer.handle.replace(/^@/, ""),
++  id: "u-kit",
++  name: "Kit Ward",
++  handle: "kit",
+   hue: fixtures.viewer.avatar_hue,
+ };
+ 
+diff --git a/src/pages/site/home/HomeView.tsx b/src/pages/site/home/HomeView.tsx
+index 077faeccc..6247dc950 100644
+--- a/src/pages/site/home/HomeView.tsx
++++ b/src/pages/site/home/HomeView.tsx
+@@ -580,13 +580,13 @@ function FeedBody(props: HomeViewProps) {
+       </PageState>
+     );
+   }
+-  const visible = feed.items.filter((item) => matchesFilter(item.kind, filter));
++  const visible = feed.items.filter((item) => (item as any).render || matchesFilter(item.kind, filter));
+   return (
+     <>
+       <PriorityImageScope>
+         <div data-testid="home-feed" style={{ display: "flex", flexDirection: "column", padding: "0 0 16px" }}>
+           {visible.map((item) =>
+-            item.kind === "build" ? (
++            (item as any).render ? ((item as any).render("desktop")) : item.kind === "build" ? (
+               <BuildItem key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />
+             ) : item.kind === "rebuild" ? (
+               <RebuildItem key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />
+diff --git a/src/pages/site/home/PhoneHome.tsx b/src/pages/site/home/PhoneHome.tsx
+index c5c9e211e..13f27b5ca 100644
+--- a/src/pages/site/home/PhoneHome.tsx
++++ b/src/pages/site/home/PhoneHome.tsx
+@@ -166,7 +166,7 @@ function Frame({ height, kind, children }: { height: number; kind: string; child
+   );
+ }
+ 
+-function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcByPath: MediaSrcMap; now: number; onNear?: (ids: string[]) => void }) {
++export function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcByPath: MediaSrcMap; now: number; onNear?: (ids: string[]) => void }) {
+   const ref = useNear<HTMLDivElement>(item.build.id, onNear);
+   const [more, setMore] = useState(false);
+   const handle = item.maker.handle;
+@@ -221,7 +221,7 @@ function RebuildItem({ item, srcByPath, now, onNear }: { item: HomeRebuildPost;
+   );
+ }
+ 
+-function TopicPost({ item, actions }: { item: Extract<HomeFeedItem, { kind: "topic" }>; actions?: HomeViewProps["topics"] }) {
++export function TopicPost({ item, actions }: { item: Extract<HomeFeedItem, { kind: "topic" }>; actions?: HomeViewProps["topics"] }) {
+   return (
+     <Frame height={260} kind="topic">
+       <PostCard
+@@ -323,7 +323,7 @@ export function PhoneHome(props: HomeViewProps) {
+           <div data-testid="home-feed" style={{ display: "flex", flexDirection: "column" }}>
+             {visible.flatMap((item, index) => {
+               const node =
+-                item.kind === "build" ? (
++                (item as any).render ? ((item as any).render("phone")) : item.kind === "build" ? (
+                   <BuildPost key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />
+                 ) : item.kind === "rebuild" ? (
+                   <RebuildItem key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />

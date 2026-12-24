@@ -1,0 +1,229 @@
+// The repost cards, from the site's own feed measures (xFeed), avatar, step tile (PieceView) and action row.
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { Avatar } from "@/components/brand/Avatar";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import { PieceView } from "@/components/build/PieceView";
+import { MoreButton } from "@/components/gallery/FeedPost";
+import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
+import { TopicEngagementRow } from "@/components/social/EngagementRow";
+import { NumberBadge, QUIET_LINE } from "@/pages/site/compose/tileRecipes";
+import { ToolMark } from "@/pages/site/compose/refinedPieces";
+import { toolName } from "@/lib/tools/registry";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE, SENTIENT } from "@/lib/theme/type";
+import { toast } from "sonner";
+import { AMARA, type Person } from "./people";
+import { BUILD_ID, PICTURE, SLUG, TITLE, sessionOf, sessions, steps, stepOf, stepsIn, view } from "./data";
+import "./rp.css";
+import type { Piece } from "./drafts";
+import { PieceTile } from "./work";
+import { keyOf, useReposts, type Target } from "./repost";
+
+const one: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
+const small = (color: string = t.label): CSSProperties => ({ fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color, margin: 0 });
+export const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+export const plainButton: CSSProperties = { appearance: "none", border: 0, background: "none", padding: 0, margin: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" };
+
+/** The one line over a card: who passed it on. */
+export function RepostLine({ people, age, size, words }: { people: Person[]; age?: string; size: XSize; words?: string }) {
+  const [open, setOpen] = useState(false);
+  const m = X_FEED[size];
+  const text = words ?? (people.length === 1 ? `${people[0].name} reposted` : people.length === 2 ? `${people[0].name} and ${people[1].name} reposted` : `${people[0].name} and ${people.length - 1} others reposted`);
+  return (
+    <div style={{ marginBottom: 6 }}>
+      <button type="button" aria-expanded={people.length > 1 ? open : undefined} onClick={() => people.length > 1 && setOpen(!open)} style={{ ...plainButton, display: "flex", alignItems: "center", gap: m.avatarGap, width: "100%", cursor: people.length > 1 ? "pointer" : "default" }}>
+        <span style={{ width: m.avatar, display: "flex", justifyContent: "flex-end", color: t.label, flex: "none" }}><MobileIcon name={"repost" as never} size={16} /></span>
+        <span style={{ ...small(), fontWeight: 500, ...one }}>{text}{age ? ` · ${age}` : ""}</span>
+      </button>
+      {open ? (
+        <div style={{ margin: `8px 0 8px ${m.avatar + m.avatarGap}px`, padding: "8px 12px", borderRadius: 12, background: t.module, display: "flex", flexDirection: "column", gap: 8 }}>
+          {people.map((p, i) => (
+            <span key={p.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Avatar size={20} userId={p.id} name={p.name} style={{ borderRadius: 5 }} />
+              <span style={{ ...small(t.text), fontWeight: 600 }}>{p.name}</span><span style={small()}>{`@${p.handle}`}</span><span style={{ flex: 1 }} /><span style={small()}>{["12 min", "1 h", "3 h", "5 h"][i] ?? "1 d"}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const by = (p: Person): ReactNode => (
+  <span style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+    <Avatar size={20} userId={p.id} name={p.name} style={{ borderRadius: 5 }} />
+    <span style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", fontWeight: 700, color: t.text, ...one }}>{p.name}</span>
+    <span style={{ ...small(), ...one }}>{`@${p.handle}`}</span>
+  </span>
+);
+const serif: CSSProperties = { fontFamily: SENTIENT, fontWeight: 400, fontSize: 17, lineHeight: "22px", color: t.text };
+
+const madeIn = (id: string): string[] => (view.made ?? []).filter((x: any) => x.madeBy?.id === id).map((x: any) => x.entry.title ?? x.entry.step.title ?? x.entry.step.filename);
+/** "Sent with 1 repository · made src/engine/iht.ts": what a step holds, in one line. */
+const holds = (id: string): string | null => { const e = stepOf(id), sent = (e.sentWith ?? []).length, made = madeIn(id); return [sent ? `${sent} ${sent === 1 ? "piece" : "pieces"} sent with it` : null, made.length ? `Made ${made[0]}${made.length > 1 ? ` and ${made.length - 1} more` : ""}` : null].filter(Boolean).join(" · ") || null; };
+
+/** The original, full width, whatever is stacked above it. */
+export function Original({ target, size, live = true, tight = false, bare = false, raised = false }: { raised?: boolean; target: Target; size: XSize; live?: boolean; /** The card already names the builder. */ bare?: boolean; /** The window with a keyboard: title and first line. */ tight?: boolean }) {
+  const rp = useReposts();
+  if (target.kind === "build") {
+    return (
+      <button type="button" disabled={!live} onClick={() => toast(`Opens the build page: ${TITLE}.`)} style={{ ...plainButton, display: "block", width: "100%", background: raised ? t.control : t.module, borderRadius: 14, overflow: "hidden", cursor: live ? "pointer" : "default" }}>
+        <span style={{ display: "block", padding: 14 }}>
+          {by(AMARA)}
+          <span style={{ display: "block", marginTop: 6, ...serif }}>{TITLE}</span>
+          <span style={{ display: "block", marginTop: 2, ...small(t.text2) }}>{`${sessions.length} sessions · ${steps.length} steps · 2 Dec`}</span>
+        </span>
+        {tight ? null : <img src={PICTURE} alt="The desk calculator with client ref C-0147" style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", objectPosition: "top" }} />}
+      </button>
+    );
+  }
+  if (target.kind === "session") {
+    const g = sessionOf(target.key), list = stepsIn(target.key), shown = tight ? [] : list.slice(0, 3);
+    const made = list.reduce((n, e) => n + madeIn(e.step.id).length, 0);
+    return (
+      <div style={{ background: raised ? t.control : t.module, borderRadius: 14, padding: 14 }}>
+        {bare ? null : <>{by(AMARA)}<BuildTitle live={live} /></>}
+        <button type="button" disabled={!live} onClick={() => rp.openSession(target.key)} style={{ ...plainButton, display: "block", width: "100%", cursor: live ? "pointer" : "default" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: bare ? 0 : 12 }}>
+            <ToolMark tool={g.tool} size={20} />
+            <span style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", fontWeight: 600, color: t.text }}>{`Session ${g.number}`}</span>
+            <span style={small()}>{toolName(g.tool ?? "") ?? g.tool}</span>
+          </span>
+          <span style={{ display: "block", marginTop: 4, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text }}>{g.title}</span>
+          <span style={{ display: "block", ...small(t.text2) }}>{[`${list.length} steps`, made ? `${made} ${made === 1 ? "output" : "outputs"}` : null].filter(Boolean).join(" · ")}</span>
+        </button>
+        {shown.length ? <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 2 }}>
+          {shown.map((e) => (
+            <button key={e.step.id} type="button" disabled={!live} onClick={() => rp.openSession(target.key, e.step.id)} style={{ ...plainButton, display: "flex", alignItems: "center", gap: 10, minHeight: 36, cursor: live ? "pointer" : "default" }}>
+              <NumberBadge>{e.step.number}</NumberBadge>
+              <span style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, ...one }}>{e.title}</span>
+            </button>
+          ))}
+          {list.length > 3 ? <span style={{ ...small(), paddingLeft: 38 }}>{`${list.length - 3} more ${list.length === 4 ? "step" : "steps"}`}</span> : null}
+        </div> : null}
+      </div>
+    );
+  }
+  if (target.kind !== "step") return null;
+  return (
+    <div>
+      {bare ? null : (
+        <div style={{ marginBottom: 8 }}>
+          {by(AMARA)}
+          <BuildTitle live={live} />
+        </div>
+      )}
+      <StepTile id={target.id} size={size} live={live} tight={tight} raised={raised} />
+    </div>
+  );
+}
+function BuildTitle({ live = true }: { live?: boolean }) { return <button type="button" disabled={!live} onClick={() => toast(`Opens the build page: ${TITLE}.`)} style={{ ...plainButton, ...small(t.text2), display: "block", marginTop: 4 }}>{TITLE}</button>; }
+function StepTile({ id, size, live, tight, raised }: { raised: boolean; id: string; size: XSize; live: boolean; tight: boolean }) {
+  const rp = useReposts(), e = stepOf(id), line = holds(id);
+  return (
+    <div className="rp-tile" data-tight={tight ? "" : undefined} inert={!live as never} aria-label={`Step ${e.step.number}, ${e.title}`} onClickCapture={live ? (ev) => { const el = ev.target as HTMLElement; if (el.closest("button,a")) return; ev.preventDefault(); ev.stopPropagation(); rp.openStep(id, ev.currentTarget); } : undefined} style={{ cursor: live ? "pointer" : "default", background: raised ? t.control : t.module, borderRadius: 12, overflow: "hidden" }}>
+      <PieceView piece={{ kind: "step", id }} build={{ id: BUILD_ID, slug: SLUG, title: TITLE }} reader={view as never} phone={size === "phone"} noLink />
+      {line && !tight ? <p style={{ ...small(t.text2), padding: "0 16px 14px", overflowWrap: "anywhere" }}>{line}</p> : null}
+    </div>
+  );
+}
+
+export interface Words { id: string; author: Person; age: string; text: string; earlier?: { author: Person; text: string }[]; target?: Target | null; replies: number; likes: number; reposts: number; note?: ReactNode; example?: { badge: string; title: string; build: string; text: string; model: string } | null; tile?: ReactNode; works?: Piece[]; thread?: Later[]; /** One post of a thread, on its own. */ part?: { of: string; n: number; total: number } }
+export interface Later { text: string; works?: Piece[]; replies?: number; likes?: number; reposts?: number }
+
+const clamp = (n: number): CSSProperties => ({ display: "-webkit-box", WebkitLineClamp: n, WebkitBoxOrient: "vertical", overflow: "hidden" });
+
+function Earlier({ who, text, size, gone }: { who: Person | null; text: string; size: XSize; gone?: boolean }) {
+  const m = X_FEED[size];
+  if (gone || !who) return <p style={{ ...small(), marginTop: 12 }}>{text}</p>;
+  return (
+    <div style={{ marginTop: 14 }}>
+      {by(who)}
+      <p style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: size === "phone" ? 15 : 14, lineHeight: "20px", color: t.text2, overflowWrap: "anywhere", ...clamp(3) }}>{text}</p>
+      <span hidden>{m.gap}</span>
+    </div>
+  );
+}
+
+export function WordsCard({ post, size, onMore, gone, page = false }: { /** The post's own page: every post open, each with its own row. */ page?: boolean; post: Words; size: XSize; onMore?: () => void; gone?: { first?: string } }) {
+  const rp = useReposts();
+  const m = X_FEED[size];
+  const [open, setOpen] = useState(false), [liked, setLiked] = useState(false), [saved, setSaved] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const earlier = post.earlier ?? [], later = post.thread ?? [], spread = page || unfolded, rail = xConnector(size);
+  const toPage = () => rp.openPost(post.part?.of ?? post.id);
+  const row = (id: string, x: { replies: number; likes: number; reposts: number }) => <TopicEngagementRow x={size} replies={x.replies} onReply={() => rp.openPost(post.part?.of ?? post.id, true)} likes={x.likes} liked={false} onLike={() => undefined} repost={{ on: rp.isOn(`post:${id}`), count: x.reposts + (rp.isOn(`post:${id}`) ? 1 : 0), onPress: () => rp.press({ kind: "post", id }) }} save={{ saved: false, onSave: () => undefined }} />;
+  const key = `post:${post.id}`;
+  return (
+    <article style={xGrid(size)} aria-label={`${post.author.name}: ${post.text}`}>
+      <Avatar size={m.avatar} userId={post.author.id} name={post.author.name} phone={size === "phone"} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ position: "relative" }}>
+        {spread && later.length ? <span aria-hidden="true" style={{ position: "absolute", left: rail.x - 1, top: m.avatar + 4, bottom: 0, width: 2, borderRadius: 1, background: t.control }} /> : null}
+        <div style={{ display: "flex", alignItems: "center", gap: 4, minHeight: m.line, marginBottom: X_ROW_GAP, whiteSpace: "nowrap" }}>
+          <span style={{ fontFamily: FIGTREE, ...xName(size), color: t.text, ...one }}>{post.author.name}</span>
+          <span style={{ fontFamily: FIGTREE, ...xMeta(size), color: t.label, ...one }}>{`@${post.author.handle} · ${post.age}`}</span>
+          <span style={{ flex: 1 }} />
+          <MoreButton onPress={onMore ?? (() => undefined)} box={m.moreBox} hit={m.moreHit} />
+        </div>
+        <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: m.text, lineHeight: `${m.line}px`, color: t.text, overflowWrap: "anywhere", whiteSpace: "pre-wrap", cursor: page ? undefined : "pointer", ...(page ? null : clamp(6)) }} onClick={page ? undefined : toPage}>{post.text}</p>
+        {earlier.length ? <Earlier size={size} who={gone?.first ? null : earlier[0].author} gone={Boolean(gone?.first)} text={gone?.first ?? earlier[0].text} /> : null}
+        {earlier.length > 1 ? (
+          <>
+            {open ? earlier.slice(1).map((e) => <Earlier key={e.author.id} size={size} who={e.author} text={e.text} />) : null}
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} style={{ ...plainButton, minHeight: size === "phone" ? 44 : 32, marginTop: 2, fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, color: t.text2, textDecoration: "underline", textUnderlineOffset: 3 }}>
+              {open ? "Hide earlier posts" : `${earlier.length - 1} earlier ${earlier.length === 2 ? "post" : "posts"}`}
+            </button>
+          </>
+        ) : null}
+        {post.tile || post.target ? <div style={{ marginTop: earlier.length > 1 ? 4 : m.gap }}>{post.tile ?? <Original target={post.target!} size={size} />}</div> : null}
+        {(post.works ?? []).map((p, i) => <PieceTile key={i} piece={p} size={size} />)}
+        {post.example ? (
+          <div style={{ marginTop: 14 }}>
+            <p style={{ ...small(t.text), fontWeight: 600 }}>{`${post.author.name.split(" ")[0]}’s example`}</p>
+            <p style={{ ...small(t.text2), margin: "2px 0 8px" }}>{post.example.build}</p>
+            <div className="rp-tile" style={{ background: t.module, borderRadius: 12, overflow: "hidden" }}>
+              <PieceView piece={{ kind: "step", id: "ex" }} build={{ id: null, slug: null, title: null }} prefer="saved" saved={{ type: "prompt", title: post.example.title, payload: { text: post.example.text, model: post.example.model } }} badge={post.example.badge} phone={size === "phone"} noLink />
+            </div>
+          </div>
+        ) : null}
+        {post.note ? <p style={{ ...QUIET_LINE, marginTop: 8 }}>{post.note}</p> : null}
+        {post.part ? <button type="button" onClick={toPage} style={{ ...plainButton, ...small(t.text2), fontWeight: 500, minHeight: size === "phone" ? 44 : 32, textDecoration: "underline", textUnderlineOffset: 3 }}>{`Post ${post.part.n} of ${post.part.total}`}</button> : null}
+        {page && later.length ? <div style={{ paddingBottom: 4 }}>{row(post.id, post)}</div> : null}
+        </div>
+        {spread ? later.map((x, i) => (
+          <div key={i} data-later={i + 2} style={{ position: "relative", paddingTop: page ? 20 : m.threadGap }}>
+            <span aria-hidden="true" style={{ position: "absolute", left: rail.x - 1, top: 0, ...(i === later.length - 1 ? { height: (page ? 20 : m.threadGap) + m.line / 2 } : { bottom: 0 }), width: 2, background: t.control }} />
+            <span aria-hidden="true" style={{ position: "absolute", left: rail.x - 5, top: (page ? 20 : m.threadGap) + m.line / 2 - 5, width: 10, height: 10, borderRadius: 3, background: t.threadNode }} />
+            <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: m.text, lineHeight: `${m.line}px`, color: t.text, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{x.text}</p>
+            {(x.works ?? []).map((p, j) => <PieceTile key={j} piece={p} size={size} />)}
+            {page ? row(`${post.id}~${i + 2}`, { replies: x.replies ?? 0, likes: x.likes ?? 0, reposts: x.reposts ?? 0 }) : null}
+          </div>
+        )) : null}
+        {!page && later.length ? <button type="button" data-thread-toggle="" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)} style={{ ...plainButton, minHeight: m.hit, marginTop: m.gap - (m.hit - m.line) / 2, marginBottom: -(m.hit - m.line) / 2, fontFamily: FIGTREE, fontSize: m.text, lineHeight: `${m.line}px`, color: t.label }}>{unfolded ? "Show less" : `Show more · ${later.length === 1 ? "1 more post" : `${later.length} more posts`}`}</button> : null}
+        {page && later.length ? null : <TopicEngagementRow x={size} replies={post.replies} onReply={() => rp.openPost(post.part?.of ?? post.id, true)} likes={post.likes + (liked ? 1 : 0)} liked={liked} onLike={() => setLiked(!liked)} repost={{ on: rp.isOn(key), count: post.reposts + (rp.isOn(key) ? 1 : 0), onPress: () => rp.press({ kind: "post", id: post.id }) }} save={{ saved, onSave: () => setSaved(!saved) }} />}
+      </div>
+    </article>
+  );
+}
+
+/** A step or a session passed on without words: the builder's own work, as a card. */
+export function PieceCard({ target, size, comments = 0 }: { target: Extract<Target, { kind: "step" | "session" }>; size: XSize; comments?: number }) {
+  const rp = useReposts(), m = X_FEED[size], [saved, setSaved] = useState(false);
+  return (
+    <article style={xGrid(size)}>
+      <Avatar size={m.avatar} userId={AMARA.id} name={AMARA.name} phone={size === "phone"} />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 4, minHeight: m.line, whiteSpace: "nowrap" }}>
+          <span style={{ fontFamily: FIGTREE, ...xName(size), color: t.text, ...one }}>{AMARA.name}</span>
+          <span style={{ fontFamily: FIGTREE, ...xMeta(size), color: t.label, ...one }}>@amara · 2 Dec</span>
+          <span style={{ flex: 1 }} />
+          <MoreButton onPress={() => undefined} box={m.moreBox} hit={m.moreHit} />
+        </div>
+        <div style={{ marginBottom: 10 }}><BuildTitle /></div>
+        <Original target={target} size={size} bare />
+        <TopicEngagementRow x={size} replies={comments} onReply={() => (target.kind === "step" ? rp.openStep(target.id) : rp.openSession(target.key))} likes={0} liked={false} onLike={() => undefined} copy={() => toast("Copied.")} repost={{ on: rp.isOn(keyOf(target)), count: rp.count(keyOf(target)), onPress: () => rp.press(target) }} save={{ saved, onSave: () => setSaved(!saved) }} />
+      </div>
+    </article>
+  );
+}

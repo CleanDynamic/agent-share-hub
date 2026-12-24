@@ -1,0 +1,139 @@
+// The repost window: 600 wide on a computer, full screen on a phone with Repost at the top right.
+import * as Dialog from "@radix-ui/react-dialog";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Avatar } from "@/components/brand/Avatar";
+import { Button } from "@/components/brand/Button";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { buttonStyle } from "@/lib/theme/controls";
+import { menuItem, menuSurface } from "@/pages/site/compose/refinedStyles";
+import { frameStyle } from "@/pages/site/compose/modalRecipes";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+import { SLUG, sessionOf, sessions, stepOf, steps } from "./data";
+import { KIT } from "./people";
+import { Original, WordsCard, type Words } from "./cards";
+import type { Target } from "./repost";
+import { draftOf, type Piece } from "./drafts";
+import { Attach, COPY_LINE, PieceTile } from "./work";
+
+export interface Written { text: string; pieces: Piece[] }
+export interface Sent { target: Target; text: string; pieces: Piece[]; more: Written[]; to: string }
+const nameOf = (x: Target): string => (x.kind === "step" ? "This step" : x.kind === "session" ? "This session" : x.kind === "build" ? "Whole build" : "This post");
+const sessionHolding = (id: string) => sessions.find((g) => g.stepNumbers.includes(stepOf(id).step.number))!;
+
+/** Only what holds what was pressed. */
+export function scopes(from: Target, post?: Words | null): Target[] {
+  const root = from.kind === "post" ? post?.target ?? null : from;
+  const list: Target[] = from.kind === "post" ? [from] : [];
+  if (root?.kind === "step") list.push(root, { kind: "session", slug: SLUG, key: sessionHolding(root.id).key! });
+  if (root?.kind === "session") list.push(root);
+  if (root && root.kind !== "help") list.push({ kind: "build", slug: SLUG });
+  if (from.kind === "help") return [from];
+  return list;
+}
+const line = (x: Target): string => (x.kind === "step" ? `Step ${stepOf(x.id).step.number}, ${stepOf(x.id).title}` : x.kind === "session" ? `Session ${sessionOf(x.key).number}, ${sessionOf(x.key).stepNumbers.length} steps` : x.kind === "build" ? `${sessions.length} sessions, ${steps.length} steps` : "With its words");
+
+const chip: CSSProperties = { appearance: "none", border: 0, borderRadius: 999, background: t.control, color: t.text, height: 36, padding: "0 12px", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FIGTREE, fontSize: 14, fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap" };
+
+export function RepostWindow({ from, post, help, onClose, onSend, words = "", start }: { /** The window opened part-written, for the Thread view. */ start?: Written[]; words?: string; from: Target; post?: Words | null; help?: React.ReactNode; onClose: () => void; onSend: (sent: Sent) => void }) {
+  const phone = useIsPhone();
+  const all = scopes(from, post);
+  const [target, setTarget] = useState<Target>(from);
+  const [posts, setPosts] = useState<Written[]>(start ?? [{ text: words, pieces: [] }]);
+  const [cur, setCur] = useState(start ? start.length - 1 : 0);
+  const at = Math.min(cur, posts.length - 1);
+  const put = (i: number, next: Partial<Written>) => setPosts((all) => all.map((x, j) => (j === i ? { ...x, ...next } : x)));
+  const add = () => { setPosts([...posts, { text: "", pieces: [] }]); setCur(posts.length); setTimeout(() => root.current?.querySelectorAll("textarea")[posts.length]?.focus(), 30); };
+  const written = posts.some((x) => x.text.trim() || x.pieces.length);
+  const root = useRef<HTMLDivElement>(null);
+  const [to, setTo] = useState("Followers");
+  const [ask, setAsk] = useState(false);
+  const [short, setShort] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const v = window.visualViewport; if (!v) return;
+    const on = () => setShort(v.height < 560);
+    on(); v.addEventListener("resize", on); return () => v.removeEventListener("resize", on);
+  }, []);
+  const grow = () => { for (const el of root.current?.querySelectorAll("textarea") ?? []) { el.style.height = "0px"; el.style.height = `${Math.min(el.scrollHeight, phone ? 176 : 220)}px`; } };
+  useEffect(() => { grow(); const id = setTimeout(grow, 60); void document.fonts?.ready.then(grow); return () => clearTimeout(id); /* eslint-disable-next-line */ }, []);
+  const close = () => (written && !ask ? setAsk(true) : onClose());
+  const send = () => onSend({ target, text: posts[0].text.trim(), pieces: posts[0].pieces, more: posts.slice(1).filter((x) => x.text.trim() || x.pieces.length).map((x) => ({ text: x.text.trim(), pieces: x.pieces })), to });
+  const act = <Button variant="primary" onClick={send}>Repost</Button>;
+  const pick = (label: string, items: { name: string; line?: string; on: boolean; set: () => void }[]) => (
+    <Menu.Root>
+      <Menu.Trigger asChild><button type="button" style={chip}>{label}<MobileIcon name="chev" size={14} /></button></Menu.Trigger>
+      <Menu.Portal><Menu.Content align="start" side="top" sideOffset={6} collisionPadding={12} style={{ ...menuSurface(), zIndex: 200, minWidth: 240 }}>
+        {items.map((x) => <Menu.Item key={x.name} onSelect={x.set} style={{ ...menuItem(false, phone), display: "flex", alignItems: "center", gap: 12, height: "auto", minHeight: 48, padding: "8px 12px" }}>
+          <span style={{ flex: 1 }}><span style={{ display: "block", fontSize: 15, lineHeight: "20px" }}>{x.name}</span>{x.line ? <span style={{ display: "block", fontSize: 13, lineHeight: "18px", color: t.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 260 }}>{x.line}</span> : null}</span>
+          {x.on ? <MobileIcon name="check" size={16} /> : null}
+        </Menu.Item>)}
+      </Menu.Content></Menu.Portal>
+    </Menu.Root>
+  );
+  const chips = (
+    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      {all.length > 1 ? pick(target.kind === "post" ? "Their post" : nameOf(target), all.map((x) => ({ name: x.kind === "post" ? "Their post" : nameOf(x), line: line(x), on: x === target || JSON.stringify(x) === JSON.stringify(target), set: () => setTarget(x) }))) : null}
+      {pick(to, [{ name: "Followers", line: "In Following and on your profile", on: to === "Followers", set: () => setTo("Followers") }, ...["Agents and automation", "Apps and coding"].map((name) => ({ name, line: "Opens Start a post with this in it", on: to === name, set: () => setTo(name) }))])}
+      <Attach pieces={posts[at].pieces} onChange={(pieces) => put(at, { pieces })} />
+    </div>
+  );
+  const original = (
+    <div style={{ marginTop: 12 }} data-window-preview={target.kind}>
+      {target.kind === "help" ? help : target.kind === "post" && post ? <div inert={true as never}><WordsCard post={post} size={phone ? "phone" : "desktop"} /></div> : <Original key={target.kind} target={target} size={phone ? "phone" : "desktop"} live={false} tight={phone && short} raised />}
+    </div>
+  );
+  const drafts = posts.some((x) => x.pieces.some((p) => !draftOf(p).posted));
+  const body = (
+    <div ref={root}>
+      {posts.map((x, i) => (
+        <div key={i} data-writing={i + 1} onFocusCapture={() => setCur(i)} style={{ display: "grid", gridTemplateColumns: "40px minmax(0,1fr)", columnGap: 12, position: "relative", paddingBottom: i < posts.length - 1 ? 20 : 0 }}>
+          {i < posts.length - 1 ? <span aria-hidden="true" style={{ position: "absolute", left: 19, top: 44, bottom: 4, width: 2, borderRadius: 1, background: t.line }} /> : null}
+          <Avatar size={40} userId={KIT.id} name={KIT.name} phone />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 4 }}>
+              <textarea ref={i === 0 ? box : undefined} className="rp-bare rp-post" aria-label={i === 0 ? "Add your words" : `Post ${i + 1}`} placeholder={i === 0 ? "Add your words" : "Add another post"} value={x.text} rows={1} onChange={(e) => { put(i, { text: e.target.value }); grow(); }} style={{ width: "100%", boxSizing: "border-box", minHeight: 40, padding: "8px 0", border: 0, outline: "none", resize: "none", background: "transparent", color: t.text, fontFamily: FIGTREE, fontSize: 17, lineHeight: "24px" }} />
+              {i > 0 ? <button type="button" aria-label={`Remove post ${i + 1}`} onClick={() => setPosts(posts.filter((_, j) => j !== i))} style={{ appearance: "none", border: 0, background: "none", color: t.text2, width: 36, height: 40, flex: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", marginRight: -8 }}><MobileIcon name="close" size={16} /></button> : null}
+            </div>
+            {i === 0 && !phone ? original : null}
+          </div>
+          {i === 0 && phone ? <div style={{ gridColumn: posts.length > 1 ? "2" : "1 / -1", minWidth: 0 }}>{original}</div> : null}
+          {x.pieces.length ? <div style={{ gridColumn: phone && posts.length === 1 ? "1 / -1" : "2", minWidth: 0 }}>{x.pieces.map((p, k) => <PieceTile key={k} piece={p} size={phone ? "phone" : "desktop"} own raised live={false} onRemove={() => put(i, { pieces: x.pieces.filter((_, q) => q !== k) })} />)}</div> : null}
+        </div>
+      ))}
+      {posts.length < 10 && (posts[posts.length - 1].text.trim() || posts[posts.length - 1].pieces.length) ? <button type="button" onClick={add} style={{ appearance: "none", border: 0, background: "none", padding: 0, marginTop: 12, marginLeft: phone && posts.length === 1 ? 0 : 52, minHeight: phone ? 44 : 32, fontFamily: FIGTREE, fontSize: 15, fontWeight: 500, color: t.text2, cursor: "pointer" }}>Add another post</button> : null}
+      {drafts ? <p style={{ margin: "8px 0 0", marginLeft: phone && posts.length === 1 ? 0 : 52, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color: t.label }}>{COPY_LINE}</p> : null}
+    </div>
+  );
+  const leave = ask ? (
+    <div role="alertdialog" aria-label="Keep these words?" style={{ position: "absolute", inset: 0, background: t.scrim, display: "flex", alignItems: "flex-end", justifyContent: "center", zIndex: 3 }}>
+      <div style={{ width: "100%", background: t.window, padding: 20, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: "1 1 100%", fontFamily: FIGTREE, fontSize: 17, fontWeight: 600 }}>Keep these words?</span>
+        <Button variant="primary" onClick={onClose}>Keep draft</Button>
+        <button type="button" onClick={onClose} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Discard</button>
+        <button type="button" onClick={() => setAsk(false)} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Continue writing</button>
+      </div>
+    </div>
+  ) : null;
+  const x = <button type="button" aria-label="Close" onClick={close} style={{ appearance: "none", border: 0, background: phone ? "none" : t.control, borderRadius: phone ? 0 : 8, color: t.text, width: phone ? 44 : 32, height: phone ? 44 : 32, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", marginLeft: phone ? -12 : 0 }}><MobileIcon name="close" size={phone ? 22 : 18} /></button>;
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 110 }} />
+        <Dialog.Content aria-describedby={undefined} data-testid="repost-window" onOpenAutoFocus={(e) => { e.preventDefault(); if (!phone) box.current?.focus(); }}
+          style={phone ? { position: "fixed", inset: 0, zIndex: 111, background: t.bg, color: t.text, fontFamily: FIGTREE, display: "flex", flexDirection: "column", outline: "none" } : { position: "fixed", top: 48, left: "50%", transform: "translateX(-50%)", zIndex: 111, ...frameStyle(600), maxHeight: "calc(100dvh - 96px)", outline: "none" }}>
+          {phone ? (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 16px", flex: "none" }}>{x}<Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>Repost</Dialog.Title>{act}</div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 12px", flex: "none" }}><Dialog.Title style={{ margin: 0, fontSize: 20, fontWeight: 500, lineHeight: "26px" }}>Repost</Dialog.Title>{x}</div>
+          )}
+          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: phone ? "4px 16px 16px" : "4px 24px 20px" }}>{body}</div>
+          <div style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: phone ? "10px 16px 14px" : "14px 24px 18px", background: phone ? t.bg : t.window, borderTop: `1px solid ${t.hairlineModule}` }}>{chips}{phone ? null : act}</div>
+          {leave}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

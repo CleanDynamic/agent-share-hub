@@ -1,0 +1,4 @@
+import type { Piece } from "./drafts";
+/** The prototype keeps a comment's pieces beside it; the site would store them with the comment. */
+export const pending: { pieces: Piece[] } = { pieces: [] };
+export const worksOf = (c: unknown): Piece[] => (c as { works?: Piece[] }).works ?? [];

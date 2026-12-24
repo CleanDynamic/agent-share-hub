@@ -1,0 +1,69 @@
+// A post's own page: its thread, then the replies, each of which can carry work.
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Avatar } from "@/components/brand/Avatar";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import type { XSize } from "@/components/gallery/xFeed";
+import { buttonStyle } from "@/lib/theme/controls";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+import { N, SLUG } from "./data";
+import { ANA, KIT, PRIYA, TOM, type Person } from "./people";
+import { WordsCard, type Words } from "./cards";
+import type { Piece } from "./drafts";
+import { Attach, COPY_LINE, PieceTile } from "./work";
+
+export const THREADS: Words[] = [
+  { id: "t-ana", author: ANA, age: "52m", text: "I rebuilt our benefits calculator in this order last week. Two things I'd tell anyone copying it.", target: { kind: "step", slug: SLUG, id: N[9] }, replies: 3, likes: 26, reposts: 5, thread: [
+    { text: "Put the rules in a table before you write any code. We skipped it and spent two days finding figures typed into functions.", replies: 1, likes: 9, reposts: 2 },
+    { text: "Then ask for the check and the engine in separate prompts. When they were one prompt, the check copied the engine's mistake and passed.", replies: 0, likes: 14, reposts: 1 },
+  ] },
+];
+interface Reply { who: Person; age: string; text: string; works?: Piece[] }
+const REPLIES: Record<string, Reply[]> = { "t-ana": [
+  { who: PRIYA, age: "44m", text: "The second one is the lesson. We keep the worked cases where the engine never sees them. This is the session.", works: [{ kind: "session", key: "x1s1" }] },
+  { who: TOM, age: "31m", text: "How big was the rules table?" },
+  { who: ANA, age: "28m", text: "61 rows. About a third had changed since last year." },
+] };
+const text = (size: number, line: number, color: string = t.text, weight = 400): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: `${line}px`, color, fontWeight: weight });
+
+export function PostPage({ post, size, reply, onBack, mine, onAdd }: { post: Words; size: XSize; reply?: boolean; onBack: () => void; mine: boolean; onAdd: (x: { text: string; pieces: Piece[] }) => void }) {
+  const phone = size === "phone", box = useRef<HTMLTextAreaElement>(null);
+  const [rows, setRows] = useState<Reply[]>(REPLIES[post.id] ?? []), [words, setWords] = useState(""), [pieces, setPieces] = useState<Piece[]>([]), [adding, setAdding] = useState(false);
+  useEffect(() => { if (reply) setTimeout(() => { box.current?.scrollIntoView({ block: "center" }); box.current?.focus(); }, 60); }, [reply]);
+  const ready = words.trim() || pieces.length;
+  const send = () => { if (adding) onAdd({ text: words.trim(), pieces }); else setRows([...rows, { who: KIT, age: "now", text: words.trim(), works: pieces }]); if (box.current) box.current.style.height = "44px"; setWords(""); setPieces([]); setAdding(false); };
+  const count = rows.length;
+  return (
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: phone ? "0 0 96px" : "0 0 64px" }}>
+      <div style={{ background: phone ? "transparent" : t.surface, borderRadius: 12, overflow: "hidden" }}>
+        <button type="button" onClick={onBack} style={{ appearance: "none", border: 0, background: "none", color: t.text, display: "flex", alignItems: "center", gap: 8, minHeight: 48, padding: phone ? 0 : "0 16px", ...text(17, 24, t.text, 600), cursor: "pointer" }}><MobileIcon name="back" size={20} />{post.thread?.length ? `${post.author.name.split(" ")[0]}’s thread` : "Post"}</button>
+        <div style={{ padding: phone ? "4px 0 12px" : "4px 16px 16px" }}><WordsCard post={{ ...post, replies: post.replies + rows.length - (REPLIES[post.id]?.length ?? 0) }} size={size} page /></div>
+        <div style={{ borderTop: `1px solid ${t.hairlineModule}`, padding: phone ? "14px 0" : "14px 16px" }}>
+          <div style={{ display: "flex", alignItems: "center" }}><h2 style={{ ...text(15, 20, t.text, 600), flex: 1 }}>{adding ? "Add to the thread" : count ? `${count} ${count === 1 ? "reply" : "replies"}` : "No replies"}</h2>
+            {mine && !adding ? <button type="button" onClick={() => { setAdding(true); box.current?.focus(); }} style={{ ...buttonStyle("secondary"), minHeight: phone ? 44 : 32, padding: "0 14px" }}>Add to the thread</button> : null}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr)", columnGap: 10, marginTop: 12 }}>
+            <Avatar size={32} userId={KIT.id} name={KIT.name} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+                <textarea ref={box} className="rp-bare rp-say" aria-label={adding ? "Next post" : `Reply to ${post.author.name.split(" ")[0]}`} placeholder={adding ? "Next post" : `Reply to ${post.author.name.split(" ")[0]}`} rows={1} value={words} onChange={(e) => { setWords(e.target.value); e.target.style.height = "0px"; e.target.style.height = `${Math.min(160, Math.max(44, e.target.scrollHeight))}px`; }} style={{ flex: 1, minWidth: 0, boxSizing: "border-box", minHeight: 44, height: 44, padding: "11px 14px", color: t.text, fontFamily: FIGTREE, fontSize: 15, lineHeight: "22px", resize: "none" }} />
+                {ready ? <button type="button" onClick={send} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px" }}>Post</button> : null}
+              </div>
+              <Attach quiet pieces={pieces} onChange={setPieces} />
+              {pieces.map((p, i) => <PieceTile key={i} piece={p} size={size} own live={false} onRemove={() => setPieces(pieces.filter((_, q) => q !== i))} />)}
+              {pieces.length ? <p style={{ ...text(13, 18, t.label), marginTop: 8 }}>{COPY_LINE}</p> : null}
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 16 }}>
+            {rows.map((r, i) => (
+              <div key={i} data-reply={i} style={{ display: "grid", gridTemplateColumns: "32px minmax(0,1fr)", columnGap: 10 }}><Avatar size={32} userId={r.who.id} name={r.who.name} /><div style={{ minWidth: 0 }}>
+                <p style={text(13, 18, t.label)}><b style={{ color: t.text, fontWeight: 600 }}>{r.who.name}</b>{` @${r.who.handle} · ${r.age}`}</p>
+                {r.text ? <p style={{ ...text(15, 20), marginTop: 2 }}>{r.text}</p> : null}
+                {(r.works ?? []).map((p, j) => <PieceTile key={j} piece={p} size={size} />)}
+              </div></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

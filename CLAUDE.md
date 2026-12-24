@@ -90,3 +90,7 @@ The prompts **TR-00 to TR-12** are in `design/prompts/tr-series/`: `README.md` h
 ## LP series (loops, parallel sessions, planners and fan-out)
 
 The prompts **LP-00 to LP-13** are in `design/prompts/lp-series/`: `README.md` holds the order, the rules and what the series changes, and each prompt is `LP-nn-<name>.md`. When asked to run "LP-01", "lp 1" or similar, open the file with that number and follow it. The decisions, stored shape, words, pictures and research are in `design/reference/loops/`. It runs after AG-08 and TR-10.
+
+## RP series (reposts, threads and whole sessions)
+
+The prompts **RP-00 to RP-10** are in `design/prompts/rp-series/`: `README.md` holds the order, the rules and what the series covers, and each prompt is `RP-nn-<name>.md`. When asked to run "RP-01", "rp 1" or similar, open the file with that number and follow it. The decisions, stored shapes, words, states, pictures, the prototype's code and the research are in `design/reference/reposts/`. It can run now; RP-02 writes every migration, for Miles to apply.

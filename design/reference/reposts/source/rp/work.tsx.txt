@@ -1,0 +1,107 @@
+// Work of your own in a post or a comment: the site's attach menu, the copy as a tile, and the copy opened.
+import * as Dialog from "@radix-ui/react-dialog";
+import * as Popover from "@radix-ui/react-popover";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { MobileIcon } from "@/components/brand/MobileIcon";
+import { PieceView } from "@/components/build/PieceView";
+import type { XSize } from "@/components/gallery/xFeed";
+import { useIsPhone } from "@/components/shell/useMinWidth";
+import { AttachWorkContent } from "@/pages/site/openbuilds/AttachWorkMenu";
+import { pieceKey, type ReplyPiece } from "@/pages/site/openbuilds/sendReply";
+import { StepsFullContext } from "@/pages/site/compose/stepFull";
+import { NumberBadge } from "@/pages/site/compose/tileRecipes";
+import { ToolMark } from "@/pages/site/compose/refinedPieces";
+import { toolName } from "@/lib/tools/registry";
+import { t } from "@/lib/theme/tokens";
+import { FIGTREE } from "@/lib/theme/type";
+import { toast } from "sonner";
+import { draftOf, draftStep, pieceId, sessionAt, type Piece } from "./drafts";
+import { KIT } from "./people";
+import { useReposts } from "./repost";
+
+const text = (size: number, line: number, color: string = t.text, weight = 400): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: size, lineHeight: `${line}px`, color, fontWeight: weight });
+const bare: CSSProperties = { appearance: "none", border: 0, background: "none", padding: 0, margin: 0, color: "inherit", font: "inherit", textAlign: "left", cursor: "pointer" };
+const FULL = { isFull: () => true, toggle: () => undefined, all: true };
+const toPiece = (p: ReplyPiece): Piece | null => { const i = p.input as { kind: string; sessionKey?: string; nodeId?: string; buildId?: string }; return i.kind === "session" ? { kind: "session", key: i.sessionKey! } : i.kind === "step" ? { kind: "step", id: i.nodeId! } : null; };
+const inputOf = (p: Piece) => ({ kind: p.kind, buildId: draftOf(p).id, ...(p.kind === "session" ? { sessionKey: p.key } : { nodeId: p.id }) }) as ReplyPiece["input"];
+export const COPY_LINE = "Readers get a copy. The rest of your draft stays private.";
+
+/** "From a draft, Payroll engine for a small charity". A posted build's name opens it. */
+export function From({ piece, own }: { piece: Piece; own?: boolean }) {
+  const d = draftOf(piece);
+  if (d.posted) return <button type="button" onClick={() => toast(`Opens the build page: ${d.title}.`)} style={{ ...bare, ...text(13, 18, t.text2) }}>{d.title}</button>;
+  return <p style={text(13, 18, t.label)}>{own ? `From your draft ${d.title} · Snapshot of ${piece.day ?? "24 Dec"}` : `${d.title} · Draft, ${piece.day ?? "24 Dec"}`}</p>;
+}
+const stepView = (id: string, phone: boolean) => { const s = draftStep(id); return <PieceView piece={{ kind: "step", id }} build={{ id: null, slug: null, title: null }} prefer="saved" saved={{ type: s.type ?? "prompt", title: s.title, payload: s.type === "code" ? { text: s.text, code: s.text, language: "typescript" } : { text: s.text, model: s.model } } as never} badge={s.number} phone={phone} noLink />; };
+
+export function PieceTile({ piece, size, own = false, raised = false, live = true, onRemove }: { piece: Piece; size: XSize; own?: boolean; raised?: boolean; live?: boolean; onRemove?: () => void }) {
+  const rp = useReposts(), fill = raised ? t.control : t.module;
+  const open = (id?: string) => live && rp.openCopy(piece, id);
+  const body = piece.kind === "step" ? (
+    <div className="rp-tile" onClickCapture={live ? (e) => { e.preventDefault(); e.stopPropagation(); open(); } : undefined} inert={!live as never} style={{ background: fill, borderRadius: 12, overflow: "hidden", cursor: live ? "pointer" : "default" }}>{stepView(piece.id, size === "phone")}</div>
+  ) : (() => { const s = sessionAt(piece), list = s.steps.filter((x) => !x.partOf); return (
+    <div inert={!live as never} style={{ background: fill, borderRadius: 14, padding: 14 }}>
+      <button type="button" onClick={() => open()} style={{ ...bare, display: "block", width: "100%" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><ToolMark tool={s.tool} size={20} /><span style={text(15, 20, t.text, 600)}>{`Session ${s.number}`}</span><span style={text(13, 18, t.label)}>{toolName(s.tool)}</span></span>
+        <span style={{ display: "block", marginTop: 4, ...text(15, 20) }}>{s.title}</span>
+      </button>
+      <div style={{ marginTop: 8 }}>{list.slice(0, 3).map((x) => <button key={x.id} type="button" onClick={() => open(x.id)} style={{ ...bare, display: "flex", width: "100%", alignItems: "center", gap: 10, minHeight: 36 }}><NumberBadge>{x.number}</NumberBadge><span style={{ ...text(15, 20), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{x.title}</span></button>)}</div>
+    </div>); })();
+  return (
+    <div data-copy={pieceId(piece)} style={{ marginTop: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}><div style={{ flex: 1, minWidth: 0 }}><From piece={piece} own={own} /></div>
+        {onRemove ? <button type="button" aria-label={`Remove ${piece.kind === "step" ? draftStep(piece.id).title : sessionAt(piece).title}`} onClick={onRemove} style={{ ...bare, width: 32, height: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", color: t.text2, margin: "-7px -6px -7px 0" }}><MobileIcon name="close" size={16} /></button> : null}
+      </div>
+      {body}
+    </div>
+  );
+}
+
+/** The site's Attach work menu, over the repost window and the viewers. */
+export function Attach({ pieces, onChange, quiet = false }: { pieces: Piece[]; onChange: (p: Piece[]) => void; quiet?: boolean }) {
+  const phone = useIsPhone(), [open, setOpen] = useState(false);
+  const toggle = (r: ReplyPiece) => { const p = toPiece(r); if (!p) return; const id = pieceId(p); onChange(pieces.some((x) => pieceId(x) === id) ? pieces.filter((x) => pieceId(x) !== id) : [...pieces, p]); };
+  const button = <button type="button" aria-haspopup="dialog" onClick={phone ? () => setOpen(true) : undefined} style={quiet ? { ...bare, ...text(14, 20, t.text2, 500), minHeight: phone ? 44 : 32, display: "inline-flex", alignItems: "center", gap: 6 } : { appearance: "none", border: 0, borderRadius: 999, background: t.control, color: t.text, height: 36, padding: "0 12px", fontFamily: FIGTREE, fontSize: 14, fontWeight: 500, cursor: "pointer", whiteSpace: "nowrap" }}>Attach work</button>;
+  const menu = <AttachWorkContent userId={KIT.id} chosen={new Set(pieces.map((p) => pieceKey(inputOf(p))))} onToggle={toggle} onAdd={(r) => { toggle(r); setOpen(false); }} />;
+  if (!phone) return (
+    <Popover.Root open={open} onOpenChange={setOpen}><Popover.Trigger asChild>{button}</Popover.Trigger>
+      <Popover.Portal><Popover.Content align="start" side="top" sideOffset={6} collisionPadding={16} aria-label="Attach work" style={{ width: 380, maxHeight: "min(480px, calc(100dvh - 96px))", overflowY: "auto", padding: 8, zIndex: 210, background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: 12, boxShadow: t.windowShadow, outline: "none" }}>{menu}</Popover.Content></Popover.Portal>
+    </Popover.Root>
+  );
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>{button}
+      <Dialog.Portal><Dialog.Overlay style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 210 }} />
+        <Dialog.Content aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()} style={{ position: "fixed", left: 0, right: 0, bottom: 0, maxHeight: "78%", zIndex: 211, background: t.window, borderRadius: "16px 16px 0 0", display: "flex", flexDirection: "column", outline: "none" }}>
+          <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" }}>Attach work</Dialog.Title>
+          <div style={{ width: 36, height: 4, borderRadius: 2, background: t.controlOn, margin: "10px auto 8px", flex: "none" }} />
+          <div style={{ overflowY: "auto", padding: "0 8px 8px", flex: "0 1 auto", minHeight: 0 }}>{menu}</div>
+          <div style={{ flex: "none", padding: "8px 16px 16px" }}><button type="button" onClick={() => setOpen(false)} style={{ appearance: "none", border: 0, width: "100%", height: 44, borderRadius: 8, background: t.control, color: t.text, fontFamily: FIGTREE, fontSize: 15, fontWeight: 600 }}>Done</button></div>
+        </Dialog.Content></Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** A copy opened: the session's steps in one scroll, or the one step. */
+export function CopyReader({ piece, at, onClose }: { piece: Piece; at?: string; onClose: () => void }) {
+  const phone = useIsPhone(), s = sessionAt(piece), d = draftOf(piece);
+  const list = piece.kind === "step" ? s.steps.filter((x) => x.id === piece.id) : s.steps;
+  const title = piece.kind === "step" ? list[0].title : s.title;
+  const jump = (el: HTMLDivElement | null) => { if (el && at) { const x = el.querySelector<HTMLElement>(`[data-at="${at}"]`); if (x) el.scrollTop = x.offsetTop - 16; } };
+  return (
+    <Dialog.Root open onOpenChange={(o) => !o && onClose()}><Dialog.Portal>
+      <Dialog.Overlay style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 220 }} />
+      <Dialog.Content aria-describedby={undefined} data-testid="copy-reader" onOpenAutoFocus={(e) => e.preventDefault()} style={{ position: "fixed", inset: 0, zIndex: 221, background: t.bg, color: t.text, display: "flex", flexDirection: "column", outline: "none" }}>
+        <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 8, minHeight: 56, padding: phone ? "0 8px" : "0 20px" }}>
+          <Dialog.Close asChild><button type="button" aria-label="Close" style={{ ...bare, width: 44, height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center" }}><MobileIcon name="close" size={22} /></button></Dialog.Close>
+          <div style={{ minWidth: 0 }}><Dialog.Title style={{ ...text(15, 20, t.text, 600), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{piece.kind === "step" ? `Step ${list[0].number}` : `Session ${s.number}`}</Dialog.Title><p style={{ ...text(13, 18, t.label), overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.posted ? d.title : `${d.title} · Draft, ${piece.day ?? "24 Dec"}`}</p></div>
+        </div>
+        <div ref={jump} style={{ flex: 1, minHeight: 0, overflowY: "auto", position: "relative", padding: phone ? "8px 12px 24px" : "20px 40px 64px" }}><div style={{ maxWidth: 760, margin: "0 auto" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}><ToolMark tool={s.tool} size={24} /><div><h2 style={text(20, 26, t.text, 600)}>{title}</h2><p style={text(13, 18, t.label)}>{toolName(s.tool)}</p></div></div>
+          <StepsFullContext.Provider value={FULL}>{list.map((x) => <div key={x.id} data-at={x.id} className="rp-read rp-copy" style={{ marginBottom: 16, marginLeft: x.partOf ? 24 : 0 }}>{stepView(x.id, phone)}</div>)}</StepsFullContext.Provider>
+          <div style={{ display: "flex", gap: 8 }}>{(["Copy", "Add to a draft"] as const).map((x) => <button key={x} type="button" onClick={() => toast(x === "Copy" ? "Copied." : "Added to a draft, with credit.")} style={{ appearance: "none", border: 0, height: 44, padding: "0 16px", borderRadius: 8, background: t.control, color: t.text, fontFamily: FIGTREE, fontSize: 15, fontWeight: 500, cursor: "pointer" }}>{x}</button>)}</div>
+        </div></div>
+      </Dialog.Content></Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+export type { ReactNode };
