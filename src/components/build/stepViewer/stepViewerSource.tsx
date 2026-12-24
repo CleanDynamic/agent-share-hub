@@ -33,7 +33,7 @@ export interface StepViewerSource {
 }
 
 /** The reader's view of it: the page's own `BuildStepsView`, or `readerViewOf`'s. */
-export type StepViewerView = Pick<BuildStepsView, "steps" | "map" | "results" | "built" | "made" | "setupItems">;
+export type StepViewerView = Pick<BuildStepsView, "steps" | "making" | "map" | "results" | "built" | "made" | "setupItems">;
 
 /**
  * Inside the viewer: goes to a step of the same build in place of opening a second viewer. True when it did. A step drawn in the

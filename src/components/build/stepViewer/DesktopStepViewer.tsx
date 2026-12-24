@@ -34,7 +34,7 @@ function Lines({ item, props }: { item: StepViewerItem; props: StepLayoutProps }
       {title ? <h2 style={{ margin: `${P.titleBelow}px 0 0`, fontFamily: FIGTREE, fontSize: P.titleSize, lineHeight: `${P.titleLine}px`, fontWeight: P.titleWeight, color: t.text, overflowWrap: "anywhere" }}>{title}</h2> : null}
       {item.kind === "step" && item.sentWith.length + item.made.length + item.usedIn.length + (item.madeBy ? 1 : 0) > 0 ? (
         <div style={{ marginTop: P.linksBelow }}>
-          <StepLinks item={item} phone={false} steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} />
+          <StepLinks item={item} phone={false} steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} onOpen={props.ctx.onGo} />
         </div>
       ) : null}
     </>

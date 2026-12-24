@@ -60,6 +60,7 @@ import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { BuildsLink } from "./BuildsLink";
 import { RecordedIn, useDefined } from "./DefinedLinks";
+import { GroupCrumb } from "./groupTrail";
 import { useStepReachValue } from "./StepReach";
 import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -851,6 +852,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
           under the place line show where the step is. */}
       <WindowHeader
         phone={phone}
+        crumb={<GroupCrumb id={step.id} title={stepTitle(step)} onGo={props.onGo} />}
         eyebrow={windowEyebrowOf(step)}
         eyebrowTestId="full-prompt-eyebrow"
         title={

@@ -14,7 +14,7 @@ import { fence } from "./copyTogether";
 import { CREDIT_COPY, type CopyCredit } from "./credit";
 import { newestOf } from "./definitionVersions";
 import { groupKey, stepTitle, type Step } from "./graph";
-import { LINK_GROUP_COPY, type LinkGroup } from "./linkGroups";
+import { groupHolding, LINK_GROUP_COPY, type LinkGroup } from "./linkGroups";
 import type { LinkPiece, LinkPieces } from "./linkPieces";
 import { ISOLATION_LABEL } from "./sessionAccess";
 import { variablesFor } from "./tileExtras";
@@ -378,6 +378,6 @@ export function groupDefinedBy(step: Pick<Step, "id" | "defines"> | null | undef
 
 /** The group a recorded piece is one of: a turn of a loop, or a conversation or task an agent did. By a step's id or a session's key. */
 export function groupRecording(id: string | null | undefined, groups: { all: readonly LinkGroup[] } | null): LinkGroup | null {
-  if (!id || !groups) return null;
-  return groups.all.find((group) => (group.kind === "loop" ? group.turns.some((turn) => (turn.session ? groupKey(turn.session) : turn.id) === id) : group.kind === "started" ? group.conversations.some((step) => step.id === id) : group.kind === "delegated" ? group.tasks.some((step) => step.id === id) : false)) ?? null;
+  const group = groupHolding(id, groups);
+  return group?.kind === "beside" ? null : group;
 }

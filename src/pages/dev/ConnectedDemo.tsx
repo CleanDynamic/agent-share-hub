@@ -129,7 +129,7 @@ import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
 import { MAP_VISUALISER_BUILDS } from "../../../e2e/fixtures/map-visualiser";
-import { beforeProposal, withNewerSettings } from "../../../e2e/fixtures/map-visualiser/loops";
+import { beforeProposal, withNewerSettings, withTasks } from "../../../e2e/fixtures/map-visualiser/loops";
 import { isTileRuleName, loopGroupOf, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
@@ -182,6 +182,12 @@ function withProposed<T extends { making: unknown; groups: readonly SessionGroup
 function withNewer<T extends { tree: NodeTree[]; steps: Step[] }>(build: T): T {
   const tree = nestNodes(withNewerSettings(MAP_VISUALISER_BUILDS.cli.nodes as never) as never) as NodeTree[];
   return { ...build, tree, steps: buildSteps(tree) };
+}
+/** LP-12: `?tasks=120`, the CLI build with that many agents started by its Step 3. */
+function withAgents<T extends { tree: NodeTree[]; steps: Step[]; making: unknown }>(build: T, n: number): T {
+  const more = withTasks({ making: build.making, nodes: MAP_VISUALISER_BUILDS.cli.nodes as never }, n);
+  const tree = nestNodes(more.nodes as never) as NodeTree[];
+  return { ...build, making: more.making, tree, steps: buildSteps(tree) };
 }
 /** LP-06: what `&ask=` asks about, on the CLI build. */
 function demoAsk(name: string | null, steps: readonly Step[], groups: readonly SessionGroup[]): LinkAsk | null {
@@ -271,7 +277,8 @@ function ConnectedShots(_: DesignPageProps) {
   const extra = params.get("extra") === "sw05a";
   const bare = params.get("links") === "none";
   const newer = params.get("newer") !== null;
-  const whole = useMemo(() => (rule ? (newer ? withNewer(rule.read) : rule.read) : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, newer, iht, grouped, extra]);
+  const agents = Number(params.get("tasks")) || 0;
+  const whole = useMemo(() => (rule ? (newer ? withNewer(rule.read) : agents > 0 ? withAgents(rule.read, agents) : rule.read) : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, newer, agents, iht, grouped, extra]);
   const proposing = params.get("propose") !== null;
   const build = useMemo(() => (proposing ? withProposed(whole) : bare ? withoutLinks(whole) : whole), [proposing, bare, whole]);
   const { steps, groups, making, post } = build;

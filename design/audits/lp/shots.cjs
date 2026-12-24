@@ -201,6 +201,35 @@ PROMPTS["lp-11"] = {
   ],
 };
 
+// LP-12: the groups a phone reads, a member with the way back to its group, and 120 tasks as a list to look through.
+const openTasks = async (page) => {
+  await page.getByRole("button", { name: "Show the 120 tasks" }).first().click();
+  await page.getByTestId("group-tasks-window").waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-12"] = {
+  states: [
+    { name: "beside", shot: "page", build: "cli", group: "parallel", window: true, see: ["3 sessions ran beside each other"], do: inGroup("beside") },
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: ["Reviews repeat"], do: inGroup("loop") },
+    { name: "fan-out", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", see: ["Show the 120 tasks"], top: 100 },
+    { name: "tasks", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["120 conversations included"], do: openTasks },
+    { name: "tasks-found", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["1 of 120 tasks"], do: async (page) => {
+      await openTasks(page);
+      await page.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+    } },
+    { name: "member", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["Issue 341: a config question from the tracker"], do: async (page) => {
+      await openTasks(page);
+      await page.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+      await page.getByTestId("group-task-row").getByRole("button").click();
+      await page.getByTestId("group-crumb").waitFor({ timeout: 10000 });
+    } },
+    { name: "turn", shot: "page", build: "cli", group: "loop", window: true, see: ["Turn 2"], do: async (page) => {
+      await openGroup("loop")(page);
+      await page.getByTestId("group-window").getByRole("button", { name: /Count the lines in YAML from one/ }).click();
+      await page.getByTestId("group-crumb").waitFor({ timeout: 10000 });
+    } },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

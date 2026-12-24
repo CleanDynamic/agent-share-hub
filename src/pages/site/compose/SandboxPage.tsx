@@ -239,6 +239,7 @@ import { useWindowComments } from "@/components/build/stepWindowKit";
 import { allParts, PartWindow } from "@/components/build/PartWindow";
 import { linkOf } from "@/lib/build/linkRules";
 import { parseRefTo, refTo } from "@/lib/build/thread";
+import { MemberCrumbProvider } from "@/components/build/groupTrail";
 import { usePostLinks } from "./usePostLinks";
 import { useColourPicking } from "./useColourPicking";
 import { previewColours, previewWorkstreams, type ColourPreview } from "@/lib/build/colourPreview";
@@ -3941,6 +3942,7 @@ function SandboxPageBody() {
         <TileEditDialog view={editView} handlers={detailsStepped} inBuild={inBuild} steps={steps} groups={groups} names={listFacts.names} outputs={groupOutputsByStep} onNavigate={openTile} openAt={openAt} onClose={() => { setEditId(null); setEditBox(null); setOpenAt(null); }} />
       </BoxTitleSinkContext.Provider>
       <SetupPromptWindow id={promptFor} tree={nodes.tree} onCopy={copySetup} onClose={() => setPromptFor(null)} />
+      <MemberCrumbProvider value={links.crumb}>
       <BoxTitleSinkContext.Provider value={promptTitles}>
       <FullPromptWindow
         steps={steps}
@@ -3971,7 +3973,7 @@ function SandboxPageBody() {
         onClose={() => {
           setOpenPromptId(null);
           setPromptBox(null);
-          links.closeWindows();
+          links.leaveWindow();
         }}
         fromPost={links.fromPost}
         onBackToPost={links.backToPost}
@@ -4031,7 +4033,8 @@ function SandboxPageBody() {
         open={links.openPart ?? (setupOpen ? `node:${setupOpen}` : null)}
         fromPost={links.fromPost}
         onBackToPost={links.backToPost}
-        onClose={() => (setSetupOpen(null), links.closeWindows())}
+        place={links.place}
+        onClose={() => (setSetupOpen(null), links.leaveWindow())}
         onGo={(to) => (setSetupOpen(null), links.goFromWindow(to))}
         setupItems={setupItemsShown}
         onEditSetup={(key) => (setSetupOpen(null), onOpenSetup(key))}
@@ -4042,6 +4045,7 @@ function SandboxPageBody() {
         setupCounts={setupCounts}
         onCloseAutoFocus={links.onCloseAutoFocus}
       />
+      </MemberCrumbProvider>
     </>
           </BuildSelectionContext.Provider>
         </BuildActionsContext.Provider>

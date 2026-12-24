@@ -14,6 +14,7 @@ import { useCallback, useMemo, useRef, useState, type MutableRefObject } from "r
 
 import { windowPrompts } from "@/components/build/FullPromptWindow";
 import { centre, focusable, focusGroup, partElement, type PartRegistry } from "@/components/build/partNav";
+import { useGroupTrail } from "@/components/build/groupTrail";
 import { flashOutline } from "@/components/post/RefLinks";
 import { focusRing } from "@/lib/theme/focus";
 import { t } from "@/lib/theme/tokens";
@@ -67,6 +68,11 @@ export interface PostLinksInput {
 export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, setSelectedId, setOpenPromptId, setTrail, groupEntries, fold }: PostLinksInput) {
   const lookup = useMemo(() => refLookup(refGroups), [refGroups]);
   const [openPart, setOpenPart] = useState<string | null>(null);
+  const trail = useGroupTrail((to) => {
+    setOpenPromptId(null);
+    setOpenPart(to);
+  });
+  const { leave, back, clear, moved } = trail;
   /** The link the open window came from: its part and its words. */
   const [fromPost, setFromPost] = useState<{ to: string; words: HTMLElement | null } | null>(null);
   const [reveal, setReveal] = useState<{ id: string; n: number } | null>(null);
@@ -206,6 +212,7 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
   /** A window opened from a link closed some other way: focus stays on the part, outlined again. */
   const onCloseAutoFocus = useCallback(
     (event: Event) => {
+      if (moved()) return event.preventDefault();
       const to = shownTo.current;
       shownTo.current = null;
       const back = pendingBack.current;
@@ -222,16 +229,33 @@ export function usePostLinks({ steps, groups, refGroups, registry, lens, phone, 
       focusable(el).focus({ preventScroll: true });
       flashOutline(el);
     },
-    [elementFor, showWords],
+    [elementFor, showWords, moved],
   );
 
   /** A row in a team's or a session's window: that part, keeping the way back to the post. */
-  const goFromWindow = useCallback((to: string) => goTo(to, fromPost?.words ?? null), [goTo, fromPost]);
+  const goFromWindow = useCallback(
+    (to: string) => {
+      const target = parseRefTo(to);
+      const within = parseLinkTo(openPart) && (parseLinkTo(to) || (target && lookup.has(to)));
+      if (!within) return (clear(), goTo(to, fromPost?.words ?? null));
+      // LP-12: from a group's window the page stays where it is, so closing the piece finds the group as it was.
+      leave(openPart, to);
+      const isPrompt = target?.kind === "node" && windowPrompts(steps).some((step) => step.id === target.id);
+      setOpenPart(isPrompt ? null : to);
+      setOpenPromptId(isPrompt ? target.id : null);
+    },
+    [goTo, fromPost, openPart, lookup, steps, leave, clear, setOpenPromptId],
+  );
 
   const closeWindows = useCallback(() => {
+    clear();
     setOpenPart(null);
     setFromPost(null);
-  }, []);
+  }, [clear]);
+  /** A window was closed: the group it was opened from is back, or the page is. */
+  const leaveWindow = useCallback(() => {
+    if (!back()) closeWindows();
+  }, [back, closeWindows]);
 
-  return { lookup, goTo, goFromWindow, openPart, closeWindows, fromPost: Boolean(fromPost), backToPost, backToMention, onCloseAutoFocus, mentioned, onMentions, reveal };
+  return { lookup, goTo, goFromWindow, openPart, place: trail.place, crumb: trail.crumb, closeWindows, leaveWindow, fromPost: Boolean(fromPost), backToPost, backToMention, onCloseAutoFocus, mentioned, onMentions, reveal };
 }

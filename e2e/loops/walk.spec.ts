@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
-import { beforeProposal, withNewerSettings } from "../fixtures/map-visualiser/loops";
+import { beforeProposal, TASK_TITLE, withNewerSettings, withTasks } from "../fixtures/map-visualiser/loops";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
@@ -677,7 +677,96 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
-  test.fixme("LP-12: the phone, and large groups (22, 23)", async () => {});
+  test("LP-12: at 390 a group is its summary, its members and where they came together; a member goes back to it (22, 23)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page, errors, close } = await read(browser, BESIDE, true);
+    const beside = page.locator('[data-testid="link-group"][data-group-kind="beside"]').first();
+    await beside.waitFor({ timeout: 60_000 });
+    // One column: every member under the one before it, at the same left edge.
+    const boxes = await beside.getByTestId("group-session").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect()).map(({ left, top }) => [Math.round(left), Math.round(top)]));
+    expect(new Set(boxes.map(([left]) => left)).size).toBe(1);
+    expect(boxes.map(([, top]) => top)).toEqual([...boxes.map(([, top]) => top)].sort((a, b) => a - b));
+    await beside.evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 70));
+    await page.waitForTimeout(300);
+    await frame(page, "22-mob-parallel");
+    const loop = page.locator('[data-testid="link-group"][data-group-kind="loop"]').first();
+    await page.goto(`/b2/${cli.build.slug}#node-${LOOP}`);
+    await loop.waitFor({ timeout: 60_000 });
+    await loop.evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 70));
+    await page.waitForTimeout(300);
+    await frame(page, "23-mob-loop");
+    // The loop's window, scrolled to its turns; the second turn, and back to the same place.
+    const place = await page.evaluate(() => window.scrollY);
+    await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+    const dialog = page.getByTestId("group-window");
+    const turn = dialog.getByRole("button", { name: /Count the lines in YAML from one/ });
+    await turn.scrollIntoViewIfNeeded();
+    const down = await dialog.evaluate((el) => el.scrollTop);
+    await turn.click();
+    const crumb = page.locator('[data-step-card-scroll] [data-testid="group-crumb"], [role="dialog"] [data-ui="window-header"] [data-testid="group-crumb"]').first();
+    await expect(crumb).toHaveText("Reviews repeat›Turn 2");
+    await page.waitForTimeout(500);
+    await frame(page, "lp-12-turn-390");
+    await crumb.getByRole("button", { name: "Back to Reviews repeat" }).click();
+    await expect(dialog).toBeVisible();
+    expect(Math.abs((await dialog.evaluate((el) => el.scrollTop)) - down)).toBeLessThan(3);
+    await expect(turn).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(3);
+    expect(errors).toEqual([]);
+    await close();
+  });
+  for (const phone of [false, true]) {
+    test(`LP-12: 120 tasks are a list to look through, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const seed = seedFor("cli") as unknown as Record<string, Record<string, unknown>[]>;
+      const many = withTasks({ making: cli.build.making as unknown, nodes: cli.nodes as never }, 120) as unknown as { making: unknown; nodes: Record<string, unknown>[] };
+      const others = seed.build_nodes.filter((node) => node.build_id !== cli.build.id);
+      const large = { ...seed, builds: seed.builds.map((build) => (build.id === cli.build.id ? { ...build, making: many.making } : build)), build_nodes: [...others, ...many.nodes] };
+      const { page, errors, close } = await open(browser, large as never, `/b2/${cli.build.slug}#node-${FAN_OUT}`, phone);
+      const show = page.getByRole("button", { name: "Show the 120 tasks" }).first();
+      await show.waitFor({ timeout: 60_000 });
+      await expect(page.getByText(TASK_TITLE(1))).toHaveCount(0);
+      const began = Date.now();
+      await show.click();
+      const list = page.getByTestId("group-tasks-window");
+      const rows = list.getByTestId("group-task-row");
+      await rows.first().waitFor();
+      expect(Date.now() - began, "the list opens").toBeLessThan(2_000);
+      await expect(list.getByTestId("group-tasks-coverage")).toContainText("120 conversations included");
+      expect(await rows.count()).toBeLessThan(40);
+      await page.waitForTimeout(300);
+      await frame(page, `lp-12-tasks-${phone ? 390 : 1440}`);
+      // To the last one, still only the rows in view.
+      await list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await expect(list.locator('[aria-posinset="120"]')).toBeVisible();
+      expect(await rows.count()).toBeLessThan(40);
+      const down = await list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTop);
+      const last = rows.last().getByRole("button");
+      await last.click();
+      const crumb = page.locator('[data-step-card-scroll] [data-testid="group-crumb"], [role="dialog"] [data-ui="window-header"] [data-testid="group-crumb"]').first();
+      await expect(crumb).toContainText("Step 3›");
+      await page.waitForTimeout(300);
+      await frame(page, `lp-12-member-${phone ? 390 : 1440}`);
+      await crumb.getByRole("button", { name: "Back to Step 3" }).click();
+      await expect(list).toBeVisible();
+      await expect.poll(() => list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTop)).toBe(down);
+      await list.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+      await expect(rows).toHaveCount(1);
+      // The step's own viewer names them once too.
+      await page.keyboard.press("Escape");
+      await page.locator(`[data-node-id="${FAN_OUT}"] h3`).first().click();
+      const viewer = page.getByTestId("step-viewer");
+      await viewer.waitFor();
+      await expect(viewer.getByRole("button", { name: "Show the 120 tasks" }).first()).toBeVisible();
+      await expect(viewer.getByText(TASK_TITLE(1))).toHaveCount(0);
+      await page.waitForTimeout(500);
+      await frame(page, `lp-12-viewer-${phone ? 390 : 1440}`);
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
 
   test("contact sheets: each frame beside its picture", async ({ browser }) => {
     test.setTimeout(120_000);

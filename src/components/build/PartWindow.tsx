@@ -63,6 +63,8 @@ import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 import { edgeTarget, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
 import { GroupCopyWindow } from "./GroupCopyWindow";
+import { GroupTasksWindow } from "./GroupTasksWindow";
+import { GroupCrumb, type WindowPlace } from "./groupTrail";
 import { GroupWindow } from "./GroupWindow";
 import { partBody } from "./windowParts";
 import { parseLinkTo } from "@/lib/build/linkGroups";
@@ -135,6 +137,8 @@ export interface PartWindowProps {
   onClose: () => void;
   /** A row in a team's or a session's window: go to that part. */
   onGo: (to: string) => void;
+  /** LP-12: where a group's window was left, for the way back to it. */
+  place?: WindowPlace | null;
   /** A file's Download. Absent: no button. */
   onDownload?: (id: string) => void;
   /** TR-06 Part 4: the composer's Edit on a text a step came back with. Absent: the window only reads. */
@@ -936,6 +940,7 @@ function PartWindowBody(props: PartWindowProps) {
           <div style={windowColumn(phone)}>
             <WindowHeader
               phone={phone}
+              crumb={<GroupCrumb id={step?.id ?? (group && groupKey(group))} title={typeof title === "string" ? title : ""} onGo={props.onGo} />}
               eyebrow={eyebrow}
               eyebrowTestId="part-eyebrow"
               title={
@@ -1059,7 +1064,8 @@ export function PartWindow(props: PartWindowProps) {
   if (group) {
     const back = props.backTo ? <BackToNote label={props.backTo.label} onBack={props.backTo.onBack} phone={phone} /> : props.fromPost && props.onBackToPost ? <FromPostNote onBack={props.onBackToPost} phone={phone} /> : null;
     if (group.copy) return <GroupCopyWindow id={group.id} onClose={props.onClose} onCloseAutoFocus={props.onCloseAutoFocus} />;
-    return <GroupWindow id={group.id} onClose={props.onClose} onGo={props.onGo} status={back} onCloseAutoFocus={props.onCloseAutoFocus} audience={props.audience} />;
+    if (group.tasks) return <GroupTasksWindow id={group.id} place={props.place} onClose={props.onClose} onGo={props.onGo} onCloseAutoFocus={props.onCloseAutoFocus} />;
+    return <GroupWindow id={group.id} place={props.place} onClose={props.onClose} onGo={props.onGo} status={back} onCloseAutoFocus={props.onCloseAutoFocus} audience={props.audience} />;
   }
   return (
     <SaidAboveProvider said={step ? { ...saidByStep(step), ...windowPlaceSaidOf(step, props.groups) } : {}}>
