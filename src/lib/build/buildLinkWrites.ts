@@ -21,7 +21,7 @@ export const LINK_PARTS_MAX = 100;
 export const LINK_TASKS_MAX = 1000;
 
 /** What this file writes of a link. Anything else a stored one holds is kept as it is. */
-const WRITES = ["id", "kind", "parts", "what", "until", "limit", "rule", "definition", "counts", "tasks", "joined_in", "source", "source_session", "intent"] as const;
+const WRITES = ["id", "kind", "parts", "what", "until", "limit", "rule", "rule_from", "definition", "counts", "tasks", "joined_in", "source", "source_session", "intent"] as const;
 
 const line = (value: string | undefined): string => redactSecrets(value ?? "").replace(/\s+/g, " ").trim().slice(0, LINK_LINE_MAX).trim();
 const some = <T extends object>(value: T): T | null => (Object.keys(value).length > 0 ? value : null);
@@ -47,6 +47,7 @@ export function storedLink(link: BuildLink, before: Raw = {}): Raw {
     ...(link.limit ? { limit: { ...link.limit } } : null),
     ...(rule ? { rule } : null),
     ...(link.definition ? { definition: { ...link.definition } } : null),
+    ...(link.ruleFrom ? { rule_from: { ...link.ruleFrom } } : null),
     ...(counts ? { counts } : null),
     ...(tasks?.length ? { tasks } : null),
     ...(link.joinedIn ? { joined_in: typeof link.joinedIn === "object" ? link.joinedIn.node : link.joinedIn } : null),
@@ -167,7 +168,7 @@ export interface CameAlong {
 
 /**
  * The links to write on a copy: the ones whose parts all came along, pointing at the copies. Where the work came together, and the piece
- * that holds the design, are left out when they stayed behind.
+ * that holds the design, and the file its lines were read from, are left out when they stayed behind.
  */
 export function linksForCopy(making: unknown, came: CameAlong, newId?: () => string): Json[] {
   return buildLinksOf(making).flatMap(({ fromFacts: _facts, ...link }) => {
@@ -178,14 +179,16 @@ export function linksForCopy(making: unknown, came: CameAlong, newId?: () => str
     });
     // One that names no piece has nothing to come along with.
     if (parts.length < link.parts.length || !parts.some((part) => "node" in part || "key" in part)) return [];
-    const { joinedIn, definition, sourceSession, ...rest } = link;
+    const { joinedIn, definition, ruleFrom, sourceSession, ...rest } = link;
     const joined = typeof joinedIn === "object" ? came.node(joinedIn.node) : null;
     const design = definition ? came.node(definition.node) : null;
+    const read = ruleFrom ? came.node(ruleFrom.node) : null;
     const from = sourceSession ? came.session(sourceSession) : null;
     const copy: BuildLink = {
       ...rest, id: newId?.() ?? link.id, parts,
       ...(typeof joinedIn === "string" ? { joinedIn } : joined ? { joinedIn: { node: joined } } : null),
       ...(definition && design ? { definition: { ...definition, node: design } } : null),
+      ...(ruleFrom && read ? { ruleFrom: { ...ruleFrom, node: read } } : null),
       ...(from ? { sourceSession: from } : null),
     };
     return [storedLink(copy) as Json];

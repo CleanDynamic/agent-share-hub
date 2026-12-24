@@ -48,7 +48,7 @@ import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
-import { useBuildLinks, useDefined } from "@/components/build/DefinedLinks";
+import { UsedVersion, useBuildLinks, useDefined } from "@/components/build/DefinedLinks";
 import { cameTogetherOf, JOIN_COPY } from "@/lib/build/joins";
 import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
@@ -952,6 +952,7 @@ function PartWindowBody(props: PartWindowProps) {
               }
             >
               {step && readerKit ? <CreditLine credit={step.credit} /> : null}
+              <UsedVersion id={step?.id ?? (group && groupKey(group))} />
             </WindowHeader>
             <div data-testid="part-body" style={partBody(phone)}>
               {step && (step.kind === "agent" || step.kind === "team") ? (

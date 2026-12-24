@@ -13,7 +13,7 @@ import type { LinkBuild } from "@/lib/build/linkGroups";
 import type { LinkPieces } from "@/lib/build/linkPieces";
 import { stepWord } from "@/lib/build/linkPieces";
 import { stepTitle } from "@/lib/build/graph";
-import { joinFor, leastMembers, PROPOSAL_COPY, withMembers, type LinkProposal } from "@/lib/build/linkProposals";
+import { confirmedLink, joinFor, leastMembers, PROPOSAL_COPY, withMembers, type LinkProposal } from "@/lib/build/linkProposals";
 import { space } from "@/lib/theme/space";
 
 import { BuildSentences } from "./BuildSentences";
@@ -163,7 +163,7 @@ export function ProposalPanel({ proposal, waiting = 1, build, pieces, phone, hea
 
       <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: space[2], marginTop: space[6] }}>
         <Button variant="secondary" onClick={() => onNotNow(proposal.key)}>{PROPOSAL_PANEL_COPY.notNow}</Button>
-        <Button disabled={!enough} onClick={() => onGroup({ key: proposal.key, link, others: [...others], defines: proposal.defines, adds: proposal.adds })}>{PROPOSAL_PANEL_COPY.group}</Button>
+        <Button disabled={!enough} onClick={() => onGroup({ key: proposal.key, link: confirmedLink(link, proposal.link, pieces), others: [...others], defines: proposal.defines, adds: proposal.adds })}>{PROPOSAL_PANEL_COPY.group}</Button>
       </div>
     </section>
   );

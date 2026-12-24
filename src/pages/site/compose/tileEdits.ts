@@ -199,11 +199,12 @@ export function saveCodeInside(view: V<"code">, input: CodeInsideInput, h: H): v
   const patch: CodeSourcePatch = partPatch(payloadOf(view), view.cameFrom, input, input.source !== view.source);
   if (input.source !== view.source) patch.source = input.source;
   if (input.language !== (view.language ?? null)) patch.language = input.language;
-  if (Object.keys(patch).length > 0) h.onCodeSource?.(view.id, patch);
   const payload = payloadOf(view);
   const all: Record<string, unknown> = { ...input.extras, filename: input.filename };
   const changed = Object.fromEntries(Object.entries(all).filter(([key, value]) => !same(payload[key] ?? null, value ?? null)));
   if (Object.keys(changed).length > 0) h.onExtras?.(view.id, changed);
+  // LP-09: after the rest, so that lines saved as a new version take what else was changed with them.
+  if (Object.keys(patch).length > 0) h.onCodeSource?.(view.id, patch);
 }
 
 export function checkCurrent(view: V<"check">): CheckSeed {

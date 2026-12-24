@@ -31,7 +31,7 @@ import { composeBuildQueryKey, SAVE_DEBOUNCE_MS } from "@/hooks/useComposeBuild"
 import { deleteNode, type BuildNode, type NodeTree } from "@/lib/build";
 import type { CommandInput } from "@/lib/build/commandFacts";
 import type { TextInput } from "@/lib/build/textFacts";
-import type { FileInput } from "@/lib/build/workflowFacts";
+import { filePayloadOf, type FileInput } from "@/lib/build/workflowFacts";
 import {
   addSessionPrompt,
   addWrittenPrompt,
@@ -139,6 +139,8 @@ import {
   setCheckText,
   setTriedWith,
   setCodeSource,
+  addVersion,
+  codePatched,
   placeInStep,
   type CodeSourcePatch,
   type CheckTextPatch,
@@ -177,6 +179,8 @@ import { screenError } from "@/lib/auth/authMessages";
 /** The key a prompt written on this page carries until it is saved. */
 const LOCAL = "local-";
 
+/** What a file or code says, so that a change to it is a new version: its lines, or what it is and what a workflow does. */
+const TEXT_KEYS = ["source", "summary", "workflow"] as const;
 const findTop = (tree: readonly NodeTree[], id: string) => tree.find((node) => node.id === id) ?? null;
 
 /** A node and everything inside it, as ids. */
@@ -337,7 +341,8 @@ export interface ComposePrompts {
   /** CA-18: a check's test description, pass criteria, failure notes and last run date. */
   setCheckText: (id: string, patch: CheckTextPatch) => void;
   /** CA-18: a piece of code's lines and language. */
-  setCodeSource: (id: string, patch: CodeSourcePatch) => void;
+  /** LP-09: `after`: a turn of a loop used this version, so new lines are a new one, after that piece. Resolves with its id, or null. */
+  setCodeSource: (id: string, patch: CodeSourcePatch, after?: string | null) => Promise<string | null>;
   /** UI-P65: take a suggested input. */
   accept: (id: string, use: Use, steps: readonly Step[]) => void;
   /** UI-P65: keep a suggestion from coming back; `key` is "<kind>:<node_id>". */
@@ -384,7 +389,7 @@ export interface ComposePrompts {
   /** TR-06 Part 4: the words, items and links of a text that is there. */
   setWritten: (id: string, input: TextInput) => void;
   /** TR-07: a file's name, what it is, and its To use it rows when it is a workflow. */
-  setFileOf: (id: string, input: FileInput) => void;
+  setFileOf: (id: string, input: FileInput, after?: string | null) => Promise<string | null>;
   /** TR-08: the commands a Check was tried with, whole. */
   setTried: (id: string, ids: readonly string[]) => void;
   /** TF-08: take a made file out of the build and out of the steps that use it. */
@@ -860,8 +865,24 @@ export function useComposePrompts({
     void writeStep(id, "Couldn't save the check. Try again.", (node) => setCheckText(node, patch));
   const setTriedOf = (id: string, ids: readonly string[]) =>
     void writeStep(id, "Couldn't link the command. Try again.", (node) => setTriedWith(node, ids, nodes.current()));
-  const setCodeSourceOf = (id: string, patch: CodeSourcePatch) =>
-    void writeStep(id, "Couldn't save the code. Try again.", (node) => setCodeSource(node, patch));
+  /** LP-09: a file's or code's new payload: over the piece, or as a new version where its text changed after a turn used it (`after`). */
+  const writeVersioned = (id: string, line: string, after: string | null | undefined, next: (node: BuildNode) => Record<string, unknown>, write: (node: BuildNode) => Promise<BuildNode>): Promise<string | null> =>
+    attempt(line, async () => {
+      const found = findNode(nodes.current(), id);
+      if (!found) return null;
+      const node = rowOf(found);
+      const textIn = (payload: unknown): string => JSON.stringify(TEXT_KEYS.map((key) => (payload as Record<string, unknown> | null)?.[key] ?? null));
+      const payload = after ? next(node) : null;
+      if (!after || !payload || textIn(payload) === textIn(node.payload)) {
+        nodes.record(id, await write(node));
+        return null;
+      }
+      const created = await addVersion(await latest.current.ensureBuild(), nodes.current(), node, after, payload);
+      nodes.record(created.id, created);
+      return created.id;
+    }, null);
+  const setCodeSourceOf = (id: string, patch: CodeSourcePatch, after?: string | null) =>
+    writeVersioned(id, "Couldn't save the code. Try again.", after, (node) => codePatched(node, patch), (node) => setCodeSource(node, patch));
   const setAgentNotesOf = (id: string, notes: { memoryTidy?: string; changesEachRound?: string }) =>
     void writeStep(id, "Couldn't save the notes. Try again.", (node) => setAgentNotes(node, notes));
   const addNote = (id: string, line: string) => writeStep(id, "Couldn't save the note. Try again.", (node) => setNodeNote(node, [node.note?.trim(), line].filter(Boolean).join("\n")));
@@ -996,7 +1017,8 @@ export function useComposePrompts({
       return true;
     }, false);
   const setWritten = (id: string, input: TextInput) => void writeStep(id, "Couldn't save the text. Try again.", (node) => setNodeText(node, input));
-  const setFileOf = (id: string, input: FileInput) => void writeStep(id, "Couldn't save the file. Try again.", (node) => setNodeFile(node, input));
+  const setFileOf = (id: string, input: FileInput, after?: string | null) =>
+    writeVersioned(id, "Couldn't save the file. Try again.", after, (node) => filePayloadOf(input, (node.payload ?? {}) as Record<string, unknown>), (node) => setNodeFile(node, input));
 
   /** TF-08: take a made file out of the build, and out of the steps that use it. Anything that is not a made file is left alone. */
   const removeMadeFile = (fileId: string) =>

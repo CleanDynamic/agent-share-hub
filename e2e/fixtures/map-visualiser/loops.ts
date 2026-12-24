@@ -3,7 +3,7 @@
 // that repeat in Session 6 (Steps 15 to 18). Hypothetical data only. `cli-plain` (./builds.ts) is the same build with none of it.
 //
 // Every step and piece `cli-plain` has keeps its place and, by its last 12 digits, its id; what is new here takes ids from 601 up.
-// `making.links` holds the reference README's stored shape as it is written there. Nothing reads it before LP-02.
+// `making.links` holds the reference README's stored shape as it is written there. Nothing reads it before LP-02; `rule_from` is LP-09's.
 import { cliPlainSessions, cliSpec, makeBuild, type LinkNames, type SessionSpec, type StepSpec } from "./builds";
 
 /** The ids of the four links, so a test and a definition file can name one. */
@@ -30,6 +30,14 @@ export function beforeProposal<T extends { session_order?: unknown; sessions_met
     return [key, imported ? { ...entry, imported } : entry];
   }));
   return { ...rest, sessions_meta: meta } as T;
+}
+
+/** LP-09: a version 3 of `.claude/settings.json`, another hook's, after every turn of the loop. A line it does not give is Stop. */
+export function withNewerSettings<T extends { id: string; title: string | null; payload: unknown }>(nodes: readonly T[]): T[] {
+  const payloadOf = (node: T) => (node.payload ?? {}) as Record<string, unknown>;
+  const second = nodes.find((node) => payloadOf(node).source === SETTINGS_2) as T;
+  const { made_by: _step, order: _order, ...payload } = payloadOf(second);
+  return [...nodes, { ...second, id: "50000009-0000-4000-8000-000000000003", position: 9_000, payload: { ...payload, source: SETTINGS_2.replace('"Stop"', '"SubagentStop"').replace('"agent": "review"', '"agent": "reviewer"'), based_on: second.id, unplaced: true } }];
 }
 
 /* `order`: a step's place for each piece it came back with, subagents and outputs in one count, as its session recorded them. */
@@ -180,6 +188,7 @@ const links = ({ node, session }: LinkNames): Record<string, unknown>[] => {
       id: CLI_LINKS.reviews, kind: "repeats", source: "file", source_session: session(6), intent: "set_up", what: "reviews",
       parts: ["Make every schema error name the file and the line", "Count the lines in YAML from one", "Name the file when a key is missing, and give the review two minutes", "Stop here: the messages read well"].map(step),
       definition: { node: node("settings-2"), version: "2" },
+      rule_from: { node: node("settings-2"), version: "2" },
       rule: { when: "Claude Code stops after a change", then: "a review agent reads the diff", continue: "the review asks for changes", stop: "after 3 reviews, or when the builder stops it" },
       limit: { n: 3, of: "cycles" }, counts: { reported: 4, included: 4 },
     },

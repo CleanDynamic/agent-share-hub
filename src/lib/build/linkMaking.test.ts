@@ -6,7 +6,17 @@ import type { Step } from "./graph";
 import { besideLink, definersKept, definitionChoices, hasQuestions, linkFlowOf, repeatsBy, repeatsLink, startedAnswers, startedLink, tasksIn, type RepeatsAnswers } from "./linkMaking";
 import type { LinkPiece } from "./linkPieces";
 
-const none = () => null;
+/** A build with nothing in it but one file, in this many versions; every one made before the turns. */
+const filed = (versions = 1) => {
+  const ids = Array.from({ length: versions }, (_, at) => (at === 0 ? "f1" : `f${at + 1}`));
+  const piece = (id: string, kind: string, chain?: string[]): LinkPiece => {
+    const step = { id, number: id, kind, filename: "notes.md", text: "", title: null, defaultTitle: id, uses: [], children: [], ...(chain ? { codeView: { chain } } : null) } as unknown as Step;
+    return { id, number: id, step, home: step };
+  };
+  const all = [...ids.map((id, at) => piece(id, "code", ids.slice(0, at + 1))), piece("p1", "prompt"), piece("p2", "prompt")];
+  return { all, piece: (id: string) => all.find((one) => one.id === id) ?? null, session: () => null };
+};
+const none = filed();
 const beside: BuildLink = { id: "b", kind: "parallel", parts: [{ type: "session", key: "s4" }, { type: "session", key: "s5" }], source: "session", intent: "recorded", joinedIn: { node: "merge" } };
 const loop: BuildLink = { id: "l", kind: "repeats", parts: [{ type: "step", node: "p1" }, { type: "step", node: "p2" }], source: "file", intent: "set_up", rule: { stop: "after 3 reviews" }, limit: { n: 3, of: "cycles" }, definition: { node: "f1", version: "1" }, counts: { reported: 9, included: 2 } };
 const agents: BuildLink = { id: "a", kind: "each", parts: [{ type: "step", node: "p3" }, { type: "agent", node: "reader", version: "1", count: 14 }], source: "session", intent: "recorded", counts: { reported: 20, included: 6, atOnce: "not_recorded" }, tasks: "chosen_during" };
@@ -51,10 +61,10 @@ describe("LP-06: an edit keeps what it did not ask", () => {
   });
 
   it("a loop described in words stays the builder's word, with a file ticked and after an edit", () => {
-    const said = repeatsLink("x", ["p1"], repeats({ rule: { then: "I fixed it" }, defines: ["f1"] }), () => "2")!;
-    expect(said).toMatchObject({ source: "you_said", intent: "recorded", definition: { node: "f1", version: "2" } });
+    const said = repeatsLink("x", ["p1"], repeats({ rule: { then: "I fixed it" }, defines: ["f2"] }), filed(2))!;
+    expect(said).toMatchObject({ source: "you_said", intent: "recorded", definition: { node: "f2", version: "2" } });
     expect(repeatsBy(said)).toBe("words");
-    expect(repeatsLink("x", ["p1"], repeats({ rule: { then: "I fixed it" }, defines: ["f1"] }), () => "3", said)).toEqual(said);
+    expect(repeatsLink("x", ["p1"], repeats({ rule: { then: "I fixed it" }, defines: ["f3"] }), filed(3), said)).toEqual(said);
     // Another answer to "What made it repeat?" is another source.
     expect(repeatsLink("x", ["p1"], repeats({ by: "harness", rule: { then: "I fixed it" } }), none, said)).toMatchObject({ source: "built_in", intent: "set_up" });
     expect(repeatsLink("x", ["p1"], repeats({ by: "asked" }), none)).toBeNull();

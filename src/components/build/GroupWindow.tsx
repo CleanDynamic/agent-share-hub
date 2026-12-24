@@ -14,11 +14,12 @@ import { CodeLines } from "@/components/code/CodeLines";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COUNT_COPY } from "@/lib/build/agentCounts";
 import { linkSourceLine } from "@/lib/build/buildLinks";
+import { chainOf, withRuleFrom } from "@/lib/build/definitionVersions";
 import { groupKey, stepLabel, stepTitle, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
 import { conversationFacts, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
 import type { LinkPiece, LinkPieces } from "@/lib/build/linkPieces";
-import { hasQuestions } from "@/lib/build/linkMaking";
+import { hasQuestions, type LinkAsk } from "@/lib/build/linkMaking";
 import { limitLabel } from "@/lib/build/runLimit";
 import { ISOLATION_LABEL } from "@/lib/build/sessionAccess";
 import { SUBAGENT_FACT_COPY } from "@/lib/build/stepModels";
@@ -48,6 +49,7 @@ export const GROUP_WINDOW_COPY = {
   editSentences: "Edit sentences",
   remove: "Remove group",
   editDone: "Done editing",
+  readAgain: "Read the lines again",
   done: "Done",
   turn: (n: number) => `Turn ${n}`,
   sameTime: "Ran at the same time",
@@ -111,8 +113,25 @@ function conversationRows(steps: readonly Step[]): Fact[] {
   ];
 }
 
+/**
+ * LP-09: which version of its file a loop's lines are from. The builder is told when there is a newer one, and nothing changes until they
+ * read it. A loop with nothing stored says where it is set up, as it did.
+ */
+function LinesFrom({ group: { from, source, link }, onRead }: { group: Extract<LinkGroup, { kind: "loop" }>; onRead?: () => void }) {
+  const phone = useIsPhone();
+  if (!from) return source ? <p style={QUIET}>{source}</p> : null;
+  if (!onRead || !from.newer) return <p data-testid="group-window-lines-from" style={QUIET}>{LINK_GROUP_COPY.linesFrom(from.name, from.version)}</p>;
+  return (
+    <div data-testid="group-window-newer" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+      <p style={QUIET}>{LINK_GROUP_COPY.newerVersion(from.name, from.newer.version, from.version)}</p>
+      {/* The link's own padding hangs outside, so its words start where the line above does. */}
+      <span style={{ marginLeft: -4 }}><TextLink phone={phone} data-link={link.id} onClick={onRead}>{GROUP_WINDOW_COPY.readAgain}</TextLink></span>
+    </div>
+  );
+}
+
 /** What the group points at, first: its sessions, its turns with the lines they follow, its setups, or its tasks. */
-function Members({ group, pieces, onGo }: { group: LinkGroup; pieces: LinkPieces; onGo: Go }) {
+function Members({ group, pieces, onGo, onRead }: { group: LinkGroup; pieces: LinkPieces; onGo: Go; onRead?: () => void }) {
   if (group.kind === "beside") {
     return (
       <WindowSection testId="group-window-members" title={GROUP_WINDOW_COPY.sessions} count={String(group.members.length)}>
@@ -133,7 +152,7 @@ function Members({ group, pieces, onGo }: { group: LinkGroup; pieces: LinkPieces
         <dl style={RULED}>
           {group.lines.map((line, at) => <FactRow key={line.key} label={line.label} first={at === 0}>{line.words}</FactRow>)}
         </dl>
-        {group.source ? <p style={QUIET}>{group.source}</p> : null}
+        <LinesFrom group={group} onRead={onRead} />
       </WindowSection>
     ) : null;
   }
@@ -190,6 +209,7 @@ function Turns({ group, onGo }: { group: Extract<LinkGroup, { kind: "loop" }>; o
         </dl>
       ) : <p style={QUIET}>{GROUP_WINDOW_COPY.noTurns}</p>}
       <p data-testid="group-window-coverage" style={QUIET}>{turnsLine(group, group.turns.length)}</p>
+      {group.older ? <p data-testid="group-window-older" style={QUIET}>{group.older}</p> : null}
     </WindowSection>
   );
 }
@@ -198,7 +218,7 @@ function Turns({ group, onGo }: { group: Extract<LinkGroup, { kind: "loop" }>; o
 function Definition({ group, pieces: { piece, definers }, onGo }: { group: LinkGroup; pieces: LinkPieces; onGo: Go }) {
   const { definition } = group.link;
   const main = definition ? piece(definition.node) : null;
-  const fileOf = (one: LinkPiece) => one.step?.codeView?.chain[0] ?? one.id;
+  const fileOf = (one: LinkPiece) => chainOf(one.step)[0] ?? one.id;
   const pieces = [...(main ? [main] : []), ...definers(group.id).filter((one) => !main || fileOf(one) !== fileOf(main))];
   if (pieces.length === 0) return null;
   const nameOf = (piece: (typeof pieces)[number]) => piece.made?.name ?? piece.step?.filename ?? (piece.step ? stepTitle(piece.step) : piece.number);
@@ -285,6 +305,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
   const first = group.kind === "beside" ? group.members[0]?.session.stepNumbers[0] : group.kind === "loop" ? group.turns[0]?.step?.number : group.step?.number;
   const firstId = build.steps.find((step) => step.number === first)?.id;
   const goEdit = !edits && audience !== "maker" && kit?.builder && kit.onEdit && firstId ? () => { leaving.current = true; onClose(); kit.onEdit?.(firstId); } : undefined;
+  const ask = (asked: LinkAsk) => { leaving.current = true; onClose(); edits?.ask?.(asked); };
   const edit = edits ? () => setEditing((was) => !was) : goEdit;
   /* A loop's own lines stand above; as a sentence they would be said twice. While it is edited the sentence is where they change. */
   const read = group.kind === "loop" ? sentences.filter((link) => link.id !== group.id) : sentences;
@@ -315,7 +336,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
               close={<Dialog.Close asChild><IconSquare glyph="x" label="Close" phone={phone} /></Dialog.Close>}
             />
             <div data-testid="group-window-body" style={partBody(phone)}>
-              <Members group={group} pieces={pieces} onGo={onGo} />
+              <Members group={group} pieces={pieces} onGo={onGo} onRead={edits?.ask ? () => ask({ kind: "edit", id: group.id, again: true }) : undefined} />
               {read.length > 0 || edit ? (
                 <WindowSection
                   testId="group-window-sentences"
@@ -324,7 +345,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
                   action={edit ? <TextLink phone={phone} aria-expanded={edits ? editing : undefined} onClick={edit}>{editing ? GROUP_WINDOW_COPY.editDone : edits ? GROUP_WINDOW_COPY.editSentences : GROUP_WINDOW_COPY.edit}</TextLink> : null}
                 >
                   {editing && edits ? (
-                    <BuildSentences links={sentences} from={{ pieces: pieces, sessions: build.groups ?? [], steps: build.steps }} about={group.link.parts} phone={phone} onChange={edits.save} onRemove={edits.remove} />
+                    <BuildSentences links={sentences} from={{ pieces: pieces, sessions: build.groups ?? [], steps: build.steps }} about={group.link.parts} phone={phone} onChange={(next) => edits.save(next.id === group.id ? withRuleFrom(next, group.link, pieces) : next)} onRemove={edits.remove} />
                   ) : (
                     read.map((link) => <ReadSentence key={link.id} link={link} pieces={pieces} where={link.id !== group.id} onOpen={(part) => ("node" in part ? onGo(toNode(part.node)) : "key" in part ? onGo(toSession(part.key)) : undefined)} />)
                   )}
@@ -339,7 +360,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
             </div>
             <WindowFooter phone={phone} statusTestId="group-window-status" status={status}>
               {edits ? <RecipeButton variant="ghost" phone={phone} data-testid="group-window-remove" onClick={() => (onClose(), edits.remove(group.id, "group"))}>{GROUP_WINDOW_COPY.remove}</RecipeButton> : null}
-              {edits?.ask && hasQuestions(group.link) ? <RecipeButton phone={phone} data-testid="group-window-edit" onClick={() => { leaving.current = true; onClose(); edits.ask?.({ kind: "edit", id: group.id }); }}>{GROUP_WINDOW_COPY.edit}</RecipeButton> : null}
+              {edits?.ask && hasQuestions(group.link) ? <RecipeButton phone={phone} data-testid="group-window-edit" onClick={() => ask({ kind: "edit", id: group.id })}>{GROUP_WINDOW_COPY.edit}</RecipeButton> : null}
               <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>
             </WindowFooter>
           </div>

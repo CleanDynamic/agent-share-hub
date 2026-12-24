@@ -44,6 +44,7 @@
 
    - LP-06 `&ask=beside|repeats|started` on `list`: the questions of a group made by hand, about Session 4, Steps 15 to 18 or Step 3. The
      menus open the same ones. `&links=none` is the build before any of them is made. Nothing is kept.
+   - LP-09 `&newer=1` with `&build=cli`: a version 3 of the file the loop is set up in.
    - LP-07 `&propose=1` on `list`: the build before any of them, with what the imports of Sessions 4, 5 and 6 recorded, and the group they point to.
 
    DEV ONLY: registered in `KitPages.tsx`, which App.tsx mounts behind `import.meta.env.DEV`. */
@@ -82,7 +83,8 @@ import { buildCounts, readerMap, readerResults, readerSteps, whatYouNeed, reader
 import { builtBySession, madeOutputs, madePieces, sessionNumbersOf, setupEntriesOf, unplacedBySession } from "@/lib/build/placement";
 import { setupItemViews } from "@/lib/build/setupWindow";
 import { setupChoiceOf } from "@/lib/build/dropChoices";
-import { contextRepoSteps, madeFileNamesOf, type SessionGroup, type Step } from "@/lib/build/graph";
+import { nestNodes } from "@/lib/build/nodes";
+import { buildSteps, contextRepoSteps, madeFileNamesOf, type SessionGroup, type Step } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 import type { BuildStepsView, BuildThreadView } from "@/pages/site/build/buildModel";
 import { useReaderPostLinks, type ReaderFocus } from "@/pages/site/build/useReaderPostLinks";
@@ -126,7 +128,8 @@ import { GROUPED_NAMES, groupedBuild, groupedSw05aTree, groupedTree } from "@/de
 import { Sw05aDeltaShot } from "./ConnectedGrouped";
 import { resultFactsOf, resultHoldsWord } from "@/lib/build/graph";
 import { IHT_NAMES, IHT_PICTURES, IHT_RESULTS, ihtBuild } from "@/dev/fixtures/iht";
-import { beforeProposal } from "../../../e2e/fixtures/map-visualiser/loops";
+import { MAP_VISUALISER_BUILDS } from "../../../e2e/fixtures/map-visualiser";
+import { beforeProposal, withNewerSettings } from "../../../e2e/fixtures/map-visualiser/loops";
 import { isTileRuleName, loopGroupOf, TILE_RULE_BUILDS, type TileRuleBuild } from "@/dev/fixtures/tileRule";
 
 type ConnectedShot = "list" | "post" | "prompt" | "editor" | "part" | "notepad" | "page" | "menus" | "comments" | "embed" | "use-this" | "home" | "library" | "pieces" | "groups" | "groups-live" | "everywhere" | "windows" | "imports" | "delta";
@@ -174,6 +177,11 @@ function withProposed<T extends { making: unknown; groups: readonly SessionGroup
   const making = beforeProposal(build.making as Making);
   const meta = sessionsMetaOf(making);
   return { ...build, making, groups: build.groups.map((group) => ({ ...group, extras: extrasOf(meta[groupKey(group)]) })) };
+}
+/** LP-09: the CLI build with a version 3 of the file its loop is set up in. */
+function withNewer<T extends { tree: NodeTree[]; steps: Step[] }>(build: T): T {
+  const tree = nestNodes(withNewerSettings(MAP_VISUALISER_BUILDS.cli.nodes as never) as never) as NodeTree[];
+  return { ...build, tree, steps: buildSteps(tree) };
 }
 /** LP-06: what `&ask=` asks about, on the CLI build. */
 function demoAsk(name: string | null, steps: readonly Step[], groups: readonly SessionGroup[]): LinkAsk | null {
@@ -262,7 +270,8 @@ function ConnectedShots(_: DesignPageProps) {
   // SW-05a: \`&extra=sw05a\` adds a model-context repository not yet answered and a step started by an event.
   const extra = params.get("extra") === "sw05a";
   const bare = params.get("links") === "none";
-  const whole = useMemo(() => (rule ? rule.read : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, iht, grouped, extra]);
+  const newer = params.get("newer") !== null;
+  const whole = useMemo(() => (rule ? (newer ? withNewer(rule.read) : rule.read) : iht ? ihtBuild.read : grouped ? groupedBuild(extra ? groupedSw05aTree() : undefined) : connectedBuild()), [rule, newer, iht, grouped, extra]);
   const proposing = params.get("propose") !== null;
   const build = useMemo(() => (proposing ? withProposed(whole) : bare ? withoutLinks(whole) : whole), [proposing, bare, whole]);
   const { steps, groups, making, post } = build;
@@ -326,7 +335,7 @@ function ConnectedShots(_: DesignPageProps) {
 
   /* LP-05: the build its links are about, and the group whose window the list shot has open. */
   const [groupOpen, setGroupOpen] = useState<string | null>(null);
-  const linkBuild = useMemo(() => ({ steps, groups, names: { ...branchNamesOf(groups), ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...builtBySession(build.tree, steps).values()].flat() }), [steps, groups, kit.names, build.tree]);
+  const linkBuild = useMemo(() => ({ steps, groups, names: { ...branchNamesOf(groups), ...kit.names, ...Object.fromEntries(madeFileNamesOf(build.tree)) }, outputs: madeOutputs(build.tree, steps), built: [...[...builtBySession(build.tree, steps).values()].flat(), ...madePieces(build.tree, steps)] }), [steps, groups, kit.names, build.tree]);
 
   /* CN-03: `&reach=1`, where Step 4 travelled, with the counts and the menu's items the build page gives. */
   const reaching = params.get("reach") === "1" && !grouped && !iht;
@@ -480,7 +489,7 @@ function ConnectedShots(_: DesignPageProps) {
   }
 
   if (shot === "prompt") {
-    return reach(<FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} />);
+    return reach(<BuildLinksProvider making={making} build={linkBuild}><FullPromptWindow steps={steps} groups={groups} names={kit.names} outputs={madeOutputs(build.tree, steps)} openId={open ?? kit.step} mode="reader" onClose={none} onNavigate={none} /></BuildLinksProvider>);
   }
 
   return (

@@ -8,13 +8,14 @@
    An answered proposal is kept by what it is about (`making.links_answered`), so the same pieces are not asked about twice. */
 
 import { buildLinksOf, sessionsOfLink, storedLinksOf, type BuildLink, type BuildLinkPart, type LinkRule } from "./buildLinks";
+import { linesReadOf, newestOf, pinned, saysAny, withRuleFrom } from "./definitionVersions";
 import { groupKey, stepTitle, type SessionGroup, type Step } from "./graph";
 import { timesOverlap, type ImportedFacts } from "./importedFacts";
 import { joinOf } from "./joins";
 import type { LinkBuild } from "./linkGroups";
 import { stepWord, type LinkPiece, type LinkPieces } from "./linkPieces";
 import { saysEnough } from "./linkSentences";
-import { hookClause, ruleOfFile } from "./loopFiles";
+import { hookClause } from "./loopFiles";
 import { branchNamesOf, branchOf } from "./sessionBranches";
 import type { NodeTree } from "./types";
 
@@ -151,8 +152,6 @@ export function joinFor(keys: readonly string[], build: LinkBuild): Pick<BuildLi
 /* ── what one session's import, or the tool that composed the draft, linked ── */
 
 const plainName = (name: string): string => (name.split("/").pop() ?? name).replace(/\.(md|toml|json)$/i, "").replace(/[-_\s]+/g, " ").toLowerCase();
-const textOf = (piece: LinkPiece | null): string => (piece?.step?.kind === "code" || piece?.step?.kind === "file" ? piece.step.text : "");
-const fileOf = (piece: LinkPiece): string => piece.step?.filename ?? piece.made?.name ?? "";
 const homeName = (piece: LinkPiece): string => [stepWord(piece.number), piece.made?.name ?? (piece.step ? stepTitle(piece.step) : null)].filter(Boolean).join(" · ");
 const sameParts = (a: BuildLink, b: BuildLink): boolean => proposalKey(a) === proposalKey(b);
 
@@ -176,7 +175,7 @@ function storedProposal(raw: Raw, { pieces, build }: Pick<ProposalInput, "pieces
     if (part.type === "step" || part.type === "agent") return pieces.piece(node(part.node)) ? [{ ...part, node: node(part.node) }] : [];
     return [part];
   });
-  const { joinedIn, definition, sourceSession, ...rest } = parsed;
+  const { joinedIn, definition, ruleFrom: _notRead, sourceSession, ...rest } = parsed;
   const link: BuildLink = { ...rest, parts };
   const from = sourceSession ? session(sourceSession) : null;
   if (from && pieces.session(from)) link.sourceSession = from;
@@ -196,9 +195,10 @@ function storedProposal(raw: Raw, { pieces, build }: Pick<ProposalInput, "pieces
   const defines = (Array.isArray(raw.defines) ? raw.defines.map(said).map(node) : definition ? [node(definition.node)] : []).filter((id) => pieces.piece(id));
   const file = definition ? pieces.piece(node(definition.node)) : null;
   if (file) {
-    link.definition = { node: file.id, ...(definition?.version ? { version: definition.version } : null) };
-    const rule = ruleOfFile(fileOf(file), textOf(file));
-    if (!link.rule && Object.keys(rule).length > 0) Object.assign(link, { rule, source: "file", intent: "set_up" });
+    // LP-09: the version the turns used. The lines are read from the newest one the import brought, which may be a later version.
+    link.definition = link.kind === "repeats" ? pinned(file.id, link, pieces) : { node: file.id, ...(definition?.version ? { version: definition.version } : null) };
+    const read = linesReadOf(file.id, pieces);
+    if (!link.rule && read && saysAny(read.rule)) Object.assign(link, { rule: read.rule, ruleFrom: { node: read.node, version: read.version }, source: "file", intent: "set_up" });
   }
   if (!link.rule && said(raw.found) === "hook") {
     const when = hookClause(said(raw.named), pieces.session(link.sourceSession ?? "")?.tool ?? "the harness");
@@ -270,6 +270,12 @@ export function withMembers(link: BuildLink, chosen: ReadonlySet<string>, rows: 
   const parts = link.parts.filter((part) => !rows.some((row) => row.id === memberOf(part)) || chosen.has(memberOf(part)));
   const included = link.kind === "repeats" && link.counts?.included !== undefined ? { counts: { ...link.counts, included: parts.length } } : null;
   return { ...link, ...included, parts };
+}
+/** LP-09: a proposal as it is confirmed: a loop names the version its turns used, and says which version its lines are from while they are. */
+export function confirmedLink(link: BuildLink, was: BuildLink, pieces: LinkPieces): BuildLink {
+  if (link.kind !== "repeats") return link;
+  const file = link.definition && newestOf(link.definition.node, pieces);
+  return { ...withRuleFrom(link, was, pieces), ...(file ? { definition: pinned(file.id, link, pieces) } : null) };
 }
 /** How many members a group of this kind needs. */
 export const leastMembers = (kind: string): number => (kind === "repeats" ? 1 : 2);

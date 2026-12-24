@@ -31,7 +31,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
-import { beforeProposal } from "../fixtures/map-visualiser/loops";
+import { beforeProposal, withNewerSettings } from "../fixtures/map-visualiser/loops";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
@@ -548,16 +548,63 @@ test.describe("the loops walk", () => {
         await frame(page, `lp-08-proposal-${name}`);
         await panel.getByRole("button", { name: "Group them" }).click();
         await expect(page.locator('[data-testid="link-group"][data-group-kind="loop"]').first()).toBeVisible();
-        const file = (db.tables.get("build_nodes") ?? []).find((node) => node.build_id === build && node.type === "code") as { payload: { filename?: string; defines?: string[] } };
-        expect(file.payload.filename).toBe(".claude/settings.json");
-        expect(file.payload.defines).toHaveLength(1);
+        // The group is drawn before its rows are saved.
+        const file = () => (db.tables.get("build_nodes") ?? []).find((node) => node.build_id === build && node.type === "code") as { payload: { filename?: string; defines?: string[] } };
+        expect(file().payload.filename).toBe(".claude/settings.json");
+        await expect.poll(() => file().payload.defines?.length, { timeout: 15_000 }).toBe(1);
       }
       await frame(page, `lp-08-composer-${name}`);
       expect(errors).toEqual([]);
       await ctx.close();
     });
   }
-  test.fixme("LP-09: a turn is pinned to the version it used (08)", async () => {});
+  for (const phone of [false, true]) {
+    test(`LP-09: a turn is pinned to the version it used, at ${phone ? 390 : 1440} (08)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const size = phone ? 390 : 1440;
+      // A reader: the loop says which version its lines are from, and a turn the version it used.
+      const reader = await read(browser, LOOP, phone);
+      await reader.page.getByRole("button", { name: "Open loop: Reviews repeat" }).first().click();
+      const shown = reader.page.getByTestId("group-window");
+      await expect(shown.getByTestId("group-window-lines-from")).toHaveText("From settings.json, version 2");
+      await expect(shown.getByTestId("group-window-older")).toHaveText("Older turns used version 1");
+      await reader.page.waitForTimeout(300);
+      await frame(reader.page, phone ? "lp-09-loop-window-390" : "08-w-loop");
+      expect(reader.errors).toEqual([]);
+      await reader.close();
+
+      // The builder, with a version 3 after the last turn: told of it, nothing changed until its lines are read again and saved.
+      const seed = draftSeed("cli") as Record<string, Record<string, unknown>[]>;
+      const mine = seed.build_nodes.filter((node) => node.build_id === cli.build.id);
+      const newer = { ...seed, build_nodes: [...seed.build_nodes, ...withNewerSettings(mine as never).slice(mine.length)] };
+      const { page, errors, close } = await open(browser, newer, `/compose/${cli.build.id}#node-${LOOP}`, phone);
+      const loop = page.locator('[data-testid="link-group"][data-group-kind="loop"]').first();
+      const folded = page.getByRole("button", { name: "Expand Session 6" });
+      await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
+      await loop.or(folded).first().waitFor({ timeout: 60_000 });
+      if (await folded.isVisible()) await folded.click();
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      const window_ = page.getByTestId("group-window");
+      await expect(window_.getByTestId("group-window-newer")).toContainText("settings.json has a version 3. These lines are from version 2.");
+      await expect(window_).toContainText("Claude Code stops after a change");
+      await page.waitForTimeout(300);
+      await frame(page, `lp-09-newer-${size}`);
+      await window_.getByRole("button", { name: "Read the lines again" }).click();
+      const flow = page.getByTestId("link-making");
+      await expect(flow.getByTestId("read-again-line").first()).toContainText("Claude Code stops after a change");
+      await page.waitForTimeout(300);
+      await frame(page, `lp-09-read-again-${size}`);
+      await flow.getByRole("button", { name: "Save these lines" }).click();
+      await expect(flow).toHaveCount(0);
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      await expect(window_.getByTestId("group-window-lines-from")).toHaveText("From settings.json, version 3");
+      // The turns keep the version they used.
+      await expect(window_.getByTestId("group-window-older")).toHaveText("Older turns used version 1");
+      await expect(window_).toContainText("After 3 reviews, or when the builder stops it");
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
   test.fixme("LP-10: Copy gives what runs (09)", async () => {});
   test.fixme("LP-11: the map's bracket and join", async () => {});
   test.fixme("LP-12: the phone, and large groups (22, 23)", async () => {});

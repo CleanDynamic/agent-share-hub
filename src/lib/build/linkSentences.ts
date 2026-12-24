@@ -18,6 +18,8 @@ export const LINK_WRITE_COPY = {
   grouped: "Added a proposed group",
   notNow: "Left a proposed group out",
   groupRemoved: "Removed a group",
+  /** LP-09: a file a loop used was changed. */
+  newVersion: "Saved as a new version. The turns before it keep the version they used.",
   failed: "Couldn't save how the work fits together. Try again.",
 } as const;
 

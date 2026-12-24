@@ -11,6 +11,7 @@ import { createContext, Fragment, useContext, useMemo, type ReactNode } from "re
 
 import { buildLinksOf, LINK_COPY, linkName, linkSentence, linkSourceLine, type BuildLink } from "@/lib/build/buildLinks";
 import { CODE_READER_COPY } from "@/lib/build/codeReader";
+import { chainOf } from "@/lib/build/definitionVersions";
 import { linkGroupsOf, linkTo, type LinkBuild, type LinkGroups } from "@/lib/build/linkGroups";
 import type { LinkAsk } from "@/lib/build/linkMaking";
 import type { EdgeContext } from "@/lib/build/stepEdges";
@@ -90,6 +91,12 @@ function definedBy(step: Pick<Step, "defines"> | null | undefined, links: readon
   });
 }
 
+/** LP-09: in the window of a turn of a loop, which version of its file it used. Nothing for a step that is no turn, or one that cannot be told. */
+export function UsedVersion({ id }: { id: string | null | undefined }): ReactNode {
+  const said = useLinksHeld().groups?.usedVersion.get(id ?? "") ?? [];
+  return said.map((line) => <p key={line} data-testid="used-version" style={QUIET}>{line}</p>);
+}
+
 /** The mark in a tile's foot; null for a piece that defines nothing. `onGo` takes the group's window, as a link's `to`. */
 export function useDefinesMark(step: Pick<Step, "defines"> | null, onGo: ((to: string) => void) | undefined, phone: boolean): ReactNode {
   const marks = definedBy(step, useBuildLinks());
@@ -121,7 +128,7 @@ function piecesOf(steps: readonly Step[], outputs: EdgeContext["outputs"]): Step
 /** The other files the same links are defined in: a hook and the agent it starts are one design. One row a file: the version the link names, else the newest. */
 function alsoDefinedIn(step: Step, defined: readonly Defined[], pieces: readonly Step[]): Step[] {
   // Every version of a file starts its chain at the same id.
-  const fileOf = (piece: Step): string => piece.codeView?.chain[0] ?? piece.id;
+  const fileOf = (piece: Step): string => chainOf(piece)[0];
   const others = pieces.filter((piece) => fileOf(piece) !== fileOf(step) && piece.defines?.some((id) => defined.some(({ link }) => link.id === id)));
   const byFile = new Map<string, Step>();
   for (const piece of others) {

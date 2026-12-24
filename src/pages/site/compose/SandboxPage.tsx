@@ -220,6 +220,7 @@ import { NOTICE_COPY } from "@/lib/build/referenceHistory";
 import { BuildLinksProvider, type LinkEdits } from "@/components/build/DefinedLinks";
 import { buildLinksOf, sessionsOfLink } from "@/lib/build/buildLinks";
 import { dismissProposal, removeBuildLink, saveBuildLink, saveProposal, setSessionsTogether } from "@/lib/build/buildLinkWrites";
+import { newestOf, usedByATurn } from "@/lib/build/definitionVersions";
 import { linkPiecesOf } from "@/lib/build/linkPieces";
 import { linkProposalsOf } from "@/lib/build/linkProposals";
 import type { LinkAsk, MadeLink } from "@/lib/build/linkMaking";
@@ -1415,6 +1416,13 @@ function SandboxPageBody() {
       ask: setLinkAsk,
     };
   }, [track, ensureBuild, refreshRecord, entryFor]);
+  /** LP-09: the newest version of a file or code a turn of a loop used, which new text for it comes after; null where none did. */
+  const versionAfter = (id: string): string | null => (usedByATurn(id, buildLinksOf(references.making), linkPieces) ? (newestOf(id, linkPieces)?.id ?? null) : null);
+  const saidVersion = (created: string | null) => {
+    if (!created) return;
+    afterWrite();
+    toast(LINK_WRITE_COPY.newVersion);
+  };
   /** LP-06: a group made by hand: the step it came together in when one is added, the link, and the pieces that define it, as one step to undo. */
   const onMakeLink = async (made: MadeLink): Promise<void> => {
     const there = buildLinksOf(references.making).some((one) => one.id === made.link.id);
@@ -3149,7 +3157,7 @@ function SandboxPageBody() {
     onCheckText: prompts.setCheckText,
     onTried: prompts.setTried,
     onCommandNote: (id, note) => void prompts.setNote(id, note),
-    onCodeSource: prompts.setCodeSource,
+    onCodeSource: (id, patch) => void prompts.setCodeSource(id, patch, versionAfter(id)).then(saidVersion),
     onModelRun: prompts.setModelRun,
     onTrainedOn: (id, file) => void onTrainedOn(id, file),
     onAgentNotes: prompts.setAgentNotes,
@@ -4012,7 +4020,7 @@ function SandboxPageBody() {
       {actionDialogs}
       {referenceActions.keepDialog}
       <ReferenceWindows references={references} actions={referenceActions} refGroups={postRefGroups} lookup={allTargets} phone={phone} />
-      <EditFileDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setFileOf(id, input); afterWrite(); }} />
+      <EditFileDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { void prompts.setFileOf(id, input, versionAfter(id)).then(saidVersion); afterWrite(); }} />
       <EditCommandDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setCommand(id, input); afterWrite(); }} />
       <EditTextDialog id={writtenEdit} pieces={madeAsBuilt} groups={groups} onClose={() => setWrittenEdit(null)} onSave={(id, input) => { prompts.setWritten(id, input); afterWrite(); }} />
       <PartWindow

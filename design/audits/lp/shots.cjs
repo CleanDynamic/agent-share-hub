@@ -150,6 +150,21 @@ PROMPTS["lp-07"] = {
   ],
 };
 
+// LP-09: the loop pinned to version 2, a file with a version 3 after its turns, its lines read again, and what one turn says it used.
+const readAgain = async (page) => {
+  await openGroup("loop")(page);
+  await page.getByRole("button", { name: "Read the lines again" }).click();
+  await page.getByTestId("read-again-line").first().waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-09"] = {
+  states: [
+    { name: "loop-window", shot: "page", build: "cli", group: "loop", window: true, see: ["From settings.json, version 2", "Older turns used version 1"], do: openGroup("loop") },
+    { name: "newer", shot: "list", build: "cli", group: "loop", window: true, query: "&newer=1", see: [/^settings\.json has a version 3/, "Read the lines again"], do: openGroup("loop") },
+    { name: "read-again", shot: "list", build: "cli", group: "loop", window: true, query: "&newer=1", see: ["Save these lines"], do: readAgain },
+    { name: "turn", shot: "prompt", build: "cli", group: "loop", window: true, see: ["Used version 1 of settings.json"] },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {
