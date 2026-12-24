@@ -51,6 +51,7 @@ const PLANNER = idOf(cli, "List every config read in the codebase");
 const FAN_OUT = idOf(cli, "Find every open issue about config and say what each needs");
 const BESIDE = idOf(cli, "Replace reads in build and serve");
 const JOIN = idOf(cli, "Merge the three branches");
+const DEFINES = idOf(cli, "Have an agent review every change before you stop");
 const LOOP = idOf(cli, "Make every schema error name the file and the line");
 
 /** A fixture with the text and command node types live, as TR-05's and TR-06's migrations leave the registry. */
@@ -156,8 +157,32 @@ test.describe("the loops walk", () => {
     }
   });
 
+  test("LP-02: the window of a piece that defines something opens on the definition (08)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    for (const phone of [false, true]) {
+      const { page, errors, close } = await read(browser, DEFINES, phone);
+      await bring(page, DEFINES, 160);
+      const settings = page.locator('[data-testid="output-tile"]', { hasText: ".claude/settings.json" }).first();
+      const review = page.locator('[data-testid="output-tile"]', { hasText: ".claude/agents/review.md" }).first();
+      for (const tile of [settings, review]) await expect(tile.getByRole("button", { name: "Defines Reviews repeat" })).toBeVisible();
+      await page.screenshot({ path: `${OUT}/lp-02-mark${phone ? "-390" : ""}.png` });
+      // A phone's tile has no Open link: the whole tile opens it.
+      await settings.getByText(phone ? ".claude/settings.json" : "Open code").click();
+      const dialog = page.getByRole("dialog").filter({ has: page.getByTestId("defined-used-by") });
+      await expect(dialog.getByTestId("part-text")).toContainText("hooks");
+      await expect(dialog.getByTestId("defined-file")).toHaveText(".claude/agents/review.md");
+      await expect(dialog.getByTestId("defined-sentence")).toContainText("When Claude Code stops after a change, a review agent reads the diff.");
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "lp-02-window-390" : "08-w-loop");
+      // The group it defines: the first turn of the loop.
+      await dialog.getByTestId("defined-group").click();
+      await expect(page.getByText("Make every schema error name the file and the line").first()).toBeVisible();
+      expect(errors).toEqual([]);
+      await close();
+    }
+  });
+
   /* One step per later prompt: `test.fixme` until the prompt fills it. */
-  test.fixme("LP-02: the window of a piece that defines something opens on the definition (08)", async () => {});
   test.fixme("LP-03: the join, and the picker that offers a branch (06, 21)", async () => {});
   test.fixme("LP-04: one reader and one writer for the build's links", async () => {});
   test.fixme("LP-05: the four groups and their windows (01, 02, 03, 04, 05, 07, 08)", async () => {});

@@ -36,7 +36,7 @@
      visualiser fixture under the rule), in every shot drawn from the build here. The CLI build opens on Session 3 with Step 4 selected,
      the newsletter on Session 7 with Step 7 selected: `page` is the build page, `list` the composer's List and `editor` its window.
 
-   - LP-00 `&build=cli&group=planner|fan-out|parallel|join|loop`: the CLI build with the LP series' sample data, opened on the step each
+   - LP-00 `&build=cli&group=planner|fan-out|parallel|join|defines|loop`: the CLI build with the LP series' sample data, opened on the step each
      group is about, in `page` (the build page) and `list` (the composer's List). `&build=cli-plain` is the build without that data,
      and the same `&group=` opens it on the step the group's making flow starts from.
 
@@ -90,6 +90,7 @@ import { splitThread } from "@/lib/build/thread";
 import { t } from "@/lib/theme/tokens";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { dividers, type ListResult } from "@/pages/site/compose/buildListModel";
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { listPartsOf } from "@/pages/site/compose/partsModel";
 
@@ -378,9 +379,11 @@ function ConnectedShots(_: DesignPageProps) {
     } as BuildListProps;
     return page(
       <PartRegistryProvider registry={registry}>
-        <GroupLabelsProvider making={making}>
-          <BuildList {...props} />
-        </GroupLabelsProvider>
+        <BuildLinksProvider making={making}>
+          <GroupLabelsProvider making={making}>
+            <BuildList {...props} />
+          </GroupLabelsProvider>
+        </BuildLinksProvider>
       </PartRegistryProvider>,
     );
   }

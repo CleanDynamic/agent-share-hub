@@ -54,6 +54,7 @@ import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
 import { drawBranches } from "@/components/build/BranchRows";
+import { useDefinesMark } from "@/components/build/DefinedLinks";
 import { LinkLines } from "@/components/build/LinkLines";
 import { ShapeChip } from "@/components/build/RuntimeChips";
 import { CostStrip, TileCostLines } from "@/components/build/CostLines";
@@ -371,8 +372,8 @@ export interface BuildListProps {
   onOpenPrompt?: (id: string) => void;
   /** CS-16: reader mode: a session's name opens the session's window. */
   onOpenSession?: (key: string) => void;
-  /** LP-01: another session's number on a session's facts line: its head comes to the middle and takes focus. Absent: plain numbers. */
-  onGoToSession?: (key: string) => void;
+  /** LP-01: a link inside the list to another step or session of the build, as a link's `to`: it opens, comes into view and is marked. Absent: plain words. */
+  onGoTo?: (to: string) => void;
   /** CA-18: a double click on any other tile opens its own window, to change it. Absent: nothing opens. A phone has no double click. */
   onEditTile?: (id: string) => void;
   /** Synth 09: a tile's titled text box was pressed: open that box in the notepad over the tile's window. */
@@ -619,7 +620,7 @@ function UngroupRow({ step, phone }: { step: Step; phone: boolean }) {
 interface ListRefs {
   mentioned: ReadonlySet<string>;
   onBack?: (to: string) => void;
-  onGoToSession?: BuildListProps["onGoToSession"];
+  onGoTo?: BuildListProps["onGoTo"];
   reveal: { id: string; n: number } | null;
   onColour?: BuildListProps["onColour"];
   /** CA-14 P5, P7: the sessions a tile can move to, the one each top-level tile is in, and the first tile of each. */
@@ -1560,7 +1561,7 @@ const footRow = (indent: number): CSSProperties => ({
 
 /** CA-04 P6, CA-05: what the session worked until, when it runs, and how it went: one quiet line each, under an open session's head. */
 function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { session: SourceSession; setup?: readonly SetupEntry[]; phone?: boolean; onOpenSetupItem?: (key: string, entry: SetupEntry) => void }) {
-  const { onGoToSession } = useContext(ListRefsContext);
+  const { onGoTo } = useContext(ListRefsContext);
   return (
     <>
       {session.sameStageAs ? <DotLine testId="same-stage-line">{WORKSTREAM_HEAD_COPY.sameStage(session.sameStageAs)}</DotLine> : null}
@@ -1570,7 +1571,7 @@ function SessionLines({ session, setup, phone = false, onOpenSetupItem }: { sess
         </DotLine>
       ) : null}
       {session.runsWhen ? <DotLine testId="runs-when-line">{session.runsWhen}</DotLine> : null}
-      <SessionFactsLine facts={session.facts} beside={session.beside} phone={phone} onGoToSession={onGoToSession} />
+      <SessionFactsLine facts={session.facts} beside={session.beside} phone={phone} onGoTo={onGoTo} />
       {/* SW-05 Part 1: what was in place for the whole session, under its facts line. */}
       {setup?.length ? <SetupRow sessionKey={session.key} sessionNumber={session.number} entries={setup} phone={phone} onOpen={onOpenSetupItem} /> : null}
       {(session.lines ?? []).map((line) => (
@@ -2021,6 +2022,8 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   const filled = useMemo(() => (step.kind === "prompt" || step.kind === "system_prompt" ? filledIn(step.text, rebuilds) : []), [step.kind, step.text, rebuilds]);
   const own = facts ?? footerFactsOf(step, (id) => numberIn(props.steps, id) ?? pieceOf({ outputs: props.outputs }, id)?.piece.number, { words: false, said, routed });
   const withFilled = filled.length > 0 ? own.map((fact) => (/^\d+ variables?$/.test(fact) ? FILLED_COPY.filled(filled) : fact)) : own;
+  /* LP-02: a piece that holds the design of a loop, a fan-out or a group says which, with a link to it. The map draws those as lines (LP-11). */
+  const defines = useDefinesMark(onMap ? null : step, props.onGoTo, props.phone);
   const canShare = useCanShare(step.id);
   const foot = canShare ? (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
@@ -2033,7 +2036,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
       <MapSettingsRows step={step} />
       <ExtraRow step={step} props={props} withGoes={withGoes} />
       {/* UX-02 P10: a prompt step tile in the composer does not show its word count. MS-05: on the map, no link and no nest buttons. */}
-      <TileFooter first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
+      <TileFooter lead={defines} first={usedIn} facts={withCounts(withFilled, [usedWords, counts].filter(Boolean).join(" · ") || null)} link={onMap ? null : foot} extra={nest && !onMap ? <NestButtons step={step} phone={props.phone} /> : null} indent={INDENT} last={row} plain={Boolean(step.command || step.madeIn)} />
       {rebuildsOpen && !onMap && rebuilds.length > 0 ? <StepRebuildsPanel id={panelId} rebuilds={rebuilds} place={stepLabel(step.number)} phone={props.phone} indent={INDENT} /> : null}
       {/* CM-04: a request for help attaches this step: "Help requested for this step · 1 post, answered". */}
       {onMap ? null : <HelpStepLine id={step.id} indent={INDENT} />}
@@ -3955,7 +3958,7 @@ export function BuildList(raw: BuildListProps) {
     added: props.added,
     mentioned: props.mentioned ?? NO_MENTIONS,
     onBack: props.onBackToPost,
-    onGoToSession: props.onGoToSession,
+    onGoTo: props.onGoTo,
     reveal: props.reveal ?? null,
     onColour: props.onColour,
     sessions: runs.flatMap((run) => (run.head && !run.head.key.startsWith("typed-legacy-") ? [{ key: run.head.key, label: [headName(run.head), run.head.title].filter(Boolean).join(" · ") }] : [])),

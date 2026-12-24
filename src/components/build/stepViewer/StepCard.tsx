@@ -18,6 +18,7 @@ import { TileCostLines } from "@/components/build/CostLines";
 import { GapsLine, PromptFacts, RebuildsRead, ShapeRead, replyGapsOf } from "@/components/build/FullPromptWindow";
 import { LinkLines } from "@/components/build/LinkLines";
 import { AgentBody as AgentWindowBody, DecisionBody, FieldRows, Facts, PART_WINDOW_COPY, Section, TileBody, type PartWindowProps } from "@/components/build/PartWindow";
+import { useDefined } from "@/components/build/DefinedLinks";
 import { PromptReaderSections, readerSectionsOf } from "@/components/build/readerSections";
 import { CreditLine } from "@/components/build/stepWindowKit";
 import { ResultTileBody } from "@/components/build/tileBodies";
@@ -234,6 +235,7 @@ function FilePreview({ s, step }: { s: Sizes; step: Step }) {
 /* ── each kind ── */
 
 function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardContext }) {
+  const defined = useDefined(step, { steps: ctx.parts.steps, outputs: ctx.parts.outputs, onGo: ctx.onGo });
   const settings = effectiveSettings({ steps: ctx.parts.steps, groups: ctx.parts.groups }, step.id);
   const tool = settings?.tool ?? step.tool;
   const strip = step.attachments?.length ? <ReaderAttachmentStrip attachments={step.attachments} phone={ctx.phone} /> : null;
@@ -245,6 +247,7 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
         <ChangedText text={step.text} changes={step.changes} />
       </WordsBox>
       {step.attachmentsAt === "after" ? strip : null}
+      {defined}
       {step.reply ? (
         <Came s={s} label={replyLabelOf(step.replyKind)} testId="step-response" note={step.replyKind === "summary" ? REPLY_KIND_COPY.writtenByBuilderNoFile : null}>
           {step.reply}
@@ -255,7 +258,7 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
       {step.outputShape ? <ShapeRead shape={step.outputShape} /> : null}
       {step.changes?.length ? <p style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{changesLine(step.changes.length)}</p> : null}
       {isMessage(step) && !sections ? <MessageMetaLine line={metaLine(null, step.settings, step.context)} /> : null}
-      {sections ? <PromptReaderSections step={step} tool={tool} model={null} effort={settings?.effort} phone={ctx.phone} context={step.title ?? step.defaultTitle} /> : null}
+      {sections ? <PromptReaderSections step={step} tool={tool} model={null} effort={settings?.effort} phone={ctx.phone} context={step.title ?? step.defaultTitle} variablesSaid={Boolean(defined)} /> : null}
       <RebuildsRead stepId={step.id} />
     </>
   );
@@ -263,21 +266,35 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
 
 function CodeBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCardContext; parts: PartWindowProps }) {
   const view = step.codeView;
+  const defined = useDefined(step, { steps: parts.steps, outputs: parts.outputs, onGo: ctx.onGo });
   const goTo = (id: string) => ctx.onGo(refTo({ kind: "node", id }));
   // Changes, or code that was not shared, has no lines of its own to number: the window's own reading of it, whole.
-  if (view && (view.notShared || view.changes)) return <CodeReader step={step} groups={parts.groups} say={ctx.say} onGo={goTo} />;
+  if (view && (view.notShared || view.changes)) return <CodeReader step={step} defined={defined} groups={parts.groups} say={ctx.say} onGo={goTo} />;
   return (
     <>
       <CodeFrame s={s} text={step.text} />
       {view ? (
-        <CodeReader step={step} groups={parts.groups} say={ctx.say} onGo={goTo} codeShown />
+        <CodeReader step={step} defined={defined} groups={parts.groups} say={ctx.say} onGo={goTo} codeShown />
       ) : (
         <>
           <Facts facts={[step.filename, step.language, step.entrypoint ? "start reading here" : null].filter((fact): fact is string => Boolean(fact))} />
           <LinkLines lines={[...callsOf(step.id, parts.steps), ...definesOf(step.id, parts.steps)]} onOpen={goTo} />
+          {defined}
           <PieceRecord step={step} groups={parts.groups} />
         </>
       )}
+    </>
+  );
+}
+
+function FileBody({ s, step, item, parts }: { s: Sizes; step: Step; item: StepViewerStep; parts: PartWindowProps }) {
+  const defined = useDefined(step, parts);
+  return (
+    <>
+      <FileFrame s={s} step={step} item={item} />
+      <FilePreview s={s} step={step} />
+      {defined}
+      <PieceRecord step={step} groups={parts.groups} />
     </>
   );
 }
@@ -403,13 +420,7 @@ export function StepCard({ item, ctx, live }: { item: StepViewerStep; ctx: StepC
       body = <CodeBody s={s} step={step} ctx={ctx} parts={parts} />;
       break;
     case "file":
-      body = (
-        <>
-          <FileFrame s={s} step={step} item={item} />
-          <FilePreview s={s} step={step} />
-          <PieceRecord step={step} groups={parts.groups} />
-        </>
-      );
+      body = <FileBody s={s} step={step} item={item} parts={parts} />;
       break;
     case "check":
       body = <CheckBody key={step.id} s={s} step={step} ctx={ctx} />;

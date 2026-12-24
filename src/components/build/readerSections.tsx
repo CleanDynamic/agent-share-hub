@@ -153,9 +153,9 @@ function Row({ row, children }: { row: ReaderRow; children?: ReactNode }) {
 }
 
 /** The Model settings, What Claude Code added and Variables sections of a reader's prompt window. */
-export function PromptReaderSections({ step, tool, model, effort, phone, context }: { step: Step; tool: string | null; model: string | null; /** SW-01 P3: the effort it ran on, from `effectiveSettings`. */ effort?: Effort | null; phone: boolean; /** The phone notepad's lead: "Prompt · Build the homepage". */ context?: string }) {
+export function PromptReaderSections({ step, tool, model, effort, phone, context, variablesSaid = false }: { step: Step; /** LP-02: a prompt that defines a loop has listed its variables straight after its words. */ variablesSaid?: boolean; tool: string | null; model: string | null; /** SW-01 P3: the effort it ran on, from `effectiveSettings`. */ effort?: Effort | null; phone: boolean; /** The phone notepad's lead: "Prompt · Build the homepage". */ context?: string }) {
   const said = useSaidAbove();
-  const sections = readerSectionsOf(step, tool, model, effort, said);
+  const sections = readerSectionsOf(step, tool, model, effort, said).filter((section) => !(variablesSaid && section.key === "variables"));
   const [open, setOpen] = useState<ReaderRow | null>(null);
   const expands = useRef<Record<string, HTMLButtonElement | null>>({});
   if (sections.length === 0) return null;

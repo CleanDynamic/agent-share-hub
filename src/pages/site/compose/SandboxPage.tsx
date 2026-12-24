@@ -211,6 +211,7 @@ import type { Drawn } from "@/lib/build/buildSelection";
 import { VERSION_COPY } from "@/lib/build/agentVersions";
 import { ADDED, HANDLERS_THAT_CHANGE_NOTHING, HANDLERS_THAT_REMOVE, handlerSentence } from "@/lib/build/stepSentences";
 import { NOTICE_COPY } from "@/lib/build/referenceHistory";
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "./groupLabels";
 import { RemovedKeysProvider } from "./removedKeys";
 import { POSTING_COPY, scanBuildForSecrets, type BuildTexts } from "@/lib/build/secretScan";
@@ -3422,6 +3423,7 @@ function SandboxPageBody() {
     : null;
 
   return (
+    <BuildLinksProvider making={makingDrawn}>
     <BoxTitleSinkContext.Provider value={titleSink}>
     <UnsentContext.Provider value={unsent}>
     <MotionChannelContext.Provider value={motion}>
@@ -3580,7 +3582,7 @@ function SandboxPageBody() {
             onOpenSetup={onOpenSetup}
             mentioned={links.mentioned}
             onBackToPost={links.backToMention}
-            onGoToSession={(key) => links.goTo(refTo({ kind: "session", id: key }), null)}
+            onGoTo={(to) => links.goTo(to, null)}
             reveal={links.reveal}
             onColour={onColour}
             fine={fine}
@@ -3920,6 +3922,7 @@ function SandboxPageBody() {
     </MotionChannelContext.Provider>
     </UnsentContext.Provider>
     </BoxTitleSinkContext.Provider>
+    </BuildLinksProvider>
   );
 }
 

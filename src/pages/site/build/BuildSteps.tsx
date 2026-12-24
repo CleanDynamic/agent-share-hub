@@ -40,6 +40,7 @@ import { Row } from "@/components/brand/Row";
 import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
@@ -1064,7 +1065,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPart(refTo({ kind: "session", id: key }));
     },
-    onGoToSession: (key: string) => void landOnHead("session", key),
+    onGoTo: (to: string) => {
+      const target = parseRefTo(to);
+      if (target?.kind === "session") landOnHead("session", target.id);
+      else if (target?.kind === "node") goToStep(target.id);
+    },
     onOpenBox: (id, field) => {
       boxOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setBox({ id, field });
@@ -1083,6 +1088,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   } as BuildListProps;
 
   return (
+    <BuildLinksProvider making={view.making}>
     <PieceActionsProvider value={pieceCopy}>
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
@@ -1222,6 +1228,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     </div>
     </TeamLinesContext.Provider>
     </PieceActionsProvider>
+    </BuildLinksProvider>
   );
 }
 

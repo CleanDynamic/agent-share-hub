@@ -471,7 +471,7 @@ export function ResultTileBody({ facts, indent = 0, titled = false }: { facts: R
  * One mono line (11.5, `--label`) of at most three facts, and at most one text link on its right. Nothing at all when it has
  * neither: a fact that does not exist is left out by its caller, and this draws no empty row.
  */
-export function TileFooter({ facts, first, link, extra, indent = 0, last, plain = false }: { /** TR-04: drawn before the facts, on the same line: "Used in 5 and 7". */ first?: ReactNode; facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode; /** TR-05: a command's facts are read as words, not as data: in the text face, on a second line where a phone has no room. */ plain?: boolean }) {
+export function TileFooter({ facts, lead, first, link, extra, indent = 0, last, plain = false }: { /** LP-02: "Defines Reviews repeat", a link, before everything else on the line. */ lead?: ReactNode; /** TR-04: drawn before the facts, on the same line: "Used in 5 and 7". */ first?: ReactNode; facts: readonly (string | null | undefined | false)[]; link?: ReactNode; /** A control that shares the line, drawn before the link (the hover-only "Send with Step n"). */ extra?: ReactNode; indent?: number; /** CN-03: drawn in place of the last fact, in the same span: the count row with its links. */ last?: ReactNode; /** TR-05: a command's facts are read as words, not as data: in the text face, on a second line where a phone has no room. */ plain?: boolean }) {
   /* BP-04: a step shown in full has every fact, on as many lines as they take. */
   const full = useTileFull();
   const every = facts.filter((fact): fact is string => Boolean(fact));
@@ -479,13 +479,15 @@ export function TileFooter({ facts, first, link, extra, indent = 0, last, plain 
   /* LC-00: the dev check outlines a "Last used" fact under a "since" line the tile already draws. Nothing is left out yet. */
   const said = useSaidAbove();
   const lastUsed = shown.some((fact) => fact.startsWith("Last used")) ? saidProps(said, { kind: "lastUsed" }) : {};
-  if (shown.length === 0 && !first && !link && !extra) return null;
+  if (shown.length === 0 && !lead && !first && !link && !extra) return null;
   return (
     <div data-testid="tile-footer" style={{ ...TILE_FOOT, paddingLeft: indent }}>
-      {shown.length > 0 || first ? (
+      {shown.length > 0 || first || lead ? (
         /* CN-03: a row with the count row's links is never cut, or a link would be cut with it: where it does not fit (a phone) it
            takes a second line of the same height, as a step shown in full does. */
-        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full || Boolean(last) || plain, plain ? { ...FOOT_FACTS, fontFamily: FIGTREE, ...tnum } : FOOT_FACTS)}>
+        <span data-testid="tile-footer-facts" {...lastUsed} style={wholeIf(full || Boolean(last) || Boolean(lead) || plain, plain ? { ...FOOT_FACTS, fontFamily: FIGTREE, ...tnum } : FOOT_FACTS)}>
+          {lead}
+          {lead && (first || shown.length > 0) ? " · " : null}
           {first}
           {first && shown.length > 0 ? " · " : null}
           {last ? (

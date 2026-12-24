@@ -43,6 +43,7 @@ import "./mlRecords";
 import { toolAccessOf, type ToolAccount } from "./toolAccess";
 import { teamWorkKeysOf } from "./teamLinks";
 import { countSaid } from "./agentCounts";
+import { definesOfPayload } from "./buildLinks";
 import { agentBehaviourOf, atOnceLabel, atOnceLimitOf, behaviourLabel, hasBehaviourKeys, purposeOf, runsFromBehaviour, type AgentBehaviour } from "./agentBehaviour";
 import type { Json } from "@/integrations/supabase/types";
 import { nodeRow, placeChildNode, placeTopNode } from "./composeCover";
@@ -322,6 +323,8 @@ export interface Step {
   context?: PromptContext;
   asksFor?: AsksFor;
   variables?: PromptVariable[];
+  /** LP-02, a File, Code, Workflow or Prompt: the build's links it holds the design of, by id. */
+  defines?: string[];
   /** CA-15 P9, a system prompt only: where it applies and its version; `appliesTo` is how many of the build's prompts that reaches. */
   systemPrompt?: SystemPromptFacts & { appliesTo: number };
   /** CA-15 P9, a dataset only: what it is, what it was used for and what it holds. */
@@ -1409,6 +1412,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(kind === "prompt" && contextOf(payload.context) ? { context: contextOf(payload.context) as PromptContext } : null),
     ...(kind === "prompt" && asksForOf(payload) ? { asksFor: asksForOf(payload) as AsksFor } : null),
     ...((kind === "prompt" || kind === "system_prompt") && variablesOf(payload.variables).length > 0 ? { variables: variablesOf(payload.variables) } : null),
+    ...((kind === "prompt" || kind === "code" || kind === "file") && definesOfPayload(payload).length > 0 ? { defines: definesOfPayload(payload) } : null),
     ...(kind === "system_prompt" ? { systemPrompt: { ...systemPromptOf(payload), appliesTo: 0 } } : null),
     ...(kind === "dataset" ? { dataset: datasetOf(payload) } : null),
     ...(kind === "repo" && repoOf(payload) ? { repo: repoOf(payload) as RepoFacts } : null),

@@ -35,6 +35,7 @@ export const LOOP_GROUPS = {
   "fan-out": { step: "Find every open issue about config and say what each needs", plain: "Summarise the 40 config issues", session: 2 },
   parallel: { step: "Replace reads in build and serve", plain: "Replace reads in build and serve", session: 4 },
   join: { step: "Merge the three branches", plain: "312 tests pass", session: 5 },
+  defines: { step: "Have an agent review every change before you stop", plain: "Write the schema from the audit", session: 3 },
   loop: { step: "Make every schema error name the file and the line", plain: "Turn schema errors into plain messages", session: 6 },
 } as const;
 export type LoopGroupName = keyof typeof LOOP_GROUPS;

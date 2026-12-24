@@ -48,6 +48,7 @@ import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { useDefined } from "@/components/build/DefinedLinks";
 import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
 import { HELPERS_LABEL, beforeAfterLine, helperChip, helperSavingsLine, markTool, providerLabel, type Helper } from "@/lib/build/helpers";
@@ -313,9 +314,11 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
   const said = useSaidAbove();
   const names = props.names ?? {};
   const kind = refKindOf(step);
+  /* LP-02: straight after what a piece defines a loop or a group with, what the definition needs and what uses it. */
+  const defined = useDefined(step, { steps: props.steps, outputs: props.outputs, onGo: props.onGo, variables: !step.workflow });
   switch (step.kind) {
     case "code":
-      if (step.codeView) return <CodeReader step={step} groups={props.groups} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.codeView) return <CodeReader step={step} defined={defined} groups={props.groups} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           <Facts facts={[step.filename, step.language, step.entrypoint ? "start reading here" : null].filter((fact): fact is string => Boolean(fact))} />
@@ -326,6 +329,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               {PART_WINDOW_COPY.copyCode}
             </Button>
           </div>
+          {defined}
           <PieceRecord step={step} groups={props.groups} />
         </>
       );
@@ -350,7 +354,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
       return <ToolTileBody step={step} />;
     case "file":
       // TR-07: a file that is a workflow: its nodes, its graph, and what a reader does to use it.
-      if (step.workflow) return <WorkflowReader key={step.id} step={step} facts={step.workflow} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.workflow) return <WorkflowReader key={step.id} defined={defined} step={step} facts={step.workflow} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           {/* CA-12 P8: its type, name and size, and a preview; a file sent with a step reads as before. */}
@@ -363,6 +367,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               </Button>
             </div>
           ) : null}
+          {defined}
           <PieceRecord step={step} groups={props.groups} />
         </>
       );
@@ -390,6 +395,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
         <>
           <Facts facts={[step.tool && !repeats(said, { kind: "sentFrom", harness: toolName(step.tool) ?? step.tool }) ? step.tool : null, step.model ? modelLabel(step.model) || step.model : null].filter((fact): fact is string => Boolean(fact))} />
           <TextWell label={`${kind} text`}>{step.text}</TextWell>
+          {defined}
         </>
       );
   }

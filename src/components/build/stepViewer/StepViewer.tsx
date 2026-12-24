@@ -30,6 +30,7 @@ import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
+import { BuildLinksProvider } from "../DefinedLinks";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -212,6 +213,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   };
 
   return (
+    <BuildLinksProvider making={making}>
     <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <PieceActionsProvider value={menu}>
@@ -254,6 +256,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
         </PieceActionsProvider>
       </StepViewerGoProvider>
     </div>
+    </BuildLinksProvider>
   );
 }
 

@@ -35,6 +35,17 @@ const PROMPTS = {
       } },
     ],
   },
+  // The two files that define the loop, with their mark, and the window of the first: the definition, what it needs, Used by.
+  "lp-02": {
+    states: [
+      { name: "defines-mark", shot: "page", build: "cli", group: "defines", see: ["Defines Reviews repeat"], top: 120 },
+      { name: "composer-defines-mark", shot: "list", build: "cli", group: "defines", see: ["Defines Reviews repeat"], top: 120 },
+      { name: "definition-window", shot: "page", build: "cli", group: "defines", window: true, see: ["Used by", "Set up · From the file"], do: async (page) => {
+        await page.locator('[data-testid="output-tile"]', { hasText: ".claude/settings.json" }).first().getByText(page.viewportSize().width === 390 ? ".claude/settings.json" : "Open code").click();
+        await page.getByTestId("defined-used-by").waitFor({ timeout: 10000 });
+      } },
+    ],
+  },
 };
 
 const prompt = process.argv[2];
@@ -51,8 +62,11 @@ if (!job) {
   let failed = false;
   const queue = (job.themes ?? ["noon", "dusk"]).flatMap((theme) => job.states.flatMap((state) => (job.widths ?? ALL).map((width) => ({ ...state, theme, width, file: `${state.name}-${theme}-${width}` })))).filter((one) => !process.env.ONLY || one.file.includes(process.env.ONLY));
   const worker = async () => {
+    // One context a worker, so the app's modules are fetched once and not again for every picture.
+    const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce" });
     for (let one = queue.shift(); one; one = queue.shift()) {
-      const page = await browser.newPage({ viewport: { width: one.width, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      await page.setViewportSize({ width: one.width, height: 900 });
       const errors = [];
       page.on("pageerror", (error) => errors.push(String(error)));
       await page.goto(`${BASE}?shot=${one.shot}&fluid=1&build=${one.build}&group=${one.group}&theme=${one.theme}${one.query ?? ""}`, { waitUntil: "networkidle", timeout: 120000 });

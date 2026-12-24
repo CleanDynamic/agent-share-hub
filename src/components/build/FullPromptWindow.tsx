@@ -59,6 +59,7 @@ import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { BuildsLink } from "./BuildsLink";
+import { useDefined } from "./DefinedLinks";
 import { useStepReachValue } from "./StepReach";
 import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -755,6 +756,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const sessionLine = maker && step.kind === "prompt" && Boolean(settings?.session) && Boolean(props.onExtras);
   /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
   const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
+  /* LP-02: a prompt that defines a loop or a group: its variables and what uses it come straight after its words. The composer edits them in their own sections. */
+  const definedHere = useDefined(step, { steps: props.steps, outputs: props.outputs, onGo: props.onGo });
+  const defined = mode === "reader" ? definedHere : null;
   /** SW-10: Sent with it and Part of. A builder reads them under the words; a reader where CS-04 put them, under the response. */
   const sentWithBlock =
     step.inside && step.number.includes(".") ? (
@@ -921,6 +925,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
           </HideSection>
+          {defined}
           {attachable ? (
             <HideSection id="attached">
             <AttachedSection
@@ -970,7 +975,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             />
           ) : null}
           {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts step={step} model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
-          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} variablesSaid={Boolean(defined)} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);

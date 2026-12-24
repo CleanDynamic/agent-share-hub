@@ -36,6 +36,7 @@ import { FIGTREE, textStep } from "@/lib/theme/type";
 import { copyTextOf, namesIn } from "@/pages/site/build/BuildSteps";
 import { readerViewOf, type ReaderBuildView } from "@/pages/site/build/readerView";
 import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { sourceSessions } from "@/pages/site/compose/sourcesModel";
 import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
@@ -257,9 +258,11 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   ) : (
     <PieceActionsProvider value={{ build: { id: build.id ?? "", slug: build.slug, title: build.title ?? null } }}>
       <PartRegistryProvider registry={registry}>
-        <GroupLabelsProvider making={view.making}>
-          <BuildList {...props} />
-        </GroupLabelsProvider>
+        <BuildLinksProvider making={view.making}>
+          <GroupLabelsProvider making={view.making}>
+            <BuildList {...props} />
+          </GroupLabelsProvider>
+        </BuildLinksProvider>
       </PartRegistryProvider>
     </PieceActionsProvider>
   );
