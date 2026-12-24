@@ -1,6 +1,5 @@
-// viewerControls: the controls both full screen viewers are made of, written once (PV-02, PV-04; shared with the step viewer by
-// ST-02): the phone's pill and its row, the desktop's bar button and its bar, the round buttons, and the site's comment box as the
-// phone draws it on the scrim. Each viewer says which actions stand in them.
+// viewerControls: the controls every full screen viewer is made of, written once (PV-02, PV-04; ST-02): the round buttons, and the
+// site's comment box as the phone pins it to the foot. The actions are `ViewerPanel`'s and `ViewerBlock`'s (VW-01).
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,7 +9,7 @@ import { toast } from "sonner";
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import type { MobileIconName } from "@/components/brand/mobileIcons";
-import { TextBox } from "@/components/social/commentControls";
+import { GrowingCommentBox } from "@/components/social/GrowingCommentBox";
 import { useAuth } from "@/contexts/AuthContext";
 import { appendComment, bumpPartCount } from "@/hooks/useBuildComments";
 import { updateEngagement } from "@/hooks/useEngagement";
@@ -30,11 +29,23 @@ const D = VIEWER_DESKTOP;
 
 /* ── The comment box ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
+export interface CommentBoxProps {
+  build: { id: string; slug: string };
+  /** One step's comments; absent, the build's. */
+  nodeId?: string | null;
+  /** What the box says: which step it posts to. */
+  label?: string;
+  /** The address signing in returns to. */
+  back?: string;
+  boxRef?: (el: HTMLTextAreaElement | null) => void;
+  onGrown?: (grown: boolean) => void;
+}
+
 /**
- * The site's own comment box (`Comments`' text box, its Post button and its refusals), posting to the build's comments, or to one
- * step's (`nodeId`), whose box says which step it is (`label`). `back` is the address signing in returns to.
+ * The site's own comment box (`GrowingCommentBox`, and `Comments`' refusals) at the phone's foot, posting to the build's comments or
+ * to one step's.
  */
-export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBox, back = "#comments", boxRef }: { build: { id: string; slug: string }; nodeId?: string | null; label?: string; back?: string; boxRef?: (el: HTMLTextAreaElement | null) => void }) {
+export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBox, back = "#comments", boxRef, onGrown }: CommentBoxProps) {
   const { isLoggedIn } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -69,12 +80,9 @@ export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBo
     }
   };
   return (
-    <form onSubmit={submit} data-viewer-comment-box="" style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
-      <TextBox boxRef={own} label={label} value={text} onChange={setText} placeholder={label} rows={1} />
+    <form onSubmit={submit} data-viewer-comment-box="">
+      <GrowingCommentBox boxRef={own} label={label} value={text} onChange={setText} buildSlug={build.slug} ready={Boolean(text.trim())} sending={sending} foot onGrown={onGrown} />
       {boxRef ? <RefHook box={own} to={boxRef} /> : null}
-      <button type="submit" disabled={!text.trim() || sending} style={{ ...buttonStyle("secondary"), minHeight: 44, padding: "0 16px", flexShrink: 0 }}>
-        {VIEWER_COPY.post}
-      </button>
     </form>
   );
 }

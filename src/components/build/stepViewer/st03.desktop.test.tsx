@@ -52,7 +52,7 @@ describe("the step viewer on desktop", () => {
     expect(panel(viewer).style.width).toBe(`${VIEWER_DESKTOP.panelWidth}px`);
   });
 
-  it("reads down the panel: place with the day, title, what it takes in and gives, the bar, the fact, the rows, the box", () => {
+  it("reads down the panel: place with the day, title, what it takes in and gives, the bar, the fact, the box, the rows", () => {
     const viewer = open();
     const text = panel(viewer).textContent!.replace(/\u00a0/g, " ");
     const order = ["Session 3 · Claude Code · 25 Nov", "Write the engine from the rules table", "Sent with it", "Made", "Used in", "1 suggestion", "Tom Okafor"].map((words) => text.indexOf(words));
@@ -62,7 +62,7 @@ describe("the step viewer on desktop", () => {
     expect(within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Suggest an edit, 1 suggestion", "Rebuild from here", "Copy", "Save"]);
     const box = within(panel(viewer)).getByLabelText(`Comment on Step ${numberOf(STEP)}`);
     const row = within(panel(viewer)).getByTestId("comment");
-    expect(row.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("has no Comment button: the conversation is under the bar", () => {

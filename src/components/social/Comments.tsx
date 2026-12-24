@@ -84,6 +84,7 @@ import {
 } from "@/lib/social";
 import { uploadEntryMedia } from "@/lib/openbuilds/media";
 import { buttonStyle, chipStyle, ring, skeletonStyle } from "@/lib/theme/controls";
+import { PANEL } from "@/components/post/media/viewerRecipe";
 import { UnfoldedPiece } from "@/components/post/UnfoldedPiece";
 import { ReferenceText } from "@/components/references/ReferenceText";
 import { unfold } from "@/lib/references/references";
@@ -118,14 +119,15 @@ import {
   mediaKindOf,
   type WorkDraft,
 } from "./CommentWork";
+import { GrowingCommentBox } from "./GrowingCommentBox";
 import { placeOf, type CommentRequest, type PieceDirectory } from "./pieces";
 
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
 
 /**
- * ST-02: one step's comments, as the step viewer shows them: that step's rows with their replies, then the box, which says which step
- * it is and posts to it. The rows do not say "on Step 6" again, and an output is not offered (it is the build's comments').
+ * ST-02: one step's comments, as the step viewer shows them: the box, which says which step it is and posts to it, then that step's
+ * rows with their replies. The rows do not say "on Step 6" again, and an output is not offered (it is the build's comments').
  */
 export interface CommentScope {
   nodeId: string;
@@ -135,8 +137,6 @@ export interface CommentScope {
   head: (comments: number, suggestions: number) => string;
   /** The address signing in returns to: "#node-<id>". */
   back: string;
-  /** In the phone's sheet: the heading and the box stay, and the rows scroll between them. */
-  sheet?: { side: number; topFade: number; bottom: number };
 }
 
 export interface CommentsProps {
@@ -159,12 +159,16 @@ export interface CommentsProps {
   scope?: CommentScope;
   /** ST-02: inside a full screen viewer: the page's address is not its business, and its dialogs open over the viewer. */
   inViewer?: boolean;
+  /** VW-01: in the phone's sheet: the heading stays, and the box and the rows scroll under it. */
+  sheet?: { side: number; topFade: number; bottom: number };
 }
+
+const HEAD = PANEL.conversation;
 
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments", scope, inViewer = false }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments", scope, inViewer = false, sheet }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -371,7 +375,6 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   /* ST-02: a step's fact, from its own rows. */
   const own = scope ? threads.flatMap((thread) => [thread, ...thread.replies]).filter((row) => !isDeleted(row) && !row.isHidden) : [];
   const suggested = own.filter((row) => row.workKind === "suggestion").length;
-  const sheet = scope?.sheet;
 
   const composer = isLoggedIn ? (
     <Composer
@@ -406,7 +409,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       {signInButton("comment")}
     </Link>
   );
-  const fact = scope ? (pages.data ? scope.head(own.length - suggested, suggested) : "Comments") : pages.data ? (shown === 0 ? "No comments yet" : WORK_COPY.comments(shown)) : "Comments";
+  const fact = scope ? (pages.data ? scope.head(own.length - suggested, suggested) : "Comments") : pages.data ? (shown === 0 ? (inViewer ? "No comments" : "No comments yet") : WORK_COPY.comments(shown)) : "Comments";
   const list = (
     <>
       <NewPill count={waiting.length} onShow={bringIn} />
@@ -456,12 +459,12 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       aria-labelledby={`${id}-heading`}
       data-testid="comments"
       data-step-conversation={scope ? "" : undefined}
-      style={{ display: "flex", flexDirection: "column", gap: sheet ? 0 : SPACE.md, scrollMarginTop: SPACE.md, ...(sheet ? { flex: 1, minHeight: 0 } : null) }}
+      style={{ display: "flex", flexDirection: "column", gap: sheet ? 0 : inViewer ? HEAD.boxBelow : SPACE.md, scrollMarginTop: SPACE.md, ...(sheet ? { flex: 1, minHeight: 0 } : null) }}
     >
-      {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. ST-02: in a viewer 16/600. */}
+      {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. VW-01: in a viewer, the panel's. */}
       <h2
         id={`${id}-heading`}
-        style={{ fontFamily: FIGTREE, fontSize: inViewer ? 16 : 20, fontWeight: 600, lineHeight: inViewer ? "22px" : "24px", color: t.text, margin: 0, ...(sheet ? { padding: `0 ${sheet.side}px`, flexShrink: 0 } : null) }}
+        style={{ fontFamily: FIGTREE, ...(inViewer ? { fontSize: HEAD.headingSize, fontWeight: HEAD.headingWeight, lineHeight: `${HEAD.headingLine}px` } : { fontSize: 20, fontWeight: 600, lineHeight: "24px" }), color: t.text, margin: 0, ...(sheet ? { padding: `0 ${sheet.side}px`, flexShrink: 0 } : null) }}
       >
         {fact}
       </h2>
@@ -478,24 +481,23 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         </p>
       ) : null}
 
-      {scope ? null : composer}
-
       {sheet ? (
         <div
           data-conversation-rows=""
           tabIndex={0}
           role="region"
           aria-label={fact}
-          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: `${sheet.topFade}px ${sheet.side}px`, maskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, WebkitMaskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, outlineOffset: -2 }}
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", display: "flex", flexDirection: "column", gap: HEAD.commentsBelow, padding: `${sheet.topFade}px ${sheet.side}px ${sheet.bottom}px`, maskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, WebkitMaskImage: `linear-gradient(to bottom, transparent, black ${sheet.topFade}px)`, outlineOffset: -2 }}
         >
+          {composer}
           {list}
         </div>
       ) : (
-        list
+        <>
+          {composer}
+          {list}
+        </>
       )}
-
-      {/* ST-02: a step's box comes last, under its rows. A long suggestion scrolls in it, so the rows are never pushed out. */}
-      {scope ? <div style={sheet ? { flexShrink: 0, maxHeight: "60%", overflowY: "auto", padding: `12px ${sheet.side}px ${sheet.bottom}px` } : undefined}>{composer}</div> : null}
 
       <ReportDialog target={reporting} onClose={() => setReporting(null)} layer={layer} />
 
@@ -663,19 +665,7 @@ function Composer({
           event.target.value = "";
         }}
       />
-      <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.xs }}>
-        <ReferenceBox
-          boxRef={boxRef}
-          buildSlug={build.slug}
-          label={label}
-          value={text}
-          onChange={setText}
-          placeholder={work?.kind === "suggestion" ? "Add a note" : label}
-        />
-        <Button type="submit" variant="outline" disabled={!ready || sending} style={secondary(phone)}>
-          Post
-        </Button>
-      </div>
+      <GrowingCommentBox boxRef={boxRef} buildSlug={build.slug} label={label} value={text} onChange={setText} placeholder={work?.kind === "suggestion" ? "Add a note" : label} ready={ready} sending={sending} />
       <SecretLines secrets={secrets} />
       {outputs && workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
       {problem ? (

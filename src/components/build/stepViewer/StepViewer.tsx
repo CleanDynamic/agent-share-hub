@@ -18,7 +18,7 @@ import { PartWindow, allParts } from "@/components/build/PartWindow";
 import { PieceActionsProvider, usePieceActions, type PieceActions } from "@/components/build/pieceActions";
 import { StepWindowKitProvider, conversationHead, useStepWindowKit, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { useViewerActions, type ViewerActions } from "@/components/post/media/useViewerActions";
-import { STEP, VIEWER_PHONE } from "@/components/post/media/viewerRecipe";
+import { COMMENTS_SHEET } from "@/components/post/media/ConversationSheet";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { Comments } from "@/components/social/Comments";
 import { useEngagement } from "@/hooks/useEngagement";
@@ -76,7 +76,6 @@ export interface StepViewerProps {
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 const NO_COMMENTS: readonly BuildComment[] = [];
-const S = STEP.sheet;
 
 /** Focus on the part of the viewer that hears the arrow keys. */
 const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
@@ -233,8 +232,8 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
           box: STEP_VIEWER_COPY.commentOn(item.number),
           head: (comments, suggestions) => conversationHead(comments, item.entry.step.credit, suggestions),
           back: pieceHash({ kind: "node", id: item.id }),
-          sheet: sheet ? { side: S.side, topFade: S.topFade, bottom: VIEWER_PHONE.commentBottom } : undefined,
         }}
+        sheet={sheet ? COMMENTS_SHEET : undefined}
       />
     ),
   };

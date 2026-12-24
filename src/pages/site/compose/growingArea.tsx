@@ -26,7 +26,7 @@ export function growTo(node: HTMLTextAreaElement | null): void {
 }
 
 /** The nearest ancestor that scrolls vertically: the window's body, or the phone sheet. */
-function scrollParentOf(node: HTMLElement): HTMLElement | null {
+export function scrollParentOf(node: HTMLElement): HTMLElement | null {
   for (let el = node.parentElement; el; el = el.parentElement) {
     const overflow = getComputedStyle(el).overflowY;
     if (overflow === "auto" || overflow === "scroll") return el;
@@ -34,8 +34,8 @@ function scrollParentOf(node: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Where the caret's line ends, in the page's coordinates: the text before the caret laid out in a copy of the box. */
-function caretBottomOf(node: HTMLTextAreaElement): number {
+/** Where the caret's line starts and ends inside the box, before any scrolling: the text before the caret laid out in a copy of the box. */
+export function caretLineOf(node: HTMLTextAreaElement): { top: number; bottom: number } {
   const cs = getComputedStyle(node);
   const mirror = document.createElement("div");
   for (const key of ["boxSizing", "width", "fontFamily", "fontSize", "fontWeight", "letterSpacing", "lineHeight", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "tabSize"] as const) mirror.style[key] = cs[key];
@@ -46,10 +46,13 @@ function caretBottomOf(node: HTMLTextAreaElement): number {
   mirror.appendChild(marker);
   document.body.appendChild(mirror);
   const line = parseFloat(cs.lineHeight) || 20;
-  const bottom = node.getBoundingClientRect().top + parseFloat(cs.borderTopWidth) + marker.offsetTop + line;
+  const top = marker.offsetTop;
   mirror.remove();
-  return bottom;
+  return { top, bottom: top + line };
 }
+
+/** Where the caret's line ends, in the page's coordinates. */
+const caretBottomOf = (node: HTMLTextAreaElement): number => node.getBoundingClientRect().top + parseFloat(getComputedStyle(node).borderTopWidth) + caretLineOf(node).bottom;
 
 /** The caret's line is kept inside the body's visible edge (a little clear of its foot): the nearest scroller moves, the window doesn't. */
 export function keepCaretInView(node: HTMLTextAreaElement): void {

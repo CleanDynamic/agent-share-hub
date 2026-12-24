@@ -1041,8 +1041,9 @@ input:-webkit-autofill:focus {
   transition: background-color 9999s;
 }
 
-/* Synth 09: the notepad's title and text sit on the notepad itself, with no field edge or well of their own. */
-:is(input, textarea)[data-notepad-field] {
+/* Synth 09: the notepad's title and text sit on the notepad itself, with no field edge or well of their own. VW-01: the comment
+   box's words likewise, in the box that Post stands in, which draws the field. */
+:is(input, textarea):is([data-notepad-field], [data-comment-words]) {
   background: transparent !important;
   border-width: 0 !important;
   border-radius: 0;

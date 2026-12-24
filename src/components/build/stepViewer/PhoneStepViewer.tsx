@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { ConversationSheet } from "@/components/post/media/ConversationSheet";
 import { PhoneFrame } from "@/components/post/media/PhoneFrame";
 import { PICTURE_INK } from "@/components/post/media/shade";
 import { CommentBox, Pill, PillGroup } from "@/components/post/media/viewerControls";
@@ -16,7 +17,6 @@ import { pieceHash } from "@/lib/build/addresses";
 import type { StepViewerItem, StepViewerResult, StepViewerStep } from "@/lib/build/stepViewer";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 
-import { ConversationSheet } from "./ConversationSheet";
 import { ResultCard, StepCard } from "./StepCard";
 import { StepLinks } from "./StepLinks";
 import { STEP_VIEWER_COPY, itemTitle, placeLine } from "./stepViewerCopy";
