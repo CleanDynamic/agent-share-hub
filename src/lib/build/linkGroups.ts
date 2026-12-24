@@ -15,11 +15,17 @@ import { partLabel } from "./linkSentences";
 import type { BuiltPiece } from "./placement";
 import { limitLabel } from "./runLimit";
 import { branchNamesOf, branchOf } from "./sessionBranches";
+import type { CopyCredit } from "./credit";
 import type { EdgeContext } from "./stepEdges";
 import { subagentFactsIn } from "./stepModels";
+import type { NodeTree } from "./types";
 
 export const LINK_GROUP_COPY = {
   openGroup: "Open group",
+  /** LP-12: over the title of a piece a group holds: "Step 8 › Cart review". */
+  partOf: "Part of",
+  backTo: (name: string) => `Back to ${name}`,
+  turnHead: (n: number) => `Turn ${n}`,
   openLoop: "Open loop",
   branches: "branches from the session facts",
   linked: "Linked",
@@ -151,6 +157,9 @@ export interface LinkBuild extends Pick<EdgeContext, "steps" | "outputs" | "grou
   built?: readonly BuiltPiece[];
   /** The part each session is in ("Part 2"), by its key. Absent with one part. */
   partOf?: ReadonlyMap<string, string>;
+  /** LP-10: the build's tiles and whose it is, for what Copy gives: an agent's own file, and the credit. */
+  tree?: readonly NodeTree[];
+  credit?: CopyCredit | null;
 }
 
 export interface LinkGroups {
@@ -382,7 +391,33 @@ export const conversationFacts = (steps: readonly Step[]): { models: string[]; t
 
 const LINK_TO = "link:";
 export const linkTo = (id: string): string => `${LINK_TO}${id}`;
-export const parseLinkTo = (to: string | null | undefined): string | null => (to?.startsWith(LINK_TO) ? to.slice(LINK_TO.length) || null : null);
+/** LP-10: the same group's Copy window. A page that opens one opens the other: it hands `to` to the same window. */
+const COPY_TO = "copy/";
+export const copyTo = (id: string): string => linkTo(`${COPY_TO}${id}`);
+/** LP-12: the same group's tasks, when they are too many for its window. */
+const TASKS_TO = "tasks/";
+export const tasksTo = (id: string): string => linkTo(`${TASKS_TO}${id}`);
+/** The group a `to` names, and which of its windows. */
+export function parseLinkTo(to: string | null | undefined): { id: string; copy: boolean; tasks?: true } | null {
+  if (!to?.startsWith(LINK_TO)) return null;
+  const at = to.slice(LINK_TO.length);
+  const copy = at.startsWith(COPY_TO);
+  const tasks = at.startsWith(TASKS_TO);
+  const id = copy ? at.slice(COPY_TO.length) : tasks ? at.slice(TASKS_TO.length) : at;
+  return id ? { id, copy, ...(tasks ? { tasks } : null) } : null;
+}
+
+/** The group a piece is one of: a turn, a conversation or a delegated task first, then a session that ran beside others. */
+export function groupHolding(id: string | null | undefined, groups: { all: readonly LinkGroup[] } | null): LinkGroup | null {
+  if (!id || !groups) return null;
+  const holds = (group: LinkGroup): boolean => {
+    if (group.kind === "loop") return group.turns.some((turn) => (turn.session ? groupKey(turn.session) : turn.id) === id);
+    if (group.kind === "beside") return group.members.some((member) => member.key === id);
+    return (group.kind === "started" ? group.conversations : group.tasks).some((step) => step.id === id);
+  };
+  const held = groups.all.filter(holds);
+  return held.find((group) => group.kind !== "beside") ?? held[0] ?? null;
+}
 
 /** "Group · Part 2", "Loop · Session 6", "3 · Agents started": the line over a group's name in its window. */
 export function groupEyebrow(group: LinkGroup, build: Pick<LinkBuild, "partOf">, pieces: LinkPieces): string {

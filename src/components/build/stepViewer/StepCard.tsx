@@ -18,7 +18,8 @@ import { TileCostLines } from "@/components/build/CostLines";
 import { GapsLine, PromptFacts, RebuildsRead, ShapeRead, replyGapsOf } from "@/components/build/FullPromptWindow";
 import { LinkLines } from "@/components/build/LinkLines";
 import { AgentBody as AgentWindowBody, DecisionBody, FieldRows, Facts, PART_WINDOW_COPY, Section, TileBody, type PartWindowProps } from "@/components/build/PartWindow";
-import { useDefined } from "@/components/build/DefinedLinks";
+import { RecordedIn, useDefined } from "@/components/build/DefinedLinks";
+import { GroupCrumb } from "@/components/build/groupTrail";
 import { PromptReaderSections, readerSectionsOf } from "@/components/build/readerSections";
 import { CreditLine } from "@/components/build/stepWindowKit";
 import { ResultTileBody } from "@/components/build/tileBodies";
@@ -457,11 +458,13 @@ export function StepCard({ item, ctx, live }: { item: StepViewerStep; ctx: StepC
         </>
       }
     >
+      <GroupCrumb id={step.id} title={item.title} onGo={ctx.onGo} />
       {body}
       {asks ? <Facts facts={[asks]} /> : null}
       <TileCostLines step={step} audience="reader" groups={ctx.parts.groups} />
       {fields ? <FieldRows step={step} names={ctx.parts.names ?? {}} /> : null}
       <CreditLine credit={step.credit} />
+      <RecordedIn id={step.id} onGo={ctx.onGo} />
     </CardShell>
   );
 }

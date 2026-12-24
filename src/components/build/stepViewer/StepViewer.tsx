@@ -30,8 +30,10 @@ import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
-import { BuildLinksProvider } from "../DefinedLinks";
-import { parseLinkTo } from "@/lib/build/linkGroups";
+import { LinksHeldProvider, useLinksOf } from "../DefinedLinks";
+import { MemberCrumbProvider, useGroupTrail, useMemberCrumb } from "../groupTrail";
+import { groupDefinedBy } from "@/lib/build/groupCopy";
+import { copyTo, parseLinkTo } from "@/lib/build/linkGroups";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -66,6 +68,8 @@ export interface StepViewerProps {
   /** What was pressed: the card grows from it. */
   returnTo: HTMLElement | null;
   onClose: () => void;
+  /** LP-12: the page moved under it: it leaves for good. Absent: `onClose`. */
+  onLeft?: () => void;
   /** Called once it has closed, to put focus back. Absent: `returnTo` takes it. */
   onClosed?: () => void;
 }
@@ -77,7 +81,7 @@ const S = STEP.sheet;
 /** Focus on the part of the viewer that hears the arrow keys. */
 const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
 
-export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }: StepViewerProps) {
+export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed }: StepViewerProps) {
   const { build, tree, making } = source;
   const phone = useIsPhone();
   const location = useLocation();
@@ -87,7 +91,9 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const names = useMemo(() => inputNamesOf(view.steps, groups, view.map.outputs), [view.steps, groups, view.map.outputs]);
   const outputs = useMemo(() => view.map.outputs ?? outputsOfFiles(steps, view.map.files), [steps, view.map]);
   const built = useMemo(() => [...(view.built ?? []), ...(view.made ?? [])].map((piece) => ({ step: piece.entry.step, madeBy: piece.madeBy, session: piece.session })), [view.built, view.made]);
-  const whole = useMemo(() => ({ steps, groups, names, outputs, built }), [steps, groups, names, outputs, built]);
+  const whole = useMemo(() => ({ steps, groups, names, outputs, built, tree, credit: { build: build.title ?? "", by: build.by ?? "" } }), [steps, groups, names, outputs, built, tree, build.title, build.by]);
+  /* The view's: a page gives the viewer the parts of `making` its steps are read from, which leaves the links out. */
+  const held = useLinksOf({ making: view.making ?? making, build: whole });
   const indexOf = useCallback((id: string) => items.findIndex((item) => item.id === id), [items]);
 
   /* ── Where it is ── */
@@ -104,20 +110,39 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   const [prompt, setPrompt] = useState<string | null>(() => (start.piece && windowPrompts(steps).some((step) => step.id === start.piece) ? start.piece : null));
   const [part, setPart] = useState<string | null>(() => (start.piece && !prompt ? refTo({ kind: "node", id: start.piece }) : null));
 
+  const trail = useGroupTrail((to, was) => {
+    setPrompt(null);
+    setPart(to);
+    if (was !== undefined) setIndex(was);
+  });
+  const { leave } = trail;
+  const at = useRef({ part, index });
+  at.current = { part, index };
+  const outer = useMemberCrumb();
+  /** A window above closed: the group it was opened from is back, or the step is. */
+  const closeWindow = () => {
+    if (trail.back()) return;
+    setPrompt(null);
+    setPart(null);
+  };
+
   const goTo = useCallback(
     (to: string) => {
+      // LP-12: a piece opened from a group's window goes back to it. One opened from anywhere else forgets that way.
+      const { part: open, index: was } = at.current;
       // LP-05: a group's window, over the step it was opened from.
-      if (parseLinkTo(to)) return (setPrompt(null), setPart(to));
+      if (parseLinkTo(to)) return (leave(open, to, was), setPrompt(null), setPart(to));
       const target = parseRefTo(to);
       if (!target) return;
-      const at = target.kind === "node" ? indexOf(target.id) : -1;
+      leave(open, to, was);
+      const step = target.kind === "node" ? indexOf(target.id) : -1;
       setPrompt(null);
       setPart(null);
-      if (at >= 0) setIndex(at);
+      if (step >= 0) setIndex(step);
       else if (target.kind === "node" && windowPrompts(steps).some((step) => step.id === target.id)) setPrompt(target.id);
       else setPart(to);
     },
-    [indexOf, steps],
+    [indexOf, steps, leave],
   );
   const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: link.session === undefined ? "node" : "session", id: link.id })), [goTo]);
   const openable = useMemo(() => new Set([...allParts(steps), ...built.map((piece) => piece.step)].map((step) => step.id)), [steps, built]);
@@ -134,12 +159,24 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   /* A link followed from inside it: the page moves, so the viewer is done. */
   const here = useRef(location.key);
   useEffect(() => {
-    if (here.current !== location.key) onClose();
-  }, [location.key, onClose]);
+    if (here.current !== location.key) onLeft();
+  }, [location.key, onLeft]);
 
   /* ── What it does ── */
 
-  const actions = useStepActions(build);
+  const stepActions = useStepActions(build);
+  /* LP-10: a step that a group is set up in copies as that, in the group's Copy window. */
+  const actions = useMemo(
+    () => ({
+      ...stepActions,
+      onCopy: (item: StepViewerStep) => {
+        const group = groupDefinedBy(item.entry.step, held.groups);
+        if (group) goTo(copyTo(group.id));
+        else stepActions.onCopy(item);
+      },
+    }),
+    [stepActions, held.groups, goTo],
+  );
   const own = useEngagement(source.engagement || !build.published ? [] : [build.id]);
   const engagement = source.engagement ?? (own.loaded ? { counts: own.counts[build.id], liked: own.liked.has(build.id), saved: own.saved.has(build.id) } : null);
   const request = { build: { id: build.id, slug: build.slug, title: build.title ?? "" }, items: [], index: 0, srcByPath: new Map(), returnTo };
@@ -211,13 +248,15 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   if (!prompt && !part && typeof document !== "undefined") opener.current = document.activeElement as HTMLElement | null;
   const backToCard = (event: Event) => {
     event.preventDefault();
+    if (trail.moved()) return;
     const at = opener.current;
     if (at?.isConnected && at !== document.body) at.focus({ preventScroll: true });
     else toKeys(document.querySelector<HTMLElement>('[data-testid="step-viewer"]'));
   };
 
   return (
-    <BuildLinksProvider making={making} build={whole}>
+    <LinksHeldProvider value={held}>
+    <MemberCrumbProvider value={trail.crumb ?? outer}>
     <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <PieceActionsProvider value={menu}>
@@ -254,13 +293,14 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
             </Dialog.Portal>
           </Dialog.Root>
           <StepWindowKitProvider kit={kit}>
-            <FullPromptWindow steps={steps} groups={groups} openId={prompt} mode="reader" names={names} outputs={outputs} onClose={() => setPrompt(null)} onGo={goTo} onCloseAutoFocus={backToCard} />
-            <PartWindow tree={tree} steps={steps} groups={groups} names={names} outputs={outputs} open={part} onClose={() => setPart(null)} onGo={goTo} setupItems={view.setupItems} built={built} results={view.results} onCloseAutoFocus={backToCard} />
+            <FullPromptWindow steps={steps} groups={groups} openId={prompt} mode="reader" names={names} outputs={outputs} onClose={closeWindow} onGo={goTo} onCloseAutoFocus={backToCard} />
+            <PartWindow tree={tree} steps={steps} groups={groups} names={names} outputs={outputs} open={part} place={trail.place} onClose={closeWindow} onGo={goTo} setupItems={view.setupItems} built={built} results={view.results} onCloseAutoFocus={backToCard} />
           </StepWindowKitProvider>
         </PieceActionsProvider>
       </StepViewerGoProvider>
     </div>
-    </BuildLinksProvider>
+    </MemberCrumbProvider>
+    </LinksHeldProvider>
   );
 }
 

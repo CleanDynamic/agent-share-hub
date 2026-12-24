@@ -32,6 +32,10 @@
    above it; a box's title and description edited where they are drawn. Clicking the Map's empty space, or Escape, lets go.
    A move the order forbids is refused with the reason (`moveStep`, README decisions 2 and 12).
 
+   LP-11: the build's groups, as the List has them (`mapGroups.ts`): a repeat line round a loop's turns, a fork into the sessions
+   that ran beside each other and lines into the step their work came together in, and under a step the tasks it delegated or the
+   agents it started. A label opens the group's own window. A build with no groups draws as it did.
+
    MV-08: each change is handed to `onEdit` as one `MapEdit`, which the composer saves to the draft as one step of its history.
    The change is drawn at once, over the view, until the saved `making` comes back. Zoom is the viewer's own. */
 
@@ -43,7 +47,10 @@ import { Button } from "@/components/brand/Button";
 import { Glyph } from "@/components/brand/Glyph";
 import { ModelMark } from "@/components/brand/ModelMark";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { groupKey, type SessionGroup, type Step } from "@/lib/build/graph";
+import { useLinksHeld } from "@/components/build/DefinedLinks";
+import { groupKey, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import type { DelegatedGroup, StartedGroup } from "@/lib/build/linkGroups";
+import { mapGroupLines, mapGroupsOf, type MapGroupLine, type MapLineGroup, type MapRect } from "@/lib/build/mapGroups";
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { SaidAboveProvider, type SaidAbove } from "@/lib/build/saidAbove";
 import { saidByStep } from "@/lib/build/saidSources";
@@ -65,6 +72,7 @@ import { StepTile } from "@/pages/site/compose/StepTile";
 import type { BuildStepsView } from "./buildModel";
 import { EdgeTabs } from "./EdgeTabs";
 import { BoxBar, MOMENT_EDITOR_COPY, MomentToolbar, StepBar } from "./MomentMapEditor";
+import { MapGroupLabel, MapGroupLines, MapStepGroup } from "./MapGroupTiles";
 import { MOMENT_MAP as M } from "./momentMapRecipes";
 import { useSharedSelection, type ReaderSelection } from "./readerSelection";
 import { landOnTile } from "./selectionAddress";
@@ -86,6 +94,8 @@ export interface MomentMapProps {
   onEdit?: (edit: MapEdit) => void;
   /** CN-11: the composer's selection, which its List and Details share. The build page's comes from `useSharedSelection`. */
   selection?: Pick<ReaderSelection, "selectedId" | "select">;
+  /** LP-11: opens a group's window, or a piece named in one, by its address. */
+  onGo?: (to: string) => void;
 }
 
 
@@ -168,7 +178,7 @@ function usePicture(path: string | undefined): string | undefined {
   return direct ?? (signed && signed.path === path ? signed.url : undefined);
 }
 
-export function MomentMap({ view, phone, onRead, onPick, clickReads = false, editing = false, onEdit, selection }: MomentMapProps) {
+export function MomentMap({ view, phone, onRead, onPick, clickReads = false, editing = false, onEdit, selection, onGo }: MomentMapProps) {
   /* MV-08: an edit is drawn at once over the view's `making`, until the view brings a new one (the saved draft). */
   const [over, setOver] = useState<{ base: unknown; making: unknown; titles: Readonly<Record<string, string>> } | null>(null);
   const live = over && over.base === view.making ? over : null;
@@ -270,6 +280,22 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   const shownUpTo = playing ? rowsAll[at] ?? Infinity : Infinity;
   const momentOf = useMemo(() => new Map(placed.list.map((p) => [p.step.id, p.moment])), [placed.list]);
   const shown = (id: string) => (momentOf.get(id) ?? 0) <= shownUpTo;
+  /* LP-11: the groups whose pieces are on the Map. A group is lit with any of its pieces, and shown once its first one is. */
+  const { groups: linked } = useLinksHeld();
+  const mapGroups = useMemo(() => mapGroupsOf(linked, new Set(placed.list.map((p) => p.step.id)), new Set(placed.list.map((p) => p.session))), [linked, placed]);
+  const lineGroup = useMemo(() => new Map(mapGroups.lines.map((one) => [one.group.id, one])), [mapGroups]);
+  const holds = (one: MapLineGroup, p: Placed) => one.steps.includes(p.step.id) || one.sessions.includes(p.session) || one.join === p.step.id;
+  const groupShown = (one: MapLineGroup, all = false) => {
+    const own = placed.list.filter((p) => holds(one, p));
+    return all ? own.every((p) => shown(p.step.id)) : own.some((p) => shown(p.step.id));
+  };
+  const groupDim = (one: MapLineGroup) => lit !== null && !placed.list.some((p) => p.step.id === picked && holds(one, p));
+  const labelOf = (one: MapLineGroup, style?: CSSProperties) => (
+    <MapGroupLabel key={`group-${one.group.id}`} group={one.group} joined={one.join ? stepTitle(placed.byId.get(one.join)?.step as Step) : null} onGo={onGo} hidden={!groupShown(one)} dim={groupDim(one)} style={style} />
+  );
+  /** As wide as the tile it stands over, and on its side of the box. */
+  const overTile = (align: MapBoxAlign): CSSProperties => ({ alignSelf: justifyOf(align), width: align === "full" ? "100%" : M.narrow, boxSizing: "border-box" });
+  const labelsOver = (stepId: string) => mapGroups.lines.filter((one) => "step" in one.above && one.above.step === stepId);
   const together = playing ? placed.list.filter((p) => p.moment === rowsAll[at]) : [];
 
   const stages = useMemo(() => {
@@ -341,7 +367,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   };
   const tileOf = (p: Placed, align: MapBoxAlign): ReactNode => (
     <SaidAboveProvider key={p.step.id} said={{ ...saidOfBox(p.session), ...saidByStep(p.step) }}>
-      <MapTile placed={p} steps={steps} names={outputNameRecord} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
+      <MapTile placed={p} groups={mapGroups.inStep.get(p.step.id)} ink={ink.line} onGo={onGo} steps={steps} names={outputNameRecord} handoff={handoff} theme={pageTheme} align={align} open={expanded.has(p.step.id)} selected={picked === p.step.id} dim={lit !== null && !lit.has(p.step.id)} hidden={!shown(p.step.id)} onPick={choose} onToggle={() => toggle(p.step.id)} onRead={onRead} picksForDetails={Boolean(onPick) && !clickReads} scope={tileScope} />
     </SaidAboveProvider>
   );
 
@@ -362,18 +388,22 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
       );
     }
     lastPart = part;
+    for (const one of mapGroups.lines) if ("session" in one.above && stage.sessions.includes(one.above.session)) drawn.push(labelOf(one, { padding: `0 4px 20px ${M.pad}px` }));
     const gap = index === stages.length - 1 ? 0 : M.gutter;
     if (stage.sessions.length === 1) {
       const key = stage.sessions[0];
       drawn.push(
         <AloneBox key={`stage-${key}`} sessionKey={key} number={numberOf(key)} title={titleOf(key)} group={groups.get(key)} meta={meta[key]} box={boxes[key] ?? {}} canvas={canvas} below={gap} ground={boxGround(key)} edit={boxEditing(key)}>
-          {(align) => byKey(key).map((p) => tileOf(p, align))}
+          {(align) => byKey(key).flatMap((p) => [...labelsOver(p.step.id).map((one) => labelOf(one, { padding: "6px 0 2px", ...overTile(align) })), tileOf(p, align)])}
         </AloneBox>,
       );
       return;
     }
     const rows = [...new Set(stage.sessions.flatMap((key) => byKey(key).map((p) => p.moment)))].sort((a, b) => a - b);
-    const rowOf = new Map(rows.map((moment, i) => [moment, i + 2]));
+    /* LP-11: a loop's label has a row of its own over its first turn, so the steps of one moment stay level across the boxes. */
+    const labelled = new Set(stage.sessions.flatMap((key) => byKey(key).flatMap((p) => (labelsOver(p.step.id).length > 0 ? [p.moment] : []))));
+    let row = 1;
+    const rowOf = new Map(rows.map((moment) => [moment, (row += labelled.has(moment) ? 2 : 1)]));
     const items: ReactNode[] = [];
     stage.sessions.forEach((key, lane) => {
       const box = boxes[key] ?? {};
@@ -383,18 +413,20 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
       items.push(
         <BoxHead key={`head-${key}`} sessionKey={key} number={numberOf(key)} title={titleOf(key)} group={groups.get(key)} meta={meta[key]} box={box} stacked edit={boxEditing(key)} style={{ gridRow: 1, gridColumn: column }} />,
       );
-      for (const p of byKey(key))
+      for (const p of byKey(key)) {
+        for (const one of labelsOver(p.step.id)) items.push(labelOf(one, { gridRow: (rowOf.get(p.moment) as number) - 1, gridColumn: column, position: "relative", margin: `0 ${M.pad}px`, padding: "6px 0 2px", alignSelf: "end", ...(align === "full" ? null : { justifySelf: justifyOf(align), width: M.narrow }) }));
         items.push(
           <div key={`cell-${p.step.id}`} data-box-session={key} style={{ gridRow: rowOf.get(p.moment), gridColumn: column, position: "relative", minWidth: 0, padding: `0 ${M.pad}px` }}>
             {tileOf(p, align)}
           </div>,
         );
+      }
     });
     drawn.push(
       <div
         key={`stage-${stage.sessions.join(" ")}`}
         data-map-stage={stage.sessions.length}
-        style={{ display: "grid", gridTemplateColumns: `repeat(${stage.sessions.length}, minmax(0, 1fr))`, gridTemplateRows: `auto ${rows.map(() => "auto").join(" ")} ${M.pad}px`, columnGap: M.gutter, marginBottom: gap, minWidth: 0 }}
+        style={{ display: "grid", gridTemplateColumns: `repeat(${stage.sessions.length}, minmax(0, 1fr))`, gridTemplateRows: `${"auto ".repeat(row)}${M.pad}px`, columnGap: M.gutter, marginBottom: gap, minWidth: 0 }}
       >
         {items}
       </div>,
@@ -424,11 +456,12 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
   const wrap = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState<{ top: number; right: number } | null>(null);
   const [lines, setLines] = useState<SameTimeLine[]>([]);
+  const [groupLines, setGroupLines] = useState<MapGroupLine[]>([]);
   const measure = useCallback(() => {
     const root = inner.current;
     if (!root) return;
     const origin = root.getBoundingClientRect();
-    const local = (r: DOMRect) => ({ top: (r.top - origin.top) / zoom, left: (r.left - origin.left) / zoom, right: (r.right - origin.left) / zoom });
+    const local = (r: DOMRect) => ({ top: (r.top - origin.top) / zoom, bottom: (r.bottom - origin.top) / zoom, left: (r.left - origin.left) / zoom, right: (r.right - origin.left) / zoom });
     const cards = new Map([...root.querySelectorAll<HTMLElement>("[data-tile-wrap]")].map((el) => [el.dataset.tileWrap, el.querySelector<HTMLElement>("[data-compact]")]));
     const grounds = new Map([...root.querySelectorAll<HTMLElement>("[data-map-box]")].map((el) => [el.dataset.mapBox, el]));
     const tiles: SameTimeTile[] = [];
@@ -439,6 +472,16 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
     }
     const next = sameTimeLines(tiles, M.sameTime);
     setLines((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    if (mapGroups.lines.length > 0) {
+      const stageOf = new Map(stages.flatMap((stage, at) => stage.sessions.map((key) => [key, at] as const)));
+      const at = {
+        boxes: new Map([...grounds].flatMap(([key, el]) => (key && stageOf.has(key) ? [[key, { ...local(el.getBoundingClientRect()), stage: stageOf.get(key) as number }] as const] : []))),
+        tiles: new Map(placed.list.flatMap((p) => { const card = cards.get(p.step.id); return card ? [[p.step.id, { ...local(card.getBoundingClientRect()), session: p.session }] as const] : []; })),
+        labels: new Map<string, MapRect>([...root.querySelectorAll<HTMLElement>("[data-map-group]")].map((el) => [el.dataset.mapGroup as string, { ...local(el.getBoundingClientRect()), left: local((el.firstElementChild ?? el).getBoundingClientRect()).left - 6, bottom: local((el.firstElementChild ?? el).getBoundingClientRect()).bottom }])),
+      };
+      const drawn = mapGroupLines(mapGroups.lines, at, M.group);
+      setGroupLines((before) => (JSON.stringify(before) === JSON.stringify(drawn) ? before : drawn));
+    } else setGroupLines((before) => (before.length > 0 ? [] : before));
     /* MV-07: the floating bar, `FLOATING_BAR.clear` above the selection's top-right corner, inside it when there's no room above. */
     const wrapEl = wrap.current;
     const target = !editing ? null : editTile ? (cards.get(editTile)?.closest<HTMLElement>("[data-tile-wrap]") ?? null) : editBox ? (grounds.get(editBox) ?? null) : null;
@@ -449,7 +492,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
       const at = { top: above >= 0 ? above : Math.round(r.top - w.top + FLOATING_BAR.clear), right: Math.max(0, Math.round(w.right - r.right)) };
       setBar((before) => (before && before.top === at.top && before.right === at.right ? before : at));
     } else setBar((before) => (before ? null : before));
-  }, [placed, zoom, editing, editTile, editBox]);
+  }, [placed, stages, mapGroups, zoom, editing, editTile, editBox]);
   /* Again when the Map resizes (the window, a picture loading) and when a tile opens or closes. */
   useLayoutEffect(() => {
     measure();
@@ -571,7 +614,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
               /* MV-07 Part 5: a click on a box or its head selects the box; on the Map's empty space it lets go. A tile selects
                  itself, and the floating bar keeps what it has. */
               const el = event.target as HTMLElement;
-              if (el.closest("[data-moment-floating], [data-tile-wrap]")) return;
+              if (el.closest("[data-moment-floating], [data-tile-wrap], [data-map-group]")) return;
               const box = el.closest<HTMLElement>("[data-box-session], [data-map-box]");
               const key = box?.dataset.boxSession ?? box?.dataset.mapBox;
               if (key) selectBox(key);
@@ -590,6 +633,7 @@ export function MomentMap({ view, phone, onRead, onPick, clickReads = false, edi
               .map((line) => (
                 <SameTime key={`${line.from}-${line.to}`} line={line} ink={lineInk} ground={ground} dim={lit !== null && !(lit.has(line.from) && lit.has(line.to))} />
               ))}
+            <MapGroupLines lines={groupLines} ink={lineInk} shown={(id) => groupShown(lineGroup.get(id) as MapLineGroup, true)} dim={(id) => groupDim(lineGroup.get(id) as MapLineGroup)} />
           </svg>
         </div>
         {floating}
@@ -915,7 +959,7 @@ function Hatch() {
  * step is a tab on its top edge; an output a later step takes in, a tab on its bottom edge; under it, what was sent with it
  * and what it made that nobody takes in.
  */
-function MapTile({ placed, steps, names, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, picksForDetails, scope }: { placed: Placed; steps: readonly Step[]; names: Readonly<Record<string, string>>; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; picksForDetails: boolean; scope: CSSProperties }) {
+function MapTile({ placed, groups = [], ink, onGo, steps, names, handoff, theme, align, open, selected, dim, hidden, onToggle, onPick, onRead, picksForDetails, scope }: { placed: Placed; /** LP-11: what this step delegated or started. */ groups?: readonly (StartedGroup | DelegatedGroup)[]; ink: string; onGo?: (to: string) => void; steps: readonly Step[]; names: Readonly<Record<string, string>>; handoff: Handoff; theme: ThemeKey; align: MapBoxAlign; open: boolean; selected: boolean; dim: boolean; hidden: boolean; onToggle: () => void; onPick: (id: string) => void; onRead: (id: string) => void; picksForDetails: boolean; scope: CSSProperties }) {
   const { step, outputs, sentWith } = placed;
   const sent = sentWith.map((id) => steps.find((s) => s.id === id)).filter((s): s is Step => Boolean(s));
   const inkOf = (id: string) => fileInk(handoff.colour.get(id) ?? 0, theme);
@@ -969,6 +1013,7 @@ function MapTile({ placed, steps, names, handoff, theme, align, open, selected, 
             </span>
           </button>
         </div>
+        {groups.map((group) => <MapStepGroup key={group.id} group={group} ink={ink} onGo={onGo} />)}
         {sent.length + kept.length > 0 ? (
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: M.chip.gap, padding: "6px 2px 0" }}>
             {sent.map((s) => (

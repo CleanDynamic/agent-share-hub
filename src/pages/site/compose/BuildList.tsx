@@ -54,9 +54,10 @@ import { edgeTarget, EDGES_COPY, mentionableOutputs, outputUseOf, pieceOf, stepE
 import { OutputProse } from "@/components/build/OutputProse";
 import { fileInk } from "./canvasRecipes";
 import { StepInputs, StepInputsContext } from "./StepInputs";
-import { FoldedTurns, LinkGroupTile, OpenGroup, RunFold, StartedTile, useFold } from "./LinkGroupTiles";
+import { FoldedTurns, LinkGroupTile, OpenGroup, RunFold, ShowTasks, StartedTile, useFold } from "./LinkGroupTiles";
 import { foldedIn, foldedTurns, LINK_GROUP_COPY, type BesideGroup, type DelegatedGroup, type LinkGroup, type LoopGroup, type StartedGroup } from "@/lib/build/linkGroups";
 import { drawBranches } from "@/components/build/BranchRows";
+import { manyTasks } from "@/lib/build/groupTasks";
 import { useDefinesMark, useLinksHeld } from "@/components/build/DefinedLinks";
 import { LinkLines } from "@/components/build/LinkLines";
 import { ShapeChip } from "@/components/build/RuntimeChips";
@@ -1043,13 +1044,16 @@ function SentWithTile({ step, grip, props }: { step: Step; /** The handle of a t
       {...focus.bind}
       onClick={(event) => {
         event.stopPropagation();
-        props.onSelect(step.id);
+        // LP-12: a conversation opens on a press where a step does; it is a group's member, and its window has the way back.
+        if (step.subagent) clickStep(props, step.id, event);
+        else props.onSelect(step.id);
       }}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           event.stopPropagation();
           props.onSelect(step.id);
+          if (step.subagent && props.openOnClick) props.onEditTile?.(step.id);
         }
       }}
       style={{
@@ -1190,6 +1194,9 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   const plain = linked.length > 0 ? first.filter((tile) => !linked.includes(tile)) : first;
   const back = cameBackOf(step, outputs);
   const headed = outputs.length > 0 && first.length + shownAttachments.length > 0;
+  // LP-12: a group whose conversations came back on both sides of an output is drawn once, at the first of them.
+  const inOrder = [...linked, ...back].map((one) => one.id);
+  const firsts = new Set(started.flatMap((group) => inOrder.find((id) => (group.kind === "delegated" ? group.tasks : group.conversations).some((one) => one.id === id)) ?? []));
   return (
     <SaidAboveProvider said={saidByStep(step)}>
     <div data-testid="sent-with" style={{ paddingLeft: indent, display: "flex", flexDirection: "column", gap: 8, ...(props.phone && !headed && first.length + shownAttachments.length === 0 ? { marginTop: 4 } : null) }}>
@@ -1202,13 +1209,13 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
           <AttachmentTile key={attachment.id} attachment={attachment} number={attachmentNumber(attachment)} of={step} props={props} />
         ))}
       </SortablePieces>
-      {linked.length > 0 ? <Subagents step={step} subagents={linked} groups={started} props={props} /> : null}
+      {linked.length > 0 ? <Subagents step={step} subagents={linked} groups={started} firsts={firsts} props={props} /> : null}
       {bare.map((group) => <StartedAgents key={group.id} group={group} props={props} />)}
       <SortablePieces phone={props.phone} pieces={back.map((one) => ("kind" in one ? { id: one.id, name: stepTitle(one) } : one))} onDrop={props.onDropPiece}>
         {backRunsOf(back).map((run, place) => (
           <Fragment key={run.subagents ? `subagents-${place}` : `outputs-${place}`}>
             {run.subagents ? null : headed ? <div data-testid="group-label-output"><Quiet>{STEP_GROUP_COPY.outputsHeading(run.outputs?.length ?? 0)}</Quiet></div> : null}
-            {run.subagents ? <Subagents step={step} subagents={run.subagents} groups={started} props={props} /> : null}
+            {run.subagents ? <Subagents step={step} subagents={run.subagents} groups={started} firsts={firsts} props={props} /> : null}
             {commandRunsOf(run.outputs ?? [], (output) => output.step?.kind === "command").map((commands, at) =>
               commands.kind === "one" ? (
                 <OutputTile key={commands.piece.id} output={commands.piece} of={step} props={props} />
@@ -1269,6 +1276,19 @@ function CommandsRun({ pieces, of, props }: { pieces: readonly GroupOutput[]; of
 /** LP-05: the tasks a planner delegated, under "3 delegated tasks", folded and opened as a run of commands is. */
 function DelegatedRun({ group, props }: { group: DelegatedGroup; props: BuildListProps }) {
   const fold = useFold(group.tasks.map((task) => task.id), [props.selectedId, props.ringedId], group.tasks.length <= RUN_OPEN_MAX);
+  if (manyTasks(group)) {
+    // LP-12: more than ten open in their own list; only the one asked for stands in the page.
+    const wanted = group.tasks.find((task) => task.id === fold.wanted);
+    return (
+      <div data-testid="delegated-run" style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: space[3], minWidth: 0 }}>
+          <ShowTasks group={group} n={group.tasks.length} phone={props.phone} onGo={props.onGoTo} />
+          <OpenGroup group={group} phone={props.phone} onGo={props.onGoTo} />
+        </div>
+        {wanted ? <SubagentPiece step={wanted} props={props} /> : null}
+      </div>
+    );
+  }
   return (
     <RunFold testId="delegated" words={group.name} fold={fold} phone={props.phone} action={<OpenGroup group={group} phone={props.phone} onGo={props.onGoTo} />}>
       {group.tasks.map((task) => <SubagentPiece key={task.id} step={task} props={props} />)}
@@ -1290,8 +1310,9 @@ function subagentRunsOf(subagents: readonly Step[], groups: readonly (StartedGro
 }
 
 /** Subagents next to each other in their step: a planner's tasks, the agents of a fan-out, or a count over the ones no link holds. */
-function Subagents({ step, subagents, groups, props }: { step: Step; subagents: readonly Step[]; groups: readonly (StartedGroup | DelegatedGroup)[]; props: BuildListProps }) {
+function Subagents({ step, subagents, groups, firsts, props }: { step: Step; subagents: readonly Step[]; groups: readonly (StartedGroup | DelegatedGroup)[]; /** The first piece of each group. */ firsts: ReadonlySet<string>; props: BuildListProps }) {
   const runs = subagentRunsOf(subagents, groups).map(({ group, steps }) => {
+    if (group && !steps.some((one) => firsts.has(one.id))) return null;
     if (group?.kind === "delegated") return <DelegatedRun key={group.id} group={group} props={props} />;
     if (group) return <StartedAgents key={group.id} group={group} props={props} />;
     return (

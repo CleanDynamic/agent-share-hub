@@ -17,6 +17,8 @@ export interface StepViewerBuild {
   /** A draft has no comments, no rebuilds and nothing to save. */
   published: boolean;
   rebuildCount: number;
+  /** LP-10: the builder's handle, for the credit a group's Copy keeps. */
+  by?: string | null;
 }
 
 /** The build as the viewer needs it: its record, its tree, and the reader's view of it. */
@@ -31,7 +33,7 @@ export interface StepViewerSource {
 }
 
 /** The reader's view of it: the page's own `BuildStepsView`, or `readerViewOf`'s. */
-export type StepViewerView = Pick<BuildStepsView, "steps" | "map" | "results" | "built" | "made" | "setupItems">;
+export type StepViewerView = Pick<BuildStepsView, "steps" | "making" | "map" | "results" | "built" | "made" | "setupItems">;
 
 /**
  * Inside the viewer: goes to a step of the same build in place of opening a second viewer. True when it did. A step drawn in the

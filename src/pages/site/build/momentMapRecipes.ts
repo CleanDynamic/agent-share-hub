@@ -56,6 +56,11 @@ export const MOMENT_MAP = {
   sameTime: { inset: 12, drop: 22, level: 4, apart: 8, line: 1.5, dot: 3, play: 6, on: 0.9, dim: 0.3 },
   /** The key's same-time line, drawn small: its width and its ends. */
   keySame: { width: 44, height: 12, from: 4, to: 40 },
+  /**
+   * LP-11: a group's lines, drawn outside the boxes and between them (`mapGroupLines`), at the same-time line's weight and opacity.
+   * `dash` for what was set up. Under a step's tile, `stem` in from its edge and `drop` below it, with a `branch` to each row.
+   */
+  group: { rail: 8, step: 6, clear: 8, half: 12, boxDrop: 36, tileDrop: 24, turn: 9, radius: 6, line: 1.5, dash: "5 5", arrow: 4, stem: 18, drop: 10, branch: 12, pad: 10 },
   /** MV-04: a tile that is not picked, nor on the picked step's row, nor sharing a file with it. */
   dim: 0.3,
   /** MV-04: the bar above the Map. */

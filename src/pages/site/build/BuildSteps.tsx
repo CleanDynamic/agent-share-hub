@@ -41,7 +41,10 @@ import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
 import { LinksHeldProvider, useLinksOf } from "@/components/build/DefinedLinks";
-import { foldedIn, parseLinkTo } from "@/lib/build/linkGroups";
+import { MemberCrumbProvider, useGroupTrail } from "@/components/build/groupTrail";
+import { StepWindowKitProvider, useStepWindowKit, type WindowTarget } from "@/components/build/stepWindowKit";
+import { groupDefinedBy } from "@/lib/build/groupCopy";
+import { copyTo, foldedIn, parseLinkTo } from "@/lib/build/linkGroups";
 import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
@@ -573,7 +576,8 @@ export function boxTextOf(step: Step, field: string): string {
 }
 
 /** ST-02: the step viewer is asked for when a step is pressed. */
-const StepViewer = lazy(() => import("@/components/build/stepViewer/StepViewer"));
+const loadViewer = () => import("@/components/build/stepViewer/StepViewer");
+const StepViewer = lazy(loadViewer);
 
 /** The Result as the List draws it (the map's own mapping, `ReaderMap`). */
 const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((result) => ({ id: result.id, title: result.title, holds: resultHoldsWord(result.facts), facts: result.facts, from: result.from }));
@@ -599,7 +603,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* LP-05: the groups the build's links make, and the loops whose folded turns are shown, for this visit. */
   const windowOutputs = useMemo(() => (view.map ? (view.map.outputs ?? outputsOfFiles(raw, view.map.files)) : undefined), [view.map, raw]);
-  const linkBuild = useMemo(() => ({ steps: raw, groups: view.groups ?? view.map?.groups, names, outputs: windowOutputs, built: builtPieces }), [raw, view.groups, view.map, names, windowOutputs, builtPieces]);
+  const linkBuild = useMemo(() => ({ steps: raw, groups: view.groups ?? view.map?.groups, names, outputs: windowOutputs, built: builtPieces, tree: view.tree, credit: view.credit }), [raw, view.groups, view.map, names, windowOutputs, builtPieces, view.tree, view.credit]);
   const held = useLinksOf({ making: view.making, build: linkBuild });
   const [openLoops, setOpenLoops] = useState<ReadonlySet<string>>(() => new Set());
   const showTurn = (id: string) => {
@@ -786,6 +790,35 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
      the post. A piece inside a step, a built piece, a session and a setup item keep their windows. */
   const [viewing, setViewing] = useState<{ id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
   const closeViewer = useCallback(() => setViewing(null), []);
+  /** LP-12: a piece opened from a group's window goes back to that window, where it was left. */
+  const trail = useGroupTrail((to) => {
+    setViewing(null);
+    setOpen(null);
+    setPart(to);
+  });
+  const closeMember = () => {
+    if (!trail.back()) closeViewer();
+  };
+  /** A comment, a suggestion or an edit goes to the page's own box: every window over it closes, the group's too. */
+  const pageKit = useStepWindowKit();
+  const clearTrail = trail.clear;
+  const kit = useMemo(() => {
+    if (!pageKit) return null;
+    const gone = () => {
+      clearTrail();
+      setPart(null);
+      setOpen(null);
+    };
+    const { onEdit, onShareOutput, onRebuild } = pageKit;
+    return {
+      ...pageKit,
+      onComment: (target: WindowTarget) => (gone(), pageKit.onComment(target)),
+      onSuggest: (id: string) => (gone(), pageKit.onSuggest(id)),
+      ...(onShareOutput ? { onShareOutput: (id: string) => (gone(), onShareOutput(id)) } : null),
+      ...(onEdit ? { onEdit: (id: string) => (gone(), onEdit(id)) } : null),
+      ...(onRebuild ? { onRebuild: (key: string) => (gone(), onRebuild(key)) } : null),
+    };
+  }, [pageKit, clearTrail]);
   const cardOnPage = (id: string) => document.getElementById(stepDomId(id)) ?? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"], [data-node-id="${CSS.escape(id)}"]`);
   const openViewer = (id: string, from: HTMLElement | null = cardOnPage(id), toPost = false): boolean => {
     if (!view.viewer || !topIds.has(id)) return false;
@@ -796,7 +829,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     return true;
   };
   const viewerClosed = () => {
-    if (!viewing) return;
+    if (trail.moved() || !viewing) return;
     if (viewing.toPost && backTo) return backTo();
     const el = viewing.from?.isConnected ? viewing.from : cardOnPage(viewing.id);
     if (el) focusable(el).focus({ preventScroll: true });
@@ -840,7 +873,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   /* "Open Step 4" in Details. */
   const asked = shared?.request ?? null;
   useEffect(() => {
-    if (asked) openStep(asked.id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    // LP-11: a group's label on the Map in the picture viewer asks for its window.
+    if (asked && parseLinkTo(asked.id)) goPart(asked.id);
+    else if (asked) openStep(asked.id, document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked?.n]);
 
@@ -905,6 +940,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** A window closed: focus goes back to the tile that opened it (or, for a link, to the part, outlined again). */
   const onCloseAutoFocus = (event: Event) => {
+    if (trail.moved()) {
+      event.preventDefault();
+      // The first step viewer is still loading: focus waits on what opened the group, or it would fall to the page's title and take the page with it.
+      if (document.activeElement === document.body) sessionOpener.current?.focus({ preventScroll: true });
+      return;
+    }
     const head = sessionOpener.current;
     sessionOpener.current = null;
     if (head && !backing.current && head.isConnected) {
@@ -931,22 +972,29 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   };
   /** LP-05: a group's window, over the page or in place of the window it was asked for in. */
   const openGroup = (to: string) => {
+    sessionOpener.current ??= document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    // One of its steps may be opened next.
+    if (view.viewer) void loadViewer();
     setOpen(null);
     setPart(to);
   };
   /** A row in a team's or a session's window: that part, in view and open. */
   const goPart = (to: string) => {
-    if (parseLinkTo(to)) return openGroup(to);
+    if (parseLinkTo(to)) return (trail.leave(part, to), openGroup(to));
     const target = parseRefTo(to);
     if (!target) return;
     const group = target.kind === "session" ? view.groups?.find((candidate) => groupKey(candidate) === target.id) : undefined;
     const id = group ? steps.find((entry) => group.stepNumbers.includes(entry.step.number))?.step.id : target.id;
     if (!id) return;
+    // LP-12: from a group's window the page stays where it is, so closing the piece finds the group as it was.
+    const fromGroup = trail.leave(part, to);
     setPart(null);
-    if (target.kind === "node" && topIds.has(id)) openHolders(id);
+    if (!fromGroup && target.kind === "node" && topIds.has(id)) openHolders(id);
     if (target.kind === "node" && openViewer(id)) return;
-    go(id);
-    shown.current = id;
+    if (!fromGroup) {
+      go(id);
+      shown.current = id;
+    }
     if (target.kind === "node" && windowPrompts(raw).some((step) => step.id === id)) setOpen(id);
     else setPart(to);
   };
@@ -1006,6 +1054,13 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     const textOf = (entries: readonly ReaderStep[]) => entries.map(copyTextOf).join("\n\n");
     return {
       copy: (size: WorkSize, piece: PieceRef) => {
+        // LP-10: a file or a prompt that a group is set up in copies as that: the files, and what they need.
+        const group = size === "step" ? groupDefinedBy(flat.get(piece.id ?? "")?.step, held.groups) : null;
+        if (group) {
+          setOpen(null);
+          setPart(copyTo(group.id));
+          return;
+        }
         const entries = size === "step" ? [flat.get(piece.id ?? "")].filter((entry): entry is ReaderStep => Boolean(entry)) : size === "session" ? (bySession.get(piece.key ?? "") ?? []) : (piece.keys ?? []).flatMap((key) => bySession.get(key) ?? []);
         if (entries.length > 0)
           void view.onCopy(textOf(entries)).then((done) => {
@@ -1015,7 +1070,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           });
       },
     };
-  }, [steps, flat, view, announce, sayCopied]);
+  }, [steps, flat, view, announce, sayCopied, held.groups, setOpen]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];
@@ -1173,7 +1228,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         <Suspense fallback={<div role="status" style={{ ...text(12, 400, t.text2), padding: "24px 0" }}>Drawing the map…</div>}>
           {placesSessions(view) ? (
             /* MV-06: where Details stands beside the Map a click picks the tile; elsewhere it reads it (BP-07). */
-            <MomentMap view={view} phone={phone} onRead={(id) => openStep(id)} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} />
+            <MomentMap view={view} phone={phone} onRead={(id) => openStep(id)} onPick={detailsShown ? pickOnMap : undefined} clickReads={!detailsShown} onGo={goPart} />
           ) : (
             <ReaderMap view={view} announce={announce} onRead={(id) => openStep(id)} onPick={pickOnMap} phone={phone} selected={mapSelected} />
           )}
@@ -1202,6 +1257,8 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         title={boxTitle}
         context={boxStep ? [stepHead(boxStep).label.split(" · ").pop(), boxStep.title].filter(Boolean).join(" · ") : undefined}
       />
+      <StepWindowKitProvider kit={kit}>
+      <MemberCrumbProvider value={trail.crumb}>
       <FullPromptWindow
         steps={raw}
         groups={view.groups ?? []}
@@ -1214,6 +1271,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
           return entry && hasBeforeYouSend(entry) ? <BeforeYouSend entry={entry} /> : null;
         }}
         onClose={() => {
+          if (trail.back()) return;
           setOpen(null);
           setFromPost(false);
           setBackToStep(null);
@@ -1235,7 +1293,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
         fromPost={fromPost}
         onBackToPost={back}
         backTo={part && backToStep && parseRefTo(part)?.id !== backToStep ? backToGroup : null}
+        place={trail.place}
         onClose={() => {
+          if (trail.back()) return;
           setPart(null);
           setFromPost(false);
           setBackToStep(null);
@@ -1248,9 +1308,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
       {viewing && view.viewer ? (
         <Suspense fallback={null}>
-          <StepViewer key={viewing.id} source={view.viewer} view={view} openId={viewing.id} returnTo={viewing.from} onClose={closeViewer} onClosed={viewerClosed} />
+          <StepViewer key={viewing.id} source={view.viewer} view={view} openId={viewing.id} returnTo={viewing.from} onClose={closeMember} onLeft={() => (trail.clear(), closeViewer())} onClosed={viewerClosed} />
         </Suspense>
       ) : null}
+      </MemberCrumbProvider>
+      </StepWindowKitProvider>
     </div>
     </TeamLinesContext.Provider>
     </PieceActionsProvider>

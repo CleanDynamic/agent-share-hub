@@ -31,11 +31,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
-import { beforeProposal, withNewerSettings } from "../fixtures/map-visualiser/loops";
+import { beforeProposal, TASK_TITLE, withNewerSettings, withTasks } from "../fixtures/map-visualiser/loops";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
-import { writeZip } from "../../src/lib/build/zip";
+import { readZip, writeZip } from "../../src/lib/build/zip";
 import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 import { contactSheet } from "../tile-rule/sheet";
 
@@ -467,7 +467,6 @@ test.describe("the loops walk", () => {
     });
   }
 
-  /* One step per later prompt: `test.fixme` until the prompt fills it. */
   for (const phone of [false, true]) {
     test(`LP-07: an import proposes, the builder confirms, at ${phone ? 390 : 1440} (10)`, async ({ browser }) => {
       test.setTimeout(300_000);
@@ -605,9 +604,259 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
-  test.fixme("LP-10: Copy gives what runs (09)", async () => {});
-  test.fixme("LP-11: the map's bracket and join", async () => {});
-  test.fixme("LP-12: the phone, and large groups (22, 23)", async () => {});
+  for (const phone of [false, true]) {
+    test(`LP-10: Copy gives the definition and what it needs, at ${phone ? 390 : 1440} (09)`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const size = phone ? 390 : 1440;
+      // The build's read embeds its builder, which the fake database does not do by itself.
+      const seed = seedFor("cli") as Record<string, Record<string, unknown>[]>;
+      const maker = seed.profiles[0];
+      const { page, errors, close } = await open(browser, { ...seed, builds: [{ ...seed.builds[0], maker }] }, `/b2/${cli.build.slug}#node-${LOOP}`, phone);
+      const loop = page.locator('[data-testid="link-group"][data-group-kind="loop"]').first();
+      await loop.getByRole("button", { name: "Copy the loop: Reviews repeat" }).click();
+      const copy = page.getByTestId("group-copy");
+      await expect(copy.getByRole("heading", { name: "Reviews repeat" })).toBeFocused();
+      await expect(copy.getByTestId("group-copy-credit")).toHaveText(`From ${cli.build.title} by @${maker.username}`);
+      await expect(copy.getByTestId("group-copy-needs")).toContainText("{base_branch} and {max_reviews} in review.md");
+      await page.waitForTimeout(300);
+      await frame(page, phone ? "lp-10-copy-390" : "09-w-copy");
+
+      // The download is the files the window names, and nothing a turn said.
+      const [download] = await Promise.all([page.waitForEvent("download"), copy.getByTestId("group-copy-download").click()]);
+      expect(download.suggestedFilename()).toMatch(/\.zip$/);
+      const files = readZip(readFileSync((await download.path()) as string)).map(({ path, data }) => [path, new TextDecoder().decode(data)]);
+      expect(files.map(([path]) => path)).toEqual([".claude/settings.json", ".claude/agents/review.md", "README.md"]);
+      for (const [, text] of files) expect(text).not.toContain("Make every schema error name the file and the line");
+      await page.keyboard.press("Escape");
+      await expect(copy).toHaveCount(0);
+
+      // From the group's own window; and from the menu of the file that defines it.
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      await page.getByTestId("group-window-copy").click();
+      await expect(copy).toBeVisible();
+      await expect(page.getByTestId("group-window")).toHaveCount(0);
+      expect(errors, String(size)).toEqual([]);
+      await close();
+    });
+  }
+  for (const phone of [false, true]) {
+    test(`LP-11: the map repeats, splits and combines, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const { page, errors, close } = await read(browser, LOOP, phone);
+      const lens = page.getByRole("group", { name: "How to look at the build" });
+      await lens.getByText("Map", { exact: true }).click();
+      const map = page.locator("[data-moment-map]");
+      await map.waitFor({ timeout: 30_000 });
+      for (const kind of ["beside", "loop", "started", "delegated"]) await expect(map.locator(`[data-map-group][data-group-kind="${kind}"]`), kind).toHaveCount(1);
+      // What was set up is dashed and says so; what was recorded is solid and says so.
+      const loop = map.locator('[data-group-kind="loop"]');
+      await expect(loop).toContainText("Set up to continue when the review asks for changes");
+      const drawn = (id: string | null) => map.locator(`g[data-map-group-line="${id}"]`);
+      await expect(drawn(await loop.getAttribute("data-map-group")).first()).toHaveAttribute("data-line", "dashed");
+      const beside = map.locator('[data-group-kind="beside"]');
+      await expect(beside).toContainText("Recorded");
+      // Into three boxes, and from two of them into the step in the third.
+      await expect(drawn(await beside.getAttribute("data-map-group"))).toHaveCount(5);
+      await beside.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-beside${phone ? "-390" : ""}`);
+      await loop.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-loop${phone ? "-390" : ""}`);
+      // The agents open by setup, then by task.
+      const started = map.locator('[data-group-kind="started"]');
+      await started.getByRole("button", { name: /^Show the setups/ }).click();
+      await expect(started.locator("[data-map-group-row]")).toHaveCount(2);
+      await started.getByRole("button", { name: "By task" }).click();
+      await expect(started.locator("[data-map-group-row]")).toHaveCount(6);
+      await started.scrollIntoViewIfNeeded();
+      await frame(page, `lp-11-started${phone ? "-390" : ""}`);
+      // The same window as the List's.
+      await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+      await expect(page.getByTestId("group-window").getByRole("heading", { name: "Reviews repeat" })).toBeVisible();
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
+  test("LP-12: at 390 a group is its summary, its members and where they came together; a member goes back to it (22, 23)", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const { page, errors, close } = await read(browser, BESIDE, true);
+    const beside = page.locator('[data-testid="link-group"][data-group-kind="beside"]').first();
+    await beside.waitFor({ timeout: 60_000 });
+    // One column: every member under the one before it, at the same left edge.
+    const boxes = await beside.getByTestId("group-session").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect()).map(({ left, top }) => [Math.round(left), Math.round(top)]));
+    expect(new Set(boxes.map(([left]) => left)).size).toBe(1);
+    expect(boxes.map(([, top]) => top)).toEqual([...boxes.map(([, top]) => top)].sort((a, b) => a - b));
+    await beside.evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 70));
+    await page.waitForTimeout(300);
+    await frame(page, "22-mob-parallel");
+    const loop = page.locator('[data-testid="link-group"][data-group-kind="loop"]').first();
+    await page.goto(`/b2/${cli.build.slug}#node-${LOOP}`);
+    await loop.waitFor({ timeout: 60_000 });
+    await loop.evaluate((box) => window.scrollBy(0, box.getBoundingClientRect().top - 70));
+    await page.waitForTimeout(300);
+    await frame(page, "23-mob-loop");
+    // The loop's window, scrolled to its turns; the second turn, and back to the same place.
+    const place = await page.evaluate(() => window.scrollY);
+    await loop.getByRole("button", { name: "Open loop: Reviews repeat" }).click();
+    const dialog = page.getByTestId("group-window");
+    const turn = dialog.getByRole("button", { name: /Count the lines in YAML from one/ });
+    await turn.scrollIntoViewIfNeeded();
+    const down = await dialog.evaluate((el) => el.scrollTop);
+    await turn.click();
+    const crumb = page.locator('[data-step-card-scroll] [data-testid="group-crumb"], [role="dialog"] [data-ui="window-header"] [data-testid="group-crumb"]').first();
+    await expect(crumb).toHaveText("Reviews repeat›Turn 2");
+    await page.waitForTimeout(500);
+    await frame(page, "lp-12-turn-390");
+    await crumb.getByRole("button", { name: "Back to Reviews repeat" }).click();
+    await expect(dialog).toBeVisible();
+    expect(Math.abs((await dialog.evaluate((el) => el.scrollTop)) - down)).toBeLessThan(3);
+    await expect(turn).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - place)).toBeLessThan(3);
+    expect(errors).toEqual([]);
+    await close();
+  });
+  for (const phone of [false, true]) {
+    test(`LP-12: 120 tasks are a list to look through, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const seed = seedFor("cli") as unknown as Record<string, Record<string, unknown>[]>;
+      const many = withTasks({ making: cli.build.making as unknown, nodes: cli.nodes as never }, 120) as unknown as { making: unknown; nodes: Record<string, unknown>[] };
+      const others = seed.build_nodes.filter((node) => node.build_id !== cli.build.id);
+      const large = { ...seed, builds: seed.builds.map((build) => (build.id === cli.build.id ? { ...build, making: many.making } : build)), build_nodes: [...others, ...many.nodes] };
+      const { page, errors, close } = await open(browser, large as never, `/b2/${cli.build.slug}#node-${FAN_OUT}`, phone);
+      const show = page.getByRole("button", { name: "Show the 120 tasks" }).first();
+      await show.waitFor({ timeout: 60_000 });
+      await expect(page.getByText(TASK_TITLE(1))).toHaveCount(0);
+      const began = Date.now();
+      await show.click();
+      const list = page.getByTestId("group-tasks-window");
+      const rows = list.getByTestId("group-task-row");
+      await rows.first().waitFor();
+      expect(Date.now() - began, "the list opens").toBeLessThan(2_000);
+      await expect(list.getByTestId("group-tasks-coverage")).toContainText("120 conversations included");
+      expect(await rows.count()).toBeLessThan(40);
+      await page.waitForTimeout(300);
+      await frame(page, `lp-12-tasks-${phone ? 390 : 1440}`);
+      // To the last one, still only the rows in view.
+      await list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await expect(list.locator('[aria-posinset="120"]')).toBeVisible();
+      expect(await rows.count()).toBeLessThan(40);
+      const down = await list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTop);
+      const last = rows.last().getByRole("button");
+      await last.click();
+      const crumb = page.locator('[data-step-card-scroll] [data-testid="group-crumb"], [role="dialog"] [data-ui="window-header"] [data-testid="group-crumb"]').first();
+      await expect(crumb).toContainText("Step 3›");
+      await page.waitForTimeout(300);
+      await frame(page, `lp-12-member-${phone ? 390 : 1440}`);
+      await crumb.getByRole("button", { name: "Back to Step 3" }).click();
+      await expect(list).toBeVisible();
+      await expect.poll(() => list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTop)).toBe(down);
+      await list.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+      await expect(rows).toHaveCount(1);
+      // The step's own viewer names them once too.
+      await page.keyboard.press("Escape");
+      await page.locator(`[data-node-id="${FAN_OUT}"] h3`).first().click();
+      const viewer = page.getByTestId("step-viewer");
+      await viewer.waitFor();
+      await expect(viewer.getByRole("button", { name: "Show the 120 tasks" }).first()).toBeVisible();
+      await expect(viewer.getByText(TASK_TITLE(1))).toHaveCount(0);
+      await page.waitForTimeout(500);
+      await frame(page, `lp-12-viewer-${phone ? 390 : 1440}`);
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
+
+  for (const phone of [false, true]) {
+    test(`LP-13: the composer draws the four groups and opens each, at ${phone ? 390 : 1440}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const { page, errors, close } = await compose(browser, "cli", phone);
+      // Sessions the composer has folded are opened, so every group is on the page.
+      for (const number of [1, 2, 4, 6]) {
+        const folded = page.getByRole("button", { name: `Expand Session ${number}`, exact: true });
+        if (await folded.isVisible().catch(() => false)) await folded.click();
+      }
+      // The draft is still filling in above them.
+      await page.waitForTimeout(1500);
+      for (const [name, kind] of [["Open group: 3 delegated tasks", "delegated"], ["Open group: 20 agents from 2 setups", "started"], ["Open group: 3 sessions ran beside each other", "beside"], ["Open loop: Reviews repeat", "loop"]]) {
+        await page.getByRole("button", { name }).first().click();
+        const dialog = page.getByTestId("group-window");
+        await expect(dialog).toHaveAttribute("data-group-kind", kind);
+        // The builder can change it, and take the group away without its pieces.
+        await expect(dialog.getByTestId("group-window-remove")).toBeVisible();
+        await page.waitForTimeout(300);
+        await frame(page, `lp-13-composer-${kind}-${phone ? 390 : 1440}`);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("button", { name }).first()).toBeFocused();
+      }
+      expect(errors).toEqual([]);
+      await close();
+    });
+  }
+
+  /* The report's five reader tasks, on the plain build and on the one with groups. Each says where the answer stands and how many
+     presses it takes; what that means is in `design/audits/lp/lp-13-before.md`. */
+  test("LP-13: the five reader tasks, plain against groups", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const column = async (page: Page) => (await page.getByTestId("build-steps").first().innerText()).replace(/\s+/g, " ");
+    const spread = async (page: Page) => {
+      const all = page.getByRole("button", { name: "Expand all" });
+      if (await all.isVisible().catch(() => false)) await all.click();
+      await page.waitForTimeout(800);
+    };
+
+    const before = await open(browser, seedFor("cli-plain"), `/b2/${plain.build.slug}`);
+    await before.page.getByTestId("build-steps").waitFor({ timeout: 60_000 });
+    await spread(before.page);
+    const told = await column(before.page);
+    // 1 to 5: nothing in the plain column answers them. The nearest it comes to the second is the line the Map's stages give.
+    expect(told).not.toMatch(/repeat|ran beside|brought together|combines|not supplied|How many ran at once/i);
+    expect(told).toContain("Same stage as Session 4");
+    await expect(before.page.getByRole("button", { name: /^Copy the (loop|group|setups)/ })).toHaveCount(0);
+    await frame(before.page, "lp-13-tasks-plain");
+    expect(before.errors).toEqual([]);
+    await before.close();
+
+    const { page, errors, close } = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}`);
+    await page.getByTestId("build-steps").waitFor({ timeout: 60_000 });
+    await spread(page);
+    const group = (kind: string) => page.locator(`[data-testid="link-group"][data-group-kind="${kind}"]`).first();
+    const started = page.getByTestId("started-group").first();
+    const dialog = page.getByTestId("group-window");
+
+    // 1. What makes the review repeat: on the tile; the file itself is one press away.
+    await expect(group("loop")).toContainText("Set up in .claude/settings.json");
+    await expect(group("loop")).toContainText("When the review asks for changes");
+    await group("loop").getByRole("button", { name: /^Open loop: / }).click();
+    await expect(dialog.getByTestId("group-window-code")).toContainText('"Stop"');
+    await page.keyboard.press("Escape");
+    // 2. Which sessions ran beside each other, and 3. where their work came together: on the tile.
+    await expect(group("beside").getByTestId("group-session")).toHaveCount(3);
+    await expect(group("beside")).toContainText("Sessions 4, 5 and 6 ran beside each other");
+    await expect(group("beside").getByTestId("group-join")).toContainText("Step 14 · Merge the three branches");
+    // 4. What another builder needs: Copy, which says what stays behind.
+    await group("loop").getByRole("button", { name: /^Copy the loop: / }).click();
+    const copy = page.getByTestId("group-copy");
+    await expect(copy.getByTestId("group-copy-needs")).toContainText("Claude Code");
+    await expect(copy.getByTestId("group-copy-left")).toContainText("recorded turns");
+    await page.keyboard.press("Escape");
+    // 5. What is missing from the fan-out: on the tile.
+    await expect(started.getByTestId("group-coverage")).toContainText("14 conversations were not supplied");
+
+    // The misreadings the report asks to watch for. A count is never said to be how many ran at once.
+    await expect(started).toContainText("How many ran at once: Not recorded");
+    await expect(started).not.toContainText(/20 (ran )?at once/);
+    // Combining is not approval: the join is a manual step, and no group says approved, passed or checked.
+    for (const kind of ["beside", "loop"]) await expect(group(kind)).not.toContainText(/approved|passed|checked|verified/i);
+    // A definition is what somebody set up, never something this site did.
+    await expect(group("loop")).toContainText("Set up in");
+    await expect(group("loop")).not.toContainText(/OpenBuilds|Recorded/);
+    await group("loop").scrollIntoViewIfNeeded();
+    await frame(page, "lp-13-tasks-groups");
+    expect(errors).toEqual([]);
+    await close();
+  });
 
   test("contact sheets: each frame beside its picture", async ({ browser }) => {
     test.setTimeout(120_000);

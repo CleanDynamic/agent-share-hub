@@ -40,6 +40,23 @@ export function withNewerSettings<T extends { id: string; title: string | null; 
   return [...nodes, { ...second, id: "50000009-0000-4000-8000-000000000003", position: 9_000, payload: { ...payload, source: SETTINGS_2.replace('"Stop"', '"SubagentStop"').replace('"agent": "review"', '"agent": "reviewer"'), based_on: second.id, unplaced: true } }];
 }
 
+/** LP-12: the same fan-out with `n` agents, every conversation supplied but the last `missing`: two setups to one, from the two it has. */
+export const TASK_TITLE = (at: number) => `Issue ${300 + at}: a config question from the tracker`;
+export function withTasks<B extends { making: unknown; nodes: readonly { id: string; title: string | null; payload: unknown }[] }>(build: B, n: number, missing = 0): B {
+  const like = (title: string) => build.nodes.find((node) => node.title === title) as B["nodes"][number];
+  const reader = like("Issue 212: outDir is ignored in YAML");
+  const repro = like("A file with a mistyped key");
+  const have = 6;
+  const more = Array.from({ length: Math.max(0, n - missing - have) }, (_, at) => {
+    const from = at % 3 === 2 ? repro : reader;
+    return { ...from, id: `5000000c-0000-4000-8000-${String(at + 1).padStart(12, "0")}`, title: TASK_TITLE(at + 1), position: 9_100 + at, payload: { ...(from.payload as object), order: have + at + 1, returned: `answer ${at + 1}` } };
+  });
+  const last = build.nodes.indexOf(repro);
+  const making = build.making as { links: { id: string; parts: Record<string, unknown>[] }[] };
+  const links = making.links.map((link) => (link.id !== CLI_LINKS.fanOut ? link : { ...link, counts: { reported: n, included: n - missing, at_once: "not_recorded" }, parts: link.parts.map((part, at) => (at === 0 ? part : { ...part, count: at === 1 ? n - Math.floor(n / 3) : Math.floor(n / 3) })) }));
+  return { ...build, making: { ...making, links }, nodes: [...build.nodes.slice(0, last + 1), ...more, ...build.nodes.slice(last + 1)] } as B;
+}
+
 /* `order`: a step's place for each piece it came back with, subagents and outputs in one count, as its session recorded them. */
 const plan = (items: string[]) => ({ later: true, variant: "plan", text: items.map((item) => `- ${item}`).join("\n"), plan: { kind: "proposed_approach", items: items.map((text) => ({ text, recorded_state: "completed" })) } });
 

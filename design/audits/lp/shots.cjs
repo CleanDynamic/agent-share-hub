@@ -165,6 +165,71 @@ PROMPTS["lp-09"] = {
   ],
 };
 
+// LP-10: what Copy gives for the loop, for the agents a step started, and the way to it from a turn's own window.
+const openCopy = (name) => async (page) => {
+  await page.getByRole("button", { name }).first().click();
+  await page.getByTestId("group-copy").waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-10"] = {
+  states: [
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: ["What you get", "With hooks and agents", "Download 3 files"], do: openCopy("Copy the loop: Reviews repeat") },
+    { name: "setups", shot: "page", build: "cli", group: "fan-out", window: true, see: ["Readable, not runnable as is"], do: openCopy(/^Copy the setups: /) },
+    { name: "loop-window", shot: "list", build: "cli", group: "loop", window: true, see: ["Copy the loop", "Remove group"], do: openGroup("loop") },
+    { name: "tile", shot: "page", build: "cli", group: "loop", window: true, see: ["Copy the loop"], do: inGroup("loop") },
+    { name: "turn", shot: "prompt", build: "cli", group: "loop", window: true, see: ["Copy the loop instead"] },
+  ],
+};
+
+// LP-11: the four groups on the Map, and the agents opened by setup.
+const onMap = (kind, more) => async (page) => {
+  await page.getByRole("group", { name: "How to look at the build" }).getByText("Map", { exact: true }).click();
+  const group = page.locator(`[data-map-group][data-group-kind="${kind}"]`).first();
+  await group.waitFor({ timeout: 15000 });
+  await more?.(group);
+  await group.evaluate((label) => {
+    const frame = label.closest("[data-moment-map]");
+    frame.scrollBy(0, label.getBoundingClientRect().top - frame.getBoundingClientRect().top - 40);
+    window.scrollBy(0, (frame.scrollHeight > frame.clientHeight + 1 ? frame : label).getBoundingClientRect().top - 60);
+  });
+};
+PROMPTS["lp-11"] = {
+  states: [
+    { name: "beside", shot: "page", build: "cli", group: "parallel", window: true, see: ["3 sessions ran beside each other"], do: onMap("beside") },
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: [/Set up to continue when/], do: onMap("loop") },
+    { name: "delegated", shot: "page", build: "cli", group: "planner", window: true, see: ["Read src/config and list defaults"], do: onMap("delegated") },
+    { name: "started", shot: "page", build: "cli", group: "fan-out", window: true, see: ["By setup"], do: onMap("started", (group) => group.getByRole("button", { name: /^Show the setups/ }).click()) },
+  ],
+};
+
+// LP-12: the groups a phone reads, a member with the way back to its group, and 120 tasks as a list to look through.
+const openTasks = async (page) => {
+  await page.getByRole("button", { name: "Show the 120 tasks" }).first().click();
+  await page.getByTestId("group-tasks-window").waitFor({ timeout: 10000 });
+};
+PROMPTS["lp-12"] = {
+  states: [
+    { name: "beside", shot: "page", build: "cli", group: "parallel", window: true, see: ["3 sessions ran beside each other"], do: inGroup("beside") },
+    { name: "loop", shot: "page", build: "cli", group: "loop", window: true, see: ["Reviews repeat"], do: inGroup("loop") },
+    { name: "fan-out", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", see: ["Show the 120 tasks"], top: 100 },
+    { name: "tasks", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["120 conversations included"], do: openTasks },
+    { name: "tasks-found", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["1 of 120 tasks"], do: async (page) => {
+      await openTasks(page);
+      await page.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+    } },
+    { name: "member", shot: "page", build: "cli", group: "fan-out", query: "&tasks=120", window: true, see: ["Issue 341: a config question from the tracker"], do: async (page) => {
+      await openTasks(page);
+      await page.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
+      await page.getByTestId("group-task-row").getByRole("button").click();
+      await page.getByTestId("group-crumb").waitFor({ timeout: 10000 });
+    } },
+    { name: "turn", shot: "page", build: "cli", group: "loop", window: true, see: ["Turn 2"], do: async (page) => {
+      await openGroup("loop")(page);
+      await page.getByTestId("group-window").getByRole("button", { name: /Count the lines in YAML from one/ }).click();
+      await page.getByTestId("group-crumb").waitFor({ timeout: 10000 });
+    } },
+  ],
+};
+
 const prompt = process.argv[2];
 const job = PROMPTS[prompt];
 if (!job) {

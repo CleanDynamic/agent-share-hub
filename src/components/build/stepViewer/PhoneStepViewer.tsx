@@ -59,7 +59,7 @@ function StepBlock({ item, props, onSheet }: { item: StepViewerStep; props: Step
         {item.title}
       </h2>
       <p style={placeStyle}>{placeLine(item.place, false)}</p>
-      <StepLinks item={item} phone steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} />
+      <StepLinks item={item} phone steps={props.ctx.parts.steps} names={props.ctx.parts.names ?? {}} canOpen={props.canOpen} onGo={props.onGo} onOpen={props.ctx.onGo} />
       <StepPills item={item} props={props} onSheet={onSheet} />
       {build.published ? <CommentBox build={build} nodeId={item.id} label={STEP_VIEWER_COPY.commentOn(item.number)} back={pieceHash({ kind: "node", id: item.id })} /> : null}
     </>

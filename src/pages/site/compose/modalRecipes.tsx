@@ -364,6 +364,8 @@ export const windowHeaderStyle = (phone: boolean): CSSProperties => ({
 });
 
 export interface WindowHeaderProps {
+  /** LP-12: over line 1, the way back to the group the piece is one of ("Step 8 › Cart review"). */
+  crumb?: ReactNode;
   /** Line 1: the place line cut to number and kind ("1.1 · Dataset · Step 1", "Add a dataset · Step 2"). */
   eyebrow: ReactNode;
   eyebrowTestId?: string;
@@ -412,10 +414,11 @@ export function WindowNavSquares({ nav, phone }: { nav: WindowNav; phone: boolea
  * WD-01: the header every step window draws (Decision 5). Line 1 the eyebrow at 13 `--label`, with previous, next and close as
  * 32 squares at its right; line 2 the title at 20/500, wrapping; line 3 the rest of the place line at 13 `--label`. No subtitle.
  */
-export function WindowHeader({ eyebrow, eyebrowTestId = "window-eyebrow", title, place, placeTestId = "window-place", nav, close, onClose, closeLabel = WINDOW_COPY.close, children, phone, testId = "modal-header" }: WindowHeaderProps) {
+export function WindowHeader({ crumb, eyebrow, eyebrowTestId = "window-eyebrow", title, place, placeTestId = "window-place", nav, close, onClose, closeLabel = WINDOW_COPY.close, children, phone, testId = "modal-header" }: WindowHeaderProps) {
   const icons = nav || close || onClose;
   return (
     <div data-testid={testId} data-ui="window-header" style={windowHeaderStyle(phone)}>
+      {crumb}
       <div style={{ display: "flex", alignItems: "center", gap: space[3], minHeight: icons ? size.control : undefined, minWidth: 0 }}>
         <p data-testid={eyebrowTestId} style={WINDOW_EYEBROW}>
           {eyebrow}

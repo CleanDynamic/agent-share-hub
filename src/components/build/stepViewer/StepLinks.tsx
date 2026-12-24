@@ -10,6 +10,7 @@ import { PICTURE_INK } from "@/components/post/media/shade";
 import { STEP } from "@/components/post/media/viewerRecipe";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { Step } from "@/lib/build/graph";
+import type { TasksGroup } from "@/lib/build/groupTasks";
 import { EDGES_COPY, takenOrderOf } from "@/lib/build/stepEdges";
 import type { StepViewerLink, StepViewerStep } from "@/lib/build/stepViewer";
 import { ring } from "@/lib/theme/controls";
@@ -21,6 +22,7 @@ import { OutputChip } from "@/pages/site/build/EdgeTabs";
 import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
 
+import { ShowMany, useManyTasks } from "../ManyTasks";
 import { STEP_VIEWER_COPY } from "./stepViewerCopy";
 
 const L = STEP.links;
@@ -33,6 +35,8 @@ export interface StepLinksProps {
   /** Whether a press has somewhere to go: a tool with no window of its own is words, not a button. */
   canOpen: (link: StepViewerLink) => boolean;
   onGo: (link: StepViewerLink) => void;
+  /** LP-12: opens a window by its address: a list of more than ten tasks, in place of a chip for each. */
+  onOpen: (to: string) => void;
 }
 
 /** A line's label, and the session after a branch. */
@@ -63,16 +67,17 @@ function Piece({ link, chip, ink, phone, onGo }: { link: StepViewerLink; chip: b
   );
 }
 
-export function StepLinks({ item, phone, steps, names, canOpen, onGo }: StepLinksProps) {
+export function StepLinks({ item, phone, steps, names, canOpen, onGo, onOpen }: StepLinksProps) {
+  const many = useManyTasks(item.id);
   const theme = useResolvedTheme();
   const order = takenOrderOf({ steps, names });
   const inkOf = (id: string) => (order.has(id) ? fileInk(order.get(id) as number, theme) : null);
-  const lines: { label: string; links: readonly StepViewerLink[]; chip: boolean }[] = [
-    { label: STEP_VIEWER_COPY.sentWith, links: item.sentWith, chip: true },
+  const lines: { label: string; links: readonly StepViewerLink[]; chip: boolean; many?: readonly TasksGroup[] }[] = [
+    { label: STEP_VIEWER_COPY.sentWith, links: item.sentWith.filter((link) => !many.ids.has(link.id)), chip: true, many: many.groups },
     { label: STEP_VIEWER_COPY.made, links: item.made, chip: true },
     { label: STEP_VIEWER_COPY.madeBy, links: item.madeBy ? [item.madeBy] : [], chip: false },
     { label: STEP_VIEWER_COPY.usedIn, links: item.usedIn, chip: false },
-  ].filter((line) => line.links.length > 0);
+  ].filter((line) => line.links.length + (line.many?.length ?? 0) > 0);
   if (lines.length === 0) return null;
   return (
     <dl data-step-links="" style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: L.columnGap, rowGap: L.rowGap, margin: 0 }}>
@@ -83,6 +88,7 @@ export function StepLinks({ item, phone, steps, names, canOpen, onGo }: StepLink
             {line.links.map((link) => (
               <Piece key={link.id} link={link} chip={line.chip} ink={inkOf(link.id)} phone={phone} onGo={canOpen(link) ? () => onGo(link) : null} />
             ))}
+            {line.many?.map((group) => <ShowMany key={group.id} group={group} phone={phone} onOpen={onOpen} />)}
           </dd>
         </div>
       ))}

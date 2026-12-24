@@ -17,7 +17,9 @@ import { linkSourceLine } from "@/lib/build/buildLinks";
 import { chainOf, withRuleFrom } from "@/lib/build/definitionVersions";
 import { groupKey, stepLabel, stepTitle, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
-import { conversationFacts, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
+import { GROUP_COPY_COPY } from "@/lib/build/groupCopy";
+import { manyTasks } from "@/lib/build/groupTasks";
+import { conversationFacts, copyTo, groupEyebrow, LINK_GROUP_COPY, sentencesAbout, tasksTo, tasksToggle, turnsLine, type LinkGroup } from "@/lib/build/linkGroups";
 import type { LinkPiece, LinkPieces } from "@/lib/build/linkPieces";
 import { hasQuestions, type LinkAsk } from "@/lib/build/linkMaking";
 import { limitLabel } from "@/lib/build/runLimit";
@@ -32,6 +34,7 @@ import { FactRow, IconSquare, LAYER, MODAL_WIDTH, RecipeButton, scrimAt, stepShe
 import { text } from "@/pages/site/compose/refinedStyles";
 
 import { useLinksHeld } from "./DefinedLinks";
+import { landInPlace, type WindowPlace } from "./groupTrail";
 import { useStepWindowKit } from "./stepWindowKit";
 import { Goes, partBody, PieceRow, QUIET, RULED, WindowSection } from "./windowParts";
 
@@ -175,13 +178,18 @@ function Members({ group, pieces, onGo, onRead }: { group: LinkGroup; pieces: Li
 }
 
 /** The tasks, each conversation by its number and name; the ones not supplied are counted, never drawn. */
-function Conversations({ group, steps, count: many, onGo }: { group: LinkGroup; steps: readonly Step[]; count: number; onGo: Go }) {
+function Conversations({ group, steps, count: n, onGo }: { group: LinkGroup; steps: readonly Step[]; count: number; onGo: Go }) {
+  const phone = useIsPhone();
+  const many = manyTasks(group);
   const listed = group.kind === "started" ? group.tasks : [];
   const missing = group.kind === "started" && group.reported !== null ? group.reported - (group.link.counts?.included ?? steps.length) : 0;
   return (
-    <WindowSection testId="group-window-tasks" title={GROUP_WINDOW_COPY.tasks} count={many > 0 ? many.toLocaleString("en-GB") : null}>
-      {listed.length > 0 ? <TaskList tasks={listed} /> : null}
-      {steps.length > 0 ? (
+    <WindowSection testId="group-window-tasks" title={GROUP_WINDOW_COPY.tasks} count={n > 0 ? n.toLocaleString("en-GB") : null}>
+      {many ? (
+        // LP-12: more than ten open in their own list, by setup, with a search.
+        <span style={{ alignSelf: "flex-start", marginLeft: -4 }}><TextLink phone={phone} onClick={() => onGo(tasksTo(group.id))}>{(group.kind === "started" && tasksToggle(group)?.show) || LINK_GROUP_COPY.showTasks(steps.length)}</TextLink></span>
+      ) : listed.length > 0 ? <TaskList tasks={listed} /> : null}
+      {many ? null : steps.length > 0 ? (
         <div>
           {steps.map((step) => <PieceRow key={step.id} testId="group-window-row" piece={{ id: step.id, number: step.number, name: stepTitle(step), detail: step.subagent?.returned ?? "" }} onOpen={(id) => onGo(toNode(id))} />)}
         </div>
@@ -274,6 +282,8 @@ function factsOf(group: LinkGroup, builder: boolean): Fact[] {
 }
 
 export interface GroupWindowProps {
+  /** LP-12: where it was left, when a piece opened from it is closed. */
+  place?: WindowPlace | null;
   /** The link whose group is open. */
   id: string;
   onClose: () => void;
@@ -284,18 +294,24 @@ export interface GroupWindowProps {
   audience?: "maker" | "reader";
 }
 
-export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audience }: GroupWindowProps) {
+export function GroupWindow({ id, place, onClose, onGo, status, onCloseAutoFocus, audience }: GroupWindowProps) {
   const phone = useIsPhone();
   const held = useLinksHeld();
   const group = held.groups?.byId.get(id);
   const kit = useStepWindowKit();
   const heading = useRef<HTMLHeadingElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const leaving = useRef(false);
+  /** Where it was left, else at its name. The body is in the window: its own dialog is the one that scrolls on a phone. */
+  const land = () => {
+    if (!landInPlace(body.current?.closest<HTMLElement>('[role="dialog"]') ?? null, place)) heading.current?.focus({ preventScroll: Boolean(place) });
+  };
   const [editing, setEditing] = useState(false);
   const shown = Boolean(group);
   useEffect(() => {
     setEditing(false);
-    if (shown) heading.current?.focus();
+    if (shown) land();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, id]);
   if (!group || !held.groups || !held.build) return null;
   const { edits, build, groups } = held;
@@ -318,7 +334,10 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
           data-testid="group-window"
           data-group-kind={group.kind}
           aria-describedby={undefined}
-          onOpenAutoFocus={(event) => event.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            land();
+          }}
           onCloseAutoFocus={(event) => {
             if (leaving.current) return event.preventDefault();
             onCloseAutoFocus?.(event);
@@ -335,7 +354,7 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
               place={(group.kind === "started" || group.kind === "delegated") && group.step ? `${stepLabel(group.step.number)} · ${stepTitle(group.step)}` : ""}
               close={<Dialog.Close asChild><IconSquare glyph="x" label="Close" phone={phone} /></Dialog.Close>}
             />
-            <div data-testid="group-window-body" style={partBody(phone)}>
+            <div ref={body} data-testid="group-window-body" data-window-scroll="" style={partBody(phone)}>
               <Members group={group} pieces={pieces} onGo={onGo} onRead={edits?.ask ? () => ask({ kind: "edit", id: group.id, again: true }) : undefined} />
               {read.length > 0 || edit ? (
                 <WindowSection
@@ -361,7 +380,9 @@ export function GroupWindow({ id, onClose, onGo, status, onCloseAutoFocus, audie
             <WindowFooter phone={phone} statusTestId="group-window-status" status={status}>
               {edits ? <RecipeButton variant="ghost" phone={phone} data-testid="group-window-remove" onClick={() => (onClose(), edits.remove(group.id, "group"))}>{GROUP_WINDOW_COPY.remove}</RecipeButton> : null}
               {edits?.ask && hasQuestions(group.link) ? <RecipeButton phone={phone} data-testid="group-window-edit" onClick={() => ask({ kind: "edit", id: group.id })}>{GROUP_WINDOW_COPY.edit}</RecipeButton> : null}
-              <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>
+              {/* The builder's sheet has no room for a fourth: its Close is at the top. */}
+              {phone && edits ? null : <RecipeButton phone={phone} data-testid="window-done" onClick={onClose}>{GROUP_WINDOW_COPY.done}</RecipeButton>}
+              <RecipeButton variant="primary" phone={phone} data-testid="group-window-copy" onClick={() => onGo(copyTo(group.id))}>{GROUP_COPY_COPY.button[group.kind]}</RecipeButton>
             </WindowFooter>
           </div>
         </Dialog.Content>

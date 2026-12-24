@@ -1330,10 +1330,11 @@ function BuildPageBody() {
           ) : null;
         },
         focus,
+        credit: { build: build.title ?? "", by: record.maker?.username ?? "" },
         onBackToPost: postLinks?.onBackToPost,
         groups: postLinks?.groups,
         viewer: {
-          build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0 },
+          build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0, by: record.maker?.username ?? null },
           tree,
           making: postMaking,
           pieces: pieceDirectory,

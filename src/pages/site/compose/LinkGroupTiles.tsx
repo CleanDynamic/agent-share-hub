@@ -14,7 +14,9 @@ import { useLinksHeld } from "@/components/build/DefinedLinks";
 import { useFindView } from "@/components/build/FindHit";
 import { stepLabel, type Step } from "@/lib/build/graph";
 import { JOIN_COPY } from "@/lib/build/joins";
-import { LINK_GROUP_COPY, linkTo, sentencesAbout, tasksToggle, turnsLine, type BesideGroup, type Joined, type LinkGroup, type LoopGroup, type MemberRow, type StartedGroup } from "@/lib/build/linkGroups";
+import { GROUP_COPY_COPY } from "@/lib/build/groupCopy";
+import { manyTasks } from "@/lib/build/groupTasks";
+import { copyTo, LINK_GROUP_COPY, linkTo, sentencesAbout, tasksTo, tasksToggle, turnsLine, type BesideGroup, type Joined, type LinkGroup, type LoopGroup, type MemberRow, type StartedGroup } from "@/lib/build/linkGroups";
 import { stepsWords } from "@/lib/build/stepAndOutputCounts";
 import { refTo } from "@/lib/build/thread";
 import { markFor } from "@/lib/models/marks";
@@ -72,6 +74,18 @@ function GroupHead({ group, line, phone, onGo }: { group: LinkGroup; line: strin
         {line ? <p data-testid="group-line" style={LINE}>{line}</p> : null}
       </div>
       {onGo ? <GroupLink phone={phone} label={`${open}: ${group.name}`} onClick={() => onGo(linkTo(group.id))}>{open}</GroupLink> : null}
+    </div>
+  );
+}
+
+/** A group's last line, with Copy at its end: the definition and what it needs, in its own window (LP-10). */
+function GroupFoot({ group, phone, onGo, children }: { group: LinkGroup; phone: boolean; onGo: Go; children?: ReactNode }) {
+  const copy = GROUP_COPY_COPY.button[group.kind];
+  if (!children && !onGo) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: space[3], minWidth: 0 }}>
+      <div style={{ flex: "1 1 200px", minWidth: 0 }}>{children}</div>
+      {onGo ? <GroupLink phone={phone} label={`${copy}: ${group.name}`} onClick={() => onGo(copyTo(group.id))}>{copy}</GroupLink> : null}
     </div>
   );
 }
@@ -151,7 +165,7 @@ function BesideTile({ group, phone, onGo }: { group: BesideGroup; phone: boolean
           ))}
         </div>
       ) : null}
-      <JoinLine joined={group.joined} lead={LINK_GROUP_COPY.cameTogether} phone={phone} onGo={onGo} />
+      <GroupFoot group={group} phone={phone} onGo={onGo}><JoinLine joined={group.joined} lead={LINK_GROUP_COPY.cameTogether} phone={phone} onGo={onGo} /></GroupFoot>
     </GroupBox>
   );
 }
@@ -176,7 +190,7 @@ function LoopTile({ group, shown, phone, onGo }: { group: LoopGroup; shown: numb
           {whole.map(({ session, id, n }) => (session ? <SessionRow key={id} turn={n} member={{ key: id, session, title: session.title ?? session.tool ?? `Session ${session.number}`, line: [`Session ${session.number}`, session.title ? session.tool : null].filter(Boolean).join(" · "), steps: session.stepNumbers.length, near: true }} onGo={onGo} /> : null))}
         </div>
       ) : null}
-      <p data-testid="loop-turns" style={{ ...LINE, ...tnum }}>{turnsLine(group, shown)}</p>
+      <GroupFoot group={group} phone={phone} onGo={onGo}><p data-testid="loop-turns" style={{ ...LINE, ...tnum }}>{turnsLine(group, shown)}</p></GroupFoot>
     </GroupBox>
   );
 }
@@ -198,7 +212,7 @@ export function FoldedTurns({ group, count, open, phone, onToggle }: { group: Lo
 }
 
 /** Whether a fold in a step is open: up to `few` start open; a link to one inside, a find that lands on it or picking it opens it; a step shown in full has no fold. */
-export function useFold(ids: readonly string[], picked: readonly (string | null | undefined)[], openAtFirst: boolean): { shown: boolean; full: boolean; toggle: () => void } {
+export function useFold(ids: readonly string[], picked: readonly (string | null | undefined)[], openAtFirst: boolean): { shown: boolean; full: boolean; /** The one a link, a find or a pick asks for. */ wanted: string | null; toggle: () => void } {
   const full = useTileFull();
   const { current } = useFindView();
   const wanted = ids.find((id) => id === current || picked.includes(id)) ?? null;
@@ -206,7 +220,7 @@ export function useFold(ids: readonly string[], picked: readonly (string | null 
   useEffect(() => {
     if (wanted) setOpen(true);
   }, [wanted]);
-  return { shown: open || full, full, toggle: () => setOpen((was) => !was) };
+  return { shown: open || full, full, wanted, toggle: () => setOpen((was) => !was) };
 }
 
 /** The pieces of a step next to each other under one line, "3 commands" or "3 delegated tasks", which folds them. */
@@ -240,6 +254,10 @@ export function RunFold({ testId, words, fold, phone, action, children }: { test
   );
 }
 
+/** LP-12: the way to a list of more than ten tasks, in place of folding them open. */
+export const ShowTasks = ({ group, n, phone, onGo }: { group: LinkGroup; n: number; phone: boolean; onGo: Go }) =>
+  onGo ? <GroupLink phone={phone} onClick={() => onGo(tasksTo(group.id))}>{LINK_GROUP_COPY.showTasks(n)}</GroupLink> : null;
+
 /** The way to a group's window from inside a step. */
 export const OpenGroup = ({ group, phone, onGo }: { group: LinkGroup; phone: boolean; onGo: Go }) =>
   onGo ? <GroupLink phone={phone} label={`${LINK_GROUP_COPY.openGroup}: ${group.name}`} onClick={() => onGo(linkTo(group.id))}>{LINK_GROUP_COPY.openGroup}</GroupLink> : null;
@@ -270,6 +288,9 @@ export function StartedTile({ group, phone, picked, onGo, onOpenPiece, draw }: {
   const fold = useFold(group.conversations.map((step) => step.id), picked, false);
   const words = tasksToggle(group);
   const id = useId();
+  // LP-12: more than ten are never drawn in the page: they open in their own list, and only the one asked for stands here.
+  const many = manyTasks(group);
+  const wanted = many ? group.conversations.find((step) => step.id === fold.wanted) : undefined;
   return (
     <section data-testid="started-group" data-link-group={group.id} aria-label={group.name} style={{ ...COLUMN, gap: space[2] }}>
       <GroupHead group={group} line={group.about} phone={phone} onGo={onGo} />
@@ -278,15 +299,16 @@ export function StartedTile({ group, phone, picked, onGo, onOpenPiece, draw }: {
           {group.setups.map((setup) => <SetupTile key={setup.id} setup={setup} onOpen={onOpenPiece && !setup.removed ? () => onOpenPiece(setup.id) : undefined} />)}
         </div>
       ) : null}
-      {group.shares || (words && !fold.full) ? (
+      {group.shares || (words && (many || !fold.full)) ? (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", columnGap: space[3], minWidth: 0 }}>
           <span data-testid="group-shares" style={{ ...LINE, ...tnum }}>{group.shares}</span>
-          {words && !fold.full ? <GroupLink phone={phone} expanded={fold.shown} controls={fold.shown ? id : undefined} onClick={fold.toggle}>{fold.shown ? words.hide : words.show}</GroupLink> : null}
+          {many && words ? (onGo ? <GroupLink phone={phone} onClick={() => onGo(tasksTo(group.id))}>{words.show}</GroupLink> : null) : words && !fold.full ? <GroupLink phone={phone} expanded={fold.shown} controls={fold.shown ? id : undefined} onClick={fold.toggle}>{fold.shown ? words.hide : words.show}</GroupLink> : null}
         </div>
       ) : null}
-      {group.coverage ? <p data-testid="group-coverage" style={{ ...QUIET, ...tnum }}>{group.coverage}</p> : null}
+      <GroupFoot group={group} phone={phone} onGo={onGo}>{group.coverage ? <p data-testid="group-coverage" style={{ ...QUIET, ...tnum }}>{group.coverage}</p> : null}</GroupFoot>
       <JoinLine joined={group.joined && typeof group.joined === "object" && group.joined.inside ? null : group.joined} lead={LINK_GROUP_COPY.replies} phone={phone} onGo={onGo} />
-      {words && fold.shown ? (
+      {wanted ? draw(wanted) : null}
+      {words && fold.shown && !many ? (
         <div id={id} role="group" aria-label={words.show} style={{ ...COLUMN, gap: space[2] }}>
           {group.tasks.length > 0 ? <TaskList tasks={group.tasks} /> : null}
           {group.conversations.map(draw)}
