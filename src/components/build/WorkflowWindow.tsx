@@ -2,7 +2,7 @@
    nodes (a list first, then its graph, then its description), what a reader does to use it, and its facts. Every string is the file's
    own, shown as text. A credential is a name; its value was never kept. */
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { COMMAND_COPY } from "@/lib/build/commandFacts";
@@ -20,10 +20,11 @@ import { WorkflowGraph } from "./WorkflowGraph";
 type View = keyof typeof WORKFLOW_COPY.views;
 const VIEWS = (Object.keys(WORKFLOW_COPY.views) as View[]).map((value) => ({ value, label: WORKFLOW_COPY.views[value] }));
 
-export type WorkflowReaderProps = Omit<TextReaderProps, "facts"> & { facts: WorkflowFacts };
+export type WorkflowReaderProps = Omit<TextReaderProps, "facts"> & { facts: WorkflowFacts; /** LP-02: what a workflow that defines a loop or a group says straight after itself. */ defined?: ReactNode };
 
 export function WorkflowReader(props: WorkflowReaderProps) {
-  const { step, facts, groups, maker = false, onOpen } = props;
+  const { step, facts, groups, maker = false, onOpen, defined } = props;
+  const inputs = <InputRows testId="workflow-input" inputs={pieceInputsOf(step, props)} onOpen={onOpen} />;
   const phone = useIsPhone();
   const [view, setView] = useState<View>("list");
   const list = useRef<HTMLOListElement>(null);
@@ -42,7 +43,8 @@ export function WorkflowReader(props: WorkflowReaderProps) {
   };
   return (
     <>
-      <InputRows testId="workflow-input" inputs={pieceInputsOf(step, props)} onOpen={onOpen} />
+      {/* LP-02: a definition comes before what it was given. */}
+      {defined ? null : inputs}
       <WindowSection testId="workflow-section" title={WORKFLOW_COPY.workflow} count={facts.nodes.length > 0 ? WORKFLOW_COPY.nodes(facts.nodes.length) : null}>
         <SegmentedField<View> label={WORKFLOW_COPY.workflow} items={VIEWS} value={view} onChange={setView} phone={phone} testId="workflow-view" />
         {view === "list" ? (
@@ -91,6 +93,8 @@ export function WorkflowReader(props: WorkflowReaderProps) {
           {mixed ? null : <p style={QUIET}>{WORKFLOW_COPY.allFromFile}</p>}
         </WindowSection>
       ) : null}
+      {defined}
+      {defined ? inputs : null}
       <WindowSection testId="workflow-facts" title={WORKFLOW_COPY.facts}>
         <dl style={RULED}>
           <FactRow first label={WORKFLOW_COPY.format} testId="workflow-format">{/\.json$/i.test(facts.filename) ? WORKFLOW_COPY.formatOf(facts.platformName) : WORKFLOW_COPY.formatFile(facts.platformName)}</FactRow>

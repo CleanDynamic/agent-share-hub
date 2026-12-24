@@ -6,7 +6,7 @@
 
 import { CODE_TYPE, DATASET_TYPE, groupKey, groupOfStep, nestHomeRefusal, REPO_TYPE, type SessionGroup, type Step, type StepKind } from "@/lib/build/graph";
 import type { NextNumbers } from "@/lib/build/codePlaces";
-import type { GroupOutput } from "@/lib/build/stepGroups";
+import { sentTilesOf, type GroupOutput } from "@/lib/build/stepGroups";
 import type { NodeTree } from "@/lib/build/types";
 
 import type { InsideKey, InsideTarget } from "./addItems";
@@ -43,10 +43,11 @@ export function insideTargetOf({ steps, groups, tree, outputs, selectedId, sessi
 /** Whether a step takes a file, or code, as something sent with it. */
 export const canSendInside = (tree: readonly NodeTree[], stepId: string, what: "file" | "code"): boolean => nestHomeRefusal(tree, stepId, what === "code" ? CODE_TYPE : undefined) === null;
 
-/** The numbers a new piece takes in a step: `sent` after what was sent with it (a nested tile stands before a prompt's attachments), `made` after everything. */
+/** The numbers a new piece takes in a step: `sent` after what was sent with it (a nested tile stands before a prompt's attachments and the step's subagents), `made` after everything. */
 export function nextNumbersOf(step: Step, outputs: Outputs, attached = false): NextNumbers {
   const before = step.kind === "agent" || step.kind === "team" ? step.children.length : 0;
-  const nested = before + (step.sentWith?.length ?? 0);
-  const sent = nested + (step.attachments?.length ?? 0);
-  return { sent: `${step.number}.${(attached ? sent : nested) + 1}`, made: `${step.number}.${sent + (outputs[step.id]?.length ?? 0) + 1}` };
+  const files = step.attachments?.length ?? 0;
+  const nested = step.sentWith ?? [];
+  const sent = attached ? sentTilesOf(step) + files : nested.filter((tile) => !tile.subagent).length;
+  return { sent: `${step.number}.${before + sent + 1}`, made: `${step.number}.${before + nested.length + files + (outputs[step.id]?.length ?? 0) + 1}` };
 }

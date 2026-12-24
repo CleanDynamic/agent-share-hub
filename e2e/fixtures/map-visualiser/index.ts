@@ -1,11 +1,13 @@
-// MV-00: the four example builds the Map visualiser is drawn and filmed with, by name. Hypothetical data only.
+// MV-00: the example builds the Map visualiser is drawn and filmed with, by name. Hypothetical data only.
 // `seedFor(name)` is what `installFakeDb` (e2e/a11y/fakeDb.ts) takes, after which `signIn` (e2e/pagestate/network.ts) and
 // `servePictures` (./storage) open the build at `/b2/<slug>`. No Playwright import: the dev page reads this file too.
 import { AMARA } from "../../build-page/build";
 import { buildSessions, media, nodeTypes, nodes, posted } from "./build";
-import { cli, launch, legacyBuilds, newsletter } from "./builds";
+import { cliPlain, launch, legacyBuilds, newsletter } from "./builds";
+import { cli } from "./loops";
 
-export const MAP_VISUALISER_NAMES = ["iht", "newsletter", "cli", "launch"] as const;
+/** LP-00: `cli` holds the LP series' sample data (./loops.ts); `cli-plain` is the same build without it. */
+export const MAP_VISUALISER_NAMES = ["iht", "newsletter", "cli", "launch", "cli-plain"] as const;
 export type MapVisualiserName = (typeof MAP_VISUALISER_NAMES)[number];
 
 export interface MapVisualiserBuild {
@@ -21,6 +23,7 @@ export const MAP_VISUALISER_BUILDS: Readonly<Record<MapVisualiserName, MapVisual
   newsletter: { name: "newsletter", build: newsletter.build, nodes: newsletter.nodes, sessions: newsletter.sessions, media: [] },
   cli: { name: "cli", build: cli.build, nodes: cli.nodes, sessions: cli.sessions, media: [] },
   launch: { name: "launch", build: launch.build, nodes: launch.nodes, sessions: launch.sessions, media: [] },
+  "cli-plain": { name: "cli-plain", build: cliPlain.build, nodes: cliPlain.nodes, sessions: cliPlain.sessions, media: [] },
 };
 
 /**
@@ -33,9 +36,9 @@ export const MAP_VISUALISER_LEGACY: Readonly<Record<LegacyName, MapVisualiserBui
   launch: { name: "launch", build: legacyBuilds.launch.build, nodes: legacyBuilds.launch.nodes, sessions: legacyBuilds.launch.sessions, media: [] },
 };
 
-/** The builds the legacy fixture holds: every one made here, not the IHT build, which BP wrote and the tile rule leaves as it is. */
-export type LegacyName = Exclude<MapVisualiserName, "iht">;
-const isLegacyName = (name: MapVisualiserName): name is LegacyName => name !== "iht";
+/** The builds the legacy fixture holds: every one TR-00 made, not the IHT build, which BP wrote and the tile rule leaves as it is, nor LP-00's plain copy. */
+export type LegacyName = Exclude<MapVisualiserName, "iht" | "cli-plain">;
+const isLegacyName = (name: MapVisualiserName): name is LegacyName => name in MAP_VISUALISER_LEGACY;
 
 /**
  * Box pictures the builds name that are not in the repo: the source's picture server read them from a scratch folder outside

@@ -53,11 +53,13 @@ export function accessLine(access: readonly AccessEntry[] | undefined): string |
   return access && access.length > 0 ? `Access: ${access.map((entry) => `${ACCESS_LABEL[entry.system]} (${entry.scope})`).join(" · ")}` : null;
 }
 
-/** "Cloud sandbox · Git worktree · Could install packages": the parts that were said. */
-export function environmentLine(facts: { environment?: Environment; isolation?: Isolation; can_install?: boolean }): string | null {
+/** What kept a session's work apart, any of the four answers; null when it was not said. */
+export const isolationOf = (facts: { isolation?: Isolation }): string | null => (facts.isolation ? ISOLATION_LABEL[facts.isolation] : null);
+
+/** "Cloud sandbox · Could install packages": the parts that were said. How its work was kept apart is beside its own copy of the code, in its window only (`isolationOf`). */
+export function environmentLine(facts: { environment?: Environment; can_install?: boolean }): string | null {
   const parts = [
     facts.environment ? ENVIRONMENT_LABEL[facts.environment] : null,
-    facts.isolation ? `Isolation: ${ISOLATION_LABEL[facts.isolation].toLowerCase()}` : null,
     facts.can_install === true ? "Could install packages" : facts.can_install === false ? "Could not install packages" : null,
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(" · ") : null;

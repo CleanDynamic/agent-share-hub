@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildSteps, sessionGroups } from "@/lib/build/graph";
 import { readerSteps } from "@/lib/build/readerSteps";
+import { ISOLATION_LABEL } from "@/lib/build/sessionAccess";
 import type { NodeTree } from "@/lib/build/types";
 import { StepsList } from "@/pages/site/build/BuildSteps";
 import type { BuildStepsView } from "@/pages/site/build/buildModel";
@@ -81,6 +82,19 @@ describe("Session window › Ran at the same time as, Own copy of the code", () 
   });
 });
 
+describe("Session window › how it was kept apart, beside Own copy of the code", () => {
+  it.each([
+    [{ ownCopy: "fix-totals", isolation: "worktree" as const }, "fix-totals · Git worktree"],
+    [{ isolation: "none" as const }, "No isolation"],
+    [{ isolation: "container" as const }, "Container"],
+  ])("says it with or without a branch: %o", (extras, said) => {
+    mount(session({ extras }));
+    expect(screen.getByRole("button", { name: /^Own copy of the code/ }).textContent).toContain(said);
+    openRow("Own copy of the code");
+    expect((within(screen.getByRole("radiogroup", { name: "Isolation" })).getByRole("radio", { checked: true }) as HTMLInputElement).closest("label")?.textContent).toBe(ISOLATION_LABEL[extras.isolation]);
+  });
+});
+
 describe("the line under the head", () => {
   it("is in the List and on the build page", () => {
     const steps = buildSteps(tree);
@@ -90,7 +104,9 @@ describe("the line under the head", () => {
         <BuildList phone={false} steps={steps} dividers={dividers(steps, groups)} names={{}} suggestions={[]} intoResult={new Set()} results={[]} selectedId={null} onSelect={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onRemove={vi.fn()} onAccept={vi.fn()} onDismiss={vi.fn()} onAddPrompt={vi.fn(async () => true)} onAddAgentPrompt={vi.fn(async () => true)} onAddAgentTo={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getAllByTestId("together-line").map((line) => line.textContent)).toEqual(["At the same time as Session 3 · own copy: fix-totals", "At the same time as Session 2"]);
+    expect(screen.getAllByTestId("facts-line").map((line) => line.textContent)).toEqual(["fix-totals · Ran beside Session 3", "Ran beside Session 2"]);
+    // Nothing to go to it with: the number is plain.
+    expect(screen.queryByRole("button", { name: "Session 3" })).toBeNull();
     cleanup();
     const view = { steps: readerSteps(tree, { sessions: [], excluded_models: [], sessions_meta: meta as never }), results: [], need: [], counts: "", map: { groups: sessionGroups(buildSteps(tree), [], {}, meta as never), files: [], tools: [], results: [] }, mapAvailable: false, onCopy: vi.fn(), resolveMedia: () => undefined, otherBody: () => null, focus: null } as unknown as BuildStepsView;
     render(
@@ -99,7 +115,8 @@ describe("the line under the head", () => {
       </MemoryRouter>,
     );
     openSessions();
-    expect(screen.getAllByTestId("together-line")[0].textContent).toBe("At the same time as Session 3 · own copy: fix-totals");
+    expect(screen.getAllByTestId("facts-line")[0].textContent).toBe("fix-totals · Ran beside Session 3");
+    expect(screen.getByRole("button", { name: "Session 3" }).textContent).toBe("3");
   });
 
   it("is absent when no session is marked", () => {
@@ -110,6 +127,6 @@ describe("the line under the head", () => {
         <BuildList phone={false} steps={steps} dividers={dividers(steps, groups)} names={{}} suggestions={[]} intoResult={new Set()} results={[]} selectedId={null} onSelect={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onRemove={vi.fn()} onAccept={vi.fn()} onDismiss={vi.fn()} onAddPrompt={vi.fn(async () => true)} onAddAgentPrompt={vi.fn(async () => true)} onAddAgentTo={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.queryByTestId("together-line")).toBeNull();
+    expect(screen.queryByTestId("session-beside")).toBeNull();
   });
 });

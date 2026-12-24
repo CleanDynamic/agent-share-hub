@@ -10,7 +10,7 @@ import { PICTURE_INK } from "@/components/post/media/shade";
 import { STEP } from "@/components/post/media/viewerRecipe";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import type { Step } from "@/lib/build/graph";
-import { takenOrderOf } from "@/lib/build/stepEdges";
+import { EDGES_COPY, takenOrderOf } from "@/lib/build/stepEdges";
 import type { StepViewerLink, StepViewerStep } from "@/lib/build/stepViewer";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -35,14 +35,19 @@ export interface StepLinksProps {
   onGo: (link: StepViewerLink) => void;
 }
 
-function Piece({ link, chip, ink, onGo }: { link: StepViewerLink; chip: boolean; ink: string | null; onGo: (() => void) | null }) {
+/** A line's label, and the session after a branch. */
+const labelStyle = (phone: boolean): CSSProperties => ({ fontFamily: DM_MONO, fontSize: phone ? L.labelPhone : L.labelDesktop, lineHeight: `${L.line}px`, ...(phone ? { color: PICTURE_INK, opacity: 0.64 } : { color: t.label }) });
+
+function Piece({ link, chip, ink, phone, onGo }: { link: StepViewerLink; chip: boolean; ink: string | null; phone: boolean; onGo: (() => void) | null }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const name = link.number ? (/\./.test(link.number) ? `${link.number}, ${link.name}` : `Step ${link.number}, ${link.name}`) : link.name;
+  const name = link.session !== undefined ? `${link.name}, ${EDGES_COPY.branch} · ${EDGES_COPY.session(link.session)}` : link.number ? (/\./.test(link.number) ? `${link.number}, ${link.name}` : `Step ${link.number}, ${link.name}`) : link.name;
   const style: CSSProperties = { appearance: "none", border: 0, margin: 0, padding: 0, background: "none", display: "inline-flex", alignItems: "center", gap: L.pieceGap, minWidth: 0, maxWidth: "100%", minHeight: L.line, cursor: "pointer", borderRadius: r.chip, ...ring(state.focusVisible) };
   const face = (
     <>
       {link.number ? <NumberBadge>{link.number}</NumberBadge> : null}
       {chip || !link.number ? <OutputChip name={link.name} ink={ink ?? t.text2} edge={ink ? undefined : t.line} cut /> : null}
+      {/* LP-03: a session's branch says which session, as a step's inputs line does. */}
+      {link.session === undefined ? null : <span aria-hidden="true" style={{ ...labelStyle(phone), flexShrink: 0 }}>{EDGES_COPY.sessionMark(link.session)}</span>}
     </>
   );
   if (!onGo)
@@ -73,10 +78,10 @@ export function StepLinks({ item, phone, steps, names, canOpen, onGo }: StepLink
     <dl data-step-links="" style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", columnGap: L.columnGap, rowGap: L.rowGap, margin: 0 }}>
       {lines.map((line) => (
         <div key={line.label} style={{ display: "contents" }}>
-          <dt style={{ fontFamily: DM_MONO, fontSize: phone ? L.labelPhone : L.labelDesktop, lineHeight: `${L.line}px`, ...(phone ? { color: PICTURE_INK, opacity: 0.64 } : { color: t.label }) }}>{line.label}</dt>
+          <dt style={labelStyle(phone)}>{line.label}</dt>
           <dd style={{ margin: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: L.rowGap, minWidth: 0 }}>
             {line.links.map((link) => (
-              <Piece key={link.id} link={link} chip={line.chip} ink={inkOf(link.id)} onGo={canOpen(link) ? () => onGo(link) : null} />
+              <Piece key={link.id} link={link} chip={line.chip} ink={inkOf(link.id)} phone={phone} onGo={canOpen(link) ? () => onGo(link) : null} />
             ))}
           </dd>
         </div>

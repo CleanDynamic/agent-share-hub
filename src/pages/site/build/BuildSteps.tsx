@@ -40,6 +40,7 @@ import { Row } from "@/components/brand/Row";
 import { MISSING } from "./buildModel";
 import { ChangedText } from "@/components/build/ChangedText";
 import { ASKS_FOR_LABEL, originLine } from "@/lib/build/promptOrigin";
+import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { FullPromptWindow, windowPrompts } from "@/components/build/FullPromptWindow";
 import { PartWindow } from "@/components/build/PartWindow";
 import { CostStrip } from "@/components/build/CostLines";
@@ -739,18 +740,15 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* CS-06: `#session-<key>` and `#part-<key>`: the session (and the part holding it) opens, its head comes to the middle and takes focus. */
   const headKey = view.focus?.head ? `${view.focus.head}:${view.focus.key ?? view.focus.id}:${view.focus.n}` : null;
-  useEffect(() => {
-    const at = view.focus;
-    if (!at?.head) return;
-    const key = at.head === "session" ? (at.key ?? "") : at.id;
-    const partKey = at.head === "session" ? partsModel?.partOf.get(key) : key;
-    if (at.head === "session") unfold(key);
+  const landOnHead = (kind: "session" | "part", key: string) => {
+    const partKey = kind === "session" ? partsModel?.partOf.get(key) : key;
+    if (kind === "session") unfold(key);
     if (partKey) setFoldedParts((before) => (before.has(partKey) ? new Set([...before].filter((entry) => entry !== partKey)) : before));
     // A folded part or session draws its head a frame or two after it opens: look for it until it is there.
     let frame = 0;
     let tries = 0;
     const land = () => {
-      const head = at.head === "session" ? headOf(key) : document.querySelector<HTMLElement>(`[data-workstream-group="${CSS.escape(key)}"] [data-testid="workstream-head"]`);
+      const head = kind === "session" ? headOf(key) : document.querySelector<HTMLElement>(`[data-workstream-group="${CSS.escape(key)}"] [data-testid="workstream-head"]`);
       if (!head) {
         if (++tries < 30) frame = window.requestAnimationFrame(land);
         return;
@@ -761,6 +759,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     };
     frame = window.requestAnimationFrame(land);
     return () => window.cancelAnimationFrame(frame);
+  };
+  useEffect(() => {
+    const at = view.focus;
+    if (at?.head) return landOnHead(at.head, at.head === "session" ? (at.key ?? "") : at.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [headKey]);
 
@@ -1063,6 +1065,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       sessionOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPart(refTo({ kind: "session", id: key }));
     },
+    onGoTo: (to: string) => {
+      const target = parseRefTo(to);
+      if (target?.kind === "session") landOnHead("session", target.id);
+      else if (target?.kind === "node") goToStep(target.id);
+    },
     onOpenBox: (id, field) => {
       boxOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setBox({ id, field });
@@ -1081,6 +1088,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   } as BuildListProps;
 
   return (
+    <BuildLinksProvider making={view.making}>
     <PieceActionsProvider value={pieceCopy}>
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
@@ -1220,6 +1228,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     </div>
     </TeamLinesContext.Provider>
     </PieceActionsProvider>
+    </BuildLinksProvider>
   );
 }
 

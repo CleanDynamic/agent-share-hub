@@ -5,14 +5,16 @@
  *
  * TR-02 (tile rule Decision 2, which replaces SW-02's): the instruction is the step and is numbered n. The pieces inside it are n.1,
  * n.2 and on: the tiles sent with it (its nested tiles in their stored order, then, for a prompt, its attachments in the order of its
- * inputs), then its outputs (the files, code, commands and text it made in the order recorded, then the Results that name it).
- * `buildSteps` numbers the nested tiles the same way (`readStep`), so each piece has one number and never two. An agent's prompts and
+ * inputs), then what came back (its subagents and the files, code, commands and text it made, in the order recorded; `insideOrder` says
+ * where the subagents stand when no order was), then the Results that name it.
+ * `buildSteps` numbers the nested tiles by the same sort (`readStep`), so each piece has one number and never two. An agent's prompts and
  * a team's agents keep n.1 and on as they always have, so what an agent or team made is numbered after them.
  */
 
 import { ROUTE_VIEW_COPY } from "./routeView";
 import { buildStepsBare, CODE_TYPE, kindOfNode, makersOf, OUTPUT_TYPES, RESULT_TYPE, stepLabel, stepTitle, TEXT_TYPE, usesOf, type Step, type StepKind } from "./graph";
 import { laterVersionsOf } from "./codeVersions";
+import { insideOrder } from "./insideOrder";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { textFactsOf } from "./textFacts";
 import type { BuildNode, NodeTree } from "./types";
@@ -66,24 +68,22 @@ const titleOf = (node: NodeTree): string => {
   return (named as string | undefined)?.trim() ?? "Untitled";
 };
 
-/** TR-02: outputs in the order their source recorded (`payload.order`), when all of them say one; else in stored order, as before. */
-function inRecordedOrder(list: readonly NodeTree[]): NodeTree[] {
-  const orderOf = (node: NodeTree): number | null => {
-    const order = node.payload && typeof node.payload === "object" && !Array.isArray(node.payload) ? (node.payload as Record<string, unknown>).order : null;
-    return typeof order === "number" && Number.isFinite(order) ? order : null;
-  };
-  const recorded = list.every((node) => orderOf(node) !== null);
-  const position = (node: NodeTree) => node.position ?? Number.MAX_SAFE_INTEGER;
-  // A nested piece's position counts inside its step, so without a recorded order it follows the pieces stored beside the steps.
-  return [...list].sort((a, b) => (recorded ? (orderOf(a) as number) - (orderOf(b) as number) : Number(a.parent_id !== null) - Number(b.parent_id !== null)) || position(a) - position(b));
-}
-
 /** How many numbers of a step are taken before what was sent with it: an agent's instructions and prompts, a team's agents. */
 const childrenBefore = (step: Pick<Step, "kind" | "children">): number => (step.kind === "agent" || step.kind === "team" ? step.children.length : 0);
+
+/**
+ * The number of a prompt's attachment, by its place among them: after the tiles nested in the prompt, and after its subagents too
+ * unless they are numbered among what came back. "" in a step with no number.
+ */
+export const attachmentNumberOf = (step: Pick<Step, "number" | "sentWith" | "backTogether">, at: number): string => (step.number ? sub(step.number, sentTilesOf(step) + at + 1) : "");
+
+/** How many of a step's nested tiles are numbered before its attachments. */
+export const sentTilesOf = (step: Pick<Step, "sentWith" | "backTogether">): number => (step.sentWith ?? []).filter((tile) => !(step.backTogether && tile.subagent)).length;
 
 /** The groups of steps already read by `buildSteps`, with the outputs read from `tree`. */
 export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]): StepGroup[] {
   const nodes = flatNodes(tree);
+  const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const madeBy = new Map<string, NodeTree[]>();
   const results = new Map<string, NodeTree[]>();
   const makers = makersOf(tree);
@@ -99,16 +99,22 @@ export function stepGroupsOf(steps: readonly Step[], tree: readonly NodeTree[]):
   }
   const byPosition = (list: NodeTree[]) => [...list].sort((a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER));
   const groups = steps.map((step): StepGroup => {
-    const rest: Omit<GroupPiece, "number">[] = [];
+    type Piece = Omit<GroupPiece, "number">;
+    const sentPiece = (tile: Step): Piece => ({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
+    const grouped = !NEVER_GROUPED.has(step.kind);
     // WD-11 (Decision 19): a manual step groups nothing but the code written by hand inside it, "6.1 · Code".
     const manualCode = step.kind === "manual" ? (step.sentWith ?? []).filter((tile) => tile.kind === "code") : [];
-    for (const tile of manualCode) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
-    if (!NEVER_GROUPED.has(step.kind)) {
-      for (const tile of step.sentWith ?? []) rest.push({ id: tile.id, role: "sent", kind: tile.kind, name: stepTitle(tile) });
-      for (const attachment of step.attachments ?? []) rest.push({ id: attachment.id, role: "sent", kind: "attachment", name: attachment.name });
-    }
-    for (const made of inRecordedOrder(madeBy.get(step.id) ?? [])) rest.push({ id: made.id, role: "output", kind: "made", name: titleOf(made), eyebrow: outputEyebrowOf(made) });
-    if (!NEVER_GROUPED.has(step.kind)) for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
+    const sent = grouped ? (step.sentWith ?? []) : manualCode;
+    const rest: Piece[] = insideOrder<Piece>(
+      {
+        tiles: sent.filter((tile) => !tile.subagent).map(sentPiece),
+        subagents: sent.filter((tile) => tile.subagent).map(sentPiece),
+        attached: grouped ? (step.attachments ?? []).map((attachment) => ({ id: attachment.id, role: "sent", kind: "attachment", name: attachment.name })) : [],
+        made: (madeBy.get(step.id) ?? []).map((made) => ({ id: made.id, role: "output", kind: "made", name: titleOf(made), eyebrow: outputEyebrowOf(made) })),
+      },
+      (piece) => nodeById.get(piece.id),
+    );
+    if (grouped) for (const result of byPosition(results.get(step.id) ?? [])) rest.push({ id: result.id, role: "output", kind: "result", name: titleOf(result) });
     const head: GroupPiece = { id: step.id, number: step.number, role: "instruction", kind: step.kind, name: stepTitle(step) };
     const before = childrenBefore(step);
     return {
@@ -198,6 +204,13 @@ export interface GroupOutput {
   later?: LaterVersion;
   /** TR-03: the piece itself, read as a step is, where the page has the build's nodes: its tile is then a full card. Absent: its number, kind and name. */
   step?: Step;
+}
+
+/** What a step came back with, its subagents among its outputs, in the order they are numbered. Its outputs alone where its subagents stand apart. */
+export function cameBackOf<T extends { number: string }>(step: Pick<Step, "sentWith" | "backTogether">, outputs: readonly T[]): (T | Step)[] {
+  if (!step.backTogether) return [...outputs];
+  const at = (one: { number: string }) => Number(one.number.slice(one.number.lastIndexOf(".") + 1));
+  return [...(step.sentWith ?? []).filter((tile) => tile.subagent), ...outputs].sort((a, b) => at(a) - at(b));
 }
 
 /** What each step made, by the step's id, numbered after what was sent with it (SW-02 P2). Results stay at the List's foot. `pieces` gives each its own step (`madeOutputs`). */

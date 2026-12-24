@@ -165,6 +165,6 @@ describe("the reader's words (CA-15 P12)", () => {
     expect(triggerLine({ runs: { how: "once" } })).toBe("Manual");
     expect(triggerLine({ runs: { how: "schedule", detail: "Weekdays 07:30" } })).toBe("Scheduled · Weekdays 07:30");
     expect(triggerLine({ runs: { how: "event", detail: "A new email" } })).toBe("Event · A new email");
-    expect(triggerLine({ runs: { how: "parallel", count: 3 } })).toBe("Several at the same time · 3");
+    expect(triggerLine({ runs: { how: "parallel", count: 3 } })).toBe("3 ran at once");
   });
 });

@@ -16,7 +16,7 @@ import { StepsList } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
 import { readerViewOf } from "./readerView";
 
-const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
+const { build, nodes } = MAP_VISUALISER_BUILDS["cli-plain"];
 const rows = nodes as unknown as BuildNode[];
 const [plan, revision] = rows.filter((row) => row.type === "text");
 

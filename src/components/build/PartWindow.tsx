@@ -32,9 +32,9 @@ import { COMMAND_COPY } from "@/lib/build/commandFacts";
 import { CheckActions, CheckReader, checkWordsOf } from "@/components/build/CheckWindow";
 import { CommandActions, CommandReader } from "@/components/build/CommandWindow";
 import { TextActions, TextReader } from "@/components/build/TextWindow";
-import { PieceRecord } from "@/components/build/windowParts";
+import { Goes, PieceRecord } from "@/components/build/windowParts";
 import { WorkflowActions, WorkflowReader, workflowFileLine } from "@/components/build/WorkflowWindow";
-import { groupKey, groupKind, KIND_NAME, metLine, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
+import { groupKey, groupKind, KIND_NAME, metLine, stepLabel, stepRunsLabel, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { DatasetReader } from "@/components/build/DatasetReader";
 import { CodeReader } from "@/components/build/CodeReader";
 import { ResultTileBody, FileTileBody, ManualTileBody, RepoTileBody, RetrievalTileBody, SystemPromptTileBody, ToolTileBody, triggerLine } from "@/components/build/tileBodies";
@@ -48,6 +48,8 @@ import { Certainty } from "@/components/build/Certainty";
 import { TraceLink } from "@/components/build/RuntimeChips";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { shapeFragment, SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { useBuildLinks, useDefined } from "@/components/build/DefinedLinks";
+import { cameTogetherOf, JOIN_COPY } from "@/lib/build/joins";
 import { definedInTiles, definesOf } from "@/lib/build/agentCode";
 import { certaintySource } from "@/lib/build/certainty";
 import { HELPERS_LABEL, beforeAfterLine, helperChip, helperSavingsLine, markTool, providerLabel, type Helper } from "@/lib/build/helpers";
@@ -58,7 +60,7 @@ import { answerLine, answerWord, runsWhenLabel, decisionHeadline, questionLine, 
 import { callsOf, calledFromTiles, COPY_REQUEST_NOTE, decisionCopy } from "@/lib/build/decisionCopy";
 import { refKindOf } from "@/lib/build/postRefs";
 import { STEP_GROUP_COPY } from "@/lib/build/stepGroups";
-import { stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { edgeTarget, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { InputsSection, OutputsSection } from "./EdgeSections";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { toolName } from "@/lib/tools/registry";
@@ -313,9 +315,11 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
   const said = useSaidAbove();
   const names = props.names ?? {};
   const kind = refKindOf(step);
+  /* LP-02: straight after what a piece defines a loop or a group with, what the definition needs and what uses it. */
+  const defined = useDefined(step, { steps: props.steps, outputs: props.outputs, onGo: props.onGo, variables: !step.workflow });
   switch (step.kind) {
     case "code":
-      if (step.codeView) return <CodeReader step={step} groups={props.groups} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.codeView) return <CodeReader step={step} defined={defined} groups={props.groups} say={say} onGo={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           <Facts facts={[step.filename, step.language, step.entrypoint ? "start reading here" : null].filter((fact): fact is string => Boolean(fact))} />
@@ -326,6 +330,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               {PART_WINDOW_COPY.copyCode}
             </Button>
           </div>
+          {defined}
           <PieceRecord step={step} groups={props.groups} />
         </>
       );
@@ -350,7 +355,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
       return <ToolTileBody step={step} />;
     case "file":
       // TR-07: a file that is a workflow: its nodes, its graph, and what a reader does to use it.
-      if (step.workflow) return <WorkflowReader key={step.id} step={step} facts={step.workflow} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
+      if (step.workflow) return <WorkflowReader key={step.id} defined={defined} step={step} facts={step.workflow} steps={props.steps} parts={allParts(props.steps)} groups={props.groups} names={names} outputs={props.outputs} maker={props.audience === "maker"} onOpen={(id) => props.onGo(refTo({ kind: "node", id }))} />;
       return (
         <>
           {/* CA-12 P8: its type, name and size, and a preview; a file sent with a step reads as before. */}
@@ -363,6 +368,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
               </Button>
             </div>
           ) : null}
+          {defined}
           <PieceRecord step={step} groups={props.groups} />
         </>
       );
@@ -390,6 +396,7 @@ export function TileBody({ step, props, say, onAddCommand }: { step: Step; props
         <>
           <Facts facts={[step.tool && !repeats(said, { kind: "sentFrom", harness: toolName(step.tool) ?? step.tool }) ? step.tool : null, step.model ? modelLabel(step.model) || step.model : null].filter((fact): fact is string => Boolean(fact))} />
           <TextWell label={`${kind} text`}>{step.text}</TextWell>
+          {defined}
         </>
       );
   }
@@ -626,7 +633,7 @@ const LATE: ReadonlySet<SessionReaderSection["key"]> = new Set(["goal", "cost", 
 function SessionSection({ section }: { section: SessionReaderSection }) {
   return (
     <Section label={section.label}>
-      <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>
+      <p data-testid={`session-${section.key}`} style={{ ...text(textStep.body, 400, t.text), margin: 0, ...(section.key === "own-copy" ? { fontFamily: DM_MONO, overflowWrap: "anywhere" } : null) }}>
         {section.value}
       </p>
       {/* SW-06a P2: the harness's note on the approvals, under the value as under the chosen option. */}
@@ -635,6 +642,29 @@ function SessionSection({ section }: { section: SessionReaderSection }) {
           {section.note}
         </p>
       ) : null}
+    </Section>
+  );
+}
+
+/** LP-03: "Came together in Step 14", a link; or that nothing was recorded, for a session that ran beside others. */
+function CameTogetherSection({ group, props }: { group: SessionGroup; props: PartWindowProps }) {
+  const links = useBuildLinks();
+  const together = cameTogetherOf(group, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs, groups: props.groups }, links);
+  if (!together) return null;
+  if ("said" in together) {
+    return (
+      <Section label={JOIN_COPY.where}>
+        <p data-testid="session-came-together" style={{ ...text(textStep.body, 400, t.text), margin: 0 }}>{together.said === "not_applicable" ? JOIN_COPY.notApplicable : JOIN_COPY.notRecorded}</p>
+      </Section>
+    );
+  }
+  return (
+    <Section label={JOIN_COPY.cameTogetherIn}>
+      {together.steps.map((step) => (
+        <Goes key={step.id} testId="session-came-together" label={`${JOIN_COPY.cameTogetherIn} ${stepLabel(step.number)}: ${stepTitle(step)}`} onOpen={() => props.onGo(refTo({ kind: "node", id: step.id }))}>
+          {stepLabel(step.number)} · {stepTitle(step)}
+        </Goes>
+      ))}
     </Section>
   );
 }
@@ -655,6 +685,7 @@ function SessionBody({ group, props }: { group: SessionGroup; props: PartWindowP
       {setup ? <p style={{ ...text(textStep.meta, 400, t.text2), margin: 0 }}>{PART_WINDOW_COPY.setup(setup)}</p> : null}
       {sections.filter((section) => LATE.has(section.key)).map((section) => <SessionSection key={section.key} section={section} />)}
       {group.extras?.traceUrl ? <TraceLink url={group.extras.traceUrl} /> : null}
+      <CameTogetherSection group={group} props={props} />
       <Section label={PART_WINDOW_COPY.tiles}>
         <div style={{ display: "flex", flexDirection: "column", borderTop: `1px solid ${t.hairlineModule}` }}>
           {tiles.map((step) => (
@@ -816,8 +847,8 @@ function PartWindowBody(props: PartWindowProps) {
           return { previous: side(props.groups[at - 1]), next: side(props.groups[at + 1]) };
         })()
       : null;
-  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []) : null;
-  const openPiece = (id: string) => props.onGo(refTo({ kind: "node", id }));
+  const edges = step ? stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs, groups: props.groups }, props.outputs?.[step.id] ?? []) : null;
+  const openPiece = (id: string) => props.onGo(refTo(edgeTarget(id, props.groups)));
   /** What stands around a step's own content, each with its name: an agent's window keeps them behind its last link. */
   const cost = step ? tileCostLines(step, props.audience ?? "reader", props.groups) : null;
   const around: { name: string; node: ReactNode }[] = !step

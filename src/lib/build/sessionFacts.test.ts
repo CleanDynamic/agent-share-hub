@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 import { sessionsMetaOf } from "./making";
 import { methodOf } from "./forkRules";
-import { proposedAccess } from "./sessionAccess";
+import { ISOLATIONS, proposedAccess } from "./sessionAccess";
 import { copiedFacts, figureOf, sessionDetailLines, sessionLengthOf } from "./sessionFacts";
-import { modelWithId, togetherChanges, togetherLine, extrasOf, extrasRefusal, FACTS_COPY, readResultFile, sessionFactsLine, withExtras } from "./sessionFacts";
+import { modelWithId, besideOf, togetherChanges, extrasOf, extrasRefusal, FACTS_COPY, readResultFile, sessionFactsLine, withExtras } from "./sessionFacts";
 
 describe("the line", () => {
   it("is absent when nothing is set", () => {
@@ -26,14 +26,14 @@ describe("the line", () => {
   });
   it("hides the cost from readers unless Show readers is on", () => {
     const extras = { cost: 3.4, currency: "GBP" as const, tokens: 1_200_000, cached: 900_000, background: true };
-    expect(sessionFactsLine({ extras }, "reader")).toBe("Ran in the background");
+    expect(sessionFactsLine({ extras }, "reader")).toBeNull();
     expect(sessionFactsLine({ extras: { ...extras, showCost: true } }, "reader")).toBe(
-      "Cost about £3.40 and 1.2 million tokens · Later prompts cost less, because the start is reused. · Ran in the background",
+      "Cost about £3.40 and 1.2 million tokens · Later prompts cost less, because the start is reused.",
     );
   });
   it("joins the parts that exist with a dot", () => {
     expect(sessionFactsLine({ words: 120_000, extras: { cost: 1, currency: "GBP", background: true } }, "maker")).toBe(
-      `${FACTS_COPY.long(120_000)} · Cost about £1.00 · Ran in the background`,
+      `${FACTS_COPY.long(120_000)} · Cost about £1.00`,
     );
   });
 });
@@ -86,11 +86,11 @@ describe("sessions at the same time", () => {
   const numbers: Record<string, number> = { a: 1, b: 2, c: 3 };
   const numberOf = (key: string) => numbers[key];
   it("says the line from the parts that exist", () => {
-    expect(togetherLine(undefined, numberOf)).toBeNull();
-    expect(togetherLine({ parallelWith: ["c"], ownCopy: "fix-totals" }, numberOf)).toBe("At the same time as Session 3 · own copy: fix-totals");
-    expect(togetherLine({ parallelWith: ["c", "b"] }, numberOf)).toBe("At the same time as Session 2 and Session 3");
-    expect(togetherLine({ ownCopy: "fix-totals" }, numberOf)).toBe("Own copy: fix-totals");
-    expect(togetherLine({ parallelWith: ["gone"] }, numberOf)).toBeNull();
+    expect(besideOf(undefined, numberOf)).toBeNull();
+    expect(besideOf({ parallelWith: ["gone"] }, numberOf)).toBeNull();
+    expect(besideOf({ parallelWith: ["c"], ownCopy: "fix-totals", background: true }, numberOf)).toEqual({ branch: "fix-totals", sessions: [{ key: "c", number: 3 }], background: true });
+    expect(besideOf({ ownCopy: "fix-totals" }, numberOf)).toEqual({ branch: "fix-totals", sessions: [] });
+    expect(besideOf({ parallelWith: ["c", "b", "c"] }, numberOf)?.sessions).toEqual([{ key: "b", number: 2 }, { key: "c", number: 3 }]);
   });
   it("marks a pair both ways, and changes only the lists that change", () => {
     expect(togetherChanges({}, "b", ["c"])).toEqual({ b: ["c"], c: ["b"] });
@@ -124,9 +124,12 @@ describe("SV-30 P4: environment, isolation and access", () => {
   const facts = { environment: "cloud_sandbox", isolation: "worktree", can_install: true, access: [{ system: "code", scope: "write" }, { system: "tests", scope: "write" }, { system: "prod_logs", scope: "read" }, { system: "deploy", scope: "write" }, { system: "feature_flags", scope: "write" }] };
   it("saves each key through the one path, and says them as facts", () => {
     expect(extrasOf({ ...facts })).toEqual(facts);
-    expect(sessionFactsLine({ extras: facts as never }, "reader")).toBe("Cloud sandbox · Isolation: git worktree · Could install packages");
+    expect(sessionFactsLine({ extras: facts as never }, "reader")).toBe("Cloud sandbox · Could install packages");
     expect(sessionDetailLines({ extras: facts as never }, "reader")).toEqual(["Access: Code (write) · Tests (write) · Production logs (read) · Deploy (write) · Feature flags (write)"]);
     expect(sessionsMetaOf({ sessions_meta: { "typed-1": { tool: null, date: "2026-10-20", ...facts } } })["typed-1"]).toMatchObject(facts);
+  });
+  it("leaves every kind of isolation to the session's window", () => {
+    for (const isolation of ISOLATIONS) expect(sessionFactsLine({ extras: { isolation } }, "maker"), isolation).toBeNull();
   });
   it("reads nothing it does not know and keeps a system once", () => {
     expect(extrasOf({ environment: "laptop", isolation: "jail", can_install: "yes", access: [{ system: "code", scope: "admin" }, { system: "fax", scope: "read" }] })).toEqual({});
@@ -156,7 +159,7 @@ describe("SV-30: what a copy of a session keeps", () => {
 describe("SV-30 P6: how the session was driven", () => {
   it("saves messages and compactions, and says them beside the other figures", () => {
     expect(extrasOf({ messages: 3714, compactions: 2 })).toEqual({ messages: 3714, compactions: 2 });
-    expect(sessionFactsLine({ extras: { messages: 3714, compactions: 2, tokens: 52_000, showCost: true, background: true } }, "reader")).toBe("52,000 tokens · Ran in the background");
+    expect(sessionFactsLine({ extras: { messages: 3714, compactions: 2, tokens: 52_000, showCost: true, background: true } }, "reader")).toBe("52,000 tokens");
     // TR-01: the length moved from the lines under the head to the session window (`sessionLengthOf`).
     expect(sessionDetailLines({ extras: { messages: 3714, compactions: 2 } }, "reader")).toEqual([]);
     expect(sessionLengthOf({ extras: { messages: 3714, compactions: 2 } })).toBe("3,714 messages · 2 compactions");

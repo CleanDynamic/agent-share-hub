@@ -13,7 +13,7 @@ import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
 
 const OUT = "design/audits/tr/tr-10";
-const { cli } = MAP_VISUALISER_BUILDS;
+const cli = MAP_VISUALISER_BUILDS["cli-plain"];
 const COMMAND_54 = cli.nodes.find((node) => node.type === "command" && (node.payload as { end?: { code?: number } } | null)?.end?.code === 1)?.id as string;
 
 if (process.env.TR_SHOTS) {
@@ -26,7 +26,7 @@ if (process.env.TR_SHOTS) {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: "reduce", hasTouch: phone, isMobile: phone });
         const page = await ctx.newPage();
         await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), theme);
-        const seed = draftSeed("cli") as Record<string, Record<string, unknown>[]>;
+        const seed = draftSeed("cli-plain") as Record<string, Record<string, unknown>[]>;
         const like = seed.node_types.find((row) => row.key === "code");
         await installFakeDb(page, { ...seed, node_types: [...seed.node_types, ...["text", "command"].map((key) => ({ ...like, key, label: key, category: "artefact", is_active: true }))] });
         await servePictures(page);

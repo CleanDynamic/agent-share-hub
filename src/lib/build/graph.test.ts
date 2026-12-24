@@ -476,7 +476,7 @@ describe("runs", () => {
     // CA-03 P3: "When I asked" is the normal case and says nothing.
     expect(runsLabel(null)).toBe("");
     expect(runsLabel({ how: "once" })).toBe("");
-    expect(runsLabel({ how: "parallel", count: 3 })).toBe("Several at the same time · 3");
+    expect(runsLabel({ how: "parallel", count: 3 })).toBe("3 ran at once");
     expect(runsLabel({ how: "parallel" })).toBe("Several at the same time");
     expect(runsLabel({ how: "until" })).toBe("Again until a condition was met");
     expect(runsLabel({ how: "until", detail: "until the review has no changes · at most 3 times" })).toBe("Again until the review has no changes · at most 3 times");
@@ -565,6 +565,13 @@ describe("adding", () => {
     expect(upsertNode.mock.calls[3][0].payload).toEqual({ tool: "Figma", text: "Exported the frames" });
     await expect(addManualStep(BUILD, tree, { tool: "x".repeat(41), text: "ok" })).rejects.toThrow(/40/);
     await expect(addManualStep(BUILD, tree, { tool: "Figma", text: "x".repeat(141) })).rejects.toThrow(/140/);
+  });
+
+  it("LP-03: a manual step is written once with what it brought together, each input once, and with none when there is none", async () => {
+    const branch = (key: string) => ({ kind: "branch" as const, node_id: key });
+    await addManualStep(BUILD, [], { tool: "Terminal", text: "Merge", uses: [branch("s4"), branch("s6"), branch("s4"), { kind: "made up" as never, node_id: "x" }] });
+    await addManualStep(BUILD, [], { tool: "Terminal", text: "Merge", uses: [] });
+    expect(upsertNode.mock.calls.map(([row]) => (row.payload as { uses?: unknown }).uses)).toEqual([[branch("s4"), branch("s6")], undefined]);
   });
 
   it("makes a team holding one agent, and puts an agent inside a team after its others", async () => {

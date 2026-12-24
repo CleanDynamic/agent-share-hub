@@ -15,10 +15,10 @@ const stepsOf = (name: keyof typeof MAP_VISUALISER_BUILDS): Step[] => {
   return [...all(steps), ...madePieces(tree, steps).map((entry) => entry.step)];
 };
 
-const step = (over: Partial<Step>): Step => ({ ...stepsOf("cli").find((candidate) => candidate.kind === "prompt")!, ...over }) as Step;
+const step = (over: Partial<Step>): Step => ({ ...stepsOf("cli-plain").find((candidate) => candidate.kind === "prompt")!, ...over }) as Step;
 
 describe("the card layout of every kind in the fixture (TR-01)", () => {
-  for (const name of ["cli", "newsletter", "launch"] as const) {
+  for (const name of ["cli-plain", "newsletter", "launch"] as const) {
     it(`${name}: eyebrow, title, body, footer and Open link`, () => {
       const layouts = stepsOf(name).map((entry) => ({ number: entry.number, kind: entry.kind, ...cardLayoutOf(entry) }));
       expect(layouts).toMatchSnapshot();
@@ -37,7 +37,7 @@ describe("the card layout of every kind in the fixture (TR-01)", () => {
   }
 
   it("shows a one-line prompt's text once: as its title, with no body", () => {
-    const schema = stepsOf("cli").find((entry) => entry.title === "Write the schema from the audit")!;
+    const schema = stepsOf("cli-plain").find((entry) => entry.title === "Write the schema from the audit")!;
     expect(promptLinesOf(schema.text)).toEqual(["Write the schema from the audit"]);
     expect(cardLayoutOf(schema)).toMatchObject({ eyebrow: "Prompt", title: "Write the schema from the audit", body: [], open: null });
   });
@@ -82,7 +82,7 @@ describe("the eyebrow and the Open link", () => {
   });
 
   it("does not say Made by or Sent with on code inside a step", () => {
-    const made = stepsOf("cli").filter((entry) => entry.kind === "code" && entry.codeView?.role === "made");
+    const made = stepsOf("cli-plain").filter((entry) => entry.kind === "code" && entry.codeView?.role === "made");
     expect(made.length).toBeGreaterThan(0);
     for (const entry of made) expect(cardLayoutOf(entry).eyebrow).toMatch(/^Code · TypeScript · \d+ lines$/);
   });

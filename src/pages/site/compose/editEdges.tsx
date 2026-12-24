@@ -12,16 +12,18 @@ export interface EdgeInputs {
   names?: Readonly<Record<string, string>>;
   /** TR-04: what each step made, numbered: an input names a piece by its own number. */
   outputs?: EdgeContext["outputs"];
+  /** LP-03: the build's sessions: an input of a join says which it came from. */
+  groups?: EdgeContext["groups"];
 }
 
 export const EditEdges = createContext<EdgeInputs>({});
 
 /** The step's inputs and outputs as its tile reads them; null where the page gave no steps. */
 export function useStepEdges(id: string, made: readonly MadeFile[] = []): StepEdges | null {
-  const { steps, names, outputs } = useContext(EditEdges);
+  const { steps, names, outputs, groups } = useContext(EditEdges);
   if (!steps) return null;
   const step = everyStep(steps).find((candidate) => candidate.id === id);
-  return step ? stepEdgesOf(step, { steps, names: names ?? {}, outputs }, made) : null;
+  return step ? stepEdgesOf(step, { steps, names: names ?? {}, outputs, groups }, made) : null;
 }
 
 /** A row read from the view alone: its colour is its place in the list. */

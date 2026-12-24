@@ -27,7 +27,7 @@ import { stepDomId, StepsList } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
 import { buildPieceDirectory } from "./commentPieces";
 
-const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
+const { build, nodes } = MAP_VISUALISER_BUILDS["cli-plain"];
 const rows = nodes as unknown as BuildNode[];
 const tree = nestNodes(rows);
 const making = build.making as unknown as Making;

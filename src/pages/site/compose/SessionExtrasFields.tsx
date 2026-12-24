@@ -525,21 +525,30 @@ export function EnvironmentControl({ id, extras, phone, onChange, progressive = 
       />
       {more ? (
         <>
-          <span style={text(textStep.meta, 500, t.text2)}>Isolation</span>
-          <ChoiceRows<Isolation | "unsaid">
-            label="Isolation"
-            name={`isolation-${id}`}
-            phone={phone}
-            value={extras.isolation ?? "unsaid"}
-            onChange={(isolation) => onChange({ ...extras, isolation: isolation === "unsaid" ? undefined : isolation })}
-            rows={[{ value: "unsaid", label: "Not said" }, ...ISOLATIONS.map((value) => ({ value, label: ISOLATION_LABEL[value] }))]}
-          />
+          <IsolationControl id={id} extras={extras} phone={phone} onChange={onChange} />
           <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: phone ? 44 : 28, cursor: "pointer" }}>
             <Checkbox checked={extras.can_install === true} onChange={(event) => onChange({ ...extras, can_install: event.target.checked ? true : undefined })} />
             <span style={text(textStep.body, 400, t.text)}>Could install packages</span>
           </label>
         </>
       ) : null}
+    </>
+  );
+}
+
+/** How its work was kept apart: asked with where it ran, and beside its own copy of the code. */
+export function IsolationControl({ id, extras, phone, onChange }: { id: string; extras: SessionExtras; phone: boolean; onChange: (change: SessionExtras) => void }) {
+  return (
+    <>
+      <span style={text(textStep.meta, 500, t.text2)}>Isolation</span>
+      <ChoiceRows<Isolation | "unsaid">
+        label="Isolation"
+        name={`isolation-${id}`}
+        phone={phone}
+        value={extras.isolation ?? "unsaid"}
+        onChange={(isolation) => onChange({ ...extras, isolation: isolation === "unsaid" ? undefined : isolation })}
+        rows={[{ value: "unsaid", label: "Not said" }, ...ISOLATIONS.map((value) => ({ value, label: ISOLATION_LABEL[value] }))]}
+      />
     </>
   );
 }

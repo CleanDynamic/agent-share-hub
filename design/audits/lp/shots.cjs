@@ -1,0 +1,105 @@
+// The LP series' pictures, taken on the CS dev page into design/audits/lp/<prompt>/.
+//
+// Run the dev server first (`npx vite --host 127.0.0.1 --port 8080`), then `node design/audits/lp/shots.cjs lp-00`.
+// Prints one line per picture, and any page error; exits 1 if a page threw, a state did not draw or a page scrolls sideways.
+// CHROMIUM names a browser other than the one the pinned Playwright expects (this container: /opt/pw-browsers/chromium).
+// ONLY takes the pictures whose name holds it: ONLY=loop-dusk.
+
+const path = require("path");
+const fs = require("fs");
+const { chromium } = require("playwright");
+
+const BASE = process.env.BASE ?? "http://127.0.0.1:8080/dev/kit/pages/connected";
+const GROUPS = ["planner", "fan-out", "parallel", "join", "loop"];
+const ALL = [1440, 1180, 900, 390];
+
+/** Each prompt's states: `shot` and `build` pick the page, `group` the step it opens on, `see` a test id or words that must be on it, `open` what to press first. */
+const PROMPTS = {
+  // Each group on the build page as it is today, and each making flow's starting place in the composer's List.
+  "lp-00": {
+    themes: ["dusk"],
+    widths: [1440, 390],
+    states: [...GROUPS.map((group) => ({ name: `page-${group}`, shot: "page", build: "cli", group })), ...GROUPS.map((group) => ({ name: `composer-${group}`, shot: "list", build: "cli-plain", group }))],
+  },
+  // A planner's step with its facts open, and a session's branch and the sessions it ran beside.
+  "lp-01": {
+    states: [
+      { name: "session-line", shot: "page", build: "cli", group: "parallel", see: ["feat/wire-commands", "Ran beside Sessions"], top: 420 },
+      { name: "composer-session-line", shot: "list", build: "cli", group: "parallel", see: ["feat/wire-commands", "Ran beside Sessions"], top: 420 },
+      { name: "planner-facts", shot: "page", build: "cli", group: "planner", window: true, see: ["Planner model", "84,000 across 3 subagents"], do: async (page) => {
+        await page.locator('[data-node-id] h3', { hasText: "List every config read in the codebase" }).first().click();
+        // The dev page's wide layout picks the step first; its panel opens it.
+        const open = page.getByRole("button", { name: "Open Step 1" }).first();
+        if (await open.isVisible().catch(() => false)) await open.click();
+        await page.getByTestId("prompt-facts").scrollIntoViewIfNeeded({ timeout: 10000 });
+      } },
+    ],
+  },
+  // The two files that define the loop, with their mark, and the window of the first: the definition, what it needs, Used by.
+  "lp-02": {
+    states: [
+      { name: "defines-mark", shot: "page", build: "cli", group: "defines", see: ["Defines Reviews repeat"], top: 120 },
+      { name: "composer-defines-mark", shot: "list", build: "cli", group: "defines", see: ["Defines Reviews repeat"], top: 120 },
+      { name: "definition-window", shot: "page", build: "cli", group: "defines", window: true, see: ["Used by", "Set up · From the file"], do: async (page) => {
+        await page.locator('[data-testid="output-tile"]', { hasText: ".claude/settings.json" }).first().getByText(page.viewportSize().width === 390 ? ".claude/settings.json" : "Open code").click();
+        await page.getByTestId("defined-used-by").waitFor({ timeout: 10000 });
+      } },
+    ],
+  },
+  // The step where three branches came together, what Session 4's window says of it, and the question a new manual step asks.
+  "lp-03": {
+    states: [
+      { name: "join", shot: "page", build: "cli", group: "join", see: ["feat/wire-commands", "S4", "S5", "S6"], top: 180 },
+      { name: "session-window", shot: "part", build: "cli", group: "parallel", window: true, see: ["Came together in", "Step 14"] },
+      { name: "bring-together", shot: "list", build: "cli", group: "parallel", window: true, query: "&bring=1", see: ["What did you bring together?", "Session 4 · Codex"], do: async (page) => {
+        for (const branch of ["feat/wire-commands", "test/v1-fixtures"]) await page.getByRole("checkbox", { name: new RegExp(`^${branch}`) }).check({ timeout: 10000 });
+        await page.getByRole("searchbox", { name: "Find a piece or branch" }).scrollIntoViewIfNeeded();
+      } },
+    ],
+  },
+};
+
+const prompt = process.argv[2];
+const job = PROMPTS[prompt];
+if (!job) {
+  console.error(`Say which prompt: ${Object.keys(PROMPTS).join(", ")}`);
+  process.exit(1);
+}
+
+(async () => {
+  const out = path.join(__dirname, prompt);
+  fs.mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  let failed = false;
+  const queue = (job.themes ?? ["noon", "dusk"]).flatMap((theme) => job.states.flatMap((state) => (job.widths ?? ALL).map((width) => ({ ...state, theme, width, file: `${state.name}-${theme}-${width}` })))).filter((one) => !process.env.ONLY || one.file.includes(process.env.ONLY));
+  const worker = async () => {
+    // One context a worker, so the app's modules are fetched once and not again for every picture.
+    const context = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce" });
+    for (let one = queue.shift(); one; one = queue.shift()) {
+      const page = await context.newPage();
+      await page.setViewportSize({ width: one.width, height: 900 });
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(String(error)));
+      await page.goto(`${BASE}?shot=${one.shot}&fluid=1&build=${one.build}&group=${one.group}&theme=${one.theme}${one.query ?? ""}`, { waitUntil: "networkidle", timeout: 120000 });
+      await page.getByText(/Session \d/).first().waitFor({ timeout: 30000 }).catch(() => errors.push("no session on the page"));
+      await page.waitForTimeout(1200);
+      if (one.do) await one.do(page).catch((error) => errors.push(String(error).slice(0, 200)));
+      // The step the group is about, 180 px from the top, unless the state drew its own window.
+      if (!one.window) {
+        const step = page.locator('[data-selected="true"], [aria-current="true"][data-node-id]').first();
+        if (await step.count()) await step.evaluate((card, top) => window.scrollBy(0, card.getBoundingClientRect().top - top), one.top ?? 180);
+      }
+      for (const see of one.see ?? []) if (!(await page.getByText(see).first().isVisible().catch(() => false))) errors.push(`"${see}" is not on the page`);
+      const across = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (across > 0) errors.push(`the page scrolls sideways by ${across}`);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(out, `${one.file}.png`) });
+      if (errors.length) failed = true;
+      console.log(one.file, errors.length ? `ERRORS: ${errors.join(" | ")}` : "");
+      await page.close();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+})();

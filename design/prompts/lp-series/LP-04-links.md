@@ -11,7 +11,7 @@ From LP-00 item 7: store in `builds.making.links`, or write the table migration 
 ## Part 1: the links
 
 - One reader and one writer for `making.links`, using AG-08's link shape; parts may be steps (node id), sessions (key), agents (node id and version), a person, code or custom.
-- New kind `each` ("starts one for each") with `tasks` and `counts`. `repeats` gains `rule` (when, then, continue, stop) and `definition`. `combines` and `parallel` gain `joined_in`.
+- New kind `each` ("starts one for each") with `tasks` and `counts`. `repeats` gains `rule` (when, then, continue, stop) and `definition`, and keeps AG-08's `what` ("reviews"), read and written as plain text. The heading ("Reviews repeat") is worked out from it and never stored; with no `what` it stays "These steps repeat", and a name is never guessed from a file. `combines` and `parallel` gain `joined_in`.
 - Every link has `source`, `source_session` and `intent` (set up or recorded).
 - Sessions that ran at the same time read from `parallelWith` as a `parallel` link with source "From the session facts"; writing one updates `parallelWith` on every member.
 - A link to a removed step or session keeps the link and says "Step removed" in its window; nothing else breaks.
@@ -26,4 +26,4 @@ A rebuild copies links with ids remapped; Add to a draft copies only links whose
 
 ## Part 4: tests
 
-Round trip every kind; `parallelWith` and a `parallel` link stay in step; a rebuild keeps its links; text in a link is shown as text.
+Round trip every kind, `repeats` with and without `what`; `parallelWith` and a `parallel` link stay in step; a rebuild keeps its links; text in a link is shown as text.

@@ -262,7 +262,9 @@ export const FACTS_COPY = {
   cost: (cost: number, currency: Currency) => `Cost about ${currency === "USD" ? "$" : "£"}${cost.toFixed(2)}`,
   tokens: (tokens: number) => (tokens >= 1_000_000 ? `${(Math.round(tokens / 100_000) / 10).toString()} million tokens` : `${tokens.toLocaleString("en-GB")} tokens`),
   cached: "Later prompts cost less, because the start is reused.",
-  background: "Ran in the background",
+  /** LP-01 Part 2. */
+  ranBeside: "Ran beside",
+  background: "In the background",
   /** RT-06: "Haiku 5.5 for 2 subagents". */
   subagents: (model: string, count: number) => `${model} for ${count.toLocaleString("en-GB")} ${count === 1 ? "subagent" : "subagents"}`,
   /** RT-08: "then Sonnet 5.5 from Step 4". */
@@ -288,7 +290,8 @@ const listed = (parts: readonly string[]): string => (parts.length > 1 ? `${part
 export function sessionModelsLine({ extras = {}, model = null, models = [], subagents = [], switches = [], stepModels = [] }: Pick<FactsInput, "extras" | "model" | "models" | "subagents" | "switches" | "stepModels">): string | null {
   const theirs = subagents.filter((entry) => entry.model);
   if (!extras.model_id && theirs.length === 0 && switches.length === 0 && stepModels.length === 0) return null;
-  const first = modelWithId(model, extras.model_id);
+  // LP-01: its subagents ran on the session's own model, which the head says: "GPT-5.5 for 6 subagents", not the name twice.
+  const first = !extras.model_id && theirs.some((entry) => entry.model === model) ? null : modelWithId(model, extras.model_id);
   const later = switches.length > 0 ? switches.map((change) => FACTS_COPY.switched(change.model, change.from)) : models.filter((name) => name !== model);
   return listed([...(first ? [first] : []), ...later, ...stepModels, ...theirs.map((entry) => FACTS_COPY.subagents(entry.model as string, entry.count))]) || null;
 }
@@ -317,7 +320,8 @@ export interface FactsInput {
 
 /**
  * The one optional line under a session head: the parts that exist (SV-30: with the model ID, effort and where it ran; the rest are `sessionDetailLines`), joined with " · ", or null. A maker sees all of
- * it; a reader sees the cost, the tokens and the cached sentence only when the maker ticked Show readers.
+ * it; a reader sees the cost, the tokens and the cached sentence only when the maker ticked Show readers. LP-01: the line goes on with
+ * `besideOf`, whose session numbers are links.
  */
 export function sessionFactsLine({ extras = {}, words = 0, model = null, models, subagents, switches, stepModels }: FactsInput, audience: "maker" | "reader"): string | null {
   const total = Math.max(words, extras.words ?? 0);
@@ -337,7 +341,6 @@ export function sessionFactsLine({ extras = {}, words = 0, model = null, models,
   if (extras.effort) parts.push(FACTS_COPY.effort(extras.effort));
   const environment = environmentLine(extras);
   if (environment) parts.push(environment);
-  if (extras.background) parts.push(FACTS_COPY.background);
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
@@ -415,22 +418,25 @@ export function readResultFile(text: string): ResultFileFacts | null {
 
 /* ── sessions at the same time (CA-05 P5) ── */
 
-/**
- * "At the same time as Session 3 · own copy: fix-totals", the parts that exist; null when there are none. `numberOf`
- * gives a session's number from its key; a key that names no session of the build is left out.
- */
-export function togetherLine(extras: SessionExtras | undefined, numberOf: (key: string) => number | undefined): string | null {
-  const numbers = (extras?.parallelWith ?? []).flatMap((key) => {
-    const number = numberOf(key);
-    return number === undefined ? [] : [number];
-  });
-  const parts: string[] = [];
-  if (numbers.length > 0) {
-    const names = [...new Set(numbers)].sort((a, b) => a - b).map((number) => `Session ${number}`);
-    parts.push(`At the same time as ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]}`);
-  }
-  if (extras?.ownCopy) parts.push(parts.length > 0 ? `own copy: ${extras.ownCopy}` : `Own copy: ${extras.ownCopy}`);
-  return parts.length > 0 ? parts.join(" · ") : null;
+/** LP-01 Part 2: what ends a session's facts line: where its work was kept, the sessions it ran beside, and that nobody watched it. */
+export interface SessionBeside {
+  /** The branch or folder it worked in (`ownCopy`), as stored: nothing says which of the two it is. */
+  branch?: string;
+  /** The sessions it ran beside (`parallelWith`), by number, so each can be a link. */
+  sessions: { key: string; number: number }[];
+  background?: true;
+}
+
+/** `numberOf` gives a session's number from its key; a key that names no session of the build is left out. Null when there is nothing to say. */
+export function besideOf(extras: SessionExtras | undefined, numberOf: (key: string) => number | undefined): SessionBeside | null {
+  const sessions = [...new Set(extras?.parallelWith ?? [])]
+    .flatMap((key) => {
+      const number = numberOf(key);
+      return number === undefined ? [] : [{ key, number }];
+    })
+    .sort((a, b) => a.number - b.number);
+  if (!extras?.ownCopy && sessions.length === 0 && !extras?.background) return null;
+  return { ...(extras.ownCopy ? { branch: extras.ownCopy } : null), sessions, ...(extras.background ? { background: true as const } : null) };
 }
 
 /**

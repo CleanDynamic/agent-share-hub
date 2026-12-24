@@ -19,7 +19,7 @@ import { readerViewOf } from "./readerView";
 import { StepsList } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
 
-const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
+const { build, nodes } = MAP_VISUALISER_BUILDS["cli-plain"];
 const rows = nodes as unknown as BuildNode[];
 const commands = rows.filter((row) => row.type === "command");
 const step5 = (commands[0].payload as { made_by: string }).made_by;

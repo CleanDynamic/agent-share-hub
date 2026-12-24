@@ -300,11 +300,11 @@ describe("an agent that is there, and what it follows (SW-07 P2, P3)", () => {
     expect(screen.getByRole("button", { name: AGENT_DIALOG_COPY.change })).toBeTruthy();
     next();
     openQuestion(Q.atOnce);
-    expect(screen.getByTestId("agent-from-team").textContent).toContain("Several at the same time · 3");
+    expect(screen.getByTestId("agent-from-team").textContent).toContain("3 ran at once");
     next();
     expect(reviewLines(Q.starts)[0]).toContain(AGENT_DIALOG_COPY.changedHere);
     expect(reviewLines(Q.finishes)[0]).toContain("From the team: Until the menu is full");
-    expect(reviewLines(Q.atOnce)[0]).toContain("From the team: Several at the same time · 3");
+    expect(reviewLines(Q.atOnce)[0]).toContain("From the team: 3 ran at once");
     save();
     expect(onSave.mock.calls[0][0].owned).toEqual({ starts: true, finishes: false, atOnce: false });
     expect(onSave.mock.calls[0][0].behaviour.starts.map((entry: { on: string }) => entry.on)).toEqual(["asked", "schedule"]);

@@ -1,4 +1,4 @@
-// MV-00: the four example builds of the Map visualiser (e2e/fixtures/map-visualiser/) carry the Map's keys for their own steps
+// MV-00: the example builds of the Map visualiser (e2e/fixtures/map-visualiser/) carry the Map's keys for their own steps
 // and sessions, no `map_lines`, and every picture they name is beside them or on the missing list.
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -13,10 +13,10 @@ import { MAP_VISUALISER_BUILDS, MAP_VISUALISER_NAMES, MISSING_PICTURES, seedFor 
 import { MEMBER } from "../../../e2e/pagestate/network";
 
 const PICTURES = resolve(process.cwd(), "e2e/fixtures/map-visualiser/pictures");
-const SHAPE: Record<string, { sessions: number; parts: number }> = { iht: { sessions: 8, parts: 4 }, newsletter: { sessions: 7, parts: 3 }, cli: { sessions: 9, parts: 4 }, launch: { sessions: 6, parts: 3 } };
+const SHAPE: Record<string, { sessions: number; parts: number }> = { iht: { sessions: 8, parts: 4 }, newsletter: { sessions: 7, parts: 3 }, cli: { sessions: 9, parts: 4 }, launch: { sessions: 6, parts: 3 }, "cli-plain": { sessions: 9, parts: 4 } };
 
 describe("the Map visualiser's builds (MV-00)", () => {
-  it("are four, by name", () => expect(Object.keys(MAP_VISUALISER_BUILDS)).toEqual([...MAP_VISUALISER_NAMES]));
+  it("are five, by name (LP-00 added cli-plain)", () => expect(Object.keys(MAP_VISUALISER_BUILDS)).toEqual([...MAP_VISUALISER_NAMES]));
 
   for (const name of MAP_VISUALISER_NAMES) {
     const one = MAP_VISUALISER_BUILDS[name];

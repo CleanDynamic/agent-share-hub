@@ -31,6 +31,7 @@ import { branchOf, branchUse } from "@/lib/build/sessionBranches";
 import { EDGES_COPY } from "@/lib/build/stepEdges";
 import type { GroupOutput } from "@/lib/build/stepGroups";
 import type { NodeTree } from "@/lib/build/types";
+import { toolName } from "@/lib/tools/registry";
 
 /** Rows shown in any list before "Show {n} more" (CONCEPT §7). */
 export const DETAILS_ROWS = 6;
@@ -139,13 +140,18 @@ export interface InputVersion {
 }
 
 /** One input a step may add. */
+/** LP-03: what a branch in the picker says about itself. */
+export const INPUT_OPTION_COPY = { changes: (n: number) => `${n} ${n === 1 ? "step" : "steps"} of changes` } as const;
+
 export interface InputOption extends UseRow {
   key: string;
   /** TR-04: what the picker's row says: the piece's name, its kind, its own number, and the session it is listed under. */
   name?: string;
   kind?: string;
   number?: string;
-  group?: { order: number; label: string };
+  group?: { order: number; label: string; /** The session's title: found by a search, not shown. */ title?: string };
+  /** LP-03, a branch: how much is on it: "4 steps of changes". */
+  note?: string;
   /** TR-04: the versions made before this step, newest first, when there is more than one. The option itself is the newest. */
   versions?: InputVersion[];
 }
@@ -202,7 +208,7 @@ export interface InputPieces {
 
 /** TR-04: the head a session's pieces are listed under. */
 const sessionHead = (group: SessionGroup | null): InputOption["group"] =>
-  group && !group.implicit ? { order: group.number, label: [`Session ${group.number}`, group.title].filter(Boolean).join(" · ") } : undefined;
+  group && !group.implicit ? { order: group.number, label: [`Session ${group.number}`, group.tool ? (toolName(group.tool) ?? group.tool) : group.title].filter(Boolean).join(" · "), ...(group.title ? { title: group.title } : null) } : undefined;
 
 /**
  * What a step may add as an input (DATA §3): the outputs of earlier steps, the
@@ -292,13 +298,15 @@ export function inputOptions(
     if (!taken.has(keyOf(use))) out.push({ key: keyOf(use), use, label: tool.name, sub: tool.note });
   }
   if (held) {
-    // Another session's branch: a step that joins sessions takes in the branch, whichever session it is.
+    // Another session's branch: a step that joins sessions takes in the branch, whichever session it is. LP-03: a person who merges by hand
+    // brings in the branch of the session they are in too.
     for (const group of groups) {
       const name = branchOf(group);
       const use = branchUse(group);
-      if (!name || group === own || taken.has(keyOf(use))) continue;
+      if (!name || (group === own && step.kind !== "manual") || taken.has(keyOf(use))) continue;
       const head = sessionHead(group);
-      out.push({ key: keyOf(use), use, label: name, sub: [EDGES_COPY.branch, head ? `Session ${head.order}` : null].filter(Boolean).join(" · "), name, kind: EDGES_COPY.branch, ...(head ? { group: head } : null) });
+      const changed = steps.filter((one) => one.id !== step.id && group.stepNumbers.includes(one.number) && (held.outputs[one.id]?.length ?? 0) > 0).length;
+      out.push({ key: keyOf(use), use, label: name, ...(changed > 0 ? { note: INPUT_OPTION_COPY.changes(changed) } : null), sub: [EDGES_COPY.branch, head ? `Session ${head.order}` : null].filter(Boolean).join(" · "), name, kind: EDGES_COPY.branch, ...(head ? { group: head } : null) });
     }
   }
   return out;

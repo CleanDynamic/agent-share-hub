@@ -189,7 +189,33 @@ const ROWS: Record<MapVisualiserName, Record<string, number>> = {
     "Read, fix and approve in Notion": 6,
     "Send the approved issue with its cover": 7,
   },
+  // LP-00: the CLI build with the LP series' sample data. Session 6 sits in Part 3, so its box stays below Sessions 4 and 5.
   cli: {
+    "List every config read in the codebase": 1,
+    "Find every open issue about config and say what each needs": 1,
+    "Group the reads by command": 2,
+    "Write the schema from the audit": 3,
+    "Add the migration from v1 files": 4,
+    "Every v1 fixture loads": 5,
+    "Have an agent review every change before you stop": 6,
+    "Replace reads in build and serve": 7,
+    "Tests for build and serve": 7,
+    "Replace reads in deploy and init": 8,
+    "Tests for deploy and init": 8,
+    "Load the config once and pass it to each command": 9,
+    "312 tests pass": 9,
+    "Merge the three branches": 10,
+    "Make every schema error name the file and the line": 11,
+    "Count the lines in YAML from one": 12,
+    "Name the file when a key is missing, and give the review two minutes": 13,
+    "Stop here: the messages read well": 14,
+    "Every error names the file and line": 15,
+    "Generate the config reference": 16,
+    "Write the upgrade notes": 17,
+    "Bump to 3.0 and write the changelog": 18,
+    "Tag and publish to npm": 19,
+  },
+  "cli-plain": {
     "List every config read and its default": 1,
     "Summarise the 40 config issues": 1,
     "Group the reads by command": 2,
@@ -221,7 +247,7 @@ const ROWS: Record<MapVisualiserName, Record<string, number>> = {
   },
 };
 
-describe("placing the four builds (MV-01 Part 3, test 1)", () => {
+describe("placing the example builds (MV-01 Part 3, test 1)", () => {
   for (const name of MAP_VISUALISER_NAMES)
     it(`places ${name} on the rows its pictures show`, () => {
       expect(rowsByTitle(name)).toEqual(ROWS[name]);
@@ -267,9 +293,9 @@ describe("the floors refuse Earlier (MV-01 Part 3, test 2)", () => {
   });
 
   it("never for a step that shares the first row: it moves onto a row of its own above it", () => {
-    const placed = placedOf("cli");
-    const list = byTitle("cli", "List every config read and its default").step.id;
-    const summary = byTitle("cli", "Summarise the 40 config issues").step.id;
+    const placed = placedOf("cli-plain");
+    const list = byTitle("cli-plain", "List every config read and its default").step.id;
+    const summary = byTitle("cli-plain", "Summarise the 40 config issues").step.id;
     const moved = movedTo(moveStep(placed, list, -1));
     expect([moved[list], moved[summary]]).toEqual([1, 2]);
   });
@@ -291,7 +317,7 @@ describe("Later then Earlier (MV-01 Part 3, test 3)", () => {
     ["iht", "A waterfall chart style the client can read"],
     ["iht", "Build the desk calculator as an artifact"],
     ["launch", "Six captions with alt text"],
-    ["cli", "Tests for deploy and init"],
+    ["cli-plain", "Tests for deploy and init"],
     ["newsletter", "A square cover from the episode title"],
   ];
   for (const [name, title] of CASES)
@@ -311,7 +337,7 @@ describe("a move that would change nothing is disabled (answer 4)", () => {
 
   it("turns Later off for a step alone on the bottom row, with a note naming its session", () => {
     expect(later("iht", "Second-line review with the tax team")).toMatchObject({ refused: true, nowhere: true, reason: "Already the last step in Session 8" });
-    expect(later("cli", "Tag and publish to npm")).toMatchObject({ refused: true, nowhere: true, reason: "Already the last step in Session 9" });
+    expect(later("cli-plain", "Tag and publish to npm")).toMatchObject({ refused: true, nowhere: true, reason: "Already the last step in Session 9" });
   });
 
   it("lets a step that shares the bottom row move onto a row of its own below it", () => {
@@ -337,7 +363,7 @@ describe("a move that would change nothing is disabled (answer 4)", () => {
   it("turns Later off, with no note yet, for a step whose next row holds only steps that must follow it", () => {
     // Open question: these are not the last in their sessions, so "Already the last step in Session n" would be untrue.
     expect(later("iht", "Desk voice")).toMatchObject({ refused: true, nowhere: true, reason: null });
-    expect(later("cli", "Write the schema from the audit")).toMatchObject({ refused: true, nowhere: true, reason: null });
+    expect(later("cli-plain", "Write the schema from the audit")).toMatchObject({ refused: true, nowhere: true, reason: null });
   });
 
   it("gives the floors' refusals as refusals, and a move with nowhere to go as a note", () => {

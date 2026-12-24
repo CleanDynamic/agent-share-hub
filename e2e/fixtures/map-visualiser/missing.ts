@@ -3,7 +3,7 @@
 // could not tell, on Session 3 with no `made_by`. The CLI fixture itself stays whole: the other TR pictures are taken on it.
 import { MAP_VISUALISER_BUILDS, seedFor, type MapVisualiserBuild } from "./index";
 
-const { cli } = MAP_VISUALISER_BUILDS;
+const cli = MAP_VISUALISER_BUILDS["cli-plain"];
 type Row = Record<string, unknown> & { id: string; type: string; title: string | null; payload: Record<string, unknown>; source_ref: Record<string, unknown> | null };
 const rows = cli.nodes as readonly Row[];
 const found = (what: string, is: (row: Row) => boolean): Row => {
@@ -48,6 +48,6 @@ export const cliMissing: MapVisualiserBuild = {
 
 /** The rows `installFakeDb` is seeded with. */
 export function missingSeed(status: "published" | "draft" = "published"): Record<string, unknown[]> {
-  const seed = seedFor("cli");
+  const seed = seedFor("cli-plain");
   return { ...seed, build_nodes: [...cliMissing.nodes], ...(status === "draft" ? { builds: (seed.builds as Record<string, unknown>[]).map((row) => ({ ...row, status, published_at: null })) } : null) };
 }

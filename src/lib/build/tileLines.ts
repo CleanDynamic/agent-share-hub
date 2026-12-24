@@ -13,6 +13,7 @@
 // tile only as one of these counted facts, where it is useful; the rest lives in the modal and in Details.
 
 import { accessOfPermission, toolAccessLine } from "./toolAccess";
+import { countSaid } from "./agentCounts";
 import { instructionWord } from "./stepKind";
 import { modelLabel } from "@/lib/models/registry";
 import { modelRunLine } from "./modelRun";
@@ -182,14 +183,17 @@ export function footerFactsOf(step: Step, numberOf?: (id: string) => number | st
   return facts.filter((fact): fact is string => Boolean(fact)).slice(0, 3);
 }
 
-/** AG-07: a team's line under its title: what it is made of, then how its agents worked together. One setup that ran many times
-    says both numbers, because neither alone is true: "1 worker setup × 120 runs". */
+/** AG-07: a team's line under its title: what it is made of, then how its agents worked together. LP-01: an agent in a
+    team is a setup, so where one of them ran several at once the line counts setups and, for a team of one, says the other count in
+    its own words: "1 setup · 120 ran at once". */
 export function teamLineOf(step: Step): string | null {
   if (step.kind !== "team") return null;
-  const [only, ...others] = step.children;
-  const runs = only && others.length === 0 ? (only.runs?.how === "parallel" ? only.runs.count : undefined) ?? (step.runs?.how === "parallel" ? step.runs.count : undefined) : undefined;
-  const many = runs && runs > 1 ? `1 worker setup × ${runs.toLocaleString("en-GB")} runs` : counted(step.children.length, "agent");
-  return dotted(many, step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null) || null;
+  const ranOf = (one: Step): number | undefined => (one.runs?.how === "parallel" && one.runs.count && one.runs.count > 1 ? one.runs.count : undefined);
+  const several = step.children.some(ranOf) || Boolean(ranOf(step));
+  // The team's own count is the line under this one (`stepRunsLabel`).
+  const ran = step.children.length === 1 ? ranOf(step.children[0]) : undefined;
+  const many = step.children.length === 0 ? null : several ? countSaid("setups", step.children.length) : counted(step.children.length, "agent");
+  return dotted(many, countSaid("ran", ran), step.pattern ? AGENT_PATTERN_LABEL[step.pattern] : null) || null;
 }
 
 /** A result's type line: "Result · Metric", or just "Result" while it holds nothing yet. */

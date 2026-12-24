@@ -16,7 +16,7 @@ import { NeedPanel, StepsList } from "./BuildSteps";
 import type { BuildStepsView } from "./buildModel";
 import { readerViewOf } from "./readerView";
 
-const { build, nodes } = MAP_VISUALISER_BUILDS.cli;
+const { build, nodes } = MAP_VISUALISER_BUILDS["cli-plain"];
 const rows = nodes as unknown as BuildNode[];
 const check = rows.find((row) => (row.payload as { tried_with?: unknown }).tried_with) as BuildNode;
 const [first, second] = (check.payload as { tried_with: string[] }).tried_with;

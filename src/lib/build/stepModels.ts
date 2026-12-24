@@ -102,6 +102,8 @@ export interface SubagentFacts {
   returned?: string;
   /** The messages in its own conversation. */
   messages?: number;
+  /** LP-01: the tokens its own conversation recorded. Its parent's are never in it, nor it in theirs. */
+  tokens?: number;
   /** AG-01: what it was asked, in a line. */
   sent?: string;
   /** AG-01: the session of this build it had as its own, by key: a teammate's. */
@@ -115,7 +117,9 @@ export const INTERNALS_NOT_SHARED = "not_shared";
 /** Said on its tile and beside its box. A state of the record, not a failure. */
 export const INTERNALS_COPY = { notShared: "Internals not shared" } as const;
 
-const messagesOf = (value: unknown): number | null => (typeof value === "number" && Number.isInteger(value) && value > 0 && value <= SUBAGENT_MESSAGES_MAX ? value : null);
+const wholeUpTo = (value: unknown, max: number): number | null => (typeof value === "number" && Number.isInteger(value) && value > 0 && value <= max ? value : null);
+const messagesOf = (value: unknown): number | null => wholeUpTo(value, SUBAGENT_MESSAGES_MAX);
+const tokensOf = (value: unknown): number | null => wholeUpTo(value, Number.MAX_SAFE_INTEGER);
 
 /** Whether a node is a subagent: an agent node inside something, marked as one. */
 export const isSubagentNode = (node: { type: string; parent_id?: string | null; payload?: unknown }): boolean =>
@@ -124,11 +128,13 @@ export const isSubagentNode = (node: { type: string; parent_id?: string | null; 
 export function subagentFactsOf(payload: Raw): SubagentFacts {
   const returned = said(payload.returned, RETURNED_MAX);
   const messages = messagesOf(payload.messages);
+  const tokens = tokensOf(payload.tokens);
   const sent = said(payload.sent, RETURNED_MAX);
   const teammate = said(payload.teammate_session, SESSION_KEY_MAX);
   return {
     ...(returned ? { returned } : null),
     ...(messages ? { messages } : null),
+    ...(tokens ? { tokens } : null),
     ...(sent ? { sent } : null),
     ...(teammate ? { teammate } : null),
     ...(payload.internals === INTERNALS_NOT_SHARED ? { notShared: true as const } : null),
@@ -151,6 +157,7 @@ export function subagentPatch(facts: Partial<Record<"returned" | "sent" | "teamm
 registerCleaners("agent_config", {
   returned: (value) => said(value, RETURNED_MAX) || null,
   messages: (value) => messagesOf(value),
+  tokens: (value) => tokensOf(value),
   sent: (value) => said(value, RETURNED_MAX) || null,
   teammate_session: (value) => said(value, SESSION_KEY_MAX) || null,
   internals: (value) => (value === INTERNALS_NOT_SHARED ? INTERNALS_NOT_SHARED : null),
@@ -182,4 +189,28 @@ export function withSubagentModels(own: readonly AgentModel[], main: string | nu
     if (model && !out.some((row) => row.role === SUBAGENT_ROLE && row.model.toLowerCase() === model.toLowerCase())) out.push({ model, role: SUBAGENT_ROLE });
   }
   return out.length > 0 && main && out[0].role !== MAIN_ROLE ? [{ model: main, role: MAIN_ROLE }, ...out] : out;
+}
+
+/** LP-01 Part 3: what a step with subagents says of them among its facts. */
+export const SUBAGENT_FACT_COPY = {
+  planner: "Planner model",
+  subagent: "Subagent model",
+  tokens: "Tokens",
+  /** "84,000 across 3 subagents"; "57,000 across 2 of 3 subagents" when some recorded none. */
+  across: (tokens: number, recorded: number, of: number) => `${tokens.toLocaleString("en-GB")} across ${recorded === of ? "" : `${recorded.toLocaleString("en-GB")} of `}${of.toLocaleString("en-GB")} ${of === 1 ? "subagent" : "subagents"}`,
+} as const;
+
+/**
+ * The models the step's own subagents ran on, once each, and the tokens those that recorded any used, with how many that is. Null when
+ * it started none. The tokens are the subagents' alone: the step's own are never added to them, and what a subagent started is
+ * that subagent's to say, so nothing is counted twice.
+ */
+export function subagentFactsIn(step: ModelStep): { models: string[]; tokens: string | null } | null {
+  const own = [...step.children, ...(step.sentWith ?? [])].filter((inner) => inner.subagent);
+  if (own.length === 0) return null;
+  const recorded = own.flatMap((inner) => inner.subagent?.tokens ?? []);
+  return {
+    models: [...new Set(own.flatMap((inner) => inner.model ?? []))],
+    tokens: recorded.length > 0 ? SUBAGENT_FACT_COPY.across(recorded.reduce((sum, one) => sum + one, 0), recorded.length, own.length) : null,
+  };
 }

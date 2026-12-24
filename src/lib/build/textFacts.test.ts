@@ -76,7 +76,7 @@ describe("a revision", () => {
   });
 
   it("links both ways in the CLI build, by number", () => {
-    const tree = nestNodes(MAP_VISUALISER_BUILDS.cli.nodes as unknown as BuildNode[]);
+    const tree = nestNodes(MAP_VISUALISER_BUILDS["cli-plain"].nodes as unknown as BuildNode[]);
     const pieces = madePieces(tree, buildSteps(tree)).filter(({ step }) => step.written);
     const [first, second] = pieces.map(({ step }) => step);
     expect([first.number, second.number]).toEqual(["4.1", "5.1"]);

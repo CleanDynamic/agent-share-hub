@@ -9,6 +9,8 @@ import { labelOf } from "@/lib/build/customEntry";
 import { sessionReachOf, teamBehaviourOf } from "@/lib/build/agentPanel";
 import { promptNodes, promptOrigin } from "@/lib/build/composePrompts";
 import { codeVersionsOf } from "@/lib/build/codeVersions";
+import type { BuildLink } from "@/lib/build/buildLinks";
+import { sessionsToBringTogether } from "@/lib/build/joins";
 import { branchNamesOf } from "@/lib/build/sessionBranches";
 import { EDGES_COPY, kindOfPiece, usersOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { groupOutputs, parentNumberOf, stepGroupsOf, STEP_GROUP_COPY, type GroupOutput } from "@/lib/build/stepGroups";
@@ -60,6 +62,7 @@ import {
   inputRows,
   usedBy,
   type ChecklistRow,
+  type InputOption,
   type InputPieces,
   type NamedPiece,
 } from "./detailsModel";
@@ -148,12 +151,33 @@ function piecesOf(ctx: ViewContext): ReturnType<typeof pieces> {
 
 const held = new WeakMap<readonly NodeTree[], InputPieces>();
 /** TR-04: every piece the build's steps made, numbered, and which are versions of one file. Read once per tree. */
-function heldBy(ctx: ViewContext): InputPieces {
+function heldBy(ctx: Pick<ViewContext, "steps" | "tree">): InputPieces {
   const known = held.get(ctx.tree);
   if (known) return known;
   const read: InputPieces = { outputs: groupOutputs(stepGroupsOf(ctx.steps, ctx.tree)), firstVersionOf: (id) => codeVersionsOf(ctx.tree, id).versions[0]?.id ?? id };
   held.set(ctx.tree, read);
   return read;
+}
+
+/**
+ * LP-03 (picture 21): what a manual step about to be added after `afterId` can bring together: each session's branch and pieces, and a
+ * step's own result where it made none. Empty unless more than one session has something: then there is nothing to bring together.
+ * The sessions are in the order of `sessionsToBringTogether`, here only: a step's own inputs are picked from sessions in build order.
+ * `session` is the one the step is added to, by key; left out, it is the one of the step before.
+ */
+export function bringTogetherOptions(ctx: Pick<ViewContext, "steps" | "groups" | "tree">, afterId: string | null, { session, links = [] }: { session?: string | null; links?: readonly BuildLink[] } = {}): InputOption[] {
+  const held = heldBy(ctx);
+  const at = afterId ? ctx.steps.findIndex((step) => step.id === afterId) + 1 : ctx.steps.length;
+  const added = { id: "new-manual-step", number: "", kind: "manual", title: null, defaultTitle: "", text: "", uses: [], children: [] } as unknown as Step;
+  const steps = [...ctx.steps.slice(0, at), added, ...ctx.steps.slice(at)];
+  const options = inputOptions(added, steps, ctx.groups, [], [], makersOf(ctx.tree), held).filter((option) => option.group && !(option.use.kind === "output" && held.outputs[option.use.node_id]?.length));
+  if (new Set(options.map((option) => option.group?.order)).size < 2) return [];
+  const before = at > 0 ? ctx.steps[at - 1] : undefined;
+  const home = ctx.groups.find((group) => groupKey(group) === session) ?? (before && groupOfStep(ctx.groups, before));
+  const listed = sessionsToBringTogether(home, { steps: ctx.steps, groups: ctx.groups, names: branchNamesOf(ctx.groups), outputs: held.outputs }, links).map((group) => group.number);
+  return options
+    .map((option) => ({ ...option, ...(option.group ? { group: { ...option.group, order: listed.indexOf(option.group.order) } } : null) }))
+    .sort((a, b) => (a.group?.order ?? 0) - (b.group?.order ?? 0));
 }
 
 const routeBuildOf = (ctx: ViewContext, all: ReturnType<typeof pieces>): RouteBuild => ({ steps: ctx.steps, groups: ctx.groups, names: Object.fromEntries(Object.values(all.byId).map((piece) => [piece.id, piece.name])) });

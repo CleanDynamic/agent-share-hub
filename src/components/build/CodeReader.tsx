@@ -60,10 +60,10 @@ function OpenRow({ name, detail, onOpen, testId }: { name: string; detail: strin
 type View = "changes" | "resulting";
 
 /** `codeShown`: the step viewer's card has drawn the lines, and its own lines say what made the code and where it is used, so neither is said again. */
-export function CodeReader({ step, groups, onGo, say, codeShown = false }: { step: Step; groups: readonly SessionGroup[]; onGo: (id: string) => void; say: (words: string) => void; codeShown?: boolean }) {
+export function CodeReader({ step, groups, onGo, say, codeShown = false, defined }: { step: Step; /** LP-02: what code that defines a loop or a group says straight after its lines, which then open the window. */ defined?: ReactNode; groups: readonly SessionGroup[]; onGo: (id: string) => void; say: (words: string) => void; codeShown?: boolean }) {
   const phone = useIsPhone();
   const view = step.codeView;
-  const [which, setWhich] = useState<View>("changes");
+  const [which, setWhich] = useState<View>(defined ? "resulting" : "changes");
   const [wide, setWide] = useState(false);
   const said = useSaidAbove();
   if (!view) return null;
@@ -73,11 +73,9 @@ export function CodeReader({ step, groups, onGo, say, codeShown = false }: { ste
   /* LC-04: the Code group below shows every line, so the line above does not count them (R1). With Changes or Not shared it does (R2). */
   const codeSaid = mergeSaid(said, !view.notShared && !view.changes && step.text.trim() ? { codeShownInFull: true } : {});
 
-  return (
+  /* What is not recorded, and what was asked for: over the code, or after a definition. */
+  const asked = (
     <>
-      <p data-testid="code-line" style={{ ...text(textStep.body, 400, t.text2), margin: 0, overflowWrap: "anywhere" }}>
-        {repeats(codeSaid, { kind: "codeLines" }) ? view.lineInFull : view.line}
-      </p>
       {view.gaps ? (
         <p data-testid="code-gaps" style={{ ...WELL, ...text(textStep.body, 400, t.text2), margin: 0, overflowWrap: "anywhere" }}>
           {view.gaps}
@@ -88,6 +86,17 @@ export function CodeReader({ step, groups, onGo, say, codeShown = false }: { ste
           <p style={{ ...text(textStep.body, 400, t.text), margin: 0, lineHeight: "23px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{view.ask}</p>
         </Group>
       ) : null}
+    </>
+  );
+  /* A definition has said what it needs beside itself. */
+  const rows = defined ? view.rows.filter((row) => row.key !== "needs") : view.rows;
+
+  return (
+    <>
+      <p data-testid="code-line" style={{ ...text(textStep.body, 400, t.text2), margin: 0, overflowWrap: "anywhere" }}>
+        {repeats(codeSaid, { kind: "codeLines" }) ? view.lineInFull : view.line}
+      </p>
+      {defined ? null : asked}
       {view.notShared ? (
         <Group title={CODE_READER_COPY.notShared} testId="code-not-shared">
           <dl style={{ margin: 0 }}>
@@ -126,6 +135,8 @@ export function CodeReader({ step, groups, onGo, say, codeShown = false }: { ste
           ) : null}
         </Group>
       )}
+      {defined}
+      {defined ? asked : null}
       {(view.madeBy && !codeShown) || view.changedAfter ? (
         <Group title={CODE_READER_COPY.madeBy} testId="code-made-by">
           {view.madeBy && !codeShown ? <OpenRow name={`Step ${view.madeBy.number}${view.madeBy.title ? ` · ${view.madeBy.title}` : ""}`} detail={CODE_READER_COPY.promptKind} onOpen={() => onGo(view.madeBy?.id ?? "")} testId="code-made-by-row" /> : null}
@@ -147,9 +158,9 @@ export function CodeReader({ step, groups, onGo, say, codeShown = false }: { ste
           </div>
         </Group>
       ) : null}
-      {view.rows.length > 0 ? (
+      {rows.length > 0 ? (
         <dl data-testid="code-rows" style={{ margin: 0, borderTop: `1px solid ${t.hairline}` }}>
-          {view.rows.map((row, at) => (
+          {rows.map((row, at) => (
             <FactRow key={row.key} label={row.label} first={at === 0} testId={`code-row-${row.key}`}>
               {row.value}
             </FactRow>

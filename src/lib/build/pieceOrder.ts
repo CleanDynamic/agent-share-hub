@@ -1,10 +1,10 @@
 /**
  * TR-10 Part 2b: moving a piece inside its step. A step's pieces are what was sent with it, then what it brought back (`stepGroups.ts`),
  * and the first are stored in two ways: tiles nested in the step, and the files attached to a prompt. A piece moves among its own kind
- * of place only: nothing it brought back can stand before what was sent. Moving one to another step is Send with Step n. PURE.
+ * of place only: nothing it brought back can stand before what was sent. Subagents numbered among the outputs move among them. Moving one to another step is Send with Step n. PURE.
  */
 
-import type { GroupOutput } from "./stepGroups";
+import { attachmentNumberOf, cameBackOf, type GroupOutput } from "./stepGroups";
 import type { Step } from "./graph";
 
 /** How the pieces around one are stored: nested in the step (its subagents apart), attached to its message, or brought back by it. */
@@ -26,14 +26,14 @@ const find = (list: readonly string[], id: string) => list.indexOf(id);
 function rowIn(step: Step, id: string, made: readonly GroupOutput[]): PieceRow | null {
   const nested = step.sentWith ?? [];
   const tile = nested.find((one) => one.id === id);
-  if (tile) {
+  if (tile && !(step.backTogether && tile.subagent)) {
     const like = nested.filter((one) => Boolean(one.subagent) === Boolean(tile.subagent));
     const ids = like.map((one) => one.id);
     return { home: "nested", stepId: step.id, ids, at: find(ids, id), before: nested.indexOf(like[0]) };
   }
   const attached = (step.attachments ?? []).map((one) => one.id);
   if (attached.includes(id)) return { home: "attached", stepId: step.id, ids: attached, at: find(attached, id), before: 0 };
-  const back = made.map((one) => one.id);
+  const back = cameBackOf(step, made).map((one) => one.id);
   return back.includes(id) ? { home: "made", stepId: step.id, ids: back, at: find(back, id), before: 0 } : null;
 }
 
@@ -64,9 +64,8 @@ export function numbersById(steps: readonly Step[], outputs: Outputs): Map<strin
   const out = new Map<string, string>();
   const walk = (step: Step) => {
     if (step.number) out.set(step.id, step.number);
-    const nested = step.sentWith ?? [];
-    for (const inner of [...step.children, ...nested]) walk(inner);
-    if (step.number) (step.attachments ?? []).forEach((one, at) => out.set(one.id, `${step.number}.${1 + nested.length + at}`));
+    for (const inner of [...step.children, ...(step.sentWith ?? [])]) walk(inner);
+    if (step.number) (step.attachments ?? []).forEach((one, at) => out.set(one.id, attachmentNumberOf(step, at)));
     for (const made of outputs[step.id] ?? []) if (made.number) out.set(made.id, made.number);
   };
   steps.forEach(walk);

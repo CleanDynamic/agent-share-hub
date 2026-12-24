@@ -35,7 +35,7 @@ import { contactSheet, PICTURES } from "./sheet";
 const OUT = "test-results/tile-rule";
 const SHEETS = `${OUT}/sheets`;
 
-const { cli, newsletter } = MAP_VISUALISER_BUILDS;
+const { "cli-plain": cli, newsletter } = MAP_VISUALISER_BUILDS;
 /** A step of a build by its title: the walk names steps as the pictures do, never by a number that the series changes. */
 const idOf = (build: typeof cli, title: string): string => {
   const row = build.nodes.find((node) => node.title === title);
@@ -59,7 +59,7 @@ const WORKFLOW = newsletter.nodes.find((node) => (node.payload as { workflow?: u
 
 /** The composer's fixture with the text and command node types live, as TR-05's and TR-06's migrations leave the registry. */
 function liveSeed(): Record<string, unknown[]> {
-  const seed = draftSeed("cli") as Record<string, unknown[]>;
+  const seed = draftSeed("cli-plain") as Record<string, unknown[]>;
   const like = (seed.node_types as Record<string, unknown>[]).find((row) => row.key === "code");
   return { ...seed, node_types: [...seed.node_types, ...["text", "command"].map((key) => ({ ...like, key, label: key, category: "artefact", is_active: true }))] };
 }
@@ -99,7 +99,7 @@ test.describe("the tile rule walk", () => {
   test("today: the build page and the composer on the fixture under the rule", async ({ browser }) => {
     test.setTimeout(300_000);
 
-    const page1 = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`);
+    const page1 = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`);
     await expect(page1.page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
     await bring(page1.page, STEP_4, 150);
     await frame(page1.page, "01-today-session");
@@ -115,14 +115,14 @@ test.describe("the tile rule walk", () => {
     expect(page2.errors).toEqual([]);
     await page2.close();
 
-    const page3 = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const page3 = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     await page3.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await bring(page3.page, STEP_5, 250);
     await frame(page3.page, "10-composer-added-step");
     expect(page3.errors).toEqual([]);
     await page3.close();
 
-    const page4 = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_5}`, true);
+    const page4 = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_5}`, true);
     await expect(page4.page.getByText("Add the migration from v1 files").first()).toBeVisible({ timeout: 60_000 });
     await bring(page4.page, STEP_5, 70);
     await frame(page4.page, "13-phone-step");
@@ -136,7 +136,7 @@ test.describe("the tile rule walk", () => {
   test("TR-01: one card layout (02-step-with-pieces)", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
       await expect(shown.page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
       await bring(shown.page, STEP_4, phone ? 70 : 150);
       const card = shown.page.locator('[data-testid="step-card"]', { has: shown.page.getByRole("heading", { name: "Write the schema from the audit" }) }).first();
@@ -155,7 +155,7 @@ test.describe("the tile rule walk", () => {
   test("TR-02: one home per piece, step and output counts (01, 02)", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
       const { page } = shown;
       await expect(page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
       await expect(page.getByText(/9 sessions · 17 steps/).first()).toBeVisible();
@@ -178,7 +178,7 @@ test.describe("the tile rule walk", () => {
     }
 
     // The composer draws the same pieces, and says the same count.
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await expect(draft.page.getByText(/17 steps/).first()).toBeVisible();
     await bring(draft.page, STEP_5, 250);
@@ -197,7 +197,7 @@ test.describe("the tile rule walk", () => {
   test("TR-03: pieces inside a step are full pieces (02, 03)", async ({ browser }) => {
     test.setTimeout(300_000);
     // 5.4's own address, opened cold: its session is open, it is selected, and Details beside the List shows it.
-    const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
+    const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
     const { page } = shown;
     const piece = page.locator(`[data-testid="output-tile"][data-skel-id="${COMMAND_54}"]`);
     await expect(piece).toBeVisible({ timeout: 60_000 });
@@ -225,14 +225,14 @@ test.describe("the tile rule walk", () => {
     await shown.close();
 
     // On a phone the same address opens the piece's window, and its foot goes back to the step.
-    const small = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`, true);
+    const small = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${COMMAND_54}`, true);
     await expect(small.page.getByRole("dialog").getByTestId("back-to-step")).toHaveText("Back to Step 5", { timeout: 60_000 });
     await frame(small.page, "tr-03-window-390");
     expect(small.errors).toEqual([]);
     await small.close();
 
     // The composer's Find reads what a command printed, and goes to the piece that holds it. Only 5.4 printed the cross: 5.5 is the run after the fix.
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await draft.page.getByRole("button", { name: "Find in build" }).first().click();
     await draft.page.getByPlaceholder("Find in build").fill("× keeps comments in a v1");
@@ -249,11 +249,11 @@ test.describe("the tile rule walk", () => {
     const inputsOf = (page: Page, name: string) => stepOf(page, name).getByTestId("step-input").evaluateAll((all) => all.map((one) => [...one.querySelectorAll(":scope > span:not([aria-hidden])")].map((part) => part.textContent).join(" ")));
 
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
       const { page } = shown;
       await expect(page.getByText("Write the schema from the audit").first()).toBeVisible({ timeout: 60_000 });
-      // Part 1: two inputs, each by the piece's own number.
-      expect(await inputsOf(page, "Write the schema from the audit")).toEqual(["config-by-command.md 2.1", "config-issues.md 3.1"]);
+      // Part 1: two inputs, each by the piece's own number. They come from two sessions, so each says which (LP-03).
+      expect(await inputsOf(page, "Write the schema from the audit")).toEqual(["config-by-command.md 2.1 S1", "config-issues.md 3.1 S2"]);
       expect(await inputsOf(page, "Add the migration from v1 files")).toEqual(["src/config/schema.ts 4.2"]);
       // Part 2: the piece says which steps use it.
       const schema = page.getByTestId("output-tile").filter({ hasText: "src/config/schema.ts" });
@@ -290,7 +290,7 @@ test.describe("the tile rule walk", () => {
     test.setTimeout(300_000);
     const PHONE = 390;
     for (const [width, theme] of [1440, 1180, 900, PHONE].flatMap((size) => (["dusk", "exhibition"] as const).map((one) => [size, one] as const))) {
-      const shown = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`, width === PHONE, theme);
+      const shown = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`, width === PHONE, theme);
       const { page } = shown;
       if (width !== PHONE) await page.setViewportSize({ width, height: 900 });
       await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
@@ -318,7 +318,7 @@ test.describe("the tile rule walk", () => {
 
   test("TR-04: a step added before Step 5 renumbers every link and moves none (10)", async ({ browser }) => {
     test.setTimeout(300_000);
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     const { page } = draft;
     await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     /** Every link on the List by the ids at its ends, with the numbers it is read by. */
@@ -341,8 +341,8 @@ test.describe("the tile rule walk", () => {
     await box.press("Enter");
     await expect(page.locator(`[data-node-id="${STEP_5}"]`).first()).toHaveAttribute("aria-label", /^Step 6:/);
     const now = await links();
-    /** 4 and up are one more: "5.4" is "6.4"; the pieces before the new step keep their numbers. */
-    const shifted = (line: string, used: boolean) => (used ? line.replace(/\d+/g, (n) => String(Number(n) >= 4 ? Number(n) + 1 : Number(n))) : line.replace(/(\d+)\.(\d+)$/, (_, n: string, k: string) => `${Number(n) >= 4 ? Number(n) + 1 : n}.${k}`));
+    /** 4 and up are one more: "5.4" is "6.4"; the pieces before the new step keep their numbers, and every session after them keeps its own ("6.4 S3"). */
+    const shifted = (line: string, used: boolean) => (used ? line.replace(/\d+/g, (n) => String(Number(n) >= 4 ? Number(n) + 1 : Number(n))) : line.replace(/(\d+)\.(\d+)(?=(?: S\d+)?$)/, (_, n: string, k: string) => `${Number(n) >= 4 ? Number(n) + 1 : n}.${k}`));
     expect(Object.keys(now).sort()).toEqual(Object.keys(was).sort());
     for (const [key, line] of Object.entries(was)) expect(now[key], key).toBe(shifted(line, key.startsWith("used ")));
     await bring(page, STEP_5, 420);
@@ -353,7 +353,7 @@ test.describe("the tile rule walk", () => {
   test("TR-05: Command (03-commands-in-a-step, 05-window-command)", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_5}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_5}`, phone);
       const { page } = shown;
       // Three commands in a row, in the order the session recorded, under one fold that starts open.
       const run = page.getByTestId("commands-run");
@@ -403,7 +403,7 @@ test.describe("the tile rule walk", () => {
   test("TR-06: Text and Plan (02-step-with-pieces, 06-window-plan)", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${STEP_4}`, phone);
       const { page } = shown;
       const plan = page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`);
       await expect(plan.getByTestId("output-eyebrow")).toHaveText("Plan · Proposed approach", { timeout: 60_000 });
@@ -431,7 +431,7 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
     // The composer: a word of an item is changed, and its recorded state stays.
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     await draft.page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await bring(draft.page, STEP_4, 150);
     await draft.page.locator(`[data-testid="output-tile"][data-skel-id="${PLAN}"]`).getByRole("button", { name: "Open plan" }).click();
@@ -516,7 +516,7 @@ test.describe("the tile rule walk", () => {
   test("TR-08: a Check and its commands (04-window-check, 14-phone-check)", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const phone of [false, true]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${CHECK}`, phone);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${CHECK}`, phone);
       const { page } = shown;
       const card = page.locator('[data-testid="step-card"][data-kind="check"]', { hasText: "Every v1 fixture loads" }).first();
       await expect(card.getByTestId("tile-footer-facts")).toHaveText("Tried with 5.4 and 5.5", { timeout: 60_000 });
@@ -546,7 +546,7 @@ test.describe("the tile rule walk", () => {
       await shown.close();
     }
     // The composer: a command is linked from the Check, another Check from the command, and a deleted command is said.
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     const { page } = draft;
     await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await bring(page, CHECK, 220);
@@ -724,7 +724,7 @@ test.describe("the tile rule walk", () => {
 
   test("TR-10: until their types are live, Text and Command are not offered", async ({ browser }) => {
     test.setTimeout(120_000);
-    const draft = await open(browser, draftSeed("cli"), `/compose/${cli.build.id}`);
+    const draft = await open(browser, draftSeed("cli-plain"), `/compose/${cli.build.id}`);
     const { page } = draft;
     await page.getByTestId("sandbox-build-head-row").waitFor({ timeout: 60_000 });
     await page.getByRole("button", { name: "Add step" }).nth(2).click();
@@ -735,7 +735,7 @@ test.describe("the tile rule walk", () => {
   });
   test("TR-11: a phone reads a step, its pieces and their windows (13-phone-step, 14-phone-check)", async ({ browser }) => {
     test.setTimeout(300_000);
-    const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}`, true);
+    const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}`, true);
     const { page } = shown;
 
     // Contents: every session and its steps. A step in a folded session opens it and comes into view.
@@ -798,7 +798,7 @@ test.describe("the tile rule walk", () => {
   test("TR-11: an address opens the part and session it is in, at every width", async ({ browser }) => {
     test.setTimeout(300_000);
     for (const width of [1440, 1180, 900]) {
-      const shown = await open(browser, seedFor("cli"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
+      const shown = await open(browser, seedFor("cli-plain"), `/b2/${cli.build.slug}#node-${COMMAND_54}`);
       await shown.page.setViewportSize({ width, height: 900 });
       await expect(shown.page.locator(`#step-${COMMAND_54}`)).toBeInViewport({ timeout: 60_000 });
       await expect(shown.page.getByTestId("contents")).toBeVisible();
@@ -811,7 +811,7 @@ test.describe("the tile rule walk", () => {
   });
   test("TR-12: both builds say the tile rule's words, and none it dropped", async ({ browser }) => {
     test.setTimeout(300_000);
-    for (const [name, build] of [["cli", cli], ["newsletter", newsletter]] as const) {
+    for (const [name, build] of [["cli-plain", cli], ["newsletter", newsletter]] as const) {
       const shown = await open(browser, seedFor(name), `/b2/${build.build.slug}`);
       const { page } = shown;
       await page.getByTestId("expand-all").click({ timeout: 60_000 });

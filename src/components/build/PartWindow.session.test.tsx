@@ -32,7 +32,7 @@ function open(g: SessionGroup) {
 }
 
 const FULL = group({
-  extras: { effort: "high", environment: "cloud_sandbox", isolation: "worktree", approval_mode: "risky", ms: 1_800_000, tokens: 4000, cost: 1.2, currency: "GBP", showCost: true },
+  extras: { effort: "high", environment: "cloud_sandbox", isolation: "worktree", ownCopy: "feat/wire-commands", approval_mode: "risky", ms: 1_800_000, tokens: 4000, cost: 1.2, currency: "GBP", showCost: true },
   goal: { condition: "the tests pass", atMost: 40 },
 });
 
@@ -40,11 +40,20 @@ describe("the session window on the build page (SW-06 Part 4)", () => {
   it("draws every filled fact as a section, in the progression's order", () => {
     const window = open(FULL);
     const labels = within(window).getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(labels.slice(0, 5)).toEqual(["Reasoning effort", "Where it worked", "Approvals", "Worked until", "Time, tokens and cost"]);
-    expect(within(window).getByTestId("session-where").textContent).toBe("Cloud sandbox · Isolation: git worktree");
+    expect(labels.slice(0, 7)).toEqual(["Reasoning effort", "Where it worked", "Own copy of the code", "Isolation", "Approvals", "Worked until", "Time, tokens and cost"]);
+    expect(within(window).getByTestId("session-where").textContent).toBe("Cloud sandbox");
+    expect(within(window).getByTestId("session-own-copy").textContent).toBe("feat/wire-commands");
+    expect(within(window).getByTestId("session-isolation").textContent).toBe("Git worktree");
     expect(within(window).getByTestId("session-approvals").textContent).toBe("Asks before risky actions · acceptEdits");
     expect(within(window).getByTestId("session-goal").textContent).toBe("the tests pass · at most 40 turns");
     expect(within(window).getByTestId("session-cost").textContent).toBe("30 minutes · 4,000 tokens · Cost about £1.20");
+  });
+
+  it.each([["worktree", "Git worktree"], ["container", "Container"], ["vm", "Virtual machine"], ["none", "No isolation"]] as const)("says how it was kept apart with no branch stored: %s", (isolation, said) => {
+    const window = open(group({ extras: { isolation } }));
+    expect(within(window).getByTestId("session-isolation").textContent).toBe(said);
+    expect(within(window).queryByTestId("session-own-copy")).toBeNull();
+    expect(within(window).queryByTestId("session-where")).toBeNull();
   });
 
   it("leaves out a fact not recorded, and says nothing of questions, Skip or Not recorded", () => {

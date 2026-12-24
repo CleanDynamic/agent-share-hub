@@ -35,7 +35,7 @@ import { SaidAboveProvider, repeats, useSaidAbove } from "@/lib/build/saidAbove"
 import { saidByStep } from "@/lib/build/saidSources";
 import { STEP_KIND_COPY } from "@/lib/build/stepKind";
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 
@@ -50,6 +50,7 @@ import { SHAPE_HOW_LABEL, shapeFragment, type OutputShape } from "@/lib/build/an
 import { addRange, bracketed, changesLine, rangeAt, removeRange, type ChangeRange } from "@/lib/build/changes";
 import { REPLY_MAX } from "@/lib/build/composePrompts";
 import { groupKind, groupOfStep, KIND_NAME, stepLabel, stepTitle, TITLE_MAX, type SessionGroup, type Step } from "@/lib/build/graph";
+import { SUBAGENT_FACT_COPY, subagentFactsIn } from "@/lib/build/stepModels";
 import { metaLine, sentModelOf, type Attachment } from "@/lib/build/attachments";
 import { effectiveSettings } from "@/lib/build/effectiveSettings";
 import { routeOf, type RouteBuild } from "@/lib/build/route";
@@ -58,6 +59,7 @@ import { placeDate } from "@/lib/build/windowPlace";
 import { isMessage } from "@/lib/build/copyTogether";
 import { AttachedSection } from "./AttachedSection";
 import { BuildsLink } from "./BuildsLink";
+import { useDefined } from "./DefinedLinks";
 import { useStepReachValue } from "./StepReach";
 import { STEP_REBUILDS_COPY } from "@/lib/build/stepRebuilds";
 import { pieceAddress } from "@/lib/build/addresses";
@@ -95,7 +97,7 @@ import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { InputsSection, OutputsSection, UsedInChips } from "./EdgeSections";
 import { fileInk } from "@/pages/site/compose/canvasRecipes";
 import { BackToNote, FromPostNote, PartOfSection } from "./PartWindow";
-import { EDGES_COPY, everyStep, outputNameOf, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
+import { edgeTarget, EDGES_COPY, everyStep, outputNameOf, stepEdgesOf, type EdgeContext } from "@/lib/build/stepEdges";
 import { refTo } from "@/lib/build/thread";
 import { EditEdges } from "@/pages/site/compose/editEdges";
 import { ShareWhatYouGot, useSayCopied } from "./justCopied";
@@ -496,15 +498,19 @@ export function RebuildsRead({ stepId }: { stepId: string }) {
   );
 }
 
-/** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. */
-function PromptFacts({ model, modelFromSession, tool, date }: { model: string | null; modelFromSession: number | null; tool: string | null; date: string }) {
+/** WD-05 (README Decision 6): a reader's Facts, as rows of key and value: the model (and whose it is), the harness, the day. The step viewer draws it for a step with subagents (LP-01). */
+export function PromptFacts({ step, model, modelFromSession = null, tool = null, date = "" }: { step: Step; model: string | null; modelFromSession?: number | null; tool?: string | null; date?: string }) {
   /* LC-05 (R1): the place line under the title already says the harness and the day, so the rows that say them again go. */
   const said = useSaidAbove();
+  /* LP-01 Part 3: a step that started subagents says which model planned, which they ran on and the tokens they recorded. */
+  const started = subagentFactsIn(step);
   /* CN-03 H16: the model's and the harness's names open Builds filtered by them; only the underline is added. */
   const rows: { key: string; label: string; value: ReactNode }[] = [
     ...(model
-      ? [{ key: "model", label: READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
+      ? [{ key: "model", label: started ? SUBAGENT_FACT_COPY.planner : READER_SECTION_COPY.model, value: <>{<BuildsLink kind="model" name={model} testId="fact-model-link">{modelLabel(model)}</BuildsLink>}{modelFromSession ? ` · ${FULL_PROMPT_COPY.fromSession(modelFromSession)}` : null}</> }]
       : []),
+    ...(started?.models.length ? [{ key: "subagent-model", label: SUBAGENT_FACT_COPY.subagent, value: started.models.map((name, at) => <Fragment key={name}>{at > 0 ? ", " : null}<BuildsLink kind="model" name={name} testId="fact-subagent-model-link">{modelLabel(name)}</BuildsLink></Fragment>) }] : []),
+    ...(started?.tokens ? [{ key: "subagent-tokens", label: SUBAGENT_FACT_COPY.tokens, value: started.tokens }] : []),
     ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: <BuildsLink kind="harness" name={tool} testId="fact-harness-link" /> }] : []),
     ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
   ];
@@ -750,6 +756,9 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
   const sessionLine = maker && step.kind === "prompt" && Boolean(settings?.session) && Boolean(props.onExtras);
   /** CS-04 P1: a reader reads each filled optional field as a section; then the summary line under the prompt is not drawn. */
   const readerSections = mode === "reader" && !isInstructions(step) && step.kind === "prompt" && readerSectionsOf(step, tool, model, settings?.effort).length > 0;
+  /* LP-02: a prompt that defines a loop or a group: its variables and what uses it come straight after its words. The composer edits them in their own sections. */
+  const definedHere = useDefined(step, { steps: props.steps, outputs: props.outputs, onGo: props.onGo });
+  const defined = mode === "reader" ? definedHere : null;
   /** SW-10: Sent with it and Part of. A builder reads them under the words; a reader where CS-04 put them, under the response. */
   const sentWithBlock =
     step.inside && step.number.includes(".") ? (
@@ -759,8 +768,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
     ) : null;
   /* WD-04: Inputs and Outputs are the tile's tabs, read by `stepEdgesOf`. A tile sent with the prompt is an input row, so "Sent with
      it" is not a section of its own; "Step n" stays, because Inputs does not say which step a nested tile belongs to. */
-  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs }, props.outputs?.[step.id] ?? []);
-  const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo({ kind: "node", id })) : undefined;
+  const edges = instructions ? null : stepEdgesOf(step, { steps: props.steps, names: props.names ?? {}, outputs: props.outputs, groups: props.groups }, props.outputs?.[step.id] ?? []);
+  const openPiece = props.onGo ? (id: string) => props.onGo?.(refTo(edgeTarget(id, props.groups))) : undefined;
   const editsDetails = maker && step.kind === "prompt" && props.details && props.handlers;
   const editView = editsDetails ? props.details?.(step.id) : null;
   const inputsBlock = edges ? (
@@ -875,7 +884,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
         {readerKit ? <CreditLine credit={step.credit} /> : null}
         {phone && sessionTotal > 0 && inSession > 0 ? <StepProgress at={inSession} total={sessionTotal} /> : null}
       </WindowHeader>
-      <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs }}>
+      <EditEdges.Provider value={{ steps: props.steps, names: props.names, outputs: props.outputs, groups: props.groups }}>
       <ModalInset.Provider value={phone ? 0 : MODAL_PAD}>
         <HideScope sections={sectionsDrawn} values={held} scopeKey={step.id} enabled={hideOn}>
         <div data-testid="modal-body" style={bodyStyle(phone)}>
@@ -916,6 +925,7 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
             {mode === "reader" && isMessage(step) && !readerSections ? <MessageMetaLine line={metaLine(sentModelOf(step), step.settings, step.context)} /> : null}
           </Block>
           </HideSection>
+          {defined}
           {attachable ? (
             <HideSection id="attached">
             <AttachedSection
@@ -964,8 +974,8 @@ function RefinedBody({ props: given, step, prompts, phone, leaving }: { props: F
               onModel={props.handlers ? (next) => props.handlers?.onModel(step.id, next) : undefined}
             />
           ) : null}
-          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
-          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} /> : null}
+          {mode === "reader" && step.kind === "prompt" && !isInstructions(step) ? <PromptFacts step={step} model={model} modelFromSession={settings?.modelFrom === "session" && settings.session ? settings.session.number : null} tool={tool} date={group && groupKind(group) !== "legacy" ? placeDate(group.startedAt) : ""} /> : null}
+          {readerSections ? <PromptReaderSections key={`sections-${step.id}`} step={step} tool={tool} model={step.kind === "prompt" ? null : model} effort={settings?.effort} phone={phone} context={["Prompt", stepTitle(step)].join(" · ")} variablesSaid={Boolean(defined)} /> : null}
           {maker && !isInstructions(step) && step.kind === "prompt" && props.details && props.handlers ? (
             (() => {
               const view = props.details?.(step.id);

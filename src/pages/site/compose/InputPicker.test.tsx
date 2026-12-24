@@ -3,11 +3,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { buildSteps, inputRefusal, makersOf, sessionGroups } from "@/lib/build/graph";
+import { buildSteps, groupKey, inputRefusal, makersOf, sessionGroups } from "@/lib/build/graph";
 import type { NodeTree } from "@/lib/build/types";
 
 import type { InputOption } from "./detailsModel";
-import { resolveView, type ViewContext } from "./detailsView";
+import { bringTogetherOptions, resolveView, type ViewContext } from "./detailsView";
 import { InputPicker } from "./InputPicker";
 import { INPUT_PICKER_COPY, inputRowGroups, versionRows } from "./inputPickerModel";
 
@@ -42,7 +42,7 @@ describe("what the picker lists", () => {
   it("every session's pieces under their session, newest last, after the build's own files", () => {
     const groups = inputRowGroups(optionsOf("p3"));
     expect(groups.map((group) => group.head)).toEqual([INPUT_PICKER_COPY.outside, "Session 1 · The schema", "Session 2"]);
-    expect(groups.map((group) => group.rows.map((row) => row.option.key))).toEqual([["file:d1"], ["output:p1"], ["output:p2", "file:c2", `branch:${S2}`]]);
+    expect(groups.map((group) => group.rows.map((row) => row.option.key))).toEqual([["file:d1"], ["output:p1"], [`branch:${S2}`, "output:p2", "file:c2"]]);
   });
 
   it("one row per file, at its newest version before this step, with the versions to choose from newest first", () => {
@@ -78,6 +78,45 @@ describe("what the picker lists", () => {
     expect(keys("totals")).toEqual([`branch:${S2}`]);
     expect(keys("session 1")).toEqual(["output:p1"]);
     expect(keys("nothing at all")).toEqual([]);
+  });
+});
+
+describe("LP-03: a session's branch, and what a new manual step can bring together", () => {
+  const withTools = (id: string) => ({ ...contextOf(tree, id), groups: contextOf(tree, id).groups.map((group) => ({ ...group, tool: { 1: "claude-code", 2: "codex" }[group.number] ?? null })) });
+
+  it("heads name the session's tool, its title is still found, and a branch says how many steps changed something", () => {
+    const { options } = resolveView(withTools("p3")) as unknown as { options: InputOption[] };
+    const groups = inputRowGroups(options);
+    expect(groups.map((group) => group.head)).toEqual([INPUT_PICKER_COPY.outside, "Session 1 · Claude Code", "Session 2 · Codex"]);
+    expect(groups[2].rows[0]).toMatchObject({ name: "fix-totals", line: "Branch · 1 step of changes" });
+    expect(inputRowGroups(options, "the schema").map((group) => group.head)).toEqual(["Session 1 · Claude Code"]);
+  });
+
+  it("offers each session's branch, its own among them, and a step's result only where it made nothing", () => {
+    const from = contextOf(tree, "p3");
+    const keys = (after: string | null) => bringTogetherOptions(from, after).map((option) => option.key);
+    // The newest version before it; every prompt here made a file, so no result is offered.
+    expect(keys(null)).toEqual(["file:c3", `branch:${S2}`]);
+    // After Step 2 all there is came from Session 2: its branch, and the one file at its version there.
+    expect(keys("p2")).toEqual([]);
+  });
+
+  it("lists the sessions in the order work comes together, and the step's own Inputs still in build order", () => {
+    const from = withTools("p3");
+    const heads = (options: readonly InputOption[], query = "") => inputRowGroups(options, query).map((group) => group.head);
+    const late = bringTogetherOptions(from, null, { session: S2 });
+    // None ran beside another: the newest session first, a branch still before its session's pieces, and a search covers them all.
+    expect(heads(late)).toEqual(["Session 3", "Session 2 · Codex"]);
+    expect(inputRowGroups(late)[1].rows[0].name).toBe("fix-totals");
+    expect(heads(late, "session 2")).toEqual(["Session 2 · Codex"]);
+    const beside = { ...from, groups: from.groups.map((group) => ({ ...group, extras: { ...group.extras, parallelWith: from.groups.filter((other) => other !== group).map(groupKey) } })) };
+    expect(heads(bringTogetherOptions(beside, null, { session: S2 }))).toEqual(["Session 2 · Codex", "Session 3"]);
+    expect(heads((resolveView(from) as unknown as { options: InputOption[] }).options)).toEqual([INPUT_PICKER_COPY.outside, "Session 1 · Claude Code", "Session 2 · Codex"]);
+  });
+
+  it("offers nothing while only one session has something", () => {
+    const one = contextOf(tree.filter((entry) => ["p1", "c1"].includes(entry.id)), "p1");
+    expect(bringTogetherOptions({ ...one, groups: one.groups.filter((group) => group.number === 1) }, null)).toEqual([]);
   });
 });
 

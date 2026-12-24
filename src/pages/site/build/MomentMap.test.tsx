@@ -121,7 +121,7 @@ describe("MomentMap", () => {
   });
 
   it("scrolls in its own frame, never sideways", () => {
-    const { container } = draw("cli");
+    const { container } = draw("cli-plain");
     const frame = container.querySelector<HTMLElement>("[data-moment-map]") as HTMLElement;
     expect(frame.style.overflowY).toBe("auto");
     expect(frame.style.overflowX).toBe("hidden");
@@ -295,10 +295,10 @@ describe("MomentMap", () => {
 
     it("never shrinks past the desktop's size, and is drawn at 1 on a desktop", () => {
       width = widen(1400);
-      const wide = drawPhone("cli").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
+      const wide = drawPhone("cli-plain").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
       expect(wide.dataset.zoom).toBe("1");
       cleanup();
-      const desk = draw("cli").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
+      const desk = draw("cli-plain").container.querySelector<HTMLElement>("[data-map-inner]") as HTMLElement;
       expect(desk.style.width).toBe("");
       expect(desk.dataset.zoom).toBe("1");
     });
@@ -347,7 +347,7 @@ describe("MomentMap", () => {
   });
 
   it("opens every tile with Expand all and folds them with Collapse all", () => {
-    const { container, getByTestId } = draw("cli");
+    const { container, getByTestId } = draw("cli-plain");
     const button = getByTestId("moment-expand");
     expect(button.textContent).toBe("Expand all");
     fireEvent.click(button);

@@ -8,6 +8,8 @@ Reference README import rules. Follows MC-11's reader rules.
 
 The Claude Code and Codex readers place subagent and teammate work by explicit parent links (hook fields, child transcript references, thread ids) before timestamps. A teammate stays its own session linked from the step (AG Decision 2).
 
+Both readers record `order` on a step's subagents as well as on its outputs, from the one sequence the log gives, so they are numbered together (`src/lib/build/insideOrder.ts`). Where the log gives no order for one of them, leave its `order` out: the step then keeps subagents before outputs, and nothing is guessed.
+
 ## Part 2: repeated parent history
 
 A Codex child log that starts with its parent's history keeps only the child's own turns; the removed span is noted in the reader's report as counts, never text.
@@ -18,4 +20,4 @@ A Codex child log that starts with its parent's history keeps only the child's o
 
 ## Part 4: tests
 
-Fixtures: a Claude Code session with two subagents and a Stop hook loop; a Codex parent with a child whose log repeats the parent; a worktree list. Assert placement, no duplicated turns, and that nothing is run.
+Fixtures: a Claude Code session with two subagents and a Stop hook loop; a Codex parent with a child whose log repeats the parent; a worktree list. Assert placement, a plan written before the subagents numbered before them, no duplicated turns, and that nothing is run.

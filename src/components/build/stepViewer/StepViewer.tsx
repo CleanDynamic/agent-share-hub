@@ -30,6 +30,7 @@ import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
+import { BuildLinksProvider } from "../DefinedLinks";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
@@ -114,9 +115,9 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
     },
     [indexOf, steps],
   );
-  const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: "node", id: link.id })), [goTo]);
+  const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: link.session === undefined ? "node" : "session", id: link.id })), [goTo]);
   const openable = useMemo(() => new Set([...allParts(steps), ...built.map((piece) => piece.step)].map((step) => step.id)), [steps, built]);
-  const canOpen = useCallback((link: StepViewerLink) => link.item !== null || openable.has(link.id), [openable]);
+  const canOpen = useCallback((link: StepViewerLink) => link.item !== null || link.session !== undefined || openable.has(link.id), [openable]);
   const goInside = useCallback(
     (slug: string, id: string) => {
       if (slug !== build.slug) return false;
@@ -212,6 +213,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
   };
 
   return (
+    <BuildLinksProvider making={making}>
     <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <PieceActionsProvider value={menu}>
@@ -254,6 +256,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onClosed }
         </PieceActionsProvider>
       </StepViewerGoProvider>
     </div>
+    </BuildLinksProvider>
   );
 }
 

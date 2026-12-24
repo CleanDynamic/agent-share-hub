@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the card layout of every kind in the fixture (TR-01) > cli: eyebrow, title, body, footer and Open link 1`] = `
+exports[`the card layout of every kind in the fixture (TR-01) > cli-plain: eyebrow, title, body, footer and Open link 1`] = `
 [
   {
     "body": [],

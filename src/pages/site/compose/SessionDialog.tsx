@@ -29,7 +29,7 @@ import { Checkbox } from "@/components/brand/Checkbox";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { GOAL_CONDITION_MAX, GOAL_TURNS_MAX, GOAL_TURNS_MIN, TARGET_METRIC_MAX, TARGET_UNIT_MAX, type GoalTarget, type SessionGoal } from "@/lib/build/making";
 import { isIsoDay } from "@/lib/build/graph";
-import { environmentLine, proposedAccess } from "@/lib/build/sessionAccess";
+import { environmentLine, isolationOf, proposedAccess } from "@/lib/build/sessionAccess";
 import { PLUGIN_CONTAINS, PLUGIN_CONTAINS_LABEL, PLUGIN_INSTALL_MAX, PLUGIN_NAME_MAX, PLUGIN_SOURCE_MAX, SETUP_KIND_LABEL, pluginRefusal, type PluginContains, type SetupPlugin } from "@/lib/build/setup";
 import { FACTS_COPY, modelWithId, type SessionExtras } from "@/lib/build/sessionFacts";
 import { APPROVAL_MODES, APPROVALS_COPY, type ApprovalMode } from "@/lib/build/agentFields";
@@ -61,6 +61,7 @@ import {
   OutputsControl,
   ReviewControl,
   MethodControl,
+  IsolationControl,
   OwnCopyControl,
   StartedWithControl,
   TimeControl,
@@ -740,8 +741,9 @@ function Form({ view, handlers, inBuild, start, onClose, describeCall }: Omit<Se
         </OptionalField>
       ) : null}
       {h.onSessionExtras ? (
-        <OptionalField name={EXTRAS_COPY.ownCopy} summary={extras.ownCopy ?? null} phone={phone}>
+        <OptionalField name={EXTRAS_COPY.ownCopy} summary={[extras.ownCopy, isolationOf(extras)].filter(Boolean).join(" · ") || null} phone={phone}>
           <OwnCopyControl id={key} extras={extras} phone={phone} onChange={saveExtras} />
+          <IsolationControl id={`${key}-review`} extras={extras} phone={phone} onChange={saveExtras} />
         </OptionalField>
       ) : null}
       {(view.others ?? []).length > 0 && h.onSessionTogether ? (

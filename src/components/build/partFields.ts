@@ -9,7 +9,8 @@ import { MERGE_LABEL, WORKSPACE_COPY } from "@/lib/build/teamFields";
 import { modelRunLine } from "@/lib/build/modelRun";
 import { AGENT_PATTERN_LABEL, CHECK_METHOD_LABEL, SCORING_LABEL, TOGETHER_LABEL, checkReviewerText } from "@/lib/build/tileExtras";
 import { modelLabel } from "@/lib/models/registry";
-import { BEHAVIOUR_COPY, atOnceLabel, finishLabel, scheduleEndLabel, startLabel } from "@/lib/build/agentBehaviour";
+import { BEHAVIOUR_COPY, finishLabel, scheduleEndLabel, startLabel } from "@/lib/build/agentBehaviour";
+import { countWords } from "@/lib/build/teamLinks";
 import { TOOL_ACCESS_LABEL, TOOL_ACCOUNT_LABEL, accessOfPermission } from "@/lib/build/toolAccess";
 
 export interface PartField {
@@ -41,7 +42,8 @@ export const PART_FIELD_COPY = {
   purpose: "What it is for",
   starts: "When it starts",
   finishes: BEHAVIOUR_COPY.finishes,
-  atOnce: "How many at once",
+  atOnce: BEHAVIOUR_COPY.ranAtOnce,
+  atOnceLimit: BEHAVIOUR_COPY.atOnceLimit,
   handoffs: "Hands off to",
   pattern: TOGETHER_LABEL,
   teamInstructions: "Team instructions",
@@ -58,10 +60,8 @@ export const PART_FIELD_COPY = {
   runsPerCase: "Rounds of each case",
 } as const;
 
-const words = (raw: string): string => {
-  const spaced = raw.replace(/_/g, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-};
+const upper = (said: string): string => said.charAt(0).toUpperCase() + said.slice(1);
+const words = (raw: string): string => upper(raw.replace(/_/g, " "));
 
 /** The rows a kind's window adds. `names` gives an agent's name by node id (for hand-offs). */
 export function partFieldsOf(step: Step, names: Readonly<Record<string, string>> = {}): PartField[] {
@@ -74,7 +74,8 @@ export function partFieldsOf(step: Step, names: Readonly<Record<string, string>>
     add("starts", PART_FIELD_COPY.starts, step.behaviour?.starts.map(startLabel).join(", "));
     add("scheduleEnds", BEHAVIOUR_COPY.scheduleEnds, step.behaviour?.scheduleEnds ? scheduleEndLabel(step.behaviour.scheduleEnds) : null);
     add("finishes", PART_FIELD_COPY.finishes, step.behaviour?.finishes ? finishLabel(step.behaviour.finishes) : null);
-    add("atOnce", PART_FIELD_COPY.atOnce, step.behaviour && step.behaviour.atOnce !== null ? atOnceLabel(step.behaviour.atOnce) : null);
+    add("atOnce", PART_FIELD_COPY.atOnce, step.behaviour && step.behaviour.atOnce !== null ? countWords(step.behaviour.atOnce) : null);
+    add("atOnceLimit", PART_FIELD_COPY.atOnceLimit, step.atOnceLimit ? upper(countWords(step.atOnceLimit)) : null);
   }
   switch (step.kind) {
     case "tool": {

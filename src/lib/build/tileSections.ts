@@ -20,7 +20,8 @@ import { TEXT_COPY } from "./textFacts";
 import { customEntryOf, labelOf } from "./customEntry";
 import { DATASET_READER_COPY, datasetReaderOf } from "./datasetReader";
 import { REPLY_KIND_COPY, replyKindOf, replyLabelOf } from "./replyKind";
-import { agentBehaviourOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
+import { countSaid } from "./agentCounts";
+import { agentBehaviourOf, atOnceLimitOf, behaviourFromRuns, behaviourLabel, hasBehaviourKeys, mergeBehaviour, ownedOf } from "./agentBehaviour";
 import { toolAccessLine, toolAccessOf } from "./toolAccess";
 import { HARNESS_COPY } from "./harnessWords";
 import type { DetailsView } from "@/pages/site/compose/DetailsPanel";
@@ -29,6 +30,8 @@ import { goalLine } from "@/lib/build/making";
 import { HELPERS_LABEL, HELPER_JOB_LABEL } from "@/lib/build/helpers";
 import { QUESTION_TYPE_LABEL } from "@/lib/build/decision";
 import { SHAPE_HOW_LABEL } from "@/lib/build/answerShape";
+import { isolationOf } from "@/lib/build/sessionAccess";
+import { SESSION_READER_COPY } from "@/lib/build/sessionReader";
 import { ROUTE_VIEW_COPY, type RouteRow } from "@/lib/build/routeView";
 import { modelLabel } from "@/lib/models/registry";
 import { categoriesOf } from "@/lib/tools/builtInTools";
@@ -454,8 +457,10 @@ const AGENT_SECTIONS = (team: boolean): readonly SectionDef[] => [
     const payload = payloadOf(tile);
     // SW-07a P1: an agent inside a team says the team's answer for each it has not made its own.
     const team = tile.kind === "agent" ? tile.teamBehaviour?.behaviour : undefined;
-    if (hasBehaviourKeys(payload)) return one("When it starts", behaviourLabel(team ? mergeBehaviour(agentBehaviourOf(payload), team, ownedOf(payload)) : agentBehaviourOf(payload)) || null);
-    return tile.runs && tile.runs.how !== "once" ? one("When it starts", behaviourLabel(behaviourFromRuns(tile.runs))) : null;
+    const said = hasBehaviourKeys(payload)
+      ? behaviourLabel(team ? mergeBehaviour(agentBehaviourOf(payload), team, ownedOf(payload)) : agentBehaviourOf(payload))
+      : tile.runs && tile.runs.how !== "once" ? behaviourLabel(behaviourFromRuns(tile.runs)) : "";
+    return one("When it starts", [said, countSaid("limit", atOnceLimitOf(payload.at_once_limit))].filter(Boolean).join(" · ") || null);
   }),
   S("memory", "Memory", "Kept between sessions, and where", (tile) => (tile.kind === "agent" ? rows([["What it remembers", tile.setup?.memory], ["How it tidies", tile.memoryTidy], ["Changes each round", tile.changesEachRound]]) : null)),
   MODEL_RUN,
@@ -620,7 +625,7 @@ const SESSION: readonly SectionDef[] = [
     return rows([["Cost", extras.cost !== undefined ? `about ${money(extras)}` : null], ["Tokens", extras.tokens !== undefined ? extras.tokens.toLocaleString("en-GB") : null], ["Background", extras.background ? "Ran in the background" : null]]);
   }),
   S("started", "Started with", "The command that opened the session", (tile) => (tile.kind === "session" ? prose(tile.extras?.startedWith ?? "", null, { code: true, copy: true }) : null)),
-  S("own", "Own copy of the code", "The branch or folder it worked in", (tile) => (tile.kind === "session" ? one("Own copy of the code", tile.extras?.ownCopy) : null)),
+  S("own", "Own copy of the code", "The branch or folder it worked in, and how it was kept apart", (tile) => (tile.kind === "session" ? rows([[SESSION_READER_COPY.ownCopy, tile.extras?.ownCopy], [SESSION_READER_COPY.isolation, isolationOf(tile.extras ?? {})]]) : null)),
   S("together", "At the same time as", "The sessions it ran beside", (tile) => {
     if (tile.kind !== "session") return null;
     const keys = tile.extras?.parallelWith ?? [];

@@ -12,7 +12,7 @@
 
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { sentAgainOf } from "@/lib/build/attachments";
-import { sessionDetailLines, sessionFactsLine, sessionModelsOf, togetherLine } from "@/lib/build/sessionFacts";
+import { besideOf, sessionDetailLines, sessionFactsLine, sessionModelsOf, type SessionBeside } from "@/lib/build/sessionFacts";
 import { attachmentOwners, FILE_TYPE, groupKey, groupKind, makersOf, plainPreview, shownGroups, stepTitle, type SessionGroup, type Step } from "@/lib/build/graph";
 import { detectExportSource } from "@/lib/build/lovable";
 import { goalLine, toolLabel } from "@/lib/build/making";
@@ -56,8 +56,8 @@ export interface SourceSession {
   facts?: string;
   /** SV-30: the labelled lines under an open head: Access, Produced, Length, Human review. */
   lines?: string[];
-  /** CA-05 P5: "At the same time as Session 3 · own copy: fix-totals"; absent when the session says neither. */
-  together?: string;
+  /** LP-01: what ends its facts line: its branch or folder, the sessions it ran beside, and that it ran in the background. */
+  beside?: SessionBeside;
   /** CA-06 P4: the maker's colour for the session, "#RRGGBB"; absent when it has none. */
   colour?: string;
   /** CA-14 P1: the maker's title for the session; absent when it has none. */
@@ -286,6 +286,7 @@ export function sourceSessions(
     // `sessionGroups` has already turned the client and the model into their labels.
     const model = sessionModelsOf(group);
     const when = kind === "legacy" ? "" : shortDate(group.startedAt);
+    const beside = besideOf(group.extras, (other) => groups.find((candidate) => groupKey(candidate) === other)?.number);
     return {
       key,
       number: group.number,
@@ -302,7 +303,7 @@ export function sourceSessions(
       ...(group.open ? { open: group.open.problem } : null),
       ...(factsOf(group, audience) ? { facts: factsOf(group, audience) as string } : null),
       ...(sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, audience).length > 0 ? { lines: sessionDetailLines({ extras: group.extras, run: runOf(group, mine.length) }, audience) } : null),
-      ...(togetherLine(group.extras, (other) => groups.find((candidate) => groupKey(candidate) === other)?.number) ? { together: togetherLine(group.extras, (other) => groups.find((candidate) => groupKey(candidate) === other)?.number) as string } : null),
+      ...(beside ? { beside } : null),
       prompts: mine.map((step) => ({
         id: step.id,
         number: step.number,
