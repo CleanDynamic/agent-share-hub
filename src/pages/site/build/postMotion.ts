@@ -26,8 +26,6 @@ import { allOf, animateOn, DONE, motionOn, runOf, type MotionRun } from "../comp
 
 /** The panel that holds the group, when it has a ground of its own: its bottom edge slides with what is on it. */
 export const POST_PANEL = "data-post-panel";
-/** The items of the build's head: they slide when Show post makes room for itself. */
-export const BAR_ITEM = "data-bar-item";
 
 /** What of the page the motion moves and gives focus to. */
 export interface PostParts {
@@ -81,12 +79,16 @@ function beside(element: HTMLElement, known: readonly HTMLElement[] = []): HTMLE
   return out.flat();
 }
 
+/** What stands in the build's head, whatever rows hold it: its words, its chips, and List and Map. */
+const itemsOf = (box: Element): HTMLElement[] =>
+  [...box.children].flatMap((child) => (child.tagName === "DIV" && !child.hasAttribute("role") ? itemsOf(child) : child instanceof HTMLElement ? [child] : []));
+
 /** Everything a press can move, a box before what it holds. */
 function movers({ place, bar }: PostParts): HTMLElement[] {
   if (!place.current) return [];
   const outer = beside(place.current);
   if (!bar.current) return outer;
-  return [...outer, ...beside(bar.current, outer), ...bar.current.querySelectorAll<HTMLElement>(`[${BAR_ITEM}]`)];
+  return [...outer, ...beside(bar.current, outer), ...itemsOf(bar.current)];
 }
 
 /** Where things were drawn before the page changed: a box before what it holds. */

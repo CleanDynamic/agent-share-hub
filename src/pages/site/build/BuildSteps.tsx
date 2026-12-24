@@ -73,7 +73,6 @@ import { BuildList, type BuildListProps } from "../compose/BuildList";
 import { dividers, type ListResult } from "../compose/buildListModel";
 import { GroupLabelsProvider } from "../compose/groupLabels";
 import { sourceSessions } from "../compose/sourcesModel";
-import { BAR_ITEM } from "./postMotion";
 import { rowLit, useReaderPost, useSharedSelection } from "./readerSelection";
 import { addressedStep, landOnTile, landWhenDrawn, mapTileOf, useSelectionAddress } from "./selectionAddress";
 import { PickLight } from "./pickLight";
@@ -600,14 +599,14 @@ const PILLS_BELOW = 10;
 /**
  * The build's head: what it holds as a fact, Show post while the post is hidden, Expand all, and List and Map. It says that Show post is
  * drawn here (`drawsShow`), which is what lets the post hide whole. It reads the hidden post itself, so a press draws this again and
- * not the List. Its items carry `BAR_ITEM`: what moves to make room for Show post slides (`postMotion.ts`).
+ * not the List. What moves to make room for Show post slides (`postMotion.ts`).
  */
 function StepsBar({ words, phone, mapAvailable, expandAll, lens, onLens }: { words: string; phone: boolean; mapAvailable: boolean; /** Null beside the Map, and with no sessions. */ expandAll: ReactNode; lens: "list" | "map"; onLens: (lens: "list" | "map") => void }) {
   const post = useReaderPost();
   const drawsShow = post?.drawsShow;
   useLayoutEffect(() => drawsShow?.(), [drawsShow]);
   const showPost = post?.hidden ? (
-    <FilterChip id={post.showId} data-testid="show-post" label={SHOW_POST_COPY} expands={{ open: false, controls: post.groupId }} onClick={() => post.setHidden(false)} style={{ ...BAR_CHIP, ...(phone ? BAR_CHIP_PHONE : null) }} />
+    <FilterChip id={post.showId} data-testid="show-post" label={SHOW_POST_COPY} expands={{ open: false, controls: post.groupId }} onClick={() => post.setHidden(false)} style={{ ...BAR_CHIP, ...(phone ? { ...BAR_CHIP_PHONE, marginRight: expandAll ? 0 : PHONE_MARGIN } : null) }} />
   ) : null;
   const drawn = mapAvailable || expandAll || showPost;
   const lenses: { value: "list" | "map"; label: string }[] = [
@@ -616,7 +615,7 @@ function StepsBar({ words, phone, mapAvailable, expandAll, lens, onLens }: { wor
   ];
   return (
     <div ref={post?.parts.bar} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-      <h2 data-testid="steps-meta" {...{ [BAR_ITEM]: "" }} style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
+      <h2 data-testid="steps-meta" style={{ ...text(20, 600, t.text), lineHeight: "24px", margin: 0, ...(phone ? { letterSpacing: "-0.01em" } : null) }}>
         {words}
       </h2>
       {phone && drawn ? (
@@ -625,11 +624,11 @@ function StepsBar({ words, phone, mapAvailable, expandAll, lens, onLens }: { wor
         <div style={{ flexBasis: `calc(100% + ${2 * PHONE_MARGIN}px)`, margin: `-8px -${PHONE_MARGIN}px -4px`, display: "flex", flexWrap: "wrap", alignItems: mapAvailable ? "flex-end" : "center", justifyContent: "space-between", minWidth: 0 }}>
           {mapAvailable ? (
             /* The pills keep a margin's width clear after Map; the chips need half of it, which is what lets all four stand in one row at 390. */
-            <div {...{ [BAR_ITEM]: "" }} style={{ minWidth: 0, marginRight: -PHONE_MARGIN / 2 }}>
+            <div style={{ minWidth: 0, marginRight: -PHONE_MARGIN / 2 }}>
               <PhonePills<"list" | "map"> label="How to look at the build" pills={lenses} value={lens} onChange={onLens} />
             </div>
           ) : null}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", paddingRight: PHONE_MARGIN, paddingBottom: mapAvailable ? PILLS_BELOW : 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", paddingBottom: mapAvailable ? PILLS_BELOW : 0 }}>
             {showPost}
             {expandAll}
           </div>
@@ -640,11 +639,7 @@ function StepsBar({ words, phone, mapAvailable, expandAll, lens, onLens }: { wor
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {showPost}
           {expandAll}
-          {mapAvailable ? (
-            <div {...{ [BAR_ITEM]: "" }}>
-              <Segmented<"list" | "map"> label="How to look at the build" items={lenses} value={lens} onChange={onLens} size={28} fontSize={13} />
-            </div>
-          ) : null}
+          {mapAvailable ? <Segmented<"list" | "map"> label="How to look at the build" items={lenses} value={lens} onChange={onLens} size={28} fontSize={13} /> : null}
         </div>
       ) : null}
     </div>
@@ -748,11 +743,10 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     sessions.length > 0 ? (
       <FilterChip
         data-testid="expand-all"
-        {...{ [BAR_ITEM]: "" }}
         label={allOpen ? EXPAND_ALL_COPY.collapse : EXPAND_ALL_COPY.expand}
         on={allOpen}
         onClick={toggleAll}
-        style={{ ...BAR_CHIP, ...(phone ? BAR_CHIP_PHONE : null) }}
+        style={{ ...BAR_CHIP, ...(phone ? { ...BAR_CHIP_PHONE, marginRight: PHONE_MARGIN } : null) }}
       />
     ) : null;
   /* CA-14 P6: a build with three sessions or more has the session list for its readers; it costs them nothing, so it is always on. */
