@@ -14,11 +14,13 @@ export interface ImportedFacts {
   /** The worktree it worked in, when its folder or the list of worktrees says so. A branch alone never does. */
   worktree?: string;
   branch?: string;
+  /** LP-08: its own name in the team it was started in. */
+  agent?: string;
   /** What the record says started it: another session's `log`, or a team's name. */
   launched_from?: string;
 }
 
-const KEYS = ["log", "repository", "worktree", "branch", "launched_from"] as const;
+const KEYS = ["log", "repository", "worktree", "branch", "agent", "launched_from"] as const;
 const FACT_MAX = 200;
 
 const said = (value: unknown): string => (typeof value === "string" ? value.trim().slice(0, FACT_MAX) : "");

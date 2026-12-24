@@ -27,7 +27,7 @@
 //   22-mob-parallel      the build at 390, Session 4         LP-12
 //   23-mob-loop          the same, Session 6                 LP-12
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
@@ -35,6 +35,8 @@ import { beforeProposal } from "../fixtures/map-visualiser/loops";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { draftSeed } from "../map-visualiser/composer";
 import { signIn } from "../pagestate/network";
+import { writeZip } from "../../src/lib/build/zip";
+import { readIntakeFile } from "../../supabase/functions/_shared/intake/read-file.ts";
 import { contactSheet } from "../tile-rule/sheet";
 
 const OUT = "test-results/loops";
@@ -500,7 +502,61 @@ test.describe("the loops walk", () => {
       await close();
     });
   }
-  test.fixme("LP-08: the readers keep parentage, and take a repeated history out", async () => {});
+  /* Not pictures: two real files, dropped on /compose/start, read by the function's own code. */
+  const LP08 = "supabase/functions/_shared/intake/readers/fixtures/lp-08";
+  for (const [name, files, words, tasks] of [
+    ["claude-code-loop", ["session.jsonl", "subagents/agent-c3a1.jsonl", "subagents/agent-d4b2.jsonl", ".claude/settings.json", "worktrees.txt"], "2 prompts", ["Survey the readers", "Survey the writers"]],
+    ["codex-child", ["session.jsonl", "threads/child.jsonl"], "2 prompts", ["checker"]],
+  ] as const) {
+    test(`LP-08: the readers keep parentage, and take a repeated history out (${name})`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: "dark", reducedMotion: "reduce" });
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
+      const db = await installFakeDb(page, live(draftSeed("cli") as Record<string, unknown[]>), {
+        functions: {
+          "parse-transcript": (body) => {
+            const file = readIntakeFile(String(body.raw_text), { session_id: "5e551000-0000-4000-8000-000000000011" }, new Set(["text", "command"]));
+            if (file.kind !== "read") throw new Error("refused");
+            return file.result;
+          },
+        },
+      });
+      await signIn(page);
+      await page.goto("/compose/start", { waitUntil: "load" });
+      await page.getByRole("button", { name: "Choose a file" }).waitFor({ timeout: 90_000 });
+      const zip = writeZip(files.map((file) => ({ path: `session/${file}`, data: new TextEncoder().encode(readFileSync(`${LP08}/${name}/${file}`, "utf8")) })));
+      await page.locator('input[type="file"][accept*=".jsonl"]').setInputFiles({ name: "session.zip", mimeType: "application/zip", buffer: Buffer.from(zip) });
+      const review = page.locator('[data-visual-slot="intake-proposal"]');
+      await expect(review).toContainText(words);
+      if (name === "codex-child") await expect(review).toContainText("records repeated from the session that started it were left out");
+      await frame(page, `lp-08-review-${name}`);
+      await page.getByRole("button", { name: /^Add \d+ to the draft$/ }).click();
+      await expect(page).toHaveURL(/\/compose\/[0-9a-f-]{36}$/);
+      await page.getByTestId("sandbox-build-head-row").or(page.getByTestId("step-card")).first().waitFor({ timeout: 90_000 });
+      const build = new URL(page.url()).pathname.split("/").pop();
+      const made = (db.tables.get("build_nodes") ?? []).filter((node) => node.build_id === build);
+      const first = (kind: string) => made.filter((node) => node.type === kind);
+      expect(first("agent_config").map((node) => node.title)).toEqual(tasks);
+      for (const task of tasks) await expect(page.getByText(task).first()).toBeVisible();
+      if (name === "claude-code-loop") {
+        const panel = page.getByTestId("proposal-panel");
+        await expect(panel).toContainText("2 agents");
+        await panel.getByRole("button", { name: "Not now" }).click();
+        await expect(panel).toContainText("The Stop hook started 2 more turns");
+        await frame(page, `lp-08-proposal-${name}`);
+        await panel.getByRole("button", { name: "Group them" }).click();
+        await expect(page.locator('[data-testid="link-group"][data-group-kind="loop"]').first()).toBeVisible();
+        const file = (db.tables.get("build_nodes") ?? []).find((node) => node.build_id === build && node.type === "code") as { payload: { filename?: string; defines?: string[] } };
+        expect(file.payload.filename).toBe(".claude/settings.json");
+        expect(file.payload.defines).toHaveLength(1);
+      }
+      await frame(page, `lp-08-composer-${name}`);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  }
   test.fixme("LP-09: a turn is pinned to the version it used (08)", async () => {});
   test.fixme("LP-10: Copy gives what runs (09)", async () => {});
   test.fixme("LP-11: the map's bracket and join", async () => {});

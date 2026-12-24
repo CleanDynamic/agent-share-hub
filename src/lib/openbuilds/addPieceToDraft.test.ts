@@ -6,7 +6,7 @@ const added = vi.fn();
 vi.mock("@/lib/build/addSession", () => ({ addSessionCopy: (id: string, copy: { key: string; tiles: unknown[] }) => added(id, copy) }));
 vi.mock("@/lib/build/fromLibrary", () => ({ sessionCopyOf: (item: { ref: string; snapshot: { prompts: unknown[] } }) => ({ key: `typed-${item.ref}`, meta: {}, tiles: item.snapshot.prompts }) }));
 vi.mock("@/lib/build/builds", () => ({ getBuildHeader: async () => ({ making }) }));
-vi.mock("@/lib/build/making", () => ({ patchMaking: (id: string, change: unknown) => patchMaking(id, change), sessionsMetaOf: () => ({}) }));
+vi.mock("@/lib/build/making", async (original) => ({ ...(await original<object>()), patchMaking: (id: string, change: unknown) => patchMaking(id, change), sessionsMetaOf: () => ({}) }));
 vi.mock("@/lib/library/savedItems", () => ({
   currentSnapshotOf: async ({ ref }: { ref: string }) => {
     const nodes = ["1", "2"].map((n) => ({ id: `${ref}-p${n}`, type: "prompt", payload: { text: `Prompt ${n}` } }));

@@ -36,9 +36,9 @@ import { firstWords, madeFilesOf } from "./graph";
 import { defaultWorkstream, orderWithNewSession, workstreamKeyOf } from "./workstreams";
 import { storedWorkstreamsOf } from "./making";
 import { getSessionOrder, setCollapsed, setSessionOrder } from "./sessionLayout";
-import { getNodeTree } from "./nodes";
+import { getNodeTree, upsertNode } from "./nodes";
 import { filesByHash, groupBatches, groupRows, itemsOfPrompt, proposalPlacesFiles, rowsOfGroups, type GroupRows, type ImportItem } from "./importGroups";
-import { runMeta, runOfProposal, runTiles, withRun, type ImportRun } from "./importRun";
+import { runMeta, runOfProposal, runTiles, teammateOf, withRun, type ImportRun, type Teammate } from "./importRun";
 import { recordCreatedVia } from "./provenance";
 import { buildLayerError, type BuildNodeInsert, type NodeTree } from "./types";
 
@@ -356,6 +356,24 @@ function inSession(groups: readonly GroupRows[], key: string): GroupRows[] {
   return groups.map((group) => ({ ...group, prompt: own(group.prompt), files: group.files.map(own), ...(group.inside ? { inside: group.inside.map(own) } : null) }));
 }
 
+const TEAM = "team:";
+/** LP-08: the session of the build that is this teammate: the one whose own records give it that name in that team. */
+export function sessionOfMate(making: unknown, mate: Teammate): string | null {
+  const found = Object.entries(sessionsMetaOf(making)).filter(([, { imported }]) => imported?.agent === mate.name && imported.launched_from === `${TEAM}${mate.team}`);
+  return found.length === 1 ? found[0][0] : null;
+}
+
+/** The subagents of the build that say this session is theirs and are linked to none yet. */
+export function stepsOfMate(tree: readonly NodeTree[], facts: Pick<NonNullable<ImportRun["facts"]>, "agent" | "launched_from">): NodeTree[] {
+  if (!facts.agent || !facts.launched_from?.startsWith(TEAM)) return [];
+  const team = facts.launched_from.slice(TEAM.length);
+  return tree.flatMap((node) => {
+    const mate = teammateOf((node.source_ref as { teammate?: unknown } | null)?.teammate);
+    const mine = mate?.name === facts.agent && mate?.team === team && !(node.payload as { teammate_session?: unknown } | null)?.teammate_session;
+    return [...(mine ? [node] : []), ...stepsOfMate(node.children ?? [], facts)];
+  });
+}
+
 /** The writes of one session into a build, whoever it comes from; undone as a whole if any of them fails. */
 async function writeSession({ buildId, sessionKey: importId, model, prompts, ran = null, isNew, workstream, credit = null, run, onProgress, beforeStats }: WriteSessionInput): Promise<AddSessionResult> {
   const written: string[] = [];
@@ -380,13 +398,14 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, ran
     const last = !replaced && !part;
 
     const groupsFrom = (from: readonly NodeTree[]): GroupRows[] => {
-      const groups = withRun(promptGroups(buildId, importId, model, prompts, nextTopPosition(from), credit, from, last), ran);
+      const groups = withRun(promptGroups(buildId, importId, model, prompts, nextTopPosition(from), credit, from, last), ran, undefined, (mate) => sessionOfMate(making, mate));
       const placed = rowsOfGroups(groups).filter((row) => row.parent_id === null).length;
-      return [...inSession(groups, importId), ...runTiles(ran, buildId, importId, nextTopPosition(from) + placed)];
+      return [...inSession(groups, importId), ...runTiles(ran, buildId, importId, nextTopPosition(from) + placed, undefined, groups, from)];
     };
 
     // The tiles, at the end of the draft. A second writer taking the position first is read again and tried once more.
     let ids: string[];
+    let held = tree;
     let groups = groupsFrom(tree);
     try {
       onProgress?.({ done: 0, total: groups.length });
@@ -394,6 +413,7 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, ran
     } catch (cause) {
       if (!isUniqueViolation(cause)) throw buildLayerError("addSessionToBuild (tiles)", cause);
       const fresh = await getNodeTree(buildId);
+      held = fresh;
       groups = groupsFrom(fresh);
       ids = await insertTiles(groups, onProgress).catch((again) => {
         throw buildLayerError("addSessionToBuild (tiles)", again);
@@ -410,7 +430,7 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, ran
     }
     // CA-12: an entry in sessions_meta marks a session added this way, so its head is drawn even when it is the only one.
     if (!sessionsMetaOf(making)[importId]) {
-      await setSessionMeta(buildId, importId, { tool: null, date: "", ...(part ? { workstream: part } : null), ...(credit ? { contributor_id: credit } : null), ...runExtras(run), ...runMeta(ran, importId, groups) });
+      await setSessionMeta(buildId, importId, { tool: null, date: "", ...(part ? { workstream: part } : null), ...(credit ? { contributor_id: credit } : null), ...runExtras(run), ...runMeta(ran, importId, groups, held) });
       marked = true;
     }
     const collapsed = startsCollapsed(prompts.length);
@@ -442,6 +462,13 @@ async function writeSession({ buildId, sessionKey: importId, model, prompts, ran
     } else await patchMaking(buildId, (made) => ({ session_order: orderNow(made, rows) })).catch((cause) => console.warn("[addSession] order not kept in making", cause));
     // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
     if (collapsed) await setCollapsed(buildId, importId, true).catch((cause) => console.warn("[addSession] fold not kept in making", cause));
+
+    // LP-08: a teammate's session is linked from the step that started it, which came in with another session.
+    for (const step of ran?.facts ? stepsOfMate(held, ran.facts) : []) {
+      const { children: _children, ...row } = step;
+      // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)
+      await upsertNode({ ...row, payload: { ...(row.payload as Record<string, Json>), teammate_session: importId } as Json }).catch((cause) => console.warn("[addSession] teammate not linked", cause));
+    }
 
     await beforeStats?.();
     // eslint-disable-next-line no-console -- a deliberate, structured log that its tests assert (SV-26)

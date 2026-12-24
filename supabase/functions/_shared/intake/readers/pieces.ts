@@ -94,6 +94,10 @@ export interface SubagentPiece {
   ref: Partial<SourceRef>;
   /** The subagent that started it, when the step's own harness did not. */
   started_by?: string | null;
+  /** LP-08: its place in the step, held when its call was read (`reserve`). Null: the log gives none, and none is guessed. */
+  order?: number | null;
+  /** LP-08: a teammate is a session of its own. This is the name that session's records give it, never its work. */
+  teammate?: { team: string; name: string } | null;
 }
 
 export interface CodePiece {
@@ -107,6 +111,8 @@ export interface CodePiece {
   at: string | null;
   ref: Partial<SourceRef>;
   subagent?: string | null;
+  /** LP-08: its place in the step, when it was held before the piece could be read. */
+  order?: number | null;
 }
 
 // -----------------------------------------------------------------------------
@@ -172,7 +178,10 @@ export class SessionDraft<Source extends string> {
 
   #turn = 0;
   #step: ProposedEvent<Source, "prompt"> | null = null;
-  #order = 0;
+  /** LP-08: how many places each step has given out, by its turn. */
+  #orders = new Map<number, number>();
+  /** False while what is read has a sequence of its own, apart from the step's. */
+  #ordered = true;
   #unplaced = 0;
   #mint = createLocalIdMinter();
   #codeByPath = new Map<string, string>();
@@ -218,7 +227,6 @@ export class SessionDraft<Source extends string> {
     };
     this.events.push(event);
     this.#step = event;
-    this.#order = 0;
   }
 
   /**
@@ -252,18 +260,29 @@ export class SessionDraft<Source extends string> {
     return this.#step;
   }
 
-  /** Places what `fn` adds in `step` (or on the session, for null), then returns to the open step. */
-  within<T>(step: ProposedEvent<Source, "prompt"> | null, fn: () => T): T {
-    const open = this.#step;
-    const order = this.#order;
+  /**
+   * Places what `fn` adds in `step` (or on the session, for null), then returns to the open step. `ordered: false` when the step's own log
+   * does not say where in it the work fell: then no place is given.
+   */
+  within<T>(step: ProposedEvent<Source, "prompt"> | null, fn: () => T, { ordered = true }: { ordered?: boolean } = {}): T {
+    const [open, was] = [this.#step, this.#ordered];
     this.#step = step;
-    this.#order = step === null ? 0 : this.nodes.filter((n) => n.source_ref.index === step.source_ref.index).length;
+    this.#ordered = ordered;
     try {
       return fn();
     } finally {
       this.#step = open;
-      this.#order = open === null ? 0 : (open === step ? this.#order : order);
+      this.#ordered = was;
     }
+  }
+
+  /** LP-08: the open step's next place, held for a piece whose call is read now and whose content comes later. Null outside a step. */
+  reserve(): number | null {
+    if (this.#step === null || !this.#ordered) return null;
+    const turn = this.#step.source_ref.index;
+    const next = (this.#orders.get(turn) ?? 0) + 1;
+    this.#orders.set(turn, next);
+    return next;
   }
 
   /** A node already added, to fill in what its result recorded. */
@@ -304,13 +323,12 @@ export class SessionDraft<Source extends string> {
   }
 
   /** The step a piece goes in: its turn and the next order inside it, or the session with no order. */
-  #place(): { index: number; order: number | null } {
+  #place(held?: number | null): { index: number; order: number | null } {
     if (this.#step === null) {
       this.#unplaced += 1;
       return { index: 0, order: null };
     }
-    this.#order += 1;
-    return { index: this.#step.source_ref.index, order: this.#order };
+    return { index: this.#step.source_ref.index, order: held === undefined ? this.reserve() : held };
   }
 
   #completeness(c: Completeness): Completeness | undefined {
@@ -367,7 +385,7 @@ export class SessionDraft<Source extends string> {
   }
 
   code(piece: CodePiece): string {
-    const { index, order } = this.#place();
+    const { index, order } = this.#place(piece.order);
     const filename = displayPath(piece.path, this.cwd);
     const earlier = this.#codeByPath.get(piece.path) ?? null;
     const known = piece.source !== null;
@@ -396,12 +414,13 @@ export class SessionDraft<Source extends string> {
   }
 
   subagent(piece: SubagentPiece): string {
-    const { index, order } = this.#place();
-    const payload: Record<string, unknown> = { order, subagent: true, agent_id: piece.agent_id, system_prompt: piece.task ?? "" };
+    const { index, order } = this.#place(piece.order);
+    const payload: Record<string, unknown> = { ...(order === null ? {} : { order }), subagent: true, agent_id: piece.agent_id, system_prompt: piece.task ?? "" };
     if (piece.model) payload.model = piece.model;
     if (piece.returned) payload.returned = piece.returned.slice(0, RETURNED_CHARS);
     if (piece.messages > 0) payload.messages = piece.messages;
     if (piece.started_by) payload.started_by = piece.started_by;
+    if (piece.teammate) payload.teammate = piece.teammate;
     const completeness = this.#completeness({ secrets_removed: secretsIn(piece.task, piece.returned) });
     if (completeness) payload.completeness = completeness;
     if (piece.at) payload.recorded_at = piece.at;
@@ -425,6 +444,10 @@ export class SessionDraft<Source extends string> {
 
   /** Closes the reading: the pieces no step holds are said once, as a doubt. */
   finish(): void {
+    // A place held for a piece that never came leaves no gap.
+    const places = new Map<number, ProposedNode<Source>[]>();
+    for (const node of this.nodes) if (typeof node.payload.order === "number") places.set(node.source_ref.index, [...(places.get(node.source_ref.index) ?? []), node]);
+    for (const inside of places.values()) [...inside].sort((a, b) => (a.payload.order as number) - (b.payload.order as number)).forEach((node, at) => { node.payload.order = at + 1; });
     if (this.#unplaced > 0) {
       this.reading.grouping_doubts.push(
         `${this.#unplaced} ${this.#unplaced === 1 ? "piece was" : "pieces were"} recorded before the first prompt: Producing step not recorded.`,

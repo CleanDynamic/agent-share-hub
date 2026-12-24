@@ -39,6 +39,7 @@ const LEFT_OUT: Record<string, readonly [string, string]> = {
   secrets_removed: ["secret was removed", "secrets were removed"],
   continued_session_not_supplied: ["session it continues in isn't in the file", "sessions it continues in aren't in the file"],
   spilled_output_not_supplied: ["long output is in a file that wasn't sent", "long outputs are in files that weren't sent"],
+  parent_history_repeated: ["record repeated from the session that started it was left out", "records repeated from the session that started it were left out"],
   subagent_log_not_supplied: ["subagent's own log wasn't sent", "subagents' own logs weren't sent"],
   thinking_not_carried: ["note of the model's thinking was left out", "notes of the model's thinking were left out"],
   tool_activity_not_carried: ["tool call is kept by name only", "tool calls are kept by name only"],
@@ -53,6 +54,8 @@ export const RUN_TOO_LARGE = "run_data_too_large";
 
 /** Said once, with no count. */
 const SAID_ONCE: Record<string, string> = {
+  log_may_lag: "The log was sent while the session was open, so its last messages may be missing.",
+  parent_history_not_told_apart: "The session starts with the history of the one that started it, and that log isn't here to compare. Some steps may be repeated.",
   model_not_recorded: "The file doesn't name the model.",
   [RUN_TOO_LARGE]: "n8n left this run's data out because it was too large. Get the run again with ignoreDataSizeLimit=true, then add that file.",
   outcome_not_recorded: "The file doesn't say how each command ended.",

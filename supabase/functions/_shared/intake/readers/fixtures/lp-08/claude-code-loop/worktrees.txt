@@ -1,0 +1,7 @@
+worktree /home/dev/typed-config
+HEAD 4f1c2ab09d3e5f60718293a4b5c6d7e8f9012345
+branch refs/heads/main
+
+worktree /home/dev/config-reviews
+HEAD 5a2d3bc10e4f60718293a4b5c6d7e8f901234567
+branch refs/heads/review/messages

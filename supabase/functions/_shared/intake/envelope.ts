@@ -233,6 +233,8 @@ export interface ProposedPlace {
   repository?: string;
   worktree?: string;
   branch?: string;
+  /** LP-08: its own name in the team it was started in. */
+  agent?: string;
   /** What the record says started it: another session's `log`, or "team:" and the team's name. */
   launched_from?: string;
   /** Its first and last recorded times, as UTC. Absent when any of them does not say its zone. */
@@ -248,6 +250,11 @@ export interface ProposedRepeat {
   turns: number[];
   /** How many times it started one. */
   times: number;
+  /**
+   * LP-08: what the import holds that sets it up: a piece (a settings file, a script), by its local id, or the step it was set up in
+   * (`/loop`, a scheduled task), by its turn. Absent when the import holds neither.
+   */
+  defined_by?: { piece: string } | { turn: number };
 }
 
 /** LP-07: agents one step started from one setup. */
@@ -256,6 +263,8 @@ export interface ProposedStart {
   /** The setup's name as the call gives it; null when it names none. */
   setup: string | null;
   agents: number;
+  /** LP-08: how many of them were started after a plan written in the same step. */
+  after_plan?: number;
 }
 
 /**
