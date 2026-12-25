@@ -15,16 +15,22 @@ import { SNAPSHOT_MAX_BYTES } from "@/lib/social/work";
 import { GROUP_NODES_MAX_BYTES, groupSnapshotOf } from "@/lib/build/groupSnapshot";
 import { groupPlaces, shownNumberOf, stepGroups, STEP_GROUP_COPY } from "@/lib/build/stepGroups";
 
+/** RP-02: what a piece is on a repost. A browser writes only `own`; the database works out the other two from what was pressed. */
+type Role = { role?: "own" };
+
 export type AttachmentInput =
-  | { kind: "build"; buildId: string }
-  | { kind: "part"; buildId: string; partKey: string }
-  | { kind: "session"; buildId: string; sessionKey: string }
-  | { kind: "step"; buildId: string; nodeId: string }
+  | ({ kind: "build"; buildId: string } & Role)
+  | ({ kind: "part"; buildId: string; partKey: string } & Role)
+  | ({ kind: "session"; buildId: string; sessionKey: string } & Role)
+  | ({ kind: "step"; buildId: string; nodeId: string } & Role)
   | { kind: "media"; mediaPath: string; mediaKind: "image" | "video" | "file" }
   /** CS-10: a reply's suggested edit of one step of a published build. `snapshot` is the edited copy and keeps the piece as it was. */
   | { kind: "suggestion"; buildId: string; nodeId: string; snapshot: Record<string, unknown> }
   /** CM-06: a step written in the reply itself. It names no build: the snapshot is the step (replySteps.ts). */
   | { kind: "reply_step"; snapshot: Record<string, unknown> };
+
+/** RP-02: words passed on, or answered, as a repost carries them. Nobody attaches one: only `create_repost` writes it. */
+export type PassedOnPost = { kind: "post"; postId: string; role: "original" | "earlier" };
 
 const findNode = (tree: readonly NodeTree[], id: string): NodeTree | null => {
   for (const node of tree) {
@@ -58,8 +64,9 @@ export function groupStepSnapshot(tree: NodeTree[], node: NodeTree, build: Param
 }
 
 /** One attachment as create_post takes it. Reads the build only for work, and builds a copy only when the build is a draft. */
-export async function attachmentPayload(input: AttachmentInput): Promise<Record<string, unknown>> {
+export async function attachmentPayload(input: AttachmentInput | PassedOnPost): Promise<Record<string, unknown>> {
   if (input.kind === "media") return { kind: "media", media_path: input.mediaPath, media_kind: input.mediaKind };
+  if (input.kind === "post") return { kind: "post", ref_post_id: input.postId, role: input.role };
   // The database knows it by `"suggestion": true` in the snapshot (supabase/migrations/20261205120000_cs10_post_pieces.sql).
   if (input.kind === "suggestion") return { kind: "step", build_id: input.buildId, node_id: input.nodeId, snapshot: { ...input.snapshot, suggestion: true } };
   // CM-06: the reply's own step, stored as its snapshot alone (supabase/migrations/20261217120000_cm06_reply_steps.sql).
@@ -71,6 +78,7 @@ export async function attachmentPayload(input: AttachmentInput): Promise<Record<
     ...(input.kind === "step" ? { node_id: input.nodeId } : null),
     ...(input.kind === "part" ? { part_key: input.partKey } : null),
     ...(input.kind === "session" ? { session_key: input.sessionKey } : null),
+    ...(input.role ? { role: input.role } : null),
   };
 
   // A build the writer cannot read (someone else's draft) reads as null: it goes as a reference and the database refuses it.

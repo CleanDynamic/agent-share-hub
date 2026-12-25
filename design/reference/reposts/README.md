@@ -68,6 +68,9 @@ post_attachments +  kind 'post', with ref_post_id uuid null (ON DELETE SET NULL)
                  +  role 'original' | 'earlier' | 'own'        -- null on attachments that exist today
                  +  removed 'step' | 'session' | 'build' | 'builder' | null
                  +  seen_steps int null                        -- a session's step count when it was reposted
+                 +  site_hidden boolean null                   -- while hidden: by a site admin, or by a space moderator
+
+site_hidden_steps                        -- steps a site admin has hidden: node_id, hidden_by, hidden_at
 
 build_comment_work                       -- the writer's own pieces on a build's comment
   comment_id, position, kind ('build' | 'session' | 'step'), build_id, session_key, node_id, snapshot, removed
@@ -76,7 +79,8 @@ build_comment_work                       -- the writer's own pieces on a build's
 - **A thread's later posts are children of the first**, `parent_id` the first post's id, by the same author, with `thread_position` set. Every reader that means "a reply" adds `thread_position IS NULL`: the reply count, reply groups in the feed, reply notifications, follows, the profile's Replies.
 - **What a repost with words carries**, in order: the post it answers if there is one (`role 'earlier'`, kind `post`), the original (`role 'original'`), then the writer's own pieces (`role 'own'`). The older words are read by walking `earlier`, at most ten back. The original is always one read away.
 - **A step in a repost with words keeps a copy**, so the words still make sense after an edit. **The database makes that copy, never the browser**: it is someone else's work under someone else's name, and a copy from the browser could be changed. Sessions and builds are always shown live.
-- **Counts:** a thing's repost count is plain reposts that stand, plus posts that carry it as their original and stand.
+- **Counts:** a thing's repost count is plain reposts that stand, plus posts that carry it as their original and stand. A repost is not a use: "Used in" leaves out what is reposted, and counts a step someone attaches as their own work.
+- **Hiding:** a site admin who hides a step hides it in every repost with words too, plain reposts of it stop showing, and it can't be reposted. Only a site admin undoes that, and the reposts come back. A space moderator's hide reaches nothing in a repost. The build isn't touched by either.
 
 ## The feed's rules
 
@@ -126,13 +130,14 @@ On screen: Repost, Undo repost, Add your words, Add another post, Add to the thr
 | A key or password found | The post check's own words | Nothing is posted |
 | Draft work in the box | Readers get a copy. The rest of your draft stays private. | |
 | Step edited later | Changed since · See Step 4 now | The copy stays, the link opens the live step |
-| Session changed later | 5 steps now | The session is live |
+| Session changed later | 5 steps now | The session is live. The number is the live count; with no count stored there is no line |
 | Step, session or build gone | Step removed, Session removed, Build removed | The words stay |
 | Builder took the work out | Removed by the builder | The words stay |
 | Earlier post deleted | Post removed | Its place is kept |
 | Someone you blocked | Post from someone you blocked | No name, no way to open it |
 | Someone who blocked you | Post unavailable | Doesn't say why |
 | Hidden by a moderator | Post hidden | Can't be reposted |
+| Step hidden by a site admin | Step hidden | The words stay. The step can't be reposted, and plain reposts of it don't show |
 
 ## Sizes
 

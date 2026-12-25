@@ -88,6 +88,8 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
   "vision-openbuilds": lazy(() => import("./VisionOpenBuilds")),
   /* CS-00: the bakery build with the real List, post and windows, one state per `?shot=` (no board is compared). */
   connected: lazy(() => import("./ConnectedDemo")),
+  /* RP-00: one state per picture of the reposts series, `?shot=<picture>` (no board is compared). */
+  reposts: lazy(() => import("./RepostsDemo")),
   /* CN-12: the places that used to end, `?place=gone|compare|notfound|posted|empty|variables|row|email|draft`. */
   "dead-ends": lazy(() => import("./DeadEndsDemo")),
 };
@@ -96,7 +98,7 @@ const VIEWS: Record<string, LazyExoticComponent<ComponentType<DesignPageProps>> 
 const isVision = (page: string): boolean => page.startsWith("vision-");
 
 /** Entries that draw their own room and are not wrapped in the site frame (Sign in draws the bare one itself). */
-const UNFRAMED = new Set(["backdrop", "signin", "connected"]);
+const UNFRAMED = new Set(["backdrop", "signin", "connected", "reposts"]);
 
 /** UI-P91: `build-steps?part=steps` is the Map board, a bare surface the dev page draws itself. */
 const isBare = (page: string, search: string): boolean => page === "build-steps" && new URLSearchParams(search).get("part") === "steps";
@@ -135,7 +137,7 @@ const CHROME: Record<string, Partial<DevChromeOptions>> = {
 
 const WIDTH: Record<DesignViewport, number> = { desktop: 1440, mobile: 390 };
 /** Pages drawn at the window's own width, whatever `viewport` says. */
-const FLUID_PAGES = new Set(["connected", "vision-openbuilds"]);
+const FLUID_PAGES = new Set(["connected", "vision-openbuilds", "reposts"]);
 
 export default function KitPages() {
   useSaidCheck(); // LC-00: `?said=1` outlines every line R1 would leave out.

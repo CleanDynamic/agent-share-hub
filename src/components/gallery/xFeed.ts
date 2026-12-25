@@ -33,7 +33,7 @@ export interface XFeedMetrics {
   icon: number;
   count: number;
   hit: number;
-  /** Comment, Rebuild and Like as a share of the text column; Save sits at its right edge. */
+  /** Comment, Repost (Rebuild until reposts are live) and Like as a share of the text column; Save sits at its right edge. */
   positions: readonly [number, number, number];
   /** Between two posts of an opened thread. */
   threadGap: number;

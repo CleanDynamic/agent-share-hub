@@ -1,0 +1,68 @@
+// RP-00 Part 3: the reposts walk. It opens the dev state of each picture in design/reference/reposts/pictures/ at 390 and 1440 in both
+// themes, takes a frame of every one that is drawn, and lays each frame beside its picture on a contact sheet. A picture whose prompt
+// has not run yet has no frame, and its sheet says "Not taken yet". Frames go to test-results/reposts/, sheets to
+// test-results/reposts/sheets/.
+//
+// Each later prompt has its own step below, empty until that prompt fills it and turns it on. Those steps use the site itself, on
+// `REPOSTS_SEED` (src/dev/fixtures/reposts/), signed in as Kit.
+import { expect, test } from "@playwright/test";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+
+import { REPOSTS_SHOTS } from "../../src/pages/dev/repostsShots";
+import { contactSheet } from "../tile-rule/sheet";
+
+const OUT = "test-results/reposts";
+const SHEETS = `${OUT}/sheets`;
+const PICTURES = "design/reference/reposts/pictures";
+const SIZES = [
+  { name: "desktop", width: 1440, height: 1000, phone: false },
+  { name: "phone", width: 390, height: 844, phone: true },
+] as const;
+
+test.describe("the reposts walk", () => {
+  // The sheets read the frames the steps before them take.
+  test.describe.configure({ mode: "serial" });
+  test.beforeAll(() => mkdirSync(SHEETS, { recursive: true }));
+
+  for (const size of SIZES) {
+    for (const theme of ["dusk", "noon"] as const) {
+      test(`RP-00: every picture's state opens, ${size.name}, ${theme}`, async ({ browser }) => {
+        test.setTimeout(300_000);
+        const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 2, isMobile: size.phone, hasTouch: size.phone, reducedMotion: "reduce" });
+        const page = await ctx.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
+        for (const shot of REPOSTS_SHOTS) {
+          await page.goto(`/dev/kit/pages/reposts?shot=${shot.picture}&theme=${theme}`, { waitUntil: "load" });
+          const state = page.locator(`[data-reposts-shot="${shot.picture}"]`);
+          await expect(state).toBeVisible({ timeout: 60_000 });
+          await expect(state).toHaveAttribute("data-reposts-drawn", String(shot.drawn));
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${shot.picture} is wider than the window`).toBe(0);
+          if (shot.drawn) await page.screenshot({ path: `${OUT}/${shot.picture}-${size.name}${theme === shot.theme ? "" : `-${theme}`}.png` });
+        }
+        expect(errors).toEqual([]);
+        await ctx.close();
+      });
+    }
+  }
+
+  test.fixme("RP-03: a plain repost, Undo, and the line in Following (01, 06)", () => {});
+  test.fixme("RP-04: words, stacking and what is reposted (02 to 05, 07 to 10)", () => {});
+  test.fixme("RP-05: your own work, and opening a copy (12, 17, 18)", () => {});
+  test.fixme("RP-06: threads (11, 13 to 16, 19)", () => {});
+  test.fixme("RP-07: a whole session in the viewer (21 to 24)", () => {});
+  test.fixme("RP-08: steps, sessions and comments (20)", () => {});
+  test.fixme("RP-09: every state (25)", () => {});
+  test.fixme("RP-10: the whole walk", () => {});
+
+  test("contact sheets: each frame beside its picture", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const pictures = readdirSync(PICTURES).filter((name) => name.endsWith(".jpg")).sort();
+    expect(pictures).toEqual(REPOSTS_SHOTS.flatMap((shot) => SIZES.map((size) => `${shot.picture}-${size.name}.jpg`)).sort());
+    for (const picture of pictures) {
+      const stem = picture.replace(/\.jpg$/, "");
+      const taken = `${OUT}/${stem}.png`;
+      await contactSheet(browser, { frame: existsSync(taken) ? taken : null, picture: `${PICTURES}/${picture}`, out: `${SHEETS}/${stem}.jpg`, label: stem, width: stem.endsWith("-phone") ? 390 : 720 });
+    }
+  });
+});

@@ -452,6 +452,7 @@ export function BuildItem({ item, srcByPath, now, onNear }: { item: HomeBuildPos
           modelsUsed={item.modelsUsed}
           classification={item.classification}
           engagement={item.engagement}
+          repost={item.repost}
           now={now}
           x="desktop"
           reason={item.reason}

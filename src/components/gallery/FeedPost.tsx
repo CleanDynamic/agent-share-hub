@@ -28,7 +28,6 @@ import { useMemo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent
 import { IntentLink as Link } from "@/lib/routing/IntentLink";
 
 import { Avatar } from "@/components/brand/Avatar";
-import { MobileIcon } from "@/components/brand/MobileIcon";
 import { CoverFallback } from "@/components/brand/CoverFallback";
 import { PatternMarks } from "@/components/gallery/PatternMarks";
 import type { Pattern } from "@/lib/build/patterns";
@@ -46,6 +45,10 @@ import { ring } from "@/lib/theme/controls";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 
+import { useLiveRepost, type RepostAction } from "@/lib/reposts/live";
+import { BuildMoreMenu } from "./BuildMoreMenu";
+import { RebuildCount } from "./RebuildCount";
+import { MoreButton } from "./MoreButton";
 import { coverMedia, mediaAlt, type MediaSrcMap } from "./cardMedia";
 import { useThreadRest } from "./useThreadRest";
 import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "./xFeed";
@@ -65,6 +68,8 @@ export interface FeedPostProps {
   classification?: Classification | null;
   /** The reader's share of the page's engagement. Absent: no action row. */
   engagement?: RowEngagement;
+  /** RP-01: Repost, once reposts are live. Rebuild is then in More, and its count on the build line. */
+  repost?: RepostAction;
   now?: number;
   /** Draw at the phone's sizes (true) or the desktop's (false), whatever the window is. Absent: the window decides. */
   phone?: boolean;
@@ -117,6 +122,7 @@ export function FeedPost({
   patterns,
   classification,
   engagement,
+  repost,
   now,
   phone: phoneOverride,
   preview = false,
@@ -137,6 +143,7 @@ export function FeedPost({
   const lines = useMemo(() => cardLines(classification), [classification]);
   const facts = lines.line1.join(" · ");
   const about = underLine(lines);
+  const live = useLiveRepost(repost);
 
   /* ── the thread ── */
 
@@ -269,8 +276,8 @@ export function FeedPost({
             {age ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · ${age}` : age}</span> : null}
             {reason ? <span data-testid="card-reason" style={{ ...ellipsis, flex: GIVES_WAY, whiteSpace: "pre" }}>{` · ${reason}`}</span> : null}
           </span>
-          {onMore ? <span style={{ flex: 1 }} /> : null}
-          {onMore ? <MoreButton onPress={onMore} box={xm.moreBox} hit={xm.moreHit} /> : null}
+          {onMore || live ? <span style={{ flex: 1 }} /> : null}
+          {onMore ? <MoreButton onPress={onMore} box={xm.moreBox} hit={xm.moreHit} /> : live ? <BuildMoreMenu slug={build.slug} title={title} handle={handle} phone={phone} box={xm.moreBox} hit={xm.moreHit} /> : null}
         </div>
       ) : (
       <div
@@ -284,8 +291,8 @@ export function FeedPost({
           {handle ? <span style={{ minWidth: 0, ...ellipsis }}>{`@${handle}`}</span> : null}
           {age ? <span style={{ flex: "none", whiteSpace: "pre" }}>{handle ? ` · ${age}` : age}</span> : null}
         </span>
-        {phoneFeed && onMore ? <span style={{ flex: 1 }} /> : null}
-        {phoneFeed && onMore ? <MoreButton onPress={onMore} /> : null}
+        {(phoneFeed && onMore) || live ? <span style={{ flex: 1 }} /> : null}
+        {phoneFeed && onMore ? <MoreButton onPress={onMore} /> : live ? <BuildMoreMenu slug={build.slug} title={title} handle={handle} phone={phone} /> : null}
       </div>
       )}
 
@@ -338,6 +345,7 @@ export function FeedPost({
           <QuietLink to={buildHref} tabIndex={headed ? -1 : undefined} testId="feed-build-title" touch={phone && !x} reach={x === "phone"} colour={t.text} style={{ fontSize: 13, fontWeight: 500, maxWidth: "100%", ...(x ? { lineHeight: "16px" } : null), ...ellipsis }}>
             {title}
           </QuietLink>
+          {live ? <RebuildCount slug={build.slug} count={build.rebuild_count} /> : null}
           {facts ? (
             <span data-testid="feed-build-facts" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: x ? "16px" : 1.4, color: phoneFeed || x ? t.text2 : t.label, minWidth: 0 }}>
               {facts}
@@ -363,6 +371,7 @@ export function FeedPost({
             counts={engagement.counts}
             liked={engagement.liked}
             saved={engagement.saved}
+            repost={repost}
             style={phoneFeed || x ? undefined : { marginTop: 12, maxWidth: 425, justifyContent: "space-between" }}
             phoneFeed={phoneFeed && !x}
             x={x}
@@ -370,29 +379,6 @@ export function FeedPost({
         ) : null}
       </div>
     </article>
-  );
-}
-
-/** The phone feed's More: three dots at 18 in Text 3, in a 32 hit area at the right edge (the 44 target is its row's height). */
-export function MoreButton({ onPress, box = 32, hit = 44 }: { onPress: () => void; box?: number; hit?: number }) {
-  const { state, handlers } = useInteractive<HTMLButtonElement>();
-  return (
-    <button
-      type="button"
-      aria-label="More"
-      data-testid="feed-more"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onPress();
-      }}
-      {...handlers}
-      style={{ flex: "none", position: "relative", width: box, height: box, margin: box === 32 ? "-6px -8px -6px 0" : `${-Math.max(0, box - 20) / 2}px 0`, padding: 0, border: 0, borderRadius: 999, background: "transparent", color: t.label, display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", ...ring(state.focusVisible) }}
-    >
-      <MobileIcon name="more" size={18} />
-      {/* Touch: the hit area reaches 44 by 44 (32 on desktop) without moving the dots. */}
-      <span aria-hidden="true" style={{ position: "absolute", inset: -(hit - box) / 2 }} />
-    </button>
   );
 }
 

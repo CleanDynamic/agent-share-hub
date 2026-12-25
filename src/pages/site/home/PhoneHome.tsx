@@ -26,7 +26,9 @@ import { PostCard } from "@/components/post/PostCard";
 import { PANEL_GUTTER, PHONE_TOPBAR } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { LazyBottomSheet } from "@/components/shell/LazyBottomSheet";
+import { buildMoreItems } from "@/components/gallery/buildMoreItems";
 import { MoreSheet } from "@/components/shell/MoreSheet";
+import { useLiveRepost } from "@/lib/reposts/live";
 import { HIDE_TRAVEL, useBarsHidden, useHideBarsOnScroll } from "@/components/shell/phoneBars";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { siteUrl } from "@/lib/site";
@@ -169,7 +171,7 @@ function Frame({ height, kind, children }: { height: number; kind: string; child
 function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcByPath: MediaSrcMap; now: number; onNear?: (ids: string[]) => void }) {
   const ref = useNear<HTMLDivElement>(item.build.id, onNear);
   const [more, setMore] = useState(false);
-  const handle = item.maker.handle;
+  const live = useLiveRepost(item.repost);
   return (
     <Frame height={560} kind="build">
       <div ref={ref}>
@@ -183,6 +185,7 @@ function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcB
           modelsUsed={item.modelsUsed}
           classification={item.classification}
           engagement={item.engagement}
+          repost={item.repost}
           now={now}
           reason={item.reason}
           answers={item.answers ? answersLine(item.answers) : null}
@@ -194,7 +197,7 @@ function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcB
         onOpenChange={setMore}
         link={siteUrl(`/b2/${item.build.slug}`)}
         name={item.build.title}
-        items={[{ label: "Open build", to: `/b2/${item.build.slug}` }, ...(handle ? [{ label: `@${handle}`, to: `/profile/${encodeURIComponent(handle)}` }] : [])]}
+        items={buildMoreItems({ slug: item.build.slug, handle: item.maker.handle }, Boolean(live))}
       />
     </Frame>
   );
@@ -213,10 +216,11 @@ const meta13: CSSProperties = { fontFamily: FIGTREE, fontSize: 13, lineHeight: "
 
 function RebuildItem({ item, srcByPath, now, onNear }: { item: HomeRebuildPost; srcByPath: MediaSrcMap; now: number; onNear?: (ids: string[]) => void }) {
   const [more, setMore] = useState(false);
+  const live = useLiveRepost(item.repost);
   return (
     <Frame height={320} kind="rebuild">
       <RebuildPost item={item} srcByPath={srcByPath} now={now} size="phone" onNear={onNear} onMore={() => setMore(true)} />
-      <MoreSheet open={more} onOpenChange={setMore} link={siteUrl(`/b2/${item.build.slug}`)} name={item.build.title} items={[{ label: "Open rebuild", to: `/b2/${item.build.slug}` }]} />
+      <MoreSheet open={more} onOpenChange={setMore} link={siteUrl(`/b2/${item.build.slug}`)} name={item.build.title} items={buildMoreItems({ slug: item.build.slug, rebuild: true }, Boolean(live))} />
     </Frame>
   );
 }

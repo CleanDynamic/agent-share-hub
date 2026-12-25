@@ -153,7 +153,8 @@ export const SPACES_EMBED = "post_spaces(space:spaces(id, slug, name))";
 
 interface AttachmentRow {
   position: number;
-  kind: AttachmentKind;
+  /** `post` is RP-02's: words passed on, which a repost's card reads for itself (src/lib/reposts/reads.ts). */
+  kind: AttachmentKind | "post";
   build_id: string | null;
   node_id: string | null;
   part_key: string | null;
@@ -194,6 +195,14 @@ export interface PostRow {
   replies?: PostRow[] | null;
 }
 
+/**
+ * Whether there is work to draw. Since RP-02's migrations, deleting a step or a build no longer deletes the attachment: posted work leaves a
+ * row that names nothing and holds no copy (a removed step keeps its build), and a post passed on names no build at all. None of them is a
+ * card, as before those rows were kept; RP-09 says what is gone. A draft's copy with its ids cleared is still its copy.
+ */
+const isWork = (a: AttachmentRow): a is AttachmentRow & { kind: AttachmentKind } =>
+  a.kind === "media" || (a.kind !== "post" && (a.snapshot !== null || (a.build_id !== null && (a.kind !== "step" || a.node_id !== null))));
+
 export const toPost = (row: PostRow): Post => ({
   kind: isPostKind(row.kind) ? row.kind : null,
   title: typeof row.title === "string" && row.title.trim() !== "" ? row.title : null,
@@ -219,6 +228,7 @@ export const toPost = (row: PostRow): Post => ({
     ? { id: row.author.id, handle: row.author.username, name: row.author.display_name, avatarUrl: row.author.avatar_url }
     : null,
   attachments: (row.attachments ?? [])
+    .filter(isWork)
     .map((a) => ({
       position: a.position,
       kind: a.kind,

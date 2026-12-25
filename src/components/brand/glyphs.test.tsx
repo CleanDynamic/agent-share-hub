@@ -43,7 +43,8 @@ const TABLE: Record<GlyphName, string> = {
   comment: "M2.75 3.75h10.5v7H7l-3 2.5v-2.5H2.75z",
   save: "M4.5 2.75h7v10.5L8 10.75l-3.5 2.5z",
   share: "M8 2.5v8M5 5.5l3-3 3 3M3.5 9.5v4h9v-4",
-  rebuild: "M12.75 3v3h-3M3.25 13v-3h3M12.4 6A4.75 4.75 0 0 0 3.6 5.25M3.6 10a4.75 4.75 0 0 0 8.8.75",
+  rebuild: "M8 6.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM3.9 13.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM12.1 13.4a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM8 6.4v1.1M3.9 10V9.2c0-1 .7-1.7 1.7-1.7h4.8c1 0 1.7.7 1.7 1.7v.8",
+  repost: "M2.5 7.2V5.9c0-1 .8-1.8 1.8-1.8h8.2M10.4 2l2.1 2.1-2.1 2.1M13.5 8.8v1.3c0 1-.8 1.8-1.8 1.8H3.5M5.6 14l-2.1-2.1 2.1-2.1",
   listBullet: "M6.5 4.5h7M6.5 8h7M6.5 11.5h7M3 4.25h.5v.5H3zM3 7.75h.5v.5H3zM3 11.25h.5v.5H3z",
   listNumber: "M6.5 4.5h7M6.5 8h7M6.5 11.5h7M2.75 3.25v2.5M2.25 7h1.5l-1.5 2h1.5M2.25 10.75h1.5l-.75 1 .75 1h-1.5",
   italic: "M9.5 3.5h-3M9.5 12.5h-3M9 3.5l-2 9",
@@ -70,8 +71,8 @@ const at = (url: string, node: React.ReactElement) => <MemoryRouter initialEntri
 const svgOf = (container: HTMLElement) => container.querySelector("svg") as SVGSVGElement;
 
 describe("the glyph table", () => {
-  it("is the 24 glyphs of the UI-P82 table, the ones added for posts, CA-06's @, CA-07, CA-17's fit and CA-19's, in its order", () => {
-    expect(GLYPH_NAMES).toHaveLength(47);
+  it("is the 24 glyphs of the UI-P82 table, the ones added for posts, CA-06's @, CA-07, CA-17's fit, CA-19's and RP-01's repost, in its order", () => {
+    expect(GLYPH_NAMES).toHaveLength(48);
     expect(GLYPH_NAMES).toEqual(Object.keys(TABLE));
   });
 

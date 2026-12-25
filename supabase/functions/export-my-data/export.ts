@@ -45,6 +45,17 @@ export const SOURCES: readonly Source[] = [
   { key: "legal_acceptances", table: "legal_acceptances", by: "user_id", columns: "terms_version, privacy_version, accepted_at, source" },
 ];
 
+/**
+ * RP-02: what the person has reposted, and the work they put on comments. Their tables come with 20270115120000_rp02_reposts.sql and
+ * 20270115120300_rp02_comment_work.sql. Until those are applied there is nothing to hold, so a missing table is left out and the file is
+ * still whole. Once they are in the generated types these two can join SOURCES.
+ */
+export const REPOST_SOURCES: readonly Source[] = [
+  { key: "reposts", table: "reposts", by: "user_id", columns: "id, target_kind, build_id, session_key, node_id, post_id, created_at, undone_at" },
+  { key: "comment_work", table: "build_comment_work", by: "comment.author_id", columns: "comment_id, position, kind, build_id, session_key, node_id, snapshot, removed, comment:build_comments!inner(author_id)" },
+];
+const NOT_THERE = new Set(["42P01", "PGRST205", "PGRST200"]);
+
 /** The columns that must never appear in the file, whatever a source lists. The Vitest checks every source against this. */
 export const NEVER = ["stripe_account_id", "last_message_preview", "unread_count_a", "unread_count_b", "is_admin", "embedding", "subscription_price_id"] as const;
 
@@ -60,7 +71,7 @@ export interface ReadClient {
 interface Filtered {
   eq(column: string, value: string): Filtered;
   neq(column: string, value: string): Filtered;
-  limit(n: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
+  limit(n: number): PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>;
 }
 
 export interface ExportFile {
@@ -79,7 +90,7 @@ export interface ExportFile {
   truncated: string[];
 }
 
-async function read(client: ReadClient, source: Source, userId: string): Promise<unknown[]> {
+async function read(client: ReadClient, source: Source, userId: string): Promise<Record<string, unknown>[]> {
   let query = client.from(source.table).select(source.columns).eq(source.by, userId);
   if (source.also) query = query.eq(source.also[0], source.also[1]);
   if (source.not) query = query.neq(source.not[0], source.not[1]);
@@ -101,6 +112,18 @@ export async function buildExport(client: ReadClient, userId: string, now: Date)
       file.data[key] = [];
       file.incomplete.push(key);
     }
+  });
+
+  const later = await Promise.allSettled(REPOST_SOURCES.map((source) => read(client, source, userId)));
+  later.forEach((result, index) => {
+    const key = REPOST_SOURCES[index].key;
+    if (result.status === "rejected") {
+      if (!NOT_THERE.has(String((result.reason as { code?: unknown } | null)?.code))) file.incomplete.push(key);
+      return;
+    }
+    // `comment` is only how a comment's author is asked for.
+    file.data[key] = result.value.map(({ comment: _comment, ...row }: Record<string, unknown>) => row);
+    if (result.value.length >= CAP) file.truncated.push(key);
   });
 
   // Steps and media hang off the person's builds and drafts: read by build id, still as the person.

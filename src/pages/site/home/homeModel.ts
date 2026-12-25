@@ -5,6 +5,7 @@
    from the board's sample data. */
 
 import type { PlaqueBuild } from "@/components/brand/Plaque";
+import type { RepostAction } from "@/lib/reposts/live";
 import type { RowEngagement } from "@/components/social/EngagementRow";
 import { headingOf, topicHref } from "@/components/post/postCardModel";
 import type { GalleryBuild } from "@/lib/build/gallery";
@@ -76,6 +77,8 @@ export interface HomeBuildPost {
   plaque: PlaqueBuild;
   classification: Classification | null;
   engagement?: RowEngagement;
+  /** RP-01: Repost. Nothing passes it until RP-03. */
+  repost?: RepostAction;
   /** CN-05 H6: why the card is here, after its time. One, or none. */
   reason?: string | null;
   /** CN-05 H3: the heading of the topic the build was posted in answer to. */
@@ -94,6 +97,7 @@ export interface HomeRebuildPost {
   build: GalleryBuild;
   plaque: PlaqueBuild;
   engagement?: RowEngagement;
+  repost?: RepostAction;
   reason?: string | null;
   answers?: string | null;
 }

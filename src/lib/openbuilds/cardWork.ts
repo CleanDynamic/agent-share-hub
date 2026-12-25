@@ -178,7 +178,7 @@ interface ReplyRow {
   root_id: string;
   created_at: string;
   author: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
-  attachments: { kind: string }[] | null;
+  attachments: { kind: string; build_id?: string | null }[] | null;
 }
 
 /** A strip for each root post: who replied, how many replies carry a build, and the latest. One request for the whole page. */
@@ -188,7 +188,7 @@ export async function readReplyDigests(rootIds: readonly string[]): Promise<Map<
   if (ids.length === 0) return out;
   const response = await db
     .from("openbuild_posts")
-    .select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:post_attachments(kind)`)
+    .select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:post_attachments(kind, build_id)`)
     .in("root_id", ids)
     .not("parent_id", "is", null)
     .is("hidden_by", null)
@@ -201,7 +201,8 @@ export async function readReplyDigests(rootIds: readonly string[]): Promise<Map<
     if (row.author && digest.people.length < 3 && !digest.people.some((person) => person.id === row.author!.id)) {
       digest.people.push({ id: row.author.id, name: row.author.display_name?.trim() || row.author.username || "Someone", avatarUrl: row.author.avatar_url });
     }
-    if ((row.attachments ?? []).some((attachment) => attachment.kind === "build")) digest.builds += 1;
+    // Since RP-02 a deleted build leaves its row, naming no build.
+    if ((row.attachments ?? []).some((attachment) => attachment.kind === "build" && attachment.build_id !== null)) digest.builds += 1;
     out.set(row.root_id, digest);
   }
   return out;
