@@ -86,8 +86,8 @@ export const SETUP_KEYS = [
   "built_in_tools",
 ] as const;
 
-/** The keys versions are written under. A copy starts without them: they are the original's history (`forkRules.ts`). */
-export const VERSION_KEYS = ["version", "previous", "previous_more", "agent_version"] as const;
+/** The keys versions are written under. A copy starts without them: they are the original's history. Kept with the rules that drop them (RP-02). */
+export { VERSION_KEYS } from "../../../supabase/functions/_shared/steps/method.ts";
 
 type Raw = Record<string, unknown>;
 const isRecord = (value: unknown): value is Raw => Boolean(value) && typeof value === "object" && !Array.isArray(value);
