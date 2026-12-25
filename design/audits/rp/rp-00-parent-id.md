@@ -24,6 +24,7 @@ Read from the functions, policies, indexes and constraints themselves, on a loca
 | `profile_pins_guard` | `20261109120000_ux10_profile_feed.sql:193` | A pin is a topic or a reply | RP-02: a later post is neither |
 | `set_post_answered` | `20261216120000_cm05_answer_note.sql:127` | The replies that helped are replies in this post | none: only a repost has later posts, and a repost has no kind, so nothing offers to mark it answered |
 | `delete_account_rows` | `20261111120000_ux15_settings_blocking.sql:562` | Their roots go; their replies to others are emptied | RP-02 |
+| `piece_relations` (a view) | `20270102120000_cn00_relations_reads_watches.sql` | A build in a reply is an answer | RP-02: a build in a later post isn't. Missed when this list was made, found while writing RP-02 |
 | `create_post` | `20261210120000_cm03_kind_title.sql:114` | Writes the parent | none: reposts have `create_repost` |
 | `post_from_proposal`, `finish_post_proposal`, `proposal_target_open` | `20270102120000_mc14_post_proposals.sql` | A connected tool's proposed reply, and whether its target is open | none: a proposal is never a repost |
 | `check_post_attachment` | `20261217120000_cm06_reply_steps.sql:33` | A reply attaches only its writer's work | RP-02 rewrites it |
@@ -42,7 +43,7 @@ Constraints: `openbuild_posts_root_only_check`, `openbuild_posts_answer_note_ok`
 
 ### Comments
 
-`cn_comment_thread`, `delete_build_comment`, `rc_notify_comment`, `validate_build_comment`, the view `piece_relations` and the indexes and key on `build_comments` read a comment's parent. Nothing to change.
+`cn_comment_thread`, `delete_build_comment`, `rc_notify_comment`, `validate_build_comment`, the comments half of the view `piece_relations` and the indexes and key on `build_comments` read a comment's parent. Nothing to change.
 
 ### Steps
 
