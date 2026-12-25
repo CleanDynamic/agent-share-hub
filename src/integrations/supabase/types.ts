@@ -634,6 +634,62 @@ export type Database = {
           },
         ]
       }
+      build_comment_work: {
+        Row: {
+          build_id: string | null
+          comment_id: string
+          kind: string
+          node_id: string | null
+          position: number
+          removed: string | null
+          session_key: string | null
+          snapshot: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          build_id?: string | null
+          comment_id: string
+          kind: string
+          node_id?: string | null
+          position: number
+          removed?: string | null
+          session_key?: string | null
+          snapshot?: Json | null
+        }
+        Update: {
+          build_id?: string | null
+          comment_id?: string
+          kind?: string
+          node_id?: string | null
+          position?: number
+          removed?: string | null
+          session_key?: string | null
+          snapshot?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "build_comment_work_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "build_comment_work_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "build_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "build_comment_work_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: false
+            referencedRelation: "build_nodes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       build_comments: {
         Row: {
           author_id: string
@@ -5176,12 +5232,15 @@ export type Database = {
           answered_at: string | null
           author_id: string | null
           body: string
+          client_id: string | null
           closes_at: string | null
           created_at: string
+          deleted_at: string | null
           group_id: string | null
           hidden_by: string | null
           hidden_reason: string | null
           id: string
+          is_repost: boolean
           kind: string | null
           like_count: number
           parent_id: string | null
@@ -5195,10 +5254,12 @@ export type Database = {
           site_hidden_by: string | null
           still_open: boolean
           tags: string[]
+          thread_position: number | null
           title: string | null
           updated_at: string
+          repost_words_withheld: string | null
         }
-        ComputedFields: never
+        ComputedFields: "repost_words_withheld"
         Insert: {
           about_build_id?: string | null
           about_node_id?: string | null
@@ -5207,12 +5268,15 @@ export type Database = {
           answered_at?: string | null
           author_id?: string | null
           body?: string
+          client_id?: string | null
           closes_at?: string | null
           created_at?: string
+          deleted_at?: string | null
           group_id?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
+          is_repost?: boolean
           kind?: string | null
           like_count?: number
           parent_id?: string | null
@@ -5226,6 +5290,7 @@ export type Database = {
           site_hidden_by?: string | null
           still_open?: boolean
           tags?: string[]
+          thread_position?: number | null
           title?: string | null
           updated_at?: string
         }
@@ -5237,12 +5302,15 @@ export type Database = {
           answered_at?: string | null
           author_id?: string | null
           body?: string
+          client_id?: string | null
           closes_at?: string | null
           created_at?: string
+          deleted_at?: string | null
           group_id?: string | null
           hidden_by?: string | null
           hidden_reason?: string | null
           id?: string
+          is_repost?: boolean
           kind?: string | null
           like_count?: number
           parent_id?: string | null
@@ -5256,6 +5324,7 @@ export type Database = {
           site_hidden_by?: string | null
           still_open?: boolean
           tags?: string[]
+          thread_position?: number | null
           title?: string | null
           updated_at?: string
         }
@@ -5446,8 +5515,13 @@ export type Database = {
           part_key: string | null
           position: number
           post_id: string
+          ref_post_id: string | null
+          removed: string | null
           review_asked_at: string | null
+          role: string | null
+          seen_steps: number | null
           session_key: string | null
+          site_hidden: boolean | null
           snapshot: Json | null
           used_at: string | null
           used_by: string | null
@@ -5466,8 +5540,13 @@ export type Database = {
           part_key?: string | null
           position: number
           post_id: string
+          ref_post_id?: string | null
+          removed?: string | null
           review_asked_at?: string | null
+          role?: string | null
+          seen_steps?: number | null
           session_key?: string | null
+          site_hidden?: boolean | null
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
@@ -5485,8 +5564,13 @@ export type Database = {
           part_key?: string | null
           position?: number
           post_id?: string
+          ref_post_id?: string | null
+          removed?: string | null
           review_asked_at?: string | null
+          role?: string | null
+          seen_steps?: number | null
           session_key?: string | null
+          site_hidden?: boolean | null
           snapshot?: Json | null
           used_at?: string | null
           used_by?: string | null
@@ -5524,6 +5608,13 @@ export type Database = {
           {
             foreignKeyName: "post_attachments_post_id_fkey"
             columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_attachments_ref_post_id_fkey"
+            columns: ["ref_post_id"]
             isOneToOne: false
             referencedRelation: "openbuild_posts"
             referencedColumns: ["id"]
@@ -6762,6 +6853,85 @@ export type Database = {
           },
         ]
       }
+      reposts: {
+        Row: {
+          build_id: string | null
+          created_at: string
+          first_at: string
+          id: string
+          node_id: string | null
+          post_id: string | null
+          session_key: string | null
+          target_key: string
+          target_kind: string
+          undone_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          build_id?: string | null
+          created_at?: string
+          first_at?: string
+          id?: string
+          node_id?: string | null
+          post_id?: string | null
+          session_key?: string | null
+          target_key?: never
+          target_kind: string
+          undone_at?: string | null
+          user_id: string
+        }
+        Update: {
+          build_id?: string | null
+          created_at?: string
+          first_at?: string
+          id?: string
+          node_id?: string | null
+          post_id?: string | null
+          session_key?: string | null
+          target_key?: never
+          target_kind?: string
+          undone_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reposts_build_id_fkey"
+            columns: ["build_id"]
+            isOneToOne: false
+            referencedRelation: "builds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposts_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: false
+            referencedRelation: "build_nodes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposts_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "openbuild_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "reposts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       revenue_splits: {
         Row: {
           content_id: string | null
@@ -7007,6 +7177,47 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      site_hidden_steps: {
+        Row: {
+          hidden_at: string
+          hidden_by: string | null
+          node_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          hidden_at?: string
+          hidden_by?: string | null
+          node_id: string
+        }
+        Update: {
+          hidden_at?: string
+          hidden_by?: string | null
+          node_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_hidden_steps_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profile_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "site_hidden_steps_hidden_by_fkey"
+            columns: ["hidden_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "site_hidden_steps_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: true
+            referencedRelation: "build_nodes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       solution_acceptance_log: {
         Row: {
@@ -7609,6 +7820,36 @@ export type Database = {
             columns: ["creator_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      step_copies: {
+        Row: {
+          made_at: string
+          node_id: string
+          snapshot: NonNullable<Json>
+          stamp: string
+        }
+        ComputedFields: never
+        Insert: {
+          made_at?: string
+          node_id: string
+          snapshot: NonNullable<Json>
+          stamp: string
+        }
+        Update: {
+          made_at?: string
+          node_id?: string
+          snapshot?: NonNullable<Json>
+          stamp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "step_copies_node_id_fkey"
+            columns: ["node_id"]
+            isOneToOne: true
+            referencedRelation: "build_nodes"
             referencedColumns: ["id"]
           },
         ]
@@ -8506,6 +8747,8 @@ export type Database = {
         Args: { p_privacy_version: string; p_terms_version: string }
         Returns: undefined
       }
+      add_build_comment: { Args: { p: Json }; Returns: string }
+      add_to_thread: { Args: { _first: string; p: Json }; Returns: string }
       admin_set_curator: {
         Args: { _user_id: string; _value: boolean }
         Returns: undefined
@@ -8529,6 +8772,10 @@ export type Database = {
       block_connector: {
         Args: { _client_id: string; _reason?: string }
         Returns: undefined
+      }
+      build_has_session: {
+        Args: { _build: string; _session: string }
+        Returns: boolean
       }
       build_is_served: { Args: { _build_id: string }; Returns: boolean }
       build_licence_status: { Args: { _facets: string[] }; Returns: string }
@@ -8612,6 +8859,7 @@ export type Database = {
         Returns: Json
       }
       create_post: { Args: { p: Json }; Returns: string }
+      create_repost: { Args: { p: Json }; Returns: string }
       credit_composed_rebuild: {
         Args: { _draft_id: string; _slug: string }
         Returns: Json
@@ -8637,6 +8885,7 @@ export type Database = {
       }
       delete_account_rows: { Args: { _uid: string }; Returns: undefined }
       delete_build_comment: { Args: { _comment_id: string }; Returns: string }
+      delete_own_post: { Args: { _id: string }; Returns: string }
       discard_post_proposal: { Args: { _id: string }; Returns: string }
       edge_rate_limit_hit: {
         Args: { _bucket: string; _limit: number; _window_seconds: number }
@@ -8654,6 +8903,34 @@ export type Database = {
           _revision: number
         }
         Returns: undefined
+      }
+      following_posts: {
+        Args: { _before: string; _n: number }
+        Returns: {
+          created_at: string
+          id: string
+        }[]
+      }
+      following_reposters: {
+        Args: { _key: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          first_at: string
+          place: number
+          user_id: string
+          username: string
+        }[]
+      }
+      following_reposts: {
+        Args: { _before: string; _n: number }
+        Returns: {
+          build_id: string
+          first_at: string
+          id: string
+          post_id: string
+          target_kind: string
+        }[]
       }
       gallery_facets: { Args: { thresholds?: Json }; Returns: Json }
       gallery_facets_base: { Args: { thresholds?: Json }; Returns: Json }
@@ -8700,6 +8977,14 @@ export type Database = {
           reply_body: string
           reply_id: string
           reply_new_count: number
+          repost_node_id: string
+          repost_original_at: string
+          repost_piece_title: string
+          repost_session_key: string
+          repost_target_key: string
+          repost_target_kind: string
+          reposter_count: number
+          reposters: Json
           repro_model: string
           repro_note: string
           repro_user_username: string
@@ -8751,6 +9036,22 @@ export type Database = {
       }
       get_profile_side: { Args: { p_username: string }; Returns: Json }
       get_quest_state: { Args: { _user_id?: string }; Returns: Json }
+      get_repost_cards: {
+        Args: { p_ids: string[] }
+        Returns: {
+          earlier: Json
+          original: Json
+          post_id: string
+        }[]
+      }
+      get_repost_state: {
+        Args: { p_keys: string[] }
+        Returns: {
+          repost_count: number
+          reposted: boolean
+          target_key: string
+        }[]
+      }
       get_visible_surfaces: { Args: { _user_id?: string }; Returns: Json }
       group_sources: {
         Args: { _group_id?: string; _name?: string; _source_ids: string[] }
@@ -8850,6 +9151,10 @@ export type Database = {
         Args: { _thread_id: string; _user_id: string }
         Returns: boolean
       }
+      keep_step_copy: {
+        Args: { _node: string; _snapshot: Json; _stamp: string }
+        Returns: undefined
+      }
       legal_versions: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -8925,6 +9230,7 @@ export type Database = {
         Args: { _post: string; _reason: string; _to: string }
         Returns: undefined
       }
+      moved_by_repost: { Args: { _at: string; _key: string }; Returns: boolean }
       notification_pref_key: {
         Args: { kind: string; target_type: string }
         Returns: string
@@ -9060,6 +9366,45 @@ export type Database = {
         }[]
       }
       release_draft_file: { Args: { _file_id: string }; Returns: string }
+      remove_my_work: {
+        Args: { _position: number; _post: string }
+        Returns: undefined
+      }
+      repost_add_pieces: {
+        Args: { _from: number; _post: string; p: Json }
+        Returns: undefined
+      }
+      repost_empty: { Args: { _id: string }; Returns: undefined }
+      repost_target_problem: {
+        Args: {
+          _build: string
+          _kind: string
+          _node: string
+          _post: string
+          _session: string
+        }
+        Returns: string
+      }
+      repost_target_shown: {
+        Args: {
+          _build: string
+          _kind: string
+          _node: string
+          _post: string
+          _session: string
+        }
+        Returns: boolean
+      }
+      repost_words: { Args: { _id: string }; Returns: Json }
+      repost_words_withheld: {
+        Args: {
+          _post: Omit<
+            Database["public"]["Tables"]["openbuild_posts"]["Row"],
+            Database["public"]["Tables"]["openbuild_posts"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
       request_ip: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_report: {
         Args: { action: string; report: string }
@@ -9185,6 +9530,7 @@ export type Database = {
         Returns: undefined
       }
       space_info_ok: { Args: { info: Json }; Returns: boolean }
+      step_copy_source: { Args: { _node: string }; Returns: Json }
       still_open_topic_count: {
         Args: {
           b: Omit<
@@ -9200,6 +9546,17 @@ export type Database = {
       }
       sv01_lineage_visible: {
         Args: { _creator: string; _status: string; _visibility: string }
+        Returns: boolean
+      }
+      toggle_repost: {
+        Args: {
+          _build?: string
+          _kind: string
+          _node?: string
+          _on?: boolean
+          _post?: string
+          _session?: string
+        }
         Returns: boolean
       }
       top_solvers: {
@@ -9230,6 +9587,7 @@ export type Database = {
       viewer_moderates_post: { Args: { _root: string }; Returns: boolean }
       viewer_moderates_space: { Args: { _space: string }; Returns: boolean }
       viewer_owns_root: { Args: { _root: string }; Returns: boolean }
+      viewer_reads_profile: { Args: { _user: string }; Returns: boolean }
       viewer_runs_space: { Args: { _space: string }; Returns: boolean }
       viewer_sees_hidden_work: { Args: { _post: string }; Returns: boolean }
       work_appearances: {
@@ -9239,6 +9597,13 @@ export type Database = {
           position: number
           post_id: string
           root_id: string
+        }[]
+      }
+      work_hidden_together: {
+        Args: { _position: number; _post: string; _site: boolean }
+        Returns: {
+          position: number
+          post_id: string
         }[]
       }
       works_on_model_counts: {
