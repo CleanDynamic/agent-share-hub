@@ -52,17 +52,17 @@ describe("the step viewer on desktop", () => {
     expect(panel(viewer).style.width).toBe(`${VIEWER_DESKTOP.panelWidth}px`);
   });
 
-  it("reads down the panel: place with the day, title, what it takes in and gives, the bar, the fact, the rows, the box", () => {
+  it("reads down the panel: place, title, the day and its length, what it takes in and gives, the bar, the fact, the box, the rows", () => {
     const viewer = open();
-    const text = panel(viewer).textContent!.replace(/\u00a0/g, " ");
-    const order = ["Session 3 · Claude Code · 25 Nov", "Write the engine from the rules table", "Sent with it", "Made", "Used in", "1 suggestion", "Tom Okafor"].map((words) => text.indexOf(words));
+    const text = panel(viewer).textContent!;
+    const order = ["Session 3 · Claude Code", "Write the engine from the rules table", "25 Nov · ", "Sent with it", "Made", "Used in", "1 suggestion", "Tom Okafor"].map((words) => text.indexOf(words));
     expect(order.every((place) => place >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const bar = within(panel(viewer)).getByRole("group", { name: "Actions" });
     expect(within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Suggest an edit, 1 suggestion", "Rebuild from here", "Copy", "Save"]);
     const box = within(panel(viewer)).getByLabelText(`Comment on Step ${numberOf(STEP)}`);
     const row = within(panel(viewer)).getByTestId("comment");
-    expect(row.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(box.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("has no Comment button: the conversation is under the bar", () => {
@@ -107,6 +107,16 @@ describe("the step viewer on desktop", () => {
     await waitFor(() => expect(viewer.contains(document.activeElement)).toBe(true));
     fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });
     expect(at(viewer).getAttribute("data-step-id")).toBe(STEP);
+  });
+
+  it("a piece inside the step opens its window above, and closing it stays on the step", async () => {
+    const viewer = open();
+    fireEvent.click(panel(viewer).querySelector(`[data-step-piece="${N[10]}"]`)!);
+    const above = await screen.findByTestId("part-window");
+    expect(above.textContent).toContain("src/engine/iht.ts");
+    fireEvent.keyDown(above, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("part-window")).toBeNull());
+    expect(at(screen.getByTestId("step-viewer")).getAttribute("data-step-id")).toBe(STEP);
   });
 
   it("Escape closes it, with focus back on what was pressed", async () => {

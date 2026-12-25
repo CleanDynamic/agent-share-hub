@@ -11,23 +11,20 @@ describe("viewerRecipe", () => {
   it("holds the phone's measures from the reference", () => {
     expect(VIEWER_DESKTOP_FROM).toBe(768);
     expect([VIEWER_ROUND, VIEWER_CLOSE_INSET, VIEWER_ALT_INSET]).toEqual([44, 16, 8]);
-    expect(VIEWER_PHONE).toMatchObject({ pictureRoom: 72, side: 20, commentBottom: 12, actionsAbove: 12, stepAbove: 16, captionAbove: 12, pillHeight: 40, pillGap: 8, icon: 20, countSize: 16, countWeight: 600, captionSize: 16, captionLine: 22, captionWeight: 600, captionLines: 3 });
+    expect(VIEWER_PHONE).toMatchObject({ pictureRoom: 72, mapSide: 12, captionOpenMax: 0.5 });
   });
 
   it("holds the desktop's measures from the reference", () => {
-    expect(VIEWER_DESKTOP).toMatchObject({ panelWidth: 400, panelPadding: 24, rule: 1, stageSide: 88, stageEnd: 64, captionBelow: 12, captionSize: 17, captionLine: 24, stepBelow: 8, barBelow: 16, barInset: 4, barIcon: 22, barTarget: 44, barCount: 15, commentsBelow: 16 });
+    expect(VIEWER_DESKTOP).toMatchObject({ panelWidth: 400, rule: 1, stageSide: 88, stageEnd: 64, counterTop: 16 });
   });
 
   it("holds the step card's measures from the step viewer's reference", () => {
-    expect(STEP.phoneCard).toMatchObject({ side: 16, top: 72, aboveBlock: 16, radius: 12, padding: 16, gap: 12, headSize: 13, textSize: 15, textLine: 22, boxPaddingY: 12, boxPaddingX: 14, responseLabel: 13, responseSize: 14, responseLine: 20, codeSize: 11, codeLine: 17 });
+    expect(STEP.phoneCard).toMatchObject({ side: 16, top: 72, radius: 12, padding: 16, gap: 12, headSize: 13, textSize: 15, textLine: 22, boxPaddingY: 12, boxPaddingX: 14, responseLabel: 13, responseSize: 14, responseLine: 20, codeSize: 11, codeLine: 17 });
     expect(STEP.desktopCard).toMatchObject({ maxWidth: 720, stageSide: 104, stageEnd: 64, paddingY: 24, paddingX: 28, gap: 16, headSize: 14, textSize: 17, textLine: 26, boxPaddingY: 16, boxPaddingX: 18, responseSize: 15, responseLine: 22, codeSize: 13, codeLine: 20 });
     expect([STEP.frame.rule, STEP.frame.fileSize, STEP.cardFade]).toEqual([1, 12, 40]);
   });
 
-  it("holds the step viewer's block, panel, links, sheet and Result", () => {
-    expect(STEP.phoneBlock).toEqual({ side: 20, gap: 12, titleSize: 16, titleLine: 22, titleWeight: 600, titleLines: 2, placeSize: 13 });
-    expect(STEP.panel).toEqual({ placeSize: 13, titleBelow: 8, titleSize: 17, titleLine: 24, titleWeight: 600, linksBelow: 16, headingBelow: 16, headingSize: 16, headingLine: 22, headingWeight: 600 });
-    expect(STEP.links).toEqual({ labelPhone: 12, labelDesktop: 13, line: 24, columnGap: 12, rowGap: 8, pieceGap: 6 });
+  it("holds the step viewer's sheet and Result", () => {
     expect(STEP.sheet).toEqual({ height: 0.72, radius: 16, handleWidth: 36, handleHeight: 4, side: 20, headingSize: 16, headingLine: 22, headingWeight: 600, topFade: 12 });
     expect(STEP.result).toMatchObject({ weight: 600, phoneSize: 20, phoneLine: 28 });
   });
@@ -42,6 +39,7 @@ describe("viewerRecipe", () => {
   });
 
   it("holds the phone block's and the comment box's measures", () => {
+    expect([BLOCK.itemTop, BLOCK.itemAbove]).toEqual([72, 16]);
     expect(BLOCK).toMatchObject({ side: 20, gap: 12, titleSize: 17, titleLine: 23, titleWeight: 650, titleLines: 2, textSize: 15, textLine: 21, textLines: 2 });
     expect(BLOCK.pills).toMatchObject({ columns: 4, height: 38, gap: 8, icon: 18 });
     expect(COMMENT_BOX).toMatchObject({ radius: 22, paddingY: 6, paddingX: 16, textSize: 15, textLine: 22, restRows: 1, windowEnd: 24 });

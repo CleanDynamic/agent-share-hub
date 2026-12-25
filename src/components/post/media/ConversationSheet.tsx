@@ -1,7 +1,7 @@
-// ConversationSheet: a step's conversation on a phone (ST-02 Part 3).
+// ConversationSheet: a viewer's conversation on a phone (ST-02 Part 3; every viewer's since VW-01).
 //
 // Comment or Suggest an edit brings it up from the bottom, eased: 72% of the screen, the card surface, its top corners rounded, a
-// handle. The heading is the fact ("3 comments · 1 suggestion"), the rows scroll under a short fade, and the box stays at its foot.
+// handle. The heading is the fact ("3 comments · 1 suggestion"); the box and the rows under it scroll below a short fade.
 // A swipe down on it closes it, as Escape and a tap outside it do, and focus goes back to the pill that opened it. Moving to
 // another step is not possible while it is open: its swipes and keys are its own.
 
@@ -9,13 +9,16 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
-import { ms, noMotion } from "@/components/post/media/viewerMotion";
-import { STEP, VIEWER_SWIPE_CLOSE, VIEWER_TIMING } from "@/components/post/media/viewerRecipe";
 import { STANDARD } from "@/lib/theme/motion";
 import { t } from "@/lib/theme/tokens";
 import { LAYER } from "@/pages/site/compose/layers";
 
+import { ms, noMotion } from "./viewerMotion";
+import { COMMENT_BOX, STEP, VIEWER_SWIPE_CLOSE, VIEWER_TIMING } from "./viewerRecipe";
+
 const S = STEP.sheet;
+/** How `Comments` stands in the sheet. */
+export const COMMENTS_SHEET = { side: S.side, topFade: S.topFade, bottom: COMMENT_BOX.foot.below } as const;
 /** What keeps its own press: the rows, which scroll, and every control. */
 const OWN = "[data-conversation-rows], button, a, input, textarea";
 

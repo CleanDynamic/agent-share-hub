@@ -5,12 +5,7 @@
 // and Right move (not while typing, and not inside the Map, which keeps its own keys). Moving, the item slides out to the left and
 // the next comes in from the right.
 //
-// THE PANEL is the page's card surface with a 1 px left rule, padding 24, scrolling as one column: the item's lines, then what the
-// viewer puts under them.
-//
-// THE SMOOTH CHANGE. Moving between items, the old lines fade out over the first half of the move and the new ones in over the
-// second, so they never overlap, while the block's height eases from the old to the new and what is under it rides along. Under
-// reduced motion everything changes at once.
+// THE PANEL is a card surface with a 1 px left rule, padding 24, scrolling as one column. What is in it is `ViewerPanel` (VW-01).
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -23,7 +18,8 @@ import { FIGTREE } from "@/lib/theme/type";
 import { PICTURE_INK, PICTURE_SHADE, VIEWER_SCRIM } from "./shade";
 import { Round, roundStyle } from "./viewerControls";
 import { fadeRest, growFrom, ms, noMotion } from "./viewerMotion";
-import { VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_ROUND, VIEWER_ROUND_ICON, VIEWER_TIMING } from "./viewerRecipe";
+import { PANEL_RULE } from "./ViewerPanel";
+import { PANEL, VIEWER_CLOSE_INSET, VIEWER_DESKTOP, VIEWER_ROUND, VIEWER_ROUND_ICON, VIEWER_TIMING } from "./viewerRecipe";
 
 const D = VIEWER_DESKTOP;
 /** How far an item travels as it slides out or in: a third of the stage, as the reference film moves it. */
@@ -34,63 +30,6 @@ export function keyIsElsewhere(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el?.closest) return false;
   return Boolean(el.closest("textarea, input, select, [contenteditable='true'], [data-viewer-map]"));
-}
-
-/**
- * The item's lines, changing smoothly. While a move is under way both items' lines sit in one grid cell: the old fade out over the
- * first half, the new in over the second, and the block's height eases from the one to the other over the whole move.
- */
-function PanelLines({ index, count, render }: { index: number; count: number; render: (at: number) => ReactNode }) {
-  const [was, setWas] = useState<number | null>(null);
-  const [shown, setShown] = useState(index);
-  const block = useRef<HTMLDivElement | null>(null);
-  const lines = useRef(new Map<number, HTMLDivElement>());
-  const timer = useRef<number | undefined>(undefined);
-
-  // A move: keep the old lines for the length of it (none under reduced motion).
-  if (shown !== index) {
-    setShown(index);
-    setWas(noMotion() ? null : shown);
-  }
-
-  useLayoutEffect(() => {
-    if (was === null) return;
-    const box = block.current;
-    const old = lines.current.get(was);
-    const now = lines.current.get(index);
-    if (!box || !old || !now) return;
-    const time = VIEWER_TIMING.panel;
-    const from = old.offsetHeight;
-    const to = now.offsetHeight;
-    box.animate?.([{ height: `${from}px` }, { height: `${to}px` }], { duration: time, easing: STANDARD });
-    old.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: time / 2, easing: STANDARD, fill: "forwards" });
-    now.animate?.([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: time, easing: STANDARD, fill: "both" });
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setWas(null), time);
-  }, [was, index]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const item = (at: number, old = false) => (
-    <div
-      key={at}
-      ref={(el) => {
-        if (el) lines.current.set(at, el);
-        else lines.current.delete(at);
-      }}
-      data-viewer-lines={at}
-      aria-hidden={old || undefined}
-      inert={old}
-      style={{ gridArea: "1 / 1", alignSelf: "start", display: "flex", flexDirection: "column", minWidth: 0 }}
-    >
-      {render(at)}
-    </div>
-  );
-  return (
-    <div ref={block} data-viewer-panel-lines="" style={{ display: "grid", overflow: was === null ? "visible" : "hidden" }}>
-      {was !== null && was !== index && was < count ? item(was, true) : null}
-      {item(index)}
-    </div>
-  );
 }
 
 export interface DesktopFrameProps {
@@ -112,14 +51,13 @@ export interface DesktopFrameProps {
   /** What the item on screen is, on the stage (`data-viewer-item`, `data-step-id`). */
   current: Readonly<Record<`data-${string}`, string | undefined>>;
   renderSlide: (at: number) => ReactNode;
-  renderLines: (at: number) => ReactNode;
   panelRef?: RefObject<HTMLElement | null>;
-  /** The panel under the lines. */
+  /** The panel: `ViewerPanel`. */
   children?: ReactNode;
   over?: ReactNode;
 }
 
-export function DesktopFrame({ count, index, onIndex, onClose, registerClose, returnTo, grow = "scale", title, labels, counter, current, renderSlide, renderLines, panelRef, children, over }: DesktopFrameProps) {
+export function DesktopFrame({ count, index, onIndex, onClose, registerClose, returnTo, grow = "scale", title, labels, counter, current, renderSlide, panelRef, children, over }: DesktopFrameProps) {
   const [shown, setShown] = useState(index);
   const [leaving, setLeaving] = useState<{ at: number; dir: 1 | -1 } | null>(null);
   const [closing, setClosing] = useState(false);
@@ -240,9 +178,8 @@ export function DesktopFrame({ count, index, onIndex, onClose, registerClose, re
         ref={panel}
         aria-label={labels.panel}
         data-viewer-panel=""
-        style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: D.panelWidth, boxSizing: "border-box", padding: D.panelPadding, background: t.surface, borderLeft: `${D.rule}px solid ${t.hairline}`, overflowY: "auto", overscrollBehavior: "contain" }}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: D.panelWidth, boxSizing: "border-box", padding: PANEL.side, background: t.module, borderLeft: PANEL_RULE, overflowY: "auto", overscrollBehavior: "contain" }}
       >
-        <PanelLines index={index} count={count} render={renderLines} />
         {children}
       </aside>
       {over}

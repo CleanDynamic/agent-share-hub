@@ -28,9 +28,12 @@ interface Panel {
   placeholder: RegExp;
 }
 
+/** Amara reads her own build here, and a builder's own step says Edit in the place of Suggest an edit. */
+const EDIT = "(?:Edit|Suggest an edit)";
+
 const PANELS: readonly Panel[] = [
   { name: "picture", waitsFor: "panel", press: (page) => page.locator("[data-open-viewer]").first().click(), title: posted.title, actions: ["Rebuild", "Like", "Save", "Share"], pills: ["Comment", "Rebuild", "Like", "Save"], placeholder: /^Add a comment$/ },
-  { name: "step", waitsFor: "panel", press: (page) => pressPiece(page, S.engine, N[9], "Write the engine from the rules table"), title: "Write the engine from the rules table", actions: ["Suggest an edit", "Rebuild", "Copy", "Save"], pills: ["Comment", "Suggest", "Rebuild", "Save"], placeholder: /^Comment on Step \d+$/ },
+  { name: "step", waitsFor: "panel", press: (page) => pressPiece(page, S.engine, N[9], "Write the engine from the rules table"), title: "Write the engine from the rules table", actions: [EDIT, "Rebuild", "Copy", "Save"], pills: ["Comment", EDIT, "Rebuild", "Save"], placeholder: /^Comment on Step \d+$/ },
   { name: "suggestion", waitsFor: "suggestion", press: (page) => pressSuggestion(page, TOMS), title: "Tom Okafor", actions: ["Open Step", "Copy", "Copy link", "Report"], pills: null, placeholder: /^Reply to @tom$/ },
   { name: "output", waitsFor: "output", press: (page) => pressPiece(page, S.artifact, OUTPUTS.html.node, OUTPUTS.html.name), title: OUTPUTS.html.name, actions: ["Download", "Save", "Share", "Copy link"], pills: ["Comment", "Download", "Share", "Save"], placeholder: /^Comment on Step \d+$/ },
   { name: "result", waitsFor: "result", press: (page) => pressWords(page, "The calculator in daily use on the planning desk", { exact: false }), title: posted.title, actions: ["Open", "Copy link", "Rebuild", "Save"], pills: ["Comment", "Rebuild", "Open", "Save"], placeholder: /^Add a comment$/ },
@@ -65,7 +68,7 @@ async function expectPanel(viewer: Locator, panel: Panel) {
   const aside = viewer.locator(VIEWER.panel);
   const title = aside.getByText(panel.title, { exact: true }).first();
   const action = aside.getByRole("button", { name: new RegExp(`^${panel.actions[0]}`) }).or(aside.getByRole("link", { name: new RegExp(`^${panel.actions[0]}`) })).first();
-  const count = aside.getByText(/^(No|\d+) (comment|suggestion|repl)(s|y|ies)?$/).first();
+  const count = aside.getByText(/^(No|\d+) (comment|suggestion|repl)(s|y|ies)?( · \d+ suggestions?)?$/).first();
   const box = aside.locator(VIEWER.commentBox);
   await expect(title).toHaveCSS("font-size", `${PANEL.identity.titleSize}px`);
   await expectIconsOnly(aside, panel.actions, PANEL.actions.target);
@@ -81,7 +84,7 @@ async function expectBlock(viewer: Locator, panel: Panel, size: Size) {
   const block = itemOf(viewer, size).locator(VIEWER.block);
   await expect(block.getByText(panel.title, { exact: true }).first()).toHaveCSS("font-size", `${BLOCK.titleSize}px`);
   if (panel.pills) await expectIconsOnly(block, panel.pills, BLOCK.pills.height);
-  await expect(viewer.locator(`${VIEWER.commentBox}:visible textarea`)).toHaveAttribute("placeholder", panel.placeholder);
+  await expect(itemOf(viewer, size).locator(`${VIEWER.commentBox} textarea`)).toHaveAttribute("placeholder", panel.placeholder);
 }
 
 const TYPED = "Ran this on our desk's 40 worked cases after the taper fix. Two came out different from the specialist's figures, both second deaths with a transferred residence band. The outputs are below.";
@@ -90,7 +93,7 @@ const PASTED = Array.from({ length: 40 }, (_, i) => `${String(i + 1).padStart(2,
 
 /** The box grows with the words, stops inside the window and scrolls there, and is one line again when it is empty. */
 async function expectGrowing(page: Page, viewer: Locator, size: Size) {
-  const shell = viewer.locator(`${VIEWER.commentBox}:visible`);
+  const shell = (size.phone ? itemOf(viewer, size) : viewer).locator(VIEWER.commentBox);
   const words = shell.locator("textarea");
   const height = async () => (await shell.boundingBox())!.height;
   const post = shell.getByRole("button", { name: "Post" });

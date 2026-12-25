@@ -1,125 +1,33 @@
 // PhoneViewer: the picture viewer below 768 (PV-02). The reference is design/reference/picture-viewer/ (phone film, pictures
 // `phone-*.jpg`, README Phone section). X's media viewer on a phone is the model.
 //
-// The scrim, the round Close at 16, 16 and a vertical track of items, one screen each. A picture is contained and centred on the
-// whole screen with its ALT badge. The track follows the finger, snaps one item per swipe and settles in the composer's easing;
-// Up and Down move it from the keyboard. From the bottom up each item draws, 20 in from each side: the site's comment box, the
-// pill row (Comment, Rebuild, Like, Save, Share), the picture's step line and its caption, three lines until it is opened. There
-// is no byline: one picture was opened, not the build. Past the last item the track gives a little and settles; a swipe down
-// from any item closes, and focus goes back to the picture pressed. The scrim, the track and Close are `PhoneFrame`'s, shared with
-// the step viewer.
+// The scrim, the round Close at 16, 16 and a vertical track of items, one screen each. The track follows the finger, snaps one item
+// per swipe and settles in the composer's easing; Up and Down move it from the keyboard. A picture is contained and centred in the
+// room between Close and its block, with its ALT badge. The block is the one block of every viewer (`ViewerBlock`, VW-01): the step
+// the picture comes from, the build's title, the builder and the day, two lines of the caption, four pills, and the comment box at the
+// foot; the build's comments open in a sheet. The Map fills the screen under Close, and its block stands over it on the shade. Past
+// the last item the track gives a little and settles; a swipe down from any item closes, and focus goes back to the picture pressed.
+// The scrim, the track and Close are `PhoneFrame`'s, shared with the step viewer.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { stillFor } from "@/components/gallery/cardMedia";
-import type { GalleryMedia } from "@/lib/build";
-import { PostBody, StepLine } from "@/components/post/PostBody";
-import { postType } from "@/components/post/postType";
 import type { ViewerBuildItem, ViewerPictureItem } from "@/lib/post/viewerItems";
-import { STANDARD } from "@/lib/theme/motion";
 
 import { AltSheet } from "./AltSheet";
+import { ConversationSheet } from "./ConversationSheet";
 import { badgeStyle, tileKind, tileLabel } from "./GridTile";
-import { PhoneFrame } from "./PhoneFrame";
-import { PICTURE_INK, PICTURE_SHADE } from "./shade";
-import { CommentBox, Pill, PillGroup } from "./viewerControls";
-import { ms, noMotion } from "./viewerMotion";
-import { VIEWER_ALT_INSET, VIEWER_PHONE, VIEWER_TIMING } from "./viewerRecipe";
-import type { BuildViewerRequest } from "./viewerRequest";
 import type { ViewerBuildValue } from "./MediaViewer";
+import { PhoneFrame } from "./PhoneFrame";
+import { usePictureItems } from "./pictureItems";
+import { buildPills, useViewerActions, type ViewerActions } from "./useViewerActions";
+import { ViewerBlock } from "./ViewerBlock";
 import { VIEWER_COPY } from "./viewerCopy";
-import { useViewerActions, type ViewerActions } from "./useViewerActions";
-
-export const PHONE_VIEWER_COPY = VIEWER_COPY;
+import type { ViewerItemDescription } from "./viewerItem";
+import { BLOCK, VIEWER_ALT_INSET, VIEWER_PHONE } from "./viewerRecipe";
+import type { BuildViewerRequest } from "./viewerRequest";
 
 const P = VIEWER_PHONE;
-
-/** PV-04: the actions are shared with the desktop layout (`useViewerActions`). */
-export type PhoneActions = ViewerActions;
-
-
-/* ── The pill row ── */
-
-function PillRow({ actions, onComment }: { actions: PhoneActions; onComment: () => void }) {
-  return (
-    <PillGroup>
-      <Pill label={PHONE_VIEWER_COPY.comment} icon="reply" count={actions.commentCount} noun={VIEWER_COPY.nouns.comment} onPress={onComment} testId="viewer-comment" />
-      <Pill label={PHONE_VIEWER_COPY.rebuild} icon="rebuild" count={actions.rebuildCount} noun={VIEWER_COPY.nouns.rebuild} onPress={actions.onRebuild} testId="viewer-rebuild" />
-      <Pill label={actions.liked ? PHONE_VIEWER_COPY.unlike : PHONE_VIEWER_COPY.like} icon={actions.liked ? "heartf" : "heart"} count={actions.likes} noun={VIEWER_COPY.nouns.like} pressed={actions.liked} onPress={actions.onLike} testId="viewer-like" />
-      <Pill round label={actions.saved ? PHONE_VIEWER_COPY.unsave : PHONE_VIEWER_COPY.save} icon={actions.saved ? "savef" : "save"} pressed={actions.saved} onPress={actions.onSave} testId="viewer-save" />
-      <Pill round label={PHONE_VIEWER_COPY.share} icon="share" onPress={actions.onShare} testId="viewer-share" />
-    </PillGroup>
-  );
-}
-
-/* ── The caption ──────────────────────────────────────────────────────────────────────────────────────────────────── */
-
-/** The post's words in the caption's type: 16 on 22 at 600, in the picture ink. */
-const CAPTION_SCALE = (() => {
-  const base = postType(true);
-  const caption: CSSProperties = { fontSize: P.captionSize, lineHeight: `${P.captionLine}px`, fontWeight: P.captionWeight, color: PICTURE_INK, letterSpacing: 0 };
-  return { ...base, title: { ...base.title, ...caption }, heading: { ...base.heading, ...caption }, body: { ...base.body, ...caption }, small: { ...base.small, ...caption } };
-})();
-
-function Caption({ item, open, onToggle, mounted }: { item: ViewerPictureItem | { caption: ViewerPictureItem["caption"] }; open: boolean; onToggle: () => void; mounted: boolean }) {
-  const inner = useRef<HTMLDivElement | null>(null);
-  const [natural, setNatural] = useState(0);
-  const [clamped, setClamped] = useState(false);
-  const [scrolls, setScrolls] = useState(false);
-  const closedHeight = P.captionLines * P.captionLine;
-  const limit = typeof window === "undefined" ? 400 : Math.round(window.innerHeight * P.captionOpenMax);
-
-  // Measured once with nothing cut, then cut to its lines.
-  useLayoutEffect(() => {
-    if (inner.current) setNatural(inner.current.scrollHeight);
-    setClamped(true);
-  }, [item]);
-
-  // Opening lifts the cut at once; closing cuts again when the height has settled.
-  useEffect(() => {
-    if (open) {
-      setClamped(false);
-      const wait = window.setTimeout(() => setScrolls(natural > limit), ms(VIEWER_TIMING.caption));
-      return () => window.clearTimeout(wait);
-    }
-    setScrolls(false);
-    const wait = window.setTimeout(() => setClamped(true), ms(VIEWER_TIMING.caption));
-    return () => window.clearTimeout(wait);
-  }, [open, natural, limit]);
-
-  if (item.caption.length === 0) return null;
-  const fits = natural > 0 && natural <= closedHeight;
-  const height = natural === 0 ? undefined : open ? Math.min(natural, limit) : Math.min(natural, closedHeight);
-  const toggle = (event: { target: EventTarget | null }) => {
-    if ((event.target as HTMLElement | null)?.closest("a, [role='link'], button")) return;
-    if (!fits) onToggle();
-  };
-  return (
-    <div
-      role="button"
-      tabIndex={mounted ? 0 : -1}
-      aria-expanded={open}
-      aria-label={open ? PHONE_VIEWER_COPY.closeCaption : PHONE_VIEWER_COPY.openCaption}
-      data-viewer-caption=""
-      data-viewer-scroll={scrolls ? "" : undefined}
-      onClick={toggle}
-      onKeyDown={(event: ReactKeyboardEvent) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          if (!fits) onToggle();
-        }
-      }}
-      style={{ height, overflowY: scrolls ? "auto" : "hidden", transition: noMotion() ? "none" : `height ${VIEWER_TIMING.caption}ms ${STANDARD}`, cursor: fits ? "default" : "pointer", touchAction: scrolls ? "pan-y" : undefined, outline: "none" }}
-    >
-      <div ref={inner} style={clamped ? { display: "-webkit-box", WebkitLineClamp: P.captionLines, WebkitBoxOrient: "vertical", overflow: "hidden" } : undefined}>
-        <PostBody post={{ content: item.caption }} mediaById={EMPTY_MEDIA} srcByPath={EMPTY_SRC} phone scale={CAPTION_SCALE} />
-      </div>
-    </div>
-  );
-}
-
-const EMPTY_MEDIA: ReadonlyMap<string, GalleryMedia> = new Map();
-const EMPTY_SRC = new Map<string, string>();
 
 /* ── The Map's touch ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -212,86 +120,41 @@ export function MapTouch({ children, onClaim }: { children: ReactNode; onClaim: 
 
 /* ── One item ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-function Item({ item, index, count, current, request, build, actions, captionOpen, onCaption, onAlt, stage, mapStage }: { item: ViewerBuildItem; index: number; count: number; current: boolean; request: BuildViewerRequest; build: ViewerBuildValue | null; actions: PhoneActions | null; captionOpen: boolean; onCaption: () => void; onAlt: (from: HTMLElement, alt: string) => void; stage: ReactNode; mapStage: boolean }) {
+/** The room of a picture, which its size is read from (`cqw`, `cqh`). */
+const ROOM: CSSProperties = { flex: "1 1 0", minHeight: 0, containerType: "size", display: "flex", alignItems: "center", justifyContent: "center" };
+const MAP_ROOM: CSSProperties = { position: "absolute", top: P.pictureRoom, bottom: 0, left: P.mapSide, right: P.mapSide };
+
+function Item({ item, index, count, current, request, describe, actions, onSheet, onAlt, stage }: { item: ViewerBuildItem; index: number; count: number; current: boolean; request: BuildViewerRequest; describe: (at: number) => ViewerItemDescription; actions: ViewerActions | null; /** Opens the comments; absent until the viewer has them. */ onSheet: ((from: HTMLElement) => void) | null; onAlt: (from: HTMLElement, alt: string) => void; stage: ReactNode }) {
   const box = useRef<HTMLTextAreaElement | null>(null);
   const setBox = useCallback((el: HTMLTextAreaElement | null) => {
     box.current = el;
   }, []);
-  const block = useRef<HTMLDivElement | null>(null);
-  const picture = useRef<HTMLElement | null>(null);
-  const [shaded, setShaded] = useState(true);
-
-  // Where the picture reaches under the block, the block sits on the shade to the screen's bottom.
-  const measure = useCallback(() => {
-    const under = block.current?.getBoundingClientRect();
-    const over = picture.current?.getBoundingClientRect();
-    if (!under || !over || (over.width === 0 && over.height === 0)) return;
-    setShaded(over.bottom > under.top);
-  }, []);
-  useLayoutEffect(() => {
-    measure();
-    if (typeof ResizeObserver === "undefined" || !block.current) return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(block.current);
-    return () => watch.disconnect();
-  }, [measure, captionOpen]);
-
-  const head = item.kind === "map" ? item.head : null;
-  const caption = item.kind === "map" ? (head ? [{ type: "paragraph" as const, content: [{ type: "text" as const, text: head }] }] : []) : item.caption;
-  const step = item.kind === "map" ? null : item.step;
-  const label = item.kind === "map" ? PHONE_VIEWER_COPY.mapLabel : tileLabel(item.attrs.alt, tileKind(item.media), index, count);
-
+  const map = item.kind === "map";
+  const onComment = onSheet ?? (() => (actions?.onComment() ? box.current?.focus() : undefined));
   return (
     <section
-      aria-label={label}
-      data-viewer-item={item.kind === "map" ? "map" : "picture"}
+      aria-label={item.kind === "map" ? VIEWER_COPY.mapLabel : tileLabel(item.attrs.alt, tileKind(item.media), index, count)}
+      data-viewer-item={map ? "map" : "picture"}
       data-viewer-index={index}
       inert={!current}
-      style={{ position: "relative", height: `${100 / count}%`, overflow: "hidden" }}
+      style={{ position: "relative", height: `${100 / count}%`, boxSizing: "border-box", paddingTop: BLOCK.itemTop, display: "flex", flexDirection: "column", overflow: "hidden" }}
     >
-      <div
-        data-viewer-stage=""
-        onLoadCapture={measure}
-        style={mapStage ? { position: "absolute", top: P.pictureRoom, bottom: 0, left: P.mapSide, right: P.mapSide } : { position: "absolute", inset: `${P.pictureRoom}px 0`, display: "flex", alignItems: "center", justifyContent: "center" }}
-      >
-        <PictureRef refTo={picture} render={stage} onAlt={onAlt} item={item} fill={mapStage} />
+      <div data-viewer-stage="" style={map ? MAP_ROOM : ROOM}>
+        <PictureArea onAlt={onAlt} item={item}>
+          {stage}
+        </PictureArea>
       </div>
-      <div
-        ref={block}
-        data-viewer-block=""
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, boxSizing: "border-box", padding: `${P.captionAbove}px ${P.side}px ${P.commentBottom}px`, display: "flex", flexDirection: "column", background: shaded ? PICTURE_SHADE : "transparent", color: PICTURE_INK, zIndex: 1 }}
-      >
-        <Caption item={{ caption }} open={captionOpen && current} onToggle={onCaption} mounted={current} />
-        {step ? (
-          <div style={{ marginTop: caption.length > 0 ? P.captionAbove : 0 }} onClickCapture={(event) => event.stopPropagation()}>
-            <StepLine step={step} phone={false} ink={PICTURE_INK} />
-          </div>
-        ) : null}
-        {actions ? (
-          <div style={{ marginTop: step ? P.stepAbove : caption.length > 0 ? P.captionAbove : 0 }}>
-            <PillRow actions={actions} onComment={() => (actions.onComment() ? box.current?.focus() : undefined)} />
-          </div>
-        ) : null}
-        {request.build ? (
-          <div style={{ marginTop: P.actionsAbove }}>
-            <CommentBox build={request.build} boxRef={setBox} />
-          </div>
-        ) : null}
-      </div>
+      <ViewerBlock item={describe(index)} pills={buildPills(actions, onComment)} box={request.build ? { build: request.build, boxRef: setBox } : null} current={current} over={map} />
     </section>
   );
 }
 
-/** The item's picture area: hands its element up for the shade's measure. */
-function PictureRef({ refTo, render, onAlt, item, fill }: { refTo: React.MutableRefObject<HTMLElement | null>; render: ReactNode; onAlt: (from: HTMLElement, alt: string) => void; item: ViewerBuildItem; fill: boolean }) {
-  const wrap = useRef<HTMLDivElement | null>(null);
-  useLayoutEffect(() => {
-    refTo.current = (wrap.current?.querySelector("[data-viewer-media]") as HTMLElement | null) ?? wrap.current;
-  });
+/** The item, with its ALT badge. */
+function PictureArea({ onAlt, item, children }: { onAlt: (from: HTMLElement, alt: string) => void; item: ViewerBuildItem; children: ReactNode }) {
   const alt = item.kind === "map" ? "" : item.attrs.alt;
   return (
-    <div ref={wrap} data-viewer-picture="" style={fill ? { position: "relative", width: "100%", height: "100%" } : { position: "relative", display: "flex", maxWidth: "100%", maxHeight: "100%" }}>
-      {render}
+    <div data-viewer-picture="" style={item.kind === "map" ? { position: "relative", width: "100%", height: "100%" } : { position: "relative", display: "flex", maxWidth: "100%", maxHeight: "100%" }}>
+      {children}
       {alt.trim() ? (
         <button
           type="button"
@@ -316,25 +179,34 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
   const items = request.items;
   const count = items.length;
   const [index, setIndex] = useState(() => Math.max(0, Math.min(count - 1, request.index)));
-  const [captionOpen, setCaptionOpen] = useState(false);
   const [altFrom, setAltFrom] = useState<{ el: HTMLElement; alt: string } | null>(null);
   /* The build's actions, each through the hook the build page uses. */
   const actions = useViewerActions(request, build);
+  const describe = usePictureItems(request, build, true);
+  /** The comments' sheet, and the pill that opened it. */
+  const [sheet, setSheet] = useState<HTMLElement | null>(null);
+  const comments = build?.renderComments;
 
   return (
     <PhoneFrame
       count={count}
       index={index}
-      onIndex={(next) => {
-        setCaptionOpen(false);
-        setIndex(next);
-      }}
+      onIndex={setIndex}
       onClose={onClose}
       returnTo={request.returnTo}
-      title={PHONE_VIEWER_COPY.title}
-      closeLabel={PHONE_VIEWER_COPY.close}
+      title={VIEWER_COPY.title}
+      closeLabel={VIEWER_COPY.close}
       current={{ "data-viewer-item": items[index]?.kind === "map" ? "map" : "picture" }}
-      over={<AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />}
+      over={
+        <>
+          <AltSheet alt={altFrom?.alt ?? null} returnTo={altFrom?.el ?? null} onClose={() => setAltFrom(null)} />
+          {sheet && comments ? (
+            <ConversationSheet title={request.build?.title || VIEWER_COPY.title} focusBox onClose={() => setSheet(null)} returnTo={sheet}>
+              {comments({ sheet: true })}
+            </ConversationSheet>
+          ) : null}
+        </>
+      }
     >
       {(claim) => (
         <>
@@ -346,12 +218,10 @@ export function PhoneViewer({ request, build, onClose, renderMap }: { request: B
               count={count}
               current={at === index}
               request={request}
-              build={build}
+              describe={describe}
               actions={actions}
-              captionOpen={captionOpen}
-              onCaption={() => setCaptionOpen((was) => !was)}
+              onSheet={comments ? setSheet : null}
               onAlt={(el, alt) => setAltFrom({ el, alt })}
-              mapStage={item.kind === "map"}
               stage={item.kind === "map" ? <MapTouch onClaim={claim}>{renderMap?.(item)}</MapTouch> : <Media item={item} request={request} index={at} count={count} />}
             />
           ))}
@@ -367,7 +237,7 @@ function Media({ item, request, index, count }: { item: ViewerPictureItem; reque
   const label = tileLabel(item.attrs.alt, kind, index, count);
   const still = useMemo(() => (item.media && (kind !== "video" || item.media.poster_path) ? stillFor(request.srcByPath, item.media) : null), [item, kind, request.srcByPath]);
   const video = kind === "video" && item.media ? (request.srcByPath.get(item.media.path) ?? null) : null;
-  const fit: CSSProperties = { maxWidth: "100vw", maxHeight: `calc(100dvh - ${2 * P.pictureRoom}px)`, objectFit: "contain", display: "block" };
+  const fit: CSSProperties = { maxWidth: "100cqw", maxHeight: "100cqh", objectFit: "contain", display: "block" };
   if (video) return <video src={video} poster={still ?? undefined} controls playsInline aria-label={label} data-viewer-media="" style={fit} />;
   if (still) return <img src={still} alt={label} draggable={false} data-viewer-media="" style={fit} />;
   return <span role="img" aria-label={label} data-viewer-media="" />;

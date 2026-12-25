@@ -1041,11 +1041,17 @@ input:-webkit-autofill:focus {
   transition: background-color 9999s;
 }
 
-/* Synth 09: the notepad's title and text sit on the notepad itself, with no field edge or well of their own. */
-:is(input, textarea)[data-notepad-field] {
+/* Synth 09: the notepad's title and text sit on the notepad itself, with no field edge or well of their own. VW-01: the comment
+   box's words likewise, in the box that Post stands in, which draws the field. */
+:is(input, textarea):is([data-notepad-field], [data-comment-words]) {
   background: transparent !important;
   border-width: 0 !important;
   border-radius: 0;
+}
+
+/* VW-01: a viewer's words cut to their lines on the phone: line-clamp counts lines, and draws its ellipsis, only through blocks. */
+[data-viewer-clamped] [data-post-body] {
+  display: block !important;
 }
 
 /* Publish-page focus ring — accessible keyboard focus */

@@ -133,8 +133,7 @@ test("step viewer, phone walk", async ({ browser }) => {
   await swipe(page, 300, 270);
   await expect(sheet).toHaveCount(0);
   await expect(viewer.locator(VIEWER.current)).toHaveAttribute("data-step-id", STEP_6);
-
-  await openMadeCode(page, viewer, frame);
+  // VW-01: what the step takes in and gives is the desktop panel's; the phone's block has no links.
 
   // Up through the rest of the build's steps to its Result.
   const last = await goToTheResult(viewer, frame, () => swipe(page, -360));

@@ -20,7 +20,7 @@
    The head is one button with `aria-expanded` and `aria-controls`: Enter and Space press it. BP-01: the group opens by default at every
    width, and hiding it lasts for this visit only: nothing is stored. */
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { FramePieces } from "@/pages/site/compose/framePieces";
 import { WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "@/pages/site/compose/workstreamRecipes";
@@ -100,15 +100,15 @@ const shut = (gap: number): CSSProperties => ({ height: 0, overflow: "visible", 
 export interface PostGroupProps {
   thread: BuildThreadView;
   phone: boolean;
-  /** PV-04: the builder's byline as the page draws it, for the desktop viewer's panel. */
-  byline?: ReactNode;
+  /** VW-01: the builder's name, for the picture viewer's meta line. */
+  maker?: string | null;
   /** The gap of the column the group stands in: one of the two beside it goes when it hides. */
   gap?: number;
   /** The margin each side of the group (a phone's). */
   side?: number;
 }
 
-export function PostGroup({ thread, phone, byline, gap = space[6], side = 0 }: PostGroupProps) {
+export function PostGroup({ thread, phone, maker, gap = space[6], side = 0 }: PostGroupProps) {
   const buildId = thread.build.id;
   const mapView = thread.map ? thread.mapView : undefined;
   /* BP-01: the post opens with the page at every width; hiding it lasts for this visit and nothing is stored. */
@@ -123,8 +123,8 @@ export function PostGroup({ thread, phone, byline, gap = space[6], side = 0 }: P
 
   /* PV-01: a press on any picture opens every picture the build's post shows, then its Map, on the one pressed. */
   const viewerBuild = useMemo<ViewerBuildValue>(
-    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath, engagement: thread.engagement, rebuildCount: thread.build.rebuild_count ?? 0, renderMap: mapView ? ({ phone: onPhone }) => <ViewerMap view={mapView} phone={onPhone} /> : undefined, byline, renderComments: thread.comments }),
-    [byline, thread.comments, mapView, thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
+    () => ({ build: { id: thread.build.id, slug: thread.build.slug, title: thread.build.title }, items: viewerItemsOf(docOfPosts(thread.posts), thread.mediaById, { map: thread.map ?? null }), srcByPath: thread.srcByPath, engagement: thread.engagement, rebuildCount: thread.build.rebuild_count ?? 0, renderMap: mapView ? ({ phone: onPhone }) => <ViewerMap view={mapView} phone={onPhone} /> : undefined, maker: maker ? { name: maker, day: thread.published ?? null } : undefined, renderComments: thread.comments }),
+    [maker, thread.published, thread.comments, mapView, thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
   );
 
   /* Drawn once for what it shows: a press moves the group, and never draws its posts again. */

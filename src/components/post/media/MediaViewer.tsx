@@ -47,10 +47,10 @@ export interface ViewerBuildValue {
   rebuildCount?: number;
   /** PV-03: draws the build's own Map, the last item. Absent: the Map's place stays empty. */
   renderMap?: (args: { phone: boolean }) => ReactNode;
-  /** PV-04: the builder's byline, the first line of the desktop panel. */
-  byline?: ReactNode;
-  /** PV-04: the build's comments section, the foot of the desktop panel. */
-  renderComments?: () => ReactNode;
+  /** VW-01: who built it and the day it was posted ("2 Dec"), for the meta line. */
+  maker?: { name: string; day: string | null };
+  /** PV-04: the build's comments section, for the panel; `sheet`, for the phone's sheet (VW-01). */
+  renderComments?: (how: { sheet: boolean }) => ReactNode;
 }
 
 const ViewerBuildContext = createContext<ViewerBuildValue | null>(null);

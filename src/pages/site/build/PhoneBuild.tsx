@@ -247,9 +247,9 @@ function PhoneActions({ actions, announce }: { actions: BuildActionsView; announ
 /** Between the actions and the post under them. */
 const HERO_GAP = 16;
 
-function PhonePost({ thread }: { thread: BuildThreadView }) {
+function PhonePost({ thread, maker }: { thread: BuildThreadView; maker?: string }) {
   /* BP-01: no icon row: Save and Share are in the action row, and the comments are at the foot of the page. */
-  return thread.posts.length > 0 ? <PostGroup thread={thread} phone gap={HERO_GAP} side={PHONE_MARGIN} /> : null;
+  return thread.posts.length > 0 ? <PostGroup thread={thread} phone gap={HERO_GAP} side={PHONE_MARGIN} maker={maker} /> : null;
 }
 
 /* ── What you need ── */
@@ -406,7 +406,7 @@ export function PhoneBuild(props: BuildViewProps) {
           <PhoneHead hero={hero} thread={hero.thread} />
           <PhoneActions actions={actions} announce={announce} />
         </div>
-        {hero.thread ? <PhonePost thread={hero.thread} /> : null}
+        {hero.thread ? <PhonePost thread={hero.thread} maker={hero.maker?.name} /> : null}
       </section>
 
       <div data-testid="build-steps-panel" style={{ display: "flex", flexDirection: "column", minWidth: 0, paddingTop: manyTabs ? 8 : 20 }}>

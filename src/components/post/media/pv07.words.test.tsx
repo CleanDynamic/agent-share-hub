@@ -8,7 +8,7 @@ import { ihtBuild } from "@/dev/fixtures/iht";
 import { viewerItemsOf } from "@/lib/post/viewerItems";
 
 import { MediaViewerProvider, ViewerBuildProvider, useMediaViewer, type ViewerBuildValue } from "./MediaViewer";
-import { VIEWER_COPY, actionName, viewerCounter } from "./viewerCopy";
+import { VIEWER_COPY, actionName, metaLine, viewerCounter } from "./viewerCopy";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: false, user: null }) }));
 
@@ -20,7 +20,7 @@ const value: ViewerBuildValue = {
   srcByPath: new Map(),
   engagement: { counts: { likes: 2, comments: 3 }, liked: false, saved: false },
   rebuildCount: 1,
-  byline: <span data-testid="byline">Amara</span>,
+  maker: { name: "Amara Bennett", day: "2 Dec" },
   renderComments: () => <section data-testid="comments">3 comments</section>,
   renderMap: () => <div data-testid="map" />,
 };
@@ -80,19 +80,28 @@ describe("the viewer's words", () => {
     expect(within(desktop).getByTestId("comments")).toBeTruthy();
   });
 
-  it("have no byline on the phone, where one picture was opened, and one in the desktop panel", () => {
-    expect(within(openAs("phone")).queryByTestId("byline")).toBeNull();
-    cleanup();
-    expect(within(openAs("desktop")).getByTestId("byline")).toBeTruthy();
+  it("say who built it once, in the meta line, on both", () => {
+    for (const layout of ["phone", "desktop"] as const) {
+      const viewer = openAs(layout);
+      const place = viewer.querySelector<HTMLElement>(layout === "phone" ? "section[data-viewer-item]:not([inert])" : "[data-viewer-panel]")!;
+      expect(place.textContent!.split("Amara Bennett")).toHaveLength(2);
+      cleanup();
+    }
   });
 
-  it("title the dialog, and never say the build's title and its head line together", () => {
+  it("title the dialog, and say the build's title and its head line once each on the Map", () => {
     for (const layout of ["phone", "desktop"] as const) {
       const viewer = openAs(layout, items.length - 1);
       expect(screen.getByRole("dialog", { name: VIEWER_COPY.title })).toBeTruthy();
-      const text = viewer.textContent ?? "";
-      expect(text.includes(HEAD) && text.includes(ihtBuild.ref.title)).toBe(false);
+      const place = viewer.querySelector<HTMLElement>(layout === "phone" ? "section[data-viewer-item]:not([inert])" : "[data-viewer-panel]")!;
+      for (const words of [HEAD, ihtBuild.ref.title]) expect(place.textContent!.split(words)).toHaveLength(2);
       cleanup();
     }
+  });
+
+  it("start the meta line with a capital, whatever is left out of it", () => {
+    expect(metaLine(["Amara Bennett", null, VIEWER_COPY.picture(2, 4)])).toBe("Amara Bennett · picture 2 of 4");
+    expect(metaLine([undefined, VIEWER_COPY.picture(2, 4)])).toBe("Picture 2 of 4");
+    expect(metaLine([null, undefined])).toBeNull();
   });
 });

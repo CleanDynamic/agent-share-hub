@@ -196,18 +196,23 @@ test.describe("the loops walk", () => {
       // On the page a branch goes to its session.
       await inputs.getByRole("button", { name: "feat/wire-commands, Branch · Session 4" }).click();
       await expect(page.locator(":focus")).toContainText("Session 4");
+      // VW-01: what a step takes in is the desktop panel's; the phone's block has no links.
+      if (phone) {
+        expect(errors).toEqual([]);
+        await close();
+        continue;
+      }
       // In the step's viewer it opens its session's window, which says where the work came together and goes back there.
       await bring(page, JOIN, 160);
       const card = page.locator(`#step-${JOIN}, [data-node-id="${JOIN}"]`).first();
-      await (phone ? card.getByText("Merge the three branches").first() : card.getByRole("button", { name: "Open manual step" }).last()).click();
-      // A phone keeps the steps either side mounted.
-      const links = page.locator("[data-step-links]").filter({ hasText: "feat/wire-commands" });
+      await card.getByRole("button", { name: "Open manual step" }).last().click();
+      const links = page.getByTestId("step-viewer").locator("[data-viewer-rows]").filter({ hasText: "feat/wire-commands" });
       await expect(links.locator("[data-step-piece]").filter({ hasText: /S[456]$/ })).toHaveCount(3);
-      await frame(page, `lp-03-viewer-${phone ? 390 : 1440}`);
+      await frame(page, "lp-03-viewer-1440");
       await links.getByRole("button", { name: "test/v1-fixtures, Branch · Session 5" }).click();
       const together = page.getByRole("button", { name: "Came together in Step 14: Merge the three branches" });
       await expect(together).toBeVisible();
-      await frame(page, `lp-03-session-${phone ? 390 : 1440}`);
+      await frame(page, "lp-03-session-1440");
       await together.click();
       await expect(together).toHaveCount(0);
       await expect(links).toContainText("test/v1-fixtures");
@@ -753,12 +758,12 @@ test.describe("the loops walk", () => {
       await expect.poll(() => list.getByTestId("group-tasks-list").evaluate((el) => el.scrollTop)).toBe(down);
       await list.getByRole("searchbox", { name: "Find a task" }).fill("issue 341");
       await expect(rows).toHaveCount(1);
-      // The step's own viewer names them once too.
+      // The step's own viewer names them once too, in the desktop panel (VW-01: the phone's block has no links).
       await page.keyboard.press("Escape");
       await page.locator(`[data-node-id="${FAN_OUT}"] h3`).first().click();
       const viewer = page.getByTestId("step-viewer");
       await viewer.waitFor();
-      await expect(viewer.getByRole("button", { name: "Show the 120 tasks" }).first()).toBeVisible();
+      if (!phone) await expect(viewer.getByRole("button", { name: "Show the 120 tasks" }).first()).toBeVisible();
       await expect(viewer.getByText(TASK_TITLE(1))).toHaveCount(0);
       await page.waitForTimeout(500);
       await frame(page, `lp-12-viewer-${phone ? 390 : 1440}`);
