@@ -29,6 +29,12 @@
 // REBUILD. A caller that passes withRebuild gets a link to /rebuild/{slug} with
 // the build's rebuild count, and the order becomes Comment, Rebuild, Like, Save.
 //
+// REPOST (RP-01). A caller that passes `repost` gets Repost where Rebuild stood,
+// and no Rebuild: that is first in the card's More, with its count on the build
+// line. Only while reposts are live (`src/lib/reposts/live.ts`): until then every
+// row here is the one it was. The active arrows take a saved item's colour and
+// are never filled: they are open lines, and a fill would close them.
+//
 // MOTION. Colour only, 150ms, and none under reduced motion ⟦better-ui › Motion
 // restraint⟧ ⟦buildgallery-theme › Motion⟧; every state has a static cue (fill,
 // colour, ring). Hover is a colour step to --text on a fine pointer only; a
@@ -65,6 +71,8 @@ import { t } from "@/lib/theme/tokens";
 import { tabular, DM_MONO } from "@/lib/theme/type";
 import { X_FEED, type XSize } from "@/components/gallery/xFeed";
 import { pieceAddress } from "@/lib/build/addresses";
+import { useLiveRepost, type RepostAction } from "@/lib/reposts/live";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 
 /** The glyph, at the size the row draws it everywhere. */
 export const ENGAGEMENT_ICON_SIZE = 18;
@@ -89,6 +97,8 @@ const FEED_ICON: Record<string, [MobileIconName, MobileIconName]> = {
   heart: ["heart", "heartf"],
   comment: ["reply", "reply"],
   rebuild: ["rebuild", "rebuild"],
+  repost: ["repost", "repost"],
+  copy: ["copy", "copy"],
   save: ["save", "savef"],
 };
 
@@ -98,6 +108,18 @@ const FEED_ICON: Record<string, [MobileIconName, MobileIconName]> = {
  * through negative margins, so the row stays 20.
  */
 const X_ROW: CSSProperties = { position: "relative", display: "block", height: 20, width: "100%", maxWidth: "none", marginInlineStart: 0, marginTop: 12 };
+
+/** RP-01: the Repost action, its name and its count. The second of four, where Rebuild stood. */
+const repostSpec = (repost: RepostAction): ActionSpec => ({
+  id: "repost",
+  slot: "repost",
+  label: repost.on ? REPOST_COPY.undo : REPOST_COPY.repost,
+  pressed: repost.on,
+  count: repost.count,
+  noun: REPOST_COPY.noun,
+  onPress: repost.onPress,
+  glyph: "repost",
+});
 
 /** Where action `index` of `count` stands in the X row: Save (the last of four, or a topic's third) at the right edge. */
 function xPlace(size: XSize, index: number, last: boolean): CSSProperties {
@@ -121,6 +143,8 @@ export interface EngagementRowProps {
   variant: "card";
   /** Add the Rebuild link, with the build's rebuild count. Absent: Like, Comment and Save. */
   withRebuild?: boolean;
+  /** RP-01: Repost, in Rebuild's place, once reposts are live. Absent, or not live: the row as it was. */
+  repost?: RepostAction;
   /** Layout for where the row stands (a width cap, spreading the actions), applied over the row's own. */
   style?: CSSProperties;
   /** Prompt 20: the phone feed's row: 44 tall buttons spread across the text column, the phone icons at 20 in Text 3, counts in mono 13. */
@@ -132,8 +156,9 @@ export interface EngagementRowProps {
 /** One build's share of its list's engagement: what a card or header passes on. */
 export type RowEngagement = Pick<EngagementRowProps, "counts" | "liked" | "saved">;
 
-export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, style, phoneFeed = false, x }: EngagementRowProps) {
+export function EngagementRow({ build, counts, liked, saved, variant, withRebuild = false, repost, style, phoneFeed = false, x }: EngagementRowProps) {
   const { isLoggedIn } = useAuth();
+  const live = useLiveRepost(repost);
   const phone = useIsPhone();
   const navigate = useNavigate();
 
@@ -181,7 +206,7 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
     glyph: "rebuild",
   };
 
-  const actions: ActionSpec[] = withRebuild ? [commentAction, rebuildAction, like, saveAction] : [like, commentAction, saveAction];
+  const actions: ActionSpec[] = live ? [commentAction, repostSpec(live), like, saveAction] : withRebuild ? [commentAction, rebuildAction, like, saveAction] : [like, commentAction, saveAction];
 
   /** A press inside a card is the row's, not the card link's. */
   const keepOffTheCard = (event: MouseEvent<HTMLDivElement>) => {
@@ -219,13 +244,14 @@ export function EngagementRow({ build, counts, liked, saved, variant, withRebuil
  * UX-07: the same row on a topic. Like and Save act on the topic itself, and the comment slot is Reply, with the topic's reply count.
  * The caller does the writing (a topic's like and save are not a build's): the row draws what it is given, the same look, the same
  * sizes, the same accessible names. Save, where offered, has no count: a save is the saver's alone (SV-17).
+ *
+ * RP-01: with `repost`, and reposts live, a post's row is Reply, Repost, Like, Save. A step's or a session's (`copy` in place of the
+ * likes, which a piece doesn't have) is Comment, Repost, Copy, Save.
  */
-export interface TopicEngagementRowProps {
-  likes: number;
-  liked: boolean;
-  onLike: () => void;
+interface TopicRowBase {
   replies: number;
   onReply: () => void;
+  repost?: RepostAction;
   /** Absent: Save is not offered. */
   save?: { saved: boolean; onSave: () => void };
   style?: CSSProperties;
@@ -234,12 +260,22 @@ export interface TopicEngagementRowProps {
   /** Prompt 29a: Home's row at X's proportions: Like, Reply and Save at Comment's, Rebuild's and Save's places. */
   x?: XSize;
 }
+/** A post: it can be liked. */
+type TopicRow = TopicRowBase & { likes: number; liked: boolean; onLike: () => void; copy?: undefined };
+/** A step or a session: it can be copied. `replies` are its comments. */
+type PieceRow = TopicRowBase & { copy: () => void; likes?: undefined; liked?: undefined; onLike?: undefined };
+export type TopicEngagementRowProps = TopicRow | PieceRow;
 
-export function TopicEngagementRow({ likes, liked, onLike, replies, onReply, save, style, phoneFeed = false, x }: TopicEngagementRowProps) {
+export function TopicEngagementRow(props: TopicEngagementRowProps) {
+  const { replies, onReply, save, repost, style, phoneFeed = false, x } = props;
   const phone = useIsPhone();
+  const live = useLiveRepost(repost);
+  const like: ActionSpec[] = props.copy ? [] : [{ id: "like", label: props.liked ? "Unlike" : "Like", pressed: props.liked, count: props.likes, noun: ["like", "likes"], onPress: props.onLike, glyph: "heart" }];
+  const reply: ActionSpec = { id: "comment", slot: "comment", label: props.copy ? "Comment" : "Reply", count: replies, noun: props.copy ? ["comment", "comments"] : ["reply", "replies"], onPress: onReply, glyph: "comment" };
+  const reposted: ActionSpec[] = live ? [repostSpec(live)] : [];
+  const copied: ActionSpec[] = props.copy ? [{ id: "copy", label: "Copy", onPress: props.copy, glyph: "copy" }] : [];
   const actions: ActionSpec[] = [
-    { id: "like", label: liked ? "Unlike" : "Like", pressed: liked, count: likes, noun: ["like", "likes"], onPress: onLike, glyph: "heart" },
-    { id: "comment", slot: "comment", label: "Reply", count: replies, noun: ["reply", "replies"], onPress: onReply, glyph: "comment" },
+    ...(live || props.copy ? [reply, ...reposted, ...copied, ...like] : [...like, reply]),
     ...(save ? [{ id: "save", label: save.saved ? "Unsave" : "Save", pressed: save.saved, onPress: save.onSave, glyph: "save" as const }] : []),
   ];
   return (
@@ -258,13 +294,14 @@ interface ActionSpec {
   /** The `data-engagement-action` value. Absent: the label, lower case. */
   slot?: string;
   label: string;
-  glyph: GlyphName;
+  /** `copy` is in the phone's set only, so it is drawn from there at every width. */
+  glyph: GlyphName | "copy";
   onPress?: () => void;
   /** Rebuild only: the action is a link, not a button. */
   href?: string;
-  /** Like and Save only. Absent on the actions that are not toggles. */
+  /** Like, Save and Repost only. Absent on the actions that are not toggles. */
   pressed?: boolean;
-  /** Like, Comment and Rebuild only; null while the counts are on their way. */
+  /** Like, Comment, Rebuild and Repost only; null while the counts are on their way. */
   count?: number | null;
   /** UX-03 P8: what the count counts, one and many, for the accessible name ("Like, 2 likes"). */
   noun?: readonly [string, string];
@@ -307,6 +344,7 @@ function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone
     ...(x ? { border: 0, background: "transparent", color: t.label, ...place } : null),
   };
   // The phone's icons are the mobile set; desktop keeps Lucide (prompt 17's rule).
+  const drawn = glyph === "copy" ? null : glyph;
   const mobileIcons = feed || x === "phone";
   const [rest, filled] = FEED_ICON[glyph] ?? ["heart", "heartf"];
 
@@ -323,10 +361,10 @@ function Action({ label, slot, glyph, onPress, href, pressed, count, noun, phone
           transition: feedback("color"),
         }}
       >
-        {mobileIcons ? (
-          <MobileIcon name={active ? filled : rest} size={x ? X_FEED[x].icon : 20} />
+        {mobileIcons || drawn === null ? (
+          <MobileIcon name={active ? filled : rest} size={x ? X_FEED[x].icon : feed ? 20 : ENGAGEMENT_ICON_SIZE} />
         ) : (
-          <Glyph name={glyph} size={x ? X_FEED[x].icon : ENGAGEMENT_ICON_SIZE} fill={active ? "currentColor" : "none"} />
+          <Glyph name={drawn} size={x ? X_FEED[x].icon : ENGAGEMENT_ICON_SIZE} fill={active && drawn !== "repost" ? "currentColor" : "none"} />
         )}
       </span>
       {hasCount ? (
