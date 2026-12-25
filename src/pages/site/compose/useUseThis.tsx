@@ -3,18 +3,22 @@
    Reads the suggestion, pairs it with the builder's step (`pairSuggestion`), draws `UseThisPanel` in the strips at the top of the
    Build column, and writes the choice as ONE history step through `track`: the words, model and tool, and `payload.credit`, so Undo
    puts them back like any other edit. Only then is the comment marked used (`markSuggestionUsed`, the builder's own function, a no-op
-   until the migration is applied; the credit on the step stands either way). Keep mine writes nothing and leaves the suggestion open. */
+   until the migration is applied; the credit on the step stands either way). Keep mine writes nothing and leaves the suggestion open.
+
+   VW-02: the suggestion viewer has asked already, so it sends the choice along (`carriedChoice`, in the history entry's state and never
+   in the address). It is made once, as if pressed here, and the panel is not drawn. When the step changed on the way and the choice is no
+   longer one of `choicesOf`'s, or the write fails, the panel is drawn as it always was. */
 
 import { plainWords } from "@/lib/references/references";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 
 import { COMMENTS_KEY } from "@/hooks/useBuildComments";
 import type { NodeTree } from "@/lib/build";
 import type { Step } from "@/lib/build/graph";
 import { creditOf } from "@/lib/build/credit";
-import { USE_THIS_COPY, attachedIdsOf, creditPayload, liveGroupOf, pairSuggestion, planOf, resultOf, tileVersionsOf, versionsOf, type Choice, type GroupPlan, type Takes } from "@/lib/build/useThis";
+import { USE_THIS_COPY, attachedIdsOf, carriedChoice, choicesOf, creditPayload, liveGroupOf, pairSuggestion, planOf, resultOf, tileVersionsOf, versionsOf, type Choice, type GroupPlan, type Takes } from "@/lib/build/useThis";
 import { STEP_USE_COPY, parseStepUseId, readStepToUse, stepUseCredit, stepUseWords } from "@/lib/build/stepUse";
 import { parseReplyUseId, markReplySuggestionUsed, replySuggestionAsComment } from "@/lib/openbuilds/pieceState";
 import { getComment, markSuggestionUsed } from "@/lib/social";
@@ -127,7 +131,25 @@ export function useUseThis({ buildId, tree, steps, phone, track, take, takeGroup
     [row, node, versions, place, who, ofStep, other.data, track, take, current, close, queryClient, buildId],
   );
 
+  /* VW-02: the choice the suggestion viewer sent. Read once for this suggestion, and dropped from the entry before it is made, so neither
+     Back nor a reload makes it again. */
+  const { state } = useLocation();
+  const [sent, setSent] = useState<{ comment: string | null; choice: Choice | null }>(() => ({ comment: wanted, choice: carriedChoice(state, wanted) }));
+  if (sent.comment !== wanted) setSent({ comment: wanted, choice: carriedChoice(state, wanted) });
+  const made = useRef<string | null>(null);
+  const [making, setMaking] = useState<string | null>(null);
+  const offered = Boolean(sent.choice && versions && tiles.length === 0 && !row?.usedAt && choicesOf(versions).includes(sent.choice));
+  useEffect(() => {
+    if (!sent.choice || !offered || !place || !wanted || made.current === wanted) return;
+    made.current = wanted;
+    setMaking(wanted);
+    setParams(params, { replace: true });
+    void choose(sent.choice);
+  }, [sent.choice, offered, place, wanted, params, setParams, choose]);
+
   if (!wanted || comment.isPending) return null;
+  // On its way: the steps are still being read, or the write is.
+  if ((offered || making === wanted) && gone === null) return null;
   return (
     <UseThisPanel
       versions={versions}
