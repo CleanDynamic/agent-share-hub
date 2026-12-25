@@ -50,6 +50,7 @@ describe("the two versions", () => {
   it("each is marked against the step as it was when it was suggested", () => {
     expect(of(first.suggested.words, "added")).toEqual(["Then check."]);
     expect([of(first.current!.words, "removed"), of(first.current!.words, "added")]).toEqual([["five"], ["ten"]]);
+    expect(first.current!.words.map((word) => word.mark)).toEqual(["same", "removed", "added", "same"]);
     expect(first.suggested.type).toBe("prompt");
   });
 

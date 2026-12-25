@@ -39,6 +39,28 @@ export interface SuggestionItem {
   tiles: readonly GroupChange[];
 }
 
+/** Between two words that stayed, what went and then what came in its place: "five", then "ten", and the words after read on from it. */
+function outThenIn(words: readonly MarkedWord[]): MarkedWord[] {
+  const read: MarkedWord[] = [];
+  let changed: MarkedWord[] = [];
+  const settle = () => {
+    for (const mark of ["removed", "added"] as const) {
+      const text = changed.filter((word) => word.mark === mark).map((word) => word.text).join("");
+      if (text) read.push({ text, mark });
+    }
+    changed = [];
+  };
+  for (const word of words) {
+    if (word.mark !== "same") changed.push(word);
+    else {
+      settle();
+      read.push(word);
+    }
+  }
+  settle();
+  return read;
+}
+
 const factsLine = (payload: PieceSnapshot["payload"]): string => [payload.model ? modelLabel(payload.model) : null, payload.tool].filter(Boolean).join(" · ");
 
 function itemOf(comment: BuildComment, replies: readonly BuildComment[], tree: NodeTree[]): SuggestionItem | null {
@@ -59,8 +81,8 @@ function itemOf(comment: BuildComment, replies: readonly BuildComment[], tree: N
     replies,
     step,
     versions,
-    current: versions && now ? { type, words: versions.markedNow ?? markChanges(now.text ?? "", now.text ?? ""), facts: facts(now) } : null,
-    suggested: { type, words: versions?.marked ?? markChanges(was.text ?? "", suggestion.text ?? ""), facts: facts(suggestion) },
+    current: versions && now ? { type, words: outThenIn(versions.markedNow ?? markChanges(now.text ?? "", now.text ?? "")), facts: facts(now) } : null,
+    suggested: { type, words: outThenIn(versions?.marked ?? markChanges(was.text ?? "", suggestion.text ?? "")), facts: facts(suggestion) },
     snapshot,
     tiles: suggestionChanges(snapshot).filter((change) => change.role !== "instruction"),
   };

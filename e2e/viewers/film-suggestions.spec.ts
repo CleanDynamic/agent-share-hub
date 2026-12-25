@@ -56,7 +56,8 @@ for (const size of SIZES) {
       const sheet = page.locator(VIEWER.conversation);
       await expect(sheet).toContainText("That works.");
       await frame("replies");
-      await swipe(page, { dy: 300 });
+      // From the heading (y 270): the box under it keeps its own presses.
+      await swipe(page, { dy: 340 });
       await expect(sheet).toHaveCount(0);
     } else {
       const reply = viewer.locator(VIEWER.panel).getByText("That works.", { exact: false });

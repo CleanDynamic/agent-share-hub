@@ -172,6 +172,8 @@ export async function next(page: Page, viewer: Locator, size: Size): Promise<voi
   if (size.phone) await swipe(page, { dy: -360 });
   else await viewer.locator(VIEWER.next).click();
   await expect(current).toHaveAttribute("data-viewer-current", String(at + 1));
+  // The desktop draws both items while they slide.
+  if (!size.phone) await page.waitForTimeout(450);
 }
 
 /** The item on screen: the phone draws its neighbours too. */

@@ -54,7 +54,7 @@ function KeepLater({ keepLater, onKeepLater, style }: Pick<UseThisBarProps, "kee
   const id = useId();
   return (
     <span style={{ display: "inline-flex", alignItems: "center", minWidth: 0, ...style }}>
-      <Checkbox id={id} checked={keepLater} onCheckedChange={(next) => onKeepLater(next === true)} style={{ width: B.tick, height: B.tick, borderRadius: B.tickRadius, flexShrink: 0 }} />
+      <Checkbox id={id} checked={keepLater} onCheckedChange={(next) => onKeepLater(next === true)} style={{ width: B.tick, height: B.tick, borderRadius: B.tickRadius, flexShrink: 0, ...(keepLater ? { background: t.brandAccent, borderColor: t.brandAccent, color: t.onBrandAccent } : null) }} />
       <label htmlFor={id} style={{ flex: "1 1 auto", display: "flex", alignItems: "center", minHeight: B.button, paddingLeft: B.tickGap, color: t.text, cursor: "pointer", whiteSpace: "nowrap", ...TYPE }}>
         {USE_THIS_COPY.keepLater}
       </label>
@@ -72,7 +72,7 @@ export function UseThisBar(props: UseThisBarProps) {
     <div role="group" aria-label={SUGGESTION_VIEWER_COPY.decide} data-use-this="" data-viewer-rest="" style={{ flexShrink: 0, boxSizing: "border-box", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: B.gap, padding: `${B.paddingY}px ${B.paddingEnd}px ${B.paddingY}px ${B.paddingStart}px`, borderRadius: (B.button + 2 * B.paddingY) / 2, background: t.surface }}>
       <p style={{ margin: 0, flex: "1 1 180px", minWidth: 0, fontFamily: DM_MONO, fontSize: B.lineSize, lineHeight: `${B.lineHeight}px`, color: t.label, overflowWrap: "anywhere" }}>{lineOf(props)}</p>
       {choices.includes("both") ? <KeepLater {...props} /> : null}
-      {choices.includes("mine") ? <Press onPress={props.onKeepMine}>{USE_THIS_COPY.keepMine}</Press> : null}
+      {choices.includes("mine") ? <Press onPress={props.onKeepMine} style={{ padding: `0 ${D.paddingX}px` }}>{USE_THIS_COPY.keepMine}</Press> : null}
       <Press primary onPress={props.onUse}>{USE_THIS_COPY.button}</Press>
     </div>
   );
