@@ -70,18 +70,18 @@ function becomeTheBuilder(db: FakeDb) {
 }
 
 test.describe("the connected site (CS-16)", () => {
-  test("1. open a build: fold the post, the List with parts and sessions, every detail of Step 4, a titled box in the notepad", async ({ page }) => {
+  test("1. open a build: hide the post, the List with parts and sessions, every detail of Step 4, a titled box in the notepad", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/dev/kit/pages/connected?shot=page&theme=dusk");
     await page.getByTestId("build-list").waitFor({ timeout: 60_000 });
 
-    // The post group sits above the build, and folds to one line.
+    // The post group sits above the build, and hides whole: Show post in the build's head is what is left of it.
     const head = page.getByTestId("post-group-head");
     await expect(head).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByTestId("post-group-body")).toBeVisible();
     await head.click();
-    await expect(head).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByTestId("post-group-body")).not.toBeVisible();
+    await expect(page.getByTestId("build-thread")).toBeHidden();
+    await expect(page.getByTestId("show-post")).toHaveAttribute("aria-expanded", "false");
 
     // The composer's List, read only: two parts, their sessions, no drag handles.
     await expect(page.getByTestId("workstream-head")).toHaveCount(2);

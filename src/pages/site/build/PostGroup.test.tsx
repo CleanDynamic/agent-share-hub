@@ -1,5 +1,5 @@
-// CS-03: the post group: open by default, folds with the keyboard, keeps the viewer's choice per build, folded by default on a phone,
-// reads "Post · <first heading>" folded, keeps its references' colours and links.
+// CS-03: the post group on its own, with no Show post on the page: open by default at every width, folds to its bar with the keyboard,
+// reads "Post · <first heading>" folded, keeps its references' colours and links. Hidden whole: `hidePost.test.tsx`.
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

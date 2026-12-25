@@ -9,11 +9,18 @@
    build's reference lookup, so a reference keeps the colour of the part, session or step it names. The engagement row and Follow stay
    with the title block; "1 of n posts · Show more" is not drawn here.
 
-   FOLD. The body's one grid row goes from 0fr to 1fr over `FOLD`, in the standard easing; under reduced motion it changes at once. The
-   head is one button with `aria-expanded` and `aria-controls`: Enter and Space fold it. BP-01: the group opens by default at every width,
-   and a fold lasts for this visit only: nothing is stored. */
+   HIDE. A press on the head hides the group whole: the head, the frame, and the space round it. Show post, in the build's head
+   (`BuildSteps.tsx`), brings it back; `ReaderSelectionProvider` holds which it is and `PostMotion` plays it. The group stays mounted, so
+   its pictures are not asked for again. From the press it is `inert` and takes no room (`shut`), and is painted until it has risen away.
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+   FOLD. With no Show post on the page (another section stands in the build's place) the head folds the group to its bar instead, so
+   there is always a way back. The body's one grid row goes from 0fr to 1fr over `FOLD`, in the standard easing; under reduced motion it
+   changes at once.
+
+   The head is one button with `aria-expanded` and `aria-controls`: Enter and Space press it. BP-01: the group opens by default at every
+   width, and hiding it lasts for this visit only: nothing is stored. */
+
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { FramePieces } from "@/pages/site/compose/framePieces";
 import { WORKSTREAM_FRAME, WORKSTREAM_GROUP } from "@/pages/site/compose/workstreamRecipes";
@@ -34,6 +41,7 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 
 import type { BuildThreadView } from "./buildModel";
+import { useReaderPost } from "./readerSelection";
 import { ViewerMap } from "./ViewerMap";
 
 export const POST_GROUP_COPY = {
@@ -83,22 +91,35 @@ function ViewerDevOpen({ value }: { value: ViewerBuildValue }) {
 const { padding: PART_PAD, ...PART_GROUP } = WORKSTREAM_GROUP;
 const GROUP: CSSProperties = { ...PART_GROUP, gap: 0, paddingTop: PART_PAD, paddingBottom: PART_PAD, paddingLeft: space[4], paddingRight: space[4] };
 
+/**
+ * The group's place once it is hidden: no height, and the gap it stood in taken back, while what it holds is still painted. The gap is
+ * taken from below, so the group leaves from where it stands.
+ */
+const shut = (gap: number): CSSProperties => ({ height: 0, overflow: "visible", marginBottom: -gap });
+
 export interface PostGroupProps {
   thread: BuildThreadView;
   phone: boolean;
-  /** The dev shots draw the group folded (`?post=fold`). The page itself never passes it: the post opens with the page. */
-  startFolded?: boolean;
   /** VW-01: the builder's name, for the picture viewer's meta line. */
   maker?: string | null;
+  /** The gap of the column the group stands in: one of the two beside it goes when it hides. */
+  gap?: number;
+  /** The margin each side of the group (a phone's). */
+  side?: number;
 }
 
-export function PostGroup({ thread, phone, startFolded = false, maker }: PostGroupProps) {
+export function PostGroup({ thread, phone, maker, gap = space[6], side = 0 }: PostGroupProps) {
   const buildId = thread.build.id;
   const mapView = thread.map ? thread.mapView : undefined;
-  /* BP-01: the post opens with the page at every width; a fold lasts for this visit and nothing is stored. */
-  const [folded, setFolded] = useState(startFolded);
+  /* BP-01: the post opens with the page at every width; hiding it lasts for this visit and nothing is stored. */
+  const shared = useReaderPost();
+  const [own, setOwn] = useState(false);
+  const hidden = shared ? shared.hidden : own;
+  const setHidden = shared ? shared.setHidden : setOwn;
+  const whole = hidden && Boolean(shared?.whole);
+  const folded = hidden && !whole;
+  const leaving = whole && !shared?.gone;
   const { state, handlers } = useInteractive<HTMLButtonElement>();
-  const toggle = useCallback(() => setFolded((was) => !was), []);
 
   /* PV-01: a press on any picture opens every picture the build's post shows, then its Map, on the one pressed. */
   const viewerBuild = useMemo<ViewerBuildValue>(
@@ -106,23 +127,31 @@ export function PostGroup({ thread, phone, startFolded = false, maker }: PostGro
     [maker, thread.published, thread.comments, mapView, thread.build.id, thread.build.slug, thread.build.title, thread.build.rebuild_count, thread.posts, thread.mediaById, thread.map, thread.srcByPath, thread.engagement],
   );
 
+  /* Drawn once for what it shows: a press moves the group, and never draws its posts again. */
+  const posts = useMemo(() => {
+    const drawn = (
+      <ViewerBuildProvider value={viewerBuild}>
+        <MediaViewerProvider>
+          <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
+          {import.meta.env.DEV ? <ViewerDevOpen value={viewerBuild} /> : null}
+        </MediaViewerProvider>
+      </ViewerBuildProvider>
+    );
+    return thread.refs ? <PostRefsProvider value={thread.refs}>{drawn}</PostRefsProvider> : drawn;
+  }, [viewerBuild, thread.posts, thread.mediaById, thread.srcByPath, thread.refs, phone, buildId]);
+
   if (thread.posts.length === 0) return null;
   const bodyId = `post-group-body-${buildId}`;
   const title = postTitleOf(thread.posts);
   const motion = prefersReducedMotion() ? "none" : `grid-template-rows ${FOLD}ms ${STANDARD}`;
   const hide = prefersReducedMotion() ? "none" : `visibility 0s linear ${folded ? FOLD : 0}ms`;
 
-  const posts = (
-    <ViewerBuildProvider value={viewerBuild}>
-      <MediaViewerProvider>
-        <PostThread posts={thread.posts} mediaById={thread.mediaById} srcByPath={thread.srcByPath} mode="open" phone={phone} resetKey={buildId} noToggle />
-        {import.meta.env.DEV ? <ViewerDevOpen value={viewerBuild} /> : null}
-      </MediaViewerProvider>
-    </ViewerBuildProvider>
-  );
-
   return (
+    <div ref={shared?.parts.place} data-testid="post-place" style={{ position: "relative", minWidth: 0, paddingLeft: side, paddingRight: side, ...(whole ? shut(gap) : null) }}>
     <section
+      ref={shared?.parts.group}
+      id={shared?.groupId}
+      inert={leaving}
       data-testid="build-thread"
       data-post-group=""
       data-collapsed={folded ? "true" : undefined}
@@ -131,15 +160,17 @@ export function PostGroup({ thread, phone, startFolded = false, maker }: PostGro
         ...GROUP,
         /* A phone's group is a full-width row, as a part is: the frame stays, the padding goes. */
         ...(phone ? { paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0 } : null),
+        ...(whole && !leaving ? { display: "none" } : null),
       }}
     >
       <FramePieces radius={WORKSTREAM_FRAME.radius} colour={WORKSTREAM_FRAME.colour} />
       <button
+        ref={shared?.parts.head}
         type="button"
         data-testid="post-group-head"
-        aria-expanded={!folded}
+        aria-expanded={!hidden}
         aria-controls={bodyId}
-        onClick={toggle}
+        onClick={() => setHidden(!hidden)}
         {...handlers}
         style={{
           display: "flex",
@@ -182,11 +213,14 @@ export function PostGroup({ thread, phone, startFolded = false, maker }: PostGro
       <div id={bodyId} data-testid="post-group-body" style={{ display: "grid", gridTemplateRows: folded ? "0fr" : "1fr", transition: motion, minWidth: 0 }}>
         <div style={{ overflow: "hidden", minHeight: 0, minWidth: 0, visibility: folded ? "hidden" : "visible", transition: hide }}>
           <div style={phone ? { paddingTop: space[2], paddingRight: space[3], paddingBottom: space[3], paddingLeft: space[3], minWidth: 0 } : { paddingTop: space[2], minWidth: 0 }}>
-            {thread.refs ? <PostRefsProvider value={thread.refs}>{posts}</PostRefsProvider> : posts}
+            {posts}
           </div>
         </div>
       </div>
     </section>
+    {/* A second quick press on the head's own spot is a press again: it brings the post back, and never lands on what slides in there. */}
+    {leaving ? <span aria-hidden="true" data-testid="post-press-again" onClick={() => setHidden(false)} style={{ position: "absolute", zIndex: 1, top: phone ? 0 : PART_PAD, left: side, right: side, height: size.touch, cursor: "pointer" }} /> : null}
+    </div>
   );
 }
 

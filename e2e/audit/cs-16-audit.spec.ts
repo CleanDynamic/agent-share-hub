@@ -137,9 +137,11 @@ test.describe("CS-16 audits", () => {
     const post = page.getByTestId("post-group-head");
     await post.focus();
     await page.keyboard.press("Enter");
-    await expect(post).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByTestId("build-thread")).toBeHidden();
+    await expect(page.getByTestId("show-post")).toBeFocused();
     await page.keyboard.press("Space");
     await expect(post).toHaveAttribute("aria-expanded", "true");
+    await expect(post).toBeFocused();
 
     const session = page.getByRole("button", { name: /^Collapse Session/ }).first();
     const name = (await session.getAttribute("aria-label")) ?? "";

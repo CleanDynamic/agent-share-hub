@@ -596,11 +596,11 @@ function ShotLine({ line, links, phone }: { line: string; links: readonly Byline
 }
 
 /** CS-02: the build page's own layout, from `BuildView`: the title block, then the List with Details beside it from 1024 up. */
-function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the group drawn folded. */ fold: boolean; /** SW-00: the line under the title. */ line: string; /** CN-02: the byline with its links, or null. */ byline: readonly BylineLink[] | null }) {
+function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view: BuildStepsView; phone: boolean; tier: "full" | "split" | "stacked"; thread: BuildThreadView; /** `?post=fold`: the post hidden, as the page draws it. */ fold: boolean; /** SW-00: the line under the title. */ line: string; /** CN-02: the byline with its links, or null. */ byline: readonly BylineLink[] | null }) {
   const side = !phone && tier !== "stacked";
   return (
     <div data-testid="connected-shot" data-shot="page" data-tier={phone ? "phone" : tier} style={{ background: t.surface, minHeight: "100vh", width: "100%", padding: phone ? `16px ${PHONE_MARGIN}px` : "24px", boxSizing: "border-box" }}>
-      <ReaderSelectionProvider>
+      <ReaderSelectionProvider postHidden={fold}>
         <div style={{ display: "grid", gridTemplateColumns: side ? `minmax(0, 1fr) ${tier === "full" ? 340 : 300}px` : "minmax(0, 1fr)", gap: 16, alignItems: "start", maxWidth: 1232, margin: "0 auto" }}>
           <div style={{ background: t.surface, display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
             <header data-testid="page-title-block" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -608,7 +608,7 @@ function ConnectedPage({ view, phone, tier, thread, fold, line, byline }: { view
               <ShotLine line={line} links={byline} phone={phone} />
             </header>
             <div style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>
-              <PostGroup thread={thread} phone={phone} startFolded={fold} />
+              <PostGroup thread={thread} phone={phone} />
               <StepsList view={view} phone={phone} announce={none} />
             </div>
           </div>

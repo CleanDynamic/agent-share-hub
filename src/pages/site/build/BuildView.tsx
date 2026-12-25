@@ -60,6 +60,7 @@ import type { ComposedLine, ReuseSource } from "@/lib/build/composedLine";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { PhoneBuild } from "./PhoneBuild";
 import { PostGroup } from "./PostGroup";
+import { POST_PANEL } from "./postMotion";
 import { DetailsGroup, NeedPanel, StepsList, stepDomId } from "./BuildSteps";
 import { ReaderDetails } from "./ReaderDetails";
 import { ReaderSelectionProvider, useSharedSelection } from "./readerSelection";
@@ -944,7 +945,7 @@ function DesktopBuild(props: BuildViewProps) {
     <div data-testid="build-view" data-viewport="desktop" style={{ display: "flex", flexDirection: "column", gap: PANEL_GUTTER, lineHeight: "normal" }}>
       <ReaderSelectionProvider>
       <div data-testid="build-main-row" style={panelColumns("two", { between: !wideSide })}>
-        <div data-testid="build-wide-column" style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 40 }}>
+        <div data-testid="build-wide-column" {...{ [POST_PANEL]: "" }} style={{ ...PANEL, ...UNDER_CRUMB, display: "flex", flexDirection: "column", gap: 40 }}>
           {/* CS-03: with a post, the title block, the post group and The build are 24 apart, as two part groups are. */}
           {post && steps ? (
             <div data-testid="build-top" style={{ display: "flex", flexDirection: "column", gap: space[6], minWidth: 0 }}>

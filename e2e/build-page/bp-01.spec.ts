@@ -1,4 +1,4 @@
-// BP-01: the head. Films the top of the page, the post folded and the title folded at four widths in both themes into
+// BP-01: the head. Films the top of the page, the post hidden and the title folded at four widths in both themes into
 // design/audits/bp/bp-01/, and checks that the breadcrumb clears the title at 1440 and 1180.
 import { expect, test } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -49,9 +49,11 @@ for (const size of WIDTHS) {
         if (side && size.width >= 1024) expect(Math.abs(side.y - title!.y)).toBeLessThan(24);
       }
 
+      // The post hides whole, and Show post stands in the build's head to bring it back.
       await page.getByTestId("post-group-head").click();
       await page.waitForTimeout(400);
-      await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByTestId("build-thread")).toBeHidden();
+      await expect(page.getByTestId("show-post")).toHaveAttribute("aria-expanded", "false");
       await shot("2-post-folded");
 
       await page.getByTestId("title-fold").click();
@@ -61,7 +63,7 @@ for (const size of WIDTHS) {
       await expect(page.getByTestId("build-action-dock")).toBeVisible();
       await shot("3-title-folded");
 
-      // A fold lasts for this visit: a reload opens both again, and nothing was written.
+      // A fold, and a hidden post, last for this visit: a reload opens both again, and nothing was written.
       await page.reload({ waitUntil: "load" });
       await page.waitForSelector('[data-testid="title-fold"]', { timeout: 60_000 });
       await expect(page.getByTestId("title-fold")).toHaveAttribute("aria-expanded", "true");
