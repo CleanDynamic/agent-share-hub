@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildExport, CAP, fileName, FORMAT, NEVER, SOURCES, waitSentence, type ReadClient } from "../../../supabase/functions/export-my-data/export";
+import { buildExport, CAP, fileName, FORMAT, NEVER, REPOST_SOURCES, SOURCES, waitSentence, type ReadClient } from "../../../supabase/functions/export-my-data/export";
 
 type Row = Record<string, unknown>;
 
@@ -160,6 +160,47 @@ describe("the export", () => {
     const big = await buildExport(fakeClient(many), A, new Date());
     expect(big.truncated).toEqual(["build_likes"]);
     expect(big.data.build_likes).toHaveLength(CAP);
+  });
+
+  describe("RP-02: reposts, and work on comments", () => {
+    const missing = (code: string): ReadClient => {
+      const client = fakeClient(seed());
+      const chain = { eq: () => chain, neq: () => chain, limit: () => Promise.resolve({ data: null, error: { code } }) };
+      return { ...client, from: (table) => (REPOST_SOURCES.some((source) => source.table === table) ? { select: () => chain } : client.from(table)) };
+    };
+
+    it("leaves them out, and is still whole, while their tables aren't there", async () => {
+      for (const code of ["42P01", "PGRST205", "PGRST200"]) {
+        const file = await buildExport(missing(code), A, new Date());
+        expect(file.incomplete, code).toEqual([]);
+        expect(Object.keys(file.data), code).toEqual(SOURCES.map((source) => source.key));
+      }
+      expect((await buildExport(missing("42501"), A, new Date())).incomplete).toEqual(["reposts", "comment_work"]);
+    });
+
+    it("holds the person's own, and nobody else's", async () => {
+      const tables = {
+        ...seed(),
+        reposts: [{ user_id: A, id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }, { user_id: B, id: "B-SECRET", target_kind: "build", build_id: "b1" }],
+        build_comment_work: [
+          { "comment.author_id": A, comment: { author_id: A }, comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } },
+          { "comment.author_id": B, comment: { author_id: B }, comment_id: "k9", position: 0, kind: "step", snapshot: { title: "B-SECRET" } },
+        ],
+      };
+      const file = await buildExport(fakeClient(tables), A, new Date());
+      expect(file.data.reposts).toEqual([{ id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }]);
+      expect(file.data.comment_work).toEqual([{ comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } }]);
+      expect(JSON.stringify(file)).not.toContain("B-SECRET");
+      for (const source of REPOST_SOURCES) for (const never of NEVER) expect(source.columns).not.toContain(never);
+    });
+
+    it("names only columns their migrations make", () => {
+      const sql = ["20270115120000_rp02_reposts.sql", "20270115120300_rp02_comment_work.sql"].map((name) => readFileSync(`supabase/migrations/${name}`, "utf8")).join("\n");
+      for (const source of REPOST_SOURCES) {
+        const table = sql.match(new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${source.table} \\(([\\s\\S]*?)\\n\\);`))?.[1] ?? "";
+        for (const column of source.columns.split(", ").filter((name) => !name.includes("("))) expect(table, `${source.table}.${column}`).toMatch(new RegExp(`^\\s*${column} `, "m"));
+      }
+    });
   });
 
   it("links the media with signed addresses", async () => {

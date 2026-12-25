@@ -15,6 +15,8 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "get_profile_feed",
   "get_profile_side",
   "get_most_used_step",
+  "get_repost_cards",
+  "get_repost_state",
   "is_admin",
   "is_blocked_between",
   "list_filter_set_groups",
@@ -48,4 +50,10 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "revise_post_proposal",
   "discard_post_proposal",
   "release_draft_file",
+  // RP-02: reposting and taking back, a repost with words, one more post on it, deleting one, and taking your own work out of a post.
+  "toggle_repost",
+  "create_repost",
+  "add_to_thread",
+  "delete_own_post",
+  "remove_my_work",
 ]);

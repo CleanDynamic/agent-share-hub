@@ -62,21 +62,21 @@ DECLARE
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF _browser AND (NEW.is_repost, NEW.thread_position, NEW.client_id, NEW.deleted_at) IS DISTINCT FROM (OLD.is_repost, OLD.thread_position, OLD.client_id, OLD.deleted_at) THEN
-      RAISE EXCEPTION 'What a repost is cannot be changed.' USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'What a repost is cannot be changed.';
     END IF;
     IF _browser AND OLD.deleted_at IS NOT NULL AND (NEW.body, NEW.tags, NEW.about_build_id, NEW.about_node_id) IS DISTINCT FROM (OLD.body, OLD.tags, OLD.about_build_id, OLD.about_node_id) THEN
-      RAISE EXCEPTION 'That post was deleted.' USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'That post was deleted.';
     END IF;
     RETURN NEW;
   END IF;
 
   IF _browser AND (NEW.is_repost OR num_nonnulls(NEW.thread_position, NEW.client_id, NEW.deleted_at) > 0) THEN
-    RAISE EXCEPTION 'A repost is posted by create_repost.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A repost is posted by create_repost.';
   END IF;
   IF NEW.thread_position IS NOT NULL THEN
     SELECT * INTO _first FROM public.openbuild_posts p WHERE p.id = NEW.parent_id;
     IF NOT FOUND OR _first.parent_id IS NOT NULL OR NOT _first.is_repost OR _first.author_id IS DISTINCT FROM NEW.author_id THEN
-      RAISE EXCEPTION 'A thread is one person''s posts, under a repost of theirs.' USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'A thread is one person''s posts, under a repost of theirs.';
     END IF;
   END IF;
   RETURN NEW;
@@ -98,7 +98,7 @@ SET search_path = ''
 AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.openbuild_posts p WHERE p.id = NEW.post_id AND p.is_repost) THEN
-    RAISE EXCEPTION 'A repost is not in a space.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A repost is not in a space.';
   END IF;
   RETURN NEW;
 END;
@@ -455,22 +455,22 @@ BEGIN
 
   _many := CASE WHEN jsonb_typeof(_posts) = 'array' THEN jsonb_array_length(_posts) ELSE 0 END;
   IF _many > 10 THEN
-    RAISE EXCEPTION 'A thread holds 10 posts.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A thread holds 10 posts.';
   END IF;
   FOR _i IN 0 .. _many - 1 LOOP
     _one := _posts -> _i;
     IF btrim(coalesce(_one ->> 'body', '')) = '' AND coalesce(jsonb_array_length(nullif(_one -> 'attachments', 'null'::jsonb)), 0) = 0
        AND (_i > 0 OR _many = 1) THEN
-      RAISE EXCEPTION 'A repost needs words or work in each post. With neither, repost it as it is.' USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'A repost needs words or work in each post. With neither, repost it as it is.';
     END IF;
   END LOOP;
   IF _many = 0 THEN
-    RAISE EXCEPTION 'A repost needs words or work in each post. With neither, repost it as it is.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A repost needs words or work in each post. With neither, repost it as it is.';
   END IF;
 
   _problem := public.repost_target_problem(_kind, _build, _session, _node, _words);
   IF _problem IS NOT NULL THEN
-    RAISE EXCEPTION '%', _problem USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION '%', _problem;
   END IF;
 
   -- Words over words: that post is the earlier one, and what it reposted is the original. A post that reposts nothing that still stands is
@@ -488,7 +488,7 @@ BEGIN
         _kind := _own.kind; _build := _own.build_id; _session := _own.session_key; _node := _own.node_id; _words := _own.ref_post_id;
       ELSIF public.is_blocked_between(_uid, public.build_maker(_own.build_id)) OR public.is_blocked_between(_uid, public.post_author(_own.ref_post_id)) THEN
         -- Never around a block: words over a blocker's work can't be passed on by the person blocked.
-        RAISE EXCEPTION '%', _problem USING ERRCODE = 'check_violation';
+        RAISE EXCEPTION '%', _problem;
       END IF;
     END IF;
   END IF;
@@ -551,7 +551,7 @@ BEGIN
     RAISE EXCEPTION 'You can add only to a thread of your own.' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF _root.hidden_by IS NOT NULL OR _root.site_hidden_by IS NOT NULL THEN
-    RAISE EXCEPTION 'That post is hidden, so it can''t be added to.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'That post is hidden, so it can''t be added to.';
   END IF;
   IF _client IS NOT NULL THEN
     SELECT x.id INTO _id FROM public.openbuild_posts x WHERE x.author_id = _uid AND x.client_id = _client;
@@ -560,11 +560,11 @@ BEGIN
     END IF;
   END IF;
   IF btrim(coalesce(p ->> 'body', '')) = '' AND coalesce(jsonb_array_length(nullif(p -> 'attachments', 'null'::jsonb)), 0) = 0 THEN
-    RAISE EXCEPTION 'A post needs words or work.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A post needs words or work.';
   END IF;
   SELECT coalesce(max(x.thread_position), 1) INTO _last FROM public.openbuild_posts x WHERE x.root_id = _first AND x.thread_position IS NOT NULL;
   IF _last >= 10 THEN
-    RAISE EXCEPTION 'A thread holds 10 posts.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A thread holds 10 posts.';
   END IF;
 
   INSERT INTO public.openbuild_posts (author_id, parent_id, body, thread_position, client_id)
@@ -613,7 +613,7 @@ BEGIN
     RAISE EXCEPTION 'You can delete only your own post.' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF NOT _row.is_repost AND _row.thread_position IS NULL THEN
-    RAISE EXCEPTION 'Only a repost, or a post of its thread, can be deleted.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'Only a repost, or a post of its thread, can be deleted.';
   END IF;
   -- One change to a thread at a time: the first post is held whichever post is deleted.
   PERFORM 1 FROM public.openbuild_posts x WHERE x.id = _row.root_id FOR UPDATE;

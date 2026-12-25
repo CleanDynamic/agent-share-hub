@@ -103,7 +103,7 @@ SELECT pg_temp.expect('a step''s count is plain reposts and posts that carry it'
 SELECT pg_temp.expect('and on is my own plain one', (SELECT array_agg(reposted || ' ' || repost_count ORDER BY target_key) FROM public.get_repost_state(ARRAY['build:' || pg_temp.build(1), 'session:' || pg_temp.build(1) || ':s1', 'nonsense', 'step:x'])) = ARRAY['true 5', 'true 1']);
 
 -- The earlier words and the original
-SELECT pg_temp.expect('nearest first, down to the step', (SELECT jsonb_path_query_array(earlier, '$[*].body') = '["Priya over Ana", "Ana over the step"]' AND original ->> 'kind' = 'step' AND original ->> 'state' = 'ok' AND original -> 'snapshot' ->> 'made_by' = 'copy-step' FROM public.get_repost_cards(ARRAY[(SELECT id FROM tom)])));
+SELECT pg_temp.expect('nearest first, down to the step', (SELECT jsonb_path_query_array(earlier, '$[*].body') = '["Priya over Ana", "Ana over the step"]' AND original ->> 'of' = 'step' AND original ->> 'state' = 'ok' AND original -> 'snapshot' ->> 'made_by' = 'copy-step' FROM public.get_repost_cards(ARRAY[(SELECT id FROM tom)])));
 SELECT pg_temp.as_admin();
 INSERT INTO public.user_blocks (blocker_id, blocked_id) VALUES (pg_temp.who(2), pg_temp.who(4)), (pg_temp.who(5), pg_temp.who(2));
 SELECT pg_temp.as_user(pg_temp.who(2));
@@ -121,7 +121,7 @@ SELECT pg_temp.expect('a deleted post is not in the feed, nor its replies', NOT 
 SELECT pg_temp.as_admin();
 UPDATE public.builds SET status = 'draft' WHERE id = pg_temp.build(1);
 SELECT pg_temp.as_user(pg_temp.who(2));
-SELECT pg_temp.expect('a build taken back to a draft reads as gone', (SELECT original = '{"kind": "step", "state": "build"}' FROM public.get_repost_cards(ARRAY[(SELECT id FROM tom)])));
+SELECT pg_temp.expect('a build taken back to a draft reads as gone', (SELECT original = '{"of": "step", "state": "build"}' FROM public.get_repost_cards(ARRAY[(SELECT id FROM tom)])));
 SELECT pg_temp.as_admin();
 UPDATE public.builds SET status = 'published' WHERE id = pg_temp.build(1);
 SELECT pg_temp.as_anon();

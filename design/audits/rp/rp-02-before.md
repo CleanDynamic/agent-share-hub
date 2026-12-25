@@ -15,7 +15,9 @@ Written against the branch after RP-01. Five migrations, one edge function and t
 9. **A session that is no longer in its build is worked out when read**, not stored: a session's key can leave `making` for a moment while its builder edits.
 10. **A plain repost tells nobody.** The reference README leaves Activity out of the series. A repost with words tells the work's builder, as a post with their work does today, in its own words: "reposted your step".
 11. **`builds.is_hidden`** (a moderator's) refuses a repost as a draft does.
-12. **A builder's own later removal stays put.** `removed = 'builder'` is not overwritten when the work is deleted afterwards.
+12. **A thread holds 20 pieces of the writer's own work in all.** One check for keys reads the whole thread, and `check-post` takes 20 pieces in a call. The database still allows 20 on each post.
+13. **The person sees the database's own words only for a plain refusal** (`P0001`), as posts do today. "Not yours" and "signed out" are `42501` and get the site's words.
+14. **A builder's own later removal stays put.** `removed = 'builder'` is not overwritten when the work is deleted afterwards.
 
 ## Plan
 

@@ -1,15 +1,13 @@
 // RP-00: the reposts, threads and replies the pictures show, as the rows RP-02's migrations store them: `reposts`, `openbuild_posts`
 // and `post_attachments`. DEV ONLY, all of it made up.
-import { sessionSnapshot, stepSnapshot } from "@/lib/library/savedItems";
+import { partSnapshot, sessionSnapshot } from "@/lib/library/savedItems";
+import type { AttachmentRole, RemovedWork, RepostRow } from "@/lib/reposts/types";
 import { nestNodes } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
 import { AMARA, ANA, KIT, LEE, MAYA, PRIYA, TOM, type PersonRow } from "./people";
 import { CALCULATOR_ID, DRAFT_SESSION, DRAFT_STEP, NODES, SESSION, STEP, ago, calculator, checks, scottish } from "./work";
 
-export interface RepostRow {
-  id: string; user_id: string; target_kind: "build" | "session" | "step" | "post"; build_id: string | null; session_key: string | null; node_id: string | null; post_id: string | null;
-  target_key: string; created_at: string; first_at: string; undone_at: string | null;
-}
+export type { RepostRow };
 export interface SamplePostRow {
   id: string; author_id: string; parent_id: string | null; root_id: string; body: string; title: string | null; kind: string | null; tags: string[]; about_build_id: null; about_node_id: null;
   is_repost: boolean; thread_position: number | null; client_id: string | null; deleted_at: string | null; hidden_by: null; hidden_reason: null; pinned_by: null; pinned_at: null; answered_at: null;
@@ -17,7 +15,7 @@ export interface SamplePostRow {
 }
 export interface AttachmentRow {
   post_id: string; position: number; kind: "build" | "session" | "step" | "post"; build_id: string | null; node_id: string | null; part_key: null; session_key: string | null; ref_post_id: string | null;
-  media_path: null; media_kind: null; snapshot: Record<string, unknown> | null; role: "original" | "earlier" | "own" | null; removed: null; seen_steps: number | null;
+  media_path: null; media_kind: null; snapshot: Record<string, unknown> | null; role: AttachmentRole | null; removed: RemovedWork | null; seen_steps: number | null;
 }
 
 const id = (group: number, n: number) => `c${group}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -68,8 +66,8 @@ export const POSTS: readonly SamplePostRow[] = [
 const draftSession = (): Record<string, unknown> => sessionSnapshot(nestNodes(checks.nodes as never) as NodeTree[], DRAFT_SESSION.x1s1, checks.build as never) as unknown as Record<string, unknown>;
 /** The steps Session 3 had when Ana passed it on. */
 export const ENGINE_STEPS = 3;
-/** Step 4 as it is kept with words over it: what the database copies, in the shape `stepSnapshot` gives a step. */
-const stepFour = (): Record<string, unknown> => stepSnapshot((nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[]).find((row) => row.id === STEP[9]) as NodeTree, calculator as never) as unknown as Record<string, unknown>;
+/** Step 4 as it is kept with words over it: what the database copies, which is `partSnapshot` to the letter (src/test/copyStep.test.ts). */
+const stepFour = (): Record<string, unknown> => partSnapshot((nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[]).find((row) => row.id === STEP[9]) as NodeTree, calculator as never) as unknown as Record<string, unknown>;
 
 const attachment = (postId: string, position: number, extra: Partial<AttachmentRow> & Pick<AttachmentRow, "kind">): AttachmentRow => ({
   post_id: postId, position, build_id: null, node_id: null, part_key: null, session_key: null, ref_post_id: null, media_path: null, media_kind: null, snapshot: null, role: null, removed: null, seen_steps: null, ...extra,

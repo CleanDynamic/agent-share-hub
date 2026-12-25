@@ -104,25 +104,25 @@ BEGIN
     RETURN NEW; -- the foreign key refuses it
   END IF;
   IF _work IS NOT NULL THEN
-    RAISE EXCEPTION 'A quote, a suggestion or an output carries its own piece.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A quote, a suggestion or an output carries its own piece.';
   END IF;
   IF NEW.build_id IS NULL OR NEW.removed IS NOT NULL THEN
-    RAISE EXCEPTION 'That work names no build.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'That work names no build.';
   END IF;
   SELECT b.status INTO _status FROM public.builds b WHERE b.id = NEW.build_id;
   IF NOT FOUND THEN
     RETURN NEW; -- the foreign key refuses it
   END IF;
   IF NEW.node_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.build_nodes n WHERE n.id = NEW.node_id AND n.build_id = NEW.build_id) THEN
-    RAISE EXCEPTION 'That step is not in that build.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'That step is not in that build.';
   END IF;
   IF public.post_attachment_owner(NEW.kind, NEW.build_id, NEW.node_id, NEW.session_key) IS DISTINCT FROM _author THEN
-    RAISE EXCEPTION 'You can attach only your own work.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'You can attach only your own work.';
   END IF;
   IF _status <> 'draft' THEN
     NEW.snapshot := NULL;
   ELSIF NEW.snapshot IS NULL OR jsonb_typeof(NEW.snapshot) <> 'object' THEN
-    RAISE EXCEPTION 'Work from a draft needs a copy taken when it is attached.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'Work from a draft needs a copy taken when it is attached.';
   END IF;
   RETURN NEW;
 END;
@@ -154,7 +154,7 @@ BEGIN
      WHERE c.id = NEW.id AND c.deleted_at IS NULL AND c.work_kind IS NULL AND btrim(c.body) = ''
        AND NOT EXISTS (SELECT 1 FROM public.build_comment_work w WHERE w.comment_id = c.id)
   ) THEN
-    RAISE EXCEPTION 'A comment needs words or work.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A comment needs words or work.';
   END IF;
   RETURN NULL;
 END;

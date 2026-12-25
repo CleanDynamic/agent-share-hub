@@ -859,7 +859,7 @@ $$;
 REVOKE ALL ON FUNCTION public.repost_words(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.repost_words(uuid) TO service_role;
 
--- For each post (at most 50): { earlier: [words, nearest first], original }. An earlier post that can't be shown keeps its place, and what
+-- For each post (at most 50): { earlier: [words, nearest first], original }, the original's `of` saying what it is (a post, or a size of work). An earlier post that can't be shown keeps its place, and what
 -- is under it is still walked. Work the reader may not see says only that it is gone: a build taken back to a draft reads as removed.
 CREATE OR REPLACE FUNCTION public.get_repost_cards(p_ids uuid[])
 RETURNS TABLE (post_id uuid, earlier jsonb, original jsonb)
@@ -921,7 +921,7 @@ BEGIN
               FROM public.profiles a WHERE a.id = _build.creator_id);
         END IF;
       END IF;
-      original := original || jsonb_build_object('kind', _own.kind);
+      original := original || jsonb_build_object('of', _own.kind);
     END IF;
     post_id := _id;
     RETURN NEXT;

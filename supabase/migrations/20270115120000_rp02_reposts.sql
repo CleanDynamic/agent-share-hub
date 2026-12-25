@@ -14,6 +14,9 @@
 --   4. repost_target_problem: why a thing can't be reposted, or NULL. toggle_repost and create_repost (file 2) both ask it, so a draft, a
 --      hidden post or a blocker's work is refused the same way whichever is used; repost_target_shown asks it for reading.
 --
+-- A refusal in these files is a plain raised exception (P0001) in the words the person is shown: src/lib/openbuilds/types.ts passes those on as
+-- they are. "Not yours" and "signed out" are 42501, as a policy's refusal is.
+--
 -- Additive. Correct run twice, and over a database that already holds part of it. Never applied by Claude Code.
 --
 -- EXPLAIN (ANALYZE, BUFFERS) to run once applied and the table holds rows, in the SQL editor:
@@ -252,7 +255,7 @@ BEGIN
 
   _problem := public.repost_target_problem(_kind, _build, _session, _node, _post);
   IF _problem IS NOT NULL THEN
-    RAISE EXCEPTION '%', _problem USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION '%', _problem;
   END IF;
 
   INSERT INTO public.reposts AS r (user_id, target_kind, build_id, session_key, node_id, post_id)

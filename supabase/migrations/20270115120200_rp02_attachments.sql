@@ -171,7 +171,7 @@ BEGIN
   -- settled when they are written, so hiding one or clearing it asks nothing again.
   IF TG_OP = 'UPDATE' THEN
     IF NEW.hidden_by IS NOT NULL AND OLD.hidden_by IS NULL AND (NEW.kind = 'post' OR NEW.removed IS NOT NULL) THEN
-      RAISE EXCEPTION 'There is no piece there to hide.' USING ERRCODE = 'check_violation';
+      RAISE EXCEPTION 'There is no piece there to hide.';
     END IF;
     IF NEW.role IS NOT NULL OR NEW.removed IS NOT NULL OR NEW.kind = 'post' OR (NEW.kind <> 'media' AND NEW.build_id IS NULL) THEN
       RETURN NEW;
@@ -360,7 +360,7 @@ BEGIN
     RAISE EXCEPTION 'Only its builder takes work out of a post.' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF _row.snapshot ->> 'suggestion' = 'true' THEN
-    RAISE EXCEPTION 'A suggestion is its writer''s, so it stays.' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'A suggestion is its writer''s, so it stays.';
   END IF;
   UPDATE public.post_attachments
      SET build_id = NULL, node_id = NULL, part_key = NULL, session_key = NULL, snapshot = NULL, removed = 'builder', seen_steps = NULL,
