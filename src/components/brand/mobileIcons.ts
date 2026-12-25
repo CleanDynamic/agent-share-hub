@@ -28,7 +28,9 @@ export const MOBILE_ICONS = {
   heart: `<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z"/>`,
   heartf: `<path d="M12 20 4.7 13a4.6 4.6 0 0 1 6.6-6.5l.7.7.7-.7a4.6 4.6 0 0 1 6.6 6.5z" fill="currentColor"/>`,
   reply: `<path d="M12 4a8 8 0 0 0-6.9 12L4 20l4-1.1A8 8 0 1 0 12 4z"/>`,
-  rebuild: `<rect x="3" y="4" width="10" height="3" rx="1.5"/><path d="M14.5 5.5H16a3.5 3.5 0 0 1 3.5 3.5v3"/><path d="m17 10 2.5 2.5L22 10"/><rect x="11" y="17" width="10" height="3" rx="1.5"/><path d="M9.5 18.5H8A3.5 3.5 0 0 1 4.5 15v-3"/><path d="M2 14l2.5-2.5L7 14"/>`,
+  /* RP-01: Rebuild is a branch, and the two arrows say Repost. */
+  rebuild: `<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M12 8.4V12M6 15.6V14a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1.6"/>`,
+  repost: `<path d="M4 11V8.5A2.5 2.5 0 0 1 6.5 6H19M16 3l3 3-3 3M20 13v2.5a2.5 2.5 0 0 1-2.5 2.5H5M8 21l-3-3 3-3"/>`,
   save: `<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z"/>`,
   savef: `<path d="M6.5 4h11v16.5L12 16.5l-5.5 4z" fill="currentColor"/>`,
   copy: `<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>`,
