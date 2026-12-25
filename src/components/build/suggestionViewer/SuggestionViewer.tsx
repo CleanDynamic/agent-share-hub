@@ -192,7 +192,7 @@ export function SuggestionViewer({ build, items, pieces, openId, returnTo, onClo
 
   if (!now) return null;
   return (
-    <div style={{ display: "contents" }} onClick={stop} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
+    <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goStep}>
         <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
           <Dialog.Portal>
