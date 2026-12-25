@@ -10,6 +10,10 @@
    carried from the one to the other with `transform`. Pressed again halfway, the running slides stop and the new ones start from where
    those had got to.
 
+   SHOW POST fades in where it stands as the post hides, and out where it stood as the post comes back: the one the other way round. The
+   button itself is out of the page from the first frame, so its room closes with the press; what fades is a copy held in its place in
+   the build's head (`holdCopy`).
+
    WHAT MOVES. The boxes beside the group, and beside each box that holds it, up to the body: few, however long the build. In the
    build's head Show post makes room for itself, so its items, and what stands under it, move by their own part of the change.
 
@@ -95,6 +99,10 @@ function movers({ place, bar }: PostParts): HTMLElement[] {
 interface Before {
   boxes: Map<HTMLElement, DOMRect>;
   panel: { element: HTMLElement; bottom: number } | null;
+  /** How far Show post, or the copy of it on its way out, had faded in. */
+  shown: number;
+  /** Show post on its way out: a copy, to fade where it stood. */
+  copy: HTMLElement | null;
 }
 
 /** Nothing slides that is not in the window before or after: it cannot be seen to move. */
@@ -171,6 +179,39 @@ function slideGround(panel: HTMLElement, { from, to }: Travel): Ground {
   };
 }
 
+/* ── Show post on its way out ── */
+
+/** What a copy of a button must not keep: its name for others, and what makes it a control. */
+const NOT_COPIED = ["id", "aria-controls", "aria-expanded", "data-testid"];
+
+/**
+ * A picture of Show post as it is drawn, for the place it has in the build's head: out of reach of the pointer, the keyboard and a
+ * screen reader, and without the focus ring, which goes with the focus. It lies under what the head and the lines below it draw: at
+ * 360 the row closes, and the line below slides up over it.
+ */
+function copyOf(button: HTMLElement, bar: HTMLElement): HTMLElement {
+  const box = button.getBoundingClientRect();
+  const from = bar.getBoundingClientRect();
+  const copy = button.cloneNode(true) as HTMLElement;
+  for (const name of NOT_COPIED) copy.removeAttribute(name);
+  for (const [name, value] of [["data-show-post-copy", ""], ["aria-hidden", "true"], ["inert", ""], ["tabindex", "-1"]]) copy.setAttribute(name, value);
+  Object.assign(copy.style, { position: "absolute", left: `${box.left - from.left}px`, top: `${box.top - from.top}px`, width: `${box.width}px`, margin: "0", outline: "none", pointerEvents: "none", zIndex: "-1" });
+  return copy;
+}
+
+/** Puts the copy in the build's head, which is what it is placed by only while it is there. Answers with the way to take it out. */
+function holdCopy(copy: HTMLElement, bar: HTMLElement): () => void {
+  const was = bar.style.position;
+  bar.style.position = "relative";
+  bar.appendChild(copy);
+  return () => {
+    copy.remove();
+    bar.style.position = was;
+  };
+}
+
+const opacityOf = (element: Element | null): number => (element ? Number.parseFloat(getComputedStyle(element).opacity || "1") : 0);
+
 /* ── the motion ── */
 
 interface PostMotionProps {
@@ -192,6 +233,9 @@ export class PostMotion extends Component<PostMotionProps> {
   private slides: MotionRun = DONE;
   private presence: MotionRun = DONE;
   private ground: Ground | null = null;
+  /** The copy of Show post fading out, and the way to take it out of the page. */
+  private copy: HTMLElement | null = null;
+  private dropCopy: () => void = () => undefined;
   private freeScroll: () => void = () => undefined;
   /** Counts the presses: what an earlier one set going finds itself out of date. */
   private press = 0;
@@ -199,14 +243,18 @@ export class PostMotion extends Component<PostMotionProps> {
   getSnapshotBeforeUpdate(was: PostMotionProps): Before | null {
     if (was.hidden === this.props.hidden || !this.props.whole) return null;
     this.holdScroll();
-    const { parts } = this.props;
+    const { hidden, parts, showId } = this.props;
     const place = parts.place.current;
+    const bar = parts.bar.current;
+    const show = document.getElementById(showId);
     const panel = place?.closest<HTMLElement>(`[${POST_PANEL}]`) ?? null;
     // The group's own place counts while the group is on screen: the page can scroll under it.
     const moving = [...movers(parts), ...(place && !was.gone ? [place] : [])];
     return {
       boxes: new Map(moving.map((element) => [element, element.getBoundingClientRect()])),
       panel: panel ? { element: panel, bottom: (this.ground?.foot ?? panel).getBoundingClientRect().bottom } : null,
+      shown: opacityOf(this.copy ?? show),
+      copy: !hidden && show && bar && motionOn() ? copyOf(show, bar) : null,
     };
   }
 
@@ -225,6 +273,7 @@ export class PostMotion extends Component<PostMotionProps> {
     this.slides.cancel();
     this.presence.cancel();
     this.ground?.remove();
+    this.dropCopy();
     this.freeScroll();
   }
 
@@ -235,6 +284,7 @@ export class PostMotion extends Component<PostMotionProps> {
     this.slides.cancel();
     this.ground?.remove();
     this.ground = null;
+    this.dropCopy();
 
     const place = parts.place.current;
     const group = parts.group.current;
@@ -277,16 +327,30 @@ export class PostMotion extends Component<PostMotionProps> {
     }
     this.slides = runOf(animations);
 
+    let fade: MotionRun = DONE;
     if (hidden) {
       this.presence = liftOut([group], { rise: FOLD_RISE, ms: FOLD });
       const show = document.getElementById(showId);
-      if (show) fadeIn([show], { ms: FOLD });
-    } else this.presence = dropIn([group], { from: FOLD_RISE, ms: FOLD });
+      if (show) fade = fadeIn([show], { ms: FOLD, from: before.shown });
+    } else {
+      this.presence = dropIn([group], { from: FOLD_RISE, ms: FOLD });
+      if (before.copy && parts.bar.current) {
+        this.copy = before.copy;
+        const remove = holdCopy(before.copy, parts.bar.current);
+        this.dropCopy = () => {
+          remove();
+          this.copy = null;
+          this.dropCopy = () => undefined;
+        };
+        fade = runOf([animateOn(before.copy, "fade", [{ opacity: before.shown }, { opacity: 0 }], { duration: FOLD, fill: "both" })]);
+      }
+    }
 
-    void allOf([this.slides, this.presence]).finished.then(() => {
+    void allOf([this.slides, this.presence, fade]).finished.then(() => {
       if (this.press !== press) return;
       this.ground?.remove();
       this.ground = null;
+      this.dropCopy();
       this.freeScroll();
       if (hidden) onGone();
     });

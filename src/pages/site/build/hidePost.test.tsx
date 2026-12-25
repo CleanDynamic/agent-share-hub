@@ -51,6 +51,8 @@ const group = () => screen.getByTestId("build-thread");
 const place = () => screen.getByTestId("post-place");
 const head = () => screen.getByTestId("post-group-head");
 const show = () => screen.getByTestId("show-post");
+/** Show post on its way out: a picture of it, not the button. */
+const copy = () => document.querySelector<HTMLElement>("[data-show-post-copy]");
 const of = (played: readonly Played[], element: Element, name?: string) => played.filter((entry) => entry.element === element && (!name || entry.options.id === `bm:${name}`));
 
 let stub: ReturnType<typeof stubAnimations>;
@@ -133,6 +135,7 @@ describe.each([false, true])("the post hidden whole (phone: %s)", (phone) => {
     fireEvent.click(show());
     expect(group().style.display).not.toBe("none");
     expect(document.activeElement).toBe(head());
+    expect(copy()).toBeNull();
     expect(stub.played).toEqual([]);
   });
 });
@@ -225,6 +228,63 @@ describe("the motion", () => {
     expect(drop.keyframes).toEqual([{ opacity: 0, transform: `translateY(-${FOLD_RISE}px)` }, { opacity: 1, transform: "none" }]);
     expect(of(stub.played, screen.getByTestId("below"), "post-slide")[0].keyframes[0]).toEqual({ transform: "translate(0px, -500px)" });
     expect(stub.played.filter((entry) => group().contains(entry.element) && entry.element !== group())).toEqual([]);
+  });
+
+  it("fades Show post out where it stood, as it faded in, with the button out of the page from the first frame", async () => {
+    layOut(600, 100);
+    mount();
+    const bar = screen.getByTestId("steps-meta").parentElement as HTMLElement;
+    fireEvent.click(head());
+    await passes(FOLD);
+    expect(copy()).toBeNull();
+    stub.played.length = 0;
+    fireEvent.click(show());
+    expect(screen.queryByTestId("show-post")).toBeNull();
+    const held = copy() as HTMLElement;
+    expect(held.textContent).toBe(SHOW_POST_COPY);
+    expect(held.parentElement).toBe(bar);
+    expect(held.style.position).toBe("absolute");
+    // Out of reach: of the pointer, the keyboard and a screen reader. It answers to no name the button has.
+    expect(held.hasAttribute("inert")).toBe(true);
+    expect(held.getAttribute("aria-hidden")).toBe("true");
+    expect(held.style.pointerEvents).toBe("none");
+    expect(held.tabIndex).toBe(-1);
+    for (const name of ["id", "aria-controls", "aria-expanded"]) expect(held.hasAttribute(name), name).toBe(false);
+    expect(document.activeElement).toBe(head());
+    const [fade, ...more] = of(stub.played, held);
+    expect(more).toEqual([]);
+    expect(fade.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect([fade.options.duration, fade.options.delay ?? 0, fade.options.easing]).toEqual([FOLD, 0, STANDARD]);
+    await passes(FOLD);
+    expect(copy()).toBeNull();
+    expect(bar.style.position).toBe("");
+  });
+
+  it("pressed again halfway, Show post turns round from the opacity it has reached, each way", async () => {
+    layOut(600, 100);
+    mount();
+    // jsdom plays nothing, so what is drawn halfway is said here.
+    let reached = "0.4";
+    const read = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = read(element, pseudo);
+      const own = (element as HTMLElement).dataset.testid === "show-post" || (element as HTMLElement).hasAttribute("data-show-post-copy");
+      return own ? new Proxy(style, { get: (from, key) => (key === "opacity" ? reached : Reflect.get(from, key)) }) : style;
+    });
+    fireEvent.click(head());
+    await passes(FOLD / 2);
+    fireEvent.click(show());
+    const first = copy() as HTMLElement;
+    expect(of(stub.played, first)[0].keyframes).toEqual([{ opacity: 0.4 }, { opacity: 0 }]);
+    await passes(FOLD / 2);
+    reached = "0.1";
+    fireEvent.click(head());
+    expect(first.isConnected).toBe(false);
+    expect(copy()).toBeNull();
+    expect(of(stub.played, show())[0].keyframes).toEqual([{ opacity: 0.1 }, { opacity: 1 }]);
+    await passes(FOLD * 2);
+    expect(group().style.display).toBe("none");
+    expect(stub.played.every((entry) => entry.finished || entry.cancelled || !entry.element.isConnected)).toBe(true);
   });
 
   it("starts the slide no more than one window away, however long the post", () => {

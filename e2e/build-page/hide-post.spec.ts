@@ -56,6 +56,9 @@ const read = (page: Page) =>
     };
     const id = (name: string) => `[data-testid="${name}"]`;
     const group = document.querySelector<HTMLElement>(id("build-thread"))!;
+    // Show post, or the copy of it on its way out: where it is in the build's head, and how far it has faded.
+    const chip = document.querySelector<HTMLElement>(`${id("show-post")}, [data-show-post-copy]`);
+    const [at, head] = [chip, document.querySelector(id("steps-meta"))].map((element) => element?.getBoundingClientRect());
     let layout = 0;
     for (let at = document.querySelector<HTMLElement>(id("build-steps-panel")); at; at = at.offsetParent as HTMLElement | null) layout += at.offsetTop;
     return {
@@ -65,6 +68,7 @@ const read = (page: Page) =>
       title: drawn("h1"),
       build: drawn(id("steps-meta")),
       show: drawn(id("show-post")),
+      chip: chip && at && head ? { x: at.left - head.left, y: at.top - head.top, opacity: Number(getComputedStyle(chip).opacity), copy: chip.hasAttribute("data-show-post-copy") } : null,
       expand: drawn(id("expand-all")),
       list: drawn(id("cost-strip")),
       layout,
@@ -115,9 +119,9 @@ async function expectOpen(page: Page, rest: Awaited<ReturnType<typeof read>>) {
   const left = await page.evaluate(() => {
     const place = document.querySelector<HTMLElement>('[data-testid="post-place"]')!;
     const panel = document.querySelector<HTMLElement>('[data-testid="build-steps-panel"]')!;
-    return { transforms: [place, place.firstElementChild!, panel].map((element) => getComputedStyle(element).transform), again: document.querySelectorAll('[data-testid="post-press-again"]').length, anchor: document.documentElement.style.overflowAnchor };
+    return { copies: document.querySelectorAll("[data-show-post-copy]").length, transforms: [place, place.firstElementChild!, panel].map((element) => getComputedStyle(element).transform), again: document.querySelectorAll('[data-testid="post-press-again"]').length, anchor: document.documentElement.style.overflowAnchor };
   });
-  expect(left).toEqual({ transforms: ["none", "none", "none"], again: 0, anchor: "" });
+  expect(left).toEqual({ copies: 0, transforms: ["none", "none", "none"], again: 0, anchor: "" });
 }
 
 for (const size of SIZES) {
@@ -178,6 +182,20 @@ for (const size of SIZES) {
       expect(hidden.show!.y).toBeCloseTo(hidden.expand!.y, 0);
 
       const showing = await film("show-post", "show");
+      // Show post fades out where it stood, as it faded in: what is left of it is a copy, out of reach, and it is gone at 200.
+      expect(hidden.chip).toMatchObject({ opacity: 1, copy: false });
+      showing.forEach(({ chip, show }, at) => {
+        expect(show).toBeNull();
+        expect(chip!.copy).toBe(true);
+        expect(chip!.x).toBeCloseTo(hidden.chip!.x, 0);
+        expect(chip!.y).toBeCloseTo(hidden.chip!.y, 0);
+        expect(chip!.opacity, `${FRAMES[at]}ms`).toBeCloseTo(1 - hiding[at].chip!.opacity, 2);
+      });
+      const [whole, , part, , none] = showing.map(({ chip }) => chip!.opacity);
+      expect(whole).toBe(1);
+      expect(part).toBeGreaterThan(0);
+      expect(part).toBeLessThan(1);
+      expect(none).toBeLessThan(0.01);
       const start = showing[0];
       const end = showing[showing.length - 1];
       // The build starts from where it was; the group comes in from 24 above its place, in one piece.
@@ -215,6 +233,10 @@ for (const size of SIZES) {
     expect(back.expand!.y).toBeCloseTo(halfHidden.expand!.y, 0);
     expect(back.group!.y).toBeCloseTo(halfHidden.group!.y, 0);
     expect(back.opacity).toBeCloseTo(halfHidden.opacity, 2);
+    // Show post turns round too, from as much of it as was drawn.
+    expect(halfHidden.chip!.opacity).toBeGreaterThan(0);
+    expect(halfHidden.chip!.opacity).toBeLessThan(1);
+    expect(back.chip).toMatchObject({ copy: true, opacity: expect.closeTo(halfHidden.chip!.opacity, 2) });
     await holdAt(page, 100);
     const halfShown = await read(page);
     await pressAndHold(page, "post-group-head");
@@ -222,6 +244,8 @@ for (const size of SIZES) {
     expect(away.build!.y).toBeCloseTo(halfShown.build!.y, 0);
     expect(away.group!.y).toBeCloseTo(halfShown.group!.y, 0);
     expect(away.opacity).toBeCloseTo(halfShown.opacity, 2);
+    expect(halfShown.chip!.opacity).toBeGreaterThan(0);
+    expect(away.chip).toMatchObject({ copy: false, opacity: expect.closeTo(halfShown.chip!.opacity, 2) });
     await letGo(page);
     await expect(page.getByTestId("build-thread")).toBeHidden();
     await page.getByTestId("show-post").click();
@@ -239,6 +263,80 @@ for (const size of SIZES) {
     await expectOpen(page, rest);
     await expect(page.getByTestId("post-group-head")).toBeFocused();
     expect(errors).toEqual([]);
+    await close();
+  });
+}
+
+for (const theme of THEMES) {
+  test(`Show post on its way out covers nothing ${theme}`, async ({ browser }, info) => {
+    // Tall enough for the build's head to stay in the window all the way down. At 360 Show post's row closes, and the line under it
+    // slides up over the place it stood in.
+    const { page, close } = await open(browser, { width: 360, height: 3600 }, { theme });
+    await page.getByTestId("post-group-head").click();
+    await expect.poll(async () => (await read(page)).running).toBe(0);
+    await pressAndHold(page, "show-post");
+    let met = 0;
+    for (let ms = 0; ms < FOLD; ms += 20) {
+      await holdAt(page, ms);
+      const meet = await page.evaluate(() => {
+        const copy = document.querySelector<HTMLElement>("[data-show-post-copy]")!.getBoundingClientRect();
+        const line = document.querySelector<HTMLElement>('[data-testid="cost-strip"]')!;
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        const text = words.getBoundingClientRect();
+        const box = { x: Math.max(copy.left, text.left), y: Math.max(copy.top, text.top), right: Math.min(copy.right, text.right), bottom: Math.min(copy.bottom, text.bottom) };
+        return { x: box.x, y: box.y, width: box.right - box.x, height: box.bottom - box.y };
+      });
+      if (meet.width < 1 || meet.height < 1) continue;
+      await info.attach(`over-${ms}`, { body: await page.screenshot({ clip: { x: 0, y: meet.y - 60, width: 360, height: 120 } }), contentType: "image/png" });
+      // The worst case of a copy that covers: wholly there, and red, with the post out of the way. Every pixel that is the line's own
+      // ink without the copy is still the line's ink with it.
+      const shot = async (shown: boolean) => {
+        await page.evaluate((visible) => {
+          document.querySelector<HTMLElement>('[data-testid="post-place"]')!.style.clipPath = "inset(100%)";
+          const copy = document.querySelector<HTMLElement>("[data-show-post-copy]")!;
+          copy.style.visibility = visible ? "visible" : "hidden";
+          for (const [name, value] of [["background", "rgb(255, 0, 0)"], ["color", "rgb(255, 0, 0)"], ["opacity", "1"]]) copy.style.setProperty(name, value, "important");
+        }, shown);
+        return (await page.screenshot({ clip: meet })).toString("base64");
+      };
+      const [without, over] = [await shot(false), await shot(true)];
+      const { ink, kept, red } = await page.evaluate(
+        async (shots) => {
+          const [alone, covered] = await Promise.all(
+            shots.map(async (png) => {
+              const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+              const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+              context.drawImage(image, 0, 0);
+              return context.getImageData(0, 0, image.width, image.height).data;
+            }),
+          );
+          const words = document.querySelector<HTMLElement>('[data-testid="cost-strip"] span')!;
+          const colour = getComputedStyle(words).color.match(/\d+/g)!.map(Number);
+          const off = (data: Uint8ClampedArray, at: number, from: readonly number[]) => from.reduce((sum, channel, n) => sum + Math.abs(data[at + n] - channel), 0);
+          const found = { ink: 0, kept: 0, red: 0 };
+          for (let at = 0; at < alone.length; at += 4) {
+            if (off(covered, at, [255, 0, 0]) < 6) found.red += 1;
+            if (off(alone, at, colour) > 6) continue;
+            found.ink += 1;
+            if (off(covered, at, colour) < 40) found.kept += 1;
+          }
+          return found;
+        },
+        [without, over],
+      );
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>('[data-testid="post-place"]')!.style.clipPath = "";
+        const copy = document.querySelector<HTMLElement>("[data-show-post-copy]")!;
+        for (const name of ["visibility", "background", "color", "opacity"]) copy.style.removeProperty(name);
+      });
+      if (ink === 0) continue;
+      met += 1;
+      expect(red, "the copy is there").toBeGreaterThan(0);
+      expect(kept, `${ms}ms`).toBe(ink);
+    }
+    // They do meet: with nothing met there would be nothing checked.
+    expect(met).toBeGreaterThan(1);
     await close();
   });
 }
@@ -376,9 +474,9 @@ test("with reduced motion it hides and shows at once", async ({ browser }) => {
       document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)!.click();
       await Promise.resolve();
       const group = document.querySelector<HTMLElement>('[data-testid="build-thread"]')!;
-      return { display: getComputedStyle(group).display, opacity: getComputedStyle(group).opacity, running: document.getAnimations().filter((animation) => String(animation.id).startsWith("bm:")).length, focus: (document.activeElement as HTMLElement).dataset.testid };
+      return { copies: document.querySelectorAll("[data-show-post-copy]").length, display: getComputedStyle(group).display, opacity: getComputedStyle(group).opacity, running: document.getAnimations().filter((animation) => String(animation.id).startsWith("bm:")).length, focus: (document.activeElement as HTMLElement).dataset.testid };
     }, id);
-  expect(await press("post-group-head")).toEqual({ display: "none", opacity: "1", running: 0, focus: "show-post" });
-  expect(await press("show-post")).toEqual({ display: "flex", opacity: "1", running: 0, focus: "post-group-head" });
+  expect(await press("post-group-head")).toEqual({ copies: 0, display: "none", opacity: "1", running: 0, focus: "show-post" });
+  expect(await press("show-post")).toEqual({ copies: 0, display: "flex", opacity: "1", running: 0, focus: "post-group-head" });
   await close();
 });
