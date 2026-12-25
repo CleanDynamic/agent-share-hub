@@ -21,7 +21,7 @@ import type { StepLayoutProps } from "./StepViewer";
 const C = STEP.phoneCard;
 
 /** The items drawn: the one on screen and its neighbours, and while a number moves the track, everything it passes. */
-function useDrawn(index: number): (at: number) => boolean {
+export function useDrawn(index: number): (at: number) => boolean {
   const [from, setFrom] = useState(index);
   useEffect(() => {
     if (from === index) return;

@@ -52,9 +52,9 @@ const REMOVED: CSSProperties = { textDecoration: "line-through", textDecorationC
 const ADDED: CSSProperties = { background: t.evidenceFill, color: t.evidence, borderRadius: 4, boxShadow: `0 0 0 1px ${t.evidenceFill}` };
 
 /** An edit marked against its original: the text as one run, each changed span drawn as it says. */
-export function MarkedText({ words }: { words: readonly MarkedWord[] }) {
+export function MarkedText({ words, style }: { words: readonly MarkedWord[]; /** VW-02: the type of the place it is in, over the tile's. */ style?: CSSProperties }) {
   return (
-    <p data-testid="marked-text" style={{ ...PROMPT_TEXT, color: t.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere", display: "block", WebkitLineClamp: "unset", overflow: "visible" }}>
+    <p data-testid="marked-text" style={{ ...PROMPT_TEXT, color: t.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere", display: "block", WebkitLineClamp: "unset", overflow: "visible", ...style }}>
       {words.map((word, at) =>
         word.mark === "removed" ? (
           <del key={at} data-testid="words-removed" style={REMOVED}>

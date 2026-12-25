@@ -197,6 +197,8 @@ const REBUILD_DELTA_CARDS = 5;
 /** A build record does not change while a reader is looking at it. */
 const STALE_TIME = 60_000;
 
+const BuildSuggestionViewer = lazy(() => import("@/components/build/suggestionViewer/BuildSuggestionViewer"));
+
 const recordKey = (slug: string) => ["build", "getBuildBySlug", slug] as const;
 
 /* ── small pure helpers over the record ── */
@@ -904,6 +906,9 @@ function BuildPageBody() {
     },
     [build, openThread],
   );
+  /* VW-02: a step's "1 suggestion" pressed: the suggestion viewer opens over the page. */
+  const [suggestions, setSuggestions] = useState<{ steps: readonly string[]; from: HTMLElement } | null>(null);
+  const closeSuggestions = useCallback(() => setSuggestions(null), []);
   const stepReach = useMemo<StepReachValue | null>(() => {
     if (!build || !published) return null;
     return {
@@ -912,6 +917,7 @@ function BuildPageBody() {
       posts: stepPosts,
       rebuilds: stepRebuilds,
       onOpenThread: openStepThread,
+      onOpenSuggestions: (steps, from) => setSuggestions({ steps, from }),
       actionsFor: (rebuild) => ({
         build: { id: rebuild.buildId, slug: rebuild.slug, title: rebuild.title },
         viewerIsBuilder: false,
@@ -1604,6 +1610,11 @@ function BuildPageBody() {
         <div ref={footRef} data-testid="where-next-sentinel" aria-hidden="true" style={{ height: 1, marginTop: -12 }} />
       </LowerSections>
       <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+      {suggestions ? (
+        <Suspense fallback={null}>
+          <BuildSuggestionViewer slug={build.slug} target={suggestions} returnTo={suggestions.from} onClose={closeSuggestions} />
+        </Suspense>
+      ) : null}
     </GroupLabelsProvider>
     </BuildConnectionsProvider>
   );

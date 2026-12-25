@@ -20,7 +20,7 @@ import { PieceView } from "@/components/build/PieceView";
 import { PieceActionsProvider, type PieceActions } from "@/components/build/pieceActions";
 import { pieceAddress } from "@/lib/build/addresses";
 import { EDGE_TABS_LAYER } from "@/lib/build/edgeStack";
-import { NO_REACH, countRowParts, reachOf, type CountPart, type StepReach, type Unseen } from "@/lib/build/stepReach";
+import { NO_REACH, STEP_REACH_COPY, countRowParts, reachOf, type CountPart, type StepReach, type Unseen } from "@/lib/build/stepReach";
 import { REBUILD_COLUMNS, STEP_REBUILDS_COPY, type StepRebuild } from "@/lib/build/stepRebuilds";
 import type { PieceCount } from "@/lib/social/work";
 import { ring } from "@/lib/theme/controls";
@@ -38,6 +38,8 @@ export interface StepReachValue {
   rebuilds?: ReadonlyMap<string, readonly StepRebuild[]>;
   /** The reader opens a step's thread at a comment: its read point moves (Decision 8). */
   onOpenThread?: (nodeId: string) => void;
+  /** VW-02: "1 suggestion" pressed: the suggestion viewer, on the first open one of these steps. Absent: the count is words. */
+  onOpenSuggestions?: (nodeIds: readonly string[], from: HTMLElement) => void;
   /** What a column's menu does: Add to a draft and Rebuild from here, on the rebuild. */
   actionsFor?: (rebuild: StepRebuild) => PieceActions;
   /** The step whose rebuilds start open: the dev page's `&rebuilds=<id>`, so the fit check can film them. */
@@ -105,16 +107,36 @@ function RebuildsToggle({ part, open, controls, onToggle }: { part: Extract<Coun
   );
 }
 
+function SuggestionsButton({ words, onOpen }: { words: string; onOpen: (from: HTMLElement) => void }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  return (
+    <button
+      type="button"
+      title={STEP_REACH_COPY.suggestionsTitle}
+      data-testid="step-reach-suggestions"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen(event.currentTarget);
+      }}
+      {...handlers}
+      style={{ ...LINK, background: "none", border: 0, padding: 0, margin: 0, cursor: "pointer", ...ring(state.focusVisible) }}
+    >
+      {words}
+    </button>
+  );
+}
+
 /**
  * The count row's words, its new parts as links, " · " between: drawn inside the footer's facts span, so it keeps that span's type,
- * colour, line and place. `lead` is what the row already says before it (the step's own facts), plain.
+ * colour, line and place. `lead` is what the row already says before it (the step's own facts), plain. `ids`: the steps the row counts.
  */
-export function StepCountRow({ parts, lead, stepId, open, controls, onToggle }: { parts: readonly CountPart[]; lead: readonly string[]; stepId: string; open: boolean; controls: string; onToggle: () => void }) {
+export function StepCountRow({ parts, lead, stepId, ids = [stepId], open, controls, onToggle }: { parts: readonly CountPart[]; lead: readonly string[]; stepId: string; ids?: readonly string[]; open: boolean; controls: string; onToggle: () => void }) {
   const value = useStepReachValue();
   const words: ReactNode[] = [...lead];
   for (const part of parts) {
     if ((part.key === "newComments" || part.key === "posts") && value) words.push(<PartLink key={part.key} part={part} slug={value.slug} stepId={stepId} onOpen={value.onOpenThread} />);
     else if (part.key === "rebuilds") words.push(<RebuildsToggle key={part.key} part={part} open={open} controls={controls} onToggle={onToggle} />);
+    else if (part.key === "suggestions" && value?.onOpenSuggestions) words.push(<SuggestionsButton key={part.key} words={part.words} onOpen={(from) => value.onOpenSuggestions?.(ids, from)} />);
     else words.push(part.words);
   }
   return (

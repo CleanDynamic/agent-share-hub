@@ -2106,9 +2106,9 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   /* SW-03 P1: on the map a group's tiles are counted, not drawn. */
   const group = useMapGroupCounts(step, props);
   const counts = [group, talk].filter(Boolean).join(" · ") || null;
-  const linked = parts.some((part) => part.key === "newComments" || part.key === "posts" || part.key === "rebuilds");
-  /* CN-03 H26 opened: the step in each rebuild, under the step; choosing rebuilds again closes it. */
   const reachValue = useStepReachValue();
+  const linked = parts.some((part) => part.key === "newComments" || part.key === "posts" || part.key === "rebuilds" || (part.key === "suggestions" && Boolean(reachValue?.onOpenSuggestions)));
+  /* CN-03 H26 opened: the step in each rebuild, under the step; choosing rebuilds again closes it. */
   const [rebuildsOpen, setRebuildsOpen] = useState(() => reachValue?.openRebuilds === step.id);
   const rebuilds = useStepReach(ids).rebuilds;
   const panelId = `step-rebuilds-${step.id}`;
@@ -2116,7 +2116,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
      A piece inside a step says it first in its foot, as a line its step's window can outline (`usedIn`). */
   const users = onMap || step.reply || usedIn ? [] : usersOf(edgeContext(props), step.id);
   const usedWords = users.length > 0 ? EDGES_COPY.usedInNumbers(users) : null;
-  const row = linked ? <StepCountRow parts={parts} lead={[usedWords, group].filter((words): words is string => Boolean(words))} stepId={step.id} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
+  const row = linked ? <StepCountRow parts={parts} lead={[usedWords, group].filter((words): words is string => Boolean(words))} stepId={step.id} ids={ids} open={rebuildsOpen} controls={panelId} onToggle={() => setRebuildsOpen((was) => !was)} /> : undefined;
   /* LC-04: what the tile already draws above its foot (a check's "since" line, an agent's listed prompts) is not said again. */
   const said = useSaidAbove();
   const routed = useContext(RouteBuildContext) !== null;
