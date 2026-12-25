@@ -195,6 +195,7 @@ How classification reads:
 | Save | Keep a build or a piece in your Library |
 | Collection | A named group of saved things in the Library |
 | Like, Follow | As everywhere else |
+| Repost | Pass on a build, session, step or post, with or without words. See "Reposts and threads" |
 | Report | Only the moderation report to admins. Never "it didn't work" |
 
 ### Reading a build (BP series)
@@ -248,6 +249,22 @@ CM series (`design/prompts/cm-series/`): words the community side changes. Each 
 
 Nothing ranks on the community side: posts, replies, spaces and people are ordered by time or by name, never by likes, replies, members or activity. The counts shown are comments, suggestions, rebuilds, saves, likes, followers and, on a post, replies. No dislike, no rating, no member count, no "popular" or "busy".
 
+### Reposts and threads (RP series)
+
+RP series (`design/prompts/rp-series/`, `design/reference/reposts/README.md`). RP-00 added the words; each screen changes in the RP prompt that draws it, and nothing shows until the series' tables are there.
+
+| Word | Means |
+| --- | --- |
+| Repost | Pass on a build, session, step or post, with or without words |
+| Thread | Several posts by one person, joined |
+| Earlier post | Words further back, under someone's words |
+| Attach work | Put your own build, session or step in a post, reply or comment |
+| Snapshot | The copy of a draft's piece, with its day |
+
+On screen: Repost, Undo repost, Add your words, Add another post, Add to the thread, Attach work, This step, This session, Whole build, Their post, Followers, Post 3 of 3, 1 earlier post, Hide earlier posts, End of session, Previous session, Next session, Back to the session. "Tom Okafor reposted", "Tom Okafor and Ana Reyes reposted", "Tom Okafor and 4 others reposted", "You reposted", "Reposted by the builder".
+
+"Quote" stays the word for a comment that quotes a piece. A post's replies used to be called its thread; that switch says Replies since CM, so Thread is free to mean this.
+
 ### The connector
 
 MC series (`design/prompts/mc-series/`, `design/reference/connector/README.md`): the words for what the builder's AI tools send in, compose and read.
@@ -268,6 +285,8 @@ MC series (`design/prompts/mc-series/`, `design/reference/connector/README.md`):
 proof, evidence (on screen), sub-step, attachments (on screen), run, reproduction, reproduced, re-confirm, still works, verified, score, completeness (on screen), XP, level, streak, badge, trophy, challenge, bounty, reward, prize, tip, donate, price, earn, maker, publish (on screen), part (for a single node), anatomy, topic (use post).
 
 From the LP series: swarm (as a kind or a heading), synthesiser (as a kind), orchestrator, run, trace, span, worker (on screen), strong, cheap, saving.
+
+From the RP series: reblog, retweet, quote post, share (as a synonym for repost), QRT, viral, reach, impressions.
 
 `t.evidence` is a colour token name in the theme. It can stay in code; it never becomes a word on screen.
 
@@ -294,13 +313,14 @@ One menu, the same items in the same order, on every piece of every size, on eve
 
 1. Copy (the prompt or the piece's text)
 2. Copy link
-3. Comment on this <step|session|part>
-4. Suggest an edit
-5. Discuss in a space (CN-03: a post of the kind Discuss with the piece attached; its question is required)
-6. Add to a draft
-7. Save
-8. Watch (CN-03: Everything, Suggestions only, Only when mentioned or Mute, the chosen one ticked)
-9. Rebuild from here
+3. Repost (RP series: posted pieces only, a build, session or step; never a draft's)
+4. Comment on this <step|session|part>
+5. Suggest an edit
+6. Discuss in a space (CN-03: a post of the kind Discuss with the piece attached; its question is required)
+7. Add to a draft
+8. Save
+9. Watch (CN-03: Everything, Suggestions only, Only when mentioned or Mute, the chosen one ticked)
+10. Rebuild from here
 
 The builder of the build sees Edit in place of Suggest an edit. Items that don't apply to a size are left out, never shown greyed; today Discuss in a space and Watch are on a step only (and Watch on the build). OpenBuilds posts already have a step menu (`PostStepMenu.tsx`: Reply on this step, Show replies on this step, Add to a draft) and the Add to a draft menu (`AddToDraft.tsx`); build pieces get the same menu, and the two converge on the list above. Today steps on the build page have only Copy.
 
