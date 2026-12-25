@@ -1,7 +1,16 @@
 // RP-02 Part 6: attachments whose work has gone, and the role a piece has on a repost.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const answer = vi.hoisted(() => ({ rows: [] as unknown[] }));
+vi.mock("@/integrations/supabase/client", () => {
+  const chain: Record<string, unknown> = {};
+  for (const name of ["select", "in", "not", "is", "order", "limit"]) chain[name] = () => chain;
+  chain.then = (done: (value: unknown) => unknown) => Promise.resolve({ data: answer.rows, error: null }).then(done);
+  return { supabase: { from: () => chain } };
+});
 
 import { attachmentPayload } from "./attach";
+import { readReplyDigests } from "./cardWork";
 import { toPost } from "./types";
 
 type Row = Parameters<typeof toPost>[0];
@@ -23,5 +32,13 @@ describe("toPost", () => {
 describe("attachmentPayload", () => {
   it("names a passed-on post by its id and its role, and nothing it said", async () => {
     expect(await attachmentPayload({ kind: "post", postId: "p1", role: "earlier" })).toEqual({ kind: "post", ref_post_id: "p1", role: "earlier" });
+  });
+});
+
+describe("readReplyDigests", () => {
+  it("doesn't count a reply whose build is gone among those with a build", async () => {
+    const reply = (build_id: string | null) => ({ root_id: "p", created_at: "2026-12-24T10:00:00Z", author: null, attachments: [{ kind: "build", build_id }] });
+    answer.rows = [reply("b1"), reply(null)];
+    expect((await readReplyDigests(["p"])).get("p")?.builds).toBe(1);
   });
 });
