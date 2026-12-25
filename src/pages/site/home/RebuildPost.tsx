@@ -10,7 +10,9 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
-import { MoreButton } from "@/components/gallery/FeedPost";
+import { BuildMoreMenu } from "@/components/gallery/BuildMoreMenu";
+import { MoreButton } from "@/components/gallery/MoreButton";
+import { RebuildCount } from "@/components/gallery/RebuildCount";
 import { useThreadRest } from "@/components/gallery/useThreadRest";
 import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import { PhoneNameLink } from "@/components/phone/PhoneNameLink";
@@ -19,6 +21,7 @@ import { BuildViewerScope } from "@/components/post/media/BuildViewerScope";
 import { PostThread } from "@/components/post/PostThread";
 import { EngagementRow } from "@/components/social/EngagementRow";
 import { splitThread, threadOf, type GalleryMedia } from "@/lib/build";
+import { useLiveRepost } from "@/lib/reposts/live";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -44,6 +47,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
   const ref = useNear<HTMLElement>(item.build.id, onNear);
   const m = X_FEED[size];
   const phone = size === "phone";
+  const live = useLiveRepost(item.repost);
   const source = atHandle(item.source.handle);
   const line = [atHandle(item.maker.handle), shortAgo(item.at, now), item.reason].filter(Boolean).join(" · ");
 
@@ -93,8 +97,8 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
             <span style={{ fontFamily: FIGTREE, ...xName(size), color: t.text, flex: "0 1 auto", maxWidth: "70%", ...ellipsis }}>{item.maker.name}</span>
           )}
           <span style={{ fontFamily: FIGTREE, ...xMeta(size), color: t.label, ...ellipsis }}>{line}</span>
-          {onMore ? <span style={{ flex: 1 }} /> : null}
-          {onMore ? <MoreButton onPress={onMore} box={m.moreBox} hit={m.moreHit} /> : null}
+          {onMore || live ? <span style={{ flex: 1 }} /> : null}
+          {onMore ? <MoreButton onPress={onMore} box={m.moreBox} hit={m.moreHit} /> : live ? <BuildMoreMenu rebuild slug={item.build.slug} title={item.build.title} phone={phone} box={m.moreBox} hit={m.moreHit} /> : null}
         </div>
         {/* PV-06: a picture in the rebuild's thread opens the build's viewer. */}
         <BuildViewerScope
@@ -126,10 +130,11 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
           start
         )}
         </BuildViewerScope>
-        <div style={{ marginTop: m.gap }}>
+        <div style={{ marginTop: m.gap, ...(live ? { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 12 } : null) }}>
           <PlainLink to={`/b2/${item.build.slug}`} style={{ fontFamily: FIGTREE, fontSize: 13, fontWeight: 500, lineHeight: "16px" }}>
             {item.build.title}
           </PlainLink>
+          {live ? <RebuildCount slug={item.build.slug} count={item.build.rebuild_count} /> : null}
         </div>
         {item.engagement ? (
           <EngagementRow
@@ -140,6 +145,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
             counts={item.engagement.counts}
             liked={item.engagement.liked}
             saved={item.engagement.saved}
+            repost={item.repost}
           />
         ) : null}
       </div>
