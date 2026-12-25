@@ -74,9 +74,9 @@ export function dropIn(elements: readonly Element[], { stagger = 0, spread = STA
   return runOf(animations);
 }
 
-/** Something that was not there fades in where it stands: opacity alone. */
-export function fadeIn(elements: readonly Element[], { ms = CROSSFADE, delay = 0 }: { ms?: number; delay?: number } = {}): MotionRun {
-  return runOf(elements.map((element) => (canAnimate(element) ? start(element, "fade", [{ opacity: 0 }, { opacity: 1 }], { duration: ms, delay, fill: "backwards" }) : null)));
+/** Something that was not there fades in where it stands: opacity alone. `from`: what of it was seen already (a copy that was fading out). */
+export function fadeIn(elements: readonly Element[], { ms = CROSSFADE, delay = 0, from = 0 }: { ms?: number; delay?: number; from?: number } = {}): MotionRun {
+  return runOf(elements.map((element) => (canAnimate(element) ? start(element, "fade", [{ opacity: from }, { opacity: 1 }], { duration: ms, delay, fill: "backwards" }) : null)));
 }
 
 /* ── liftOut: the other half of a drop ── */

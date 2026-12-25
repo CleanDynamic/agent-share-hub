@@ -55,16 +55,19 @@ test("the build page, desktop walk", async ({ browser }) => {
   for (const name of ["Rebuild", "Copy", "Download", "Save", "Share"]) await expect(dock.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(page.getByTestId("engagement-row")).toHaveCount(0);
 
-  // Fold and open the title, then the post.
+  // Fold and open the title, then hide the post whole and show it again.
   await page.getByTestId("title-fold").click();
   await expect(page.getByTestId("title-fold")).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByTestId("build-title-body")).toBeHidden();
   await page.getByTestId("title-fold").click();
   await expect(page.getByTestId("title-fold")).toHaveAttribute("aria-expanded", "true");
   await page.getByTestId("post-group-head").click();
-  await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "false");
-  await page.getByTestId("post-group-head").click();
+  await expect(page.getByTestId("build-thread")).toBeHidden();
+  await expect(page.getByTestId("show-post")).toBeFocused();
+  await page.getByTestId("show-post").click();
+  await expect(page.getByTestId("build-thread")).toBeVisible();
   await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("show-post")).toHaveCount(0);
 
   // Open Session 3; Show all on Step 9.
   await page.getByRole("button", { name: "Expand Session 3" }).click();
@@ -164,13 +167,13 @@ test("the build page, phone walk", async ({ browser }) => {
   await expect(heads).toHaveCount(8);
   for (let at = 0; at < 8; at += 1) await expect(heads.nth(at)).toHaveAttribute("data-collapsed", "true");
 
-  // The folds: both fold, both open again.
+  // The title folds and the post hides whole; both open again.
   await page.getByTestId("title-fold").click();
   await page.getByTestId("post-group-head").click();
   await expect(page.getByTestId("title-fold")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("build-thread")).toBeHidden();
   await page.getByTestId("title-fold").click();
-  await page.getByTestId("post-group-head").click();
+  await page.getByTestId("show-post").click();
   await expect(page.getByTestId("title-fold")).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByTestId("post-group-head")).toHaveAttribute("aria-expanded", "true");
 

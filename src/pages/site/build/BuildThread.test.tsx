@@ -179,7 +179,8 @@ describe("the build page with a thread", () => {
     mount(props());
     const top = screen.getByTestId("build-top");
     expect(top.style.gap).toBe("24px");
-    expect(Array.from(top.children).map((child) => child.getAttribute("data-testid"))).toEqual(["build-hero", "build-thread", "build-steps-panel"]);
+    expect(Array.from(top.children).map((child) => child.getAttribute("data-testid"))).toEqual(["build-hero", "post-place", "build-steps-panel"]);
+    expect(screen.getByTestId("post-place").firstElementChild).toBe(screen.getByTestId("build-thread"));
   });
 
   it("draws no group for a build with no post", () => {
