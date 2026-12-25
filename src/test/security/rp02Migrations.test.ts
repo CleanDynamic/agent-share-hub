@@ -62,6 +62,30 @@ describe("the RP-02 migrations", () => {
     expect(check).toContain("ERRCODE = 'BGCPY'");
   });
 
+  it("hide a step in its reposts for a site admin only, and never touch a build", () => {
+    expect(code[0]).toContain("ALTER TABLE public.site_hidden_steps ENABLE ROW LEVEL SECURITY;");
+    expect(code[0]).toContain("REVOKE ALL ON public.site_hidden_steps FROM anon, authenticated;");
+    expect(all).not.toMatch(/CREATE POLICY[^;]*ON public\.site_hidden_steps/);
+    expect(body("repost_target_problem")).toContain("FROM public.site_hidden_steps h WHERE h.node_id = _node");
+    const reach = body("work_hidden_together");
+    expect(reach).toMatch(/_site OR NOT EXISTS \([^;]*root\.is_repost\)/);
+    expect(reach).toMatch(/a\.node_id = piece\.node_id AND a\.build_id = piece\.build_id\s+WHERE _site AND a\.role = 'original'/);
+    for (const name of ["hide_work", "unhide_work", "work_appearances"]) {
+      const text = body(name);
+      expect(text, name).toContain("public.work_hidden_together(_post, _position, _site)");
+      expect(text, name).toMatch(/_site\s+boolean := public\.is_admin\(/);
+      expect(text, name).not.toMatch(/public\.(builds|build_nodes)\b/);
+      expect(all, name).toMatch(new RegExp(`REVOKE ALL ON FUNCTION public\\.${name}\\([^)]*\\) FROM PUBLIC, anon`));
+    }
+    for (const name of ["hide_work", "unhide_work"]) expect(body(name), name).toContain("PERFORM public.refuse_connector()");
+    expect(body("unhide_work")).toContain("IF _piece.site_hidden AND NOT _site THEN");
+    expect(code[2]).toContain("num_nonnulls(ref_post_id, removed, seen_steps, site_hidden) = 0");
+  });
+
+  it("don't count what is reposted as used", () => {
+    expect(body("saved_items_used_in")).toContain("AND a.role IS DISTINCT FROM 'original'");
+  });
+
   it("mean a reply only by a child with no thread_position, everywhere the feed and the counts do", () => {
     for (const name of ["sync_reply_count", "rc_notify_post_reply", "rc_notify_post_mention", "rc_notify_post_like", "post_follow_on_post", "get_profile_side", "profile_pins_guard", "get_build_feed", "get_profile_feed"]) {
       expect(body(name), name).toContain("thread_position");

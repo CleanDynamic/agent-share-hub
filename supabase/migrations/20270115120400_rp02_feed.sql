@@ -782,7 +782,7 @@ $$;
 -- 4. What the app reads ---------------------------------------------------------------------------------------------------------------------
 
 -- For each thing asked about (at most 200): whether the caller's plain repost of it stands, and how many times it has been passed on: plain
--- reposts that stand, and posts that carry it as their original and stand.
+-- reposts that stand, and posts that carry it as their original and stand. A step the site hid counts none of either.
 CREATE OR REPLACE FUNCTION public.get_repost_state(p_keys text[])
 RETURNS TABLE (target_key text, reposted boolean, repost_count integer)
 LANGUAGE sql
@@ -797,7 +797,8 @@ AS $$
   )
   SELECT a.key,
          EXISTS (SELECT 1 FROM public.reposts r WHERE r.user_id = (SELECT auth.uid()) AND r.target_key = a.key AND r.undone_at IS NULL),
-         ((SELECT count(*) FROM public.reposts r WHERE r.target_key = a.key AND r.undone_at IS NULL)
+         ((SELECT count(*) FROM public.reposts r WHERE r.target_key = a.key AND r.undone_at IS NULL
+              AND NOT (a.kind = 'step' AND EXISTS (SELECT 1 FROM public.site_hidden_steps h WHERE h.node_id = a.id)))
           + CASE a.kind
               WHEN 'build' THEN (SELECT count(*) FROM public.post_attachments x JOIN public.openbuild_posts p ON p.id = x.post_id
                                   WHERE x.build_id = a.id AND x.kind = 'build' AND x.role = 'original' AND x.removed IS NULL AND x.hidden_by IS NULL AND p.hidden_by IS NULL AND p.deleted_at IS NULL)
@@ -902,7 +903,7 @@ BEGIN
         original := public.repost_words(_own.ref_post_id);
       ELSIF _own.removed IS NOT NULL THEN
         original := jsonb_build_object('state', _own.removed);
-      ELSIF _own.hidden_by IS NOT NULL THEN
+      ELSIF _own.hidden_by IS NOT NULL OR (_own.kind = 'step' AND EXISTS (SELECT 1 FROM public.site_hidden_steps h WHERE h.node_id = _own.node_id)) THEN
         original := jsonb_build_object('state', 'hidden');
       ELSE
         SELECT * INTO _build FROM public.builds b WHERE b.id = _own.build_id;

@@ -7,13 +7,15 @@ Picture `25`. Reference README, "States".
 ## Part 1: the work changed
 
 - **A step** under words shows the copy, and "Changed since" with "See Step 4 now", when the live step's words, model or pieces differ from it. A new place or number alone isn't a change. Use the comparison quotes use in `CommentWork` and `PieceView`.
-- **A session** is live, and says "5 steps now" when the number differs from `seen_steps`.
+- **A session** is live, and says "5 steps now" when the number differs from `seen_steps`. The number shown is the live count. Use one function for the count sent when it is reposted and for the live one. With no `seen_steps` stored, show no line.
 - **A plain repost** is always live and says nothing.
 - A step edited while the window is open: "This step changed.", the tile is refreshed, the words stay.
 
 ## Part 2: the work went
 
 "Step removed", "Session removed" or "Build removed" in one quiet box where the tile was. The words, replies and likes stay. A plain repost of something gone disappears from every feed. A build taken back to a draft counts as gone, and returns if it is posted again. After a removed step, offer the nearest one as CN-12 does, where its table answers.
+
+**A step a site admin hid** says "Step hidden" in the same box, with no title, no link and no Repost. The words, replies and likes stay. `get_repost_cards` answers `{ of: "step", state: "hidden" }`, and gives the step back when a site admin shows it again. Plain reposts of it are already out of every feed. A space moderator's hide changes no repost.
 
 ## Part 3: the builder takes it out
 
@@ -34,4 +36,5 @@ The words must not reach the browser in any of these. The place is kept, so nobo
 
 - Every state from the fixture, at 390 and 1440, both themes, for a step, a session and a build.
 - For the four in Part 4, read the response itself: the withheld words and name are not in it.
+- A hidden step: the response holds none of the step, and showing it again brings the tile back.
 - Combinations: the original removed and the middle post deleted; every earlier post gone; a thread whose second post carried removed work.

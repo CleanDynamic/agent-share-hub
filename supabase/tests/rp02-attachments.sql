@@ -56,6 +56,16 @@ INSERT INTO public.openbuild_posts (id, author_id, parent_id, root_id, body) VAL
 INSERT INTO public.post_attachments (post_id, position, kind, build_id) VALUES (pg_temp.post(3), 0, 'build', pg_temp.build(4));
 SELECT pg_temp.expect('a build in a reply is an answer, and in a later post it isn''t', (SELECT array_agg(kind ORDER BY kind) FROM public.piece_relations WHERE from_build_id = pg_temp.build(4)) = ARRAY['answers', 'discussed_in', 'discussed_in']);
 
+-- Used in: passing a step on isn't using it
+INSERT INTO public.saved_items (user_id, kind, ref, build_id) VALUES (pg_temp.who(5), 'step', pg_temp.step(1)::text, pg_temp.build(1)), (pg_temp.who(5), 'step', pg_temp.step(8)::text, pg_temp.build(4));
+CREATE FUNCTION pg_temp.topics(n integer) RETURNS integer LANGUAGE sql AS $$
+  SELECT coalesce(sum(u.topics), 0)::integer FROM public.saved_items_used_in() u JOIN public.saved_items s ON s.id = u.saved_item_id WHERE s.ref = pg_temp.step(n)::text
+$$;
+SELECT pg_temp.expect('a repost with words leaves the count alone', EXISTS (SELECT 1 FROM public.post_attachments a JOIN r ON a.post_id = r.id WHERE a.role = 'original' AND a.node_id = pg_temp.step(1)) AND pg_temp.topics(1) = 0);
+SELECT pg_temp.expect('a step attached as your own work, in a repost, is one', pg_temp.topics(8) = 1);
+INSERT INTO public.post_attachments (post_id, position, kind, build_id, node_id) VALUES (pg_temp.post(3), 1, 'step', pg_temp.build(4), pg_temp.step(8));
+SELECT pg_temp.expect('and a step attached to a reply adds one', pg_temp.topics(8) = 2);
+
 -- A draft isn't readable through it
 SELECT pg_temp.as_anon();
 SELECT pg_temp.expect('signed out, the copy is read', EXISTS (SELECT 1 FROM public.post_attachments a JOIN own ON a.post_id = own.id WHERE snapshot ->> 'title' = 'Draft check'));

@@ -1,7 +1,7 @@
 -- What the RP-02 checks share. Included with \ir, after BEGIN; every script ends in ROLLBACK, so nothing here is left behind.
 --
 -- Run on a local copy with the five RP-02 files applied, never on the live database:
---   psql -d <local copy> -f supabase/tests/rp02-reposts.sql        (and -posts, -attachments, -comment-work, -feed)
+--   psql -d <local copy> -f supabase/tests/rp02-reposts.sql        (and -posts, -attachments, -hiding, -comment-work, -feed)
 --
 -- The people, by the last digit of their id:  1 Maya, the builder   2 Kit, the reader   3 Tom   4 Priya   5 Ana   6 Lee   7 Amara
 --   8 Rob, whom Maya blocked   9 Sam, whose profile is private

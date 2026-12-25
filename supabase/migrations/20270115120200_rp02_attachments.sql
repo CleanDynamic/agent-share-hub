@@ -15,7 +15,10 @@
 --      draft's copy: the row and its copy stay, and the ids are cleared. A session has no row of its own to delete; get_repost_cards
 --      (_rp02_feed) answers "session removed" when the build no longer has it.
 --   4. remove_my_work(post, position): a builder takes their work out of one post.
---   5. piece_relations, from CN-00's text: a build in a later post of a thread is not an answer, and removed work is not a link.
+--   5. hide_work, unhide_work and work_appearances, from their live text: a site admin's hide of a step reaches every repost of it, a space
+--      moderator's reaches none, and only a site admin undoes a site admin's. site_hidden on an attachment says which it was.
+--   6. saved_items_used_in, from UX-09's text: what is reposted is not a use.
+--   7. piece_relations, from CN-00's text: a build in a later post of a thread is not an answer, and removed work is not a link.
 --
 -- Additive. Correct run twice, and over a database that already holds part of it. Never applied by Claude Code.
 --
@@ -33,6 +36,8 @@ ALTER TABLE public.post_attachments ADD COLUMN IF NOT EXISTS ref_post_id uuid;
 ALTER TABLE public.post_attachments ADD COLUMN IF NOT EXISTS role text;
 ALTER TABLE public.post_attachments ADD COLUMN IF NOT EXISTS removed text;
 ALTER TABLE public.post_attachments ADD COLUMN IF NOT EXISTS seen_steps integer;
+-- Set only while hidden: true by a site admin, false by a space moderator. NULL on a hidden one is a hide from before this file (section 5).
+ALTER TABLE public.post_attachments ADD COLUMN IF NOT EXISTS site_hidden boolean;
 
 ALTER TABLE public.post_attachments DROP CONSTRAINT IF EXISTS post_attachments_ref_post_id_fkey;
 ALTER TABLE public.post_attachments ADD CONSTRAINT post_attachments_ref_post_id_fkey
@@ -85,7 +90,7 @@ CREATE INDEX IF NOT EXISTS idx_post_attachments_ref_post ON public.post_attachme
 
 DROP POLICY IF EXISTS "RP-02 a browser attaches its own" ON public.post_attachments;
 CREATE POLICY "RP-02 a browser attaches its own" ON public.post_attachments AS RESTRICTIVE FOR INSERT TO authenticated
-  WITH CHECK ((role IS NULL OR role = 'own') AND kind <> 'post' AND num_nonnulls(ref_post_id, removed, seen_steps) = 0);
+  WITH CHECK ((role IS NULL OR role = 'own') AND kind <> 'post' AND num_nonnulls(ref_post_id, removed, seen_steps, site_hidden) = 0);
 -- When one of two people has blocked the other, neither reads the other's work through someone else's repost, copy and all. Signed-in readers
 -- only: nobody is blocked signed out, and anon can't ask build_maker.
 DROP POLICY IF EXISTS "RP-02 no original across a block" ON public.post_attachments;
@@ -167,11 +172,16 @@ DECLARE
   _owner  uuid;
   _suggests boolean := (NEW.kind = 'step' AND jsonb_typeof(NEW.snapshot) = 'object' AND NEW.snapshot ->> 'suggestion' = 'true');
 BEGIN
-  -- Only the database's own functions change an attachment (nobody has UPDATE). RP-02: what a repost carries, and work that has gone, are
-  -- settled when they are written, so hiding one or clearing it asks nothing again.
+  -- Only the database's own functions change an attachment (nobody has UPDATE). RP-02: a piece that stays the same piece (hidden, shown
+  -- again, marked used), what a repost carries, and work that has gone are settled when they are written, and nothing is asked again. A
+  -- builder who no longer lets their build start posts must not be able to stop a piece of it being hidden.
   IF TG_OP = 'UPDATE' THEN
     IF NEW.hidden_by IS NOT NULL AND OLD.hidden_by IS NULL AND (NEW.kind = 'post' OR NEW.removed IS NOT NULL) THEN
       RAISE EXCEPTION 'There is no piece there to hide.';
+    END IF;
+    IF (NEW.post_id, NEW.kind, NEW.build_id, NEW.node_id, NEW.part_key, NEW.session_key, NEW.media_path, NEW.snapshot, NEW.role)
+         IS NOT DISTINCT FROM (OLD.post_id, OLD.kind, OLD.build_id, OLD.node_id, OLD.part_key, OLD.session_key, OLD.media_path, OLD.snapshot, OLD.role) THEN
+      RETURN NEW;
     END IF;
     IF NEW.role IS NOT NULL OR NEW.removed IS NOT NULL OR NEW.kind = 'post' OR (NEW.kind <> 'media' AND NEW.build_id IS NULL) THEN
       RETURN NEW;
@@ -313,7 +323,7 @@ BEGIN
      WHERE build_id = OLD.id AND OLD.status = 'draft' AND jsonb_typeof(snapshot) = 'object';
     UPDATE public.post_attachments
        SET build_id = NULL, node_id = NULL, part_key = NULL, session_key = NULL, snapshot = NULL, removed = 'build', seen_steps = NULL,
-           used_at = NULL, used_by = NULL, hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL
+           used_at = NULL, used_by = NULL, hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL, site_hidden = NULL
      WHERE build_id = OLD.id;
     RETURN OLD;
   END IF;
@@ -324,7 +334,7 @@ BEGIN
    WHERE node_id = OLD.id AND _draft AND jsonb_typeof(snapshot) = 'object';
   UPDATE public.post_attachments
      SET node_id = NULL, part_key = NULL, snapshot = NULL, removed = 'step',
-         used_at = NULL, used_by = NULL, hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL
+         used_at = NULL, used_by = NULL, hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL, site_hidden = NULL
    WHERE node_id = OLD.id;
   RETURN OLD;
 END;
@@ -364,14 +374,216 @@ BEGIN
   END IF;
   UPDATE public.post_attachments
      SET build_id = NULL, node_id = NULL, part_key = NULL, session_key = NULL, snapshot = NULL, removed = 'builder', seen_steps = NULL,
-         hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL
+         hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL, site_hidden = NULL
    WHERE post_id = _post AND position = _position;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.remove_my_work(uuid, smallint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.remove_my_work(uuid, smallint) TO authenticated, service_role;
 
--- 5. Links ----------------------------------------------------------------------------------------------------------------------------------
+-- 5. Hiding work ---------------------------------------------------------------------------------------------------------------------------------
+--
+-- hide_work (CM-10) hides every attachment with the pressed one's work_key. Who hides it now also decides how far that goes:
+--   A space moderator   every attachment with the same key, but never one in a repost: not what it is about, and not work its writer attached.
+--                       A repost is in no space, and their decision doesn't take things out of everyone's Following.
+--   A site admin        every attachment with the same key and, for a step, that step in every repost with words. Its copy gives each of those a
+--                       key of its own, so they are matched on build_id and node_id. site_hidden_steps then keeps it from being reposted.
+-- Someone who is both is a site admin. Only a site admin undoes a site admin's hide. The build is never touched.
+-- An edit someone suggested to a step is their words, not the step: hiding one hides only that.
+
+-- Every attachment that hiding this one reaches.
+CREATE OR REPLACE FUNCTION public.work_hidden_together(_post uuid, _position smallint, _site boolean)
+RETURNS TABLE (post_id uuid, "position" smallint)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  WITH piece AS (
+    SELECT a.* FROM public.post_attachments a WHERE a.post_id = _post AND a.position = _position AND a.kind <> 'post' AND a.removed IS NULL
+  )
+  SELECT a.post_id, a.position
+    FROM piece JOIN public.post_attachments a ON a.work_key = piece.work_key
+   WHERE _site OR NOT EXISTS (
+     SELECT 1 FROM public.openbuild_posts p JOIN public.openbuild_posts root ON root.id = p.root_id WHERE p.id = a.post_id AND root.is_repost)
+  UNION
+  SELECT a.post_id, a.position
+    FROM piece JOIN public.post_attachments a ON a.node_id = piece.node_id AND a.build_id = piece.build_id
+   WHERE _site AND a.role = 'original' AND a.kind = 'step' AND piece.kind = 'step' AND (piece.snapshot ->> 'suggestion') IS DISTINCT FROM 'true'
+$$;
+REVOKE ALL ON FUNCTION public.work_hidden_together(uuid, smallint, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.work_hidden_together(uuid, smallint, boolean) TO service_role;
+
+-- CM-10's three functions, from their live text.
+CREATE OR REPLACE FUNCTION public.work_appearances(_post uuid, _position smallint)
+RETURNS TABLE (post_id uuid, root_id uuid, "position" smallint, hidden boolean)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  _site boolean := public.is_admin((SELECT auth.uid()));
+  _root uuid;
+BEGIN
+  SELECT p.root_id INTO _root
+    FROM public.post_attachments a JOIN public.openbuild_posts p ON p.id = a.post_id
+   WHERE a.post_id = _post AND a.position = _position;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  IF NOT (_site OR public.viewer_moderates_post(_root)) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+    SELECT a.post_id, p.root_id, a.position, a.hidden_by IS NOT NULL
+      FROM public.work_hidden_together(_post, _position, _site) w
+      JOIN public.post_attachments a ON a.post_id = w.post_id AND a.position = w.position
+      JOIN public.openbuild_posts p ON p.id = a.post_id
+     ORDER BY p.created_at
+     LIMIT 50;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.hide_work(_post uuid, _position smallint, _reason text)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  _uid   uuid := (SELECT auth.uid());
+  _site  boolean := public.is_admin(_uid);
+  _piece public.post_attachments%ROWTYPE;
+  _n     integer;
+BEGIN
+  PERFORM public.refuse_connector();
+  IF _reason IS NULL OR btrim(_reason) = '' THEN
+    RAISE EXCEPTION 'Say why it is hidden.' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT a.* INTO _piece FROM public.post_attachments a WHERE a.post_id = _post AND a.position = _position;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'That piece is not there.' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF NOT (_site OR public.viewer_moderates_post((SELECT p.root_id FROM public.openbuild_posts p WHERE p.id = _post))) THEN
+    RAISE EXCEPTION 'Only a moderator hides work.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF _piece.kind = 'post' OR _piece.removed IS NOT NULL THEN
+    RAISE EXCEPTION 'There is no piece there to hide.';
+  END IF;
+
+  IF _site AND _piece.kind = 'step' AND _piece.node_id IS NOT NULL AND (_piece.snapshot ->> 'suggestion') IS DISTINCT FROM 'true' THEN
+    INSERT INTO public.site_hidden_steps (node_id, hidden_by) VALUES (_piece.node_id, _uid) ON CONFLICT (node_id) DO NOTHING;
+  END IF;
+  -- What a moderator hid already becomes the site's when a site admin hides it too.
+  UPDATE public.post_attachments a
+     SET hidden_by = _uid, hidden_reason = btrim(_reason), hidden_at = now(), review_asked_at = NULL, site_hidden = _site
+    FROM public.work_hidden_together(_post, _position, _site) w
+   WHERE a.post_id = w.post_id AND a.position = w.position AND (a.hidden_by IS NULL OR (_site AND a.site_hidden IS NOT TRUE));
+  GET DIAGNOSTICS _n = ROW_COUNT;
+  UPDATE public.work_reports r SET status = 'hidden'
+    FROM public.work_hidden_together(_post, _position, _site) w
+   WHERE r.post_id = w.post_id AND r.position = w.position AND r.status = 'open';
+  RETURN _n;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.unhide_work(_post uuid, _position smallint)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  _site  boolean := public.is_admin((SELECT auth.uid()));
+  _piece public.post_attachments%ROWTYPE;
+  _step  boolean;
+BEGIN
+  PERFORM public.refuse_connector();
+  SELECT a.* INTO _piece FROM public.post_attachments a WHERE a.post_id = _post AND a.position = _position;
+  IF NOT FOUND OR NOT (_site OR public.viewer_moderates_post((SELECT p.root_id FROM public.openbuild_posts p WHERE p.id = _post))) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF _piece.site_hidden AND NOT _site THEN
+    RAISE EXCEPTION 'A site admin hid this, so only a site admin can show it again.';
+  END IF;
+
+  _step := _site AND _piece.kind = 'step' AND _piece.node_id IS NOT NULL AND (_piece.snapshot ->> 'suggestion') IS DISTINCT FROM 'true';
+  IF _step THEN
+    DELETE FROM public.site_hidden_steps h WHERE h.node_id = _piece.node_id;
+  END IF;
+  -- From whichever place it is pressed, a site admin's undo reaches everything their hide of that step did.
+  UPDATE public.post_attachments a
+     SET hidden_by = NULL, hidden_reason = NULL, hidden_at = NULL, review_asked_at = NULL, site_hidden = NULL
+   WHERE (a.hidden_by IS NOT NULL OR a.site_hidden IS NOT NULL)
+     AND (_site OR a.site_hidden IS NOT TRUE)
+     AND ((a.post_id, a.position) IN (SELECT w.post_id, w.position FROM public.work_hidden_together(_post, _position, _site) w)
+          OR (_step AND a.site_hidden AND a.kind = 'step' AND a.build_id = _piece.build_id AND a.node_id = _piece.node_id
+              AND (a.snapshot ->> 'suggestion') IS DISTINCT FROM 'true'));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.work_appearances(uuid, smallint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.work_appearances(uuid, smallint) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.hide_work(uuid, smallint, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.hide_work(uuid, smallint, text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.unhide_work(uuid, smallint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.unhide_work(uuid, smallint) TO authenticated, service_role;
+
+-- Who had hidden what before this file: a site admin or not, by what they are now. Only rows it hasn't settled, so running it again changes nothing.
+INSERT INTO public.site_hidden_steps (node_id, hidden_by, hidden_at)
+SELECT DISTINCT ON (a.node_id) a.node_id, a.hidden_by, coalesce(a.hidden_at, now())
+  FROM public.post_attachments a
+ WHERE a.hidden_by IS NOT NULL AND a.site_hidden IS NULL AND public.is_admin(a.hidden_by)
+   AND a.kind = 'step' AND a.node_id IS NOT NULL AND (a.snapshot ->> 'suggestion') IS DISTINCT FROM 'true'
+ ORDER BY a.node_id, a.hidden_at
+ON CONFLICT (node_id) DO NOTHING;
+UPDATE public.post_attachments a SET site_hidden = public.is_admin(a.hidden_by) WHERE a.hidden_by IS NOT NULL AND a.site_hidden IS NULL;
+
+-- 6. Used in ---------------------------------------------------------------------------------------------------------------------------------------
+--
+-- UX-09's text, without what is reposted: passing a step on isn't using it, and reposts have their own count. A step someone attaches as their own
+-- work still counts, in a repost as in any post.
+CREATE OR REPLACE FUNCTION public.saved_items_used_in()
+RETURNS TABLE(saved_item_id uuid, builds integer, topics integer)
+LANGUAGE sql
+STABLE
+SET search_path TO 'public'
+AS $$
+  SELECT s.id, count(DISTINCT n.build_id)::integer, 0
+    FROM public.saved_items s
+    JOIN public.build_nodes n
+      ON n.source_ref ->> 'node_id' = s.ref
+     AND s.kind IN ('part','step')
+   WHERE s.user_id = (select auth.uid())
+     AND n.build_id IS DISTINCT FROM s.build_id
+   GROUP BY s.id
+  UNION ALL
+  SELECT s.id, count(DISTINCT n.build_id)::integer, 0
+    FROM public.saved_items s
+    JOIN public.build_nodes n
+      ON n.source_ref ->> 'import_session_id' = s.ref
+     AND s.kind = 'session'
+   WHERE s.user_id = (select auth.uid())
+     AND n.build_id IS DISTINCT FROM s.build_id
+   GROUP BY s.id
+  UNION ALL
+  -- A step's ref is its node's id. Only a ref shaped as a uuid is compared, so a malformed one can't fail the cast.
+  SELECT s.id, 0, count(DISTINCT p.root_id)::integer
+    FROM public.saved_items s
+    JOIN public.post_attachments a
+      ON a.kind = 'step'
+     AND a.role IS DISTINCT FROM 'original'
+     AND a.node_id = (CASE WHEN s.ref ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN s.ref::uuid END)
+    JOIN public.openbuild_posts p
+      ON p.id = a.post_id
+     AND p.hidden_by IS NULL
+   WHERE s.user_id = (select auth.uid())
+     AND s.kind = 'step'
+   GROUP BY s.id
+  LIMIT 1000
+$$;
+
+-- 7. Links ----------------------------------------------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE VIEW public.piece_relations WITH (security_invoker = true) AS
 -- rebuilt_from: a posted rebuild to its source.

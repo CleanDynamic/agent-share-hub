@@ -14,6 +14,9 @@
 --   4. repost_target_problem: why a thing can't be reposted, or NULL. toggle_repost and create_repost (file 2) both ask it, so a draft, a
 --      hidden post or a blocker's work is refused the same way whichever is used; repost_target_shown asks it for reading.
 --
+--   5. site_hidden_steps: the steps a site admin has hidden (hide_work, file 3). Such a step can't be reposted by anyone, and plain reposts of
+--      it stop showing, until a site admin shows it again. It says nothing about the build, which is not touched.
+--
 -- A refusal in these files is a plain raised exception (P0001) in the words the person is shown: src/lib/openbuilds/types.ts passes those on as
 -- they are. "Not yours" and "signed out" are 42501, as a policy's refusal is.
 --
@@ -109,6 +112,19 @@ $$;
 REVOKE ALL ON FUNCTION public.build_has_session(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.build_has_session(uuid, text) TO service_role;
 
+-- A step a site admin has hidden. Kept apart from the posts it was hidden in, so deleting one of those posts never shows it again.
+CREATE TABLE IF NOT EXISTS public.site_hidden_steps (
+  node_id   uuid PRIMARY KEY REFERENCES public.build_nodes(id) ON DELETE CASCADE,
+  hidden_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  hidden_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_site_hidden_steps_by ON public.site_hidden_steps (hidden_by) WHERE hidden_by IS NOT NULL;
+ALTER TABLE public.site_hidden_steps ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.site_hidden_steps FROM anon, authenticated;
+GRANT ALL ON public.site_hidden_steps TO service_role;
+COMMENT ON TABLE public.site_hidden_steps IS
+  'RP-02: steps a site admin has hidden (hide_work). No policy: only the database''s own functions read or write it.';
+
 -- Why the caller can't repost this, in the words they are shown; NULL when they can. It reads past row security, so it says no more about a
 -- draft than about something that isn't there, and no more about a block than that it can't be done.
 CREATE OR REPLACE FUNCTION public.repost_target_problem(_kind text, _build uuid, _session text, _node uuid, _post uuid)
@@ -157,6 +173,9 @@ BEGIN
   IF _kind = 'step' AND NOT EXISTS (SELECT 1 FROM public.build_nodes n WHERE n.id = _node AND n.build_id = _build) THEN
     RETURN 'That step is not in that build.';
   END IF;
+  IF _kind = 'step' AND EXISTS (SELECT 1 FROM public.site_hidden_steps h WHERE h.node_id = _node) THEN
+    RETURN 'That step is hidden, so it can''t be reposted.';
+  END IF;
   IF _kind = 'session' AND NOT public.build_has_session(_build, _session) THEN
     RETURN 'That session is not in that build.';
   END IF;
@@ -172,7 +191,7 @@ REVOKE ALL ON FUNCTION public.repost_target_problem(text, uuid, text, uuid, uuid
 GRANT EXECUTE ON FUNCTION public.repost_target_problem(text, uuid, text, uuid, uuid) TO service_role;
 
 -- The same question, for reading: whether the reader is shown this as a repost. What can't be reposted (a build taken back to a draft, a
--- hidden post, a session no longer there, someone across a block) isn't shown as one, and comes back if that changes.
+-- hidden post, a step the site hid, a session no longer there, someone across a block) isn't shown as one, and comes back if that changes.
 CREATE OR REPLACE FUNCTION public.repost_target_shown(_kind text, _build uuid, _session text, _node uuid, _post uuid)
 RETURNS boolean
 LANGUAGE sql
