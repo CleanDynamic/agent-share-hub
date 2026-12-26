@@ -9,7 +9,7 @@ import { changedSince, readSnapshot, type PieceSnapshot } from "@/lib/social/wor
 import { buildPieceDirectory } from "@/pages/site/build/commentPieces";
 import { outputChoiceLabel } from "@/components/social/CommentWork";
 
-import { groupChanges, groupChangesLine, groupSnapshotOf, type GroupSnapshot } from "./groupSnapshot";
+import { fillThin, groupChanges, groupChangesLine, groupSnapshotOf, type GroupSnapshot } from "./groupSnapshot";
 
 const head: PieceSnapshot = { type: "prompt", title: "Build the router", payload: { text: "Build it." } };
 const tile = (id: string, type: string, text: string, number: string) => ({ id, type, title: type, payload: { text }, number });
@@ -99,5 +99,28 @@ describe("the directory's snapshots (SW-03 P2)", () => {
     expect(labels).toContain("Step 1 · Plan the ticket router");
     expect(labels).toContain("    Step 1.4 · routing-plan.md");
     expect(directory.get({ kind: "step", id: "g5" })?.name).toBe("Step 1.4");
+  });
+});
+
+describe("a snapshot of the words alone (VW-02 Part 4)", () => {
+  const live = groupSnapshotOf({ type: "prompt", title: "Build the router", payload: { text: "Build it.", model: "Opus", tool: "Cursor" } }, "2", []);
+  const read = (value: unknown) => readSnapshot(value) as GroupSnapshot;
+
+  it("does not read a title, a model or a tool it never kept as an edit", () => {
+    const suggestion = read({ type: "prompt", payload: { text: "Build it twice." }, was: { payload: { text: "Build it." } } });
+    expect(suggestion.thin).toBe(true);
+    expect(changedSince(suggestion, live)).toBe("same");
+    expect(groupChanges(read({ type: "prompt", payload: { text: "Build it." } }), live)).toEqual([]);
+  });
+
+  it("still sees the words change", () => {
+    expect(changedSince(read({ payload: { text: "Twice." }, was: { payload: { text: "Older words." } } }), live)).toBe("changed");
+  });
+
+  it("a snapshot that kept its title, a null one too, is compared whole", () => {
+    const whole = read({ type: "prompt", title: null, payload: { text: "Build it." } });
+    expect(whole.thin).toBeUndefined();
+    expect(fillThin(whole, live)).toBe(whole);
+    expect(changedSince(whole, live)).toBe("changed");
   });
 });

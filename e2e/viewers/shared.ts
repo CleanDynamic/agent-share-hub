@@ -12,7 +12,7 @@ import { LIVE_URL, VIEWER_BYTES } from "./fixture-viewers";
 /** Set to true by the prompt that builds the viewer, once its section passes. Until then its walks skip with the message beside it. */
 export const READY = {
   panel: true,
-  suggestion: false,
+  suggestion: true,
   output: false,
   result: false,
   code: false,
@@ -172,6 +172,8 @@ export async function next(page: Page, viewer: Locator, size: Size): Promise<voi
   if (size.phone) await swipe(page, { dy: -360 });
   else await viewer.locator(VIEWER.next).click();
   await expect(current).toHaveAttribute("data-viewer-current", String(at + 1));
+  // The desktop draws both items while they slide.
+  if (!size.phone) await page.waitForTimeout(450);
 }
 
 /** The item on screen: the phone draws its neighbours too. */

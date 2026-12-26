@@ -49,6 +49,8 @@ export interface GroupFields {
   outputs?: GroupOutputRef[];
   /** How many tiles sent with it were left out to keep the snapshot under the limit. */
   more?: number;
+  /** VW-02: the snapshot kept no title at all (`readSnapshot`), so a field it does not hold is not known, rather than empty. */
+  thin?: true;
 }
 
 export type GroupSnapshot = PieceSnapshot & GroupFields;
@@ -150,13 +152,30 @@ const tilesOf = (snapshot: GroupSnapshot, fallbackNumber: string): Tile[] => [
 ];
 
 /**
+ * VW-02: a thin snapshot (the words alone, with no title kept) against the live piece: what it did not keep is taken from the live
+ * piece, so a title, a model or a tool nobody recorded is never read as an edit, nor written over the step's own. Every snapshot the
+ * site makes keeps the title and is returned as it is.
+ */
+export function fillThin<T extends PieceSnapshot>(snapshot: T, live: PieceSnapshot): T {
+  if (!snapshot.thin) return snapshot;
+  const fill = (payload: SnapPayload): SnapPayload => ({ ...(live.payload.model ? { model: live.payload.model } : null), ...(live.payload.tool ? { tool: live.payload.tool } : null), ...payload });
+  return {
+    ...snapshot,
+    title: snapshot.title ?? live.title,
+    payload: fill(snapshot.payload ?? {}),
+    ...(snapshot.was ? { was: { ...snapshot.was, title: snapshot.was.title ?? live.title, payload: fill(snapshot.was.payload ?? {}) } } : null),
+  };
+}
+
+/**
  * What changed between a group snapshot and the live group, tile by tile, in the snapshot's order then the added ones. The
  * instruction is the instruction on both sides. The others pair by id first (a snapshot keeps the ids it was made from), then by
  * kind in order, as `matchNodes` pairs the children of a matched parent. A tile counts as edited when its title, key text, model or
  * tool differ, and as moved when the paired tiles stand in a different order. An old one-tile snapshot is compared with the
  * instruction only, and so is a live piece read as one node. A suggestion's snapshot is the edit: its instruction is compared through `was`.
  */
-export function groupChanges(snapshot: GroupSnapshot, live: GroupSnapshot, liveNumber = live.number ?? ""): GroupChange[] {
+export function groupChanges(stored: GroupSnapshot, live: GroupSnapshot, liveNumber = live.number ?? ""): GroupChange[] {
+  const snapshot = fillThin(stored, live);
   const headNumber = snapshot.number ?? liveNumber;
   // SW-03a P1: a suggestion that adds or takes out tiles keeps the group as it was in `was.children`.
   const was: GroupSnapshot = snapshot.was ? { ...snapshot, title: snapshot.was.title, payload: snapshot.was.payload, ...(snapshot.was.children ? { children: snapshot.was.children } : null) } : snapshot;

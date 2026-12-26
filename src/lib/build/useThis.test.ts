@@ -43,6 +43,16 @@ describe("two versions", () => {
   });
 });
 
+describe("a snapshot of the words alone (VW-02 Part 4)", () => {
+  const thin = { ...(comment() as unknown as object), snapshot: { type: "prompt", payload: { text: SUGGESTED }, was: { payload: { text: WAS } } } } as never;
+
+  it("is an unchanged step when only what it never kept differs, and Use this keeps the step's model and tool", () => {
+    const v = versionsOf(thin, node("n4", "Build the homepage", WAS, { model: "Opus", tool: "Cursor" }))!;
+    expect([v.kind, choicesOf(v)]).toEqual(["two", ["use"]]);
+    expect(resultOf(v, "use")).toMatchObject({ text: SUGGESTED, model: "Opus", tool: "Cursor" });
+  });
+});
+
 describe("the three-way choice", () => {
   const MINE = `${WAS} Use the bakery's logo in the header.`;
   const live = node("n4", "Build the homepage", MINE);

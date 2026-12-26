@@ -94,6 +94,8 @@ export interface PieceViewProps {
   onPressStep?: (id: string, from: HTMLElement) => void;
   /** RP-05: the steps and nothing round them, where the place has the piece's head already. */
   stepsOnly?: boolean;
+  /** VW-02: the comment whose suggestion this is: a press opens the suggestion viewer on it. */
+  suggestion?: string;
 }
 
 const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
@@ -179,7 +181,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0, onPressStep, stepsOnly = false }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0, onPressStep, stepsOnly = false, suggestion }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -246,7 +248,7 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const place = piece.kind === "step" && entry && (entry.step.madeIn || entry.step.inside) && entry.step.number.includes(".") ? placeNameOf(entry.step.number, refKindOf(entry.step)) : null;
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
   const own = saved ? readSnapshot(saved) : null;
-  const press = onPressStep ? { slug: "", only: null, name: name ?? "Step", onPress: onPressStep } : opens && build.slug && !editor ? { slug: build.slug, only: editing && piece.kind === "step" ? piece.id : null, name: name ?? "Step" } : null;
+  const press = onPressStep ? { slug: "", only: null, name: name ?? "Step", onPress: onPressStep } : opens && build.slug && !editor ? { slug: build.slug, only: editing && piece.kind === "step" ? piece.id : null, suggestion, name: name ?? "Step" } : null;
   const body = editing ? (
     <EditedStepTile testId={`${testId}-tile`} badge={entry?.step.number ?? badge ?? "·"} name={name ?? "Step"} snapshot={own ?? derived} mark={mark} marked={marked} editor={editor} controls={controls} menu={menu} phone={phone} />
   ) : (

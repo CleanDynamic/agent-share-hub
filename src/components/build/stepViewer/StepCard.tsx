@@ -113,7 +113,7 @@ export interface StepCardContext {
 /* ── the shell ── */
 
 /** Whether the scroller holds more than it shows, and whether its end is in view. */
-function useOverflow() {
+export function useOverflow() {
   const el = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState({ over: false, end: true });
   const read = useCallback(() => {

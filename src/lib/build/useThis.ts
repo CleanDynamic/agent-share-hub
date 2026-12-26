@@ -13,7 +13,7 @@
 
 import type { BuildNode, NodeTree } from "@/lib/build";
 import { COMMAND_TYPE, TEXT_TYPE, usesOf } from "./graph";
-import { groupSnapshotOf, suggestionChanges, type GroupChange, type GroupSnapshot, type GroupTileSnap } from "./groupSnapshot";
+import { fillThin, groupSnapshotOf, suggestionChanges, type GroupChange, type GroupSnapshot, type GroupTileSnap } from "./groupSnapshot";
 import { matchNodes } from "./rebuild";
 import { changedSince, markChanges, readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import type { BuildComment } from "@/lib/social/types";
@@ -22,6 +22,10 @@ import { creditDay } from "./credit";
 export const USE_THIS_COPY = {
   /** The one place the word is kept (README Decision 6). */
   button: "Use this",
+  /** VW-02: the suggestion viewer's two versions (the other is `column.suggestion`), its line and its tick. */
+  current: "Current",
+  changed: (place: string, who: string) => `${place} changed after @${who} suggested this.`,
+  keepLater: "Keep my later edit",
   twoLine: (place: string, who: string) => `Use @${who}'s suggestion on ${place}`,
   threeLine: (place: string, who: string) => `${place} changed after @${who} suggested this, so all three are shown. Pick one, or edit.`,
   now: (place: string) => `${place} now`,
@@ -130,9 +134,10 @@ export interface Versions {
 
 /** The versions the panel shows for a suggestion and the live node, or null when the comment is not a suggestion. */
 export function versionsOf(comment: Pick<BuildComment, "snapshot" | "workKind">, live: Pick<BuildNode, "type" | "title" | "payload">): Versions | null {
-  const suggestion = readSnapshot(comment.snapshot);
-  if (!suggestion || comment.workKind !== "suggestion") return null;
+  const kept = readSnapshot(comment.snapshot);
+  if (!kept || comment.workKind !== "suggestion") return null;
   const now = snapshotOfNode(live);
+  const suggestion = fillThin(kept, now);
   const was: PieceSnapshot = { ...suggestion, title: suggestion.was?.title ?? suggestion.title, payload: suggestion.was?.payload ?? suggestion.payload };
   const unchanged = changedSince(suggestion, now) === "same";
   const marked = markChanges(was.payload.text ?? "", suggestion.payload.text ?? "");
@@ -229,6 +234,19 @@ export type Choice = "use" | "both" | "only" | "mine";
 export function choicesOf(versions: Versions): Choice[] {
   if (versions.kind === "two") return ["use"];
   return [...(versions.merged ? (["both"] as const) : []), "only", "mine"];
+}
+
+/**
+ * VW-02: a choice made in the suggestion viewer, on its way to the composer. It travels in the history entry's state and never in the
+ * address, so no link someone else writes can change a build: an address alone still only opens the panel.
+ */
+export const carryChoice = (comment: string, choice: Choice) => ({ useThis: { comment, choice } });
+
+/** The choice the state carries for this suggestion, or null. `useUseThis` takes it only while `choicesOf` still offers it. */
+export function carriedChoice(state: unknown, comment: string | null): Choice | null {
+  const carried = (state as { useThis?: { comment?: unknown; choice?: unknown } } | null)?.useThis;
+  if (!comment || carried?.comment !== comment) return null;
+  return (["use", "both", "only"] as const).find((choice) => choice === carried.choice) ?? null;
 }
 
 /** What the step holds after a choice: its words, model and tool; null for "mine", which writes nothing: no credit, and the suggestion stays open. */

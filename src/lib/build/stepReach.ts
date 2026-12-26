@@ -27,6 +27,8 @@ export const STEP_REACH_COPY = {
   newCommentsTitle: "Open the first comment you haven't seen",
   posts: (n: number) => `${n} ${n === 1 ? "post" : "posts"}`,
   postsTitle: (n: number) => (n === 1 ? "Open the post about this step" : "Open the newest post about this step"),
+  /** VW-02: the step's suggestions, in the suggestion viewer. */
+  suggestionsTitle: "Open the suggestions on this step",
   rebuilds: STEP_REBUILDS_COPY.rebuilds,
   rebuildsTitle: STEP_REBUILDS_COPY.rebuildsTitle,
 } as const;

@@ -219,9 +219,13 @@ export const SUGGESTION = {
   boxPaddingY: 12,
   boxPaddingX: 14,
   /** The two names over the phone's versions (also the rebuild viewer's). */
-  tabs: { height: 32, inset: 3 },
+  tabs: { height: 32, inset: 3, size: 14, weight: 600 },
+  /** The name over each version, and the step's line in the phone's card. */
+  name: { size: 13, line: 18 },
   /** The Use this bar, under the versions. */
-  bar: { paddingY: 12, paddingStart: 20, paddingEnd: 12, gap: 12, button: 40, tick: 20, tickRadius: 6 },
+  bar: { paddingY: 12, paddingStart: 20, paddingEnd: 12, gap: 12, button: 40, buttonPadding: 20, tick: 20, tickRadius: 6, tickGap: 6, lineSize: 13, lineHeight: 18, size: 15, weight: 600 },
+  /** The same decision in the phone's block: the replies, then the tick; Use this, then Keep mine. */
+  decision: { gap: 8, rowGap: 12, replies: 68, paddingX: 14 },
 } as const;
 
 /** VW-03, the output viewer: one stage for each kind. */
