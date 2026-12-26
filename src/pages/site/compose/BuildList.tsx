@@ -197,6 +197,13 @@ function ReaderMenu({ step, noun, phone, inStep }: { step: Step; noun: string; p
   );
 }
 const useTileVariant = (): TileVariant => useContext(TileVariantContext);
+/**
+ * RP-03: a step's tile inside a repost card: this many lines of its words, and neither what it took in, what was sent with it, its reply
+ * nor its foot (one line under the tile says what it held). 0, the List's own: everything.
+ */
+export const BriefTileContext = createContext(0);
+const useBrief = (): number => useContext(BriefTileContext);
+const briefLines = (lines: number): CSSProperties => ({ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden", whiteSpace: "normal", textOverflow: "clip" });
 const useOnMap = (): boolean => useTileVariant().variant === "map";
 /**
  * Whether a part of the tile is drawn: always on the List. On the map, `text` is the tile's body as the List draws it (a
@@ -1167,6 +1174,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   const shownAttachments = useShownAttachments(step);
   const { variant } = useTileVariant();
   const linkGroups = useLinksHeld().groups;
+  const brief = useBrief() > 0;
   const attachmentNumber = (attachment: Attachment) => attachmentNumberOf(step, (step.attachments ?? []).indexOf(attachment));
   // SW-02 P2: then what came back from it; only a top-level step's own outputs (a tile inside one has none of its own here).
   const outputs = step.inside ? [] : (props.outputs?.[step.id] ?? []);
@@ -1184,6 +1192,7 @@ function SentWithList({ step, props, indent: givenIndent }: { step: Step; props:
   }
   // LP-05: the groups the build's links make of what this step started. A fan-out whose conversations were not supplied is one with none.
   const started = linkGroups?.inStep.get(step.id) ?? NO_GROUPS;
+  if (brief) return null;
   const bare = started.filter((group): group is StartedGroup => group.kind === "started" && group.conversations.length === 0);
   if (sent.length === 0 && shownAttachments.length === 0 && outputs.length === 0 && bare.length === 0) return null;
   // LC-02: the attached items are headed by their count ("3 attached") and the outputs by theirs, so no item repeats its heading.
@@ -1914,6 +1923,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
   const menu = onMap ? (variant.menu ?? null) : listMenu;
   const badge = variant.badge ?? step.number;
   /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
+  const brief = useBrief() > 0;
   const full = useTileFull();
   const output = onMap ? variant.output : undefined;
   if (phone) {
@@ -1923,7 +1933,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
     return (
       <div data-testid="tile-head-phone" style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
-          {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
+          {onMap || brief ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
           <NumberBadge selected={selected}>{badge}</NumberBadge>
           <span aria-hidden="true" style={{ display: "inline-flex", color: t.text2, flexShrink: 0 }}>
             <MobileIcon name={KIND_ICON[step.kind] ?? "prompt"} size={16} />
@@ -1942,17 +1952,17 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
         </div>
         <OutputTitle output={output}>{title}</OutputTitle>
         <RouteLine step={step} />
-        <RebuildMark id={step.id} />
+        {brief ? null : <RebuildMark id={step.id} />}
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
-        <StepInputs stepId={step.id} />
+        {brief ? null : <StepInputs stepId={step.id} />}
       </div>
     );
   }
   return (
     <>
     <div style={TILE_HEAD}>
-      {onMap ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
+      {onMap || brief ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
       <div style={TILE_TEXT}>
         {output ? (
@@ -1969,7 +1979,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
         )}
         <OutputTitle output={output}>{title}</OutputTitle>
         <RouteLine step={step} />
-        <RebuildMarkLine id={step.id} />
+        {brief ? null : <RebuildMarkLine id={step.id} />}
         <BoxRows step={step} phone={phone} />
         {step.gate ? <GateLine gate={step.gate} /> : null}
         {step.waitsFor ? <WaitsLine waitsFor={step.waitsFor} /> : null}
@@ -1977,7 +1987,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
       {onMap ? null : <CardColour step={step} phone={phone} inMenu />}
       {menu}
     </div>
-    <StepInputs stepId={step.id} indent={TILE_INDENT} />
+    {brief ? null : <StepInputs stepId={step.id} indent={TILE_INDENT} />}
     </>
   );
 }
@@ -2094,6 +2104,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
   const INDENT = useTileIndent();
   const nest = useNestAvailable(step);
   const onMap = useOnMap();
+  const brief = useBrief() > 0;
   /* CS-07: "3 comments · 1 suggestion" in the foot; nothing at zero, and nothing where no page gave counts. */
   /* SW-03a P5: a step's foot counts its whole group (what was sent with it and its outputs); a tile inside it, only its own. */
   const ids = groupCountIds(step, props.outputs);
@@ -2136,6 +2147,7 @@ function TileFoot({ step, props, link, facts, withGoes = true, usedIn }: { step:
       {link}
     </span>
   ) : link;
+  if (brief) return null;
   return (
     <>
       <MapSettingsRows step={step} />
@@ -2219,10 +2231,12 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
   const titleStyle = useTitleStyle();
   /* BP-04 (BP README Decision 4): on the build page a step can be shown in full in place: every line, with its line breaks. */
   const full = useTileFull();
+  const brief = useBrief();
+  const short = brief > 0 && !full ? { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere" as const, ...briefLines(brief) } : null;
   /* TR-01: a prompt's title and body from the one card layout. A Summary, and a prompt with marked changes (its marks sit on its
      words as written), keep the text as it was drawn. */
   const plain = !step.summary && !step.changes?.length;
-  const layout = plain ? promptCardOf(step, { all: full }) : null;
+  const layout = plain ? promptCardOf(step, { all: full || brief > 0 }) : null;
   const layoutTitle = layout && !(step.trigger && step.title === null) ? layout.title : null;
   const layoutBody = layout ? (full ? fullBodyOf(step.text, layout.titleIsFirstLine) : layout.body) : null;
 
@@ -2290,14 +2304,14 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
             <RenameField label={`Title of step ${step.number}`} draft={draft} placeholder={step.defaultTitle} phone={phone} onDraft={setDraft} onFinish={finish} />
           ) : sessionSaid ? null : layoutTitle ? (
             /* TR-01: the card layout's title: the maker's own, else the prompt's first line. The body never says it again. */
-            <h3 data-default-title={isDefault ? "true" : undefined} title={layoutTitle} style={wholeIf(full, titleStyle)}>
+            <h3 data-default-title={isDefault ? "true" : undefined} title={layoutTitle} style={wholeIf(full || brief > 0, titleStyle)}>
               <FindHit text={layoutTitle} />
             </h3>
           ) : (showText && (untitled || (isDefault && props.reader && !step.trigger))) ? null : (
             /* SW-05a Part 5: a Trigger is called by its event, so the reader sees that title even with the words shown. */
             /* F42: the title alone, as every tile's (F44): the maker's own, else the first eight words; the place is the badge. F17: no
                pencil; Rename is in the menu and in the prompt window. */
-            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={wholeIf(full, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
+            <h3 data-default-title={isDefault ? "true" : undefined} title={title} style={wholeIf(full || brief > 0, { ...titleStyle, ...(isDefault ? { color: t.text2 } : null) })}>
               {/* LC-04 (Decision 4): where its text does not show, an untitled prompt is called by its first words, in quotes. */}
               <FindHit text={untitled ? untitledWords(step) : title} />
             </h3>
@@ -2386,12 +2400,14 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
               style={
                 full
                   ? { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, ...WHOLE }
+                  : short
+                  ? short
                   : phone
                   ? { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
                   : { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line", ...clamp2 }
               }
             >
-              <OutputProse text={phone && !full ? layoutBody[0] : layoutBody.join("\n")} outputs={mentionedIn(step, props)} />
+              <OutputProse text={phone && !full && !short ? layoutBody[0] : layoutBody.join(short ? " " : "\n")} outputs={mentionedIn(step, props)} />
             </p>
           </KeyText>
         ) : null
@@ -2405,6 +2421,8 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
           full
             ? /* BP-04: the whole key text, 15/22 Text, on as many lines as it takes, with the line breaks it was written with. */
               { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, ...WHOLE }
+            : short
+            ? short
             : phone
             ? /* Prompt 23: its first line, 13/18 Text 2, cut with an ellipsis. */
               { ...text(textStep.meta, 400, t.text2), lineHeight: "18px", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }
@@ -2416,7 +2434,7 @@ function StepCard({ step, index, last, props }: { step: Step; index: number; las
       </p>
       </KeyText>
       ) : null}
-      {step.reply ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme, onMapHead)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
+      {step.reply && !brief ? <ReplyBlock reply={step.reply} kind={step.replyKind} indent={INDENT} lean {...responseOutput(step, props, outputTheme, onMapHead)} prose={(words) => <OutputProse text={words} outputs={mentionedIn(step, props)} />} /> : null}
       {step.outputShape ? <ShapeChip shape={step.outputShape} indent={INDENT} /> : null}
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
       <MadeLine names={props.outputs?.[step.id]?.length ? undefined : props.madeNames?.[step.id]} />

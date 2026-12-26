@@ -35,7 +35,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { copyTextOf, namesIn } from "@/pages/site/build/BuildSteps";
 import { readerViewOf, type ReaderBuildView } from "@/pages/site/build/readerView";
-import { BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
+import { BriefTileContext, BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
 import { sourceSessions } from "@/pages/site/compose/sourcesModel";
@@ -87,6 +87,8 @@ export interface PieceViewProps {
   startFolded?: boolean;
   /** ST-04: a press on a step in it opens the step viewer on that step of its build (a post's, a comment's or a reply's piece). A draft's piece has no build to open, so it does not. */
   opens?: boolean;
+  /** RP-03: a step's tile cut short for a repost card: this many lines of its words, and nothing of what went in or came out. */
+  brief?: number;
 }
 
 const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
@@ -172,7 +174,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0 }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -264,7 +266,9 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
       <PartRegistryProvider registry={registry}>
         <BuildLinksProvider making={view.making} build={whole}>
           <GroupLabelsProvider making={view.making}>
-            <BuildList {...props} />
+            <BriefTileContext.Provider value={brief}>
+              <BuildList {...props} />
+            </BriefTileContext.Provider>
           </GroupLabelsProvider>
         </BuildLinksProvider>
       </PartRegistryProvider>

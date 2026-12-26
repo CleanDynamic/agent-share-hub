@@ -7,6 +7,7 @@ import { connectErrorReporting } from "@/lib/errors/wire";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ShareMenuProvider } from "@/components/share/ShareMenuProvider";
+import { RepostProvider } from "@/components/reposts/RepostProvider";
 import { ReblogComposeProvider } from "@/contexts/ReblogComposeContext";
 import { IdleMount } from "@/lib/routing/IdleMount";
 import { UploadPickerProvider } from "@/contexts/UploadPickerContext";
@@ -290,6 +291,8 @@ const App = () => (
                 for the routes drawn without the frame (sign in, the legacy workspaces, consent, the dev pages), which
                 wait on the ground colour, as they did. */}
             <PageChangeProvider>
+            {/* RP-03: the repost window, over every page and viewer. */}
+            <RepostProvider>
             <Suspense fallback={OUTSIDE_FRAME_FALLBACK}>
             <Routes>
               <Route element={<Layout />}>
@@ -637,6 +640,7 @@ const App = () => (
             <NotEmbedded><SessionListener /></NotEmbedded>
             {AcceptTermsDialog ? <NotEmbedded><AcceptTermsDialog /></NotEmbedded> : null}
             </Suspense>
+            </RepostProvider>
             </PageChangeProvider>
             </UploadPickerProvider>
             </ReblogComposeProvider>
