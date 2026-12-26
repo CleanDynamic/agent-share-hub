@@ -34,6 +34,7 @@ export interface Community {
 /** A post as the site reads it: with its author, its work and its spaces. */
 const postShape = (row: Row, db: FakeDb): Row => ({
   ...row,
+  replies: (db.tables.get("openbuild_posts") ?? []).filter((one) => one.parent_id === row.id && !one.thread_position).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((one) => postShape(one, db)),
   author: (db.tables.get("profiles") ?? []).find((person) => person.id === row.author_id) ?? null,
   attachments: (db.tables.get("post_attachments") ?? []).filter((one) => one.post_id === row.id),
   post_spaces: (db.tables.get("post_spaces") ?? []).filter((one) => one.post_id === row.id).map((one) => ({ space_id: one.space_id, space: (db.tables.get("spaces") ?? []).find((space) => space.id === one.space_id) ?? null })),

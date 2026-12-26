@@ -1,5 +1,5 @@
 /* RP-04: a repost with words. From the top: the newest words, the earlier person's, how many posts are further back, then one original at
-   full width. Each earlier person is a small avatar, their name and their handle over what they said, all on the card's one left edge.
+   full width, and (RP-05) under it the work its writer attached of their own. Each earlier person is a small avatar, their name and their handle over what they said, all on the card's one left edge.
 
    A name opens a profile; words open that person's post; the original opens itself (the step viewer, the session, the build). The row acts
    on the person whose card it is. `PostCard` hands every repost here, so a repost is drawn this way wherever a post is. */
@@ -7,6 +7,7 @@
 import { Suspense, lazy, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
+import { COPY_PIECE_ACTIONS, PieceActionsProvider } from "@/components/build/pieceActions";
 import { X_FEED, X_ROW_GAP, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import type { PostCardData } from "@/components/post/postCardModel";
 import type { MoreItem } from "@/components/shell/phoneBarRegistry";
@@ -26,6 +27,7 @@ import { By, QuietLink, oneLine, small } from "./repostParts";
 import { WordsText, cutAt } from "./WordsText";
 
 const Original = lazy(() => import("./Original"));
+const OwnWorkTile = lazy(() => import("./OwnWork"));
 
 const NEWEST_LINES = 6;
 const EARLIER_LINES = 3;
@@ -91,11 +93,14 @@ function Under({ original, size, live }: { original: RepostOriginal; size: XSize
   if (original.state !== "ok") return <NotThere>{REPOST_COPY.withheldWork(original.of, original.state)}</NotThere>;
   const { of, buildId, buildSlug, buildTitle, postedAt, nodeId, sessionKey, snapshot, builder } = original;
   return (
-    <Suspense fallback={<div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 200 }} />}>
+    <Suspense fallback={<TilePlace />}>
       <Original work={{ of, buildId, slug: buildSlug, title: buildTitle, postedAt, nodeId, sessionKey, snapshot, builder }} size={size} live={live} />
     </Suspense>
   );
 }
+
+/** A tile's place while it is on its way. */
+const TilePlace = () => <div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 200 }} />;
 
 function NotThere({ children }: { children: string }) {
   return (
@@ -155,6 +160,17 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
             <Under original={original} size={size} live={live} />
           </div>
         ) : null}
+        {compact ? null : (
+          <PieceActionsProvider value={COPY_PIECE_ACTIONS}>
+            {(card.repost.own ?? []).map((work) => (
+              <div key={work.key} data-testid="card-own" style={{ marginTop: 14, minWidth: 0 }}>
+                <Suspense fallback={<TilePlace />}>
+                  <OwnWorkTile work={work} size={size} live={live} />
+                </Suspense>
+              </div>
+            ))}
+          </PieceActionsProvider>
+        )}
         {card.aiLabel && !compact ? <p style={{ ...small(), marginTop: 4 }}>{card.aiLabel}</p> : null}
         {checking ? (
           <p data-testid="post-checking" role="status" style={{ ...small(), lineHeight: "20px", marginTop: 12 }}>

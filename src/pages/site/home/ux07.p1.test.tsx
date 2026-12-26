@@ -147,13 +147,14 @@ describe("UX-07 P1: the two kinds of item", () => {
     expect(within(screen.getByTestId("home-reply-box")).getByRole("textbox", { name: "Your reply" })).toBeTruthy();
   });
 
-  it("renders a reply group linking to the post at that reply", () => {
+  it("renders a reply group linking to the post at that reply", async () => {
     mount({ feed: feedOf([homePostItemOf(GROUP, READ, NOW)]) });
     const group = screen.getByRole("article", { name: "3 new replies in Which model for a code review step?" });
     expect(within(group).getByTestId("home-reply-group-count").textContent).toBe("3 new replies");
     expect(within(group).getByTestId("home-reply-group-link").getAttribute("href")).toBe("/openbuilds/topics/p2#reply-r9");
     expect(within(group).getByText("Sonnet, with the diff only.")).toBeTruthy();
-    expect(within(group).getAllByText("Review only the diff.").length).toBeGreaterThan(0);
+    // RP-05: a draft's piece is drawn by its own tile, which loads as it is first drawn.
+    expect((await within(group).findAllByText("Review only the diff.", undefined, { timeout: 4_000 })).length).toBeGreaterThan(0);
   });
 
   it("keeps the Posts filter to its kinds when chosen", () => {

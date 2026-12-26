@@ -4,9 +4,12 @@
 
    A reply's suggested edit is drawn the same way, marked as CS-07 marks one (words out struck through, words in highlighted, the
    word "Suggestion" or "Used" after the kind). The builder of the step sees Use this under it, which opens CS-08's flow on their own
-   build; the credit lands on that build. */
+   build; the credit lands on that build.
 
-import { useMemo, type ReactNode } from "react";
+   RP-05: a piece of a draft is the copy that was made of it, drawn as a repost's own work is (`OwnWorkTile`): its draft's title and day,
+   and a press opens the copy. It never turns into the live piece once the draft is posted. */
+
+import { Suspense, lazy, useMemo, type ReactNode } from "react";
 
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PostControl } from "@/components/post/postControls";
@@ -20,10 +23,12 @@ import { USE_THIS_COPY } from "@/lib/build/useThis";
 import { markChanges, WORK_COPY } from "@/lib/social/work";
 import { PostPieceActions } from "@/pages/site/openbuilds/PostPieceActions";
 
-import type { CardAttachment } from "./postCardModel";
+import type { AttachedPiece, CardAttachment } from "./postCardModel";
+import type { OwnWork } from "@/lib/reposts/ownWork";
 import { attachmentKey } from "@/lib/openbuilds/pieceState";
 import { hiddenWorkLine } from "@/lib/openbuilds/spaceRoles";
 import { usePieceState } from "./pieceStateContext";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { pieceAddress } from "@/lib/build/addresses";
 import { PageLink } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
@@ -31,6 +36,7 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
+import { QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 
 /** CM-06 Part 5: the words around a reply's suggested edit. */
 export const SUGGESTED_EDIT_COPY = {
@@ -76,6 +82,30 @@ function HiddenWorkNotice({ postId, position, hidden }: { postId: string; positi
   );
 }
 
+const OwnWorkTile = lazy(() => import("@/components/reposts/OwnWork"));
+
+/** RP-05: a draft's piece, from its copy. It has no address, so its menu has nothing that needs one: Copy, Add to a draft, Report and Hide. */
+function AttachedCopy({ piece, after, report, hide }: { piece: AttachedPiece & { work: OwnWork }; after?: ReactNode; report?: () => void; hide?: () => void }) {
+  const phone = useIsPhone();
+  const { work } = piece;
+  const whole = work.of === "session" || work.of === "part" ? work.of : null;
+  const build = useMemo(() => {
+    const { copy } = work;
+    const nodes: CardNode[] = work.of === "step" ? [{ id: work.ref ?? "copied", build_id: "", parent_id: null, type: piece.snapshot.type, title: piece.snapshot.title, position: null, is_gap: false, tested: null, setup: null, step: null, text: piece.snapshot.payload.text ?? "", session: null }] : [];
+    return { buildId: null, slug: null, nodes, toCopy: () => (copy ? { kind: "copy" as const, snapshot: copy } : null) };
+  }, [work, piece.snapshot]);
+  return (
+    <div data-testid="attached-copy" style={{ minWidth: 0 }}>
+      <PostPieceActions build={build} report={report} hide={hide}>
+        <Suspense fallback={<div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 160 }} />}>
+          <OwnWorkTile work={work} size={phone ? "phone" : "desktop"} menu={whole && (report || hide) ? <PieceMenu size={whole} piece={{ key: work.ref ?? undefined, name: piece.place }} phone={phone} /> : undefined} />
+        </Suspense>
+      </PostPieceActions>
+      {after ? <p style={{ ...QUIET_LINE, marginTop: 8 }}>{after}</p> : null}
+    </div>
+  );
+}
+
 export function AttachedStep({ attachment, phone = false, after }: { attachment: StepAttachment; phone?: boolean; /** CN-06: a link after "Open in the build". */ after?: ReactNode }) {
   const { piece } = attachment;
   const { user } = useAuth();
@@ -102,6 +132,7 @@ export function AttachedStep({ attachment, phone = false, after }: { attachment:
   if (hidden) return <HiddenWorkNotice postId={piece.postId} position={piece.position} hidden={hidden} />;
   const report = state.work?.report ? () => state.work?.report?.(piece.postId, piece.position, piece.place) : undefined;
   const hide = state.work?.hide ? () => state.work?.hide?.(piece.postId, piece.position, piece.place) : undefined;
+  if (piece.work?.copy) return <AttachedCopy piece={{ ...piece, work: piece.work }} after={after} report={report} hide={hide} />;
   const offerUse = piece.suggestion && isBuilder && state.ready && !used && piece.buildId && piece.nodeId;
 
   // CM-06 Part 5: a suggestion says what it is and what it edits, and under it where to see the original and where it was used.

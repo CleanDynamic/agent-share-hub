@@ -163,6 +163,16 @@ export const SCENES: Record<string, Scene> = {
       await page.getByTestId("own-step").evaluate((node) => node.scrollIntoView({ block: "center" }));
     },
   },
+  "18-copy-open": { go: async (page) => openCopy(page) },
+};
+
+/** A session of Priya's draft, shared on her reply, opened from its title. */
+export const openCopy = async (page: Page) => {
+  await thread(page);
+  const session = page.getByTestId("own-session");
+  await session.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await session.getByRole("button", { name: /Worked cases/ }).click();
+  await expect(page.getByTestId("copy-reader").getByRole("group", { name: /^Step 4/ })).toBeVisible();
 };
 
 /** One picture's frame at one size, in its theme. */

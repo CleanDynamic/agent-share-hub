@@ -11,7 +11,7 @@ import type { Post } from "@/lib/openbuilds/types";
 import type { EarlierWords, RepostCard, RepostOriginal } from "@/lib/reposts/types";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, isLoggedIn: false }) }));
-vi.mock("./Original", () => ({ default: ({ work, live }: { work: { of: string; title: string }; live: boolean }) => <div data-testid={`drawn-${work.of}`} data-live={live}>{work.title}</div> }));
+vi.mock("./Original", async (original) => ({ ...(await original<object>()), default: ({ work, live }: { work: { of: string; title: string }; live: boolean }) => <div data-testid={`drawn-${work.of}`} data-live={live}>{work.title}</div> }));
 vi.mock("@/components/shell/useMinWidth", async (original) => ({ ...(await original<object>()), useIsPhone: () => false }));
 
 const NOW = Date.parse("2026-12-24T14:30:00Z");
@@ -40,7 +40,7 @@ const linesOf = (node: HTMLElement) => (node.style as unknown as { WebkitLineCla
 const inOrder = () => [...document.querySelectorAll('[data-testid="card-words"], [data-testid="earlier-words"], [data-testid="earlier-toggle"], [data-testid="card-original"], [data-testid="engagement-row"]')].map((node) => node.getAttribute("data-testid"));
 
 // Drawn once, so no test waits for it.
-beforeAll(() => import("./Original"));
+beforeAll(() => Promise.all([import("./Original"), import("./OwnWork")]), 30_000);
 afterEach(() => (cleanup(), vi.clearAllMocks()));
 
 describe("a repost with words", () => {
@@ -117,6 +117,22 @@ describe("a repost with words", () => {
     // The page is the post, so its words lead nowhere.
     expect(screen.queryByRole("link", { name: /^Adding this/ })).toBeNull();
   });
+
+  it("has its writer's own work after the original, from the draft's copy, with nothing to do but copy its words, and no Repost of its own (RP-05)", async () => {
+    const copy = { type: "prompt", title: "Write the payslip engine", number: "2", payload: { text: "One pure function." }, source: { buildId: "d1", buildTitle: "Payroll engine" } };
+    const own = { position: 1, kind: "step", buildId: "d1", nodeId: "n2", partKey: null, sessionKey: null, mediaPath: null, mediaKind: null, snapshot: copy } as const;
+    draw({ earlier: [], original: step }, { topic: row }, { attachments: [own] });
+    const mine = await screen.findByTestId("card-own");
+    expect(screen.getByTestId("card-original").compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await within(mine).findByTestId("own-from")).toHaveTextContent("Payroll engine · Draft, 24 Dec");
+    expect(await within(mine).findByText("One pure function.", undefined, { timeout: 10_000 })).toBeInTheDocument();
+    // The post's row passes on the whole post; the piece has no row, no menu and no link.
+    expect(screen.getAllByTestId("engagement-row")).toHaveLength(1);
+    expect(within(mine).queryByRole("button", { name: /repost|rebuild/i })).toBeNull();
+    fireEvent.keyDown(within(mine).getByRole("button", { name: "Step 2 options" }), { key: "Enter" });
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy"]);
+    expect(within(mine).queryByRole("link")).toBeNull();
+  }, 20_000);
 
   it("says Checking to its writer, with nothing to press yet", () => {
     draw({ earlier: [], original: step }, { topic: row }, { id: "pending-c1", rootId: "pending-c1" });

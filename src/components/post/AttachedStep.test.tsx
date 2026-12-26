@@ -1,7 +1,7 @@
 // CS-10 Part 1 and 2: an attached step is the composer's tile with its origin line and the piece menu; a reply's suggestion is marked
 // against the step as it was, and its builder (and only its builder) sees Use this until it is used.
 
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -140,5 +140,41 @@ describe("CM-06 Part 5: a reply's suggested edit", () => {
     draw(step());
     expect(screen.queryByTestId("suggested-edit-label")).toBeNull();
     expect(screen.queryByTestId("suggested-edit-links")).toBeNull();
+  });
+});
+
+describe("RP-05: a draft's piece", () => {
+  const copy = { type: "prompt", title: "Score the CVs", number: "4", payload: { text: "Score each CV from 1 to 5." }, source: { buildId: "b1", buildTitle: "Café homepage" } };
+  const own = (over: object = {}) => step({ slug: null, raw: copy, work: { key: "p1:0", of: "step", ref: "n4", buildId: "b1", slug: null, title: "Café homepage", copy, day: "24 Dec", ...over } });
+
+  it("is the tile a repost's own work is: the draft and the day over it, and no address", async () => {
+    draw(own());
+    const tile = await screen.findByTestId("own-work");
+    expect(within(tile).getByTestId("own-from")).toHaveTextContent("Café homepage · Draft, 24 Dec");
+    expect(await within(tile).findByText("Score each CV from 1 to 5.")).toBeInTheDocument();
+    expect(within(tile).queryByRole("link")).toBeNull();
+    // Not a step that has gone from its build: it was never in one that can be opened.
+    expect(screen.queryByText("No longer in the build")).toBeNull();
+  });
+
+  it("stays the copy once the draft is posted: only its title opens the build", async () => {
+    draw({ ...own({ slug: "cafe-homepage" }), piece: { ...own({ slug: "cafe-homepage" }).piece, slug: "cafe-homepage" } });
+    const tile = await screen.findByTestId("own-work");
+    expect(within(tile).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([["Café homepage", "/b2/cafe-homepage"]]);
+    expect(tile).not.toHaveTextContent("Draft");
+  });
+
+  it("can be added to a draft and reported, and never rebuilt, saved or suggested to", async () => {
+    draw(own(), { ...NO_PIECE_STATE, work: { hidden: new Map(), isAuthor: () => false, report: vi.fn() } as never });
+    fireEvent.keyDown(await screen.findByRole("button", { name: /options$/ }), { key: "Enter" });
+    const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    expect(items).toEqual(expect.arrayContaining(["Copy", "Add to a draft", "Report this work"]));
+    expect(items.join(" ")).not.toMatch(/Rebuild|Save|Suggest|Copy link|Repost/);
+  });
+
+  it("is the hidden line where a moderator hid it", () => {
+    draw(own(), { ...NO_PIECE_STATE, work: { hidden: new Map([["p1:0", { reason: "Off topic", reviewAsked: false }]]), isAuthor: () => false } as never });
+    expect(screen.getByTestId("hidden-work")).toBeInTheDocument();
+    expect(screen.queryByTestId("own-work")).toBeNull();
   });
 });
