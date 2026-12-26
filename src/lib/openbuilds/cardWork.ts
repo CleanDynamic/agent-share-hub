@@ -19,6 +19,7 @@ import { isSuggestionSnapshot } from "./pieceState";
 import { savedIds } from "./pending";
 import { listPosts, type ListPostsOptions, type PostsPage } from "./posts";
 import { db, AUTHOR_EMBED, postLayerError, unique, type Post } from "./types";
+import { WORK_OF_POST } from "./workOfPost";
 
 /** The rows read per kind of read, so a page of twenty posts cannot ask for an unbounded list. */
 const NODE_ROWS_PER_BUILD = 200;
@@ -200,7 +201,7 @@ export async function readReplyDigests(rootIds: readonly string[]): Promise<Map<
   const out = new Map<string, ReplyDigest>();
   if (ids.length === 0) return out;
   const response = await onlyReplies((only) =>
-    only(db.from("openbuild_posts").select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:post_attachments(kind, build_id)`).in("root_id", ids).not("parent_id", "is", null))
+    only(db.from("openbuild_posts").select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:${WORK_OF_POST}(kind, build_id)`).in("root_id", ids).not("parent_id", "is", null))
       .is("hidden_by", null)
       .order("created_at", { ascending: false })
       .limit(REPLY_ROWS),

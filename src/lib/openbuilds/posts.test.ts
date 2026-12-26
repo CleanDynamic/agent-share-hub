@@ -277,7 +277,7 @@ describe("reading posts", () => {
     expect(thread?.replies[0].replies[0].replyCount).toBe(2);
     expect(of("openbuild_posts", "limit").map((call) => call.args)).toContainEqual([50, { referencedTable: "replies" }]);
     expect(of("openbuild_posts", "limit").map((call) => call.args)).toContainEqual([1000]);
-    expect(String(of("openbuild_posts", "select")[0].args[0])).toContain("attachments:post_attachments(");
+    expect(String(of("openbuild_posts", "select")[0].args[0])).toContain("attachments:post_attachments!post_attachments_post_id_fkey(");
   });
 
   it("returns null for a post that is not there, after one request", async () => {

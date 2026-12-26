@@ -5,6 +5,7 @@ import { attachmentsEmbed, readPostsWith } from "./postColumns";
 import { isHelpRequest } from "./postKind";
 import { onlyReplies } from "@/lib/reposts/leaveOut";
 import { AUTHOR_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
+import { POST_OF_WORK } from "./workOfPost";
 
 export interface PostsAbout {
   /** Posts and replies about the build or one of its steps, newest first. */
@@ -71,7 +72,7 @@ export async function listPostsBy(userId: string, options: { offset?: number; li
 export async function countPostsStartedFrom(buildId: string): Promise<number> {
   const response = await db
     .from("post_attachments")
-    .select("post_id, openbuild_posts!inner(parent_id)", { count: "estimated", head: true })
+    .select(`post_id, ${POST_OF_WORK}!inner(parent_id)`, { count: "estimated", head: true })
     .eq("build_id", buildId)
     .is("openbuild_posts.parent_id", null);
   if (response.error) throw postLayerError("countPostsStartedFrom", response);
@@ -156,7 +157,7 @@ export function helpRequestsOf(rows: readonly PieceRow[]): Map<string, HelpReque
 }
 
 /** The started-from read: root posts attaching the build, the post embedded with what a row names. */
-const startedSelect = (columns: string) => `post_id, kind, node_id, part_key, session_key, post:openbuild_posts!inner(${columns}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
+const startedSelect = (columns: string) => `post_id, kind, node_id, part_key, session_key, post:${POST_OF_WORK}!inner(${columns}, ${AUTHOR_EMBED}, ${SPACES_EMBED})`;
 
 /** Replies about each step, and the topic that holds most of them. */
 export function stepRepliesOf(posts: readonly Post[]): Map<string, { count: number; rootId: string }> {
@@ -259,7 +260,7 @@ interface MadeInReplyRow {
 
 /** Replies that attach a rebuild of the build, read by the source (builds.parent_build_id), so the read starts with the cards. */
 const MADE_IN_REPLY_SELECT =
-  "build_id, build:builds!inner(parent_build_id), post:openbuild_posts!inner(id, root_id, parent_id, hidden_by, created_at, root:root_id(author:profiles!openbuild_posts_author_id_fkey(username)))";
+  `build_id, build:builds!inner(parent_build_id), post:${POST_OF_WORK}!inner(id, root_id, parent_id, hidden_by, created_at, root:root_id(author:profiles!openbuild_posts_author_id_fkey(username)))`;
 
 /** For each rebuild of the build attached to a reply (as a build), the newest such reply and the topic's author. One request. */
 export async function listRebuildsMadeInReply(sourceBuildId: string): Promise<Map<string, MadeInReply>> {

@@ -74,7 +74,7 @@ function matchesShaped(row: Row, params: URLSearchParams): boolean {
 function embeds(select: string | null): { as: string; table: string }[] {
   if (!select) return [];
   const found: { as: string; table: string }[] = [];
-  const re = /(?:([a-z_]+):)?([a-z_]+)(?:!\w+)?\(/g;
+  const re = /(?:([a-z_]+):)?([a-z_]+)(?:!\w+)*\(/g;
   for (let m = re.exec(select); m; m = re.exec(select)) found.push({ as: m[1] ?? m[2], table: m[2] });
   return found;
 }

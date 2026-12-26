@@ -12,6 +12,7 @@
 
 import { timeoutCause } from "@/lib/query/readLimit";
 import { ANSWERABLE_KINDS, isPostKind, type PostKind } from "./postKind";
+import { WORK_OF_POST } from "./workOfPost";
 import type { RemovedWork } from "@/lib/reposts/types";
 import { db } from "@/lib/social/types";
 import { signInSentence } from "@/lib/copy/copy";
@@ -168,7 +169,7 @@ export const POST_COLUMNS =
 export const POST_COLUMNS_LIVE = POST_COLUMNS.replace(", still_open", "");
 export const AUTHOR_EMBED = "author:profiles!openbuild_posts_author_id_fkey(id, username, display_name, avatar_url)";
 export const ATTACHMENTS_EMBED =
-  "attachments:post_attachments(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)";
+  `attachments:${WORK_OF_POST}(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)`;
 export const SPACES_EMBED = "post_spaces(space:spaces(id, slug, name))";
 
 interface AttachmentRow {

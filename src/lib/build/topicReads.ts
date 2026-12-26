@@ -8,6 +8,7 @@ import { readCardExtras, type CardsPage } from "@/lib/openbuilds/cardWork";
 import { attachmentsEmbed, readPostsWith } from "@/lib/openbuilds/postColumns";
 import { withoutReposts } from "@/lib/reposts/leaveOut";
 import { AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPost, type PostRow } from "@/lib/openbuilds/types";
+import { POST_OF_WORK } from "@/lib/openbuilds/workOfPost";
 
 /** The builds a topic's steps are counted from, the builds read for one page of steps, and the posts of one page. */
 export const TOPIC_BUILD_ROWS = 500;
@@ -70,7 +71,7 @@ interface LinkRow {
 /** The posts (each topic of OpenBuilds once, by its root) that attach one of the topic's builds or are about one. Two requests, together. */
 export async function listTopicPostIds(facts: readonly string[]): Promise<string[]> {
   const root = "root:root_id(hidden_by)";
-  let attached = db.from("post_attachments").select(`post:openbuild_posts!inner(root_id, hidden_by, ${root}), build:builds!inner(id)`).in("build.status", ["published", "gallery"]).is("post.hidden_by", null);
+  let attached = db.from("post_attachments").select(`post:${POST_OF_WORK}!inner(root_id, hidden_by, ${root}), build:builds!inner(id)`).in("build.status", ["published", "gallery"]).is("post.hidden_by", null);
   let about = db.from("openbuild_posts").select(`root_id, ${root}, build:builds!about_build_id!inner(id)`).in("build.status", ["published", "gallery"]).is("hidden_by", null);
   for (const key of facts) {
     attached = attached.or(factClause(key), { referencedTable: "build" });

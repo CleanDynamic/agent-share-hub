@@ -46,7 +46,7 @@ describe("listSpaceWork", () => {
     expect(calls).toContainEqual(["openbuild_posts", "neq", "attachments.kind", "media"]);
     expect(calls.filter(([, method]) => method === "is").filter(([, , column]) => column === "hidden_by")).toHaveLength(2);
     expect(calls.filter(([, method]) => method === "limit").map(([, , n]) => n)).toEqual([WORK_TOPICS, WORK_POSTS]);
-    expect(String(calls.filter(([, method]) => method === "select")[1][2])).toContain("post_attachments!inner(");
+    expect(String(calls.filter(([, method]) => method === "select")[1][2])).toContain("post_attachments!post_attachments_post_id_fkey!inner(");
   });
 
   it("asks nothing more of a space with no topics", async () => {

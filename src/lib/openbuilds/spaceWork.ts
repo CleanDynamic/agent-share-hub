@@ -9,6 +9,7 @@ import { readCardExtras, readReplyDigests, type CardExtras } from "./cardWork";
 import { headingOf } from "./kinds";
 import { attachmentsEmbed, readPostsWith } from "./postColumns";
 import { AUTHOR_EMBED, db, postLayerError, toPost, type Post, type PostRow } from "./types";
+import { WORK_OF_POST } from "./workOfPost";
 
 /** The space's newest topics whose work is listed, and the newest posts and replies read from them. */
 export const WORK_TOPICS = 100;
@@ -32,7 +33,7 @@ export async function listSpaceWork(spaceId: string): Promise<SpaceWork> {
   const found = await readPostsWith((columns) =>
     db
       .from("openbuild_posts")
-      .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns).replace("post_attachments(", "post_attachments!inner(")}`)
+      .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns).replace(`${WORK_OF_POST}(`, `${WORK_OF_POST}!inner(`)}`)
       .in("root_id", [...topics.keys()])
       .is("hidden_by", null)
       .neq("attachments.kind", "media")
