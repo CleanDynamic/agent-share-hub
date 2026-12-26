@@ -7,12 +7,11 @@ import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
 import { checkBeforeSending } from "./postCheck";
 import { onlyReplies, withoutReposts } from "@/lib/reposts/leaveOut";
-import { carriesKind, kindTitleLive, postColumns, readPostsWith } from "./postColumns";
+import { attachmentsEmbed, carriesKind, kindTitleLive, postColumns, readPostsWith } from "./postColumns";
 import { ANSWERABLE_KINDS, type PostKind } from "./postKind";
 import { storedWords } from "./kinds";
 import {
-  ATTACHMENTS_EMBED,
-  AUTHOR_EMBED,
+    AUTHOR_EMBED,
   POSTS_PAGE_SIZE,
   PostError,
   SPACES_EMBED,
@@ -53,7 +52,7 @@ export interface PostsPage {
 
 /** A space's topics are the root entries in that space (an inner join); every other list includes the topics that are in none. */
 const listSelect = (columns: string, inSpace: boolean) =>
-  `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, post_spaces${inSpace ? "!inner" : ""}(space:spaces(id, slug, name))`;
+  `${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, post_spaces${inSpace ? "!inner" : ""}(space:spaces(id, slug, name))`;
 
 /**
  * Topics, a page at a time. Everyone is every topic that is not hidden, in a space or in none; a space is that space's topics; Following
@@ -117,8 +116,8 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
 // Self-references are hinted by column: PostgREST answers PGRST200 to a constraint-name hint between openbuild_posts and itself.
 // `openbuild_posts!parent_id(...)` is the replies (one-to-many); `root_id(...)` elsewhere is the post's root (many-to-one).
 const threadSelect = (columns: string) => {
-  const reply = `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`;
-  return `${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}, replies:openbuild_posts!parent_id(${reply}, replies:openbuild_posts!parent_id(${reply}))`;
+  const reply = `${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}`;
+  return `${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}, replies:openbuild_posts!parent_id(${reply}, replies:openbuild_posts!parent_id(${reply}))`;
 };
 
 /** The most replies read at the first level, and under each of those. */
@@ -160,7 +159,7 @@ export async function getPost(id: string): Promise<PostThread | null> {
   const [edges, under] = await Promise.all([
     db.from("openbuild_posts").select(threads ? "id, parent_id, thread_position" : "id, parent_id").eq("root_id", row.root_id).limit(THREAD_EDGES_MAX),
     threads
-      ? db.from("openbuild_posts").select(`${postColumns()}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`).eq("root_id", row.root_id).not("parent_id", "is", null).order("created_at", { ascending: true }).limit(REPOST_ROWS_MAX)
+      ? db.from("openbuild_posts").select(`${postColumns()}, ${AUTHOR_EMBED}, ${attachmentsEmbed(postColumns())}`).eq("root_id", row.root_id).not("parent_id", "is", null).order("created_at", { ascending: true }).limit(REPOST_ROWS_MAX)
       : null,
   ]);
   if (edges.error) throw postLayerError("getPost", edges);

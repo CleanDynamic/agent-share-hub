@@ -305,8 +305,8 @@ function StepTile({ work, size, live, tight, bare }: { work: Work; size: XSize; 
   const made = (holds && shown?.outputs[holds.step.id]) ?? [];
   const held = [sent > 0 ? REPOST_COPY.sentWith(sent) : null, made.length > 0 ? REPOST_COPY.made(made[0].name, made.length - 1) : null].filter(Boolean).join(" · ");
   /* RP-09: a build that can't be read any more, or has lost the step, says so, whatever copy of it this card still holds. */
-  if (work.slug && (reading.state === "missing" || (reading.state === "found" && !reading.published))) return <Gone>{REPOST_COPY.gone.build}</Gone>;
-  if (hasStep(reading, id) === false && (work.slug || !saved)) return <StepGone work={work} live={live} reading={reading} />;
+  if (work.slug ? reading.state === "missing" || (reading.state === "found" && !reading.published) : !saved) return <Gone>{REPOST_COPY.gone.build}</Gone>;
+  if (work.slug && hasStep(reading, id) === false) return <StepGone work={work} live={live} reading={reading} />;
   if (!saved && reading.state === "failed") return <Gone>{REPOST_COPY.unread}</Gone>;
   const tile = reading.state === "loading" && !saved ? (
     <Waiting />

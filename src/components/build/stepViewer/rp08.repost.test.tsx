@@ -20,7 +20,7 @@ vi.mock("@/hooks/useBuildComments", async (original) => ({
 }));
 vi.mock("@/lib/reposts/state", () => ({ useRepostStates: (targets: { nodeId: string }[]) => Object.fromEntries(targets.map((target) => [`step:${target.nodeId}`, { on: target.nodeId === N[11], count: target.nodeId === STEP ? 4 : 0 }])) }));
 
-const reposts = { me: "a-reader", open: vi.fn(), undo: vi.fn(), remove: vi.fn(), startPost: vi.fn() } satisfies Reposts;
+const reposts = { me: "a-reader", open: vi.fn(), undo: vi.fn(), remove: vi.fn(), removeWork: vi.fn(), startPost: vi.fn() } satisfies Reposts;
 
 function Page({ published }: { published: boolean }) {
   const [open, setOpen] = useState(true);

@@ -65,6 +65,8 @@ export interface CardNode extends LightFields {
 export interface CardWork {
   builds: Map<string, CardBuildFacts>;
   nodes: Map<string, CardNode[]>;
+  /** RP-09: the builds that were asked for. One that isn't in `builds` can't be read by this reader any more, which is not the same as not read yet. */
+  asked?: ReadonlySet<string>;
 }
 
 export const NO_CARD_WORK: CardWork = { builds: new Map(), nodes: new Map() };
@@ -172,7 +174,7 @@ export async function readNamedWork(named: ReturnType<typeof workNamedBy>): Prom
     seen.add(row.id);
     nodes.set(row.build_id, [...(nodes.get(row.build_id) ?? []), row]);
   }
-  return { builds: facts, nodes };
+  return { builds: facts, nodes, asked: new Set(named.builds) };
 }
 
 /* ── replies ── */
@@ -253,7 +255,7 @@ export async function readCardExtras(posts: readonly Post[]): Promise<CardExtras
 
 /** Two reads of work as one, each step once. */
 function joinWork(one: CardWork, other: CardWork): CardWork {
-  if (other.builds.size === 0 && other.nodes.size === 0) return one;
+  if (other === NO_CARD_WORK) return one;
   const nodes = new Map(one.nodes);
   for (const [build, rows] of other.nodes) {
     const held = nodes.get(build) ?? [];
@@ -263,7 +265,7 @@ function joinWork(one: CardWork, other: CardWork): CardWork {
   // `making` comes only with the read that needed it.
   const builds = new Map(one.builds);
   for (const [id, facts] of other.builds) builds.set(id, facts.making === undefined ? { ...facts, ...builds.get(id) } : facts);
-  return { builds, nodes };
+  return { builds, nodes, asked: new Set([...(one.asked ?? []), ...(other.asked ?? [])]) };
 }
 
 /** RP-06: the threads these posts are part of: a repost's own, and a later post's when it is passed on alone. */

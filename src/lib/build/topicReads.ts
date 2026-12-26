@@ -5,9 +5,9 @@ import { readBuildNodes, stepRowsOf, type StepBuild, type StepHit } from "@/lib/
 import { buildLayerError } from "@/lib/build/types";
 import { isMissingColumn } from "@/lib/classify/storage";
 import { readCardExtras, type CardsPage } from "@/lib/openbuilds/cardWork";
-import { readPostsWith } from "@/lib/openbuilds/postColumns";
+import { attachmentsEmbed, readPostsWith } from "@/lib/openbuilds/postColumns";
 import { withoutReposts } from "@/lib/reposts/leaveOut";
-import { ATTACHMENTS_EMBED, AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPost, type PostRow } from "@/lib/openbuilds/types";
+import { AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPost, type PostRow } from "@/lib/openbuilds/types";
 
 /** The builds a topic's steps are counted from, the builds read for one page of steps, and the posts of one page. */
 export const TOPIC_BUILD_ROWS = 500;
@@ -90,7 +90,7 @@ export async function listTopicPostIds(facts: readonly string[]): Promise<string
   return [...ids].sort();
 }
 
-const cardsOf = (columns: string, ids: readonly string[]) => db.from("openbuild_posts").select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`).in("id", [...ids]).is("parent_id", null).is("hidden_by", null);
+const cardsOf = (columns: string, ids: readonly string[]) => db.from("openbuild_posts").select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}`).in("id", [...ids]).is("parent_id", null).is("hidden_by", null);
 
 /** A page of those posts with what their cards need, newest first. */
 export async function listTopicPosts(ids: readonly string[], offset: number): Promise<CardsPage> {

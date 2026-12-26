@@ -8,7 +8,10 @@ import { PostCard, type PostCardProps } from "@/components/post/PostCard";
 import { toCardData } from "@/components/post/postCardModel";
 import { NO_CARD_WORK } from "@/lib/openbuilds/cardWork";
 import type { Post } from "@/lib/openbuilds/types";
+import { forgetReposts, learnReposts } from "@/lib/reposts/live";
 import type { EarlierWords, RepostCard, RepostOriginal } from "@/lib/reposts/types";
+
+import { RepostsContext, type Reposts } from "./repostsContext";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: null, isLoggedIn: false }) }));
 vi.mock("./Original", async (original) => ({ ...(await original<object>()), default: ({ work, live }: { work: { of: string; title: string }; live: boolean }) => <div data-testid={`drawn-${work.of}`} data-live={live}>{work.title}</div> }));
@@ -150,4 +153,80 @@ describe("a repost with words", () => {
     expect(screen.queryByTestId("words-card")).toBeNull();
     await waitFor(() => expect(screen.getByText("Adding this to our payroll engine.")).toBeInTheDocument());
   });
+});
+
+describe("taking work out (RP-09)", () => {
+  const reposts = (me: string | null): Reposts => ({ me, open: vi.fn(), undo: vi.fn(), remove: vi.fn(), removeWork: vi.fn(), startPost: vi.fn() });
+  const work = { builds: new Map([["b1", { id: "b1", slug: "iht", title: "Inheritance tax desk calculator", madeWith: null, status: "published", published_at: null, builderId: "amara", builder: "amara" }]]), nodes: new Map(), asked: new Set(["b1"]) };
+  const piece = (position: number) => ({ position, kind: "step" as const, buildId: "b1", nodeId: "n4", partKey: null, sessionKey: null, mediaPath: null, mediaKind: null, snapshot: { title: "Step", source: { makerId: "amara" } } });
+  const show = (given: Reposts, props: Partial<PostCardProps> = {}, over: Partial<Post> = {}, under: RepostCard | null = { earlier: [], original: step }, later: Post[] = []) => {
+    const one = post({ attachments: [piece(0)], ...over });
+    const card = toCardData(one, { work, signed: new Map(), digests: new Map(), reposts: under ? new Map([[one.id, under]]) : new Map(), threads: new Map([["p1", later]]), now: NOW, hrefOf: (row) => `/openbuilds/topics/${row.id}` });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <RepostsContext.Provider value={given}>
+            <PostCard x="desktop" card={card} {...props} />
+          </RepostsContext.Provider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  };
+  const menu = async (name: RegExp) => {
+    fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
+    return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+  };
+  const ROW = "Remove my work from this post";
+  beforeAll(() => learnReposts(true));
+
+  it("is in the builder's menu on someone else's repost, for every piece of theirs", async () => {
+    const given = reposts("amara");
+    show(given, {}, { attachments: [piece(0), { ...piece(1), snapshot: null }] });
+    expect(await menu(/^More/)).toContain(ROW);
+    fireEvent.click(screen.getByRole("menuitem", { name: ROW }));
+    expect(given.removeWork).toHaveBeenCalledWith({ id: "p1", positions: [0, 1] });
+  });
+
+  it("is in the menu of an ordinary post, which has one for it alone", async () => {
+    const given = reposts("amara");
+    show(given, {}, {}, null);
+    expect(await menu(/^More for this post$/)).toEqual([ROW]);
+    fireEvent.click(screen.getByRole("menuitem", { name: ROW }));
+    expect(given.removeWork).toHaveBeenCalledWith({ id: "p1", positions: [0] });
+  });
+
+  it("is nobody else's: not another reader's, not the writer's, not signed out", async () => {
+    for (const me of ["ana", "kit", null]) {
+      show(reposts(me));
+      expect(await menu(/^More/)).not.toContain(ROW);
+      cleanup();
+    }
+    show(reposts("ana"), {}, {}, null);
+    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+  });
+
+  it("is a later post's own on the thread's page, beside nothing its writer has", async () => {
+    const given = reposts("amara");
+    const later = post({ id: "p2", rootId: "p1", threadPosition: 2, body: "And the cases.", attachments: [piece(0)] });
+    show(given, { page: true }, { attachments: [] }, { earlier: [], original: { of: "step", state: "step" } }, [later]);
+    const own = within(screen.getByTestId("later-post"));
+    fireEvent.keyDown(own.getByRole("button", { name: /^More/ }), { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([ROW, "Copy link"]);
+    fireEvent.click(items[0]);
+    expect(given.removeWork).toHaveBeenCalledWith({ id: "p2", positions: [0] });
+  });
+
+  it("isn't there while reposts aren't live", async () => {
+    forgetReposts();
+    show(reposts("amara"));
+    expect(await menu(/^More/)).not.toContain(ROW);
+    learnReposts(true);
+  });
+});
+
+it("says what has gone where the writer's own work was, with nothing to press (RP-09)", () => {
+  draw({ earlier: [], original: step }, {}, { gone: [{ position: 1, kind: "session", removed: "session" }, { position: 2, kind: "step", removed: "builder" }] });
+  expect(screen.getAllByTestId("card-own").map((node) => node.textContent)).toEqual(["Session removed", "Removed by the builder"]);
+  for (const one of screen.getAllByTestId("card-own")) expect(within(one).queryByRole("button")).toBeNull();
 });

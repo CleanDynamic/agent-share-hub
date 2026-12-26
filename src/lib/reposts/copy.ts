@@ -59,8 +59,8 @@ export const REPOST_COPY = {
   gone: { step: "Step removed", session: "Session removed", build: "Build removed", post: "Post removed" },
   /** RP-04: why a post's words, or the work under them, aren't shown. */
   withheld: { removed: "Post removed", blocked: "Post from someone you blocked", unavailable: "Post unavailable", hidden: "Post hidden" },
-  withheldWork: (of: "build" | "session" | "step", state: "step" | "session" | "build" | "builder" | "blocked" | "unavailable" | "hidden") => {
-    const name = { step: "Step", session: "Session", build: "Build" };
+  withheldWork: (of: "build" | "session" | "step" | "part", state: "step" | "session" | "build" | "builder" | "blocked" | "unavailable" | "hidden") => {
+    const name = { step: "Step", session: "Session", build: "Build", part: "Part" };
     if (state === "builder") return "Removed by the builder";
     if (state === "blocked") return `${name[of]} from someone you blocked`;
     if (state === "unavailable") return `${name[of]} unavailable`;

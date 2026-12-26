@@ -7,10 +7,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { forgetReposts, learnReposts } from "@/lib/reposts/live";
 import type { RepostTarget } from "@/lib/reposts/types";
 
-const mocks = vi.hoisted(() => ({ toast: vi.fn(), postWords: vi.fn(), deleteOwnPost: vi.fn() }));
+const mocks = vi.hoisted(() => ({ toast: vi.fn(), postWords: vi.fn(), deleteOwnPost: vi.fn(), removeMyWork: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "kit" }, profile: { username: "kit", display_name: "Kit Ward", avatar_url: null }, isLoggedIn: true }) }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
-vi.mock("./repostWrites", async (original) => ({ ...(await original<object>()), toast: mocks.toast, postWords: mocks.postWords, deleteOwnPost: mocks.deleteOwnPost }));
+vi.mock("./repostWrites", async (original) => ({ ...(await original<object>()), toast: mocks.toast, postWords: mocks.postWords, deleteOwnPost: mocks.deleteOwnPost, removeMyWork: mocks.removeMyWork }));
 vi.mock("@/lib/reposts/posts", () => ({ readPressed: vi.fn(async () => null) }));
 vi.mock("@/lib/openbuilds/spaces", async (original) => ({ ...(await original<object>()), listMySpaces: vi.fn(async () => []) }));
 vi.mock("@/lib/reposts/reads", async (original) => ({ ...(await original<object>()), repostState: vi.fn(async () => new Map()) }));
@@ -21,11 +21,12 @@ import { useReposts, type OwnPost } from "./repostsContext";
 
 const step: RepostTarget = { kind: "step", buildId: "b1", nodeId: "n4" };
 function Page({ own }: { own: OwnPost }) {
-  const { open, remove } = useReposts();
+  const { open, remove, removeWork } = useReposts();
   return (
     <>
       <button onClick={() => open({ target: step })}>Open</button>
       <button onClick={() => remove(own)}>Remove it</button>
+      <button onClick={() => removeWork({ id: "p9", positions: [0, 2] })}>Take it out</button>
     </>
   );
 }
@@ -47,7 +48,7 @@ const open = async () => {
 const box = (window: HTMLElement, name: string) => within(window).getByRole("textbox", { name });
 const type = (node: HTMLElement, value: string) => fireEvent.change(node, { target: { value } });
 
-beforeAll(() => Promise.all([import("./RepostWindow"), import("./DeletePost")]), 30_000);
+beforeAll(() => Promise.all([import("./RepostWindow"), import("./AskOnce")]), 30_000);
 beforeEach(() => {
   learnReposts(true);
   window.localStorage.clear();
@@ -119,5 +120,33 @@ describe("deleting", () => {
     fireEvent.click(screen.getByText("Remove it"));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(mocks.toast).toHaveBeenLastCalledWith("Couldn't delete. Try again.", undefined));
+  });
+});
+
+describe("taking the reader's work out of a post (RP-09)", () => {
+  const press = async (name: string) => {
+    fireEvent.click(screen.getByText("Take it out"));
+    const ask = await screen.findByRole("alertdialog");
+    expect(ask).toHaveTextContent("Remove your work from this post?");
+    expect(ask).toHaveTextContent("The words stay. You can't put it back in this post.");
+    fireEvent.click(within(ask).getByRole("button", { name }));
+  };
+
+  it("asks once, and takes out every piece of theirs, one after another", async () => {
+    mocks.removeMyWork.mockResolvedValue(undefined);
+    mount();
+    await press("Cancel");
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.removeMyWork).not.toHaveBeenCalled();
+    await press("Remove");
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Your work is out of that post.", undefined));
+    expect(mocks.removeMyWork.mock.calls).toEqual([["p9", 0], ["p9", 2]]);
+  });
+
+  it("says so when it doesn't go", async () => {
+    mocks.removeMyWork.mockRejectedValue(new Error("offline"));
+    mount();
+    await press("Remove");
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Couldn't remove your work. Try again.", undefined));
   });
 });

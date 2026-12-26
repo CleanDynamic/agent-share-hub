@@ -4,8 +4,8 @@
 // The number a reader sees is counted from the posts that stand. The database closes its numbers up when a post is deleted, but one kept for
 // other people's replies keeps its place there too.
 
-import { carriesThread, readPostsWith } from "@/lib/openbuilds/postColumns";
-import { ATTACHMENTS_EMBED, AUTHOR_EMBED, db, postLayerError, toPost, type Post, type PostRow } from "@/lib/openbuilds/types";
+import { attachmentsEmbed, carriesThread, readPostsWith } from "@/lib/openbuilds/postColumns";
+import { AUTHOR_EMBED, db, postLayerError, toPost, type Post, type PostRow } from "@/lib/openbuilds/types";
 import { MAX_THREAD_POSTS } from "./types";
 
 /** The later posts of these threads, by the thread's first post, in order. One request; none before the columns are there. */
@@ -16,7 +16,7 @@ export async function readThreads(rootIds: readonly string[]): Promise<Map<strin
     carriesThread(columns)
       ? db
           .from("openbuild_posts")
-          .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`)
+          .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}`)
           .in("root_id", [...rootIds])
           .not("thread_position", "is", null)
           .is("hidden_by", null)

@@ -13,12 +13,12 @@ import { MAX_THREAD_POSTS } from "@/lib/reposts/types";
 
 import { useSavedPost } from "./useSavedPost";
 
-/** The row of one later post: it acts on that post alone, and counts its own replies. */
+/** The row of one later post: it acts on that post alone, and counts its own replies. RP-09: one a moderator hid can't be reposted. */
 export function LaterPostRow({ post, size, liked, viewerId, onReply, onLike, onSignIn }: { post: Post; size: XSize; liked: boolean; viewerId: string | null; onReply: () => void; onLike: () => void; onSignIn: () => void }) {
   const things = useMemo<RepostThing[]>(() => [{ target: { kind: "post", postId: post.id } }], [post.id]);
   const repost = useRepostActions(things);
   const save = useSavedPost(post.id, viewerId, onSignIn);
-  return <TopicEngagementRow x={size} replies={post.replyCount} onReply={onReply} likes={post.likeCount} liked={liked} onLike={onLike} repost={repost(things[0].target)} save={save} />;
+  return <TopicEngagementRow x={size} replies={post.replyCount} onReply={onReply} likes={post.likeCount} liked={liked} onLike={onLike} repost={post.hiddenBy ? undefined : repost(things[0].target)} save={save} />;
 }
 
 /** "Ana's thread" while more than one of its posts stands, else "Post". */

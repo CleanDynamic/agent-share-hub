@@ -117,7 +117,7 @@ export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefine
   const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, threads: read?.extras.threads, reposts: read?.posts.has(entry.postId) ? read.extras.reposts : sent, now, hrefOf: (post) => (post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id)) });
 
   if (entry.kind === "post") {
-    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: requestUnder(card.repost?.under)?.replyCount ?? topic.replyCount, repost: repost?.({ kind: "post", postId: entry.postId }), reposted: entry.reposted, reason: card.spaces.length === 0 && !entry.reposted ? (reason?.(topic.authorId, null) ?? null) : null };
+    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: requestUnder(card.repost?.under)?.replyCount ?? topic.replyCount, repost: topic.hiddenBy ? undefined : repost?.({ kind: "post", postId: entry.postId }), reposted: entry.reposted, reason: card.spaces.length === 0 && !entry.reposted ? (reason?.(topic.authorId, null) ?? null) : null };
   }
 
   const read_ = read?.posts.get(entry.reply.id);

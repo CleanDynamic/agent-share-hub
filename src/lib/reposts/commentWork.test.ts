@@ -29,11 +29,11 @@ describe("shownOwnWork", () => {
     expect(shown(piece({ snapshot: COPY, build }))[0]).toMatchObject({ slug: "desk", title: "Desk checks, posted", copy: COPY, day: "15 Dec" });
   });
 
-  it("what has gone says so, and what this reader can't open says no more than that", () => {
+  it("what has gone says so, and a build taken back to a draft has gone", () => {
     expect(shown(piece({ buildId: null, nodeId: null, removed: "step" }), piece({ position: 1, kind: "session", removed: "build" }), piece({ position: 2 }))).toEqual([
       { key: "c1:0", gone: "Step removed" },
       { key: "c1:1", gone: "Build removed" },
-      { key: "c1:2", gone: "Step unavailable" },
+      { key: "c1:2", gone: "Build removed" },
     ]);
   });
 });

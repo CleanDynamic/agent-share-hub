@@ -7,7 +7,7 @@
 // Words a reader sees say "step"; the reply's own editor says "step tile".
 
 import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
-import { cardAttachment, headingOf, splitPost, withLinks, type CardAttachment } from "@/components/post/postCardModel";
+import { cardAttachment, cardAttachments, headingOf, splitPost, takeOutOf, withLinks, type CardAttachment } from "@/components/post/postCardModel";
 import { isBuiltNode, isContextRepoNode, isSetupRepoNode, kindOfNode, madeKindOf, makersOf } from "@/lib/build/graph";
 import { REF_KIND } from "@/lib/build/postRefs";
 import { placeNameOf } from "@/lib/build/stepGroups";
@@ -18,6 +18,7 @@ import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
 import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 import { placeIn } from "@/lib/reposts/threads";
+import type { TakeOut } from "@/lib/reposts/types";
 import { shortAge } from "@/lib/social/time";
 
 /** CM-07: Replies, or Shared work (which replaced the Wall; `?view=wall` still opens it). */
@@ -181,6 +182,8 @@ export interface ReplyItem {
   aiLabel?: string;
   /** RP-06: "Replying to post 2", under a later post of a thread. */
   answering?: string;
+  /** RP-09: the work in it that its builder can take out. */
+  takeOut?: TakeOut[];
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
@@ -231,7 +234,8 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
   const build = drawnPairs.find(({ attachment }) => attachment.kind === "build");
   const step = drawnPairs.find(({ attachment }) => attachment.kind === "step");
   const children = depth === 0 ? threadOrder(reply.replies).map((child) => replyItem(child, 1, context)) : [];
-  const words = withLinks(reply.id, reply.body.trim(), drawnPairs.flatMap(({ drawn }) => (drawn ? [drawn] : [])));
+  const words = withLinks(reply.id, reply.body.trim(), cardAttachments(reply, context.work, context.signed));
+  const takeOut = takeOutOf(reply, context.work);
   const pinnerHandle = reply.pinnedBy ? context.handleOf(reply.pinnedBy) : null;
   return {
     id: reply.id,
@@ -252,6 +256,7 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
     canPin: context.canPin,
     canHide: context.canHide,
     canReport: context.viewerId !== undefined && reply.authorId !== context.viewerId,
+    ...(takeOut.length > 0 ? { takeOut } : null),
     ...(isChecking(reply) ? { checking: true } : null),
     ...(context.labelled?.has(reply.id) ? { aiLabel: aiLabelLine(reply.author?.handle ?? null) } : null),
   };

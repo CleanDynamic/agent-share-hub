@@ -21,6 +21,12 @@ export interface OwnPost {
   about: RepostTarget | null;
 }
 
+/** RP-09: the reader's own work in a post, by its places there. */
+export interface WorkInPost {
+  id: string;
+  positions: readonly number[];
+}
+
 export interface Reposts {
   /** The reader, or null signed out. */
   me: string | null;
@@ -30,6 +36,8 @@ export interface Reposts {
   undo: (thing: RepostThing) => void;
   /** RP-06: ask once, then delete it. */
   remove: (post: OwnPost) => void;
+  /** RP-09: ask once, then take the reader's work out of it. The words stay. */
+  removeWork: (work: WorkInPost) => void;
   /** RP-08: Start a post, with this in it, over whatever is on the screen. */
   startPost: (draft: NewPostDraft) => void;
 }

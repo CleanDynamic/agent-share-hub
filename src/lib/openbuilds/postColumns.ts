@@ -6,7 +6,7 @@
 // them says they are live. Neither is ever a failure of the read that found it out.
 
 import { repostsKnown } from "@/lib/reposts/live";
-import { POST_COLUMNS, POST_COLUMNS_LIVE } from "./types";
+import { ATTACHMENTS_EMBED, POST_COLUMNS, POST_COLUMNS_LIVE } from "./types";
 
 /** null: not known yet. */
 let columnsLive: boolean | null = null;
@@ -42,6 +42,9 @@ export const postColumns = (): string => `${columnsLive === false ? POST_COLUMNS
 export const THREAD_COLUMNS = ", is_repost, thread_position, deleted_at";
 /** Whether a column list carries them. Without them there are no threads. */
 export const carriesThread = (columns: string): boolean => /\bthread_position\b/.test(columns);
+
+/** RP-09: a post's attachments, with why a piece has gone where a post is read with RP-02's columns: that one comes with the same migrations. */
+export const attachmentsEmbed = (columns: string): string => (carriesThread(columns) ? ATTACHMENTS_EMBED.replace(/\)$/, ", removed)") : ATTACHMENTS_EMBED);
 
 /** Whether a column list carries the kind (and so the answered state): the filters of Requests for help read by it. */
 export const carriesKind = (columns: string): boolean => /\bkind\b/.test(columns);

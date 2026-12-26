@@ -1,10 +1,10 @@
 // Where posts travel (UX-04 Part 7): the posts about a build, the posts by a person, and how many started from a build.
 
 import { readCardExtras, type CardExtras } from "./cardWork";
-import { readPostsWith } from "./postColumns";
+import { attachmentsEmbed, readPostsWith } from "./postColumns";
 import { isHelpRequest } from "./postKind";
 import { onlyReplies } from "@/lib/reposts/leaveOut";
-import { AUTHOR_EMBED, ATTACHMENTS_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
+import { AUTHOR_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
 
 export interface PostsAbout {
   /** Posts and replies about the build or one of its steps, newest first. */
@@ -23,7 +23,7 @@ export async function listPostsAbout(buildId: string): Promise<PostsAbout> {
     readPostsWith((columns) =>
       db
         .from("openbuild_posts")
-        .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
+        .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}`)
         .eq("about_build_id", buildId)
         .is("hidden_by", null)
         .order("created_at", { ascending: false })
@@ -53,7 +53,7 @@ export async function listPostsBy(userId: string, options: { offset?: number; li
   const response = await readPostsWith((columns) =>
     db
       .from("openbuild_posts")
-      .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
+      .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}`)
       .eq("author_id", userId)
       .is("hidden_by", null)
       .order("created_at", { ascending: false })

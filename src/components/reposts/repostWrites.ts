@@ -9,7 +9,7 @@ import { createRepost } from "@/lib/reposts/writes";
 
 export { toast } from "sonner";
 export { sayOf } from "@/lib/reposts/say";
-export { addToThread, deleteOwnPost, toggleRepost } from "@/lib/reposts/writes";
+export { addToThread, deleteOwnPost, removeMyWork, toggleRepost } from "@/lib/reposts/writes";
 
 /** RP-04: post the words over what was chosen, with the writer's own work after them (RP-05), and every post after the first with it: all at once, or none (RP-06). Answers the first post's id. */
 export async function postWords(written: Written, seenSteps: number | null): Promise<string> {

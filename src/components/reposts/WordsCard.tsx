@@ -18,7 +18,7 @@ import type { MoreItem } from "@/components/shell/phoneBarRegistry";
 import { TopicEngagementRow, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { isChecking } from "@/lib/openbuilds/pending";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import type { OwnWork } from "@/lib/reposts/ownWork";
+import type { ShownWork } from "@/lib/reposts/ownWork";
 import { targetOfOriginal } from "@/lib/reposts/chain";
 import type { ThreadPlace } from "@/lib/reposts/threads";
 import type { EarlierWords, LaterPost, RepostOriginal } from "@/lib/reposts/types";
@@ -32,6 +32,7 @@ import { MoreOf } from "./MoreOf";
 import { PlaceInThread, PostOriginal, wordsHref } from "./PostOriginal";
 import { By, Gone, QuietLink, oneLine, small } from "./repostParts";
 import { useReposts } from "./repostsContext";
+import { useRemoveMyWork } from "./useRemoveMyWork";
 import { replyAnchor } from "@/lib/reposts/threads";
 import { WordsText, cutAt } from "./WordsText";
 
@@ -125,15 +126,19 @@ function openOriginal(original: RepostOriginal): MoreItem[] {
   return [{ label: REPOST_COPY.openOriginal[original.of], to: to ?? build }, ...(original.of === "build" ? [] : [{ label: REPOST_COPY.openBuild, to: build }])];
 }
 
-/** RP-05: the writer's own work, one tile after another. */
-function OwnWorks({ works, size, live, gap }: { works: readonly OwnWork[]; size: XSize; live: boolean; /** Over the first. */ gap: number }) {
+/** RP-05: the writer's own work, one tile after another. RP-09: a piece that has gone says so in its place. */
+function OwnWorks({ works, size, live, gap }: { works: readonly ShownWork[]; size: XSize; live: boolean; /** Over the first. */ gap: number }) {
   return (
     <PieceActionsProvider value={COPY_PIECE_ACTIONS}>
       {works.map((work, index) => (
         <div key={work.key} data-testid="card-own" style={{ marginTop: index === 0 ? gap : 14, minWidth: 0 }}>
-          <Suspense fallback={<TilePlace />}>
-            <OwnWorkTile work={work} size={size} live={live} />
-          </Suspense>
+          {"gone" in work ? (
+            <Gone>{work.gone}</Gone>
+          ) : (
+            <Suspense fallback={<TilePlace />}>
+              <OwnWorkTile work={work} size={size} live={live} />
+            </Suspense>
+          )}
         </div>
       ))}
     </PieceActionsProvider>
@@ -176,6 +181,7 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
   const m = X_FEED[size];
   const phone = size === "phone";
   const reposts = useReposts();
+  const myWorkIn = useRemoveMyWork();
   const [open, setOpen] = useState(false);
   const [unfolded, setUnfolded] = useState(false);
   const checking = isChecking(card);
@@ -189,16 +195,24 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
   const line = [author.handle ? `@${author.handle}` : null, card.age || null].filter(Boolean).join(" · ");
   const profile = author.handle ? `/profile/${encodeURIComponent(author.handle)}` : null;
   const own = live && !checking && reposts?.me === author.id ? reposts : null;
+  /* RP-09: the builder's, on anyone's post. On a thread it is the first post's; a later one has its own on the thread's page. */
+  const takeOut = live && !checking && !removed ? myWorkIn(card.id, card.takeOut) : undefined;
   const COPY = REPOST_COPY.thread;
   const more: MoreItem[] = [
     ...(page ? [] : [{ label: REPOST_COPY.openPost, to: card.to }]),
     ...(original ? openOriginal(original) : []),
     ...(author.handle ? [{ label: `@${author.handle}`, to: profile ?? undefined }] : []),
     ...(onMessage ? [{ label: onMessage.label, onSelect: onMessage.onSelect }] : []),
+    ...(takeOut ? [takeOut] : []),
     ...(own ? [{ label: threaded ? COPY.deleteThread : COPY.deletePost, onSelect: () => own.remove({ id: card.id, thread: threaded, about: targetOfOriginal(original) }), tone: "danger" as const }] : []),
     ...(onReport ? [{ label: "Report", onSelect: onReport, tone: "danger" as const }] : []),
     ...(onBlock ? [{ label: onBlock.label, onSelect: onBlock.onSelect, tone: "danger" as const }] : []),
   ];
+  const laterMenu = (entry: LaterPost): MoreItem[] => {
+    if (!page || !live || entry.removed || isChecking(entry)) return [];
+    const mine = myWorkIn(entry.id, entry.takeOut);
+    return [...(mine ? [mine] : []), ...(own ? [{ label: COPY.deletePost, onSelect: () => own.remove({ id: entry.id, thread: false, about: null }), tone: "danger" as const }] : [])];
+  };
   const row = checking ? (
     <Checking />
   ) : compact || removed ? null : topic ? (
@@ -257,7 +271,7 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
                 {page ? row : null}
               </>
             )}
-            later={later.map((entry) => ({
+            later={later.map((entry) => ({ entry, items: laterMenu(entry) })).map(({ entry, items }) => ({
               key: entry.id,
               id: page ? replyAnchor(entry.id) : undefined,
               label: placeOf(entry),
@@ -268,7 +282,7 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
                   size={size}
                   live={live}
                   page={page}
-                  menu={page && own && !entry.removed && !isChecking(entry) ? <MoreOf to={entry.to} name={entry.words || placeOf(entry)} items={[{ label: COPY.deletePost, onSelect: () => own.remove({ id: entry.id, thread: false, about: null }), tone: "danger" }]} phone={phone} box={m.moreBox} hit={m.moreHit} /> : null}
+                  menu={items.length > 0 ? <MoreOf to={entry.to} name={entry.words || placeOf(entry)} items={items} phone={phone} box={m.moreBox} hit={m.moreHit} /> : null}
                   row={!page || entry.removed ? null : isChecking(entry) ? <Checking /> : (laterRow?.(entry) ?? null)}
                 />
               ),

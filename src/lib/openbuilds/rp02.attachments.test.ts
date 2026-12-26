@@ -11,7 +11,8 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { attachmentPayload } from "./attach";
 import { readReplyDigests, readUnderReposts } from "./cardWork";
-import { toPost } from "./types";
+import { attachmentsEmbed, THREAD_COLUMNS } from "./postColumns";
+import { ATTACHMENTS_EMBED, toPost } from "./types";
 
 type Row = Parameters<typeof toPost>[0];
 const row = (extra: Record<string, unknown>) => ({ position: 0, kind: "step", build_id: null, node_id: null, part_key: null, session_key: null, media_path: null, media_kind: null, snapshot: null, ...extra });
@@ -26,6 +27,29 @@ describe("toPost", () => {
     expect(shown({ kind: "build", build_id: "b" }, { kind: "session", build_id: "b", session_key: "s" }, { kind: "part", build_id: "b", part_key: "k" }, { kind: "step", build_id: "b", node_id: "n" }, { kind: "media", media_path: "x", media_kind: "image" })).toEqual([0, 1, 2, 3, 4]);
     // A draft's copy outlives the draft, and a reply step and a suggestion are only ever a copy.
     expect(shown({ kind: "step", snapshot: { title: "A copy" } }, { kind: "session", snapshot: { title: "A copy" } })).toEqual([0, 1]);
+  });
+});
+
+describe("what has gone (RP-09)", () => {
+  const gone = (...attachments: Record<string, unknown>[]) => toPost({ id: "p", author_id: "a", root_id: "p", body: "", created_at: "", updated_at: "", attachments: attachments.map((one, position) => row({ position, ...one })) } as unknown as Row);
+
+  it("keeps the place and the reason, and nothing else about the work", () => {
+    const post = gone({ kind: "step", build_id: "b", removed: "step" }, { kind: "session", removed: "builder" }, { kind: "build", build_id: "b2" });
+    expect(post.gone).toEqual([{ position: 0, kind: "step", removed: "step" }, { position: 1, kind: "session", removed: "builder" }]);
+    expect(post.attachments.map((one) => one.position)).toEqual([2]);
+    expect(post.passesOn).toBe(true);
+    // A session that lost its build's row is gone too, though the row still names one.
+    expect(gone({ kind: "session", build_id: "b", session_key: "s", removed: "session" }).attachments).toEqual([]);
+  });
+
+  it("says nothing where no reason was read, or it isn't one of ours", () => {
+    expect(gone({ kind: "step", build_id: "b" })).not.toHaveProperty("gone");
+    expect(gone({ kind: "step", removed: "something new" }).gone).toEqual([]);
+  });
+
+  it("asks for the reason only with the columns that came with it", () => {
+    expect(attachmentsEmbed("id, kind")).toBe(ATTACHMENTS_EMBED);
+    expect(attachmentsEmbed(`id${THREAD_COLUMNS}`)).toBe(ATTACHMENTS_EMBED.replace("snapshot)", "snapshot, removed)"));
   });
 });
 

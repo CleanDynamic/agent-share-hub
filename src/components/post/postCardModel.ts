@@ -14,9 +14,10 @@ import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
 import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
 import { ownPieces } from "@/lib/reposts/chain";
-import { dayOf, type OwnWork } from "@/lib/reposts/ownWork";
+import { REPOST_COPY } from "@/lib/reposts/copy";
+import { dayOf, type OwnWork, type ShownWork } from "@/lib/reposts/ownWork";
 import { placeIn, type ThreadPlace } from "@/lib/reposts/threads";
-import type { LaterPost, RepostCard } from "@/lib/reposts/types";
+import type { LaterPost, RepostCard, TakeOut } from "@/lib/reposts/types";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
@@ -81,6 +82,8 @@ export type CardAttachment =
   /** CN-04: a pasted link to a build or a piece of one, drawn as its card (`UnfoldedPiece`). */
   | { kind: "link"; key: string; to: string }
   | { kind: "line"; key: string; text: string }
+  /** RP-09: work that was here and has gone. */
+  | { kind: "gone"; key: string; text: string }
   | { kind: "picture"; key: string; path: string; mediaKind: "image" | "video"; src: string | null }
   | { kind: "file"; key: string; name: string; href: string | null };
 
@@ -152,7 +155,7 @@ export interface PostCardData {
   repost?: {
     words: string;
     under: RepostCard;
-    own?: OwnWork[];
+    own?: ShownWork[];
     /** RP-06: the rest of its thread, in order. One whose words are gone keeps its place, which only the thread's own page shows. */
     later?: LaterPost[];
     /** RP-06: it is a later post of a thread, on its own here: where it stands, and the thread at it. */
@@ -162,6 +165,8 @@ export interface PostCardData {
     /** RP-06: its words are gone, and its place is kept for the replies under it. */
     removed?: boolean;
   };
+  /** RP-09: the work in it that its builder can take out, whoever wrote the post. */
+  takeOut?: TakeOut[];
   /** The build the card's engagement row acts on. */
   engagementBuild: { id: string; slug: string; title: string; rebuild_count: number | null } | null;
 }
@@ -325,6 +330,31 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
   return null;
 }
 
+/** RP-09: a post's pieces in the places they have: each as the card draws it, and a line where one has gone. */
+export function cardAttachments(post: Post, work: CardWork, signed: ReadonlyMap<string, string>): CardAttachment[] {
+  const drawn = post.attachments.flatMap((attachment) => {
+    const one = cardAttachment(post, attachment, work, signed);
+    return one ? [{ position: attachment.position, one }] : [];
+  });
+  const gone = (post.gone ?? []).map(({ position, kind, removed }) => ({ position, one: { kind: "gone" as const, key: `${post.id}:${position}`, text: REPOST_COPY.withheldWork(kind, removed) } }));
+  return gone.length === 0 ? drawn.map(({ one }) => one) : [...drawn, ...gone].sort((a, b) => a.position - b.position).map(({ one }) => one);
+}
+
+/**
+ * RP-09: who can take each piece out: the build's builder, and whoever made a contributed step or session, as the database has it
+ * (remove_my_work). An edit someone suggested, a step written in a reply and a file are their writer's, so nobody can.
+ */
+export function takeOutOf(post: Pick<Post, "attachments">, work: CardWork): TakeOut[] {
+  return post.attachments.flatMap(({ position, kind, buildId, sessionKey, snapshot }) => {
+    if (kind === "media" || !buildId || isSuggestionSnapshot(snapshot) || isReplyStepSnapshot(snapshot)) return [];
+    const facts = work.builds.get(buildId);
+    const sessions = (facts?.making as { sessions_meta?: Record<string, { contributor_id?: unknown } | null> } | null | undefined)?.sessions_meta;
+    const contributor = kind === "session" && sessionKey ? sessions?.[sessionKey]?.contributor_id : null;
+    const by = [facts?.builderId, sourceOf(snapshot ?? {}).makerId, contributor].filter((id): id is string => typeof id === "string" && id !== "");
+    return by.length > 0 ? [{ position, by: [...new Set(by)] }] : [];
+  });
+}
+
 export interface CardContext {
   work: CardWork;
   signed: ReadonlyMap<string, string>;
@@ -365,29 +395,48 @@ const laterOf = (post: Post, context: Pick<CardContext, "work" | "signed">): Lat
   to: replyHref(post.rootId, post.id),
   words: post.body.trim(),
   own: ownIn(post, context),
+  ...takeOutIn(post, context.work),
   ...(post.deletedAt ? { removed: true } : null),
 });
-const ownIn = (post: Post, { work, signed }: Pick<CardContext, "work" | "signed">): OwnWork[] =>
-  post.attachments.flatMap((attachment) => {
-    const drawn = cardAttachment(post, attachment, work, signed);
-    return drawn ? workIn(drawn) : [];
-  });
+const takeOutIn = (post: Post, work: CardWork): { takeOut?: TakeOut[] } => {
+  const takeOut = takeOutOf(post, work);
+  return takeOut.length > 0 ? { takeOut } : {};
+};
+
+/**
+ * RP-05: the writer's own work in a post, in the order they chose it. RP-09: with a line where a piece has gone. A build taken back to a draft
+ * counts as gone, and is here again once it is posted.
+ */
+const ownIn = (post: Post, { work, signed }: Pick<CardContext, "work" | "signed">, own: (piece: { position: number }) => boolean = () => true): ShownWork[] =>
+  [...post.attachments.map((piece) => ({ piece, removed: null })), ...(post.gone ?? []).map((piece) => ({ piece, removed: piece.removed }))]
+    .filter(({ piece }) => own(piece))
+    .sort((a, b) => a.piece.position - b.piece.position)
+    .flatMap(({ piece, removed }): ShownWork[] => {
+      if (piece.kind === "media") return [];
+      const key = `${post.id}:${piece.position}`;
+      if (removed) return [{ key, gone: REPOST_COPY.withheldWork(piece.kind, removed) }];
+      const drawn = cardAttachment(post, piece as PostAttachment, work, signed);
+      const [one] = drawn ? workIn(drawn) : [];
+      if (one && (one.copy || one.slug)) return [one];
+      const { buildId } = piece as PostAttachment;
+      if (!buildId || !work.asked?.has(buildId)) return one ? [one] : [];
+      return [{ key, gone: REPOST_COPY.withheldWork(piece.kind, one || !work.builds.has(buildId) ? "build" : "step") }];
+    });
 
 /** RP-06: a repost's part of the card: its words over what they are about, and its thread. Nothing for any other post. */
-function repostOf(post: Post, context: CardContext, attached: readonly CardAttachment[]): PostCardData["repost"] {
+function repostOf(post: Post, context: CardContext): PostCardData["repost"] {
   const words = [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n");
   const nothing: RepostCard = { earlier: [], original: null };
   if (post.deletedAt) return { words: "", under: nothing, removed: true };
   if (post.threadPosition) {
     const place = placeIn(context.threads?.get(post.rootId), post.id);
-    const own = attached.flatMap(workIn);
+    const own = ownIn(post, context);
     return { words, under: nothing, ...(own.length > 0 ? { own } : null), ...(place ? { part: { ...place, to: replyHref(post.rootId, post.id) } } : null) };
   }
   const under = context.reposts?.get(post.id);
   if (!under?.original) return undefined;
   /* RP-05: what the writer attached of their own, in the order they chose it. The card being checked has it from the window. */
-  const mine = new Set(ownPieces(post.attachments, under).map((piece) => `${post.id}:${piece.position}`));
-  const own = post.attachments.length > 0 ? attached.filter((one) => mine.has(one.key)).flatMap(workIn) : (under.own ?? []);
+  const own = post.attachments.length > 0 || post.gone ? ownIn(post, context, (piece) => ownPieces([piece], under).length > 0) : (under.own ?? []);
   const later = context.threads?.get(post.id)?.map((one) => laterOf(one, context)) ?? under.later ?? [];
   const about = under.original.of === "post" && under.original.state === "ok" ? placeIn(context.threads?.get(under.original.rootId), under.original.id) : null;
   return { words, under, ...(own.length > 0 ? { own } : null), ...(later.length > 0 ? { later } : null), ...(about ? { aboutPlace: about } : null) };
@@ -401,20 +450,18 @@ const workIn = (attachment: CardAttachment): OwnWork[] => {
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
   const { heading, text: words } = splitPost(post);
-  const attached = post.attachments.flatMap((attachment) => {
-    const drawn = cardAttachment(post, attachment, context.work, context.signed);
-    return drawn ? [drawn] : [];
-  });
+  const attached = cardAttachments(post, context.work, context.signed);
   const { text, attachments } = withLinks(post.id, words, attached);
   const digest = context.digests.get(post.id);
   const name = post.author?.name?.trim() || post.author?.handle || "Someone";
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);
   const href = context.hrefOf(post);
-  const repost = repostOf(post, context, attached);
+  const repost = repostOf(post, context);
   return {
     id: post.id,
     to: href,
     ...(repost ? { repost } : null),
+    ...takeOutIn(post, context.work),
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),
