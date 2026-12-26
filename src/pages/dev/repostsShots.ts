@@ -12,7 +12,7 @@ export interface RepostsShot {
 }
 
 /** The pictures the site draws so far. The walk takes each on the site itself (e2e/reposts/scenes.ts). */
-const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "06-window"];
+const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "03-stacking-step", "04-stacking-session", "05-stacking-build", "06-window", "07-window-switch", "08-window-session", "09-window-to", "10-window-leave"];
 const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt, drawn: DRAWN.includes(picture) });
 
 export const REPOSTS_SHOTS: readonly RepostsShot[] = [

@@ -46,13 +46,15 @@ describe("the read behind them", () => {
     const calls: [string, ...unknown[]][] = [];
     const answers = [{ data: null, error: { code: "42703", message: "column does not exist" } }, { data: [{ id: "r", body: "Words", created_at: "2026-11-01T00:00:00Z" }], error: null }];
     const builder: Record<string, unknown> = {};
-    for (const name of ["select", "is", "order", "limit"]) builder[name] = (...args: unknown[]) => (calls.push([name, ...args]), name === "limit" ? Promise.resolve(answers.shift()) : builder);
+    for (const name of ["select", "is", "eq", "order", "limit"]) builder[name] = (...args: unknown[]) => (calls.push([name, ...args]), name === "limit" ? Promise.resolve(answers.shift()) : builder);
     const { vi } = await import("vitest");
     vi.resetModules();
     vi.doMock("@/integrations/supabase/client", () => ({ supabase: { from: () => builder } }));
     const { listRelatedCandidates } = await import("./related");
     const { forgetKindTitle } = await import("./postColumns");
     forgetKindTitle();
+    // RP-04: reposts are left out by a column of their own (src/lib/reposts/leaveOut.test.ts); here it isn't there.
+    (await import("@/lib/reposts/live")).learnReposts(false);
     const found = await listRelatedCandidates();
     expect(found).toEqual([{ id: "r", title: null, body: "Words", kind: null, createdAt: "2026-11-01T00:00:00Z" }]);
     expect(calls.filter(([name]) => name === "is").slice(0, 2)).toEqual([["is", "parent_id", null], ["is", "hidden_by", null]]);

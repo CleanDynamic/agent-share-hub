@@ -96,7 +96,7 @@ function withEmbeds(db: FakeDb, table: string, rows: Row[], select: string | nul
 const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
   route.fulfill({ status, contentType: "application/json", headers: { ...CORS, ...headers }, body: body === undefined ? "" : JSON.stringify(body) }).catch(() => undefined);
 
-/** `functions`: what an edge function answers, by name. `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed): the answer itself, or a function of what it was sent (RP-02). Any other function answers as before. A function that throws an error with a `code` is a refusal, answered as the database raises one (RP-03). `shapes`: what a table's rows also hold when they are read, by table: an embed this file's rule can't find, such as a post's author (RP-03). */
+/** `functions`: what an edge function answers, by name, at once or later. `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed): the answer itself, or a function of what it was sent (RP-02). Any other function answers as before. A function that throws an error with a `code` is a refusal, answered as the database raises one (RP-03). `shapes`: what a table's rows also hold when they are read, by table: an embed this file's rule can't find, such as a post's author (RP-03). */
 export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown>; functions?: Record<string, (body: Row) => unknown>; shapes?: Record<string, (row: Row, db: FakeDb) => Row> } = {}): Promise<FakeDb> {
   const db: FakeDb = { tables: new Map(Object.entries(seed).map(([table, rows]) => [table, rows.map((row) => ({ ...row }))])), writes: [] };
   // Auth, functions, storage and the realtime socket as prompt 10's "empty" answers; the REST API below, on top.
@@ -109,7 +109,7 @@ export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}
       if (request.method() === "OPTIONS") return route.fulfill({ status: 200, headers: CORS }).catch(() => undefined);
       let body: Row = {};
       try { body = JSON.parse(request.postData() || "{}") as Row; } catch { body = {}; }
-      return json(route, 200, handler(body));
+      return json(route, 200, await handler(body));
     });
   }
   // Storage: an upload is taken (answered as the storage API does) and kept by its path; nothing is stored anywhere.

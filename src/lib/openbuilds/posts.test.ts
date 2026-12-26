@@ -94,6 +94,7 @@ import {
   unpinPost,
   updateSpace,
 } from "./index";
+import { forgetReposts, learnReposts } from "@/lib/reposts/live";
 
 const of = (table: string, method: string) => calls.filter((call) => call.table === table && call.method === method);
 const requests = () => calls.filter((call) => call.method === "request").length;
@@ -112,6 +113,7 @@ const refusal = (message: string, code = "P0001") => ({ data: null, error: { cod
 
 beforeEach(() => {
   forgetKindTitle();
+  forgetReposts();
   calls = [];
   builders = 0;
   session = { user: { id: "me" } };
@@ -442,6 +444,8 @@ describe("CM-03: kind and title, whether or not the migration is applied", () =>
   });
 
   it("a missing column (by its code) is remembered and the read is asked again without it, never a failure", async () => {
+    // RP-04: the column that leaves reposts out has a test of its own; here there is none.
+    learnReposts(false);
     let first = true;
     answer = () => {
       if (first) {
@@ -460,6 +464,15 @@ describe("CM-03: kind and title, whether or not the migration is applied", () =>
     // Every read after that leaves them out.
     await listPosts({ scope: "everyone" });
     expect(String(of("openbuild_posts", "select")[2].args[0])).not.toContain(", kind, title");
+  });
+
+  it("RP-04: leaves reposts out of a list with no space, and asks nothing of the kind in a space", async () => {
+    answer = () => ({ data: [postRow()], error: null });
+    await listPosts({ scope: "everyone" });
+    expect(of("openbuild_posts", "eq").map((call) => call.args)).toEqual([["is_repost", false]]);
+    calls.length = 0;
+    await listPosts({ scope: "everyone", spaceId: "s1" });
+    expect(of("openbuild_posts", "eq").map((call) => call.args)).toEqual([["post_spaces.space_id", "s1"]]);
   });
 
   it("any other error is still an error", async () => {
