@@ -94,6 +94,8 @@ export interface ReplyBoxProps {
   buildSlug?: string | null;
   /** After a reply is in the Thread (the box goes back to the foot). */
   onSent?: () => void;
+  /** RP-04: where the reply goes, when that is not the post above it: "Reply to Maya's question". It names the box and stands in it. */
+  label?: string;
   /** Prompt 21: the phone's pinned reply bar, in place of the Card. The logic below is the same. */
   bar?: boolean;
   /** CS-10: the step the reply is about, when a reader may suggest an edit to it (a published step, and the database can keep one). */
@@ -151,7 +153,7 @@ function PieceWell({ tag, source, scope, onRemove }: { tag: string; source: stri
 
 const SIZE_OF: Record<string, string> = { build: "build", part: "part", session: "session", step: "step" };
 
-export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest = null }: ReplyBoxProps) {
+export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest = null, label }: ReplyBoxProps) {
   const qc = useQueryClient();
   const { user, profile } = useAuth();
   const viewerId = user?.id ?? null;
@@ -312,7 +314,8 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
         <PhoneReplyBar
           id={REPLY_BOX_ID}
           fieldId={`reply-box-${parentId}`}
-          placeholder={REPLY_PLACEHOLDER}
+          placeholder={label ?? REPLY_PLACEHOLDER}
+          label={label}
           field={{ ...reference.field, onBlur: reference.close }}
           list={reference.list}
           area={area}
@@ -350,14 +353,14 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           </p>
         ) : null}
         <label htmlFor={`reply-box-${parentId}`}>
-          <VisuallyHidden>Reply</VisuallyHidden>
+          <VisuallyHidden>{label ?? "Reply"}</VisuallyHidden>
         </label>
         <div style={{ position: "relative" }}>
         <textarea
           id={`reply-box-${parentId}`}
           ref={area}
           rows={3}
-          placeholder={REPLY_PLACEHOLDER}
+          placeholder={label ?? REPLY_PLACEHOLDER}
           {...reference.field}
           {...field.handlers}
           style={{ display: "block", boxSizing: "border-box", width: "100%", minHeight: 64, padding: "8px 12px", ...fieldStyle(field.state), fontFamily: FIGTREE, lineHeight: "20px", resize: "vertical", outline: "none" }}

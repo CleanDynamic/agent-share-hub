@@ -5,6 +5,7 @@
 // same from the same press and has the last word (create_repost, 20270115120300_rp02_*); this is what the window, the card being checked and
 // Start a post show.
 
+import { isHelpRequest, isPostKind, type PostKind } from "@/lib/openbuilds/postKind";
 import type { EarlierWords, OriginalWork, RepostCard, RepostOriginal, RepostTarget } from "./types";
 
 /** `get_repost_cards` gives this many earlier posts. */
@@ -59,3 +60,16 @@ export function cardUnder(post: PressedPost | null, work: Extract<OriginalWork, 
   if (!targetOfOriginal(post.card?.original)) return { earlier: [], original: { ...post.words, of: "post" } };
   return { earlier: [post.words, ...(post.card?.earlier ?? [])].slice(0, EARLIER_MAX), original: post.card?.original ?? null };
 }
+
+/** The request for help under someone's words, or null: replies there go to the request. */
+export function requestUnder(card: RepostCard | null | undefined): { id: string; kind: PostKind; name: string; replyCount: number } | null {
+  const under = card?.original;
+  if (!under || under.of !== "post" || under.state !== "ok" || under.id !== under.rootId || !isPostKind(under.kind) || !isHelpRequest({ kind: under.kind, parentId: null })) return null;
+  return { id: under.id, kind: under.kind, name: (under.author.name?.trim() || under.author.handle || "").split(/\s+/)[0], replyCount: under.replyCount };
+}
+
+/**
+ * What its writer attached of their own: everything after what is under the words. The earlier post, when there is one, and the original come
+ * first (create_repost).
+ */
+export const ownPieces = <P extends { position: number }>(pieces: readonly P[], under: Pick<RepostCard, "earlier">): P[] => pieces.filter((piece) => piece.position >= (under.earlier.length > 0 ? 2 : 1));

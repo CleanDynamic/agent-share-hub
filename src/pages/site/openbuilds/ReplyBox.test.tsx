@@ -136,6 +136,15 @@ describe("the reply box", () => {
     expect((client.getQueryData(postPageKey("p1")) as PostThread).replies).toHaveLength(0);
   });
 
+  it("RP-04: is named for the request when the reply goes there, and sends it there", async () => {
+    draw({ label: "Reply to Maya's question", rootId: "help", parentId: "help" });
+    const field = screen.getByRole("textbox", { name: "Reply to Maya's question" });
+    expect(field).toHaveAttribute("placeholder", "Reply to Maya's question");
+    fireEvent.change(field, { target: { value: "Change the Site URL first." } });
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    await waitFor(() => expect(createReply).toHaveBeenCalledWith(expect.objectContaining({ parentId: "help" })));
+  });
+
   it("CM-02: says the one reminder line under the reply box", () => {
     draw();
     expect(screen.getByText("Check for private data and material you don't have permission to share. Scanning can't find everything.")).toBeInTheDocument();

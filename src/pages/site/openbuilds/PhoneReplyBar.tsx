@@ -83,6 +83,8 @@ export interface PhoneReplyBarProps {
   id: string;
   fieldId: string;
   placeholder: string;
+  /** RP-04: the field's name, when the reply goes somewhere other than this post. */
+  label?: string;
   /** The field's value and handlers (CN-04: it completes references). */
   field: ReferenceField["field"] & { onBlur: () => void };
   /** The references offered, over the field. */
@@ -187,7 +189,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
         {props.viewerId ? <RoundPlus onPress={() => setSheet(true)} /> : null}
         <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
           <label htmlFor={props.fieldId}>
-            <VisuallyHidden>Reply</VisuallyHidden>
+            <VisuallyHidden>{props.label ?? "Reply"}</VisuallyHidden>
           </label>
           <textarea
             id={props.fieldId}

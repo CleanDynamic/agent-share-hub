@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { EARLIER_MAX, cardUnder, storedOf, targetOfOriginal, workUnder, type PressedPost, type WorkTarget } from "./chain";
+import { EARLIER_MAX, cardUnder, ownPieces, requestUnder, storedOf, targetOfOriginal, workUnder, type PressedPost, type WorkTarget } from "./chain";
 import { repostLine } from "./line";
 import { targetKey, type EarlierWords, type OriginalWork, type RepostCard, type RepostPerson, type RepostTarget } from "./types";
 
@@ -113,5 +113,28 @@ describe("what isn't there", () => {
     for (let i = 0; i < 14; i += 1) post = say(KIT, { post });
     expect(post.card?.earlier).toHaveLength(EARLIER_MAX);
     expect(targetOfOriginal(post.card?.original)).toEqual(WORK.step.target);
+  });
+});
+
+describe("what is under someone's words", () => {
+  const asked = (over: Partial<Extract<EarlierWords, { state: "ok" }>> = {}): RepostCard => ({ earlier: [], original: { of: "post", ...wordsOf("ask", person("Maya Chen"), false), kind: "ask_for_help", title: "Which setting?", replyCount: 5, ...over } });
+
+  it("is a request when it asks for something, and replies go there", () => {
+    expect(requestUnder(asked())).toEqual({ id: "ask", kind: "ask_for_help", name: "Maya", replyCount: 5 });
+    expect(requestUnder(asked({ kind: "request_a_build" }))?.kind).toBe("request_a_build");
+  });
+
+  it("is no request when it is a discussion, a reply, work, or gone", () => {
+    expect(requestUnder(asked({ kind: "discuss" }))).toBeNull();
+    expect(requestUnder(asked({ rootId: "another" }))).toBeNull();
+    expect(requestUnder({ earlier: [], original: WORK.step.original })).toBeNull();
+    expect(requestUnder({ earlier: [], original: { of: "post", state: "removed" } })).toBeNull();
+    expect(requestUnder(null)).toBeNull();
+  });
+
+  it("comes before what the writer attached of their own", () => {
+    const pieces = [0, 1, 2].map((position) => ({ position }));
+    expect(ownPieces(pieces, { earlier: [] })).toEqual([{ position: 1 }, { position: 2 }]);
+    expect(ownPieces(pieces, { earlier: [wordsOf("p", PRIYA)] })).toEqual([{ position: 2 }]);
   });
 });

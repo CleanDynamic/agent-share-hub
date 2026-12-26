@@ -7,9 +7,11 @@
 
 import { replyHref, repliesWords, toCardData, topicHref, type PostCardData } from "@/components/post/postCardModel";
 import type { PostFeedEntry, PostFeedPerson, ReplyGroupFeedItem } from "@/lib/feed/getBuildFeed";
+import { requestUnder } from "@/lib/reposts/chain";
 import type { Reposters } from "@/lib/reposts/line";
 import type { RepostAction } from "@/lib/reposts/live";
-import type { RepostTarget } from "@/lib/reposts/types";
+import { feedItemOf, type SendingRepost } from "@/lib/reposts/sending";
+import type { RepostCard, RepostTarget } from "@/lib/reposts/types";
 import { NO_CARD_WORK } from "@/lib/openbuilds/cardWork";
 import type { FeedTopics } from "@/lib/openbuilds/feedTopics";
 import type { Post, PostAuthor, PostThread } from "@/lib/openbuilds/types";
@@ -105,17 +107,17 @@ export function replyGroupCount(entry: ReplyGroupFeedItem, newReplies: Readonly<
   return repliesWords(Math.max(1, entry.root.replyCount));
 }
 
-/** One topic or reply group as Home draws it. */
-export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number, reason?: (authorId: string, space: string | null) => string | null, repost?: (target: RepostTarget) => RepostAction | undefined): HomePostItem {
+/** One topic or reply group as Home draws it. `sent` is what is under the reader's own reposts of this visit (RP-04), until the read has it. */
+export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number, reason?: (authorId: string, space: string | null) => string | null, repost?: (target: RepostTarget) => RepostAction | undefined, sent?: ReadonlyMap<string, RepostCard>): HomePostItem {
   const work = read?.extras.work ?? NO_CARD_WORK;
   const signed = read?.extras.signed ?? new Map<string, string>();
   const root = read?.posts.get(entry.postId) ?? postOfRow(entry);
   // The feed row's reply count is exact and newer than nothing: it wins over the post read's.
   const topic: Post = { ...root, replyCount: entry.kind === "post" ? entry.replyCount : entry.root.replyCount };
-  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, now, hrefOf: (post) => (post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id)) });
+  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, reposts: read?.posts.has(entry.postId) ? read.extras.reposts : sent, now, hrefOf: (post) => (post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id)) });
 
   if (entry.kind === "post") {
-    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount, repost: repost?.({ kind: "post", postId: entry.postId }), reposted: entry.reposted, reason: card.spaces.length === 0 && !entry.reposted ? (reason?.(topic.authorId, null) ?? null) : null };
+    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: requestUnder(card.repost?.under)?.replyCount ?? topic.replyCount, repost: repost?.({ kind: "post", postId: entry.postId }), reposted: entry.reposted, reason: card.spaces.length === 0 && !entry.reposted ? (reason?.(topic.authorId, null) ?? null) : null };
   }
 
   const read_ = read?.posts.get(entry.reply.id);
@@ -131,6 +133,12 @@ export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefine
     count: replyGroupCount(entry, read?.newReplies ?? {}),
     reply: replyItem(reply, 0, { work, signed, liked: read?.liked ?? new Set(), now, stepLabels: new Map(), handleOf: () => null, canPin: false, canHide: false }),
   };
+}
+
+/** RP-04: the reader's own repost with words while the check runs: their card, marked Checking, with no row to press. */
+export function checkingItemOf(repost: SendingRepost, now: number): HomeTopicPost {
+  const card = toCardData(postOfRow(feedItemOf(repost)), { work: NO_CARD_WORK, signed: new Map(), digests: new Map(), reposts: new Map([[repost.id, repost.under]]), now, hrefOf: () => "", strip: false });
+  return { kind: "topic", key: `sending:${repost.clientId}`, at: repost.at, postId: repost.id, card, likes: 0, liked: false, replies: 0, reason: null };
 }
 
 /** The ids the second read asks for: the topics, and each group's newest reply. */

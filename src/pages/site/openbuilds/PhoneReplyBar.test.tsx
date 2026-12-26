@@ -1,7 +1,7 @@
 // Prompt 21: the phone's reply bar: Attach work, the field at 16px, Reply disabled until there is something to send.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
@@ -51,6 +51,14 @@ describe("PhoneReplyBar", () => {
     expect([plus.style.width, plus.style.height]).toEqual(["44px", "44px"]);
     expect(screen.getByPlaceholderText("Explain your idea, ask a question or share work that may help.").style.fontSize).toBe("16px");
     expect((screen.getByRole("button", { name: "Reply" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("RP-04: its field is named for the request a reply goes to, and is Reply otherwise", () => {
+    mount({ label: "Reply to Maya's question" });
+    expect(screen.getByRole("textbox", { name: "Reply to Maya's question" })).toBeInTheDocument();
+    cleanup();
+    mount();
+    expect(screen.getByRole("textbox", { name: "Reply" })).toBeInTheDocument();
   });
 
   it("sends once there is text or an attachment", () => {

@@ -49,7 +49,7 @@ import { readFeedAnswers } from "@/lib/feed/answers";
 import { NO_TIES, cardReason, readReaderTies } from "@/lib/feed/cardReasons";
 import { listStepThreads } from "@/lib/watch/stepThreads";
 import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
-import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
+import { REPLY_BOX_ID, ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
 import { cardLines } from "@/lib/classify/lines";
 import { LIST_STALE_MS } from "@/lib/query/client";
@@ -58,10 +58,11 @@ import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@
 
 import { useRepostActions } from "@/components/reposts/useRepostActions";
 import type { RepostThing } from "@/components/reposts/repostsContext";
+import { feedItemOf, isChecking, useSendingReposts } from "@/lib/reposts/sending";
 
 import { HomeLoadingView } from "./HomeFrame";
 import { HomeView, type HomeScope, type Loadable } from "./HomeView";
-import { feedTopicIds, homePostItemOf } from "./homeTopics";
+import { checkingItemOf, feedTopicIds, homePostItemOf } from "./homeTopics";
 import { homeThreadRows } from "./homeThreads";
 import {
   filterOf,
@@ -179,11 +180,17 @@ export function HomePage() {
   }, [feedQuery.data]);
 
   /* UX-07 P1: the topics and reply groups the feed carries, kept apart from the build items, newest first. */
+  /* RP-04: the reader's own reposts with words from this visit: first while they are checked, then with the feed's rows until the feed
+     has them itself. */
+  const sending = useSendingReposts();
+  const checking = useMemo(() => sending.filter(isChecking), [sending]);
+  const sent = useMemo(() => new Map(sending.map((one) => [one.id, one.under])), [sending]);
   const postEntries = useMemo(() => {
     const byKey = new Map<string, PostFeedEntry>();
     for (const page of feedQuery.data?.pages ?? []) for (const entry of page.postItems ?? []) byKey.set(entry.key, entry);
-    return [...byKey.values()];
-  }, [feedQuery.data]);
+    const inFeed = new Set([...byKey.values()].map((entry) => entry.postId));
+    return [...sending.filter((one) => !isChecking(one) && !inFeed.has(one.id)).map(feedItemOf), ...byKey.values()];
+  }, [feedQuery.data, sending]);
 
   /* RP-03: the sessions and steps people the reader follows reposted. */
   const pieces = useMemo(() => {
@@ -212,12 +219,14 @@ export function HomePage() {
     }
   }, [feedQuery.isSuccess]);
   // RP-03: what the reader reposted themselves is not news to them. Held back with the rest, it comes with the rest.
-  const news = [...items, ...entries, ...pieces].filter((item) => !broughtBy(item, userId));
+  const isSent = (entry: PostFeedEntry) => entry.kind === "post" && sent.has(entry.postId);
+  const news = [...items, ...entries.filter((entry) => !isSent(entry)), ...pieces].filter((item) => !broughtBy(item, userId));
   const newCount = revealed ? 0 : newerThan(news, seenAt);
   const newAuthors = revealed ? [] : newAuthorsOf(news, seenAt);
   const all = revealed || newCount === 0;
   const shown = shownItems(items, seenAt, all);
-  const shownPosts = shownItems(entries, seenAt, all);
+  // RP-04: what the reader just wrote is never held back.
+  const shownPosts = all ? entries : entries.filter((entry) => isSent(entry) || Date.parse(entry.at) <= (seenAt ?? 0));
   const shownPieces = shownItems(pieces, seenAt, all);
 
   /* Prompt 29a: the phone's pull to refresh. The feed query is refetched through React Query (the count of new posts is read from
@@ -396,6 +405,8 @@ export function HomePage() {
     }
   };
 
+  const isRepost = (postId: string) => sent.has(postId) || Boolean(topicReads.data?.extras.reposts?.get(postId)?.original);
+
   /* The one reply box, under the topic it answers. */
   const [replyAt, setReplyAt] = useState<string | null>(null);
   const replyEntry = replyAt ? postEntries.find((entry) => entry.postId === replyAt) : undefined;
@@ -532,9 +543,10 @@ export function HomePage() {
           feed={{
             status: feedStatus,
             items: [
+              ...checking.map((one) => checkingItemOf(one, now)),
               ...shown.map((item) => homeItemOf(item, context)),
               ...shownPosts.map((entry) => {
-                const drawn = homePostItemOf(entry, topicReads.data, now, postReason, repost);
+                const drawn = homePostItemOf(entry, topicReads.data, now, postReason, repost, sent);
                 if (drawn.kind !== "topic" || likeShift[drawn.postId] === undefined || likeShift[drawn.postId] === drawn.liked) return drawn;
                 const on = likeShift[drawn.postId];
                 return { ...drawn, liked: on, likes: Math.max(0, drawn.likes + (on ? 1 : -1)) };
@@ -556,7 +568,8 @@ export function HomePage() {
           onPostsNear={onPostsNear}
           topics={{
             onLike: (postId, on) => void onTopicLike(postId, on),
-            onReply: (postId) => setReplyAt((current) => (current === postId ? null : postId)),
+            // RP-04: a repost's words are answered on its own page, where the box says who the reply goes to.
+            onReply: (postId) => (isRepost(postId) ? navigate(`${topicHref(postId)}#${REPLY_BOX_ID}`) : setReplyAt((current) => (current === postId ? null : postId))),
             save: { isSaved: isTopicSaved, onSave: (postId, on) => void onTopicSave(postId, on) },
             box: replyEntry
               ? {
