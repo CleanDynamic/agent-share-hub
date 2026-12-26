@@ -203,6 +203,8 @@ const useTileVariant = (): TileVariant => useContext(TileVariantContext);
  */
 export const BriefTileContext = createContext(0);
 const useBrief = (): number => useContext(BriefTileContext);
+/** RP-05: the List as a page to read (a copy opened): its steps 16 apart, with no slot for a grip. */
+export const ReadingListContext = createContext(false);
 const briefLines = (lines: number): CSSProperties => ({ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines, overflow: "hidden", whiteSpace: "normal", textOverflow: "clip" });
 const useOnMap = (): boolean => useTileVariant().variant === "map";
 /**
@@ -1924,6 +1926,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
   const badge = variant.badge ?? step.number;
   /* BP-04: a step shown in full wraps its kind line rather than cutting it. */
   const brief = useBrief() > 0;
+  const reading = useContext(ReadingListContext);
   const full = useTileFull();
   const output = onMap ? variant.output : undefined;
   if (phone) {
@@ -1933,7 +1936,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
     return (
       <div data-testid="tile-head-phone" style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
-          {onMap || brief ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
+          {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
           <NumberBadge selected={selected}>{badge}</NumberBadge>
           <span aria-hidden="true" style={{ display: "inline-flex", color: t.text2, flexShrink: 0 }}>
             <MobileIcon name={KIND_ICON[step.kind] ?? "prompt"} size={16} />
@@ -1962,7 +1965,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
   return (
     <>
     <div style={TILE_HEAD}>
-      {onMap || brief ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
+      {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
       <NumberBadge selected={selected}>{badge}</NumberBadge>
       <div style={TILE_TEXT}>
         {output ? (
@@ -3634,6 +3637,7 @@ export function BuildList(raw: BuildListProps) {
   rootHolder.current = sorting.rootRef;
   busyHolder.current = sorting.live !== null || sorting.skeleton !== null;
   const { steps } = props;
+  const reading = useContext(ReadingListContext);
   const prompts = steps.filter((step) => step.kind === "prompt");
   /* CA-04 P2: tiles move once there is somewhere to move them: two steps, or a tile already inside one. */
   const nestOn = Boolean(props.onNest) && (steps.length > 1 || steps.some((step) => (step.sentWith?.length ?? 0) > 0));
@@ -4064,7 +4068,7 @@ export function BuildList(raw: BuildListProps) {
   const list = (
     /* The global field rule makes a field inherit its size on a desktop (`font-size: inherit !important`), so the
      fields' type is set here, where they inherit it. */
-    <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
+    <div ref={sorting.rootRef} data-testid="build-list" {...fileDrop} style={{ display: "flex", flexDirection: "column", gap: reading ? space[4] : parts ? space[6] : space[8], minWidth: 0, fontSize: textStep.body, ...(sorting.skeleton || arrival.skeleton || director.skeleton ? { position: "relative", isolation: "isolate" } : null) }}>
       {sorting.skeleton ? <SkeletonLayer skeleton={sorting.skeleton} shown={sorting.skeletonShown} /> : arrival.skeleton ? <SkeletonLayer skeleton={arrival.skeleton} shown={arrival.shown} fadeIn={arrival.fadeIn} opening={arrival.opening} fadeAfter={arrival.fadeAfter} onGone={arrival.gone} /> : director.skeleton ? <SkeletonLayer skeleton={director.skeleton} shown={director.shown} fadeAfter={FADE_AFTER_MS} onGone={director.gone} /> : null}
       {dropAsk ? dropMenuOf(dropAsk) : null}
       {props.phone && !props.piece ? <p style={{ ...text(textStep.meta, 400, t.label), margin: 0 }}>{props.reader ? LIST_COPY.hintPhoneReader : LIST_COPY.hintPhone}</p> : null}

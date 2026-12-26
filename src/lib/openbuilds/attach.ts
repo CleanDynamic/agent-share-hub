@@ -174,5 +174,7 @@ export async function attachedWork(input: AttachmentInput | PassedOnPost): Promi
   }
   // The whole build: its tiles as a part's children are stored.
   const root = { id: build.id, type: "build", title: build.title, note: null, payload: {}, children: tree } as unknown as NodeTree;
-  return copied(withoutAddress(partSnapshot(root, build)));
+  const copy = withoutAddress(partSnapshot(root, build));
+  if (snapshotBytes(copy) > COPY_ROOM) throw cantCopy(KEPT_COPY.tooLong("build"));
+  return copied(copy);
 }

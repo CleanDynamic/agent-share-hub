@@ -265,8 +265,8 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
 
   return (
     <section data-testid={testId} role="group" data-piece-kind={piece.kind} data-piece-place={place ?? undefined} data-source={source} data-collapsed={open ? undefined : "true"} aria-label={editing ? undefined : (name ?? piece.kind)} style={{ display: "flex", flexDirection: "column", gap: space[2], minWidth: 0 }}>
-      {place ? <p data-testid="piece-view-place" style={QUIET_LINE}>{place}</p> : null}
-      {press ? <PressedStep {...press}>{body}</PressedStep> : body}
+      {place && !brief ? <p data-testid="piece-view-place" style={QUIET_LINE}>{place}</p> : null}
+      {press ? <PressedStep {...press} inner={place !== null}>{body}</PressedStep> : body}
       {extra}
       {label ? (
         <p data-testid="piece-view-old" style={{ ...words(textStep.meta, 400, t.label, 17), margin: 0 }}>

@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/brand/Button";
 import { MobileIcon } from "@/components/brand/MobileIcon";
+import { COPY_PIECE_ACTIONS, PieceActionsProvider } from "@/components/build/pieceActions";
 import { PieceView } from "@/components/build/PieceView";
 import { savedSliceOf } from "@/components/build/savedSlice";
 import { useIsPhone } from "@/components/shell/useMinWidth";
@@ -26,13 +27,14 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { toolName } from "@/lib/tools/registry";
 import { copyTextOf } from "@/pages/site/build/BuildSteps";
+import { ReadingListContext } from "@/pages/site/compose/BuildList";
 import { LAYER } from "@/pages/site/compose/layers";
 import { scrimAt } from "@/pages/site/compose/modalRecipes";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { StepsFullContext, type StepsFull } from "@/pages/site/compose/stepFull";
 import { AddToDraftMenu } from "@/pages/site/openbuilds/AddToDraft";
 
-import { FromLine, nameOf, pieceKeyOf } from "./OwnWork";
+import { FromLine, OWN_GROUND, nameOf, pieceKeyOf } from "./OwnWork";
 import { oneLine, small } from "./repostParts";
 
 /** Every step open, with nothing to fold. */
@@ -63,7 +65,7 @@ export function CopyReader({ work, at = null, returnTo, onClose }: CopyReaderPro
   const { of, ref, copy } = work;
   const piece = useMemo(() => pieceKeyOf({ of, ref }), [of, ref]);
   const names = copyNames(work);
-  const badge = names.number ?? undefined;
+  const badge = names.number ?? "·";
   const drawn = useMemo(() => savedSliceOf(copy, piece, theme, of === "step" ? { badge } : {}), [copy, piece, theme, of, badge]);
   const tool = of === "session" ? (drawn?.copy.sessions[0]?.tool ?? null) : null;
   const harness = tool ? (toolName(tool) ?? tool) : null;
@@ -108,7 +110,7 @@ export function CopyReader({ work, at = null, returnTo, onClose }: CopyReaderPro
             </div>
           </div>
           <div ref={scroller} data-testid="copy-scroll" style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: phone ? "8px 12px calc(24px + env(safe-area-inset-bottom))" : "20px 40px 64px" }}>
-            <div style={{ maxWidth: COLUMN, margin: "0 auto" }}>
+            <div style={{ maxWidth: COLUMN, margin: "0 auto", ...(of === "step" && badge.includes(".") ? OWN_GROUND : null) }}>
               {of === "step" ? null : (
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
                   {of === "session" ? <ToolMark tool={tool} size={24} /> : null}
@@ -123,10 +125,16 @@ export function CopyReader({ work, at = null, returnTo, onClose }: CopyReaderPro
                   {kept}
                 </p>
               ) : null}
-              <StepsFullContext.Provider value={ALL_OPEN}>
-                <PieceView piece={piece} build={{ id: null, slug: null }} saved={copy} prefer="saved" badge={of === "step" ? badge : undefined} name={name} phone={phone} noLink stepsOnly={of === "session"} testId="copy-steps" />
-              </StepsFullContext.Provider>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
+              {/* A reply's menu (Report, Hide) belongs to its tile: the copy opened has the two buttons under it, and Copy on each step. */}
+              <PieceActionsProvider value={COPY_PIECE_ACTIONS}>
+                <StepsFullContext.Provider value={ALL_OPEN}>
+                  <ReadingListContext.Provider value={true}>
+                    <PieceView piece={piece} build={{ id: null, slug: null }} saved={copy} prefer="saved" badge={of === "step" ? badge : undefined} name={name} phone={phone} noLink stepsOnly={of === "session"} testId="copy-steps" />
+                  </ReadingListContext.Provider>
+                </StepsFullContext.Provider>
+              </PieceActionsProvider>
+              {/* By day a control is the colour of the page it would stand on here, so these stand on a tile's ground. */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 16, ...(theme === "noon" ? { ["--control" as string]: t.module } : null) }}>
                 <Button variant="secondary" onClick={copyAll} style={{ minHeight: 44 }}>
                   {REPOST_COPY.own.copy}
                 </Button>

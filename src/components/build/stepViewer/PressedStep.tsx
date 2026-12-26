@@ -16,7 +16,7 @@ import { useStepViewerGo } from "./stepViewerSource";
 
 const BuildStepViewer = lazy(() => import("./BuildStepViewer"));
 
-export function PressedStep({ slug, only, name, onPress, children }: { slug: string; /** The one step it is, for a suggested edit's tile. */ only: string | null; name: string; onPress?: (id: string, from: HTMLElement) => void; children: ReactNode }) {
+export function PressedStep({ slug, only, name, inner = false, onPress, children }: { slug: string; /** The one step it is, for a suggested edit's tile. */ only: string | null; name: string; /** A piece from inside a step, on its own. In the List it keeps a press to itself, so the step round it isn't pressed; here there is none, so its press is heard first. */ inner?: boolean; onPress?: (id: string, from: HTMLElement) => void; children: ReactNode }) {
   const inViewer = useStepViewerGo();
   const [open, setOpen] = useState<{ id: string; from: HTMLElement } | null>(null);
   const { state, handlers } = useInteractive<HTMLDivElement>();
@@ -38,10 +38,11 @@ export function PressedStep({ slug, only, name, onPress, children }: { slug: str
     event.preventDefault();
     go(only ?? card.getAttribute("data-node-id") ?? "", card);
   };
+  const presses = inner ? { onClickCapture: onClick, onKeyDownCapture: onKeyDown } : { onClick, onKeyDown };
   const tile = only ? { role: "group", "aria-label": name, tabIndex: 0, ...handlers } : {};
   return (
     <>
-      <div data-opens-step="" {...tile} onClick={onClick} onKeyDown={onKeyDown} aria-busy={open ? true : undefined} style={{ minWidth: 0, ...(only ? { cursor: "pointer", borderRadius: r.card, outline: "none", ...ring(state.focusVisible) } : null) }}>
+      <div data-opens-step="" {...tile} {...presses} aria-busy={open ? true : undefined} style={{ minWidth: 0, ...(only ? { cursor: "pointer", borderRadius: r.card, outline: "none", ...ring(state.focusVisible) } : null) }}>
         {children}
       </div>
       {open ? (

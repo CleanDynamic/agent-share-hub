@@ -32,8 +32,8 @@ const CopyReader = lazy(() => import("./CopyReader"));
 const NOBODY = { id: "", handle: null, name: null, avatarUrl: null };
 const COPY = REPOST_COPY.own;
 
-/** The piece as the readers of a copy name it. A copy whose draft has gone has lost its id, and is found by the name it is given. */
-export const pieceKeyOf = (work: Pick<OwnWork, "of" | "ref">): PieceKey => (work.of === "session" || work.of === "part" ? { kind: work.of, key: work.ref ?? "copy" } : { kind: "step", id: work.ref ?? "copied" });
+/** The piece as the readers of a copy name it. A copy whose draft has gone has lost its id, and is found by the name it is given. A whole draft's copy is kept as a part's is: its steps, under its title. */
+export const pieceKeyOf = (work: Pick<OwnWork, "of" | "ref">): PieceKey => (work.of === "step" ? { kind: "step", id: work.ref ?? "copied" } : { kind: work.of === "build" ? "part" : work.of, key: work.ref ?? "copy" });
 
 /** "Session 2", "Step 2.1", or the size alone where a copy kept no number. */
 export function nameOf(work: Pick<OwnWork, "of" | "copy">): string {
@@ -59,6 +59,9 @@ export function FromLine({ work, live = true }: { work: OwnWork; live?: boolean 
   );
 }
 
+/** A piece from inside a step ("Step 2.1") stands on its own here, so it is on a step's ground and not on the one it has inside a step. */
+export const OWN_GROUND = { ["--inset" as string]: t.module };
+
 const stepsIn = (slice: PieceSlice) => slice.steps.map((entry) => ({ id: entry.step.id, number: entry.step.number, title: entry.title }));
 const factsOf = (slice: PieceSlice) => {
   const counts = countsOfSteps(slice.steps.map((entry) => entry.step), slice.outputs);
@@ -77,8 +80,8 @@ function CopyTile({ work, size, live, menu }: { work: OwnWork; size: XSize; live
   const phone = size === "phone";
   const tile =
     of === "step" ? (
-      <div data-testid="own-step" style={{ ...BOX, borderRadius: 12, overflow: "hidden" }}>
-        <PieceView piece={key} build={{ id: null, slug: null }} saved={copy} prefer="saved" badge={names.number ?? undefined} name={nameOf(work)} brief={TILE_LINES} phone={phone} noLink onPressStep={live ? (_id, from) => setOpen({ at: null, from }) : undefined} testId="own-step-tile" />
+      <div data-testid="own-step" style={{ ...BOX, borderRadius: 12, overflow: "hidden", ...OWN_GROUND }}>
+        <PieceView piece={key} build={{ id: null, slug: null }} saved={copy} prefer="saved" badge={names.number ?? "·"} name={nameOf(work)} brief={TILE_LINES} phone={phone} noLink onPressStep={live ? (_id, from) => setOpen({ at: null, from }) : undefined} testId="own-step-tile" />
         {kept ? (
           <p data-testid="copy-kept" style={{ ...small(t.text2), padding: "0 14px 14px" }}>
             {kept}

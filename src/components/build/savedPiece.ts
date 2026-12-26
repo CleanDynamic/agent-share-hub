@@ -98,7 +98,9 @@ export function copyOf(stored: unknown, piece: PieceKey): SavedCopy | null {
     const own = Array.isArray(stored.children) ? children : [];
     return { kind: "part", title: str(stored.title), sessions: [{ key: `${piece.key}-0`, title: null, model: null, tool: null, date: null, nodes: own }], old: !Array.isArray(stored.children) && !Array.isArray(stored.steps) };
   }
-  const step = nodeOf({ ...stored, id: piece.id || "copied", payload: isRecord(stored.payload) ? stored.payload : {}, children: stored.children }, piece.id || "copied");
+  const payload = isRecord(stored.payload) ? stored.payload : {};
+  // RP-05: a piece a step brought back, copied from a draft on its own, says so by the step it names. Without its step it is one still.
+  const step = nodeOf({ ...stored, id: piece.id || "copied", payload, children: stored.children, ...(str(payload.made_by) ? { made: true } : null) }, piece.id || "copied");
   return step ? { kind: "step", title: step.title, step, sessions: [], old: false } : null;
 }
 
