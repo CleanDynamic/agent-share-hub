@@ -11,6 +11,7 @@
 // A BODY IS TEXT A READER WROTE ⟦neoscale-error-monitoring › Privacy⟧: shown to admins and its own author only, and never in an error.
 
 import { plainWords } from "@/lib/references/references";
+import { isReplyRow, withPosition } from "@/lib/reposts/leaveOut";
 import { currentUserId, db, signedOutError, socialError } from "@/lib/social/types";
 
 /** Where the Terms say how reporting and moderation work. */
@@ -47,6 +48,8 @@ interface SiteHiddenRow {
   id: string;
   root_id: string;
   parent_id: string | null;
+  /** RP-06: a thread's later post is a post. */
+  thread_position?: number | null;
   body: string;
   site_hidden_at: string | null;
 }
@@ -54,21 +57,23 @@ interface SiteHiddenRow {
 /** Admins: the topics and replies the site hid, newest hide first. One request. */
 export async function listSiteHiddenPosts(limit = SITE_HIDDEN_PAGE): Promise<SiteHiddenPost[]> {
   const size = Math.max(1, Math.min(limit, 100));
-  const response = await db
-    .from("openbuild_posts")
-    .select("id, root_id, parent_id, body, site_hidden_at")
-    .not("site_hidden_by", "is", null)
-    .order("site_hidden_at", { ascending: false })
-    .limit(size);
+  const response = await withPosition((extra) =>
+    db
+      .from("openbuild_posts")
+      .select(`id, root_id, parent_id, body, site_hidden_at${extra}`)
+      .not("site_hidden_by", "is", null)
+      .order("site_hidden_at", { ascending: false })
+      .limit(size),
+  );
   if (response.error) {
     if (notApplied(response.error)) return [];
     throw socialError("listSiteHiddenPosts", response);
   }
-  return ((response.data ?? []) as SiteHiddenRow[]).map((row) => ({
+  return ((response.data ?? []) as unknown as SiteHiddenRow[]).map((row) => ({
     id: row.id,
     rootId: row.root_id,
-    kind: row.parent_id === null ? "topic" : "reply",
-    text: excerpt(plainWords(row.body)) || (row.parent_id === null ? "A post" : "A reply"),
+    kind: isReplyRow(row) ? "reply" : "topic",
+    text: excerpt(plainWords(row.body)) || (isReplyRow(row) ? "A reply" : "A post"),
     hiddenAt: row.site_hidden_at,
     href: row.parent_id === null ? `/openbuilds/topics/${row.root_id}` : `/openbuilds/topics/${row.root_id}#reply-${row.id}`,
   }));

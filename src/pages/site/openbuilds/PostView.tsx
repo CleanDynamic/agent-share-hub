@@ -103,6 +103,12 @@ export interface PostViewProps {
   aiLabel?: string;
   /** RP-04: a repost's row, as Home has it: it acts on the person whose words these are. */
   row?: TopicEngagementRowProps;
+  /** RP-06: "Ana's thread", where it is one. */
+  heading?: string;
+  /** RP-06: the row under each later post of a thread. */
+  laterRow?: PostCardProps["laterRow"];
+  /** RP-06: "Add to the thread", on the reader's own. `on` while the box is the next post's. */
+  add?: { on: boolean; onPress: () => void };
 }
 
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0, ...extra });
@@ -202,7 +208,7 @@ export function PostView(view: PostViewProps) {
   const reposted = Boolean(view.card.repost);
   // Prompt 19: the top bar names the topic's space; its More sheet holds the topic's actions (Copy link and Share are the bar's own).
   useRegisterPageBar({
-    title: reposted ? REPOST_COPY.page : view.side.space?.name,
+    title: reposted ? (view.heading ?? REPOST_COPY.page) : view.side.space?.name,
     more: [
       ...(view.onMessage ? [{ label: view.onMessage.label, onSelect: view.onMessage.onSelect }] : []),
       ...(view.onReport ? [{ label: "Report", tone: "danger" as const, onSelect: view.onReport }] : []),
@@ -226,14 +232,14 @@ export function PostView(view: PostViewProps) {
     <div style={phone ? { padding: "8px 16px 16px" } : undefined}>
       {phone && view.replyBox ? view.replyBox.node : null}
       {reposted ? (
-        <h1 style={phone ? VISUALLY_HIDDEN : { ...words(15, t.text), fontSize: 17, lineHeight: "24px", fontWeight: 600, marginBottom: 12 }}>{REPOST_COPY.page}</h1>
+        <h1 style={phone ? VISUALLY_HIDDEN : { ...words(15, t.text), fontSize: 17, lineHeight: "24px", fontWeight: 600, marginBottom: 12 }}>{view.heading ?? REPOST_COPY.page}</h1>
       ) : up && !phone ? (
         <nav aria-label="Where this post is" style={{ ...words(13, t.label), marginBottom: 12 }}>
           <UpLink to={up.to}>{up.label}</UpLink>
         </nav>
       ) : null}
 
-      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} answerTo={view.answerTo} engagement={view.engagement} topic={view.row} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
+      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} answerTo={view.answerTo} engagement={view.engagement} topic={view.row} laterRow={view.laterRow} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
       {view.aiLabel ? (
         <p data-testid="post-ai-label" style={{ ...words(13, t.label), marginTop: 8 }}>
           {view.aiLabel}
@@ -254,6 +260,11 @@ export function PostView(view: PostViewProps) {
             </PostControl>
           ) : null}
           <span style={words(13, t.label)}>{tab === "shared" ? SHARED_WORK_COPY.order : "Oldest first"}</span>
+          {view.add && tab === "thread" ? (
+            <PostControl aria-pressed={view.add.on} onClick={view.add.onPress}>
+              {REPOST_COPY.thread.more}
+            </PostControl>
+          ) : null}
         </span>
       </div>
 
@@ -270,12 +281,17 @@ export function PostView(view: PostViewProps) {
               <PostControl onClick={view.thread.filter.onShowAll}>Show all replies</PostControl>
             </div>
           ) : null}
-          {view.thread.items.length === 0 ? (
+          {view.add?.on && view.thread.items.length === 0 ? null : view.thread.items.length === 0 ? (
             <PageEmpty line={view.thread.filter ? "No replies here yet." : "No replies yet."} />
           ) : (
             <ReplyList items={view.thread.items} actions={view.actions} box={box} />
           )}
-          {view.replyBox?.at === "foot" && !phone ? <div style={{ paddingTop: 16 }}>{view.replyBox.node}</div> : null}
+          {view.replyBox?.at === "foot" && !phone ? (
+            <div style={{ paddingTop: 16 }}>
+              {view.add?.on ? <h2 style={{ ...words(15, t.text), fontWeight: 600, marginBottom: 12 }}>{REPOST_COPY.thread.more}</h2> : null}
+              {view.replyBox.node}
+            </div>
+          ) : null}
         </div>
       )}
     </div>

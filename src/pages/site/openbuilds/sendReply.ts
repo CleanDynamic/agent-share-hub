@@ -105,7 +105,13 @@ export function withReply(thread: PostThread, reply: PostThread): PostThread {
       added ||= result.added;
       return result.node;
     });
-    return { node: added ? { ...node, replyCount: node.replyCount + 1, replies } : node, added };
+    // RP-06: a reply to a later post of a thread, which the first post counts too.
+    const later = node.later?.map((post) => {
+      const result = add(post);
+      added ||= result.added;
+      return result.node;
+    });
+    return { node: added ? { ...node, replyCount: node.replyCount + 1, replies, ...(later ? { later } : null) } : node, added };
   };
   return add(thread).node;
 }

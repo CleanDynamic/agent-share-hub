@@ -100,6 +100,10 @@ export interface PhoneReplyBarProps {
   menu: AttachWorkMenuProps | null;
   onFile: () => void;
   onTile: () => void;
+  /** RP-06: the bar's button, "Post" for the next post of a thread. */
+  act?: string;
+  /** RP-06: only the reader's own work can go in: no file and no step written here. */
+  workOnly?: boolean;
   tileOpen: boolean;
   /** CM-06 Part 4: Build a reply's address. Absent: not offered. */
   buildReplyTo?: string;
@@ -207,18 +211,22 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
         </div>
         {props.viewerId ? (
           <PostPrimary onClick={props.onSend} disabled={!props.hasContent || props.uploading}>
-            Reply
+            {props.act ?? "Reply"}
           </PostPrimary>
         ) : (
-          <PostPrimary to={props.signInTo}>Reply</PostPrimary>
+          <PostPrimary to={props.signInTo}>{props.act ?? "Reply"}</PostPrimary>
         )}
       </div>
       {props.viewerId ? <p style={{ ...small(t.label), margin: 0 }}>{POST_CHECK_COPY.reminder}</p> : null}
       {props.viewerId ? (
         <PhoneBottomSheet open={sheet} onOpenChange={setSheet} title={REPLY_BOX_WORDS.attach} height="half" dirty={false}>
           <div data-testid="attach-sheet" style={{ paddingBottom: 8 }}>
-            <PhoneRow title={REPLY_BOX_WORDS.file} lead={{ kind: "icon", icon: "image" }} onSelect={() => { setSheet(false); props.onFile(); }} />
-            <PhoneRow title={props.tileOpen ? REPLY_BOX_WORDS.closeStep : REPLY_BOX_WORDS.step} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.onTile(); }} />
+            {props.workOnly ? null : (
+              <>
+                <PhoneRow title={REPLY_BOX_WORDS.file} lead={{ kind: "icon", icon: "image" }} onSelect={() => { setSheet(false); props.onFile(); }} />
+                <PhoneRow title={props.tileOpen ? REPLY_BOX_WORDS.closeStep : REPLY_BOX_WORDS.step} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.onTile(); }} />
+              </>
+            )}
             {props.buildReplyTo ? <PhoneRow title={REPLY_BOX_WORDS.build} lead={{ kind: "icon", icon: "new" }} to={props.buildReplyTo} /> : null}
             {props.suggestion ? <PhoneRow title={props.suggestion.label} lead={{ kind: "icon", icon: "session" }} onSelect={() => { setSheet(false); props.suggestion?.onSelect(); }} /> : null}
             {props.menu ? (

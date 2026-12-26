@@ -15,7 +15,8 @@ import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
 import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
 import { ownPieces } from "@/lib/reposts/chain";
 import { dayOf, type OwnWork } from "@/lib/reposts/ownWork";
-import type { RepostCard } from "@/lib/reposts/types";
+import { placeIn, type ThreadPlace } from "@/lib/reposts/threads";
+import type { LaterPost, RepostCard } from "@/lib/reposts/types";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
@@ -148,7 +149,19 @@ export interface PostCardData {
    * RP-04: this post is a repost with words: the words whole (they have no heading), and what is under them. RP-05: and the work its writer
    * attached, which comes after it. Absent on every other post.
    */
-  repost?: { words: string; under: RepostCard; own?: OwnWork[] };
+  repost?: {
+    words: string;
+    under: RepostCard;
+    own?: OwnWork[];
+    /** RP-06: the rest of its thread, in order. One whose words are gone keeps its place, which only the thread's own page shows. */
+    later?: LaterPost[];
+    /** RP-06: it is a later post of a thread, on its own here: where it stands, and the thread at it. */
+    part?: ThreadPlace & { to: string };
+    /** RP-06: the post it is about is one of a thread's, and where that stands. */
+    aboutPlace?: ThreadPlace;
+    /** RP-06: its words are gone, and its place is kept for the replies under it. */
+    removed?: boolean;
+  };
   /** The build the card's engagement row acts on. */
   engagementBuild: { id: string; slug: string; title: string; rebuild_count: number | null } | null;
 }
@@ -329,6 +342,8 @@ export interface CardContext {
   labelled?: ReadonlySet<string>;
   /** RP-04: what is under each repost's words, by post. */
   reposts?: ReadonlyMap<string, RepostCard>;
+  /** RP-06: the later posts of each thread, by its first post. */
+  threads?: ReadonlyMap<string, readonly Post[]>;
 }
 
 /** "Maya" from "Maya Chen": the state line names the starter as the reference does. */
@@ -343,6 +358,40 @@ export const STATE_COPY = {
   /** MC-14: the short form of the post page's "Mostly written with AI. Reviewed and posted by @name". */
   aiLabel: "Mostly written with AI",
 } as const;
+
+/** RP-06: a post after a thread's first, as the card draws it. */
+const laterOf = (post: Post, context: Pick<CardContext, "work" | "signed">): LaterPost => ({
+  id: post.id,
+  to: replyHref(post.rootId, post.id),
+  words: post.body.trim(),
+  own: ownIn(post, context),
+  ...(post.deletedAt ? { removed: true } : null),
+});
+const ownIn = (post: Post, { work, signed }: Pick<CardContext, "work" | "signed">): OwnWork[] =>
+  post.attachments.flatMap((attachment) => {
+    const drawn = cardAttachment(post, attachment, work, signed);
+    return drawn ? workIn(drawn) : [];
+  });
+
+/** RP-06: a repost's part of the card: its words over what they are about, and its thread. Nothing for any other post. */
+function repostOf(post: Post, context: CardContext, attached: readonly CardAttachment[]): PostCardData["repost"] {
+  const words = [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n");
+  const nothing: RepostCard = { earlier: [], original: null };
+  if (post.deletedAt) return { words: "", under: nothing, removed: true };
+  if (post.threadPosition) {
+    const place = placeIn(context.threads?.get(post.rootId), post.id);
+    const own = attached.flatMap(workIn);
+    return { words, under: nothing, ...(own.length > 0 ? { own } : null), ...(place ? { part: { ...place, to: replyHref(post.rootId, post.id) } } : null) };
+  }
+  const under = context.reposts?.get(post.id);
+  if (!under?.original) return undefined;
+  /* RP-05: what the writer attached of their own, in the order they chose it. The card being checked has it from the window. */
+  const mine = new Set(ownPieces(post.attachments, under).map((piece) => `${post.id}:${piece.position}`));
+  const own = post.attachments.length > 0 ? attached.filter((one) => mine.has(one.key)).flatMap(workIn) : (under.own ?? []);
+  const later = context.threads?.get(post.id)?.map((one) => laterOf(one, context)) ?? under.later ?? [];
+  const about = under.original.of === "post" && under.original.state === "ok" ? placeIn(context.threads?.get(under.original.rootId), under.original.id) : null;
+  return { words, under, ...(own.length > 0 ? { own } : null), ...(later.length > 0 ? { later } : null), ...(about ? { aboutPlace: about } : null) };
+}
 
 const workIn = (attachment: CardAttachment): OwnWork[] => {
   const work = attachment.kind === "build" ? attachment.work : attachment.kind === "step" || attachment.kind === "piece" ? attachment.piece.work : undefined;
@@ -361,14 +410,11 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
   const name = post.author?.name?.trim() || post.author?.handle || "Someone";
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);
   const href = context.hrefOf(post);
-  const under = context.reposts?.get(post.id);
-  /* RP-05: what the writer attached of their own, in the order they chose it. The card being checked has it from the window. */
-  const mine = under?.original ? new Set(ownPieces(post.attachments, under).map((piece) => `${post.id}:${piece.position}`)) : null;
-  const own = mine ? (post.attachments.length > 0 ? attached.filter((one) => mine.has(one.key)).flatMap(workIn) : (under?.own ?? [])) : [];
+  const repost = repostOf(post, context, attached);
   return {
     id: post.id,
     to: href,
-    ...(under?.original ? { repost: { words: [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n"), under, ...(own.length > 0 ? { own } : null) } } : null),
+    ...(repost ? { repost } : null),
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),

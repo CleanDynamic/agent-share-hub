@@ -19,7 +19,7 @@ import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReferenceText } from "@/components/references/ReferenceText";
-import { WordsCard } from "@/components/reposts/WordsCard";
+import { WordsCard, type WordsCardProps } from "@/components/reposts/WordsCard";
 import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
 import type { RepostAction } from "@/lib/reposts/live";
@@ -63,6 +63,8 @@ export interface PostCardProps {
   engagement?: RowEngagement & { /** RP-03: its Repost. */ repost?: RepostAction };
   /** UX-07: the topic's own Like, Reply and Save, drawn in the engagement row's place (Home, profiles). */
   topic?: TopicEngagementRowProps;
+  /** RP-06: a thread's own page: the row under each post after the first. */
+  laterRow?: WordsCardProps["laterRow"];
   /** UX-07 P4: the Library's compact card: the head, the heading and the first attachment, nothing else. */
   compact?: boolean;
   /** UX-09 P8: Report in the `···` menu, for everyone but the author. Absent: not offered. */
@@ -258,9 +260,9 @@ export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo
 
 /** Every post. RP-04: a repost with words has a card of its own; one a moderator hid is the hidden line, as any post is. */
 export function PostCard(props: PostCardProps) {
-  const { card, page, compact, phone, x, topic, onReport, onMessage, onBlock } = props;
+  const { card, page, compact, phone, x, topic, laterRow, onReport, onMessage, onBlock } = props;
   if (card.repost && !card.hidden) {
-    return <WordsCard card={{ ...card, repost: card.repost }} size={x ?? (phone ? "phone" : "desktop")} page={page} compact={compact} topic={topic} strip={card.replies && !page ? <RepliesStrip replies={card.replies} /> : null} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />;
+    return <WordsCard card={{ ...card, repost: card.repost }} size={x ?? (phone ? "phone" : "desktop")} page={page} compact={compact} topic={topic} laterRow={laterRow} strip={card.replies && !page ? <RepliesStrip replies={card.replies} /> : null} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />;
   }
   return <TopicCard {...props} />;
 }

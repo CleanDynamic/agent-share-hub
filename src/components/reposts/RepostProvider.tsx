@@ -8,22 +8,24 @@ import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ReactNode 
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
+import { topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { reportError } from "@/lib/errors/report";
 import type { Stored } from "@/lib/reposts/chain";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 import { dropDraft, hasSome, keepDraft, newWritten, type Written } from "@/lib/reposts/draft";
-import { dropSending, finishSending, removeFromFeeds, startSending } from "@/lib/reposts/sending";
+import { SENDING_KEY, dropSending, finishSending, removeFromFeeds, startSending } from "@/lib/reposts/sending";
 import { countRepost, showRepost } from "@/lib/reposts/show";
 import { targetKey, type RepostCard } from "@/lib/reposts/types";
 import type { PostingWindow } from "@/pages/site/openbuilds/PostingWindows";
 import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 
-import { RepostsContext, type Reposts, type RepostThing } from "./repostsContext";
+import { RepostsContext, type OwnPost, type Reposts, type RepostThing } from "./repostsContext";
 
 const loadWindow = () => import("./RepostWindow");
 const RepostWindow = lazy(loadWindow);
+const DeletePost = lazy(() => import("./DeletePost"));
 const PostingWindows = lazy(() => import("@/pages/site/openbuilds/PostingWindows"));
 /** What writes and what says so: apart, so a page that is only read never downloads them. */
 const loadWrites = () => import("./repostWrites");
@@ -38,6 +40,8 @@ interface Opened {
 
 /** RP-04: what the window knows of what it posts, for the card its writer sees meanwhile. */
 export interface Posting {
+  /** The first post's words, as they are sent. */
+  words: string;
   /** What is under the words, and the writer's own work with it (RP-05). */
   under: RepostCard;
   stored: Stored;
@@ -75,6 +79,8 @@ export function RepostProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   /** RP-04: Start a post, opened from Who with the words and the piece in it. */
   const [posting, setPosting] = useState<{ window: PostingWindow; onSent: () => void } | null>(null);
+  /** RP-06: the post being asked about. */
+  const [deleting, setDeleting] = useState<OwnPost | null>(null);
   /** Where the press was, which has the focus back when the window closes. */
   const from = useRef<HTMLElement | null>(null);
   /** One thing's writes go one after another, so the last press is the one that stands. */
@@ -165,14 +171,14 @@ export function RepostProvider({ children }: { children: ReactNode }) {
   );
 
   const post = useCallback(
-    (thing: RepostThing, written: Written, { under, stored, seenSteps }: Posting) => {
+    (thing: RepostThing, written: Written, { words, under, stored, seenSteps }: Posting) => {
       const author = reader.current;
       if (!author) return;
       close();
       const count = targetKey(stored.original);
       // On this device until it is in: a page closed half way loses nothing, and sending it again answers the same post.
       keepDraft(author.id, thing.target, written);
-      startSending(queryClient, { clientId: written.clientId, words: written.words.trim(), author, under });
+      startSending(queryClient, { clientId: written.clientId, words, author, under });
       countRepost(queryClient, count, 1);
       void loadWrites()
         .then(({ postWords }) => postWords(written, seenSteps))
@@ -216,7 +222,31 @@ export function RepostProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const value = useMemo<Reposts>(() => ({ open, undo }), [open, undo]);
+  /* RP-06: what is deleted goes from the feeds and from its page. A post other people have answered keeps its place there, with no words. */
+  const deletePost = useCallback(
+    async ({ id, thread, about }: OwnPost) => {
+      setDeleting(null);
+      const at = queryClient.getQueryData<readonly { id: string; clientId: string }[]>(SENDING_KEY)?.find((one) => one.id === id);
+      try {
+        const how = await loadWrites().then(({ deleteOwnPost }) => deleteOwnPost(id));
+        if (at) dropSending(queryClient, at.clientId);
+        removeFromFeeds(queryClient, id);
+        if (about) countRepost(queryClient, targetKey(about), -1);
+        for (const queryKey of [["openbuilds", "readFeedTopics"], ["posts", "getPost"], ["posts", "readPostExtras"], ["reposts", "pressed"]]) void queryClient.invalidateQueries({ queryKey });
+        void queryClient.invalidateQueries({ queryKey: ["profile", "getProfileFeed"] });
+        // Its own page has nothing left to show.
+        if (how === "deleted" && window.location.pathname === topicHref(id)) navigate("/?tab=following", { replace: true });
+        say(REPOST_COPY.thread.deleted[thread ? "thread" : "post"]);
+      } catch (error) {
+        reportError(error, { source: "query", context: "deleteOwnPost" });
+        say(REPOST_COPY.thread.deleteFailed);
+      }
+    },
+    [navigate, queryClient],
+  );
+
+  const id = me?.id ?? null;
+  const value = useMemo<Reposts>(() => ({ me: id, open, undo, remove: setDeleting }), [id, open, undo]);
   return (
     <RepostsContext.Provider value={value}>
       {children}
@@ -234,6 +264,11 @@ export function RepostProvider({ children }: { children: ReactNode }) {
             onSignIn={signIn}
             onStartPost={startPost}
           />
+        </Suspense>
+      ) : null}
+      {deleting ? (
+        <Suspense fallback={null}>
+          <DeletePost thread={deleting.thread} onClose={() => setDeleting(null)} onDelete={() => void deletePost(deleting)} />
         </Suspense>
       ) : null}
       {posting ? (

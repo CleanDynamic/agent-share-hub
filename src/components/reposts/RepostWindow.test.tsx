@@ -221,7 +221,7 @@ describe("words", () => {
     expect(mine()).toEqual([[expect.stringMatching(/^pending-/), "Adding this to our payroll engine."]]);
     expect(await button(/^Repost, 5 reposts$/)).toHaveAttribute("aria-pressed", "false");
     expect(mocks.toggleRepost).not.toHaveBeenCalled();
-    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "Adding this to our payroll engine.", own: [] }, null));
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "Adding this to our payroll engine.", own: [], later: [] }, null));
     answer("post-1");
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Posted", { action: { label: "Undo", onClick: expect.any(Function) } }));
     expect(mine()).toEqual([["post-1", "Adding this to our payroll engine."]]);
@@ -338,7 +338,7 @@ describe("words", () => {
     fireEvent.click(screen.getByText("Session 2 off"));
     await screen.findByTestId("own-session");
     send(window_);
-    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "", own: [{ input: ENGINE.input, name: "Session 2 · The engine" }] }, null));
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "", own: [{ input: ENGINE.input, name: "Session 2 · The engine" }], later: [] }, null));
     expect(mocks.toggleRepost).not.toHaveBeenCalled();
   });
 

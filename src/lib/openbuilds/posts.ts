@@ -6,8 +6,8 @@
 import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
 import { checkBeforeSending } from "./postCheck";
-import { withoutReposts } from "@/lib/reposts/leaveOut";
-import { carriesKind, kindTitleLive, readPostsWith } from "./postColumns";
+import { onlyReplies, withoutReposts } from "@/lib/reposts/leaveOut";
+import { carriesKind, kindTitleLive, postColumns, readPostsWith } from "./postColumns";
 import { ANSWERABLE_KINDS, type PostKind } from "./postKind";
 import { storedWords } from "./kinds";
 import {
@@ -127,10 +127,17 @@ export const SECOND_LEVEL_REPLIES = 20;
 /** The most links read to count the deeper replies. */
 const THREAD_EDGES_MAX = 1000;
 
+/** RP-06: the most posts and replies read under a repost. */
+const REPOST_ROWS_MAX = 300;
+
 /**
  * One post with its replies two levels deep, their attachments and authors, and the number of replies under each at every depth. At
  * most two requests: the post with its replies embedded, then the thread's (id, parent) pairs to count what lies deeper. Null when
  * there is no such post, or the reader cannot read it.
+ *
+ * RP-06: a repost can be a thread, and a reply to one of its later posts is a level further down than the embedded read reaches. So with a
+ * repost the pairs come with every row under it, by `root_id`, in the same round. Its first post counts every reply in the thread; a later
+ * post counts its own. A post of the thread is never counted as a reply.
  */
 export async function getPost(id: string): Promise<PostThread | null> {
   const first = await readPostsWith((columns) =>
@@ -149,13 +156,22 @@ export async function getPost(id: string): Promise<PostThread | null> {
   const row = first.data as unknown as PostRow | null;
   if (!row) return null;
 
-  const edges = await db.from("openbuild_posts").select("id, parent_id").eq("root_id", row.root_id).limit(THREAD_EDGES_MAX);
+  const threads = Boolean(row.is_repost) && row.id === row.root_id;
+  const [edges, under] = await Promise.all([
+    db.from("openbuild_posts").select(threads ? "id, parent_id, thread_position" : "id, parent_id").eq("root_id", row.root_id).limit(THREAD_EDGES_MAX),
+    threads
+      ? db.from("openbuild_posts").select(`${postColumns()}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}`).eq("root_id", row.root_id).not("parent_id", "is", null).order("created_at", { ascending: true }).limit(REPOST_ROWS_MAX)
+      : null,
+  ]);
   if (edges.error) throw postLayerError("getPost", edges);
-  const children = new Map<string, string[]>();
-  for (const edge of (edges.data ?? []) as { id: string; parent_id: string | null }[]) {
-    if (edge.parent_id) children.set(edge.parent_id, [...(children.get(edge.parent_id) ?? []), edge.id]);
+  if (under?.error) throw postLayerError("getPost", under);
+  type Edge = { id: string; parent_id: string | null; thread_position?: number | null };
+  const children = new Map<string, Edge[]>();
+  for (const edge of (edges.data ?? []) as unknown as Edge[]) {
+    if (edge.parent_id) children.set(edge.parent_id, [...(children.get(edge.parent_id) ?? []), edge]);
   }
-  const below = (postId: string): number => (children.get(postId) ?? []).reduce((sum, child) => sum + 1 + below(child), 0);
+  const below = (postId: string): number => (children.get(postId) ?? []).reduce((sum, child) => sum + (child.thread_position ? 0 : 1) + below(child.id), 0);
+  if (under) return threadOf(row, (under.data ?? []) as unknown as PostRow[], below);
 
   const build = (node: PostRow): PostThread => ({
     ...toPost(node),
@@ -163,6 +179,19 @@ export async function getPost(id: string): Promise<PostThread | null> {
     replies: (node.replies ?? []).map(build),
   });
   return build(row);
+}
+
+/** RP-06: a repost with everything under it, from its rows: its later posts in order, and each post's replies two levels deep. */
+export function threadOf(first: PostRow, rows: readonly PostRow[], below: (postId: string) => number): PostThread {
+  const inside = new Map<string, PostRow[]>();
+  for (const row of rows) if (row.parent_id) inside.set(row.parent_id, [...(inside.get(row.parent_id) ?? []), row]);
+  const build = (row: PostRow, deep: number): PostThread => ({
+    ...toPost(row),
+    replyCount: below(row.id),
+    replies: deep === 0 ? [] : (inside.get(row.id) ?? []).filter((one) => !one.thread_position).map((one) => build(one, deep - 1)),
+  });
+  const later = (inside.get(first.id) ?? []).filter((row) => row.thread_position).sort((a, b) => (a.thread_position ?? 0) - (b.thread_position ?? 0));
+  return { ...build(first, 2), ...(later.length > 0 ? { later: later.map((row) => build(row, 2)) } : null) };
 }
 
 /* ── writing ── */
@@ -403,15 +432,13 @@ export async function getNewReplyCounts(rootIds: readonly string[]): Promise<Rec
   const rows = (marks.data ?? []) as { root_id: string; seen_at: string }[];
   const counts = await Promise.all(
     rows.map(async (mark) => {
-      const response = await db
-        .from("openbuild_posts")
-        .select("id")
-        .eq("root_id", mark.root_id)
-        .not("parent_id", "is", null)
-        .is("hidden_by", null)
-        .neq("author_id", userId)
-        .gt("created_at", mark.seen_at)
-        .limit(NEW_COUNT_PER_TOPIC);
+      const response = await onlyReplies((only) =>
+        only(db.from("openbuild_posts").select("id").eq("root_id", mark.root_id).not("parent_id", "is", null))
+          .is("hidden_by", null)
+          .neq("author_id", userId)
+          .gt("created_at", mark.seen_at)
+          .limit(NEW_COUNT_PER_TOPIC),
+      );
       if (response.error) throw postLayerError("getNewReplyCounts", response);
       return [mark.root_id, ((response.data as unknown[] | null) ?? []).length] as const;
     }),

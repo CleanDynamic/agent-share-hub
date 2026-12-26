@@ -21,8 +21,9 @@ export function useNewReplies(rootId: string, viewerId: string | null): { count:
     const channel = supabase
       .channel(`post-replies-${rootId}-${Math.random().toString(36).slice(2)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "openbuild_posts", filter: `root_id=eq.${rootId}` }, (payload) => {
-        const row = payload.new as { id?: string; parent_id?: string | null; author_id?: string; hidden_by?: string | null } | null;
-        if (!row?.id || !row.parent_id || row.hidden_by || row.author_id === viewerId) return;
+        const row = payload.new as { id?: string; parent_id?: string | null; author_id?: string; hidden_by?: string | null; thread_position?: number | null } | null;
+        // RP-06: a post its writer adds to their thread is not a reply.
+        if (!row?.id || !row.parent_id || row.thread_position || row.hidden_by || row.author_id === viewerId) return;
         setIds((was) => (was.includes(row.id as string) ? was : [...was, row.id as string]));
       })
       .subscribe();

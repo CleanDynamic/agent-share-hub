@@ -6,7 +6,7 @@ import type { AttachmentRole, RemovedWork, RepostRow } from "@/lib/reposts/types
 import { nestNodes } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
 import { AMARA, ANA, KIT, LEE, MAYA, PRIYA, TOM, type PersonRow } from "./people";
-import { CALCULATOR_ID, DRAFT_SESSION, DRAFT_STEP, NODES, SESSION, STEP, ago, calculator, checks, scottish } from "./work";
+import { CALCULATOR_ID, DRAFT_SESSION, DRAFT_STEP, NODES, SESSION, STEP, ago, calculator, checks, payroll, scottish } from "./work";
 
 export type { RepostRow };
 export interface SamplePostRow {
@@ -143,6 +143,26 @@ export function chain(size: Size): { reposts: RepostRow[]; posts: SamplePostRow[
       original(ids.priya, 0, size),
       earlier(ids.ana, ids.priya), original(ids.ana, 1, size),
       earlier(ids.kit, ids.ana), original(ids.kit, 1, size),
+    ],
+  };
+}
+
+/** Picture 14: Kit's own thread of two over Step 4, which nobody has answered: a session and a step of their draft on it. */
+export function kitsThread(): { posts: SamplePostRow[]; attachments: AttachmentRow[] } {
+  const [first, second] = [id(8, 1), id(8, 2)];
+  const draft = nestNodes(payroll.nodes as never) as NodeTree[];
+  const copy = (made: unknown) => made as Record<string, unknown>;
+  return {
+    posts: [
+      ...POSTS,
+      post(first, KIT, 9, WRITING[0].body, { is_repost: true, client_id: id(8, 11) }),
+      post(second, KIT, 9, WRITING[1].body, under(first, { thread_position: 2 })),
+    ],
+    attachments: [
+      ...ATTACHMENTS,
+      original(first, 0, "step"),
+      attachment(first, 1, { kind: "session", role: "own", build_id: payroll.build.id, session_key: DRAFT_SESSION.d1s2, snapshot: copy(draftSessionCopy(draft, DRAFT_SESSION.d1s2, payroll.build as never)) }),
+      attachment(second, 0, { kind: "step", role: "own", build_id: payroll.build.id, node_id: DRAFT_STEP.d1n2, snapshot: copy(partSnapshot(draft.find((row) => row.id === DRAFT_STEP.d1n2)!, payroll.build as never)) }),
     ],
   };
 }

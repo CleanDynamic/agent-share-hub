@@ -12,19 +12,19 @@
 import { currentUserId } from "@/lib/social/types";
 
 import type { RepostCard } from "@/lib/reposts/types";
-import { readCardWork, readDisclosures, readUnderReposts, type CardWork } from "./cardWork";
+import { readCardWork, readDisclosures, readThreadsPassedOn, readUnderReposts, type CardWork } from "./cardWork";
 import { signEntryMedia } from "./media";
 import { readSpaceStaff, readSpacesWith } from "./spaceRoles";
 import { crowdOf, type SpaceCrowd } from "./spacesFeed";
 import { SPACE_COLUMNS, db, postLayerError, toSpace, unique, type Post, type PostThread, type SpaceRow } from "./types";
 import { savedIds } from "./pending";
 
-/** The post and every reply under it, the post first, then the replies in the order they are held. */
+/** The post and every reply under it, the post first (RP-06: then the later posts of its thread, each with its own replies), then the replies in the order they are held. */
 export function flattenThread(thread: PostThread): Post[] {
   const out: Post[] = [];
   const walk = (node: PostThread) => {
     out.push(node);
-    for (const reply of node.replies) walk(reply);
+    for (const reply of [...(node.later ?? []), ...node.replies]) walk(reply);
   };
   walk(thread);
   return out;
@@ -53,6 +53,8 @@ export interface PostPageExtras {
   labelled?: ReadonlySet<string>;
   /** RP-04: what is under the post's words, when it is a repost with words. */
   reposts?: ReadonlyMap<string, RepostCard>;
+  /** RP-06: the thread of the post it is about, when that is a later post. Its own is the page's. */
+  threads?: ReadonlyMap<string, readonly Post[]>;
 }
 
 const FACT_COLUMNS = "id, slug, title, status, creator_id, parent_build_id, source_handle_at_fork";
@@ -94,7 +96,7 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   for (const row of (facts.data ?? []) as { id: string; slug: string | null; title: string | null; status: string; creator_id: string; parent_build_id: string | null; source_handle_at_fork: string | null }[]) {
     factMap.set(row.id, { id: row.id, slug: row.slug, title: row.title, status: row.status, creatorId: row.creator_id, parentBuildId: row.parent_build_id, sourceHandle: row.source_handle_at_fork });
   }
-  return { work, signed, facts: factMap, liked, crowd, labelled, reposts };
+  return { work, signed, facts: factMap, liked, crowd, labelled, reposts, threads: await readThreadsPassedOn(reposts) };
 }
 
 

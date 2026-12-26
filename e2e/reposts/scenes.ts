@@ -3,7 +3,7 @@ import { expect, type Browser, type Locator, type Page } from "@playwright/test"
 
 import type { RepostsShot } from "../../src/pages/dev/repostsShots";
 import { readSample } from "./sample";
-import { noSideways, openCommunity, openFollowing, pressRepost, repostWindow, words, type Community, type Size } from "./shared";
+import { card, noSideways, openCommunity, openFollowing, pressRepost, repostWindow, said, words, type Community, type Size } from "./shared";
 
 type Start = Parameters<typeof openCommunity>[2];
 interface Scene {
@@ -89,6 +89,20 @@ export const thread = async (page: Page) => {
   await expect(page.getByTestId("words-card")).toBeVisible({ timeout: 60_000 });
 };
 
+/** Ana's thread in Following. */
+export const threadCard = async (page: Page): Promise<Locator> => {
+  const ana = card(page, "Ana Reyes").filter({ has: page.getByRole("button", { name: /^Show (more|less)/ }) }).first();
+  await toTop(ana);
+  return ana;
+};
+export const toTop = (node: Locator) => node.evaluate((one) => window.scrollTo(0, one.getBoundingClientRect().top + scrollY - 80));
+export const LATER = "Next is the rounding. I will add it here once it stops losing pennies.";
+/** Kit's own thread of two, for adding to. */
+const ownThread: Scene["start"] = async () => {
+  const { kitsThread } = await readSample();
+  return { start: kitsThread() };
+};
+
 export const SCENES: Record<string, Scene> = {
   "01-feed": feed,
   "02-feed-light": feed,
@@ -136,6 +150,53 @@ export const SCENES: Record<string, Scene> = {
       await pick(page, "repost-what", "This session");
       await repostWindow(page).getByRole("button", { name: "Close" }).click();
       await expect(page.getByRole("alertdialog", { name: "Keep these words?" })).toBeVisible();
+    },
+  },
+  "11-thread-writing": {
+    start: writing,
+    go: async (page, _community, size) => {
+      const { WRITING } = await readSample();
+      await write(page);
+      await words(page).fill(WRITING[0].body);
+      await repostWindow(page).getByTestId("add-post").click();
+      await page.keyboard.type(WRITING[1].body);
+      const choices = await openDraft(page);
+      await tick(choices, "Step 2 · Write the payslip engine");
+      await expect(repostWindow(page).getByTestId("own-step")).toHaveCount(1);
+      await closeMenu(page, size);
+    },
+  },
+  "13-thread-open-in-feed": {
+    go: async (page) => {
+      await openFollowing(page);
+      const ana = await threadCard(page);
+      await ana.getByRole("button", { name: /^Show more/ }).click();
+      await expect(ana.getByTestId("later-post")).toHaveCount(2);
+      await toTop(ana);
+    },
+  },
+  "14-thread-add-later": {
+    start: ownThread,
+    go: async (page, { sample }) => {
+      const { KIT } = await readSample();
+      const first = sample.tables.posts.find((post) => post.is_repost && post.author_id === KIT.id)!;
+      await page.goto(`/openbuilds/topics/${first.id}`, { waitUntil: "load" });
+      await expect(page.getByTestId("later-post")).toHaveCount(1, { timeout: 60_000 });
+      await page.getByRole("button", { name: "Add to the thread" }).click();
+      const next = page.getByRole("textbox", { name: "Next post" });
+      await next.fill(LATER);
+      await page.getByRole("button", { name: "Post", exact: true }).click();
+      await said(page, "Posted");
+      await expect(page.getByTestId("later-post")).toHaveCount(2);
+    },
+  },
+  "15-thread-page": { long: true, go: async (page) => { await thread(page); await drawAll(page); } },
+  "16-thread-page-light": { long: true, go: async (page) => { await thread(page); await drawAll(page); } },
+  "19-repost-one-post": {
+    go: async (page) => {
+      await thread(page);
+      await pressRepost(page.getByTestId("later-post").last());
+      await expect(repostWindow(page).getByTestId("post-place")).toHaveText("Post 3 of 3");
     },
   },
   "12-attach-menu": {

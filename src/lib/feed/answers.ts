@@ -7,6 +7,7 @@
 import { headingOfRow } from "@/lib/openbuilds/buildReply";
 import { readTitleWith } from "@/lib/openbuilds/postColumns";
 import { db, postLayerError, unique } from "@/lib/openbuilds/types";
+import { onlyReplies } from "@/lib/reposts/leaveOut";
 
 /** How long after posting a build its reply still belongs to the same act. */
 export const ONE_ACT_MS = 10 * 60_000;
@@ -53,14 +54,20 @@ export async function readFeedAnswers(builds: readonly { id: string; makerId: st
   const ids = unique(builds.map((build) => build.id)).slice(0, ANSWERS_MAX);
   if (ids.length === 0) return new Map();
   const response = await readTitleWith((extra) =>
-    db
-      .from("post_attachments")
-      .select(`build_id, post:openbuild_posts!inner(id, root_id, parent_id, author_id, created_at, hidden_by, root:root_id(body, hidden_by${extra}, post_spaces(space:spaces(name))))`)
-      .eq("kind", "build")
-      .in("build_id", ids)
-      .not("post.parent_id", "is", null)
-      .is("post.hidden_by", null)
-      .limit(200),
+    onlyReplies(
+      (only) =>
+        only(
+          db
+            .from("post_attachments")
+            .select(`build_id, post:openbuild_posts!inner(id, root_id, parent_id, author_id, created_at, hidden_by, root:root_id(body, hidden_by${extra}, post_spaces(space:spaces(name))))`)
+            .eq("kind", "build")
+            .in("build_id", ids)
+            .not("post.parent_id", "is", null),
+        )
+          .is("post.hidden_by", null)
+          .limit(200),
+      "post.thread_position",
+    ),
   );
   if (response.error) throw postLayerError("readFeedAnswers", response);
   return answersOf((response.data ?? []) as unknown as AnswerRow[], builds);

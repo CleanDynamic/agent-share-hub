@@ -11,11 +11,24 @@ export interface RepostThing {
   slug?: string | null;
 }
 
+/** RP-06: a post of the reader's own, to delete. */
+export interface OwnPost {
+  id: string;
+  /** It is the first of a thread, which goes with it. */
+  thread: boolean;
+  /** What a repost with words is about: one fewer has reposted it. */
+  about: RepostTarget | null;
+}
+
 export interface Reposts {
+  /** The reader, or null signed out. */
+  me: string | null;
   /** Open the window on it. */
   open: (thing: RepostThing) => void;
   /** Take a plain repost of it back. */
   undo: (thing: RepostThing) => void;
+  /** RP-06: ask once, then delete it. */
+  remove: (post: OwnPost) => void;
 }
 
 export const RepostsContext = createContext<Reposts | null>(null);

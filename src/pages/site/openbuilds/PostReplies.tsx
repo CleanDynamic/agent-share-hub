@@ -27,12 +27,12 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
+import { replyAnchor } from "@/lib/reposts/threads";
 import { BLOCK_COPY, isCollapsed } from "@/lib/settings/blocks";
 
 import type { ReplyItem, StepSource } from "./postModel";
 
-/** UX-07 P5: a reply's element id, the address's `#reply-<id>` (replyHref). */
-export const replyAnchor = (replyId: string): string => `reply-${replyId}`;
+export { replyAnchor };
 
 /** A menu opened from the page stands above the page's own layers. */
 export const MENU_Z = 80;
@@ -185,6 +185,11 @@ export function ReplyAnatomy({ reply, children, phone = false }: { reply: ReplyI
             ) : null}
           </div>
         </div>
+        {reply.answering ? (
+          <p data-testid="reply-answering" style={{ ...plain, fontSize: 13, lineHeight: "18px", color: t.label }}>
+            {reply.answering}
+          </p>
+        ) : null}
         {reply.body ? <p style={{ ...plain, marginTop: 4, fontSize: 15, lineHeight: "20px", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><ReferenceText text={reply.body} /></p> : null}
         <Attachments attachments={reply.attachments} />
         {reply.aiLabel ? (

@@ -341,7 +341,7 @@ export default function LibraryPage() {
           return [
             {
               id: item.id,
-              card: post && extras ? toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, reposts: extras.reposts, now, hrefOf: (entry) => topicHref(entry.id), strip: false }) : null,
+              card: post && extras ? toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, reposts: extras.reposts, threads: extras.threads, now, hrefOf: (entry) => topicHref(entry.id), strip: false }) : null,
               title: itemTitle(item),
               onUnsave: () => void unsaveTopic(item.id),
             },
