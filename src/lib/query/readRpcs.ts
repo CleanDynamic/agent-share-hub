@@ -56,4 +56,6 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "add_to_thread",
   "delete_own_post",
   "remove_my_work",
+  // RP-08: a comment with the writer's own work on it.
+  "add_build_comment",
 ]);

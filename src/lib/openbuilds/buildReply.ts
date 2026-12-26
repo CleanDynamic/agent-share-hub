@@ -9,6 +9,7 @@
 import { plainWords } from "@/lib/references/references";
 import { createReply } from "./posts";
 import { db, postLayerError } from "./types";
+import { POST_OF_WORK } from "./workOfPost";
 import { currentUserId } from "@/lib/social/types";
 
 export const BUILD_REPLY_COPY = {
@@ -60,7 +61,7 @@ export async function postBuildReply(postId: string, buildId: string): Promise<s
   const me = await currentUserId();
   const have = await db
     .from("post_attachments")
-    .select("post_id, post:openbuild_posts!inner(id, root_id, author_id)")
+    .select(`post_id, post:${POST_OF_WORK}!inner(id, root_id, author_id)`)
     .eq("build_id", buildId)
     .eq("kind", "build")
     .eq("post.root_id", postId)
@@ -86,7 +87,7 @@ interface SharedRow {
 export async function sharedInReplyOf(buildId: string, makerId: string): Promise<SharedInReply | null> {
   const response = await db
     .from("post_attachments")
-    .select("post:openbuild_posts!inner(id, root_id, parent_id, author_id, hidden_by, created_at, root:root_id(title, body, hidden_by))")
+    .select(`post:${POST_OF_WORK}!inner(id, root_id, parent_id, author_id, hidden_by, created_at, root:root_id(title, body, hidden_by))`)
     .eq("build_id", buildId)
     .eq("kind", "build")
     .eq("post.author_id", makerId)

@@ -11,15 +11,17 @@ import { CALCULATOR_ID, DRAFT_SESSION, DRAFT_STEP, NODES, SESSION, STEP, ago, ca
 export type { RepostRow };
 export interface SamplePostRow {
   id: string; author_id: string; parent_id: string | null; root_id: string; body: string; title: string | null; kind: string | null; tags: string[]; about_build_id: null; about_node_id: null;
-  is_repost: boolean; thread_position: number | null; client_id: string | null; deleted_at: string | null; hidden_by: null; hidden_reason: null; pinned_by: null; pinned_at: null; answered_at: null;
+  is_repost: boolean; thread_position: number | null; client_id: string | null; deleted_at: string | null; hidden_by: string | null; hidden_reason: string | null; pinned_by: null; pinned_at: null; answered_at: null;
   like_count: number; reply_count: number; created_at: string; updated_at: string;
 }
 export interface AttachmentRow {
   post_id: string; position: number; kind: "build" | "session" | "step" | "post"; build_id: string | null; node_id: string | null; part_key: null; session_key: string | null; ref_post_id: string | null;
   media_path: null; media_kind: null; snapshot: Record<string, unknown> | null; role: AttachmentRole | null; removed: RemovedWork | null; seen_steps: number | null;
+  /** Set by a moderator or a site admin: a row so marked is read only by the post's writer. */
+  hidden_by?: string | null;
 }
 
-const id = (group: number, n: number) => `c${group}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+export const id = (group: number, n: number) => `c${group}000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 /** The posts by the names the prototype gave them. */
 export const POST = {
   help: id(1, 1), thread: id(1, 2), thread2: id(1, 3), thread3: id(1, 4), priyaOnStep: id(1, 5), anaOnSession: id(1, 6),
@@ -36,12 +38,12 @@ export const WORDS = {
   session: "If you only read one session of this, read this one. Prompt, engine, 40 checked cases, then property tests. That order is why it can be trusted with real numbers.",
 } as const;
 
-const post = (postId: string, author: PersonRow, minutes: number, body: string, extra: Partial<SamplePostRow> = {}): SamplePostRow => ({
+export const post = (postId: string, author: PersonRow, minutes: number, body: string, extra: Partial<SamplePostRow> = {}): SamplePostRow => ({
   id: postId, author_id: author.id, parent_id: null, root_id: extra.parent_id ?? postId, body, title: null, kind: null, tags: [], about_build_id: null, about_node_id: null,
   is_repost: false, thread_position: null, client_id: null, deleted_at: null, hidden_by: null, hidden_reason: null, pinned_by: null, pinned_at: null, answered_at: null,
   like_count: 0, reply_count: 0, created_at: ago(minutes), updated_at: ago(minutes), ...extra,
 });
-const under = (parent: string, extra: Partial<SamplePostRow> = {}): Partial<SamplePostRow> => ({ parent_id: parent, root_id: parent, ...extra });
+export const under = (parent: string, extra: Partial<SamplePostRow> = {}): Partial<SamplePostRow> => ({ parent_id: parent, root_id: parent, ...extra });
 
 export const POSTS: readonly SamplePostRow[] = [
   // Maya's request, in Apps and coding, which Lee passes on.
@@ -70,17 +72,17 @@ export const ENGINE_STEPS = 3;
 /** Step 4 as it is kept with words over it: what the database copies, which is `partSnapshot` to the letter (src/test/copyStep.test.ts). */
 const stepFour = (): Record<string, unknown> => partSnapshot((nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[]).find((row) => row.id === STEP[9]) as NodeTree, calculator as never) as unknown as Record<string, unknown>;
 
-const attachment = (postId: string, position: number, extra: Partial<AttachmentRow> & Pick<AttachmentRow, "kind">): AttachmentRow => ({
+export const attachment = (postId: string, position: number, extra: Partial<AttachmentRow> & Pick<AttachmentRow, "kind">): AttachmentRow => ({
   post_id: postId, position, build_id: null, node_id: null, part_key: null, session_key: null, ref_post_id: null, media_path: null, media_kind: null, snapshot: null, role: null, removed: null, seen_steps: null, ...extra,
 });
-type Size = "build" | "session" | "step";
+export type Size = "build" | "session" | "step";
 /** The one original of a repost with words: a step with its copy, a session and a build live. */
-const original = (postId: string, position: number, kind: Size): AttachmentRow =>
+export const original = (postId: string, position: number, kind: Size): AttachmentRow =>
   attachment(postId, position, {
     kind, role: "original", build_id: CALCULATOR_ID,
     ...(kind === "step" ? { node_id: STEP[9], snapshot: stepFour() } : kind === "session" ? { session_key: SESSION.engine, seen_steps: ENGINE_STEPS } : null),
   });
-const earlier = (postId: string, of: string) => attachment(postId, 0, { kind: "post", role: "earlier", ref_post_id: of });
+export const earlier = (postId: string, of: string) => attachment(postId, 0, { kind: "post", role: "earlier", ref_post_id: of });
 
 export const ATTACHMENTS: readonly AttachmentRow[] = [
   original(POST.thread, 0, "step"),
@@ -93,7 +95,7 @@ export const ATTACHMENTS: readonly AttachmentRow[] = [
 const target = (row: Pick<RepostRow, "target_kind" | "build_id" | "session_key" | "node_id" | "post_id">) =>
   ({ build: `build:${row.build_id}`, session: `session:${row.build_id}:${row.session_key}`, step: `step:${row.node_id}`, post: `post:${row.post_id}` })[row.target_kind];
 let made = 0;
-const repost = (who: PersonRow, minutes: number, what: Partial<RepostRow> & Pick<RepostRow, "target_kind">): RepostRow => {
+export const repost = (who: PersonRow, minutes: number, what: Partial<RepostRow> & Pick<RepostRow, "target_kind">): RepostRow => {
   const row = { build_id: null, session_key: null, node_id: null, post_id: null, ...what };
   return { ...row, id: id(3, ++made), user_id: who.id, target_key: target(row), created_at: ago(minutes), first_at: ago(minutes), undone_at: null };
 };

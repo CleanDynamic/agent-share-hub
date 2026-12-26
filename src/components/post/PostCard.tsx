@@ -19,6 +19,8 @@ import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReferenceText } from "@/components/references/ReferenceText";
+import { Gone } from "@/components/reposts/repostParts";
+import { useRemoveMyWork, type RemoveMyWork } from "@/components/reposts/useRemoveMyWork";
 import { WordsCard, type WordsCardProps } from "@/components/reposts/WordsCard";
 import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
@@ -159,6 +161,7 @@ export function AttachmentView({ attachment, onPickTile, renderTile, after }: { 
   if (attachment.kind === "step" || attachment.kind === "piece") return <AttachedStep attachment={attachment} after={after} />;
   if (attachment.kind === "link") return <UnfoldedPiece to={attachment.to} />;
   if (attachment.kind === "picture") return <PicturesBlock pictures={[attachment]} />;
+  if (attachment.kind === "gone") return <Gone>{attachment.text}</Gone>;
   if (attachment.kind === "line") {
     return (
       <div style={{ ...tileBox, padding: "12px 14px", borderRadius: 12, border: 0, background: t.module, ...plain, fontSize: 13 }}>{attachment.text}</div>
@@ -177,7 +180,7 @@ export function AttachmentView({ attachment, onPickTile, renderTile, after }: { 
 }
 
 /** The `···` menu: Pin and Hide for moderators (Hide asks for its reason in one field); UX-09 P8: Report for everyone but the author. */
-function ModerationMenu({ card, moderation, onAsk, onMove, onReport, onMessage, onBlock }: { card: PostCardData; moderation?: CardModeration; onAsk: () => void; onMove?: () => void; onReport?: () => void; onMessage?: PostCardProps["onMessage"]; onBlock?: PostCardProps["onBlock"] }) {
+function ModerationMenu({ card, moderation, onAsk, onMove, takeOut, onReport, onMessage, onBlock }: { card: PostCardData; takeOut?: RemoveMyWork; moderation?: CardModeration; onAsk: () => void; onMove?: () => void; onReport?: () => void; onMessage?: PostCardProps["onMessage"]; onBlock?: PostCardProps["onBlock"] }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -192,6 +195,7 @@ function ModerationMenu({ card, moderation, onAsk, onMove, onReport, onMessage, 
           </>
         ) : null}
         {onMessage ? <DropdownMenuItem onSelect={onMessage.onSelect}>{onMessage.label}</DropdownMenuItem> : null}
+        {takeOut ? <DropdownMenuItem onSelect={takeOut.onSelect}>{takeOut.label}</DropdownMenuItem> : null}
         {onReport ? <DropdownMenuItem onSelect={onReport}>Report</DropdownMenuItem> : null}
         {onBlock ? <DropdownMenuItem onSelect={onBlock.onSelect}>{onBlock.label}</DropdownMenuItem> : null}
       </DropdownMenuContent>
@@ -285,6 +289,8 @@ function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, r
   ) : undefined;
   const [asking, setAsking] = useState(false);
   const [moving, setMoving] = useState(false);
+  const myWorkIn = useRemoveMyWork();
+  const takeOut = compact || isChecking(card) ? undefined : myWorkIn(card.id, card.takeOut);
   const [more, setMore] = useState(false);
   /* CM-04: the post page knows Answered from its own read (it can change there); a list knows it from the card. A card that knows
      neither (an old shape) keeps "Not answered" for a post still open. */
@@ -348,8 +354,8 @@ function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, r
           </div>
           {phone ? (
             <PhoneMore onPress={() => setMore(true)} />
-          ) : moderation || onReport || onMessage || onBlock ? (
-            <ModerationMenu card={card} moderation={moderation} onAsk={() => setAsking(true)} onMove={() => setMoving(true)} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />
+          ) : moderation || takeOut || onReport || onMessage || onBlock ? (
+            <ModerationMenu card={card} moderation={moderation} onAsk={() => setAsking(true)} onMove={() => setMoving(true)} takeOut={takeOut} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />
           ) : null}
         </div>
         {phone ? (
@@ -361,6 +367,7 @@ function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, r
             items={[
               ...(moderation ? [card.pinned ? { label: "Unpin", onSelect: moderation.onUnpin } : { label: "Pin", onSelect: moderation.onPin }, card.hidden ? { label: "Unhide", onSelect: moderation.onUnhide } : { label: "Hide", onSelect: () => setAsking(true) }, ...(moderation.move ? [{ label: MOVE_COPY.item, onSelect: () => setMoving(true) }] : [])] : []),
               ...(onMessage ? [{ label: onMessage.label, onSelect: onMessage.onSelect }] : []),
+              ...(takeOut ? [takeOut] : []),
               ...(onReport ? [{ label: "Report", onSelect: onReport, tone: "danger" as const }] : []),
               ...(onBlock ? [{ label: onBlock.label, onSelect: onBlock.onSelect, tone: "danger" as const }] : []),
             ]}

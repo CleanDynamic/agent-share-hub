@@ -1,18 +1,24 @@
 // RP-02 Part 6: what the database answers about the sample community, worked out over the seed's own rows, so a test, a dev page or a walk can
-// press Repost and see what the site would. It follows the rules of supabase/migrations/2027011512*_rp02_* for the sample's people: nobody in
-// it is blocked or private, so those answers come from the SQL tests. DEV ONLY.
+// press Repost and see what the site would. It follows supabase/migrations/2027011512*_rp02_*; who may read what is in rules.ts (RP-09). Nobody
+// in it is private, so that answer comes from the SQL tests. DEV ONLY.
 import { stepCopy } from "../../../../supabase/functions/_shared/steps/copy";
 import { targetKey, type RepostRow, type RepostTarget } from "@/lib/reposts/types";
 import { COMMENTS, COMMENT_WORK, type CommentRow, type CommentWorkRow } from "./comments";
 import { sampleFeeds } from "./feed";
 import { KIT, PEOPLE } from "./people";
 import { ATTACHMENTS, POSTS, REPOST_COUNTS, REPOSTS, type AttachmentRow, type SamplePostRow } from "./posts";
-import { BUILDS, NODES, NOW } from "./work";
+import { sampleRules, type BlockRow, type Pointer, type SampleTables } from "./rules";
+import { BUILDS, NODES, NOW, type BuildRow, type NodeRow } from "./work";
 
 type Json = Record<string, unknown>;
 type Piece = Partial<AttachmentRow> & Pick<AttachmentRow, "kind">;
 type SentPost = { body?: string; attachments?: Piece[] };
-type SentTarget = { kind: RepostTarget["kind"]; build_id: string | null; session_key: string | null; node_id: string | null; post_id: string | null };
+type SentTarget = Pointer;
+/** What a walk or a test starts from, where it isn't the sample as it is. */
+export interface SampleStart {
+  reposts?: readonly RepostRow[]; posts?: readonly SamplePostRow[]; attachments?: readonly AttachmentRow[]; builds?: readonly BuildRow[]; nodes?: readonly NodeRow[];
+  blocks?: readonly Omit<BlockRow, "id">[]; hiddenSteps?: readonly string[];
+}
 
 /** A refusal, as the database raises it: plain words with code P0001, and 42501 for something that is someone else's. */
 export class Refused extends Error {
@@ -30,12 +36,18 @@ const targetOf = (t: SentTarget): RepostTarget =>
 const keyOfPiece = (row: AttachmentRow): string => targetKey(targetOf({ kind: row.kind, build_id: row.build_id, session_key: row.session_key, node_id: row.node_id, post_id: row.ref_post_id }));
 
 /** The sample's rows, and each function of RP-02 over them, by name: `rpcs` is what e2e/a11y/fakeDb.ts takes. `reader` is who is signed in. */
-export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?: readonly SamplePostRow[]; attachments?: readonly AttachmentRow[] } = {}, reader: string = KIT.id) {
+export function repostsDatabase(start: SampleStart = {}, reader: string = KIT.id) {
   const reposts = (start.reposts ?? REPOSTS).map((row) => ({ ...row }));
   const posts = (start.posts ?? POSTS).map((row) => ({ ...row }));
   const attachments = (start.attachments ?? ATTACHMENTS).map((row) => ({ ...row }));
   const comments: CommentRow[] = COMMENTS.map((row) => ({ ...row }));
   const commentWork: CommentWorkRow[] = COMMENT_WORK.map((row) => ({ ...row }));
+  const builds = (start.builds ?? BUILDS).map((row) => ({ ...row }));
+  const nodes = (start.nodes ?? NODES).map((row) => ({ ...row }));
+  const blocks = (start.blocks ?? []).map((row, i) => ({ ...row, id: `ca000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}` }));
+  const tables: SampleTables = { reposts, posts, attachments, comments, commentWork, builds, nodes, blocks, hiddenSteps: new Set(start.hiddenSteps) };
+  const rules = sampleRules(tables, reader);
+  const { posted, problem } = rules;
   let made = 0;
   const newId = () => `c9000000-0000-4000-8000-${String(++made).padStart(12, "0")}`;
   const now = () => new Date(NOW + made * 1000).toISOString();
@@ -43,21 +55,14 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
     const person = PEOPLE.find((one) => one.id === id)!;
     return { id: person.id, username: person.username, display_name: person.display_name, avatar_url: person.avatar_url };
   };
-  const postOf = (id: unknown) => posts.find((post) => post.id === id);
-  const posted = (id: unknown) => BUILDS.find((build) => build.id === id && build.status !== "draft");
+  const postOf = rules.post;
 
   const standing = (key: string) =>
-    reposts.filter((row) => row.target_key === key && row.undone_at === null).length + attachments.filter((row) => row.role === "original" && !row.removed && keyOfPiece(row) === key && !postOf(row.post_id)?.deleted_at).length;
+    reposts.filter((row) => row.target_key === key && row.undone_at === null && !(row.node_id && tables.hiddenSteps.has(row.node_id))).length +
+    attachments.filter((row) => row.role === "original" && !row.removed && !row.hidden_by && keyOfPiece(row) === key && !postOf(row.post_id)?.deleted_at && !postOf(row.post_id)?.hidden_by).length;
   /** `REPOST_COUNTS` is everyone's; the sample holds only some of them. What changes here is added to it. */
   const before = new Map(Object.keys(REPOST_COUNTS).map((key) => [key, standing(key)]));
   const countOf = (key: string) => (before.has(key) ? REPOST_COUNTS[key] + standing(key) - before.get(key)! : standing(key));
-
-  function problem(t: SentTarget): string | null {
-    if (t.kind === "post") return !postOf(t.post_id) || postOf(t.post_id)?.deleted_at ? "That post is gone." : null;
-    if (!posted(t.build_id)) return "That work is not posted, so it can't be reposted.";
-    if (t.kind === "step" && !NODES.some((node) => node.id === t.node_id && node.build_id === t.build_id)) return "That step is not in that build.";
-    return null;
-  }
 
   function toggle_repost(args: Json): boolean {
     const t: SentTarget = { kind: args._kind as SentTarget["kind"], build_id: (args._build as string) ?? null, session_key: (args._session as string) ?? null, node_id: (args._node as string) ?? null, post_id: (args._post as string) ?? null };
@@ -106,7 +111,7 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
     const first = write(p.posts[0], { is_repost: true, client_id: p.client_id }, at + 1);
     if (under) attach(first, 0, { kind: "post", ref_post_id: p.target.post_id, role: "earlier" });
     const build = posted(original.build_id);
-    const copy = original.kind === "step" && build ? stepCopy({ stamp: "", build: { id: build.id, title: build.title, slug: build.slug, creator_id: build.creator_id }, nodes: NODES.filter((node) => node.build_id === build.id) }, original.node_id!) : null;
+    const copy = original.kind === "step" && build ? stepCopy({ stamp: "", build: { id: build.id, title: build.title, slug: build.slug, creator_id: build.creator_id }, nodes: nodes.filter((node) => node.build_id === build.id) }, original.node_id!) : null;
     attach(first, at, { kind: original.kind, build_id: original.build_id, node_id: original.node_id, session_key: original.session_key, ref_post_id: original.post_id, role: "original", snapshot: copy, seen_steps: original.kind === "session" ? (p.seen_steps ?? null) : null });
     p.posts.slice(1).forEach((post, i) => write(post, { parent_id: first, thread_position: i + 2 }, 0));
     return first;
@@ -145,19 +150,21 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
 
   function remove_my_work(args: Json): null {
     const row = attachments.find((one) => one.post_id === args._post && one.position === args._position);
-    if (!row?.build_id || BUILDS.find((build) => build.id === row.build_id)?.creator_id !== reader) return refuse("Only its builder takes work out of a post.", "42501");
+    if (!row?.build_id || ![rules.build(row.build_id)?.creator_id, rules.ownerOf(row as Pointer)].includes(reader)) return refuse("Only its builder takes work out of a post.", "42501");
+    if (row.snapshot?.suggestion) refuse("A suggestion is its writer's, so it stays.");
     Object.assign(row, { build_id: null, node_id: null, part_key: null, session_key: null, snapshot: null, seen_steps: null, removed: "builder" });
     return null;
   }
 
   const wordsOf = (id: string | null): Json => {
     const post = postOf(id);
-    if (!post || post.deleted_at) return { state: "removed" };
+    const why = rules.withheld(post);
+    if (!post || why) return { state: why };
     return { state: "ok", id: post.id, root_id: post.root_id, title: post.title, kind: post.kind, body: post.body, created_at: post.created_at, reply_count: post.reply_count, is_repost: post.is_repost, author: personOf(post.author_id) };
   };
   function get_repost_cards(args: Json): Json[] {
     return (args.p_ids as string[]).flatMap((id) => {
-      if (!postOf(id) || postOf(id)?.deleted_at) return [];
+      if (rules.withheld(postOf(id))) return [];
       const earlier: Json[] = [];
       for (let at: string | null = id; at && earlier.length < 10; ) {
         const link = attachments.find((row) => row.post_id === at && row.role === "earlier");
@@ -171,8 +178,8 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
         ? null
         : row.kind === "post"
           ? { ...wordsOf(row.ref_post_id), of: "post" }
-          : row.removed || !build
-            ? { of: row.kind, state: row.removed ?? "build" }
+          : rules.gone(row) || !build
+            ? { of: row.kind, state: rules.gone(row) }
             : { of: row.kind, state: "ok", build_id: build.id, build_slug: build.slug, build_title: build.title, posted_at: build.published_at, node_id: row.node_id, session_key: row.session_key, seen_steps: row.seen_steps, snapshot: row.snapshot, author: personOf(build.creator_id) };
       return [{ post_id: id, earlier, original }];
     });
@@ -187,7 +194,7 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
     if (!body && pieces.length === 0) refuse("A comment needs words or work.");
     const id = newId();
     const work = pieces.map((piece, position): CommentWorkRow => {
-      const build = BUILDS.find((one) => one.id === piece.build_id);
+      const build = rules.build(piece.build_id);
       if (build?.creator_id !== reader) refuse("You can attach only your own work.");
       if (build?.status === "draft" && !piece.snapshot) refuse("Work from a draft needs a copy taken when it is attached.");
       return { comment_id: id, position, kind: piece.kind, build_id: piece.build_id ?? null, session_key: piece.session_key ?? null, node_id: piece.node_id ?? null, removed: null, snapshot: build?.status === "draft" ? (piece.snapshot ?? null) : null };
@@ -208,5 +215,5 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
     return kept ? "kept" : "deleted";
   }
 
-  return { tables: { reposts, posts, attachments, comments, commentWork }, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards, add_build_comment, delete_build_comment, ...sampleFeeds({ reposts, posts, attachments }, reader) } };
+  return { tables, reads: rules.reads, happens: rules.happens, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards, add_build_comment, delete_build_comment, ...sampleFeeds(tables, reader, rules) } };
 }

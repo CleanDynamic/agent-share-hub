@@ -14,7 +14,7 @@ export const EVENT_COLUMNS =
   "id, build_id, ordinal, occurred_at, kind, payload, phase, phase_title, visibility, produced_node_id, created_at";
 
 /** A build with more events than this has a capture problem, not a page. */
-const EVENT_LIMIT = 2000;
+export const EVENT_LIMIT = 2000;
 
 export interface GetEventsOptions {
   /** Include events the creator has hidden. Defaults to false. */

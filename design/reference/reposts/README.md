@@ -23,7 +23,7 @@ The reference for the RP series (`design/prompts/rp-series/`). It holds the deci
 | `21-session-top` to `24-session-end` | A whole session in the viewer: the scroll, the jump list, one step's comments, the end |
 | `25-states` | Changed since, Step removed, Removed by the builder, Post removed, Post from someone you blocked |
 
-Where a picture's sample words and this README disagree, this README wins.
+Where a picture's sample words and this README disagree, this README wins. The site as built is beside each picture in `design/audits/rp/rp-10/`.
 
 ## Decisions
 
@@ -36,9 +36,9 @@ Where a picture's sample words and this README disagree, this README wins.
 7. **One original, full width.** A card shows the newest words, one earlier person's words, "1 earlier post" for anything older, and one original tile. No boxes inside boxes.
 8. **The original never grows.** Reposting a repost of a step keeps that step as the original. It never becomes the build.
 9. **Replies go to the person who wrote the words.** Replies to a plain repost go to the original. Replies under words about a request for help go to that request.
-10. **Builders can't turn off reposts with words.** The composer's "Others can start posts from this build" (`builds.allow_as_post_source`) keeps its present meaning, posts in spaces, and does not apply to reposts. A builder can take their work out of one post, or block the person.
+10. **Builders can't turn off reposts with words.** The composer's "Others can start posts from this build" (`builds.allow_as_post_source`) keeps its present meaning, posts in spaces, and does not apply to reposts. A builder can take their work out of one post ("Remove my work from this post", in that post's own menu), or block the person.
 11. **Comments can't be reposted.** They keep Copy link.
-12. **Your own work goes with your words.** Whole sessions, steps, or one tile inside a step ("Step 2.1"), from a draft or a posted build. In reposts, each post of a thread, replies, and comments on a build, session or step. All use the reply box's Attach work menu (`AttachWorkContent`).
+12. **Your own work goes with your words.** Whole sessions, steps, or one tile inside a step ("Step 2.1"), from a draft or a posted build. In reposts, each post of a thread, replies, and comments on a build, session or step. A comment takes a build, a session or a step, not a part. All use the reply box's Attach work menu (`AttachWorkContent`).
 13. **Work from a draft is a copy.** It is taken when it is posted, the draft stays private, and the box says so first. Later edits, or deleting the draft, change nothing already shared.
 14. **Threads.** Up to 10 posts (`MAX_THREAD_POSTS`), by one person. Each post holds its own words and work and can be liked, replied to and reposted. In the feed a thread is one card with one action row. Adding to it later never moves it.
 15. **A whole session is read by scrolling.** No swipe closes it or changes session. Close, Previous session and Next session are buttons. The step viewer keeps its swiping.
@@ -49,7 +49,7 @@ Where a picture's sample words and this README disagree, this README wins.
 
 ## Stored shapes
 
-All of it is in RP-02's migrations: written, never applied. Until they are applied, `repostsLive()` is false and the site looks as it does today.
+All of it is in RP-02's five migrations (`supabase/migrations/20270115120000` to `20270115120400`), applied on 25 December 2026. `repostsLive()` asks once whether they answer, and a database without them shows the site as it was before the series.
 
 ```
 reposts                                  -- plain reposts only
@@ -64,6 +64,9 @@ openbuild_posts  +  is_repost boolean not null default false   -- a root only
                  +  client_id uuid null, unique (author_id, client_id)   -- a retry never posts twice
                  +  deleted_at timestamptz null
 
+step_copies                              -- a step's copy, made by the edge function copy-step from the step itself
+  node_id, stamp, snapshot, made_at                 -- the database takes it from here when a step is reposted with words. No browser reads or writes it
+
 post_attachments +  kind 'post', with ref_post_id uuid null (ON DELETE SET NULL)
                  +  role 'original' | 'earlier' | 'own'        -- null on attachments that exist today
                  +  removed 'step' | 'session' | 'build' | 'builder' | null
@@ -73,12 +76,15 @@ post_attachments +  kind 'post', with ref_post_id uuid null (ON DELETE SET NULL)
 site_hidden_steps                        -- steps a site admin has hidden: node_id, hidden_by, hidden_at
 
 build_comment_work                       -- the writer's own pieces on a build's comment
-  comment_id, position, kind ('build' | 'session' | 'step'), build_id, session_key, node_id, snapshot, removed
+  comment_id, position, kind ('build' | 'session' | 'step'), build_id, session_key, node_id, snapshot,
+  removed 'step' | 'session' | 'build' | null       -- a builder can't take work out of a comment
 ```
+
+`post_attachments` names `openbuild_posts` twice now, by `post_id` and by `ref_post_id`. A read that embeds one in the other has to say which it means, or it is refused: `WORK_OF_POST` in `src/lib/openbuilds/workOfPost.ts` is the post's own work, and every read uses it.
 
 - **A thread's later posts are children of the first**, `parent_id` the first post's id, by the same author, with `thread_position` set. Every reader that means "a reply" adds `thread_position IS NULL`: the reply count, reply groups in the feed, reply notifications, follows, the profile's Replies.
 - **What a repost with words carries**, in order: the post it answers if there is one (`role 'earlier'`, kind `post`), the original (`role 'original'`), then the writer's own pieces (`role 'own'`). The older words are read by walking `earlier`, at most ten back. The original is always one read away.
-- **A step in a repost with words keeps a copy**, so the words still make sense after an edit. **The database makes that copy, never the browser**: it is someone else's work under someone else's name, and a copy from the browser could be changed. Sessions and builds are always shown live.
+- **A step in a repost with words keeps a copy**, so the words still make sense after an edit. **The server makes that copy, never the browser**: it is someone else's work under someone else's name, and a copy from the browser could be changed. Sessions and builds are always shown live.
 - **Counts:** a thing's repost count is plain reposts that stand, plus posts that carry it as their original and stand. A repost is not a use: "Used in" leaves out what is reposted, and counts a step someone attaches as their own work.
 - **Hiding:** a site admin who hides a step hides it in every repost with words too, plain reposts of it stop showing, and it can't be reposted. Only a site admin undoes that, and the reposts come back. A space moderator's hide reaches nothing in a repost. The build isn't touched by either.
 
@@ -113,7 +119,9 @@ Added to `design/prompts/cs-series/CONNECTIVITY.md` in RP-00.
 | Attach work | Put your own build, session or step in a post, reply or comment |
 | Snapshot | The copy of a draft's piece, with its day |
 
-On screen: Repost, Undo repost, Add your words, Add another post, Add to the thread, Attach work, This step, This session, Whole build, Their post, Followers, Post 3 of 3, 1 earlier post, Hide earlier posts, End of session, Previous session, Next session, Back to the session. "Tom Okafor reposted", "Tom Okafor and Ana Reyes reposted", "Tom Okafor and 4 others reposted", "You reposted", "Reposted by the builder".
+Every string is in `REPOST_COPY` (`src/lib/reposts/copy.ts`), and the session reader's in `SESSION_VIEWER_COPY`. `src/lib/reposts/words.test.ts` fails on any word in the Out list.
+
+On screen: Repost, Undo repost, Add your words, Add another post, Add to the thread, Attach work, This step, This session, Whole build, Their post, This post, Followers, Post 3 of 3, 1 earlier post, Hide earlier posts, Reposts (a profile's filter), Next post, Delete post, Delete thread, Remove my work from this post, Open step, Open session, Open build, Open rebuild, Open post, End of session, Previous session, Next session, Back to the session. "Tom Okafor reposted", "Tom Okafor and Ana Reyes reposted", "Tom Okafor and 4 others reposted", "You reposted", "Reposted by the builder".
 
 **Out:** reblog, retweet, quote post, share as a synonym for repost, QRT, viral, reach, impressions. "Quote" stays the word for a comment that quotes a piece.
 
@@ -130,18 +138,22 @@ On screen: Repost, Undo repost, Add your words, Add another post, Add to the thr
 | A key or password found | The post check's own words | Nothing is posted |
 | Draft work in the box | Readers get a copy. The rest of your draft stays private. | |
 | Step edited later | Changed since · See Step 4 now | The copy stays, the link opens the live step |
+| Step edited while the window is open | This step changed. | The tile shows the step as it is now. The words aren't touched |
 | Session changed later | 5 steps now | The session is live. The number is the live count; with no count stored there is no line |
-| Step, session or build gone | Step removed, Session removed, Build removed | The words stay |
-| Builder took the work out | Removed by the builder | The words stay |
-| Earlier post deleted | Post removed | Its place is kept |
-| Someone you blocked | Post from someone you blocked | No name, no way to open it |
-| Someone who blocked you | Post unavailable | Doesn't say why |
+| Step, session or build gone | Step removed, Session removed, Build removed | The words stay. A card already on the screen when a step went offers the nearest one |
+| The build couldn't be read | Couldn't load this build. Try again | Not the same as gone |
+| Builder took the work out | Removed by the builder | The words stay. The builder is asked once first, and it can't be put back in that post |
+| Earlier post deleted | Post removed | Its place is kept. Deleting it takes the way to the posts before it too, so "1 earlier post" is only there while the post nearest the newest words stands |
+| One post of a thread deleted | Post removed | On the thread's page only, and only while other people's replies are under it. The numbers close up |
+| Someone you blocked | Post from someone you blocked. On work: Step, Session or Build from someone you blocked | No name, no way to open it |
+| Someone who blocked you | Post unavailable. On work: Step, Session or Build unavailable | Doesn't say why |
 | Hidden by a moderator | Post hidden | Can't be reposted |
 | Step hidden by a site admin | Step hidden | The words stay. The step can't be reposted, and plain reposts of it don't show |
 
 ## Sizes
 
 - **The window:** 600 wide from 768, 48 from the top, in the step windows' frame. Below 768 full screen, Close at the left and Repost at the right of a 60 high bar, the three controls in a bar above the keyboard.
+- **What a page of cards reads:** the builds behind reposted steps and sessions are read together, in one request (`src/lib/build/readTogether.ts`), so 20 reposts cost Home two more requests than 20 builds at most. The session reader is its own file, brought by the first press.
 - **The feed:** `X_FEED` for every measure. Six lines of the newest words and three of the earlier person's, then cut. The thread's line and squares are `xConnector`'s, as `PostThread` draws them.
 - **A step tile in a card:** the site's step tile, its prompt cut at four lines, one line under it for what it was sent and made. Its title wraps to two lines and is never cut.
 - **The session reader:** a 760 column; the panel is 400 wide from 768; the bar is 56 high and stays.

@@ -9,7 +9,7 @@
 // The router never hears a move between two of these entries: it is the same page, and hearing one would have it scroll and move focus. A link
 // followed from inside a layer goes on from where it is, and leaves the entry behind it.
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 interface Layer {
   close: () => void;
@@ -65,7 +65,10 @@ function onPop(event: PopStateEvent) {
   if (at >= entries) return;
   entries = at;
   event.stopImmediatePropagation();
-  for (const layer of open.splice(at).reverse()) layer.close();
+  // RP-10: one Back closes one layer, the top one. Pressed as a layer opens, it can land on an entry further down: the browser had set off
+  // before the new one was made. What is under the top layer stays, and is given its entry again.
+  if (open.length > at) open.pop()?.close();
+  settle();
 }
 
 /** A move of our own, which nobody hears. */
@@ -115,9 +118,9 @@ export function openLayer(layer: Layer): () => void {
   };
 }
 
-/** While it is mounted, and `on`, Back closes it. */
+/** While it is mounted, and `on`, Back closes it: from the moment it is drawn, so a Back as quick as that is still for it. */
 export function useBackCloses(close: () => void, on = true): void {
   const held = useRef(close);
   held.current = close;
-  useEffect(() => (on ? openLayer({ close: () => held.current() }) : undefined), [on]);
+  useLayoutEffect(() => (on ? openLayer({ close: () => held.current() }) : undefined), [on]);
 }

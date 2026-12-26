@@ -7,6 +7,7 @@
 
 import { pieceAddress } from "@/lib/build/addresses";
 import { resolveStepNames } from "@/lib/notifications/stepNumbers";
+import { POST_OF_WORK } from "@/lib/openbuilds/workOfPost";
 import { stepPhrase } from "@/lib/build/placement";
 import { db, socialError } from "@/lib/social/types";
 
@@ -60,7 +61,7 @@ export function usedSuggestionsOf(rows: readonly UsedRow[], builds: ReadonlyMap<
 export async function listUsedSuggestions(userId: string): Promise<UsedSuggestion[]> {
   const [comments, replies] = await Promise.all([
     db.from("build_comments").select("id, build_id, node_id, used_at, title:snapshot->>title").eq("author_id", userId).eq("work_kind", "suggestion").eq("is_hidden", false).is("deleted_at", null).not("used_at", "is", null).order("used_at", { ascending: false }).limit(USED_SUGGESTIONS_MAX),
-    db.from("post_attachments").select("post_id, position, build_id, node_id, used_at, title:snapshot->>title, post:openbuild_posts!inner(author_id, hidden_by)").eq("post.author_id", userId).is("post.hidden_by", null).not("used_at", "is", null).order("used_at", { ascending: false }).limit(USED_SUGGESTIONS_MAX),
+    db.from("post_attachments").select(`post_id, position, build_id, node_id, used_at, title:snapshot->>title, post:${POST_OF_WORK}!inner(author_id, hidden_by)`).eq("post.author_id", userId).is("post.hidden_by", null).not("used_at", "is", null).order("used_at", { ascending: false }).limit(USED_SUGGESTIONS_MAX),
   ]);
   for (const response of [comments, replies]) if (response.error && !isMissing(response.error)) throw socialError("listUsedSuggestions", response);
   const rows: UsedRow[] = [

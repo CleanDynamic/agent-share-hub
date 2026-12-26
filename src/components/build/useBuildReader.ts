@@ -1,11 +1,13 @@
 /* CS-13b: a build read once for the pieces drawn from it. One read per build per page: every piece of one build shares the query,
-   and the build page's own reads (the same keys) are reused, so a page that draws the build and pieces of it reads it once. */
+   and the build page's own reads (the same keys) are reused, so a page that draws the build and pieces of it reads it once.
+   RP-10: pieces of several builds drawn at the same moment are one request (readTogether.ts). */
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { getBuildBySlug } from "@/lib/build/builds";
+import { PART_COUNTS_KEY } from "@/hooks/useBuildComments";
 import { getMediaForBuild } from "@/lib/build/media";
+import { readBuildTogether } from "@/lib/build/readTogether";
 import type { ReaderMedia } from "@/lib/build/readerSteps";
 import type { Making } from "@/lib/build/making";
 import type { NodeTree } from "@/lib/build/types";
@@ -25,9 +27,27 @@ export interface BuildReading {
   making?: Making | null;
 }
 
+/** The build, under the build page's own key. What came with it is kept too, so nothing that wants its files or its counts asks again. */
+export const buildRecordQuery = (queryClient: QueryClient, slug: string) =>
+  queryOptions({
+    queryKey: ["build", "getBuildBySlug", slug],
+    queryFn: async () => {
+      const { record, with: also } = await readBuildTogether(slug);
+      if (record && also) {
+        queryClient.setQueryData(["build", "getMediaForBuild", record.build.id], also.media);
+        queryClient.setQueryData([PART_COUNTS_KEY, record.build.id], also.counts);
+      }
+      return record;
+    },
+    staleTime: STALE,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
 export function useBuildReader(slug: string | null | undefined, enabled = true): BuildReading {
   const on = enabled && Boolean(slug);
-  const record = useQuery({ queryKey: ["build", "getBuildBySlug", slug], queryFn: () => getBuildBySlug(slug as string), enabled: on, staleTime: STALE, refetchOnWindowFocus: false, retry: false });
+  const queryClient = useQueryClient();
+  const record = useQuery({ ...buildRecordQuery(queryClient, slug ?? ""), enabled: on });
   const id = record.data?.build.id;
   const media = useQuery({ queryKey: ["build", "getMediaForBuild", id], queryFn: () => getMediaForBuild(id as string), enabled: on && Boolean(id), staleTime: STALE, refetchOnWindowFocus: false, retry: false });
   const data = record.data ?? null;

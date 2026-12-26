@@ -16,7 +16,7 @@ const DAY = 24 * HOUR;
 
 export type NodeRow = {
   id: string; build_id: string; parent_id: string | null; position: number; type: string; title: string | null; note: string | null;
-  payload: Record<string, unknown>; source_ref: null; event_id: null; is_gap: boolean; created_at: string; contributor_id: null;
+  payload: Record<string, unknown>; source_ref: null; event_id: null; is_gap: boolean; created_at: string; contributor_id: string | null;
 };
 export type BuildRow = Record<string, unknown> & { id: string; creator_id: string; slug: string; title: string; status: "draft" | "published"; published_at: string | null };
 

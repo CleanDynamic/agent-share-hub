@@ -18,10 +18,13 @@ export interface Scope {
   line: string | null;
 }
 
+/** RP-09: how many steps a session has: the ones the List numbers. The window sends this when a session is reposted with words, and its card, the choice of it and "5 steps now" say it, so the count that was sent and the live one can't be counted two ways. */
+export const sessionSteps = (group: Pick<SessionGroup, "stepNumbers">): number => group.stepNumbers.length;
+
 type Work = Exclude<RepostTarget, { kind: "post" }>;
 
 const keyOf = (group: SessionGroup): string => group.key ?? "";
-const shown = (view: ScopeView | null): SessionGroup[] => (view?.map.groups ?? []).filter((group) => !group.implicit && group.stepNumbers.length > 0);
+const shown = (view: ScopeView | null): SessionGroup[] => (view?.map.groups ?? []).filter((group) => !group.implicit && sessionSteps(group) > 0);
 
 function sessionHolding(view: ScopeView | null, number: string | undefined): SessionGroup | null {
   const top = number?.split(".")[0];
@@ -31,7 +34,7 @@ function sessionHolding(view: ScopeView | null, number: string | undefined): Ses
 function above(work: Work, view: ScopeView | null, number: (id: string) => { number: string; title: string } | null): Scope[] {
   const sessions = shown(view);
   const build: Scope = { target: { kind: "build", buildId: work.buildId }, name: REPOST_COPY.what.build, line: view ? REPOST_COPY.whatLine.build(sessions.length, view.steps.length) : null };
-  const session = (group: SessionGroup): Scope => ({ target: { kind: "session", buildId: work.buildId, sessionKey: keyOf(group) }, name: REPOST_COPY.what.session, line: REPOST_COPY.whatLine.session(group.number, group.stepNumbers.length) });
+  const session = (group: SessionGroup): Scope => ({ target: { kind: "session", buildId: work.buildId, sessionKey: keyOf(group) }, name: REPOST_COPY.what.session, line: REPOST_COPY.whatLine.session(group.number, sessionSteps(group)) });
   if (work.kind === "build") return [build];
   if (work.kind === "session") {
     const group = sessions.find((one) => keyOf(one) === work.sessionKey);

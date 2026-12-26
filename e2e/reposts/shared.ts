@@ -31,19 +31,23 @@ export interface Community {
   errors: string[];
 }
 
+/** RP-09: which rows of a table the reader may read, as row security says. */
+type Reads = Record<string, (row: Row) => boolean>;
+const rowsOf = (db: FakeDb, reads: Reads, table: string): Row[] => (db.tables.get(table) ?? []).filter(reads[table] ?? (() => true));
+
 /** A post as the site reads it: with its author, its work and its spaces. */
-const postShape = (row: Row, db: FakeDb): Row => ({
+const postShape = (reads: Reads) => (row: Row, db: FakeDb): Row => ({
   ...row,
-  replies: (db.tables.get("openbuild_posts") ?? []).filter((one) => one.parent_id === row.id && !one.thread_position).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((one) => postShape(one, db)),
+  replies: rowsOf(db, reads, "openbuild_posts").filter((one) => one.parent_id === row.id && !one.thread_position).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map((one) => postShape(reads)(one, db)),
   author: (db.tables.get("profiles") ?? []).find((person) => person.id === row.author_id) ?? null,
-  attachments: (db.tables.get("post_attachments") ?? []).filter((one) => one.post_id === row.id),
+  attachments: rowsOf(db, reads, "post_attachments").filter((one) => one.post_id === row.id),
   post_spaces: (db.tables.get("post_spaces") ?? []).filter((one) => one.post_id === row.id).map((one) => ({ space_id: one.space_id, space: (db.tables.get("spaces") ?? []).find((space) => space.id === one.space_id) ?? null })),
 });
 
 /** A piece of work as the build page reads who shared it: with its post (`listTopicsAbout`). */
-const attachmentShape = (row: Row, db: FakeDb): Row => {
-  const post = (db.tables.get("openbuild_posts") ?? []).find((one) => one.id === row.post_id);
-  return { ...row, post: post ? postShape(post, db) : null };
+const attachmentShape = (reads: Reads) => (row: Row, db: FakeDb): Row => {
+  const post = rowsOf(db, reads, "openbuild_posts").find((one) => one.id === row.post_id);
+  return { ...row, post: post ? postShape(reads)(post, db) : null };
 };
 
 /** A build as the site reads it: with its builder, whom the cards call `creator` and the build page `maker`. */
@@ -53,15 +57,15 @@ const buildShape = (row: Row, db: FakeDb): Row => {
 };
 
 /** A step as Attach work's menu reads it: with its build. */
-const nodeShape = (row: Row, db: FakeDb): Row => ({ ...row, build: (db.tables.get("builds") ?? []).find((build) => build.id === row.build_id) ?? null });
+const nodeShape = (reads: Reads) => (row: Row, db: FakeDb): Row => ({ ...row, build: rowsOf(db, reads, "builds").find((build) => build.id === row.build_id) ?? null });
 
 /** RP-08: a comment as the site reads it: with its author, and its work with the build it is from, which row-level security keeps to a draft's own builder. */
-const commentShape = (reader: string | null) => (row: Row, db: FakeDb): Row => ({
+const commentShape = (reads: Reads) => (row: Row, db: FakeDb): Row => ({
   ...row,
   author: (db.tables.get("profiles") ?? []).find((person) => person.id === row.author_id) ?? null,
   work: (db.tables.get("build_comment_work") ?? [])
     .filter((one) => one.comment_id === row.id)
-    .map((one) => ({ ...one, build: (db.tables.get("builds") ?? []).find((build) => build.id === one.build_id && (build.status !== "draft" || build.creator_id === reader)) ?? null })),
+    .map((one) => ({ ...one, build: rowsOf(db, reads, "builds").find((build) => build.id === one.build_id) ?? null })),
 });
 
 const profileShape = (row: Row, db: FakeDb): Row => ({ ...row, viewer_follow: (db.tables.get("follows") ?? []).filter((one) => one.following_id === row.id) });
@@ -81,12 +85,17 @@ export async function openCommunity(
   await page.addInitScript((theme) => localStorage.setItem("bg-theme", theme), options.theme ?? "dusk");
   if (reader) await signIn(page, reader);
 
-  const sample = repostsDatabase(options.start, reader ?? "");
+  const { builds, build_nodes: nodes } = (options.seed ?? {}) as { builds?: never[]; build_nodes?: never[] };
+  const sample = repostsDatabase({ builds, nodes, ...options.start }, reader ?? "");
+  const reads = sample.reads as unknown as Reads;
   const seed = structuredClone(REPOSTS_SEED) as Record<string, Row[]>;
   seed.space_members ??= [{ id: "m1", user_id: KIT.id, space_id: SPACE.id, role: "member", invited: false, space: { ...(seed.spaces[0] as Row) } }];
-  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, build_nodes: nodeShape, profiles: profileShape, build_comments: commentShape(reader) } });
+  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, reads, shapes: { openbuild_posts: postShape(reads), post_attachments: attachmentShape(reads), builds: buildShape, build_nodes: nodeShape(reads), profiles: profileShape, build_comments: commentShape(reads) } });
   // The answers and the tables are one set of rows, so what a press writes is there on the next read.
   db.tables.set("reposts", sample.tables.reposts as unknown as Row[]);
+  db.tables.set("builds", sample.tables.builds as unknown as Row[]);
+  db.tables.set("build_nodes", sample.tables.nodes as unknown as Row[]);
+  db.tables.set("user_blocks", sample.tables.blocks as unknown as Row[]);
   db.tables.set("openbuild_posts", sample.tables.posts as unknown as Row[]);
   db.tables.set("post_attachments", sample.tables.attachments as unknown as Row[]);
   db.tables.set("build_comments", sample.tables.comments as unknown as Row[]);

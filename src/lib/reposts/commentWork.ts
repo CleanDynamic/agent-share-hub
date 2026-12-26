@@ -4,17 +4,17 @@
 import type { BuildComment } from "@/lib/social/types";
 
 import { REPOST_COPY } from "./copy";
-import { dayOf, type OwnWork } from "./ownWork";
+import { dayOf, type ShownWork } from "./ownWork";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 const titleIn = (copy: Record<string, unknown> | null): string | null => text((copy?.source as { buildTitle?: unknown } | null | undefined)?.buildTitle);
 
-export function shownOwnWork(comment: Pick<BuildComment, "id" | "createdAt" | "ownWork">): (OwnWork | { key: string; gone: string })[] {
+export function shownOwnWork(comment: Pick<BuildComment, "id" | "createdAt" | "ownWork">): ShownWork[] {
   return (comment.ownWork ?? []).map(({ position, kind, buildId, sessionKey, nodeId, snapshot: copy, removed, build }) => {
     const key = `${comment.id}:${position}`;
     const slug = build?.status === "draft" ? null : (build?.slug ?? null);
-    // Someone else's build that this reader can't open answers nothing, and neither does work that went.
-    if (!copy && !slug) return { key, gone: REPOST_COPY.withheldWork(kind, removed ?? "unavailable") };
+    // RP-09: a build taken back to a draft counts as gone, as it does under a repost. This reader is told nothing else about it.
+    if (!copy && !slug) return { key, gone: REPOST_COPY.withheldWork(kind, removed ?? "build") };
     return {
       key,
       of: kind,

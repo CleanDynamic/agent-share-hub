@@ -44,6 +44,7 @@ import { listUsedSuggestions, readMostReusedStep } from "@/lib/profile/whereItWe
 import { getProfileSummary } from "@/lib/profile/getProfileSummary";
 import { DEFAULT_SETTINGS, PINS_MAX, type Pin } from "@/lib/profile/settings";
 import { hasReposts } from "@/lib/reposts/profile";
+import { usePieceReads } from "@/components/reposts/usePieceReads";
 import { useRepostActions } from "@/components/reposts/useRepostActions";
 import type { RepostThing } from "@/components/reposts/repostsContext";
 import { usePageReady } from "@/lib/routing/pageReady";
@@ -220,6 +221,7 @@ export function ProfilePage() {
     [items],
   );
   const repost = useRepostActions(repostThings);
+  usePieceReads(useMemo(() => items.flatMap((item) => (item.kind === "repost" && item.repost.of === "piece" ? [item.repost.piece] : [])), [items]));
   // A reposted build is always its first post: the Map card is the owner's own choice for their own.
   const mapIds = items.flatMap((item) => (item.kind === "build" ? [item.build.id] : [])).sort().join(",");
   const mapsQuery = useQuery({

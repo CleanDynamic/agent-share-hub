@@ -56,6 +56,7 @@ import { LIST_STALE_MS } from "@/lib/query/client";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@/pages/site/drafts/draftsModel";
 
+import { usePieceReads } from "@/components/reposts/usePieceReads";
 import { useRepostActions } from "@/components/reposts/useRepostActions";
 import type { RepostThing } from "@/components/reposts/repostsContext";
 import { feedItemOf, isChecking, useSendingReposts } from "@/lib/reposts/sending";
@@ -426,6 +427,7 @@ export function HomePage() {
     [items, postEntries, pieces],
   );
   const repost = useRepostActions(repostThings);
+  usePieceReads(pieces);
 
   const onAddSession = async (sessionId: string) => {
     try {

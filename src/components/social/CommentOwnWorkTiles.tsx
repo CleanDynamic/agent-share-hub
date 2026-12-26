@@ -2,7 +2,7 @@
    that this reader can't open, says so in its place. */
 
 import { COPY_PIECE_ACTIONS, PieceActionsProvider } from "@/components/build/pieceActions";
-import { Gone } from "@/components/reposts/Original";
+import { Gone } from "@/components/reposts/repostParts";
 import { OwnWorkTile } from "@/components/reposts/OwnWork";
 import { shownOwnWork } from "@/lib/reposts/commentWork";
 import type { BuildComment } from "@/lib/social";

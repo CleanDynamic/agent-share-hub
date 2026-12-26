@@ -17,6 +17,7 @@ import { AttachmentView, PicturesBlock } from "@/components/post/PostCard";
 import { ReferenceText } from "@/components/references/ReferenceText";
 import { PostControl } from "@/components/post/postControls";
 import type { CardAttachment } from "@/components/post/postCardModel";
+import { useRemoveMyWork, type RemoveMyWork } from "@/components/reposts/useRemoveMyWork";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DashedSlot } from "@/components/vision/DashedSlot";
 import { PageLink } from "@/lib/routing/PageLink";
@@ -106,8 +107,8 @@ export const TextButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
   );
 });
 
-/** The reply's `···` menu: Pin or Unpin for the post's author and moderators, Hide for moderators, Report for everyone but its author. */
-function ReplyMenu({ reply, actions, onAsk }: { reply: ReplyItem; actions: ReplyActions; onAsk: () => void }) {
+/** The reply's `···` menu: Pin or Unpin for the post's author and moderators, Hide for moderators, Report for everyone but its author. RP-09: taking work out of it, for whoever built the work. */
+function ReplyMenu({ reply, actions, onAsk, takeOut }: { reply: ReplyItem; actions: ReplyActions; onAsk: () => void; takeOut?: RemoveMyWork }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -116,6 +117,7 @@ function ReplyMenu({ reply, actions, onAsk }: { reply: ReplyItem; actions: Reply
       <DropdownMenuContent align="end" style={{ zIndex: MENU_Z }}>
         {reply.canPin ? reply.pinnedBy ? <DropdownMenuItem onSelect={() => actions.onUnpin(reply.id)}>Unpin</DropdownMenuItem> : <DropdownMenuItem onSelect={() => actions.onPin(reply.id)}>Pin</DropdownMenuItem> : null}
         {reply.canHide ? <DropdownMenuItem onSelect={onAsk}>Hide</DropdownMenuItem> : null}
+        {takeOut ? <DropdownMenuItem onSelect={takeOut.onSelect}>{takeOut.label}</DropdownMenuItem> : null}
         {reply.canReport && actions.onReport ? <DropdownMenuItem onSelect={() => actions.onReport?.(reply.id)}>Report</DropdownMenuItem> : null}
         {reply.canReport && actions.onBlock && reply.author.handle ? <DropdownMenuItem onSelect={() => actions.onBlock?.(reply.id)}>{BLOCK_COPY.action(reply.author.handle)}</DropdownMenuItem> : null}
       </DropdownMenuContent>
@@ -215,6 +217,7 @@ export function Reply({ reply, actions, last, box }: { reply: ReplyItem; actions
   const [asking, setAsking] = useState(false);
   const phone = useIsPhone();
   const pinned = reply.pinnedBy !== null;
+  const takeOut = useRemoveMyWork()(reply.id, reply.checking ? undefined : reply.takeOut);
   const collapsed = isCollapsed(reply.author.id, actions.blockedAuthors ?? NO_ONE);
   const content = collapsed ? (
     <p data-testid="reply-collapsed" style={{ ...plain, fontSize: 15, lineHeight: "20px", color: t.label }}>
@@ -234,7 +237,7 @@ export function Reply({ reply, actions, last, box }: { reply: ReplyItem; actions
             </>
           ) : null}
           {reply.step && actions.renderAddToDraft ? actions.renderAddToDraft(reply.step) : null}
-          {reply.canPin || reply.canHide || (reply.canReport && (actions.onReport || actions.onBlock)) ? <ReplyMenu reply={reply} actions={actions} onAsk={() => setAsking(true)} /> : null}
+          {takeOut || reply.canPin || reply.canHide || (reply.canReport && (actions.onReport || actions.onBlock)) ? <ReplyMenu reply={reply} actions={actions} takeOut={takeOut} onAsk={() => setAsking(true)} /> : null}
         </div>
         {asking ? (
           <HideReason

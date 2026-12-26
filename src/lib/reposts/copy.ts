@@ -28,6 +28,8 @@ export const REPOST_COPY = {
   failedPlain: "Couldn't repost. Try again.",
   undoFailed: "Couldn't undo your repost. Try again.",
   signIn: "Sign in to repost",
+  /** RP-03: a profile's filter, and one with none. */
+  profile: { filter: "Reposts", none: "No reposts yet." },
   /** RP-03: the window. */
   close: "Close",
   what: { step: "This step", session: "This session", build: "Whole build", post: "Their post", alone: "This post" },
@@ -53,19 +55,39 @@ export const REPOST_COPY = {
   openStep: "Open step",
   openSession: "Open session",
   openBuild: "Open build",
+  /** RP-01: a rebuild's card says what it is. */
+  openRebuild: "Open rebuild",
   copyLink: "Copy link",
   copyFailed: "Couldn't copy. Try again.",
   /** The work isn't there any more. */
   gone: { step: "Step removed", session: "Session removed", build: "Build removed", post: "Post removed" },
   /** RP-04: why a post's words, or the work under them, aren't shown. */
   withheld: { removed: "Post removed", blocked: "Post from someone you blocked", unavailable: "Post unavailable", hidden: "Post hidden" },
-  withheldWork: (of: "build" | "session" | "step", state: "step" | "session" | "build" | "builder" | "blocked" | "unavailable" | "hidden") => {
-    const name = { step: "Step", session: "Session", build: "Build" };
+  withheldWork: (of: "build" | "session" | "step" | "part", state: "step" | "session" | "build" | "builder" | "blocked" | "unavailable" | "hidden") => {
+    const name = { step: "Step", session: "Session", build: "Build", part: "Part" };
     if (state === "builder") return "Removed by the builder";
     if (state === "blocked") return `${name[of]} from someone you blocked`;
     if (state === "unavailable") return `${name[of]} unavailable`;
     if (state === "hidden") return `${name[of]} hidden`;
     return `${name[state]} removed`;
+  },
+  /** RP-09: the work isn't as it was passed on. "Changed since · See Step 4 now"; a session is live, so it says how many steps it has. */
+  changed: "Changed since",
+  stepsNow: (count: number) => `${count} ${count === 1 ? "step" : "steps"} now`,
+  /** RP-09: in the window, when the step was edited while the words were being written. */
+  changedHere: "This step changed.",
+  /** RP-09: the build couldn't be read, which isn't the same as gone. */
+  unread: "Couldn't load this build.",
+  step: (number: string) => `Step ${number}`,
+  theStep: "the step",
+  /** RP-09: its builder takes it out of someone's post. */
+  removeWork: {
+    item: "Remove my work from this post",
+    ask: "Remove your work from this post?",
+    line: "The words stay. You can't put it back in this post.",
+    remove: "Remove",
+    done: "Your work is out of that post.",
+    failed: "Couldn't remove your work. Try again.",
   },
   /** RP-04: the words between the newest and the original. */
   earlier: (count: number) => `${count} earlier ${count === 1 ? "post" : "posts"}`,

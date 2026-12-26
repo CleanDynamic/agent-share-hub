@@ -67,7 +67,8 @@ for (const size of SIZES) {
     await expect(own).toHaveCount(1);
     await own.getByRole("button", { name: "Show more · 2 more posts" }).click();
     await expect(later(own)).toHaveCount(2);
-    await expect(own.locator("[data-post='2']")).toBeFocused();
+    // On the post, or on its words: the post just sent is drawn again under its own id once it is saved, and FocusRescue then keeps the place.
+    await expect(own.locator("[data-post='2']:focus-within")).toHaveCount(1);
     await expect(own.getByTestId("engagement-row")).toHaveCount(1);
     await noSideways(page);
     await own.getByRole("button", { name: "Show less" }).click();

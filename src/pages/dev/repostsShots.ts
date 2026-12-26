@@ -1,5 +1,5 @@
 // RP-00 Part 3: one dev state for each picture in design/reference/reposts/pictures/, and the prompt that draws it. The walk and the dev
-// page read this one list, so a picture can't be left without a state. `drawn` turns true in the prompt that draws it.
+// page read this one list, so a picture can't be left without a state, or a state without a picture (RP-10).
 export type RepostsTheme = "dusk" | "noon";
 export interface RepostsShot {
   /** The picture's name, without its width: `01-feed` is `01-feed-desktop.jpg` and `01-feed-phone.jpg`. */
@@ -8,12 +8,9 @@ export interface RepostsShot {
   theme: RepostsTheme;
   shows: string;
   prompt: string;
-  drawn: boolean;
 }
 
-/** The pictures the site draws so far. The walk takes each on the site itself (e2e/reposts/scenes.ts). */
-const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "03-stacking-step", "04-stacking-session", "05-stacking-build", "06-window", "07-window-switch", "08-window-session", "09-window-to", "10-window-leave", "11-thread-writing", "12-attach-menu", "13-thread-open-in-feed", "14-thread-add-later", "15-thread-page", "16-thread-page-light", "17-reply-with-draft-step", "18-copy-open", "19-repost-one-post", "20-step-viewer", "21-session-top", "22-session-jump", "23-session-step-comments", "24-session-end"];
-const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt, drawn: DRAWN.includes(picture) });
+const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt });
 
 export const REPOSTS_SHOTS: readonly RepostsShot[] = [
   shot("01-feed", "RP-03, RP-04, RP-06", "Following, with everything the people Kit follows passed on"),

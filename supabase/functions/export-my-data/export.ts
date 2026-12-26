@@ -28,7 +28,10 @@ export const SOURCES: readonly Source[] = [
   { key: "profile", table: "profiles", by: "id", columns: "id, username, display_name, bio, location, website_url, twitter_handle, avatar_url, banner_url, joined_at, is_private, notification_preferences, user_interests, user_ai_tools" },
   { key: "builds", table: "builds", by: "creator_id", not: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, live_url, repo_url, parent_build_id, published_at, created_at, updated_at" },
   { key: "drafts", table: "builds", by: "creator_id", also: ["status", "draft"], columns: "id, slug, title, outcome, shape, status, made_for, made_with, models_used, making, post_doc, created_at, updated_at" },
-  { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, title, kind, answered_at, answer_note, tags, created_at, updated_at" },
+  { key: "topics_and_replies", table: "openbuild_posts", by: "author_id", columns: "id, parent_id, root_id, body, about_build_id, about_node_id, title, kind, answered_at, answer_note, tags, is_repost, thread_position, deleted_at, created_at, updated_at" },
+  // RP-10: what each of the person's posts carries: the work or the post they passed on, the words before it, and work of their own.
+  { key: "post_work", table: "post_attachments", by: "post.author_id", columns: "post_id, position, kind, role, build_id, session_key, node_id, part_key, ref_post_id, media_path, media_kind, snapshot, removed, post:openbuild_posts!post_attachments_post_id_fkey!inner(author_id)" },
+  { key: "reposts", table: "reposts", by: "user_id", columns: "id, target_kind, build_id, session_key, node_id, post_id, created_at, undone_at" },
   { key: "build_likes", table: "build_likes", by: "user_id", columns: "build_id, created_at" },
   { key: "entry_likes", table: "post_likes", by: "user_id", columns: "post_id, created_at" },
   { key: "follows", table: "follows", by: "follower_id", columns: "following_id, created_at" },
@@ -37,6 +40,7 @@ export const SOURCES: readonly Source[] = [
   { key: "build_saves", table: "build_saves", by: "user_id", columns: "build_id, created_at" },
   { key: "collections", table: "collections", by: "owner_id", columns: "id, slug, title, description, is_public, item_count, created_at, updated_at" },
   { key: "comments", table: "build_comments", by: "author_id", columns: "id, build_id, node_id, parent_id, body, created_at, edited_at" },
+  { key: "comment_work", table: "build_comment_work", by: "comment.author_id", columns: "comment_id, position, kind, build_id, session_key, node_id, snapshot, removed, comment:build_comments!inner(author_id)" },
   { key: "messages_sent", table: "dm_messages", by: "sender_id", columns: "id, thread_id, message_type, text_content, body, image_url, voice_url, sent_at" },
   { key: "thread_memberships", table: "dm_thread_members", by: "user_id", columns: "thread_id, joined_at" },
   { key: "notifications", table: "notifications", by: "recipient_id", columns: "id, notification_type, actor_id, target_type, target_id, build_id, body, is_read, created_at" },
@@ -44,17 +48,6 @@ export const SOURCES: readonly Source[] = [
   // Prompt 9 (G17): which Terms and Privacy policy versions the member accepted, when (server clock) and how.
   { key: "legal_acceptances", table: "legal_acceptances", by: "user_id", columns: "terms_version, privacy_version, accepted_at, source" },
 ];
-
-/**
- * RP-02: what the person has reposted, and the work they put on comments. Their tables come with 20270115120000_rp02_reposts.sql and
- * 20270115120300_rp02_comment_work.sql. Until those are applied there is nothing to hold, so a missing table is left out and the file is
- * still whole. Once they are in the generated types these two can join SOURCES.
- */
-export const REPOST_SOURCES: readonly Source[] = [
-  { key: "reposts", table: "reposts", by: "user_id", columns: "id, target_kind, build_id, session_key, node_id, post_id, created_at, undone_at" },
-  { key: "comment_work", table: "build_comment_work", by: "comment.author_id", columns: "comment_id, position, kind, build_id, session_key, node_id, snapshot, removed, comment:build_comments!inner(author_id)" },
-];
-const NOT_THERE = new Set(["42P01", "PGRST205", "PGRST200"]);
 
 /** The columns that must never appear in the file, whatever a source lists. The Vitest checks every source against this. */
 export const NEVER = ["stripe_account_id", "last_message_preview", "unread_count_a", "unread_count_b", "is_admin", "embedding", "subscription_price_id"] as const;
@@ -96,7 +89,15 @@ async function read(client: ReadClient, source: Source, userId: string): Promise
   if (source.not) query = query.neq(source.not[0], source.not[1]);
   const { data, error } = await query.limit(CAP);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map(own);
+}
+
+/**
+ * RP-10: a row as the file holds it. `post` and `comment` are only how a piece's author is asked for. A repost's copy of the step it
+ * passes on is that step's builder's, so it stays out: the file says which step, and the person's own copies are whole.
+ */
+function own({ post: _post, comment: _comment, ...row }: Record<string, unknown>): Record<string, unknown> {
+  return row.role === "original" && row.snapshot ? { ...row, snapshot: null } : row;
 }
 
 export async function buildExport(client: ReadClient, userId: string, now: Date): Promise<ExportFile> {
@@ -112,18 +113,6 @@ export async function buildExport(client: ReadClient, userId: string, now: Date)
       file.data[key] = [];
       file.incomplete.push(key);
     }
-  });
-
-  const later = await Promise.allSettled(REPOST_SOURCES.map((source) => read(client, source, userId)));
-  later.forEach((result, index) => {
-    const key = REPOST_SOURCES[index].key;
-    if (result.status === "rejected") {
-      if (!NOT_THERE.has(String((result.reason as { code?: unknown } | null)?.code))) file.incomplete.push(key);
-      return;
-    }
-    // `comment` is only how a comment's author is asked for.
-    file.data[key] = result.value.map(({ comment: _comment, ...row }: Record<string, unknown>) => row);
-    if (result.value.length >= CAP) file.truncated.push(key);
   });
 
   // Steps and media hang off the person's builds and drafts: read by build id, still as the person.

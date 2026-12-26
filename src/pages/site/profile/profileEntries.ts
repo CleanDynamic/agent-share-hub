@@ -63,7 +63,7 @@ function repostEntryOf(item: ProfileRepostItem, context: EntryContext): FeedEntr
   if (repost.of === "post" && post) {
     const to = post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id);
     const card = toCardData(post, { ...context.extras, now: context.now, hrefOf: () => to, strip: !post.parentId });
-    return { ...base, heading: card.heading || "Untitled post", builderId: post.authorId, repost: context.repost?.({ kind: "post", postId: post.id }), of: { kind: "post", card } };
+    return { ...base, heading: card.heading || "Untitled post", builderId: post.authorId, repost: post.hiddenBy ? undefined : context.repost?.({ kind: "post", postId: post.id }), of: { kind: "post", card } };
   }
   const { build, builder } = repost as Extract<typeof repost, { of: "build" }>;
   const action = context.repost?.({ kind: "build", buildId: build.id });

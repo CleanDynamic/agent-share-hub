@@ -3,7 +3,7 @@
 // The build page, an OpenBuilds post and the Library all save a step, a session or a part through this, so the piece menu's Save is
 // one thing everywhere. Null while the reader is signed out, the build is a draft, or there is no build.
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,12 +21,16 @@ export interface SavedPieces {
 
 export const UNSAVE_FAILED = "Couldn't remove it from your Library. Try again.";
 
+/** RP-10: a page of pieces asks for all of theirs before it draws them (usePieceReads). */
+export const savedInBuildQuery = (buildId: string, userId: string) => queryOptions<Map<string, string>>({ queryKey: ["library", "savedInBuild", buildId, userId], queryFn: () => savedInBuild(buildId), staleTime: 60_000 });
+
 export function useSavedPieces(buildId: string | null | undefined, published: boolean): SavedPieces | null {
   const { user, isLoggedIn } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const key = ["library", "savedInBuild", buildId ?? null, user?.id ?? null];
-  const saved = useQuery<Map<string, string>>({ queryKey: key, queryFn: () => savedInBuild(buildId as string), enabled: published && isLoggedIn && Boolean(buildId), staleTime: 60_000 });
+  const query = savedInBuildQuery(buildId ?? "", user?.id ?? "");
+  const key = query.queryKey;
+  const saved = useQuery({ ...query, enabled: published && isLoggedIn && Boolean(buildId) });
   const data = saved.data;
   return useMemo(
     () =>

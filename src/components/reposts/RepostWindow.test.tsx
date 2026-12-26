@@ -50,8 +50,16 @@ vi.mock("@/pages/site/openbuilds/AttachWorkMenu", async (original) => ({ ...(awa
 ) }));
 vi.mock("@/lib/reposts/reads", async (original) => ({ ...(await original<object>()), repostState: mocks.repostState }));
 
-const view = readerViewOf(calculator as never, nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[], new Map());
-vi.mock("@/components/build/useBuildReader", () => ({ useBuildReader: (slug: string | null, on = true) => (slug && on ? { state: "found", published: true, view, build: { id: CALCULATOR_ID, slug, title: calculator.title, builderId: "amara", builder: "amara", builderName: "Amara Bennett" } } : { state: "missing", published: false, view: null, build: null }) }));
+const ROWS = NODES.filter((row) => row.build_id === CALCULATOR_ID);
+/** The build as the page has read it. RP-09 reads it again. */
+const readOf = (rows: readonly unknown[]) => {
+  const tree = nestNodes(rows as never) as NodeTree[];
+  return { tree, view: readerViewOf(calculator as never, tree, new Map()) };
+};
+const { view } = readOf(ROWS);
+let read = readOf(ROWS);
+vi.mock("@/components/build/useBuildReader", () => ({ useBuildReader: (slug: string | null, on = true) => (slug && on ? { state: "found", published: true, ...read, build: { id: CALCULATOR_ID, slug, title: calculator.title, builderId: "amara", builder: "amara", builderName: "Amara Bennett" } } : { state: "missing", published: false, view: null, build: null }) }));
+vi.mock("@/lib/reposts/stepVersion", () => ({ readStepVersion: async () => "1" }));
 vi.mock("@/lib/reposts/builds", () => ({ readBuildFacts: async () => ({ build: calculator, sessions: 8, steps: 15 }) }));
 
 import { TopicEngagementRow } from "@/components/social/EngagementRow";
@@ -95,6 +103,7 @@ const send = (within: HTMLElement) => fireEvent.click(within.querySelector("[dat
 beforeAll(() => import("./RepostWindow"), 30_000);
 beforeEach(() => {
   learnReposts(true);
+  read = readOf(ROWS);
   mocks.auth = { user: { id: "kit" }, profile: { username: "kit", display_name: "Kit Ward", avatar_url: null }, isLoggedIn: true };
   mocks.postWords.mockResolvedValue("post-1");
   mocks.deleteOwnPost.mockResolvedValue("deleted");
@@ -454,5 +463,43 @@ describe("what a press can repost", () => {
   it("offers a post with words over a step all of them, and a post with none only itself", () => {
     expect(scopesOf({ kind: "post", postId: "p" }, view, step as never).map((one) => one.name)).toEqual(["Their post", "This step", "This session", "Whole build"]);
     expect(scopesOf({ kind: "post", postId: "p" }, view)).toEqual([{ target: { kind: "post", postId: "p" }, name: "This post", line: null }]);
+  });
+});
+
+describe("a step edited while the window is open (RP-09)", () => {
+  const words = () => screen.getByRole("textbox", { name: "Add your words" });
+  const editTo = (rows: readonly unknown[]) => (read = readOf(rows));
+
+  it("draws it again, says so, and keeps the words", async () => {
+    mount();
+    const window = await openWindow();
+    fireEvent.change(words(), { target: { value: "Adding this to ours" } });
+    expect(within(window).queryByTestId("repost-notice")).toBeNull();
+    // A new place is not a change.
+    editTo(ROWS.map((row) => (row.parent_id === null ? { ...row, position: row.position * 2 } : row)));
+    fireEvent.change(words(), { target: { value: "Adding this to ours today" } });
+    expect(within(window).queryByTestId("repost-notice")).toBeNull();
+    editTo(ROWS.map((row) => (row.id === STEP[9] ? { ...row, title: "Write the engine again" } : row)));
+    fireEvent.change(words(), { target: { value: "Adding this to ours today." } });
+    expect(await within(window).findByTestId("repost-notice")).toHaveTextContent(/^This step changed\.$/);
+    expect(window.querySelector('[data-window-preview="step"]')).toHaveTextContent("Write the engine again");
+    expect(words()).toHaveValue("Adding this to ours today.");
+    send(window);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledTimes(1));
+    expect(mocks.postWords.mock.calls[0][0].words).toBe("Adding this to ours today.");
+  });
+
+  it("can't be reposted once it has gone, and what holds it can", async () => {
+    mount();
+    const window = await openWindow();
+    editTo(ROWS.filter((row) => row.id !== STEP[9]));
+    fireEvent.change(words(), { target: { value: "x" } });
+    expect(await within(window).findByTestId("original-gone")).toHaveTextContent("Step removed");
+    const button = window.querySelector("[data-repost-send]")!;
+    expect(button).toBeDisabled();
+    fireEvent.keyDown(screen.getByTestId("repost-what"), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Whole build/ }));
+    await waitFor(() => expect(button).not.toBeDisabled());
+    expect(words()).toHaveValue("x");
   });
 });

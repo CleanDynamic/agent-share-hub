@@ -19,6 +19,7 @@
 // are tens, and a sort by name has no stable keyset to page on. The counts and the reads for Used in and saved by are one
 // request each, started with the list.
 
+import { together } from "@/lib/query/together";
 import { plainWords } from "@/lib/references/references";
 import type { Json } from "@/integrations/supabase/types";
 import { getBuildHeader } from "@/lib/build/builds";
@@ -506,11 +507,24 @@ export async function touchSavedItems(savedItemIds: readonly string[]): Promise<
 
 /* ── for the build page (SV-25) ── */
 
-/** What the signed-in reader has kept in one build: `kind:ref` -> the saved item's id. One request; empty when signed out. */
-export async function savedInBuild(buildId: string): Promise<Map<string, string>> {
+const SAVED_IN_BUILD_MAX = SAVED_ITEMS_MAX * 5;
+
+async function savedInBuilds(buildIds: string[]): Promise<Map<string, Map<string, string>>> {
+  const found = new Map(buildIds.map((id) => [id, new Map<string, string>()]));
   const userId = await currentUserId();
-  if (!userId) return new Map();
-  const response = await db.from("saved_items").select("id, kind, ref").eq("user_id", userId).eq("build_id", buildId).in("kind", ["part", "step", "session"]).limit(SAVED_ITEMS_MAX * 5);
-  if (response.error) throw socialError("savedInBuild", response, { buildId });
-  return new Map(((response.data ?? []) as { id: string; kind: SavedKind; ref: string | null }[]).flatMap((row) => (row.ref ? [[`${row.kind}:${row.ref}`, row.id] as const] : [])));
+  if (!userId) return found;
+  const response = await db.from("saved_items").select("id, build_id, kind, ref").eq("user_id", userId).in("build_id", buildIds).in("kind", ["part", "step", "session"]).limit(SAVED_IN_BUILD_MAX);
+  if (response.error) throw socialError("savedInBuild", response, buildIds.length === 1 ? { buildId: buildIds[0] } : {});
+  const rows = (response.data ?? []) as { id: string; build_id: string; kind: SavedKind; ref: string | null }[];
+  // A full answer may have left some out: each build is then asked about alone, as one always was.
+  if (rows.length >= SAVED_IN_BUILD_MAX && buildIds.length > 1) return new Map((await Promise.all(buildIds.map((id) => savedInBuilds([id])))).flatMap((one) => [...one]));
+  for (const row of rows) if (row.ref) found.get(row.build_id)?.set(`${row.kind}:${row.ref}`, row.id);
+  return found;
 }
+const askSaved = together(savedInBuilds);
+
+/**
+ * What the signed-in reader has kept in one build: `kind:ref` -> the saved item's id. Empty when signed out. RP-10: one request for every
+ * build asked about in the same moment.
+ */
+export const savedInBuild = async (buildId: string): Promise<Map<string, string>> => (await askSaved(buildId)) ?? new Map();

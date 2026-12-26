@@ -1,49 +1,47 @@
-// RP-01: the rows and the icons at four widths in both themes, into design/audits/rp/rp-01/, and that Repost stands where Rebuild did.
-import { expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+// RP-01: that Repost stands where Rebuild did, on Home itself: the sample community (shared.ts) with RP-02's tables, and as a database
+// without them answers. RP-10 moved this here from a dev page of its own. Its pictures are in design/audits/rp/rp-01/.
+import { expect, test, type Page } from "@playwright/test";
 
-const OUT = "design/audits/rp/rp-01";
-const WIDTHS = [1440, 1180, 900, 390] as const;
+import { noSideways, openCommunity, sizeOf, type Community } from "./shared";
 
-for (const width of WIDTHS) {
-  test(`the rows and the icons at ${width}`, async ({ browser }) => {
-    test.setTimeout(180_000);
-    mkdirSync(OUT, { recursive: true });
-    const phone = width < 768;
-    const ctx = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone, reducedMotion: "reduce" });
-    const page = await ctx.newPage();
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
-    const open = async (query: string, theme: string) => {
-      await page.goto(`/dev/kit/pages/reposts?${query}&theme=${theme}`, { waitUntil: "load" });
-      await expect(page.locator("[data-reposts-shot]")).toBeVisible({ timeout: 60_000 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
-    };
-    const box = async (name: string) => (await page.getByRole("region", { name: "A build", exact: true }).locator(`[data-engagement-action="${name}"]`).boundingBox())!;
+/** A database without RP-02: no function that says who reposted what, and a feed whose rows know nothing of it. */
+async function withoutReposts({ page, sample }: Community): Promise<void> {
+  await page.route("**/rest/v1/rpc/get_repost_state*", (route) => route.fulfill({ status: 404, json: { code: "PGRST202", message: "Could not find the function", details: null, hint: null } }));
+  await page.route("**/rest/v1/rpc/get_build_feed*", (route) => {
+    const rows = sample.rpcs.get_build_feed((route.request().postDataJSON() ?? {}) as Record<string, unknown>) as unknown as Record<string, unknown>[];
+    return route.fulfill({ json: rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => !column.startsWith("repost")))) });
+  });
+}
+/** The calculator's own card. */
+const item = (page: Page) => page.locator('[data-testid="home-feed-item"][data-kind="build"]').filter({ has: page.getByTestId("feed-build-title").filter({ hasText: "Inheritance tax desk calculator" }) }).first();
+const row = (page: Page) => item(page).getByTestId("engagement-row");
+const places = async (page: Page) => {
+  await page.goto("/", { waitUntil: "load" });
+  await expect(row(page)).toBeVisible({ timeout: 60_000 });
+  return row(page).locator("[data-engagement-action]").evaluateAll((all) => all.map((one) => ({ name: one.getAttribute("data-engagement-action"), x: Math.round(one.getBoundingClientRect().x) })));
+};
 
-    for (const theme of ["dusk", "noon"]) {
-      await open("shot=rows&live=0", theme);
-      const before = { rebuild: await box("rebuild"), like: await box("like"), save: await box("save"), comment: await box("comment") };
-      if (theme === "dusk") await page.screenshot({ path: `${OUT}/${width}-${theme}-not-live.jpg`, type: "jpeg", quality: 85, fullPage: true });
-      await open("shot=rows", theme);
-      expect((await box("repost")).x).toBeCloseTo(before.rebuild.x, 0);
-      for (const name of ["comment", "like", "save"] as const) expect((await box(name)).x, name).toBeCloseTo(before[name].x, 0);
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: `${OUT}/${width}-${theme}-live.jpg`, type: "jpeg", quality: 85, fullPage: true });
-      if (width === 1440 || width === 390) {
-        await open("shot=icons", theme);
-        await page.locator("[data-reposts-shot]").screenshot({ path: `${OUT}/icons-${width}-${theme}.jpg`, type: "jpeg", quality: 90 });
-      }
-    }
+for (const width of [1440, 1180, 900, 390]) {
+  test(`Repost stands where Rebuild did, which is first in More, at ${width}`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const size = sizeOf(width);
+    const today = await openCommunity(browser, size);
+    await withoutReposts(today);
+    const before = await places(today.page);
+    expect(before.map((one) => one.name)).toEqual(["comment", "rebuild", "like", "save"]);
+    await expect(today.page.locator('[data-engagement-action="repost"]')).toHaveCount(0);
+    await expect(today.page.getByTestId("feed-rebuild-count")).toHaveCount(0);
+    expect(today.errors).toEqual([]);
+    await today.ctx.close();
 
-    // More, with Rebuild first.
-    await open("shot=rows", "dusk");
-    const build = page.getByRole("region", { name: "A build", exact: true });
-    await build.getByTestId("feed-more").click();
-    const items = phone ? page.getByTestId("more-sheet").locator("a, button") : page.getByRole("menu").getByRole("menuitem");
+    const { ctx, page, errors } = await openCommunity(browser, size);
+    const after = await places(page);
+    expect(after).toEqual(before.map((one) => (one.name === "rebuild" ? { ...one, name: "repost" } : one)));
+    await noSideways(page);
+    await expect(item(page).getByTestId("feed-rebuild-count")).toHaveText("3 rebuilds");
+    await item(page).getByTestId("feed-more").click();
+    const items = size.phone ? page.getByTestId("more-sheet").locator("a, button") : page.getByRole("menu").getByRole("menuitem");
     await expect(items.first()).toHaveText("Rebuild");
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}/${width}-dusk-more.jpg`, type: "jpeg", quality: 85 });
     expect(errors).toEqual([]);
     await ctx.close();
   });

@@ -48,7 +48,8 @@ export function PieceCard({ item, size, now, repost }: PieceCardProps) {
   const reading = useBuildReader(build.slug);
   const piece = useMemo(() => (target.kind === "step" ? ({ kind: "step", id: target.nodeId } as const) : ({ kind: "session", key: target.sessionKey } as const)), [target]);
   const slice = useMemo(() => (reading.view ? sliceOf(reading.view, piece, theme) : null), [reading.view, piece, theme]);
-  const counts = usePartCommentCounts(build.id, true).data;
+  // They come with the build (readTogether.ts), so they are asked for only once it is there without them.
+  const counts = usePartCommentCounts(build.id, reading.state !== "loading").data;
   const saves = useSavedPieces(build.id, true);
 
   const ref = target.kind === "step" ? target.nodeId : target.sessionKey;

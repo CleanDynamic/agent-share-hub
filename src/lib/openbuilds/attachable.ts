@@ -9,6 +9,7 @@
 
 import { sessionsMetaOf, storedWorkstreamsOf } from "@/lib/build/making";
 import { db, postLayerError, type WorkSize } from "./types";
+import { POST_OF_WORK } from "./workOfPost";
 
 export type AttachableOrigin = "draft" | "published" | "earlier_post" | "others";
 
@@ -76,7 +77,7 @@ export async function listAttachableWork(options: AttachableOptions): Promise<At
   const found: AttachableWork[] = [];
   const earlier = db
     .from("post_attachments")
-    .select("kind, build_id, node_id, part_key, session_key, build:builds(id, title, creator_id), post:openbuild_posts!inner(author_id)")
+    .select(`kind, build_id, node_id, part_key, session_key, build:builds(id, title, creator_id), post:${POST_OF_WORK}!inner(author_id)`)
     .eq("post.author_id", userId)
     .eq("kind", size)
     .limit(PER_SOURCE);

@@ -8,7 +8,7 @@ import { workNamedBy, type CardWork } from "@/lib/openbuilds/cardWork";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import type { RepostCard } from "@/lib/reposts/types";
 
-import { cardAttachment, toCardData } from "./postCardModel";
+import { cardAttachment, takeOutOf, toCardData } from "./postCardModel";
 
 const NOW = Date.parse("2026-12-26T09:00:00Z");
 const NONE = { partKey: null, sessionKey: null, mediaPath: null, mediaKind: null } as const;
@@ -64,7 +64,7 @@ describe("a card with an original", () => {
     toCardData(post(attachments), { work: work(build("b1")), signed: new Map(), digests: new Map(), reposts: new Map([["p1", { ...under, ...more }]]), now: NOW, hrefOf: () => "/p1", moderator: () => false });
 
   it("has the writer's own pieces after it, in the order they chose, and never the original again", () => {
-    expect(card([original, step, whole, live]).repost?.own?.map((one) => [one.of, one.title, one.copy !== null])).toEqual([["step", "Payroll engine", true], ["session", "Payroll engine", true], ["build", "Build b1", false]]);
+    expect(card([original, step, whole, live]).repost?.own?.map((one) => ("gone" in one ? one : [one.of, one.title, one.copy !== null]))).toEqual([["step", "Payroll engine", true], ["session", "Payroll engine", true], ["build", "Build b1", false]]);
     expect(card([original]).repost).not.toHaveProperty("own");
   });
 
@@ -76,4 +76,57 @@ describe("a card with an original", () => {
 
 it("a card asks for the build of a copy, and for none of the draft's steps", () => {
   expect(workNamedBy([post([step, whole])])).toMatchObject({ builds: ["d1"], strips: [], steps: [], making: [] });
+});
+
+describe("work that has gone (RP-09)", () => {
+  const context = (known: CardWork, reposts: Map<string, RepostCard> = new Map(), threads: Map<string, Post[]> = new Map()) => ({ work: known, signed: new Map(), digests: new Map(), reposts, threads, now: NOW, hrefOf: () => "/p1" });
+  const asked = (known: CardWork, ...ids: string[]): CardWork => ({ ...known, asked: new Set(ids) });
+  const gone = [{ position: 2, kind: "session" as const, removed: "session" as const }, { position: 4, kind: "step" as const, removed: "builder" as const }];
+  const under = { earlier: [], original: { of: "step", state: "ok", buildId: "b9", nodeId: "n9" } } as unknown as RepostCard;
+
+  it("keeps its place on any post, with why", () => {
+    const card = toCardData({ ...post([step, live]), gone }, context(work(build("b1"))));
+    expect(card.attachments.map((one) => (one.kind === "gone" ? one.text : one.kind))).toEqual(["step", "Session removed", "build", "Removed by the builder"]);
+    expect(card.attachments.map((one) => one.key)).toEqual(["p1:1", "p1:2", "p1:3", "p1:4"]);
+  });
+
+  it("is under the words of a repost only where it was the writer's own", () => {
+    const card = toCardData({ ...post([step]), gone: [{ position: 0, kind: "step", removed: "step" }, ...gone] }, context(work(), new Map([["p1", { earlier: [], original: { of: "step", state: "step" } }]])));
+    expect(card.repost?.own?.map((one) => ("gone" in one ? one.gone : one.of))).toEqual(["step", "Session removed", "Removed by the builder"]);
+  });
+
+  it("is in the post of a thread that carried it, and the other posts are as they were", () => {
+    const later = (id: string, over: Partial<Post>): Post => ({ ...post([]), id, rootId: "p1", threadPosition: 2, ...over });
+    const card = toCardData(post([]), context(work(), new Map([["p1", under]]), new Map([["p1", [later("p2", { gone: [{ position: 0, kind: "step", removed: "step" }] }), later("p3", { attachments: [{ ...step, position: 0 }] })]]])));
+    expect(card.repost?.later?.map((one) => one.own.map((own) => ("gone" in own ? own.gone : own.of)))).toEqual([["Step removed"], ["step"]]);
+  });
+
+  it("is a build taken back to a draft, for everyone and for its writer, until it is posted again", () => {
+    const own = (known: CardWork) => toCardData(post([original, live]), context(known, new Map([["p1", under]]))).repost?.own?.map((one) => ("gone" in one ? one.gone : one.of));
+    expect(own(asked(work(), "b1"))).toEqual(["Build removed"]);
+    expect(own(asked(work(build("b1", { status: "draft" })), "b1"))).toEqual(["Build removed"]);
+    expect(own(asked(work(build("b1")), "b1"))).toEqual(["build"]);
+  });
+
+  it("isn't said of work that hasn't been read", () => {
+    expect(toCardData(post([original, live]), context(work(), new Map([["p1", under]]))).repost).not.toHaveProperty("own");
+  });
+});
+
+describe("who can take a piece out (RP-09)", () => {
+  it("is whoever built it, whoever wrote the post", () => {
+    expect(takeOutOf(post([original, live]), work(build("b9", { builderId: "amara" }), build("b1")))).toEqual([{ position: 0, by: ["amara"] }, { position: 3, by: ["kit"] }]);
+  });
+
+  it("is also who made a contributed step or session", () => {
+    const contributed = { ...original, snapshot: { ...copy, source: { makerId: "noor" } } };
+    expect(takeOutOf(post([contributed]), work(build("b9", { builderId: "amara" })))).toEqual([{ position: 0, by: ["amara", "noor"] }]);
+    const making = { sessions_meta: { s2: { contributor_id: "noor" } } };
+    expect(takeOutOf(post([{ ...whole, snapshot: null }]), work(build("d1", { making })))).toEqual([{ position: 2, by: ["kit", "noor"] }]);
+  });
+
+  it("is nobody for a suggested edit, a step written in a reply, a file, or work that has gone", () => {
+    const all = work(build("d1"));
+    expect(takeOutOf(post([{ ...step, snapshot: { ...copy, suggestion: true } }, { ...step, snapshot: { ...copy, reply_step: true } }, { ...NONE, position: 5, kind: "media", buildId: null, nodeId: null, snapshot: null, mediaPath: "x" }, { ...step, buildId: null }]), all)).toEqual([]);
+  });
 });

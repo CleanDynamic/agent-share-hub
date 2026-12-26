@@ -23,14 +23,19 @@ import { LAYER } from "@/pages/site/compose/layers";
 import type { PostingWindow } from "@/pages/site/openbuilds/PostingWindows";
 import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 
-import { RepostsContext, type OwnPost, type Reposts, type RepostThing } from "./repostsContext";
+import { RepostsContext, type OwnPost, type Reposts, type RepostThing, type WorkInPost } from "./repostsContext";
 
 const loadWindow = () => import("./RepostWindow");
 const RepostWindow = lazy(loadWindow);
-const DeletePost = lazy(() => import("./DeletePost"));
+const AskOnce = lazy(() => import("./AskOnce"));
 const PostingWindows = lazy(() => import("@/pages/site/openbuilds/PostingWindows"));
 /** What writes and what says so: apart, so a page that is only read never downloads them. */
 const loadWrites = () => import("./repostWrites");
+
+const THREAD = REPOST_COPY.thread;
+
+/** What draws posts that were already read: read again once one of them has changed. */
+const READS = [["openbuilds", "readFeedTopics"], ["posts", "getPost"], ["posts", "readPostExtras"], ["reposts", "pressed"], ["profile", "getProfileFeed"]] as const;
 
 interface Opened {
   thing: RepostThing;
@@ -89,6 +94,8 @@ export function RepostProvider({ children }: { children: ReactNode }) {
   const [posting, setPosting] = useState<{ window: PostingWindow; onSent: () => void } | null>(null);
   /** RP-06: the post being asked about. */
   const [deleting, setDeleting] = useState<OwnPost | null>(null);
+  /** RP-09: the reader's work in a post, being asked about. */
+  const [taking, setTaking] = useState<WorkInPost | null>(null);
   /** Where the press was, which has the focus back when the window closes. */
   const from = useRef<HTMLElement | null>(null);
   /** One thing's writes go one after another, so the last press is the one that stands. */
@@ -245,8 +252,7 @@ export function RepostProvider({ children }: { children: ReactNode }) {
         if (at) dropSending(queryClient, at.clientId);
         removeFromFeeds(queryClient, id);
         if (about) countRepost(queryClient, targetKey(about), -1);
-        for (const queryKey of [["openbuilds", "readFeedTopics"], ["posts", "getPost"], ["posts", "readPostExtras"], ["reposts", "pressed"]]) void queryClient.invalidateQueries({ queryKey });
-        void queryClient.invalidateQueries({ queryKey: ["profile", "getProfileFeed"] });
+        for (const queryKey of READS) void queryClient.invalidateQueries({ queryKey });
         // Its own page has nothing left to show.
         if (how === "deleted" && window.location.pathname === `/openbuilds/topics/${id}`) navigate("/?tab=following", { replace: true });
         say(REPOST_COPY.thread.deleted[thread ? "thread" : "post"]);
@@ -258,8 +264,26 @@ export function RepostProvider({ children }: { children: ReactNode }) {
     [navigate, queryClient],
   );
 
+  /* RP-09: every place that draws the post reads it again: the database has let go of the work, and says so in its place. */
+  const takeOut = useCallback(
+    async ({ id, positions }: WorkInPost) => {
+      setTaking(null);
+      let done = true;
+      try {
+        const { removeMyWork } = await loadWrites();
+        for (const position of positions) await removeMyWork(id, position);
+      } catch (error) {
+        done = false;
+        reportError(error, { source: "query", context: "removeMyWork" });
+      }
+      for (const queryKey of [...READS, ["posts", "listPostCards"], ["openbuilds", "listTopicsAbout"]]) void queryClient.invalidateQueries({ queryKey });
+      say(done ? REPOST_COPY.removeWork.done : REPOST_COPY.removeWork.failed);
+    },
+    [queryClient],
+  );
+
   const id = me?.id ?? null;
-  const value = useMemo<Reposts>(() => ({ me: id, open, undo, remove: setDeleting, startPost }), [id, open, undo, startPost]);
+  const value = useMemo<Reposts>(() => ({ me: id, open, undo, remove: setDeleting, removeWork: setTaking, startPost }), [id, open, undo, startPost]);
   return (
     <RepostsContext.Provider value={value}>
       {children}
@@ -281,7 +305,12 @@ export function RepostProvider({ children }: { children: ReactNode }) {
       ) : null}
       {deleting ? (
         <Suspense fallback={null}>
-          <DeletePost thread={deleting.thread} onClose={() => setDeleting(null)} onDelete={() => void deletePost(deleting)} />
+          <AskOnce ask={deleting.thread ? THREAD.askThread : THREAD.askPost} line={THREAD.askLine} button={THREAD.delete} testId="delete-post" onClose={() => setDeleting(null)} onYes={() => void deletePost(deleting)} />
+        </Suspense>
+      ) : null}
+      {taking ? (
+        <Suspense fallback={null}>
+          <AskOnce ask={REPOST_COPY.removeWork.ask} line={REPOST_COPY.removeWork.line} button={REPOST_COPY.removeWork.remove} testId="remove-my-work" onClose={() => setTaking(null)} onYes={() => void takeOut(taking)} />
         </Suspense>
       ) : null}
       {posting ? (

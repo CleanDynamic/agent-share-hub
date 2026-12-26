@@ -14,7 +14,7 @@ interface Scene {
 }
 
 /** Everything on the page drawn, for a picture of all of it: what is off the screen is left out until it is near. */
-async function drawAll(page: Page): Promise<void> {
+export async function drawAll(page: Page): Promise<void> {
   // Drawn, and still clipped to its own card, as it is on the screen.
   await page.addStyleTag({ content: '[style*="content-visibility"]{content-visibility:visible!important;contain:paint!important}' });
   for (let at = 0; at < 6; at++) {
@@ -245,6 +245,21 @@ export const SCENES: Record<string, Scene> = {
     go: async (page, _community, size) => {
       await openSession(page, size);
       await toEnd(page);
+    },
+  },
+  "25-states": {
+    long: true,
+    start: async () => ({ start: (await readSample()).statesPicture() }),
+    go: async (page) => {
+      await page.goto("/?tab=following", { waitUntil: "load" });
+      const cards = page.getByTestId("words-card");
+      await expect(cards).toHaveCount(5, { timeout: 60_000 });
+      await expect(cards.nth(0)).toContainText("Changed since · See Step 4 now");
+      await expect(cards.nth(1).getByTestId("original-gone")).toHaveText("Step removed");
+      await expect(cards.nth(2).getByTestId("original-gone")).toHaveText("Removed by the builder");
+      await expect(cards.nth(3).getByTestId("earlier-words")).toHaveText("Post removed");
+      await expect(cards.nth(4).getByTestId("earlier-words")).toHaveText("Post from someone you blocked");
+      await drawAll(page);
     },
   },
 };

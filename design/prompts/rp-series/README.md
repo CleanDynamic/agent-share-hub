@@ -43,7 +43,7 @@ The CS and SW house rules hold. Plus:
 | --- | --- | --- |
 | RP-00 | Foundation: audit, words, the sample community, dev states, the walk | no |
 | RP-01 | Two icons, the new action rows, Rebuild in the menu with its count on the build line | no |
-| RP-02 | Storage: every table, column and function, and the code that reads them | written, not applied |
+| RP-02 | Storage: every table, column and function, and the code that reads them | written; applied by Miles on 25 December 2026 |
 | RP-03 | The repost window and plain reposts, in Following and on profiles | no |
 | RP-04 | Reposts with words, stacked, and switching what you repost | no |
 | RP-05 | Your own work in reposts and replies, from drafts too, and opening a copy | no |

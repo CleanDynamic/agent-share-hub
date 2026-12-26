@@ -11,6 +11,8 @@ export * from "./comments";
 export * from "./feed";
 export * from "./people";
 export * from "./posts";
+export * from "./rules";
+export * from "./states";
 export * from "./work";
 
 const FOLLOWS = KIT_FOLLOWS.map((person, i) => ({ id: `f1000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`, follower_id: KIT.id, following_id: person.id }));

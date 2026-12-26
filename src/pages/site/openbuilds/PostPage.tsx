@@ -702,7 +702,8 @@ export default function PostPage() {
                       likes: shown.likeCount,
                       liked: data.liked.has(shown.id),
                       onLike: () => void like(shown.id, !data.liked.has(shown.id)),
-                      repost: repostOf({ kind: "post", postId: id }),
+                      /* RP-09: its writer and moderators still see one that is hidden; it can't be reposted. */
+                      repost: shown.hiddenBy ? undefined : repostOf({ kind: "post", postId: id }),
                       save: saving,
                     }
                   : undefined

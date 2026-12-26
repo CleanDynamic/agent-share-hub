@@ -30,6 +30,13 @@ export interface OwnWork {
   day: string | null;
 }
 
+/** RP-09: a piece that isn't there any more: the line in its place. */
+export interface GoneWork {
+  key: string;
+  gone: string;
+}
+export type ShownWork = OwnWork | GoneWork;
+
 /** "24 Dec", or "24 Dec 2025" of another year. */
 export function dayOf(at: string | number | Date, now: number = Date.now()): string {
   const day = new Date(at);

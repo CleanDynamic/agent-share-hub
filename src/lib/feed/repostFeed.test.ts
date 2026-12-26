@@ -2,7 +2,7 @@
 // get_build_feed answers them, through `getBuildFeed` and Home's model.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AMARA, ANA, CALCULATOR_ID, KIT, LEE, NOW, POST, POSTS, REPOSTS, SESSION, STEP, TOM, ago, calculator, repostsDatabase, scottish } from "@/dev/fixtures/reposts";
+import { AMARA, ANA, CALCULATOR_ID, KIT, LEE, NODES, NOW, POST, POSTS, REPOSTS, SESSION, STEP, TOM, ago, calculator, repostsDatabase, scottish } from "@/dev/fixtures/reposts";
 import { repostLine } from "@/lib/reposts/line";
 import { forgetReposts, repostsKnown } from "@/lib/reposts/live";
 import type { RepostRow } from "@/lib/reposts/types";
@@ -112,12 +112,13 @@ describe("the feed's rules", () => {
   });
 
   it("8: a filter shows a plain repost with what it passes on", async () => {
-    const items = drawn(await following({ reposts: [...REPOSTS, row(LEE, 9, { target_kind: "step", target_key: `step:${STEP[9]}`, build_id: scottish.id, node_id: STEP[9] })] }));
+    const theirs = { ...NODES.find((node) => node.id === STEP[9])!, id: `${STEP[9].slice(0, -4)}5c07`, build_id: scottish.id };
+    const items = drawn(await following({ nodes: [...NODES, theirs], reposts: [...REPOSTS, row(LEE, 9, { target_kind: "step", target_key: `step:${theirs.id}`, build_id: scottish.id, node_id: theirs.id })] }));
     const under = (filter: "builds" | "rebuilds" | "asks") => items.filter((item) => matchesFilter(filterKind(item), filter)).map((item) => item.key);
     expect(under("asks")).toContain(`repost:post:${POST.help}:${ago(125)}`);
     expect(under("builds")).toEqual(expect.arrayContaining([`repost:build:${CALCULATOR_ID}:${ago(6)}`, `repost:step:${STEP[11]}:${ago(60)}`]));
     // A step of a rebuild goes where the rebuild goes.
-    expect(under("rebuilds")).toContain(`repost:step:${STEP[9]}:${ago(9)}`);
+    expect(under("rebuilds")).toContain(`repost:step:${theirs.id}:${ago(9)}`);
   });
 });
 

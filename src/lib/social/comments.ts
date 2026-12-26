@@ -245,6 +245,19 @@ export async function listComments(buildId: string, options: ListCommentsOptions
 /** The most piece-attached comments one count read looks at. */
 export const PART_COUNT_LIMIT = 1000;
 
+/** What a count needs of each comment, and which comments name a piece. RP-10: a card's build is read with these in the same request. */
+export const PIECE_MARK_SELECT = "node_id, session_key, part_key, work_kind, deleted_at";
+export const NAMES_A_PIECE = "node_id.not.is.null,session_key.not.is.null,part_key.not.is.null";
+export interface PieceMark {
+  node_id: string | null;
+  session_key?: string | null;
+  part_key?: string | null;
+  work_kind?: string | null;
+  deleted_at?: string | null;
+}
+export const countsOfMarks = (marks: readonly PieceMark[]): PieceCounts =>
+  marks.length ? countsOf(marks.map((row) => ({ nodeId: row.node_id, sessionKey: row.session_key ?? null, partKey: row.part_key ?? null, workKind: (row.work_kind as WorkKind | null | undefined) ?? null, deletedAt: row.deleted_at ?? null }))) : emptyCounts();
+
 /**
  * How many comments and suggestions each piece of a build carries, in ONE request: the references of every comment on the build
  * that names a step, a session or a part, counted here. A piece with none is absent. Hidden comments are counted only for the
@@ -252,25 +265,16 @@ export const PART_COUNT_LIMIT = 1000;
  * for nothing. Before the migration only steps can carry comments, and `suggestions` is always 0.
  */
 export async function listPartCommentCounts(buildId: string): Promise<PieceCounts> {
-  const response = await withWorkColumns((select) => {
-    const columns = select === TEXT_COMMENT_SELECT ? "node_id" : "node_id, session_key, part_key, work_kind, deleted_at";
-    return db
+  const response = await withWorkColumns((select) =>
+    db
       .from("build_comments")
-      .select(columns)
+      .select(select === TEXT_COMMENT_SELECT ? "node_id" : PIECE_MARK_SELECT)
       .eq("build_id", buildId)
-      .or(select === TEXT_COMMENT_SELECT ? "node_id.not.is.null" : "node_id.not.is.null,session_key.not.is.null,part_key.not.is.null")
-      .limit(PART_COUNT_LIMIT);
-  });
+      .or(select === TEXT_COMMENT_SELECT ? "node_id.not.is.null" : NAMES_A_PIECE)
+      .limit(PART_COUNT_LIMIT),
+  );
   if (response.error) throw socialError("listPartCommentCounts", response, { buildId });
-
-  const rows = ((response.data ?? []) as unknown as { node_id: string | null; session_key?: string | null; part_key?: string | null; work_kind?: string | null; deleted_at?: string | null }[]).map((row) => ({
-    nodeId: row.node_id,
-    sessionKey: row.session_key ?? null,
-    partKey: row.part_key ?? null,
-    workKind: (row.work_kind as WorkKind | null | undefined) ?? null,
-    deletedAt: row.deleted_at ?? null,
-  }));
-  return rows.length ? countsOf(rows) : emptyCounts();
+  return countsOfMarks((response.data ?? []) as unknown as PieceMark[]);
 }
 
 /** Characters as Postgres counts them (char_length), not UTF-16 units. */

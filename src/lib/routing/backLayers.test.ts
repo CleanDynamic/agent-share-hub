@@ -46,6 +46,24 @@ describe("backLayers", () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
+  /** What the browser does with a Back that set off before a layer's entry was made: it lands on the entry under the viewer's. */
+  const landUnder = () => window.dispatchEvent(new PopStateEvent("popstate", { state: { ...(window.history.state as object), backLayers: undefined } }));
+
+  it.each([["before the question has its entry", false], ["just after", true]])("one Back closes one layer when it is pressed as a question opens over a viewer, %s", async (_when, entered) => {
+    const closed: string[] = [];
+    const viewer = openLayer({ close: () => closed.push("viewer") });
+    await settled();
+    openLayer({ close: () => closed.push("question") });
+    if (entered) await settled();
+    landUnder();
+    await settled();
+    expect(closed).toEqual(["question"]);
+    // The viewer has an entry again, so the next Back is for it.
+    expect((window.history.state as { backLayers?: { layers: number } }).backLayers?.layers).toBe(1);
+    viewer();
+    await settled();
+  });
+
   it("takes its entry away when it closes another way, so the next Back leaves the page", async () => {
     const close = vi.fn();
     const done = openLayer({ close });

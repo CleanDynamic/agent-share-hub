@@ -15,6 +15,18 @@ import { FIGTREE } from "@/lib/theme/type";
 export const oneLine: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 };
 export const small = (color: string = t.label): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color });
 
+/** What stands where work was, or someone's words over it: one quiet box, the same everywhere a repost is drawn. `then` is where to go instead. */
+export function Gone({ children, then }: { children: string; then?: ReactNode }) {
+  return (
+    <div data-testid="original-gone" style={{ background: t.module, borderRadius: 14, padding: "14px 16px", minWidth: 0 }}>
+      <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.label, overflowWrap: "anywhere" }}>
+        {children}
+        {then ? <> · {then}</> : null}
+      </p>
+    </div>
+  );
+}
+
 /** Where a quiet press goes: an address, or something done in place (RP-05: a copy has no address, so it opens where it is). */
 export type Goes = { to: string | null } | { onPress: (from: HTMLElement) => void };
 

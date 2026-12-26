@@ -7,6 +7,7 @@
 import { headingOfRow } from "@/lib/openbuilds/buildReply";
 import { readTitleWith } from "@/lib/openbuilds/postColumns";
 import { db, postLayerError, unique } from "@/lib/openbuilds/types";
+import { POST_OF_WORK } from "@/lib/openbuilds/workOfPost";
 import { onlyReplies } from "@/lib/reposts/leaveOut";
 
 /** How long after posting a build its reply still belongs to the same act. */
@@ -59,7 +60,7 @@ export async function readFeedAnswers(builds: readonly { id: string; makerId: st
         only(
           db
             .from("post_attachments")
-            .select(`build_id, post:openbuild_posts!inner(id, root_id, parent_id, author_id, created_at, hidden_by, root:root_id(body, hidden_by${extra}, post_spaces(space:spaces(name))))`)
+            .select(`build_id, post:${POST_OF_WORK}!inner(id, root_id, parent_id, author_id, created_at, hidden_by, root:root_id(body, hidden_by${extra}, post_spaces(space:spaces(name))))`)
             .eq("kind", "build")
             .in("build_id", ids)
             .not("post.parent_id", "is", null),

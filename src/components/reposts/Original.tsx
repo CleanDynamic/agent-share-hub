@@ -2,21 +2,31 @@
    someone's words. A step is the build page's own tile (`PieceView`), cut short, with one line under it for what it held. A session is its
    mark, its number, its title, its counts and its first three steps. A build is its builder, its title, its counts and its picture.
 
+   RP-09: a step under words says so when the live step isn't what was passed on, and a session says how many steps it has now. Work that has
+   gone is one quiet box, with nobody's name over it.
+
    Everything on it acts on the original. In the window it is a picture of what the feed will show, and can't be pressed (`live` off). */
 
 import { Suspense, lazy, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 
+import { ChangedSince } from "@/components/build/pieceParts";
 import { PieceView } from "@/components/build/PieceView";
 import { sliceOf } from "@/components/build/pieceSlice";
+import { savedSliceOf } from "@/components/build/savedSlice";
 import type { ViewerStart } from "@/components/build/sessionViewer/BuildViewers";
-import { useBuildReader } from "@/components/build/useBuildReader";
+import { useBuildReader, type BuildReading } from "@/components/build/useBuildReader";
 import { CARD_MEDIA_WIDTH, coverMedia, stillFor, useSignedMedia } from "@/components/gallery/cardMedia";
 import type { XSize } from "@/components/gallery/xFeed";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
+import { pieceAddress } from "@/lib/build/addresses";
+import { readGoneStep } from "@/lib/build/goneStep";
+import type { NodeTree } from "@/lib/build/types";
 import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
 import { readBuildFacts } from "@/lib/reposts/builds";
 import { REPOST_COPY } from "@/lib/reposts/copy";
+import { sessionSteps } from "@/lib/reposts/scopes";
 import type { RepostPerson } from "@/lib/reposts/types";
 import { PageLink } from "@/lib/routing/PageLink";
 import { shortAge } from "@/lib/social/time";
@@ -25,16 +35,20 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, SENTIENT } from "@/lib/theme/type";
 import { toolName } from "@/lib/tools/registry";
+import { ADDRESS_COPY } from "@/pages/site/build/AddressGone";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
-import { NumberBadge } from "@/pages/site/compose/tileRecipes";
+import { NumberBadge, QUIET_LINE } from "@/pages/site/compose/tileRecipes";
 
-import { By, QuietLink, oneLine, small, type Goes } from "./repostParts";
+import { hasStep, stepChanged } from "./changedStep";
+import { By, Gone, QuietLink, oneLine, small, type Goes } from "./repostParts";
 
 const BuildViewer = lazy(() => import("@/components/build/sessionViewer/BuildViewer"));
 
 /** The lines of its own words a step's tile shows on a card; one while a phone's keyboard is open. */
 export const TILE_LINES = 4;
 const FIRST_STEPS = 3;
+/** From the tile to the line that says it has changed. */
+const UNDER = 8;
 
 export interface Work {
   of: "build" | "session" | "step";
@@ -46,6 +60,8 @@ export interface Work {
   sessionKey?: string | null;
   /** A step's stored copy, drawn in place of the live step. */
   snapshot?: Record<string, unknown> | null;
+  /** RP-09: how many steps a session had when it was passed on with words. Null says nothing about it. */
+  seenSteps?: number | null;
   builder: RepostPerson;
 }
 
@@ -64,7 +80,7 @@ const text15 = (weight: 400 | 600 = 400): CSSProperties => ({ fontFamily: FIGTRE
 export const BOX: CSSProperties = { background: t.module, borderRadius: 14, minWidth: 0 };
 
 /** The build a step or a session is from, under its builder's name. */
-export function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "title">; live?: boolean }) {
+function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "title">; live?: boolean }) {
   if (!work.title) return null;
   return (
     <span data-testid="repost-build" style={{ display: "block", marginTop: 4, minWidth: 0, ...small(t.text2), overflowWrap: "anywhere" }}>
@@ -78,20 +94,12 @@ export function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "ti
 /** Its place, kept while its build is on the way. */
 export const Waiting = () => <div aria-busy="true" data-testid="original-waiting" style={{ ...BOX, minHeight: 120 }} />;
 
-/** The thing isn't there any more: one line in its place. */
-export function Gone({ children }: { children: string }) {
-  return (
-    <div data-testid="original-gone" style={{ ...BOX, padding: "12px 14px" }}>
-      <p style={small(t.text2)}>{children}</p>
-    </div>
-  );
-}
-
 function BuildTile({ work, live, tight, bare }: { work: Work; live: boolean; tight: boolean; bare: boolean }) {
-  const { data, isPending } = useQuery({ queryKey: ["reposts", "build", work.buildId], queryFn: () => readBuildFacts(work.buildId), staleTime: 60_000, refetchOnWindowFocus: false });
+  const { data, isPending, isError } = useQuery({ queryKey: ["reposts", "build", work.buildId], queryFn: () => readBuildFacts(work.buildId), staleTime: 60_000, refetchOnWindowFocus: false });
   const cover = useMemo(() => (data ? coverMedia(data.build) : null), [data]);
   const src = useSignedMedia(useMemo(() => (cover && !tight ? [{ ...cover, slotWidth: CARD_MEDIA_WIDTH }] : []), [cover, tight]));
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  if (isError && !data) return <Gone>{REPOST_COPY.unread}</Gone>;
   if (!isPending && !data) return <Gone>{REPOST_COPY.gone.build}</Gone>;
   const title = work.title ?? data?.build.title ?? null;
   const slug = work.slug ?? data?.build.slug ?? null;
@@ -209,15 +217,17 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
   const slice = useMemo(() => (reading.view && work.sessionKey ? sliceOf(reading.view, { kind: "session", key: work.sessionKey }, theme) : null), [reading.view, work.sessionKey, theme]);
   if (reading.state === "loading") return <Waiting />;
   const group = slice?.groups[0];
-  if (!slice || !group) return <Gone>{reading.state === "missing" ? REPOST_COPY.gone.build : REPOST_COPY.gone.session}</Gone>;
-  const counts = countsOfSteps(slice.steps.map((entry) => entry.step), slice.outputs);
+  // A session whose steps have all been removed or moved can still be named in the build. There is nothing of it to show.
+  if (!slice || !group || sessionSteps(group) === 0) return <Gone>{reading.state === "failed" ? REPOST_COPY.unread : reading.published ? REPOST_COPY.gone.session : REPOST_COPY.gone.build}</Gone>;
+  const steps = sessionSteps(group);
+  const { outputs } = countsOfSteps(slice.steps.map((entry) => entry.step), slice.outputs);
   const face = (
     <SessionFace
       testId="original-session"
       tool={group.tool}
       name={REPOST_COPY.session(group.number)}
       title={group.title ?? null}
-      facts={REPOST_COPY.facts(counts.steps, counts.outputs)}
+      facts={REPOST_COPY.facts(steps, outputs)}
       steps={slice.steps.map((entry) => ({ id: entry.step.id, number: entry.step.number, title: entry.title }))}
       goes={(step) => ({ onPress: (from) => setOpen({ start: { kind: "session", key: work.sessionKey ?? "", step }, from }) })}
       live={live}
@@ -235,6 +245,11 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
   return (
     <>
       {face}
+      {live && typeof work.seenSteps === "number" && work.seenSteps !== steps ? (
+        <p data-testid="steps-now" style={{ ...QUIET_LINE, marginTop: UNDER }}>
+          {REPOST_COPY.stepsNow(steps)}
+        </p>
+      ) : null}
       {open && work.slug ? (
         <Suspense fallback={null}>
           <BuildViewer slug={work.slug} start={open.start} returnTo={open.from} onClose={close} />
@@ -244,20 +259,56 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
   );
 }
 
+const idsIn = (tree: readonly NodeTree[]): string[] => tree.flatMap((node) => [node.id, ...idsIn(node.children ?? [])]);
+
+/** RP-09: where a removed step was, as the build page says it (CN-12). Its own id is needed, which only a card read before it went still has. */
+function StepGone({ work, live, reading }: { work: Work; live: boolean; reading: BuildReading }) {
+  const near = useQuery({
+    queryKey: ["build", "readGoneStep", work.buildId, work.nodeId],
+    queryFn: () => readGoneStep(work.buildId, work.nodeId as string, new Set(idsIn(reading.tree ?? []))),
+    enabled: live && Boolean(work.nodeId && reading.tree && work.slug),
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  }).data?.nearest;
+  const theme = useResolvedTheme();
+  const number = near && reading.view ? sliceOf(reading.view, { kind: "step", id: near }, theme)?.steps[0]?.step.number : null;
+  const to = near && number ? pieceAddress(work.slug, { kind: "node", id: near }) : null;
+  return (
+    <Gone
+      then={
+        to && number ? (
+          <Link to={to} style={{ color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
+            {ADDRESS_COPY.nearest(REPOST_COPY.step(number))}
+          </Link>
+        ) : null
+      }
+    >
+      {REPOST_COPY.gone.step}
+    </Gone>
+  );
+}
+
 function StepTile({ work, size, live, tight, bare }: { work: Work; size: XSize; live: boolean; tight: boolean; bare: boolean }) {
   const theme = useResolvedTheme();
   const reading = useBuildReader(work.slug);
   const id = work.nodeId ?? "";
   const slice = useMemo(() => (reading.view && id ? sliceOf(reading.view, { kind: "step", id }, theme) : null), [reading.view, id, theme]);
   const entry = slice?.steps[0] ?? null;
-  const sent = (entry?.sentWith.length ?? 0) + (entry?.step.attachments?.length ?? 0);
-  const made = slice?.outputs[id] ?? [];
-  const held = [sent > 0 ? REPOST_COPY.sentWith(sent) : null, made.length > 0 ? REPOST_COPY.made(made[0].name, made.length - 1) : null].filter(Boolean).join(" · ");
   const saved = work.snapshot ?? undefined;
-  const missing = !entry && !saved && reading.state !== "loading";
-  const tile = missing ? (
-    <Gone>{REPOST_COPY.gone.step}</Gone>
-  ) : reading.state === "loading" && !saved ? (
+  /* In the window there is nothing to say: what is reposted there is the step as it is now. */
+  const changed = useMemo(() => live && stepChanged(saved, reading, id), [live, saved, reading, id]);
+  /* What it held is the copy's to say once the live step is another. */
+  const shown = useMemo(() => (changed ? savedSliceOf(saved, { kind: "step", id }, theme)?.slice : slice), [changed, saved, id, theme, slice]);
+  const holds = shown?.steps[0];
+  const sent = (holds?.sentWith.length ?? 0) + (holds?.step.attachments?.length ?? 0);
+  const made = (holds && shown?.outputs[holds.step.id]) ?? [];
+  const held = [sent > 0 ? REPOST_COPY.sentWith(sent) : null, made.length > 0 ? REPOST_COPY.made(made[0].name, made.length - 1) : null].filter(Boolean).join(" · ");
+  /* RP-09: a build that can't be read any more, or has lost the step, says so, whatever copy of it this card still holds. */
+  if (work.slug ? reading.state === "missing" || (reading.state === "found" && !reading.published) : !saved) return <Gone>{REPOST_COPY.gone.build}</Gone>;
+  if (work.slug && hasStep(reading, id) === false) return <StepGone work={work} live={live} reading={reading} />;
+  if (!saved && reading.state === "failed") return <Gone>{REPOST_COPY.unread}</Gone>;
+  const tile = reading.state === "loading" && !saved ? (
     <Waiting />
   ) : (
     <div data-testid="original-step" style={{ ...BOX, borderRadius: 12, overflow: "hidden" }}>
@@ -266,6 +317,7 @@ function StepTile({ work, size, live, tight, bare }: { work: Work; size: XSize; 
     </div>
   );
   if (bare) return tile;
+  const number = entry?.step.number;
   return (
     <div>
       <div style={{ marginBottom: 8 }}>
@@ -273,6 +325,11 @@ function StepTile({ work, size, live, tight, bare }: { work: Work; size: XSize; 
         <BuildLine work={work} live={live} />
       </div>
       {tile}
+      {changed ? (
+        <div style={{ marginTop: UNDER }}>
+          <ChangedSince words={REPOST_COPY.changed} name={number ? REPOST_COPY.step(number) : REPOST_COPY.theStep} to={pieceAddress(work.slug, { kind: "node", id })} />
+        </div>
+      ) : null}
     </div>
   );
 }

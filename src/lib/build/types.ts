@@ -137,6 +137,7 @@ export interface BuildRecord {
   /** Unplaced nodes (position IS NULL), oldest first. */
   tray: BuildNode[];
   events: BuildEvent[];
+  /** Empty on a record read for a card (RP-10, readTogether.ts): `useNodeTypes` fills it in. */
   nodeTypes: NodeType[];
   /**
    * RC-P17b — who made it, for the build page's credit line. Read on the same

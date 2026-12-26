@@ -8,8 +8,8 @@
 import { readCardExtras, type CardExtras } from "./cardWork";
 import { getNewReplyCounts } from "./posts";
 import { listMyLikes } from "./postPage";
-import { readPostsWith } from "./postColumns";
-import { ATTACHMENTS_EMBED, AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
+import { attachmentsEmbed, readPostsWith } from "./postColumns";
+import { AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
 
 /** The most posts one read asks for: a feed page holds at most 50 rows. */
 const FEED_TOPICS_MAX = 100;
@@ -31,7 +31,7 @@ export async function readPostsByIds(ids: readonly string[]): Promise<Post[]> {
   const response = await readPostsWith((columns) =>
     db
       .from("openbuild_posts")
-      .select(`${columns}, ${AUTHOR_EMBED}, ${ATTACHMENTS_EMBED}, ${SPACES_EMBED}`)
+      .select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}`)
       .in("id", wanted)
       .is("hidden_by", null)
       .limit(wanted.length),

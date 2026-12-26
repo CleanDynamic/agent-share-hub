@@ -8,7 +8,9 @@
    RP-05: Attach work puts the writer's own sessions, steps and tiles after it, from a draft or a posted build. With work and no words it is
    still a post. A draft's piece is copied when it is posted, and the box says so.
 
-   RP-06: it can be a thread, up to ten posts (`ThreadBox`). What and Who are the whole thread's; Attach work is the post's being written. */
+   RP-06: it can be a thread, up to ten posts (`ThreadBox`). What and Who are the whole thread's; Attach work is the post's being written.
+
+   RP-09: a step that is edited meanwhile is drawn again as it is now, and the window says it changed. One that has gone can't be reposted. */
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
@@ -32,7 +34,7 @@ import { REPOST_COPY } from "@/lib/reposts/copy";
 import { dropDraft, hasSome, keepDraft, newPost, newWritten, postsOf, readDraft, type Written, type WrittenPost } from "@/lib/reposts/draft";
 import { isWork } from "@/lib/reposts/ownWork";
 import { readPressed, type Pressed } from "@/lib/reposts/posts";
-import { sameTarget, scopesOf, type Scope } from "@/lib/reposts/scopes";
+import { sameTarget, scopesOf, sessionSteps, type Scope } from "@/lib/reposts/scopes";
 import { useRepostStates } from "@/lib/reposts/state";
 import { targetKey, type LaterPost, type RepostTarget } from "@/lib/reposts/types";
 import { THREAD_WORK_MAX } from "@/lib/reposts/writes";
@@ -48,15 +50,16 @@ import { ATTACH_MENU_COPY, AttachWorkMenu } from "@/pages/site/openbuilds/Attach
 import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { REPLY_PIECES_MAX, pieceKey, type ReplyPiece } from "@/pages/site/openbuilds/sendReply";
 
-import { Gone, Original, type Work } from "./Original";
+import { Original, type Work } from "./Original";
 import { KeepWords } from "./KeepWords";
 import { PostOriginal } from "./PostOriginal";
 import type { Posting } from "./RepostProvider";
-import { small } from "./repostParts";
+import { Gone, small } from "./repostParts";
 import type { RepostThing } from "./repostsContext";
 import { spaceDraftOf } from "./spaceDraft";
 import { ThreadBox } from "./ThreadBox";
 import { useOwnWork } from "./useOwnWork";
+import { useStepWatch } from "./useStepWatch";
 import { WordsCard } from "./WordsCard";
 
 const WIDTH = 600;
@@ -102,7 +105,7 @@ export interface Choice {
 }
 
 /** One of the window's two controls: what is chosen, and a menu of the choices with a line each. */
-export function ChoiceMenu({ label, value, choices, phone, testId }: { label: string; value: string; choices: readonly Choice[]; phone: boolean; testId: string }) {
+function ChoiceMenu({ label, value, choices, phone, testId }: { label: string; value: string; choices: readonly Choice[]; phone: boolean; testId: string }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <Menu.Root>
@@ -236,6 +239,7 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
   const underWork = under && under.of !== "post" && under.state === "ok" ? under : null;
   const slug = thing.slug ?? underWork?.buildSlug ?? null;
   const reading = useBuildReader(slug, slug !== null);
+  const watch = useStepWatch(target.kind === "step" ? target.nodeId : null, slug, reading);
 
   const scopes = useMemo<Scope[]>(() => scopesOf(thing.target, reading.view, about), [thing.target, reading.view, about]);
   const tight = phone && (inset > 0 || (typeof window !== "undefined" && window.innerHeight < SHORT_SCREEN));
@@ -277,7 +281,7 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
     const work_ = new Map(reads.flatMap((read) => (read.work ? [[read.piece, read.work] as const] : [])));
     const [firstPost, ...rest] = postsOf(written).map((post) => ({ words: post.words, own: post.own.flatMap((piece) => work_.get(piece) ?? []) }));
     const later = rest.map((post, i): LaterPost => ({ id: `${written.clientId}:${i + 2}`, to: "", ...post }));
-    onPost(thing, written, { words: firstPost.words, under: { ...cardUnder(target.kind === "post" ? (pressed ?? null) : null, original), own: firstPost.own, later }, stored: storedOf(target, pressed ?? null), seenSteps: session?.stepNumbers.length ?? null });
+    onPost(thing, written, { words: firstPost.words, under: { ...cardUnder(target.kind === "post" ? (pressed ?? null) : null, original), own: firstPost.own, later }, stored: storedOf(target, pressed ?? null), seenSteps: session ? sessionSteps(session) : null });
   };
   const goOn = () => {
     setAsking(false);
@@ -297,7 +301,7 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
 
   const act = (
     // The words need what they are over: a post's own card is read first. So is each piece, whose copy says it is one before it goes.
-    <Button variant="primary" data-repost-send="" disabled={(worded && target.kind === "post" && !pressed) || reads.some((read) => read.waiting)} onClick={send}>
+    <Button variant="primary" data-repost-send="" disabled={(worded && target.kind === "post" && !pressed) || watch.gone || reads.some((read) => read.waiting)} onClick={send}>
       {isLoggedIn ? REPOST_COPY.repost : REPOST_COPY.signIn}
     </Button>
   );
@@ -355,7 +359,7 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
       onWriting={setWriting}
     />
   );
-  const words = full ?? notice;
+  const words = [full ?? notice, watch.changed && !watch.gone ? REPOST_COPY.changedHere : null].filter(Boolean).join("\n");
   const said = words ? (
     <p role="alert" data-testid="repost-notice" style={{ ...small(t.text), padding: phone ? "0 16px 10px" : "0 24px 12px", whiteSpace: "pre-line" }}>
       {words}

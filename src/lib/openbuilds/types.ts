@@ -12,6 +12,8 @@
 
 import { timeoutCause } from "@/lib/query/readLimit";
 import { ANSWERABLE_KINDS, isPostKind, type PostKind } from "./postKind";
+import { WORK_OF_POST } from "./workOfPost";
+import type { RemovedWork } from "@/lib/reposts/types";
 import { db } from "@/lib/social/types";
 import { signInSentence } from "@/lib/copy/copy";
 
@@ -99,6 +101,13 @@ export interface PostAttachment {
   snapshot: Record<string, unknown> | null;
 }
 
+/** RP-09: work that was here and has gone: which kind it was, and whether it was deleted or its builder took it out. */
+export interface GonePiece {
+  position: number;
+  kind: WorkSize;
+  removed: RemovedWork;
+}
+
 export interface PostSpaceRef {
   id: string;
   slug: string;
@@ -132,6 +141,8 @@ export interface Post {
   attachments: PostAttachment[];
   /** RP-04: it holds something `attachments` leaves out: a post passed on, or work that has gone. */
   passesOn?: boolean;
+  /** RP-09: the work that has gone, each in the place it had. Absent when none has. */
+  gone?: GonePiece[];
   /** A root post's spaces. Empty on a reply and on a post in none. */
   spaces: PostSpaceRef[];
   /** Replies in the whole conversation, at every depth, not hidden: exact, kept by the database. A page does not show a zero (UX-03 P8). */
@@ -158,7 +169,7 @@ export const POST_COLUMNS =
 export const POST_COLUMNS_LIVE = POST_COLUMNS.replace(", still_open", "");
 export const AUTHOR_EMBED = "author:profiles!openbuild_posts_author_id_fkey(id, username, display_name, avatar_url)";
 export const ATTACHMENTS_EMBED =
-  "attachments:post_attachments(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)";
+  `attachments:${WORK_OF_POST}(position, kind, build_id, node_id, part_key, session_key, media_path, media_kind, snapshot)`;
 export const SPACES_EMBED = "post_spaces(space:spaces(id, slug, name))";
 
 interface AttachmentRow {
@@ -172,6 +183,8 @@ interface AttachmentRow {
   media_path: string | null;
   media_kind: "image" | "video" | "file" | null;
   snapshot: Record<string, unknown> | null;
+  /** RP-02's, read once it is there (`attachmentsEmbed`). */
+  removed?: string | null;
 }
 
 export interface PostRow {
@@ -212,10 +225,16 @@ export interface PostRow {
 /**
  * Whether there is work to draw. Since RP-02's migrations, deleting a step or a build no longer deletes the attachment: posted work leaves a
  * row that names nothing and holds no copy (a removed step keeps its build), and a post passed on names no build at all. None of them is a
- * card, as before those rows were kept; RP-09 says what is gone. A draft's copy with its ids cleared is still its copy.
+ * card. RP-09: `goneOf` keeps why, for the line in its place. A draft's copy with its ids cleared is still its copy.
  */
 const isWork = (a: AttachmentRow): a is AttachmentRow & { kind: AttachmentKind } =>
-  a.kind === "media" || (a.kind !== "post" && (a.snapshot !== null || (a.build_id !== null && (a.kind !== "step" || a.node_id !== null))));
+  a.kind === "media" || (a.kind !== "post" && !a.removed && (a.snapshot !== null || (a.build_id !== null && (a.kind !== "step" || a.node_id !== null))));
+
+const REMOVED: ReadonlySet<string> = new Set<RemovedWork>(["step", "session", "build", "builder"]);
+
+function goneOf(rows: readonly AttachmentRow[]): GonePiece[] {
+  return rows.flatMap((a) => (a.removed && REMOVED.has(a.removed) && a.kind !== "post" && a.kind !== "media" ? [{ position: a.position, kind: a.kind, removed: a.removed as RemovedWork }] : [])).sort((a, b) => a.position - b.position);
+}
 
 export const toPost = (row: PostRow): Post => ({
   kind: isPostKind(row.kind) ? row.kind : null,
@@ -255,7 +274,9 @@ export const toPost = (row: PostRow): Post => ({
       snapshot: a.snapshot,
     }))
     .sort((a, b) => a.position - b.position),
-  ...((row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
+  // RP-09: a row under a repost isn't returned at all when a block or a hide keeps the work from this reader, so the post says it itself.
+  ...(row.is_repost || (row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
+  ...((row.attachments ?? []).some((a) => a.removed) ? { gone: goneOf(row.attachments ?? []) } : null),
   spaces: (row.post_spaces ?? []).flatMap((link) => (link.space ? [link.space] : [])),
   replyCount: row.reply_count ?? 0,
   ...(row.is_repost ? { isRepost: true } : null),

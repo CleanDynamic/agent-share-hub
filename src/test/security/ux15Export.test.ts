@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildExport, CAP, fileName, FORMAT, NEVER, REPOST_SOURCES, SOURCES, waitSentence, type ReadClient } from "../../../supabase/functions/export-my-data/export";
+import { buildExport, CAP, fileName, FORMAT, NEVER, SOURCES, waitSentence, type ReadClient } from "../../../supabase/functions/export-my-data/export";
 
 type Row = Record<string, unknown>;
 
@@ -117,8 +117,8 @@ describe("the export", () => {
 
   it("lists exactly these datasets, with none for a table CS-14b drops", () => {
     expect(SOURCES.map((s) => s.key)).toEqual([
-      "profile", "builds", "drafts", "topics_and_replies", "build_likes", "entry_likes", "follows", "followers",
-      "saves", "build_saves", "collections", "comments", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
+      "profile", "builds", "drafts", "topics_and_replies", "post_work", "reposts", "build_likes", "entry_likes", "follows", "followers",
+      "saves", "build_saves", "collections", "comments", "comment_work", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
     ]);
     const dropped = ["post_reactions", "build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
     for (const source of SOURCES) expect(dropped, source.key).not.toContain(source.table);
@@ -140,7 +140,7 @@ describe("the export", () => {
       return match ? [...match[1].matchAll(/\n {10}(\w+)\??:/g)].map((m) => m[1]) : null;
     };
     const wanted = [
-      ...SOURCES.map((s) => ({ table: s.table, columns: [...s.columns.split(",").map((c) => c.trim()), s.by, ...(s.also ? [s.also[0]] : []), ...(s.not ? [s.not[0]] : [])] })),
+      ...SOURCES.map((s) => ({ table: s.table, columns: [...s.columns.split(",").map((c) => c.trim()).filter((c) => !c.includes("(")), ...(s.by.includes(".") ? [] : [s.by]), ...(s.also ? [s.also[0]] : []), ...(s.not ? [s.not[0]] : [])] })),
       { table: "build_nodes", columns: ["id", "build_id", "type", "title", "position", "note", "payload", "is_gap", "created_at", "updated_at"] },
       { table: "build_media", columns: ["id", "build_id", "bucket", "path", "mime", "bytes", "caption", "created_at"] },
     ];
@@ -162,44 +162,43 @@ describe("the export", () => {
     expect(big.data.build_likes).toHaveLength(CAP);
   });
 
-  describe("RP-02: reposts, and work on comments", () => {
-    const missing = (code: string): ReadClient => {
-      const client = fakeClient(seed());
-      const chain = { eq: () => chain, neq: () => chain, limit: () => Promise.resolve({ data: null, error: { code } }) };
-      return { ...client, from: (table) => (REPOST_SOURCES.some((source) => source.table === table) ? { select: () => chain } : client.from(table)) };
-    };
-
-    it("leaves them out, and is still whole, while their tables aren't there", async () => {
-      for (const code of ["42P01", "PGRST205", "PGRST200"]) {
-        const file = await buildExport(missing(code), A, new Date());
-        expect(file.incomplete, code).toEqual([]);
-        expect(Object.keys(file.data), code).toEqual(SOURCES.map((source) => source.key));
-      }
-      expect((await buildExport(missing("42501"), A, new Date())).incomplete).toEqual(["reposts", "comment_work"]);
+  describe("RP-10: reposts, threads and work on comments", () => {
+    /** A made-up embed: the fake client answers a filter on `post.author_id` from a column of that name. */
+    const onPost = (author: string, row: Row): Row => ({ "post.author_id": author, post: { author_id: author }, ...row });
+    const onComment = (author: string, row: Row): Row => ({ "comment.author_id": author, comment: { author_id: author }, ...row });
+    const tables = (): Record<string, Row[]> => ({
+      ...seed(),
+      reposts: [{ user_id: A, id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }, { user_id: B, id: "B-SECRET", target_kind: "build", build_id: "b1" }],
+      openbuild_posts: [
+        { id: "p1", author_id: A, body: "Worth copying", parent_id: null, is_repost: true, thread_position: null, deleted_at: null },
+        { id: "p2", author_id: A, body: "Mine does the same", parent_id: "p1", is_repost: false, thread_position: 2, deleted_at: null },
+        { id: "p9", author_id: B, body: "B-SECRET", parent_id: null, is_repost: true, thread_position: null, deleted_at: null },
+      ],
+      post_attachments: [
+        onPost(A, { post_id: "p1", position: 0, kind: "step", role: "original", build_id: "b9", node_id: "n9", snapshot: { title: "B-SECRET step" }, removed: null }),
+        onPost(A, { post_id: "p2", position: 0, kind: "session", role: "own", build_id: "b2", session_key: "s1", snapshot: { title: "from my draft" }, removed: null }),
+        onPost(B, { post_id: "p9", position: 0, kind: "step", role: "own", snapshot: { title: "B-SECRET" }, removed: null }),
+      ],
+      build_comment_work: [onComment(A, { comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } }), onComment(B, { comment_id: "k9", position: 0, kind: "step", snapshot: { title: "B-SECRET" } })],
     });
 
-    it("holds the person's own, and nobody else's", async () => {
-      const tables = {
-        ...seed(),
-        reposts: [{ user_id: A, id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }, { user_id: B, id: "B-SECRET", target_kind: "build", build_id: "b1" }],
-        build_comment_work: [
-          { "comment.author_id": A, comment: { author_id: A }, comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } },
-          { "comment.author_id": B, comment: { author_id: B }, comment_id: "k9", position: 0, kind: "step", snapshot: { title: "B-SECRET" } },
-        ],
-      };
-      const file = await buildExport(fakeClient(tables), A, new Date());
-      expect(file.data.reposts).toEqual([{ id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }]);
-      expect(file.data.comment_work).toEqual([{ comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } }]);
+    it("holds the person's plain reposts, the posts of their threads in place, and what each one carries", async () => {
+      const { data, incomplete } = await buildExport(fakeClient(tables()), A, new Date());
+      expect(incomplete).toEqual([]);
+      expect(data.reposts).toEqual([{ id: "rp1", target_kind: "build", build_id: "b9", undone_at: null }]);
+      expect(data.topics_and_replies).toEqual([
+        { id: "p1", parent_id: null, body: "Worth copying", is_repost: true, thread_position: null, deleted_at: null },
+        { id: "p2", parent_id: "p1", body: "Mine does the same", is_repost: false, thread_position: 2, deleted_at: null },
+      ]);
+      expect(data.post_work[1]).toEqual({ post_id: "p2", position: 0, kind: "session", role: "own", build_id: "b2", session_key: "s1", snapshot: { title: "from my draft" }, removed: null });
+      expect(data.comment_work).toEqual([{ comment_id: "k1", position: 0, kind: "step", snapshot: { title: "my step" } }]);
+    });
+
+    it("says which step they passed on without the copy of it, which is its builder's, and nothing of anyone else's", async () => {
+      const file = await buildExport(fakeClient(tables()), A, new Date());
+      expect(file.data.post_work[0]).toEqual({ post_id: "p1", position: 0, kind: "step", role: "original", build_id: "b9", node_id: "n9", snapshot: null, removed: null });
       expect(JSON.stringify(file)).not.toContain("B-SECRET");
-      for (const source of REPOST_SOURCES) for (const never of NEVER) expect(source.columns).not.toContain(never);
-    });
-
-    it("names only columns their migrations make", () => {
-      const sql = ["20270115120000_rp02_reposts.sql", "20270115120300_rp02_comment_work.sql"].map((name) => readFileSync(`supabase/migrations/${name}`, "utf8")).join("\n");
-      for (const source of REPOST_SOURCES) {
-        const table = sql.match(new RegExp(`CREATE TABLE IF NOT EXISTS public\\.${source.table} \\(([\\s\\S]*?)\\n\\);`))?.[1] ?? "";
-        for (const column of source.columns.split(", ").filter((name) => !name.includes("("))) expect(table, `${source.table}.${column}`).toMatch(new RegExp(`^\\s*${column} `, "m"));
-      }
+      expect(JSON.stringify(file)).not.toContain("author_id");
     });
   });
 
