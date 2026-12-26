@@ -1,7 +1,7 @@
 // RP-00: the reposts, threads and replies the pictures show, as the rows RP-02's migrations store them: `reposts`, `openbuild_posts`
 // and `post_attachments`. DEV ONLY, all of it made up.
 import { partSnapshot } from "@/lib/library/savedItems";
-import { draftSessionCopy } from "@/lib/openbuilds/attach";
+import { draftSessionCopy, groupStepSnapshot, withoutAddress } from "@/lib/openbuilds/attach";
 import type { AttachmentRole, RemovedWork, RepostRow } from "@/lib/reposts/types";
 import { nestNodes } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
@@ -162,7 +162,7 @@ export function kitsThread(): { posts: SamplePostRow[]; attachments: AttachmentR
       ...ATTACHMENTS,
       original(first, 0, "step"),
       attachment(first, 1, { kind: "session", role: "own", build_id: payroll.build.id, session_key: DRAFT_SESSION.d1s2, snapshot: copy(draftSessionCopy(draft, DRAFT_SESSION.d1s2, payroll.build as never)) }),
-      attachment(second, 0, { kind: "step", role: "own", build_id: payroll.build.id, node_id: DRAFT_STEP.d1n2, snapshot: copy(partSnapshot(draft.find((row) => row.id === DRAFT_STEP.d1n2)!, payroll.build as never)) }),
+      attachment(second, 0, { kind: "step", role: "own", build_id: payroll.build.id, node_id: DRAFT_STEP.d1n2, snapshot: withoutAddress(groupStepSnapshot(draft, draft.find((row) => row.id === DRAFT_STEP.d1n2)!, payroll.build as never) as { source?: unknown }) as Record<string, unknown> }),
     ],
   };
 }

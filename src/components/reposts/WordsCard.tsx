@@ -257,7 +257,7 @@ export function WordsCard({ card, size, page = false, compact = false, live = tr
             phone={phone}
             x={size}
             gap={page ? PAGE_GAP : undefined}
-            connector={xConnector(size)}
+            connector={{ x: xConnector(size).x, top: m.avatar + 4, bare: phone }}
             firstLabel={removed ? REPOST_COPY.withheld.removed : COPY.place(1, stand)}
             first={() => (
               <>

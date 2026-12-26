@@ -31,6 +31,8 @@ export interface ThreadConnector {
   x: number;
   /** Where the line starts, from the top of the thread's first post. */
   top: number;
+  /** The thread stands on the page itself, as it does on a phone, where the card's quiet line can't be seen. */
+  bare?: boolean;
 }
 
 /** One post after the first. */
@@ -75,8 +77,8 @@ const NODE = 10;
 const LINE = 2;
 
 /** The line that joins two posts, centred on `x`. The repost window draws it between two avatars (RP-06). */
-export const ThreadLine = ({ x, ...at }: { x: number; top?: number; bottom?: number; height?: number }) => (
-  <span aria-hidden="true" data-thread-line="" style={{ position: "absolute", left: x - LINE / 2, width: LINE, borderRadius: 1, background: t.control, ...at }} />
+export const ThreadLine = ({ x, bare = false, ...at }: { x: number; bare?: boolean; top?: number; bottom?: number; height?: number }) => (
+  <span aria-hidden="true" data-thread-line="" style={{ position: "absolute", left: x - LINE / 2, width: LINE, borderRadius: 1, background: bare ? t.treeLine : t.control, ...at }} />
 );
 
 export function ThreadFrame({ first, firstLabel, later: posts, mode, onOpen, onClose, phone = false, resetKey, rest: restState = "ready", onRetry, footer, onIntent, connector, cut = false, noToggle = false, feed = false, x, gap: apart }: ThreadFrameProps) {
@@ -129,7 +131,7 @@ export function ThreadFrame({ first, firstLabel, later: posts, mode, onOpen, onC
     else onOpen?.();
   };
 
-  const line = (style: { top?: number; bottom?: number; height?: number }) => (connector ? <ThreadLine x={connector.x} {...style} /> : null);
+  const line = (style: { top?: number; bottom?: number; height?: number }) => (connector ? <ThreadLine x={connector.x} bare={connector.bare} {...style} /> : null);
 
   const later = posts.map((post, index) => {
     const last = index === posts.length - 1;

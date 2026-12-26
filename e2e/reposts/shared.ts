@@ -1,5 +1,5 @@
-// RP-03: what the reposts walks share: the sample community (src/dev/fixtures/reposts/) behind the real site, signed in as Kit, on the
-// sample's own day. Presses change it as the database would. Nothing reaches the live project.
+// RP-03: what the reposts walks share: the sample community (src/dev/fixtures/reposts/) behind the real site, signed in as Kit or as `reader`, on
+// the sample's own day. Presses change it as the database would. Nothing reaches the live project.
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import type { repostsDatabase } from "../../src/dev/fixtures/reposts";
@@ -70,7 +70,7 @@ export async function openCommunity(
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 300)));
   await page.clock.setFixedTime(new Date(NOW));
   await page.addInitScript((theme) => localStorage.setItem("bg-theme", theme), options.theme ?? "dusk");
-  if (reader) await signIn(page);
+  if (reader) await signIn(page, reader);
 
   const sample = repostsDatabase(options.start, reader ?? "");
   const seed = structuredClone(REPOSTS_SEED) as Record<string, Row[]>;

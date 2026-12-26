@@ -73,7 +73,7 @@ export function ThreadBox({ posts, reads, writer, buildSlug, phone, original, on
     <div ref={root}>
       {posts.map((post, at) => (
         <div key={post.id} data-writing={at + 1} role={alone ? undefined : "group"} aria-label={alone ? undefined : COPY.place(at + 1, posts.length)} onFocusCapture={() => onWriting(at)} style={{ position: "relative", display: "grid", gridTemplateColumns: `${AVATAR}px minmax(0, 1fr)`, columnGap: GUTTER, paddingBottom: at < last ? 20 : 0 }}>
-          {at < last ? <ThreadLine x={AVATAR / 2} top={AVATAR + 4} bottom={4} /> : null}
+          {at < last ? <ThreadLine x={AVATAR / 2} bare={phone} top={AVATAR + 4} bottom={4} /> : null}
           <Avatar size={AVATAR} userId={writer.id} name={writer.name} src={writer.avatarUrl} phone />
           <div style={{ display: "flex", alignItems: "flex-start", gap: 4, minWidth: 0 }}>
             <div style={{ flex: 1, minWidth: 0 }}>

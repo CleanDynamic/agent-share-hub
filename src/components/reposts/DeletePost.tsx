@@ -1,27 +1,31 @@
-/* RP-06: a delete asks once, and says what stays. The site's own window: from 768 in the middle, below it a sheet. */
+/* RP-06: a delete asks once, and says what stays, in the small window every removal on the site asks in. */
 
-import { Button } from "@/components/brand/Button";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import { ModalShell } from "@/pages/site/compose/ModalFrame";
+import { RecipeButton } from "@/pages/site/compose/modalRecipes";
+import { DangerButton, SmallWindow } from "@/pages/site/compose/removePieces";
 
 const COPY = REPOST_COPY.thread;
 
-export function DeletePost({ thread, onDelete, onClose }: { /** The whole thread goes, or the one post. */ thread: boolean; onDelete: () => void; onClose: () => void }) {
+export default function DeletePost({ thread, onDelete, onClose }: { /** The whole thread goes, or the one post. */ thread: boolean; onDelete: () => void; onClose: () => void }) {
   const phone = useIsPhone();
-  const size = phone ? 44 : 32;
   return (
-    <ModalShell open onOpenChange={(open) => (open ? undefined : onClose())} title={thread ? COPY.askThread : COPY.askPost} subtitle={COPY.askLine} width={400} testId="delete-post">
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", padding: 16 }}>
-        <Button variant="ghost" size={size} onClick={onClose}>
-          {COPY.cancel}
-        </Button>
-        <Button variant="secondary" size={size} data-delete-post="" onClick={onDelete}>
-          {COPY.delete}
-        </Button>
-      </div>
-    </ModalShell>
+    <SmallWindow
+      open
+      onClose={onClose}
+      title={thread ? COPY.askThread : COPY.askPost}
+      body={COPY.askLine}
+      testId="delete-post"
+      buttons={
+        <>
+          <RecipeButton small={!phone} phone={phone} onClick={onClose}>
+            {COPY.cancel}
+          </RecipeButton>
+          <DangerButton phone={phone} onClick={onDelete}>
+            {COPY.delete}
+          </DangerButton>
+        </>
+      }
+    />
   );
 }
-
-export default DeletePost;

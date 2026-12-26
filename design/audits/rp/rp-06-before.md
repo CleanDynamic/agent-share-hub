@@ -31,9 +31,9 @@ Written against `cea52645` (RP-03 to RP-05 and VW-02 merged). RP-02's migrations
 | Part | What changes | Verified by |
 |---|---|---|
 | Reading | `postColumns.ts`, `types.ts` (the columns); `src/lib/reposts/threads.ts` (the later posts of a page of cards, a post's place); `cardWork.ts`; `leaveOut.ts` (a count of replies leaves later posts out), used by `posts.ts`, `cardWork.ts`, `follows.ts`, `getProfileFeed.ts`, `connections.ts`, `answers.ts`; `liveReplies.ts`, `reports.ts`, `siteHidden.ts`, `sharedWork.ts`, `yourThreads.ts` | `threads.test.ts`, `posts.test.ts`, `cardWork.test.ts` |
-| 1 | `draft.ts` (later posts, 10 at most); `ThreadPosts.tsx` (the boxes); `RepostWindow`, `WordsBox`, `RepostProvider`, `repostWrites.ts`, `sending.ts` | `RepostWindow.test.tsx`, `draft.test.ts`, `sending.test.tsx` |
+| 1 | `draft.ts` (later posts, 10 at most); `ThreadBox.tsx` (the boxes); `RepostWindow`, `WordsBox`, `RepostProvider`, `repostWrites.ts`, `sending.ts` | `RepostWindow.test.tsx`, `draft.test.ts`, `sending.test.tsx` |
 | 2 | `ThreadFrame.tsx` (from `PostThread`); `WordsCard` draws a thread in it; `postCardModel.ts` | `PostThread.test.tsx` unchanged, `WordsCard.test.tsx` |
-| 3 | `getPost` by `root_id`; `postModel.ts`, `PostView`, `PostPage`, `PostReplies`, `ReplyBox` (Next post), `sendReply.ts`; `useHeldPlace.ts` keeps the place it opened at | `posts.test.ts`, `postModel.test.ts`, `PostView.test.tsx` |
+| 3 | `getPost` by `root_id`; `postModel.ts`, `PostView`, `PostPage`, `PostReplies`, `ReplyBox` (Next post), `sendReply.ts`; `keepPlace.ts` keeps the place it opened at | `posts.test.ts`, `postModel.test.ts`, `PostView.test.tsx` |
 | 4 | `WordsCard` draws "Post 3 of 3"; `Original` of a post says the same | `WordsCard.test.tsx` |
 | 5 | Delete post, Delete thread and what they say (`DeletePost.tsx`); feeds and the page follow | `WordsCard.test.tsx`, `e2e/reposts/rp-06.spec.ts` |
 | Checks | `e2e/reposts/rp-06.spec.ts`, scenes `11`, `13` to `16`, `19`, pictures at 1440, 1180, 900 and 390 in both themes | the walk |

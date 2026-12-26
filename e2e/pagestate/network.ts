@@ -54,20 +54,20 @@ const USER = {
   is_anonymous: false,
 };
 
-function session() {
+function session(id: string = MEMBER.id) {
   const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24;
   return {
-    access_token: fakeJwt({ sub: MEMBER.id, exp, role: "authenticated", aud: "authenticated", session_id: "00000000-0000-4000-8000-0000000000s1" }),
+    access_token: fakeJwt({ sub: id, exp, role: "authenticated", aud: "authenticated", session_id: "00000000-0000-4000-8000-0000000000s1" }),
     token_type: "bearer",
     expires_in: 60 * 60 * 24,
     expires_at: exp,
     refresh_token: "pagestate-refresh-token",
-    user: USER,
+    user: { ...USER, id },
   };
 }
 
 /** A signed-in session in storage, with a future expiry, before the app's first script runs. */
-export async function signIn(page: Page): Promise<void> {
+export async function signIn(page: Page, id: string = MEMBER.id): Promise<void> {
   await page.addInitScript(
     ([key, value]) => {
       try {
@@ -76,7 +76,7 @@ export async function signIn(page: Page): Promise<void> {
         /* a storage-less context is a harness problem */
       }
     },
-    [`sb-${PROJECT_REF}-auth-token`, JSON.stringify(session())] as const,
+    [`sb-${PROJECT_REF}-auth-token`, JSON.stringify(session(id))] as const,
   );
 }
 

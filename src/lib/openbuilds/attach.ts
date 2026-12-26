@@ -74,7 +74,7 @@ export const COPY_ROOM = Math.floor(SNAPSHOT_MAX_BYTES * 0.9);
 const cantCopy = (words: string) => new PostError("attachmentPayload", words, KEPT_COPY.code);
 
 /** RP-05: a draft's address opens nothing for a reader, so no copy carries it. */
-function withoutAddress<T extends { source?: unknown }>(copy: T): T {
+export function withoutAddress<T extends { source?: unknown }>(copy: T): T {
   if (!copy.source || typeof copy.source !== "object") return copy;
   const { buildSlug: _address, ...source } = copy.source as Record<string, unknown>;
   return { ...copy, source };
