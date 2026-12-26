@@ -11,9 +11,11 @@ import type { BuildComment } from "@/lib/social/types";
 import { buildSteps } from "./graph";
 import type { Making } from "./making";
 import { nestNodes } from "./nodes";
+import { readSessionsOf } from "./readSession";
 import { stepViewerItemsOf, type StepViewerLink, type StepViewerResult, type StepViewerStep } from "./stepViewer";
 import { groupPlaces, shownNumberOf, stepGroups } from "./stepGroups";
 import type { NodeTree } from "./types";
+import { readerViewOf } from "@/pages/site/build/readerView";
 import { COMMENTS, N, build, making, nodes } from "../../../e2e/build-page/build";
 
 interface ReferenceStep {
@@ -48,6 +50,7 @@ const page = (n: number) => numberOf(nodeOf(n));
 const read = (rows: readonly BuildComment[] = comments, from: readonly NodeTree[] = tree) => stepViewerItemsOf(from, { title: build.title, making: making as unknown as Making }, rows);
 
 const items = read();
+const SESSIONS = readSessionsOf(readerViewOf({ making: making as never }, tree, new Map())!);
 const steps = items.filter((item): item is StepViewerStep => item.kind === "step");
 const step = (id: string) => steps.find((item) => item.id === id) as StepViewerStep;
 const said = (links: readonly StepViewerLink[]) => links.map((link) => [link.number, link.name]);
@@ -71,7 +74,10 @@ describe("stepViewerItemsOf on the example build", () => {
     expect(item.title).toBe(one.title);
     expect(item.kindWord).toBe(KIND[one.kind] ?? one.kind);
     expect(item.model).toBe(one.model);
-    expect(item.place).toEqual({ session: one.session, harness: one.harness, day: one.date, at: pageSteps.findIndex((step) => step.id === item.id) + 1, of: pageSteps.length });
+    const { sessionKey, ...place } = item.place;
+    // RP-08: the key is that of the session with this number.
+    expect(SESSIONS.find((session) => session.key === sessionKey)?.number).toBe(one.session);
+    expect(place).toEqual({ session: one.session, harness: one.harness, day: one.date, at: pageSteps.findIndex((step) => step.id === item.id) + 1, of: pageSteps.length });
     expect(said(item.sentWith)).toEqual([...one.sent.map((piece) => [`${item.number}.${Number(piece.n.split(".")[1]) - 1}`, piece.name]), ...one.uses.map((use) => [page(use.n), use.name])]);
     expect(said(item.made)).toEqual(one.made.map((made) => [page(made.n), made.name]));
     expect(item.madeBy?.number).toBe(one.madeBy ? page(one.madeBy) : undefined);

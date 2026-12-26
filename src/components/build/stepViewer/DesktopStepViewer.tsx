@@ -53,7 +53,7 @@ export function DesktopStepViewer(props: StepLayoutProps & { registerClose: (clo
       <ViewerPanel
         index={index}
         count={items.length}
-        describe={(at) => describeStep(items[at], { groups, canOpen: props.canOpen, onGo: props.onGo, onOpen: ctx.onGo })}
+        describe={(at) => describeStep(items[at], { ...props.words, rows: { groups, canOpen: props.canOpen, onGo: props.onGo, onOpen: ctx.onGo } })}
         actions={now.kind === "step" ? stepPanelActions({ item: now, actions: props.actions, published: build.published, onSuggest: () => setSuggest({ id: now.id, at: Date.now() }) }) : buildPanelActions(props.buildActions)}
         conversation={build.published ? props.renderConversation(now, { sheet: false, suggestAt: suggest?.id === now.id ? suggest.at : null }) : null}
       />

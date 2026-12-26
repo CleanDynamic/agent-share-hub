@@ -36,6 +36,8 @@ export const STEP_VIEWER_COPY = {
   unsave: "Unsave",
   closeSheet: "Close the comments",
   commentOn: (number: string) => STEP_WINDOW_COPY.commentOn(`Step ${number}`),
+  /** The session a step is in, in its place line. RP-08: a link to it. */
+  session: (number: number) => `Session ${number}`,
   /** The nouns a count is read with: "Suggest an edit, 1 suggestion". */
   nouns: { comment: ["comment", "comments"], suggestion: ["suggestion", "suggestions"] },
 } as const;
@@ -44,7 +46,7 @@ export const STEP_VIEWER_COPY = {
 export const itemTitle = (item: StepViewerItem): string => (item.kind === "step" ? `Step ${item.number}, ${item.title}` : STEP_VIEWER_COPY.result);
 
 /** The context line: "Step 6 of 19 · Session 3 · Claude Code". */
-export const placeLine = (place: StepViewerPlace): string => [`Step ${place.at} of ${place.of}`, place.session !== null ? `Session ${place.session}` : null, place.harness].filter(Boolean).join(" · ");
+export const placeLine = (place: StepViewerPlace): string => [`Step ${place.at} of ${place.of}`, place.session !== null ? STEP_VIEWER_COPY.session(place.session) : null, place.harness].filter(Boolean).join(" · ");
 
 /** The meta line: "25 Nov · 70 words"; null for a step with no day and no words. */
 export const stepMeta = (item: StepViewerStep): string | null => metaLine([item.place.day, item.entry.step.words > 0 ? FULL_PROMPT_COPY.wordCount(item.entry.step.words) : null]);

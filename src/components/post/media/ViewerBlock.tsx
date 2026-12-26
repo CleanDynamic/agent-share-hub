@@ -1,7 +1,7 @@
 // ViewerBlock: the one block at the foot of every full screen viewer's item, below 768 (VW-01). The reference is
 // design/reference/viewers/ ("The phone block").
 //
-// From the top down, 12 apart: the context line, the title, the meta line, two lines of the item's words, four pills. The comment box
+// From the top down, 12 apart: the context line, the title, the meta line, two lines of the item's words, the pills. The comment box
 // is pinned to the foot under them; as it grows with what is typed it rises over them, on the viewer's scrim. The comments
 // themselves open in a sheet. A `decision` stands in place of the pills where a viewer asks for one (a suggestion's Use this).
 
@@ -19,7 +19,7 @@ import { CommentBox, type CommentBoxProps } from "./viewerControls";
 import { VIEWER_COPY } from "./viewerCopy";
 import { countOf, nameOf, type ViewerAction, type ViewerItemDescription } from "./viewerItem";
 import { ms, noMotion } from "./viewerMotion";
-import { ContextLine } from "./ViewerPanel";
+import { ContextLine, TitleRow } from "./ViewerPanel";
 import { BLOCK, COMMENT_BOX, VIEWER_PHONE, VIEWER_TIMING } from "./viewerRecipe";
 
 const P = BLOCK.pills;
@@ -148,7 +148,7 @@ export interface ViewerBlockProps {
 
 /** Stands at the foot of a `position: relative` column. Its words, opened, take it up over the item, which keeps its place. */
 export function ViewerBlock({ item, pills, decision, box, current, over = false }: ViewerBlockProps) {
-  const { context, title, meta, story } = item;
+  const { context, title, menu, meta, story } = item;
   const [grown, setGrown] = useState(0);
   const place: CSSProperties = over ? { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: BLOCK.gap } : { position: "relative", marginTop: BLOCK.itemAbove - (grown > 0 ? grown + BLOCK.gap : 0), paddingTop: grown > 0 ? BLOCK.gap : 0, transition: noMotion() ? "none" : `margin-top ${VIEWER_TIMING.caption}ms ${STANDARD}, padding-top ${VIEWER_TIMING.caption}ms ${STANDARD}` };
   return (
@@ -156,9 +156,11 @@ export function ViewerBlock({ item, pills, decision, box, current, over = false 
       <div data-viewer-block="" data-viewer-rest="" style={{ ...place, zIndex: 1, flexShrink: 0, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: BLOCK.gap, paddingLeft: BLOCK.side, paddingRight: BLOCK.side, paddingBottom: BLOCK.gap + (box ? FOOT : 0), background: over || grown > 0 ? PICTURE_SHADE : "transparent", color: PICTURE_INK }}>
         {context ? <ContextLine context={context} style={quiet(BLOCK.contextSize, BLOCK.contextLine)} /> : null}
         {title ? (
-          <h2 title={title} style={{ margin: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
+          <TitleRow menu={menu} line={BLOCK.titleLine}>
+          <h2 title={title} style={{ margin: 0, minWidth: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
             {title}
           </h2>
+          </TitleRow>
         ) : null}
         {meta ? <p data-viewer-meta="" style={quiet(BLOCK.metaSize, BLOCK.metaLine)}>{meta}</p> : null}
         {story?.text ? <Words current={current} onOver={setGrown}>{story.text}</Words> : null}

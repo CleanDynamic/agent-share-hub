@@ -225,6 +225,7 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   "18-copy-open": { go: async (page) => openCopy(page) },
+  "20-step-viewer": { go: async (page) => openStep(page) },
   "21-session-top": { go: async (page, _community, size) => openSession(page, size) },
   "22-session-jump": {
     go: async (page, _community, size) => {
@@ -270,6 +271,24 @@ export async function sessionFromMenu(page: Page, size: Size, number: number): P
   await expect(session(page)).toBeVisible();
   await allDrawn(page);
 }
+export const stepViewer = (page: Page) => page.getByTestId("step-viewer");
+/** RP-08: the step viewer, on a step pressed on the build page, whose sessions start folded. */
+export async function openStep(page: Page, { slug = "iht-desk-calculator", session: number = 3, id }: { slug?: string; session?: number; id?: string } = {}): Promise<void> {
+  const step = id ?? (await readSample()).STEP[9];
+  await page.goto(`/b2/${slug}`, { waitUntil: "load" });
+  const tile = page.locator(`[data-node-id="${step}"]`).first();
+  const expand = page.getByRole("button", { name: `Expand Session ${number}` });
+  await expect(expand).toBeVisible({ timeout: 60_000 });
+  await expect(async () => {
+    if (await expand.isVisible()) await expand.click({ timeout: 2_000 });
+    await tile.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    if (!(await stepViewer(page).isVisible())) await tile.locator("[data-testid='number-badge']").first().click({ timeout: 2_000 });
+    await expect(stepViewer(page)).toBeVisible({ timeout: 4_000 });
+  }).toPass({ timeout: 40_000 });
+  await expect(stepViewer(page).locator("[data-viewer-current]")).toHaveAttribute("data-step-id", step);
+}
+/** What the step viewer says about the step on the screen: the panel, or the phone's block. */
+export const stepSays = (page: Page, size: Size) => (size.phone ? stepViewer(page).locator("section[data-viewer-index]:not([inert])") : stepViewer(page).locator("[data-viewer-panel]"));
 /** To the very end, as a reader's own scroll goes there. */
 export const toEnd = async (page: Page) => {
   await sessionScroll(page).evaluate((node) => (node.scrollTop = node.scrollHeight));

@@ -45,7 +45,7 @@ export function PhoneStepViewer(props: StepLayoutProps) {
         {item.kind === "step" ? <StepCard item={item} ctx={ctx} live={live} /> : <ResultCard item={item} result={props.result} phone live={live} />}
       </div>
       <ViewerBlock
-        item={describeStep(item)}
+        item={describeStep(item, props.words)}
         pills={
           item.kind === "step"
             ? stepPills({ item, actions: props.actions, published, onSuggest: (from) => openSheet("suggest", from), onComment: (from) => openSheet("comment", from) })

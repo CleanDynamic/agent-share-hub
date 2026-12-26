@@ -5,6 +5,7 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import type { ReactNode } from "react";
 
+import { useOverLayer } from "@/lib/theme/overLayer";
 import { useWindowFocus } from "@/lib/focus/windowFocus";
 import { PHONE_MARGIN, PHONE_SHEET_RADIUS } from "@/components/shell/chromeSize";
 import { t } from "@/lib/theme/tokens";
@@ -32,10 +33,12 @@ export interface ActionSheetProps {
 export function ActionSheet({ open, onOpenChange, title, explanation, action, second, cancelLabel = "Cancel", children, actionTestId, cancelTestId, ...rest }: ActionSheetProps) {
   /* Closed, focus goes back to what opened the sheet (Cancel still takes it as it opens). */
   const focus = useWindowFocus(open);
+  /* RP-08: over a window that itself stands over a viewer, and over the sheet it asks about. */
+  const over = useOverLayer();
   return (
     <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 50 }} />
+        <AlertDialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: over ? over + 3 : 50 }} />
         <AlertDialog.Content
           data-testid={rest["data-testid"] ?? "action-sheet"}
           data-motion="sheet"
@@ -45,7 +48,7 @@ export function ActionSheet({ open, onOpenChange, title, explanation, action, se
             left: 0,
             right: 0,
             bottom: 0,
-            zIndex: 51,
+            zIndex: over ? over + 4 : 51,
             boxSizing: "border-box",
             display: "flex",
             flexDirection: "column",

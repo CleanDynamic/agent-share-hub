@@ -59,7 +59,7 @@ describe("the step viewer on desktop", () => {
     expect(order.every((place) => place >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const bar = within(panel(viewer)).getByRole("group", { name: "Actions" });
-    expect(within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Suggest an edit, 1 suggestion", "Rebuild from here", "Copy", "Save"]);
+    expect(within(bar).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Suggest an edit, 1 suggestion", "Copy", "Save"]);
     const box = within(panel(viewer)).getByLabelText(`Comment on Step ${numberOf(STEP)}`);
     const row = within(panel(viewer)).getByTestId("comment");
     expect(box.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

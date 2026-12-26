@@ -18,6 +18,9 @@ import { dropDraft, hasSome, keepDraft, newWritten, type Written } from "@/lib/r
 import { SENDING_KEY, dropSending, finishSending, removeFromFeeds, startSending } from "@/lib/reposts/sending";
 import { countRepost, showRepost } from "@/lib/reposts/show";
 import { targetKey, type RepostCard } from "@/lib/reposts/types";
+import { useBackCloses } from "@/lib/routing/backLayers";
+import { OverLayerContext } from "@/lib/theme/overLayer";
+import { LAYER } from "@/pages/site/compose/layers";
 import type { PostingWindow } from "@/pages/site/openbuilds/PostingWindows";
 import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 
@@ -47,6 +50,12 @@ export interface Posting {
   stored: Stored;
   /** A session's step count as the window showed it. */
   seenSteps: number | null;
+}
+
+/** Start a post stands over the page, or over the viewer it was asked for from. Back closes it. */
+function OverAll({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useBackCloses(onClose);
+  return <OverLayerContext.Provider value={LAYER.promptWindow}>{children}</OverLayerContext.Provider>;
 }
 
 const say = (words: string, action?: { label: string; onClick: () => void }): void => {
@@ -212,7 +221,7 @@ export function RepostProvider({ children }: { children: ReactNode }) {
   );
 
   /* RP-04: a space was chosen. Nothing is posted until Start a post posts it, so what was written stays on this device until then. */
-  const startPost = useCallback(
+  const toSpace = useCallback(
     (thing: RepostThing, written: Written, draft: NewPostDraft) => {
       const id = reader.current?.id ?? null;
       if (hasSome(written)) keepDraft(id, thing.target, written);
@@ -220,6 +229,11 @@ export function RepostProvider({ children }: { children: ReactNode }) {
       setPosting({ window: { kind: "post", draft }, onSent: () => dropDraft(id, thing.target) });
     },
     [],
+  );
+
+  const startPost = useCallback(
+    (draft: NewPostDraft) => setPosting({ window: { kind: "post", draft }, onSent: () => void queryClient.invalidateQueries({ queryKey: ["openbuilds", "listTopicsAbout"] }) }),
+    [queryClient],
   );
 
   /* RP-06: what is deleted goes from the feeds and from its page. A post other people have answered keeps its place there, with no words. */
@@ -246,7 +260,7 @@ export function RepostProvider({ children }: { children: ReactNode }) {
   );
 
   const id = me?.id ?? null;
-  const value = useMemo<Reposts>(() => ({ me: id, open, undo, remove: setDeleting }), [id, open, undo]);
+  const value = useMemo<Reposts>(() => ({ me: id, open, undo, remove: setDeleting, startPost }), [id, open, undo, startPost]);
   return (
     <RepostsContext.Provider value={value}>
       {children}
@@ -262,7 +276,7 @@ export function RepostProvider({ children }: { children: ReactNode }) {
             onRepost={repost}
             onPost={post}
             onSignIn={signIn}
-            onStartPost={startPost}
+            onStartPost={toSpace}
           />
         </Suspense>
       ) : null}
@@ -272,9 +286,11 @@ export function RepostProvider({ children }: { children: ReactNode }) {
         </Suspense>
       ) : null}
       {posting ? (
-        <Suspense fallback={null}>
-          <PostingWindows window={posting.window} onClose={() => setPosting(null)} onSent={posting.onSent} onReopen={(next) => setPosting({ ...posting, window: next })} />
-        </Suspense>
+        <OverAll onClose={() => setPosting(null)}>
+          <Suspense fallback={null}>
+            <PostingWindows window={posting.window} onClose={() => setPosting(null)} onSent={posting.onSent} onReopen={(next) => setPosting({ ...posting, window: next })} />
+          </Suspense>
+        </OverAll>
       ) : null}
     </RepostsContext.Provider>
   );

@@ -36,6 +36,7 @@ import { sameTarget, scopesOf, type Scope } from "@/lib/reposts/scopes";
 import { useRepostStates } from "@/lib/reposts/state";
 import { targetKey, type LaterPost, type RepostTarget } from "@/lib/reposts/types";
 import { THREAD_WORK_MAX } from "@/lib/reposts/writes";
+import { useBackCloses } from "@/lib/routing/backLayers";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -290,6 +291,9 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
     if (!worded) dropDraft(me, thing.target);
     onClose();
   };
+  /* RP-08: it can stand over a viewer, so Back closes it before what is under it; with the question up, Back goes on writing. */
+  useBackCloses(leave, !asking);
+  useBackCloses(goOn, asking);
 
   const act = (
     // The words need what they are over: a post's own card is read first. So is each piece, whose copy says it is one before it goes.

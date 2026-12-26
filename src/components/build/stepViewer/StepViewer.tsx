@@ -19,10 +19,12 @@ import { PieceActionsProvider, usePieceActions, type PieceActions } from "@/comp
 import { StepWindowKitProvider, conversationHead, useStepWindowKit, type StepWindowKit } from "@/components/build/stepWindowKit";
 import { useViewerActions, type ViewerActions } from "@/components/post/media/useViewerActions";
 import { COMMENTS_SHEET } from "@/components/post/media/ConversationSheet";
+import { PICTURE_INK } from "@/components/post/media/shade";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { Comments } from "@/components/social/Comments";
 import { useEngagement } from "@/hooks/useEngagement";
-import { pieceHash } from "@/lib/build/addresses";
+import { pieceAddress, pieceHash } from "@/lib/build/addresses";
+import { readSessionsOf } from "@/lib/build/readSession";
 import { outputsOfFiles, groupPlaces, stepGroupsOf } from "@/lib/build/stepGroups";
 import { stepViewerItemsOf, type StepViewerItem, type StepViewerLink, type StepViewerStep } from "@/lib/build/stepViewer";
 import type { ReaderResult } from "@/lib/build/readerSteps";
@@ -37,6 +39,8 @@ import { copyTo, parseLinkTo } from "@/lib/build/linkGroups";
 import { DesktopStepViewer } from "./DesktopStepViewer";
 import { PhoneStepViewer } from "./PhoneStepViewer";
 import type { StepCardContext } from "./StepCard";
+import type { StepWords } from "./stepItems";
+import { StepMenu } from "./StepMenu";
 import { STEP_VIEWER_COPY } from "./stepViewerCopy";
 import { StepViewerGoProvider, type StepViewerSource, type StepViewerView } from "./stepViewerSource";
 import { useStepActions, type StepActions } from "./useStepActions";
@@ -56,6 +60,8 @@ export interface StepLayoutProps {
   buildActions: ViewerActions | null;
   canOpen: (link: StepViewerLink) => boolean;
   onGo: (link: StepViewerLink) => void;
+  /** RP-08: what a step says beside its title and in its place line, the same in both layouts. */
+  words: Pick<StepWords, "menu" | "session">;
   /** The step's comments with its box; on the Result, the build's. `suggestAt`: Suggest an edit was pressed, so the box opens for the edit. */
   renderConversation: (item: StepViewerItem, how: { sheet: boolean; suggestAt: number | null }) => ReactNode;
 }
@@ -68,8 +74,10 @@ export interface StepViewerProps {
   /** What was pressed: the card grows from it. */
   returnTo: HTMLElement | null;
   onClose: () => void;
-  /** LP-12: the page moved under it: it leaves for good. Absent: `onClose`. */
+  /** LP-12: the page moved under it, or its comment box was asked for: it leaves for good. Absent: `onClose`. */
   onLeft?: () => void;
+  /** RP-08: opens a step's session, at that step. Absent: its place line is plain words. */
+  onSession?: (key: string, step: string, from: HTMLElement) => void;
   /** Called once it has closed, to put focus back. Absent: `returnTo` takes it. */
   onClosed?: () => void;
 }
@@ -80,7 +88,7 @@ const NO_COMMENTS: readonly BuildComment[] = [];
 /** Focus on the part of the viewer that hears the arrow keys. */
 const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
 
-export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed }: StepViewerProps) {
+export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed, onSession }: StepViewerProps) {
   const { build, tree, making } = source;
   const phone = useIsPhone();
   const location = useLocation();
@@ -163,7 +171,8 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
 
   /* ── What it does ── */
 
-  const stepActions = useStepActions(build);
+  const stepIds = useMemo(() => items.flatMap((item) => (item.kind === "step" ? [item.id] : [])), [items]);
+  const stepActions = useStepActions(build, stepIds);
   /* LP-10: a step that a group is set up in copies as that, in the group's Copy window. */
   const actions = useMemo(
     () => ({
@@ -181,29 +190,41 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
   const request = { build: { id: build.id, slug: build.slug, title: build.title ?? "" }, items: [], index: 0, srcByPath: new Map(), returnTo };
   const buildActions = useViewerActions(request, build.published && engagement ? { build: request.build, items: [], srcByPath: request.srcByPath, engagement, rebuildCount: build.rebuildCount } : null);
 
-  /* A window's Comment, or a menu's, is the page's comment box: the viewer leaves first. */
+  /* A window's Comment, or a menu's, is the page's comment box: the viewer leaves first, with whatever it stands over. */
   const pageKit = useStepWindowKit();
   const kit = useMemo<StepWindowKit | null>(
     () =>
       pageKit && {
         ...pageKit,
-        onComment: (target) => (onClose(), pageKit.onComment(target)),
-        onSuggest: (id) => (onClose(), pageKit.onSuggest(id)),
-        onShareOutput: pageKit.onShareOutput && ((id) => (onClose(), pageKit.onShareOutput?.(id))),
+        onComment: (target) => (onLeft(), pageKit.onComment(target)),
+        onSuggest: (id) => (onLeft(), pageKit.onSuggest(id)),
+        onShareOutput: pageKit.onShareOutput && ((id) => (onLeft(), pageKit.onShareOutput?.(id))),
       },
-    [pageKit, onClose],
+    [pageKit, onLeft],
   );
   const pageActions = usePieceActions();
   const menu = useMemo<PieceActions>(
     () => ({
-      ...(pageActions?.comment ? { comment: (size, piece) => (onClose(), pageActions.comment?.(size, piece)) } : null),
-      ...(pageActions?.suggest ? { suggest: (size, piece) => (onClose(), pageActions.suggest?.(size, piece)) } : null),
+      ...(pageActions?.comment ? { comment: (size, piece) => (onLeft(), pageActions.comment?.(size, piece)) } : null),
+      ...(pageActions?.suggest ? { suggest: (size, piece) => (onLeft(), pageActions.suggest?.(size, piece)) } : null),
     }),
-    [pageActions, onClose],
+    [pageActions, onLeft],
   );
 
   const say = useCallback((words: string) => void toast(words), []);
   const ctx = useMemo<StepCardContext>(() => ({ phone, parts: { steps, groups, names, outputs, tree }, onGo: goTo, say }), [phone, tree, steps, groups, names, outputs, goTo, say]);
+  const sessions = useMemo(() => new Set(onSession ? readSessionsOf(view).map((session) => session.key) : []), [onSession, view]);
+  const words = useMemo<StepLayoutProps["words"]>(
+    () => ({
+      menu: ({ id, number }) => (actions.menu ? <StepMenu id={id} number={number} actions={actions.menu} phone={phone} style={phone ? { color: PICTURE_INK, marginRight: -12 } : undefined} /> : null),
+      session: ({ id, place }) => {
+        const key = place.sessionKey;
+        const href = key && sessions.has(key) ? pieceAddress(build.slug, { kind: "session", id: key }) : null;
+        return key && href && onSession ? { href, onGo: (from) => onSession(key, id, from) } : undefined;
+      },
+    }),
+    [actions.menu, phone, sessions, build.slug, onSession],
+  );
   const last = items[items.length - 1];
   const layout: StepLayoutProps = {
     source,
@@ -218,6 +239,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
     buildActions,
     canOpen,
     onGo: goLink,
+    words,
     renderConversation: (item, { sheet, suggestAt }) => (
       <Comments
         key={item.kind === "step" ? item.id : "result"}
