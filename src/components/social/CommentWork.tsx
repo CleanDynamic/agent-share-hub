@@ -357,6 +357,7 @@ export function WorkTile({ comment, directory, slug, phone }: { comment: BuildCo
       marked={suggestion ? marked : undefined}
       phone={phone}
       opens
+      suggestion={suggestion && comment.nodeId ? comment.id : undefined}
       menu={view ? <PieceMenu size={view.size} piece={view.ref} phone={phone} answersCommentId={comment.id} /> : null}
       note={
         tileMarks || state !== "same" ? (

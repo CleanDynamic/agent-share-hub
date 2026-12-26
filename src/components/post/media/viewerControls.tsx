@@ -27,6 +27,8 @@ export interface CommentBoxProps {
   build: { id: string; slug: string };
   /** One step's comments; absent, the build's. */
   nodeId?: string | null;
+  /** VW-02: the comment the box answers: its words are posted as a reply. */
+  parentId?: string | null;
   /** What the box says: which step it posts to. */
   label?: string;
   /** The address signing in returns to. */
@@ -39,7 +41,7 @@ export interface CommentBoxProps {
  * The site's own comment box (`GrowingCommentBox`, and `Comments`' refusals) at the phone's foot, posting to the build's comments or
  * to one step's.
  */
-export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBox, back = "#comments", boxRef, onGrown }: CommentBoxProps) {
+export function CommentBox({ build, nodeId = null, parentId = null, label = VIEWER_COPY.commentBox, back = "#comments", boxRef, onGrown }: CommentBoxProps) {
   const { isLoggedIn } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -62,7 +64,7 @@ export function CommentBox({ build, nodeId = null, label = VIEWER_COPY.commentBo
     if (!text.trim() || sending) return;
     setSending(true);
     try {
-      const comment = await addComment({ buildId: build.id, body: text, ...(nodeId ? { nodeId } : null) });
+      const comment = await addComment({ buildId: build.id, body: text, ...(parentId ? { parentId } : nodeId ? { nodeId } : null) });
       appendComment(queryClient, build.id, comment);
       if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
       bumpPartCount(queryClient, build.id, comment, 1);
@@ -109,9 +111,9 @@ export const roundStyle: CSSProperties = {
   zIndex: 2,
 };
 
-export function Round({ label, glyph, onPress, style }: { label: string; glyph: GlyphName; onPress: () => void; style: CSSProperties }) {
+export function Round({ label, glyph, onPress, style, ...data }: { label: string; glyph: GlyphName; onPress: () => void; style: CSSProperties } & Readonly<Record<`data-${string}`, string>>) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onPress} style={{ ...roundStyle, ...style }}>
+    <button type="button" aria-label={label} title={label} {...data} onClick={onPress} style={{ ...roundStyle, ...style }}>
       <Glyph name={glyph} size={VIEWER_ROUND_ICON} color="currentColor" />
     </button>
   );

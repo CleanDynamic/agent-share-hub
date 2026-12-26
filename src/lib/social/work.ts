@@ -193,6 +193,8 @@ export function readSnapshot(raw: unknown): PieceSnapshot | null {
   const steps = Array.isArray(value.steps)
     ? value.steps.flatMap((step) => (typeof step === "object" && step !== null && typeof (step as { number?: unknown }).number === "string" ? [{ number: String((step as { number: string }).number), title: String((step as { title?: unknown }).title ?? "") }] : []))
     : undefined;
+  /* VW-02: what the piece was compared from. The site always stores its title, a null one too: no title at all is a snapshot of the words alone. */
+  const thin = !("title" in (wasRaw ?? value));
   return {
     type: typeof value.type === "string" ? value.type : "step",
     title: typeof value.title === "string" ? value.title : null,
@@ -200,6 +202,7 @@ export function readSnapshot(raw: unknown): PieceSnapshot | null {
     payload: shape(payload),
     ...(steps ? { steps } : null),
     ...readGroupFields(raw),
+    ...(thin ? { thin: true as const } : null),
     ...(wasRaw ? { was: { title: typeof wasRaw.title === "string" ? wasRaw.title : null, payload: shape(typeof wasRaw.payload === "object" && wasRaw.payload !== null ? (wasRaw.payload as Record<string, unknown>) : {}), ...(Array.isArray(wasRaw.children) ? { children: readGroupFields({ role: "instruction", children: wasRaw.children }).children ?? [] } : null) } } : null),
   };
 }

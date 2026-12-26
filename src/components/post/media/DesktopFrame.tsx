@@ -168,8 +168,8 @@ export function DesktopFrame({ count, index, onIndex, onClose, registerClose, re
             {counter}
           </span>
         ) : null}
-        {index > 0 ? <Round label={labels.previous} glyph="chevl" onPress={() => go(-1)} style={{ left: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
-        {index < count - 1 ? <Round label={labels.next} glyph="chev" onPress={() => go(1)} style={{ right: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
+        {index > 0 ? <Round data-viewer-previous="" label={labels.previous} glyph="chevl" onPress={() => go(-1)} style={{ left: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
+        {index < count - 1 ? <Round data-viewer-next="" label={labels.next} glyph="chev" onPress={() => go(1)} style={{ right: VIEWER_CLOSE_INSET, top: "50%", marginTop: -VIEWER_ROUND / 2 }} /> : null}
       </div>
       <button type="button" aria-label={labels.close} title={labels.close} onClick={fadeClose} style={{ ...roundStyle, top: VIEWER_CLOSE_INSET, left: VIEWER_CLOSE_INSET, zIndex: 3 }}>
         <Glyph name="x" size={VIEWER_ROUND_ICON} color="currentColor" />
