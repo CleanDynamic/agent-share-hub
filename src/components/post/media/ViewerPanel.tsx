@@ -11,7 +11,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { MobileIcon } from "@/components/brand/MobileIcon";
+import { ring } from "@/lib/theme/controls";
+import { useInteractive } from "@/lib/theme/interactive";
 import { STANDARD } from "@/lib/theme/motion";
+import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
@@ -30,6 +33,40 @@ export const PANEL_RULE = `${A.rule}px solid ${t.treeLine}`;
 
 const mono = (size: number, line: number): CSSProperties => ({ margin: 0, fontFamily: DM_MONO, fontSize: size, lineHeight: `${line}px`, color: t.label });
 
+/** RP-08: a part of the context line that is somewhere to go. With a modifier key it is the browser's own link. */
+function PlaceLink({ words, href, onGo }: NonNullable<ViewerContext["link"]>) {
+  const { state, handlers } = useInteractive<HTMLAnchorElement>();
+  return (
+    <a
+      href={href}
+      data-viewer-place=""
+      data-hit=""
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onGo(event.currentTarget);
+      }}
+      {...handlers}
+      style={{ color: "inherit", textDecoration: "underline", textUnderlineOffset: 3, borderRadius: r.chip, outline: "none", ...ring(state.focusVisible) }}
+    >
+      {words}
+    </a>
+  );
+}
+
+/** The place's words, with the part of them that is a link drawn as one. */
+function placeOf({ words, link }: ViewerContext): ReactNode {
+  const at = link ? words.indexOf(link.words) : -1;
+  if (!link || at < 0) return words;
+  return (
+    <>
+      {words.slice(0, at)}
+      <PlaceLink {...link} />
+      {words.slice(at + link.words.length)}
+    </>
+  );
+}
+
 /** The context line, in the panel and in the phone's block: one line, cut with an ellipsis. */
 export function ContextLine({ context, style }: { context: ViewerContext; style: CSSProperties }) {
   const face = (
@@ -40,7 +77,8 @@ export function ContextLine({ context, style }: { context: ViewerContext; style:
           <NumberBadge>{context.badge}</NumberBadge>
         </span>
       ) : null}
-      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{context.words}</span>
+      {/* A link in it keeps its touch area and its ring, which `hidden` would cut. */}
+      <span style={{ minWidth: 0, overflow: context.link ? "clip" : "hidden", overflowClipMargin: context.link ? 14 : undefined, textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{placeOf(context)}</span>
     </>
   );
   const line: CSSProperties = { ...style, display: "flex", alignItems: "center", gap: I.badgeGap, minWidth: 0 };
@@ -65,6 +103,19 @@ export function ContextLine({ context, style }: { context: ViewerContext; style:
     >
       {face}
     </a>
+  );
+}
+
+/** The title, and its menu at the end of its first line. The menu's button is taller than the line, and takes no more room than it. */
+export function TitleRow({ menu, line, children }: { menu?: ReactNode; line: number; children: ReactNode }) {
+  if (!menu) return children;
+  return (
+    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: I.gap, minWidth: 0 }}>
+      {children}
+      <span data-viewer-menu="" style={{ flex: "none", height: line, display: "inline-flex", alignItems: "center" }}>
+        {menu}
+      </span>
+    </div>
   );
 }
 
@@ -111,7 +162,7 @@ function List({ list }: { list: readonly ViewerListItem[] }) {
 
 /** Zones 1 and 2 of one item. */
 function Lines({ item }: { item: ViewerItemDescription }) {
-  const { context, title, meta, story } = item;
+  const { context, title, menu, meta, story } = item;
   const rows = story?.rows ?? [];
   const list = story?.list ?? [];
   return (
@@ -119,7 +170,11 @@ function Lines({ item }: { item: ViewerItemDescription }) {
       {context || title || meta ? (
         <div data-viewer-zone="identity" style={{ display: "flex", flexDirection: "column", gap: I.gap, minWidth: 0 }}>
           {context ? <ContextLine context={context} style={mono(I.contextSize, I.contextLine)} /> : null}
-          {title ? <h2 style={{ margin: 0, fontFamily: FIGTREE, fontSize: I.titleSize, lineHeight: `${I.titleLine}px`, fontWeight: I.titleWeight, color: t.text, overflowWrap: "anywhere" }}>{title}</h2> : null}
+          {title || menu ? (
+            <TitleRow menu={menu} line={I.titleLine}>
+              <h2 style={{ margin: 0, minWidth: 0, fontFamily: FIGTREE, fontSize: I.titleSize, lineHeight: `${I.titleLine}px`, fontWeight: I.titleWeight, color: t.text, overflowWrap: "anywhere" }}>{title}</h2>
+            </TitleRow>
+          ) : null}
           {meta ? <p data-viewer-meta="" style={mono(I.metaSize, I.metaLine)}>{meta}</p> : null}
         </div>
       ) : null}

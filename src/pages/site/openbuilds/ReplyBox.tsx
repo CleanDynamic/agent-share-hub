@@ -25,6 +25,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { fileKindFor, MEDIA_MAX_BYTES } from "@/lib/build/media";
 import { reportError } from "@/lib/errors/report";
 import { POST_CHECK_COPY, uploadEntryMedia } from "@/lib/openbuilds";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 import { isWork } from "@/lib/reposts/ownWork";
 import { fieldStyle, ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -95,6 +96,8 @@ export interface ReplyBoxProps {
   onSent?: () => void;
   /** RP-04: where the reply goes, when that is not the post above it: "Reply to Maya's question". It names the box and stands in it. */
   label?: string;
+  /** RP-06: the box writes the next post of the reader's own thread: words and their own work, sent by `onPost`. It answers null, or what stopped it. */
+  next?: { onPost: (draft: ReplyDraft, clientId: string) => Promise<string | null>; /** Back from Undo. */ start?: ReplyDraft };
   /** Prompt 21: the phone's pinned reply bar, in place of the Card. The logic below is the same. */
   bar?: boolean;
   /** CS-10: the step the reply is about, when a reader may suggest an edit to it (a published step, and the database can keep one). */
@@ -146,11 +149,16 @@ function FileWell({ name, onRemove }: { name: string; onRemove: () => void }) {
   );
 }
 
-export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest = null, label }: ReplyBoxProps) {
+export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest: suggesting = null, label: named, next }: ReplyBoxProps) {
   const qc = useQueryClient();
   const { user, profile } = useAuth();
   const viewerId = user?.id ?? null;
-  const [draft, setDraft] = useState<ReplyDraft>(EMPTY_REPLY);
+  const label = next ? REPOST_COPY.thread.next : named;
+  const suggest = next ? null : suggesting;
+  const act = next ? REPOST_COPY.thread.post : REPLY_BOX_COPY.reply;
+  const [draft, setDraft] = useState<ReplyDraft>(next?.start ?? EMPTY_REPLY);
+  /** One per post: the same one tried again never posts twice. */
+  const clientId = useRef(crypto.randomUUID());
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previews, setPreviews] = useState<ReadonlyMap<string, string>>(new Map());
@@ -225,7 +233,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
     setNotice(null);
     // Before CM-06's migration the database keeps no build-less step: the step goes in a draft first, as it did before.
     const fallback = made ? () => Promise.all(pieces.map(async (piece) => (piece.input.kind === "reply_step" ? replyTileInput(await makeReplyDraft(draftTitle, made, rootId)) : piece.input))) : undefined;
-    const refused = await sendReply({
+    const refused = next ? await next.onPost(sent, clientId.current) : await sendReply({
       qc,
       pageId,
       parentId,
@@ -242,6 +250,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
       setNotice(refused);
       return;
     }
+    clientId.current = crypto.randomUUID();
     // Only before the migration does a step written here make a draft; it is in Drafts like any other.
     if (made && !replyStepsLive()) void qc.invalidateQueries({ queryKey: ["build", "listDraftsWithSessions"] });
     onSent?.();
@@ -306,8 +315,10 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           menu={menu}
           onFile={() => file.current?.click()}
           onTile={toggleTile}
+          act={act}
+          workOnly={Boolean(next)}
           tileOpen={tile !== null}
-          buildReplyTo={buildReplyTo}
+          buildReplyTo={next ? undefined : buildReplyTo}
           suggestion={suggest ? { label: edit !== null ? SUGGEST_COPY.close : SUGGEST_COPY.open(suggest.place), onSelect: toggleSuggestion } : undefined}
           about={about}
           onRemoveAbout={onRemoveAbout}
@@ -370,13 +381,17 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           {menu ? (
             <>
               <AttachWorkMenu {...menu} />
-              <PostControl onClick={() => file.current?.click()} disabled={uploading}>
-                {REPLY_BOX_COPY.file}
-              </PostControl>
-              <input ref={file} type="file" aria-label="Choose a file" hidden onChange={(event) => void addFile(event.target.files?.[0])} />
-              <PostControl aria-pressed={tile !== null} onClick={toggleTile}>
-                {REPLY_BOX_COPY.step}
-              </PostControl>
+              {next ? null : (
+                <>
+                  <PostControl onClick={() => file.current?.click()} disabled={uploading}>
+                    {REPLY_BOX_COPY.file}
+                  </PostControl>
+                  <input ref={file} type="file" aria-label="Choose a file" hidden onChange={(event) => void addFile(event.target.files?.[0])} />
+                  <PostControl aria-pressed={tile !== null} onClick={toggleTile}>
+                    {REPLY_BOX_COPY.step}
+                  </PostControl>
+                </>
+              )}
               {suggest ? (
                 <PostControl aria-pressed={edit !== null} onClick={toggleSuggestion}>
                   {edit !== null ? SUGGEST_COPY.close : SUGGEST_COPY.open(suggest.place)}
@@ -385,13 +400,13 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
             </>
           ) : null}
           <span style={{ flexGrow: 1 }} />
-          {buildReplyTo ? <BuildReplyLink to={viewerId ? buildReplyTo : signInTo} /> : null}
+          {buildReplyTo && !next ? <BuildReplyLink to={viewerId ? buildReplyTo : signInTo} /> : null}
           {viewerId ? (
             <PostPrimary onClick={() => void send()} disabled={uploading}>
-              {REPLY_BOX_COPY.reply}
+              {act}
             </PostPrimary>
           ) : (
-            <PostPrimary to={signInTo}>{REPLY_BOX_COPY.reply}</PostPrimary>
+            <PostPrimary to={signInTo}>{act}</PostPrimary>
           )}
         </div>
         {notice ? (

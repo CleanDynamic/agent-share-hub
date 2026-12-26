@@ -6,14 +6,15 @@
    asks whether to keep them, and a kept draft is back the next time this is opened on the same thing.
 
    RP-05: Attach work puts the writer's own sessions, steps and tiles after it, from a draft or a posted build. With work and no words it is
-   still a post. A draft's piece is copied when it is posted, and the box says so. */
+   still a post. A draft's piece is copied when it is posted, and the box says so.
+
+   RP-06: it can be a thread, up to ten posts (`ThreadBox`). What and Who are the whole thread's; Attach work is the post's being written. */
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { forwardRef, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
@@ -28,12 +29,14 @@ import { NO_CARD_WORK } from "@/lib/openbuilds/cardWork";
 import { listMySpaces } from "@/lib/openbuilds/spaces";
 import { cardUnder, storedOf, workUnder, type WorkTarget } from "@/lib/reposts/chain";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import { dropDraft, hasSome, keepDraft, newWritten, readDraft, type Written } from "@/lib/reposts/draft";
+import { dropDraft, hasSome, keepDraft, newPost, newWritten, postsOf, readDraft, type Written, type WrittenPost } from "@/lib/reposts/draft";
 import { isWork } from "@/lib/reposts/ownWork";
 import { readPressed, type Pressed } from "@/lib/reposts/posts";
 import { sameTarget, scopesOf, type Scope } from "@/lib/reposts/scopes";
 import { useRepostStates } from "@/lib/reposts/state";
-import { targetKey, type RepostTarget } from "@/lib/reposts/types";
+import { targetKey, type LaterPost, type RepostTarget } from "@/lib/reposts/types";
+import { THREAD_WORK_MAX } from "@/lib/reposts/writes";
+import { useBackCloses } from "@/lib/routing/backLayers";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -47,14 +50,13 @@ import { REPLY_PIECES_MAX, pieceKey, type ReplyPiece } from "@/pages/site/openbu
 
 import { Gone, Original, type Work } from "./Original";
 import { KeepWords } from "./KeepWords";
-import { DraftStaysPrivate, OwnWorkInBox } from "./OwnWork";
 import { PostOriginal } from "./PostOriginal";
 import type { Posting } from "./RepostProvider";
 import { small } from "./repostParts";
 import type { RepostThing } from "./repostsContext";
 import { spaceDraftOf } from "./spaceDraft";
+import { ThreadBox } from "./ThreadBox";
 import { useOwnWork } from "./useOwnWork";
-import { WordsBox } from "./WordsBox";
 import { WordsCard } from "./WordsCard";
 
 const WIDTH = 600;
@@ -152,6 +154,9 @@ function CloseButton({ phone, onClick }: { phone: boolean; onClick: () => void }
   );
 }
 
+/** Everything in it, to tell whether a kept draft was touched. */
+const wordsAndWork = (written: Written): string => JSON.stringify([written, ...written.later].map((post) => [post.words, post.own.map((piece) => pieceKey(piece.input))]));
+
 /** The counts under a post's own card in the window: a picture of its row. */
 const still = () => undefined;
 
@@ -160,9 +165,9 @@ function PostPreview({ pressed, waiting, size, tight }: { pressed: Pressed | nul
   const states = useRepostStates(useMemo(() => (pressed ? [{ kind: "post" as const, postId: pressed.post.id }] : []), [pressed]));
   if (waiting) return <div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 96 }} />;
   if (!pressed) return <Gone>{REPOST_COPY.gone.post}</Gone>;
-  const { post, words, card } = pressed;
+  const { post, words, card, thread } = pressed;
   if (!card || tight) return <PostOriginal words={words} live={false} tight={tight} />;
-  const drawn = toCardData(post, { work: NO_CARD_WORK, signed: new Map(), digests: new Map(), reposts: new Map([[post.id, card]]), now: Date.now(), hrefOf: () => "", strip: false });
+  const drawn = toCardData(post, { work: NO_CARD_WORK, signed: new Map(), digests: new Map(), reposts: new Map([[post.id, card]]), threads: new Map([[post.rootId, thread]]), now: Date.now(), hrefOf: () => "", strip: false });
   if (!drawn.repost) return <PostOriginal words={words} live={false} />;
   const counted = states[targetKey({ kind: "post", postId: post.id })];
   return (
@@ -182,7 +187,8 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
   const me = user?.id ?? null;
   const inset = useKeyboardInset();
   const content = useRef<HTMLDivElement>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
+  /** The words of the post being written. */
+  const wordsBox = () => content.current?.querySelectorAll<HTMLTextAreaElement>("[data-repost-words]")[at];
 
   /* What is written: back from a try that didn't go or from signing in, else the draft kept for this thing, else nothing yet. */
   const [start] = useState(() => {
@@ -194,26 +200,32 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
   const setTarget = (next: RepostTarget) => setWritten((was) => ({ ...was, target: next }));
   const [asking, setAsking] = useState(false);
 
-  /* RP-05: work of the writer's own, each piece once, read as it will be posted. */
-  const { own } = written;
-  const reads = useOwnWork(own);
+  /* RP-06: its posts, and the one being written. */
+  const posts = useMemo<WrittenPost[]>(() => [{ id: "first", words: written.words, own: written.own }, ...written.later], [written.words, written.own, written.later]);
+  const [writing, setWriting] = useState(posts.length - 1);
+  const at = Math.min(writing, posts.length - 1);
+  const put = (index: number, next: Partial<Pick<WrittenPost, "words" | "own">>) =>
+    setWritten((was) => (index === 0 ? { ...was, ...next } : { ...was, later: was.later.map((post, i) => (i === index - 1 ? { ...post, ...next } : post)) }));
+
+  /* RP-05: work of the writer's own, each piece once in a post, read as it will be posted. */
+  const pieces = useMemo(() => posts.flatMap((post) => post.own), [posts]);
+  const reads = useOwnWork(pieces);
+  let read = 0;
+  const readsOf = posts.map((post) => reads.slice(read, (read += post.own.length)));
+  const { own } = posts[at];
   const chosen = useMemo(() => new Set(own.map((piece) => pieceKey(piece.input))), [own]);
-  const [full, setFull] = useState(false);
-  const setOwn = (next: Written["own"]) => {
-    setFull(false);
-    setWritten((was) => ({ ...was, own: next }));
+  const [full, setFull] = useState<string | null>(null);
+  const setOwn = (index: number, next: Written["own"]) => {
+    setFull(null);
+    put(index, { own: next });
   };
   const attach = ({ input, tag }: ReplyPiece) => {
     if (!isWork(input) || chosen.has(pieceKey(input))) return;
-    if (own.length >= REPLY_PIECES_MAX) return setFull(true);
-    setOwn([...own, { input, name: tag ?? null }]);
+    if (own.length >= REPLY_PIECES_MAX) return setFull(REPOST_COPY.own.tooMany(REPLY_PIECES_MAX));
+    if (pieces.length >= THREAD_WORK_MAX) return setFull(REPOST_COPY.tooMuchWork);
+    setOwn(at, [...own, { input, name: tag ?? null }]);
   };
-  const detach = (key: string) => setOwn(own.filter((piece) => pieceKey(piece.input) !== key));
-  /** The button that was pressed goes with its piece. A phone's keyboard stays where it was. */
-  const takeOut = (key: string) => {
-    detach(key);
-    if (!phone) box.current?.focus({ preventScroll: true });
-  };
+  const takeOut = (index: number, key: string) => setOwn(index, posts[index].own.filter((piece) => pieceKey(piece.input) !== key));
 
   /* What was pressed. A post says what its words are about, which gives the build whose choices there are. */
   const pressedId = thing.target.kind === "post" ? thing.target.postId : null;
@@ -261,20 +273,27 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
     }
     const original = work ? ({ state: "ok", of: work.of, buildId: work.buildId, buildSlug: work.slug, buildTitle: work.title, postedAt: null, nodeId: work.nodeId ?? null, sessionKey: work.sessionKey ?? null, seenSteps: null, snapshot: null, builder } as const) : null;
     const session = target.kind === "session" ? reading.view?.map.groups?.find((group) => group.key === target.sessionKey) : null;
-    onPost(thing, written, { under: { ...cardUnder(target.kind === "post" ? (pressed ?? null) : null, original), own: reads.flatMap((read) => read.work ?? []) }, stored: storedOf(target, pressed ?? null), seenSteps: session?.stepNumbers.length ?? null });
+    /* The card its writer sees meanwhile, from the posts as they go: an empty one is left out. */
+    const work_ = new Map(reads.flatMap((read) => (read.work ? [[read.piece, read.work] as const] : [])));
+    const [firstPost, ...rest] = postsOf(written).map((post) => ({ words: post.words, own: post.own.flatMap((piece) => work_.get(piece) ?? []) }));
+    const later = rest.map((post, i): LaterPost => ({ id: `${written.clientId}:${i + 2}`, to: "", ...post }));
+    onPost(thing, written, { words: firstPost.words, under: { ...cardUnder(target.kind === "post" ? (pressed ?? null) : null, original), own: firstPost.own, later }, stored: storedOf(target, pressed ?? null), seenSteps: session?.stepNumbers.length ?? null });
   };
   const goOn = () => {
     setAsking(false);
-    window.setTimeout(() => box.current?.focus({ preventScroll: true }), 0);
+    window.setTimeout(() => wordsBox()?.focus({ preventScroll: true }), 0);
   };
   /** A kept draft nobody touched is still kept; anything else with words or work in it is asked about. */
   const leave = () => {
     if (asking) return goOn();
-    const same = !notice && start.kept !== null && start.kept.words === written.words && sameTarget(start.kept.target, target) && start.kept.own.map((piece) => pieceKey(piece.input)).join() === [...chosen].join();
+    const same = !notice && start.kept !== null && sameTarget(start.kept.target, target) && wordsAndWork(start.kept) === wordsAndWork(written);
     if (worded && !same) return setAsking(true);
     if (!worded) dropDraft(me, thing.target);
     onClose();
   };
+  /* RP-08: it can stand over a viewer, so Back closes it before what is under it; with the question up, Back goes on writing. */
+  useBackCloses(leave, !asking);
+  useBackCloses(goOn, asking);
 
   const act = (
     // The words need what they are over: a post's own card is read first. So is each piece, whose copy says it is one before it goes.
@@ -301,10 +320,10 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
         phone={phone}
         choices={[
           { key: "followers", name: REPOST_COPY.followers, line: REPOST_COPY.followersLine, on: true, onPick: () => undefined },
-          ...toSpaces.map((space) => ({ key: space.id, name: space.name, line: REPOST_COPY.spaceLine, on: false, onPick: () => onStartPost(thing, written, spaceDraftOf(spaceWork as WorkTarget, written.words, space.id, own)) })),
+          ...toSpaces.map((space) => ({ key: space.id, name: space.name, line: REPOST_COPY.spaceLine, on: false, onPick: () => onStartPost(thing, written, spaceDraftOf(spaceWork as WorkTarget, postsOf(written).map((post) => post.words).filter(Boolean).join("\n\n"), space.id, pieces)) })),
         ]}
       />
-      {me ? <AttachWorkMenu userId={me} chosen={chosen} onToggle={(piece) => (chosen.has(pieceKey(piece.input)) ? detach(pieceKey(piece.input)) : attach(piece))} onAdd={attach} over={LAYER.promptWindow} trigger={<AttachChip phone={phone} />} /> : null}
+      {me ? <AttachWorkMenu userId={me} chosen={chosen} onToggle={(piece) => (chosen.has(pieceKey(piece.input)) ? takeOut(at, pieceKey(piece.input)) : attach(piece))} onAdd={attach} over={LAYER.promptWindow} trigger={<AttachChip phone={phone} />} /> : null}
     </div>
   );
   const name = profile?.display_name?.trim() || profile?.username || REPOST_COPY.you;
@@ -315,19 +334,28 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
     </div>
   );
   const body = (
-    <div style={{ display: "grid", gridTemplateColumns: "40px minmax(0, 1fr)", columnGap: 12 }}>
-      <Avatar size={40} userId={me ?? "signed-out"} name={name} src={profile?.avatar_url ?? null} phone />
-      <WordsBox value={written.words} onChange={(words) => setWritten((was) => ({ ...was, words }))} label={REPOST_COPY.words} buildSlug={slug} phone={phone} boxRef={box} />
-      <div style={{ gridColumn: phone ? "1 / -1" : 2, marginTop: 12, minWidth: 0 }}>
-        {preview}
-        {reads.map((read) => (
-          <OwnWorkInBox key={pieceKey(read.piece.input)} read={read} size={size} raised={!phone} onRemove={() => takeOut(pieceKey(read.piece.input))} style={{ marginTop: 14 }} />
-        ))}
-        {reads.some((read) => read.work?.copy) ? <DraftStaysPrivate style={{ marginTop: 10 }} /> : null}
-      </div>
-    </div>
+    <ThreadBox
+      posts={posts}
+      reads={readsOf}
+      writer={{ id: me ?? "signed-out", name, avatarUrl: profile?.avatar_url ?? null }}
+      buildSlug={slug}
+      phone={phone}
+      original={preview}
+      onWords={(index, words) => put(index, { words })}
+      onTakeOut={takeOut}
+      onAdd={() => {
+        setWritten((was) => ({ ...was, later: [...was.later, newPost()] }));
+        setWriting(posts.length);
+      }}
+      onRemove={(index) => {
+        setFull(null);
+        setWritten((was) => ({ ...was, later: was.later.filter((_, i) => i !== index - 1) }));
+        setWriting(index - 1);
+      }}
+      onWriting={setWriting}
+    />
   );
-  const words = full ? REPOST_COPY.own.tooMany(REPLY_PIECES_MAX) : notice;
+  const words = full ?? notice;
   const said = words ? (
     <p role="alert" data-testid="repost-notice" style={{ ...small(t.text), padding: phone ? "0 16px 10px" : "0 24px 12px", whiteSpace: "pre-line" }}>
       {words}
@@ -347,8 +375,9 @@ export function RepostWindow({ thing, notice, written: back, onClose, onRepost, 
             // A phone's keyboard would cover the thing before it has been seen, so there the words wait for a press.
             if (phone) content.current?.querySelector<HTMLElement>("[data-repost-send]")?.focus({ preventScroll: true });
             else {
-              box.current?.focus({ preventScroll: true });
-              box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+              const box = wordsBox();
+              box?.focus({ preventScroll: true });
+              box?.setSelectionRange(box.value.length, box.value.length);
             }
           }}
           // The provider gives the focus back to what opened it.

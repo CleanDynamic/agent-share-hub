@@ -338,7 +338,7 @@ describe("UX-09 P8: reporting a post or a reply", () => {
     answer = (table) => {
       if (table === "content_reports") {
         return {
-          data: [reportRow("r1", { target_type: "openbuild_post", target_id: "p1" }), reportRow("r2", { target_type: "openbuild_post", target_id: "p2" }), reportRow("r3", { target_type: "openbuild_post", target_id: "gone" })],
+          data: [reportRow("r1", { target_type: "openbuild_post", target_id: "p1" }), reportRow("r2", { target_type: "openbuild_post", target_id: "p2" }), reportRow("r3", { target_type: "openbuild_post", target_id: "gone" }), reportRow("r4", { target_type: "openbuild_post", target_id: "p3" })],
           error: null,
           status: 200,
         };
@@ -348,6 +348,8 @@ describe("UX-09 P8: reporting a post or a reply", () => {
           data: [
             { id: "p1", root_id: "p1", parent_id: null, body: "Can anyone make the scorer faster?\nIt takes four seconds." },
             { id: "p2", root_id: "p1", parent_id: "p1", body: "  Try   caching  " },
+            // RP-06: a thread's later post is a post.
+            { id: "p3", root_id: "p1", parent_id: "p1", thread_position: 2, body: "The engine needs a rules table." },
           ],
           error: null,
         };
@@ -358,11 +360,12 @@ describe("UX-09 P8: reporting a post or a reply", () => {
     expect(requestsTo("openbuild_posts")).toHaveLength(1);
     expect(requestsTo("builds")).toHaveLength(0);
     const select = callOf("openbuild_posts", "select")?.args[0] as string;
-    expect(select).toBe("id, root_id, parent_id, body");
+    expect(select).toBe("id, root_id, parent_id, body, thread_position");
     expect(page.reports.map((report) => report.summary)).toEqual([
       { text: "Post: “Can anyone make the scorer faster?”", href: "/openbuilds/topics/p1" },
       { text: "Reply: “Try caching”", href: "/openbuilds/topics/p1#reply-p2" },
       { text: "A post or reply that is no longer there", href: null },
+      { text: "Post: “The engine needs a rules table.”", href: "/openbuilds/topics/p1#reply-p3" },
     ]);
   });
 });

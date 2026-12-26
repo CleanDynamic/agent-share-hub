@@ -151,7 +151,7 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
     rebuild: actions.rebuild ? <MenuRow key="rebuild" phone={phone} hint={PIECE_MENU_COPY.rebuildHint} onSelect={() => actions.rebuild?.(size, piece, answersCommentId)}>{PIECE_MENU_COPY.rebuild}</MenuRow> : null,
   };
   const shown = pieceMenuItems(size, builder, setup).filter((item) => rows[item] && (!actions.only || actions.only.includes(item)));
-  const extras = actions.only ? [] : pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep), hide: Boolean(actions.hide), report: Boolean(actions.report) });
+  const extras = actions.only ? [] : pieceMenuExtras(size, { inPost: Boolean(post), inStep: Boolean(inStep), opens: Boolean(actions.openSession), hide: Boolean(actions.hide), report: Boolean(actions.report) });
   if (shown.length === 0 && extras.length === 0) return null;
 
   return (
@@ -166,6 +166,8 @@ export function PieceMenu({ size, piece, build, viewerIsBuilder, phone = false, 
               <MenuRow key={extra} phone={phone} onSelect={post.onShowReplies}>{PIECE_MENU_COPY.showReplies}</MenuRow>
             ) : extra === "openStep" && inStep ? (
               <MenuRow key={extra} phone={phone} onSelect={inStep.onOpen}>{PIECE_MENU_COPY.openStep(inStep.number)}</MenuRow>
+            ) : extra === "openSession" ? (
+              <MenuRow key={extra} phone={phone} onSelect={() => actions.openSession?.(size, piece)}>{PIECE_MENU_COPY.openSession}</MenuRow>
             ) : extra === "hide" ? (
               <MenuRow key={extra} phone={phone} onSelect={() => actions.hide?.(size, piece)}>{PIECE_MENU_COPY.hide}</MenuRow>
             ) : extra === "report" ? (

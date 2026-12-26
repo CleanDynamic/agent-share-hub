@@ -31,6 +31,7 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 import { scrollBehavior } from "@/lib/theme/motion";
+import { useOverLayer } from "@/lib/theme/overLayer";
 import { shakeOnce } from "@/lib/theme/shake";
 
 import {
@@ -140,6 +141,8 @@ export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, place
   const focus = useWindowFocus(open);
   const content = useRef<HTMLDivElement>(null);
   const line = place ?? subtitle;
+  /* RP-08: Start a post can be asked for from a full screen viewer. */
+  const layer = useOverLayer() ?? LAYER.window;
   if (phone) {
     return (
       /* Prompt 24: a full sheet (to 59 below the top), its 44 close button in the sheet's own header row. WD-01: the same three lines
@@ -169,9 +172,9 @@ export function ModalShell({ open, onOpenChange, title, subtitle, eyebrow, place
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay data-motion="scrim" style={scrimAt(LAYER.window)} />
+        <Dialog.Overlay data-motion="scrim" style={scrimAt(layer)} />
         {/* F25: the top edge is pinned at 48, so opening a row grows the window downward and nothing above it moves; the body scrolls inside. */}
-        <Dialog.Content ref={content} data-testid={testId} aria-describedby={undefined} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} onEscapeKeyDown={escapeClears} style={windowPlacement(width, LAYER.window)}>
+        <Dialog.Content ref={content} data-testid={testId} aria-describedby={undefined} onOpenAutoFocus={focus.onOpenAutoFocus} onCloseAutoFocus={focus.onCloseAutoFocus} onEscapeKeyDown={escapeClears} style={windowPlacement(width, layer)}>
           <WindowHeader
             phone={false}
             eyebrow={eyebrow ?? null}

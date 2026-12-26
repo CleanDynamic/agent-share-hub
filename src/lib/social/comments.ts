@@ -22,6 +22,8 @@
 // empty or overlong body is refused before any request, and a refusal from the
 // database is reported by its code and status only (see types.ts).
 
+import { learnReposts, repostsKnown } from "@/lib/reposts/live";
+
 import {
   COMMENTS_PAGE_SIZE,
   COMMENT_MAX,
@@ -33,6 +35,8 @@ import {
   type BuildComment,
   type BuildCommentRow,
   type CommentAuthorRow,
+  type CommentOwnWork,
+  type CommentOwnWorkRow,
   type CommentPage,
   type CommentThread,
 } from "./types";
@@ -50,8 +54,14 @@ export const COMMENT_COLUMNS = `${TEXT_COMMENT_COLUMNS}, ${WORK_COMMENT_COLUMNS}
 
 const AUTHOR_EMBED = "author:profiles!build_comments_author_profile_fkey(id, username, display_name, avatar_url)";
 
-/** The comment and its author, in one request. */
-export const COMMENT_SELECT = `${COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
+/** RP-08: the writer's own work, which comes with the comment it is on. */
+const OWN_WORK_EMBED = "work:build_comment_work(position, kind, build_id, session_key, node_id, snapshot, removed, build:builds(slug, title, status))";
+
+/** The comment and its author, in one request, where RP-02's table isn't there. */
+export const COMMENT_SELECT_WITHOUT_OWN_WORK = `${COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
+
+/** The comment, its author and the writer's own work on it, in one request. */
+export const COMMENT_SELECT = `${COMMENT_SELECT_WITHOUT_OWN_WORK}, ${OWN_WORK_EMBED}`;
 
 /** The same without the work columns: what the database answers until the CS-07 migration is applied. */
 export const TEXT_COMMENT_SELECT = `${TEXT_COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
@@ -61,13 +71,23 @@ export const TEXT_COMMENT_SELECT = `${TEXT_COMMENT_COLUMNS}, ${AUTHOR_EMBED}`;
  * without them and remembers, so a build page before the migration reads text-only comments and says nothing about it.
  */
 let workColumns: boolean | null = null;
+/** RP-08: the same for RP-02's table, `build_comment_work`, which came later: only a refusal is remembered. */
+let ownWorkMissing = false;
 
 /** Forget what was learned (a test, or a deploy that applied the migration while the page was open). */
 export function resetWorkColumns(): void {
   workColumns = null;
+  ownWorkMissing = false;
 }
 
-const selectNow = (): string => (workColumns === false ? TEXT_COMMENT_SELECT : COMMENT_SELECT);
+/** RP-08: whether a comment can carry the writer's own work, as far as anyone has been told. */
+export const commentOwnWorkThere = (): boolean => !ownWorkMissing && workColumns !== false;
+/** The write was told there is no such function. */
+export function learnNoCommentOwnWork(): void {
+  ownWorkMissing = true;
+}
+
+const selectNow = (): string => (workColumns === false ? TEXT_COMMENT_SELECT : ownWorkMissing ? COMMENT_SELECT_WITHOUT_OWN_WORK : COMMENT_SELECT);
 
 /** PostgREST says 42703 (Postgres undefined_column) or PGRST204 (no such column in the schema cache) for a column that is not there. */
 function missingColumn(error: unknown): boolean {
@@ -75,12 +95,20 @@ function missingColumn(error: unknown): boolean {
   return code === "42703" || code === "PGRST204" || code === "PGRST200";
 }
 
+/** PostgREST's code for a table it knows nothing of, named inside a read of another. */
+const missingTable = (error: unknown): boolean => (error as { code?: string } | null)?.code === "PGRST200";
+
 /**
  * Run a read that names columns; if the work columns are not there, run it again without them. `run` receives the select to use.
- * The first success with the work columns settles the question the other way.
+ * The first success with the work columns settles the question the other way. RP-08: the writer's own work is let go first, by itself.
  */
 async function withWorkColumns<R extends { error: unknown }>(run: (select: string) => PromiseLike<R>): Promise<R> {
-  const first = await run(selectNow());
+  const select = selectNow();
+  let first = await run(select);
+  if (select === COMMENT_SELECT && first.error && missingTable(first.error)) {
+    ownWorkMissing = true;
+    first = await run(COMMENT_SELECT_WITHOUT_OWN_WORK);
+  }
   if (workColumns !== false && first.error && missingColumn(first.error)) {
     workColumns = false;
     return run(TEXT_COMMENT_SELECT);
@@ -99,6 +127,17 @@ function authorOf(embed: BuildCommentRow["author"]): BuildComment["author"] {
     avatarUrl: row.avatar_url,
   };
 }
+
+const toOwnWork = (row: CommentOwnWorkRow): CommentOwnWork => ({
+  position: row.position,
+  kind: row.kind,
+  buildId: row.build_id,
+  sessionKey: row.session_key,
+  nodeId: row.node_id,
+  snapshot: row.snapshot,
+  removed: row.removed,
+  build: row.build ?? null,
+});
 
 /** One row, as the rest of the app holds it. */
 export function toBuildComment(row: BuildCommentRow): BuildComment {
@@ -127,6 +166,7 @@ export function toBuildComment(row: BuildCommentRow): BuildComment {
           deletedAt: row.deleted_at ?? null,
         }
       : null),
+    ...(row.work?.length ? { ownWork: row.work.map(toOwnWork).sort((a, b) => a.position - b.position) } : null),
   };
 }
 
@@ -190,6 +230,8 @@ export async function listComments(buildId: string, options: ListCommentsOptions
     return query;
   });
   if (response.error) throw socialError("listComments", response, { buildId });
+  // The table for the writer's own work comes after the one for reposts: this answer says both are there, on a page that asks nothing else.
+  if (commentOwnWorkThere() && repostsKnown() === null) learnReposts(true);
 
   const rows = ((response.data ?? []) as unknown as BuildCommentRow[]).map(toBuildComment);
   return {
@@ -239,10 +281,11 @@ function characters(text: string): number {
 /**
  * The body as it will be stored: trimmed, and refused when that leaves
  * nothing or more than COMMENT_MAX characters. Throws before any request.
+ * RP-08: a comment that carries the writer's own work may have no words.
  */
-function tidyBody(operation: string, body: string, ids: { buildId?: string; commentId?: string }): string {
+export function tidyBody(operation: string, body: string, ids: { buildId?: string; commentId?: string }, mayBeEmpty = false): string {
   const text = typeof body === "string" ? body.trim() : "";
-  if (text.length === 0 || characters(text) > COMMENT_MAX) {
+  if ((text.length === 0 && !mayBeEmpty) || characters(text) > COMMENT_MAX) {
     throw new SocialError(operation, "invalid", ids);
   }
   return text;
@@ -318,10 +361,11 @@ export async function addComment(input: AddCommentInput): Promise<BuildComment> 
 
 /**
  * Replace a comment's body as its author, and return it as stored. Only the
- * body and edited_at are written; the database refuses anything else.
+ * body and edited_at are written; the database refuses anything else. RP-08:
+ * all of its words can go when it carries the writer's own work.
  */
-export async function editComment(commentId: string, body: string): Promise<BuildComment> {
-  const text = tidyBody("editComment", body, { commentId });
+export async function editComment(commentId: string, body: string, carriesWork = false): Promise<BuildComment> {
+  const text = tidyBody("editComment", body, { commentId }, carriesWork);
 
   const userId = await currentUserId();
   if (!userId) throw signedOutError("editComment", { commentId });
@@ -345,7 +389,7 @@ export async function editComment(commentId: string, body: string): Promise<Buil
 export type DeleteResult = "kept" | "deleted";
 
 /** PostgREST answers a function that is not in the schema with PGRST202 (or 404, or Postgres 42883). */
-function missingFunction(error: unknown, status?: number | null): boolean {
+export function missingFunction(error: unknown, status?: number | null): boolean {
   const code = (error as { code?: string } | null)?.code ?? "";
   return code === "PGRST202" || code === "42883" || status === 404;
 }
@@ -388,7 +432,7 @@ export async function markSuggestionUsed(commentId: string): Promise<string | nu
 
 /** CS-08: one comment, to open its suggestion in the composer. Null when it is gone or not visible to this reader. */
 export async function getComment(commentId: string): Promise<BuildComment | null> {
-  const response = await db.from("build_comments").select(COMMENT_SELECT).eq("id", commentId).maybeSingle();
+  const response = await withWorkColumns((select) => db.from("build_comments").select(select).eq("id", commentId).maybeSingle());
   if (response.error || !response.data) return null;
   return toBuildComment(response.data as unknown as BuildCommentRow);
 }

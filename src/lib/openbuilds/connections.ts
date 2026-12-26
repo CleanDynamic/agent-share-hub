@@ -3,6 +3,7 @@
 import { readCardExtras, type CardExtras } from "./cardWork";
 import { readPostsWith } from "./postColumns";
 import { isHelpRequest } from "./postKind";
+import { onlyReplies } from "@/lib/reposts/leaveOut";
 import { AUTHOR_EMBED, ATTACHMENTS_EMBED, SPACES_EMBED, db, pageLimit, postLayerError, toPost, unique, type Post, type PostRow } from "./types";
 
 export interface PostsAbout {
@@ -262,14 +263,13 @@ const MADE_IN_REPLY_SELECT =
 
 /** For each rebuild of the build attached to a reply (as a build), the newest such reply and the topic's author. One request. */
 export async function listRebuildsMadeInReply(sourceBuildId: string): Promise<Map<string, MadeInReply>> {
-  const response = await db
-    .from("post_attachments")
-    .select(MADE_IN_REPLY_SELECT)
-    .eq("build.parent_build_id", sourceBuildId)
-    .eq("kind", "build")
-    .not("post.parent_id", "is", null)
-    .is("post.hidden_by", null)
-    .limit(MADE_IN_REPLY_LIMIT);
+  const response = await onlyReplies(
+    (only) =>
+      only(db.from("post_attachments").select(MADE_IN_REPLY_SELECT).eq("build.parent_build_id", sourceBuildId).eq("kind", "build").not("post.parent_id", "is", null))
+        .is("post.hidden_by", null)
+        .limit(MADE_IN_REPLY_LIMIT),
+    "post.thread_position",
+  );
   if (response.error) throw postLayerError("listRebuildsMadeInReply", response);
   const out = new Map<string, MadeInReply & { at: string }>();
   for (const row of (response.data ?? []) as unknown as MadeInReplyRow[]) {

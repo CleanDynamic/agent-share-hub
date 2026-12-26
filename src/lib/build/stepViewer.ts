@@ -36,6 +36,8 @@ export interface StepViewerLink {
 export interface StepViewerPlace {
   /** The session's number and day ("25 Nov"); null for a step in no session, and for an old build's typed prompts. */
   session: number | null;
+  /** RP-08: that session's key, which opens it. */
+  sessionKey: string | null;
   harness: string | null;
   day: string | null;
   /** "Step n of N": the build's numbered steps, as the page numbers them. */
@@ -135,7 +137,7 @@ export function stepViewerItemsOf(
       kindWord: windowKindOf(step),
       model: entry.model ?? step.model ?? null,
       title: entry.title,
-      place: { session: dated?.number ?? null, harness: harness ? (toolName(harness) ?? harness) : null, day: shortDate(dated?.startedAt), at: index + 1, of: entries.length },
+      place: { session: dated?.number ?? null, sessionKey: dated ? groupKey(dated) : null, harness: harness ? (toolName(harness) ?? harness) : null, day: shortDate(dated?.startedAt), at: index + 1, of: entries.length },
       sentWith: linksTo([...(nestedIn.get(step.id) ?? []), ...step.uses.map((use) => use.node_id)]),
       made: linksTo(made),
       madeBy: maker ? linkOf(maker) : null,

@@ -2,6 +2,8 @@
 
 import { splitPost, topicHref } from "@/components/post/postCardModel";
 import { KIND_NAMES, isPostKind } from "@/lib/openbuilds/postKind";
+import { REPOST_COPY } from "@/lib/reposts/copy";
+import type { ThreadPlace } from "@/lib/reposts/threads";
 import type { EarlierWords } from "@/lib/reposts/types";
 import { t } from "@/lib/theme/tokens";
 
@@ -16,11 +18,13 @@ export interface PostOriginalProps {
   live?: boolean;
   /** The window with a phone's keyboard open: its first line. */
   tight?: boolean;
+  /** RP-06: which post of a thread it is. */
+  place?: ThreadPlace;
 }
 
 const LINES = 4;
 
-export function PostOriginal({ words, live = true, tight = false }: PostOriginalProps) {
+export function PostOriginal({ words, live = true, tight = false, place }: PostOriginalProps) {
   const { heading, text } = splitPost(words);
   const to = live ? wordsHref(words) : null;
   const under = Boolean(text) && !tight;
@@ -38,6 +42,18 @@ export function PostOriginal({ words, live = true, tight = false }: PostOriginal
         <WordsText text={heading} to={to} style={{ marginTop: 6, fontSize: 15, lineHeight: "20px", color: t.text, ...cutAt(tight ? 1 : LINES) }} />
       )}
       {under ? <WordsText text={text} to={to} style={{ marginTop: 4, fontSize: 15, lineHeight: "20px", color: t.text2, ...cutAt(LINES) }} /> : null}
+      {place && !tight ? <PlaceInThread {...place} to={to} live={live} /> : null}
     </div>
+  );
+}
+
+/** RP-06: "Post 3 of 3", which opens the thread at it. */
+export function PlaceInThread({ n, of, to, live = true, phone = false }: ThreadPlace & { to: string | null; live?: boolean; phone?: boolean }) {
+  return (
+    <p data-testid="post-place" style={{ ...small(t.text2), fontWeight: 500, display: "flex", alignItems: "center", minHeight: phone ? 44 : 32 }}>
+      <QuietLink to={to} live={live} style={{ textDecoration: "underline", ...(phone ? { minHeight: 44, display: "inline-flex", alignItems: "center" } : null) }}>
+        {REPOST_COPY.thread.place(n, of)}
+      </QuietLink>
+    </p>
   );
 }

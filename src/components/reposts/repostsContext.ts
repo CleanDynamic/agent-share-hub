@@ -4,6 +4,7 @@
 import { createContext, useContext } from "react";
 
 import type { RepostTarget } from "@/lib/reposts/types";
+import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 
 /** What was pressed: a thing, and for a build's, a session's or a step's, the build's address. */
 export interface RepostThing {
@@ -11,11 +12,26 @@ export interface RepostThing {
   slug?: string | null;
 }
 
+/** RP-06: a post of the reader's own, to delete. */
+export interface OwnPost {
+  id: string;
+  /** It is the first of a thread, which goes with it. */
+  thread: boolean;
+  /** What a repost with words is about: one fewer has reposted it. */
+  about: RepostTarget | null;
+}
+
 export interface Reposts {
+  /** The reader, or null signed out. */
+  me: string | null;
   /** Open the window on it. */
   open: (thing: RepostThing) => void;
   /** Take a plain repost of it back. */
   undo: (thing: RepostThing) => void;
+  /** RP-06: ask once, then delete it. */
+  remove: (post: OwnPost) => void;
+  /** RP-08: Start a post, with this in it, over whatever is on the screen. */
+  startPost: (draft: NewPostDraft) => void;
 }
 
 export const RepostsContext = createContext<Reposts | null>(null);

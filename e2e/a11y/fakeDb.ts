@@ -181,7 +181,8 @@ export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}
           made.push(row);
         }
       }
-      return represent || single ? answer(made, 201) : json(route, 201, undefined);
+      const shape = options.shapes?.[table];
+      return represent || single ? answer(shape ? made.map((row) => shape(row, db)) : made, 201) : json(route, 201, undefined);
     }
     if (method === "PATCH") {
       const picked = rows.filter((row) => matches(row, params));

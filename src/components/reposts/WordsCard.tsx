@@ -2,19 +2,26 @@
    full width, and (RP-05) under it the work its writer attached of their own. Each earlier person is a small avatar, their name and their handle over what they said, all on the card's one left edge.
 
    A name opens a profile; words open that person's post; the original opens itself (the step viewer, the session, the build). The row acts
-   on the person whose card it is. `PostCard` hands every repost here, so a repost is drawn this way wherever a post is. */
+   on the person whose card it is. `PostCard` hands every repost here, so a repost is drawn this way wherever a post is.
+
+   RP-06: a thread is one card. Closed, its first post and "Show more · 2 more posts"; open, the rest under it on the thread's line, which is
+   `ThreadFrame`'s, as every thread's is. One row acts on the thread, by its first post. On its own page every post is open with its own row. */
 
 import { Suspense, lazy, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { COPY_PIECE_ACTIONS, PieceActionsProvider } from "@/components/build/pieceActions";
-import { X_FEED, X_ROW_GAP, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
+import { X_FEED, X_ROW_GAP, xConnector, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import type { PostCardData } from "@/components/post/postCardModel";
+import { ThreadFrame } from "@/components/post/ThreadFrame";
 import type { MoreItem } from "@/components/shell/phoneBarRegistry";
 import { TopicEngagementRow, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { isChecking } from "@/lib/openbuilds/pending";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import type { EarlierWords, RepostOriginal } from "@/lib/reposts/types";
+import type { OwnWork } from "@/lib/reposts/ownWork";
+import { targetOfOriginal } from "@/lib/reposts/chain";
+import type { ThreadPlace } from "@/lib/reposts/threads";
+import type { EarlierWords, LaterPost, RepostOriginal } from "@/lib/reposts/types";
 import { pieceAddress } from "@/lib/build/addresses";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -22,8 +29,10 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 
 import { MoreOf } from "./MoreOf";
-import { PostOriginal, wordsHref } from "./PostOriginal";
+import { PlaceInThread, PostOriginal, wordsHref } from "./PostOriginal";
 import { By, QuietLink, oneLine, small } from "./repostParts";
+import { useReposts } from "./repostsContext";
+import { replyAnchor } from "@/lib/reposts/threads";
 import { WordsText, cutAt } from "./WordsText";
 
 const Original = lazy(() => import("./Original"));
@@ -31,6 +40,8 @@ const OwnWorkTile = lazy(() => import("./OwnWork"));
 
 const NEWEST_LINES = 6;
 const EARLIER_LINES = 3;
+/** Between two posts on the thread's own page, where each has its row. */
+const PAGE_GAP = 20;
 
 export interface WordsCardProps {
   card: PostCardData & { repost: NonNullable<PostCardData["repost"]> };
@@ -42,6 +53,8 @@ export interface WordsCardProps {
   /** Off in the repost window: a picture of the card. */
   live?: boolean;
   topic?: TopicEngagementRowProps;
+  /** RP-06, a thread's own page: the row under each later post. */
+  laterRow?: (post: LaterPost) => ReactNode;
   /** Where a list has no row: its replies, as every post's card has them there. */
   strip?: ReactNode;
   onReport?: () => void;
@@ -86,9 +99,9 @@ function EarlierToggle({ open, count, size, onToggle }: { open: boolean; count: 
 }
 
 /** The one thing it is all about, or one line where it isn't there any more. */
-function Under({ original, size, live }: { original: RepostOriginal; size: XSize; live: boolean }) {
+function Under({ original, size, live, place }: { original: RepostOriginal; size: XSize; live: boolean; place?: ThreadPlace }) {
   if (original.of === "post") {
-    return original.state === "ok" ? <PostOriginal words={original} live={live} /> : <NotThere>{REPOST_COPY.withheld[original.state]}</NotThere>;
+    return original.state === "ok" ? <PostOriginal words={original} live={live} place={place} /> : <NotThere>{REPOST_COPY.withheld[original.state]}</NotThere>;
   }
   if (original.state !== "ok") return <NotThere>{REPOST_COPY.withheldWork(original.of, original.state)}</NotThere>;
   const { of, buildId, buildSlug, buildTitle, postedAt, nodeId, sessionKey, snapshot, builder } = original;
@@ -120,67 +133,159 @@ function openOriginal(original: RepostOriginal): MoreItem[] {
   return [{ label: REPOST_COPY.openOriginal[original.of], to: to ?? build }, ...(original.of === "build" ? [] : [{ label: REPOST_COPY.openBuild, to: build }])];
 }
 
-export function WordsCard({ card, size, page = false, compact = false, live = true, topic, strip, onReport, onMessage, onBlock }: WordsCardProps) {
-  const { words, under } = card.repost;
+/** RP-05: the writer's own work, one tile after another. */
+function OwnWorks({ works, size, live, gap }: { works: readonly OwnWork[]; size: XSize; live: boolean; /** Over the first. */ gap: number }) {
+  return (
+    <PieceActionsProvider value={COPY_PIECE_ACTIONS}>
+      {works.map((work, index) => (
+        <div key={work.key} data-testid="card-own" style={{ marginTop: index === 0 ? gap : 14, minWidth: 0 }}>
+          <Suspense fallback={<TilePlace />}>
+            <OwnWorkTile work={work} size={size} live={live} />
+          </Suspense>
+        </div>
+      ))}
+    </PieceActionsProvider>
+  );
+}
+
+/** Its writer's, while the check runs. */
+const Checking = () => (
+  <p data-testid="post-checking" role="status" style={{ ...small(), lineHeight: "20px", marginTop: 12 }}>
+    {REPOST_COPY.checking}
+  </p>
+);
+
+/** RP-06: a post after the first: its words and its work, on the thread's line. One whose words are gone says so. */
+function Later({ post, size, live, page, menu, row }: { post: LaterPost; size: XSize; live: boolean; page: boolean; menu: ReactNode; row: ReactNode }) {
+  const m = X_FEED[size];
+  return (
+    <div data-testid="later-post" data-removed={post.removed ? "" : undefined} style={{ minWidth: 0 }}>
+      {post.removed ? (
+        <p style={small()}>{REPOST_COPY.withheld.removed}</p>
+      ) : (
+        <>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 4, minWidth: 0 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {post.words ? <WordsText testId="later-words" text={post.words} to={live && !page ? post.to || null : null} style={{ fontSize: m.text, lineHeight: `${m.line}px`, color: t.text }} /> : null}
+              {post.words ? null : <OwnWorks works={post.own} size={size} live={live} gap={0} />}
+            </div>
+            {menu}
+          </div>
+          {post.words ? <OwnWorks works={post.own} size={size} live={live} gap={m.gap} /> : null}
+        </>
+      )}
+      {row}
+    </div>
+  );
+}
+
+export function WordsCard({ card, size, page = false, compact = false, live = true, topic, laterRow, strip, onReport, onMessage, onBlock }: WordsCardProps) {
+  const { words, under, part, removed = false } = card.repost;
   const m = X_FEED[size];
   const phone = size === "phone";
+  const reposts = useReposts();
   const [open, setOpen] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
   const checking = isChecking(card);
   const [first, ...further] = compact ? [] : under.earlier;
   const original = under.original;
   const { author } = card;
+  /* A post that is gone keeps its place on the thread's own page, for the replies under it, and nowhere else. */
+  const later = compact ? [] : (card.repost.later ?? []).filter((post) => page || !post.removed);
+  const stand = later.filter((post) => !post.removed).length + (removed ? 0 : 1);
+  const threaded = later.length > 0;
   const line = [author.handle ? `@${author.handle}` : null, card.age || null].filter(Boolean).join(" · ");
   const profile = author.handle ? `/profile/${encodeURIComponent(author.handle)}` : null;
+  const own = live && !checking && reposts?.me === author.id ? reposts : null;
+  const COPY = REPOST_COPY.thread;
   const more: MoreItem[] = [
     ...(page ? [] : [{ label: REPOST_COPY.openPost, to: card.to }]),
     ...(original ? openOriginal(original) : []),
     ...(author.handle ? [{ label: `@${author.handle}`, to: profile ?? undefined }] : []),
     ...(onMessage ? [{ label: onMessage.label, onSelect: onMessage.onSelect }] : []),
+    ...(own ? [{ label: threaded ? COPY.deleteThread : COPY.deletePost, onSelect: () => own.remove({ id: card.id, thread: threaded, about: targetOfOriginal(original) }), tone: "danger" as const }] : []),
     ...(onReport ? [{ label: "Report", onSelect: onReport, tone: "danger" as const }] : []),
     ...(onBlock ? [{ label: onBlock.label, onSelect: onBlock.onSelect, tone: "danger" as const }] : []),
   ];
-  return (
-    <article data-testid="words-card" data-x={size} aria-label={`${author.name}: ${words}`} inert={live ? undefined : true} style={{ ...xGrid(size), width: "100%", boxSizing: "border-box", color: t.text, fontFamily: FIGTREE }}>
-      <Avatar size={m.avatar} userId={author.id} name={author.name} src={author.avatarUrl} phone={phone} />
-      <div style={{ minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, minHeight: m.line, marginBottom: X_ROW_GAP, whiteSpace: "nowrap", minWidth: 0 }}>
-          <QuietLink to={profile} live={live} style={{ fontFamily: FIGTREE, ...xName(size), color: t.text, flex: "0 1 auto", maxWidth: "70%", ...oneLine }}>
-            {author.name}
-          </QuietLink>
-          <span style={{ fontFamily: FIGTREE, ...xMeta(size), color: t.label, ...oneLine }}>{line}</span>
-          <span style={{ flex: 1 }} />
-          {checking || compact ? null : <MoreOf to={card.to} name={words} items={more} phone={phone} box={m.moreBox} hit={m.moreHit} />}
+  const row = checking ? (
+    <Checking />
+  ) : compact || removed ? null : topic ? (
+    <TopicEngagementRow {...topic} x={size} />
+  ) : (
+    (strip ?? null)
+  );
+  const post = removed ? (
+    <p data-testid="card-removed" style={{ ...small(), minHeight: m.avatar, display: "flex", alignItems: "center" }}>
+      {REPOST_COPY.withheld.removed}
+    </p>
+  ) : (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, minHeight: m.line, marginBottom: X_ROW_GAP, whiteSpace: "nowrap", minWidth: 0 }}>
+        <QuietLink to={profile} live={live} style={{ fontFamily: FIGTREE, ...xName(size), color: t.text, flex: "0 1 auto", maxWidth: "70%", ...oneLine }}>
+          {author.name}
+        </QuietLink>
+        <span style={{ fontFamily: FIGTREE, ...xMeta(size), color: t.label, ...oneLine }}>{line}</span>
+        <span style={{ flex: 1 }} />
+        {checking || compact ? null : <MoreOf to={card.to} name={words} items={more} phone={phone} box={m.moreBox} hit={m.moreHit} />}
+      </div>
+      {words ? <WordsText testId="card-words" text={words} to={live && !page && !checking ? card.to : null} style={{ fontSize: m.text, lineHeight: `${m.line}px`, color: t.text, ...(page || unfolded ? null : cutAt(NEWEST_LINES)) }} /> : null}
+      {first ? <Earlier words={first} size={size} live={live} /> : null}
+      {open ? further.map((one, index) => <Earlier key={one.state === "ok" ? one.id : index} words={one} size={size} live={live} />) : null}
+      {further.length > 0 ? <EarlierToggle open={open} count={further.length} size={size} onToggle={() => setOpen(!open)} /> : null}
+      {original ? (
+        <div data-testid="card-original" style={{ marginTop: further.length > 0 ? 4 : m.gap, minWidth: 0 }}>
+          <Under original={original} size={size} live={live} place={card.repost.aboutPlace} />
         </div>
-        {words ? <WordsText testId="card-words" text={words} to={live && !page && !checking ? card.to : null} style={{ fontSize: m.text, lineHeight: `${m.line}px`, color: t.text, ...(page ? null : cutAt(NEWEST_LINES)) }} /> : null}
-        {first ? <Earlier words={first} size={size} live={live} /> : null}
-        {open ? further.map((one, index) => <Earlier key={one.state === "ok" ? one.id : index} words={one} size={size} live={live} />) : null}
-        {further.length > 0 ? <EarlierToggle open={open} count={further.length} size={size} onToggle={() => setOpen(!open)} /> : null}
-        {original ? (
-          <div data-testid="card-original" style={{ marginTop: further.length > 0 ? 4 : m.gap, minWidth: 0 }}>
-            <Under original={original} size={size} live={live} />
-          </div>
-        ) : null}
-        {compact ? null : (
-          <PieceActionsProvider value={COPY_PIECE_ACTIONS}>
-            {(card.repost.own ?? []).map((work) => (
-              <div key={work.key} data-testid="card-own" style={{ marginTop: 14, minWidth: 0 }}>
-                <Suspense fallback={<TilePlace />}>
-                  <OwnWorkTile work={work} size={size} live={live} />
-                </Suspense>
-              </div>
-            ))}
-          </PieceActionsProvider>
-        )}
-        {card.aiLabel && !compact ? <p style={{ ...small(), marginTop: 4 }}>{card.aiLabel}</p> : null}
-        {checking ? (
-          <p data-testid="post-checking" role="status" style={{ ...small(), lineHeight: "20px", marginTop: 12 }}>
-            {REPOST_COPY.checking}
-          </p>
-        ) : compact ? null : topic ? (
-          <TopicEngagementRow {...topic} x={size} />
+      ) : null}
+      {compact ? null : <OwnWorks works={card.repost.own ?? []} size={size} live={live} gap={words || original ? 14 : 0} />}
+      {part && !compact ? <PlaceInThread n={part.n} of={part.of} to={part.to} live={live} phone={phone} /> : null}
+      {card.aiLabel && !compact ? <p style={{ ...small(), marginTop: 4 }}>{card.aiLabel}</p> : null}
+    </>
+  );
+  /** "Post 2 of 3", counted over the posts that stand. */
+  const numbers = new Map(later.filter((entry) => !entry.removed).map((entry, index) => [entry.id, index + (removed ? 1 : 2)]));
+  const placeOf = (entry: LaterPost): string => (entry.removed ? REPOST_COPY.withheld.removed : COPY.place(numbers.get(entry.id) ?? 0, stand));
+  return (
+    <article data-testid="words-card" data-x={size} aria-label={removed ? REPOST_COPY.withheld.removed : `${author.name}: ${words}`} inert={live ? undefined : true} style={{ ...xGrid(size), width: "100%", boxSizing: "border-box", color: t.text, fontFamily: FIGTREE }}>
+      {removed ? <span aria-hidden="true" style={{ width: m.avatar, height: m.avatar, borderRadius: 8, background: t.module }} /> : <Avatar size={m.avatar} userId={author.id} name={author.name} src={author.avatarUrl} phone={phone} />}
+      <div style={{ minWidth: 0 }}>
+        {threaded ? (
+          <ThreadFrame
+            mode={page ? "all" : unfolded ? "open" : "closed"}
+            onOpen={() => setUnfolded(true)}
+            onClose={() => setUnfolded(false)}
+            phone={phone}
+            x={size}
+            gap={page ? PAGE_GAP : undefined}
+            connector={{ x: xConnector(size).x, top: m.avatar + 4, bare: phone }}
+            firstLabel={removed ? REPOST_COPY.withheld.removed : COPY.place(1, stand)}
+            first={() => (
+              <>
+                {post}
+                {page ? row : null}
+              </>
+            )}
+            later={later.map((entry) => ({
+              key: entry.id,
+              id: page ? replyAnchor(entry.id) : undefined,
+              label: placeOf(entry),
+              firstLine: entry.words && !entry.removed ? m.line : 18,
+              node: (
+                <Later
+                  post={entry}
+                  size={size}
+                  live={live}
+                  page={page}
+                  menu={page && own && !entry.removed && !isChecking(entry) ? <MoreOf to={entry.to} name={entry.words || placeOf(entry)} items={[{ label: COPY.deletePost, onSelect: () => own.remove({ id: entry.id, thread: false, about: null }), tone: "danger" }]} phone={phone} box={m.moreBox} hit={m.moreHit} /> : null}
+                  row={!page || entry.removed ? null : isChecking(entry) ? <Checking /> : (laterRow?.(entry) ?? null)}
+                />
+              ),
+            }))}
+          />
         ) : (
-          (strip ?? null)
+          post
         )}
+        {threaded && page ? null : row}
       </div>
     </article>
   );

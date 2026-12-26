@@ -16,6 +16,8 @@ import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { isChecking } from "@/lib/openbuilds/pending";
 import type { CardNode, CardWork } from "@/lib/openbuilds/cardWork";
 import type { Post, PostAttachment, PostThread } from "@/lib/openbuilds/types";
+import { REPOST_COPY } from "@/lib/reposts/copy";
+import { placeIn } from "@/lib/reposts/threads";
 import { shortAge } from "@/lib/social/time";
 
 /** CM-07: Replies, or Shared work (which replaced the Wall; `?view=wall` still opens it). */
@@ -126,9 +128,20 @@ export function postBuildOf(post: Post, work: CardWork): { buildId: string | nul
 
 /* ── the Thread ── */
 
-/** Every reply under the post, at any depth. */
+/** Every reply under the post, at any depth. RP-06: under every post of its thread, whose own later posts are not replies. */
 export function allReplies(thread: PostThread): PostThread[] {
-  return thread.replies.flatMap((reply) => [reply, ...allReplies(reply)]);
+  return [...thread.replies.flatMap((reply) => [reply, ...allReplies(reply)]), ...(thread.later ?? []).flatMap(allReplies)];
+}
+
+/** RP-06: which post of the thread each reply is under, as it says it, by the reply's id. Nothing for a reply to the first. */
+export function answeringIn(thread: PostThread): Map<string, string> {
+  return new Map(
+    (thread.later ?? []).flatMap((post) => {
+      const place = placeIn(thread.later, post.id);
+      const words = place ? REPOST_COPY.thread.replyingTo(place.n) : REPOST_COPY.thread.replyingToRemoved;
+      return post.replies.map((reply) => [reply.id, words] as const);
+    }),
+  );
 }
 
 /** Pinned first (in the order they were pinned), then the rest oldest first. */
@@ -166,6 +179,8 @@ export interface ReplyItem {
   checking?: boolean;
   /** MC-14: "Mostly written with AI. Reviewed and posted by @kit", when its author labelled it so. */
   aiLabel?: string;
+  /** RP-06: "Replying to post 2", under a later post of a thread. */
+  answering?: string;
 }
 
 /** Where a step to copy comes from: published (read again as it is now), or the copy a reply carries. */
@@ -244,16 +259,23 @@ export function replyItem(reply: PostThread, depth: 0 | 1, context: ThreadContex
 
 /** The Thread: every first-level reply in order, or, filtered to a step, each reply about it once (under a matching parent if it has one). */
 export function threadItems(thread: PostThread, context: ThreadContext, step: string | null, within: readonly string[] = step ? [step] : []): ReplyItem[] {
-  if (!step) return threadOrder(thread.replies).map((reply) => replyItem(reply, 0, context));
+  // RP-06: the replies to every post of a thread are one list, in time order.
+  const answering = answeringIn(thread);
+  const item = (reply: PostThread): ReplyItem => {
+    const words = answering.get(reply.id);
+    return { ...replyItem(reply, 0, context), ...(words ? { answering: words } : null) };
+  };
+  const top = [...thread.replies, ...(thread.later ?? []).flatMap((post) => post.replies)];
+  if (!step) return threadOrder(top).map(item);
   const out: ReplyItem[] = [];
   const walk = (replies: readonly PostThread[]) => {
     for (const reply of threadOrder(replies)) {
       // SW-03a P5: Show replies on a step shows the replies on any tile of its group (`within`, from `groupIdsOf`).
-      if (reply.aboutNodeId && within.includes(reply.aboutNodeId)) out.push(replyItem(reply, 0, context));
+      if (reply.aboutNodeId && within.includes(reply.aboutNodeId)) out.push(item(reply));
       else walk(reply.replies);
     }
   };
-  walk(thread.replies);
+  walk(top);
   return out;
 }
 

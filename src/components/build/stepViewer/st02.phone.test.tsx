@@ -87,12 +87,12 @@ describe("the step viewer on the phone", () => {
     expect(document.activeElement).toBe(screen.getByText("the card"));
   });
 
-  it("says its place, title, day and length, and four pills; what it takes in and gives is the panel's", () => {
+  it("says its place, title, day and length, and its pills; what it takes in and gives is the panel's", () => {
     const viewer = open();
     const block = now(viewer).querySelector<HTMLElement>("[data-viewer-block]")!;
     expect(block.querySelector("[data-viewer-context]")!.textContent).toMatch(/Step \d+ of \d+ · Session 3 · Claude Code$/);
     expect(block.querySelector("[data-viewer-meta]")!.textContent).toMatch(/^25 Nov · \d+ words$/);
-    expect(within(within(block).getByRole("group", { name: "Actions" })).getAllByRole("button").map((button) => button.dataset.testid)).toEqual(["step-comment", "step-suggest", "step-rebuild", "step-save"]);
+    expect(within(within(block).getByRole("group", { name: "Actions" })).getAllByRole("button").map((button) => button.dataset.testid)).toEqual(["step-comment", "step-suggest", "step-copy", "step-save"]);
     expect(block.querySelector("[data-step-piece]")).toBeNull();
   });
 
@@ -141,14 +141,16 @@ describe("the step viewer on the phone", () => {
   it("signed out, Rebuild from here asks to sign in and comes back to the step", () => {
     me.id = null;
     const viewer = open();
-    fireEvent.click(within(now(viewer)).getByTestId("step-rebuild"));
+    // RP-08: it is in the `...` beside the title.
+    fireEvent.keyDown(within(now(viewer)).getByTestId("step-menu"), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Rebuild from here/ }));
     expect(decodeURIComponent(screen.getByTestId("where").textContent!)).toMatch(new RegExp(`^/login\\?redirect=/rebuild/.+#node-${STEP}$`));
   });
 
   it("a draft has no comments, rebuilds or Save: Copy is left", () => {
     const viewer = open(STEP, { published: false });
     const item = now(viewer);
-    for (const gone of ["step-comment", "step-suggest", "step-rebuild", "step-save"]) expect(within(item).queryByTestId(gone)).toBeNull();
+    for (const gone of ["step-comment", "step-repost", "step-suggest", "step-menu", "step-save"]) expect(within(item).queryByTestId(gone)).toBeNull();
     expect(within(item).getByTestId("step-copy")).toBeTruthy();
     expect(within(item).queryByRole("textbox")).toBeNull();
   });

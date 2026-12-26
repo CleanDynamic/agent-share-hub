@@ -116,10 +116,10 @@ export const hiddenWorkKey = (postId: string, position: number): string => `${po
 /** Every piece in the post and its replies (not hidden), once each, by when it was first shared. CM-10: a hidden piece is left out. */
 export function sharedWorkOf(thread: PostThread, extras: SharedExtras, now: number, hiddenWork: ReadonlySet<string> = new Set()): SharedCard[] {
   if (thread.hiddenBy) return [];
-  const entries = [thread, ...allReplies(thread).filter((reply) => reply.hiddenBy === null)].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const entries = [thread, ...(thread.later ?? []), ...allReplies(thread).filter((reply) => reply.hiddenBy === null)].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const cards = new Map<string, SharedCard>();
   for (const entry of entries) {
-    const isReply = entry.parentId !== null;
+    const isReply = entry.parentId !== null && !entry.threadPosition;
     for (const attachment of entry.attachments) {
       const size = sizeOf(attachment);
       if (!size || hiddenWork.has(hiddenWorkKey(entry.id, attachment.position))) continue;

@@ -151,7 +151,8 @@ test.describe("reposting from the feed", () => {
     await first(page).click({ timeout: 60_000 });
     await expect(send(page)).toHaveText("Sign in to repost");
     const preview = window_(page).locator("[data-window-preview]");
-    await expect(preview).toContainText("@");
+    // The step is read from its build, and its counts after it: what is compared is the card once both are in.
+    await expect(preview).toContainText("Made src/engine/iht.ts4318");
     const shown = await preview.textContent();
     await send(page).click();
     await expect(page).toHaveURL(/redirect=/);

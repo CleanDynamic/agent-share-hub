@@ -3,18 +3,18 @@ import { reportError } from "@/lib/errors/report";
 import { PostCheckError } from "@/lib/openbuilds/postCheck";
 import { resolveMentionIds } from "@/lib/openbuilds/spacesFeed";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import type { Written } from "@/lib/reposts/draft";
+import { postsOf, type Written } from "@/lib/reposts/draft";
 import { sayOf } from "@/lib/reposts/say";
 import { createRepost } from "@/lib/reposts/writes";
 
 export { toast } from "sonner";
 export { sayOf } from "@/lib/reposts/say";
-export { deleteOwnPost, toggleRepost } from "@/lib/reposts/writes";
+export { addToThread, deleteOwnPost, toggleRepost } from "@/lib/reposts/writes";
 
-/** RP-04: post the words over what was chosen, with the writer's own work after them (RP-05). Answers the new post's id. */
+/** RP-04: post the words over what was chosen, with the writer's own work after them (RP-05), and every post after the first with it: all at once, or none (RP-06). Answers the first post's id. */
 export async function postWords(written: Written, seenSteps: number | null): Promise<string> {
-  const body = written.words.trim();
-  return createRepost({ clientId: written.clientId, target: written.target, seenSteps, posts: [{ body, mentionIds: await resolveMentionIds(body), attachments: written.own.map((piece) => piece.input) }] });
+  const posts = await Promise.all(postsOf(written).map(async ({ words, own }) => ({ body: words, mentionIds: await resolveMentionIds(words), attachments: own.map((piece) => piece.input) })));
+  return createRepost({ clientId: written.clientId, target: written.target, seenSteps, posts });
 }
 
 /** RP-04: why it didn't post, for the window that has the words back: the check's own lines, the database's own refusal, or that it failed. */

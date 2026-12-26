@@ -74,6 +74,8 @@ import { useAnnounce } from "./BuildAnnouncer";
 import { UnsentContext, useUnsentBox } from "./useUnsentPrompts";
 import { PREVIEW, WHOLE, wholeIf } from "@/lib/theme/truncate";
 import { ShowAll, TileFullScope, useTileFull } from "./stepFull";
+import { DatasetSample } from "./datasetParts";
+import { LongLines, STEP_READING_COPY, useStepReading } from "./stepReading";
 import { SessionTiles, WINDOW_FROM, WindowedTile } from "./largeBuild";
 import { saidByStep, saidBySession, SAID_SINCE } from "@/lib/build/saidSources";
 import { repeats, SaidAboveProvider, saidProps, useSaidAbove, type SaidAbove } from "@/lib/build/saidAbove";
@@ -150,8 +152,9 @@ import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
 import { RouteBuildContext, RouteLine, SubagentBody, SubagentEyebrow } from "./RouteLine";
+import { StepNumber } from "./StepNumber";
 import { toolsUsedIn } from "@/lib/build/route";
-import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
+import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -1342,6 +1345,8 @@ function StartedAgents({ group, props }: { group: StartedGroup; props: BuildList
 
 /** The two lines of a command's output its tile shows, as they were printed; nothing when its footer says all there is. */
 function CommandSample({ facts }: { facts: CommandFacts }) {
+  const reading = useStepReading();
+  if (reading) return facts.output ? <LongLines text={facts.output} label={COMMAND_COPY.output} testId="command-output-whole" /> : null;
   const sample = commandSampleOf(facts);
   return sample.length > 0 ? (
     <pre data-testid="command-output-sample" aria-label={COMMAND_COPY.output} style={{ margin: 0, padding: `${space[2]}px ${space[3]}px`, background: t.well, border: `1px solid ${t.wellBorder}`, borderRadius: r.card, boxShadow: t.wellShadow, fontFamily: DM_MONO, fontSize: textStep.meta, lineHeight: "18px", color: t.text, overflowX: "auto" }}>
@@ -1475,14 +1480,15 @@ function InsideMenu({ id, name, of, onEdit, onRemove, props }: { id: string; nam
 /** The kinds whose foot says facts: a command's end and time (TR-05), a plan's items and revisions (TR-06). A file's body has said its own. */
 const SAYS_FACTS: ReadonlySet<Step["kind"]> = new Set<Step["kind"]>(["command", "text"]);
 
-/** TR-06: a plan's first two items, each with its number. */
+/** TR-06: a plan's first two items, each with its number. RP-07: all of them, uncut, where the step is read whole. */
 function PlanSample({ items }: { items: readonly string[] }) {
+  const reading = useStepReading();
   return (
     <ol data-testid="plan-sample" style={{ listStyle: "none", margin: 0, padding: 0, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
       {items.map((item, at) => (
         <li key={at} style={{ display: "flex", gap: 6, minWidth: 0 }}>
           <span style={tnum}>{at + 1}</span>
-          <span style={{ minWidth: 0, overflowWrap: "anywhere", ...clamp2 }}>{item}</span>
+          <span style={wholeIf(reading, { minWidth: 0, overflowWrap: "anywhere", ...clamp2 })}>{item}</span>
         </li>
       ))}
     </ol>
@@ -1491,10 +1497,11 @@ function PlanSample({ items }: { items: readonly string[] }) {
 
 /** TR-07: a workflow's first nodes, numbered, each with its type at the right, and how many more there are. Never an arrow strip: its branches would be lost. */
 function WorkflowSample({ facts }: { facts: WorkflowFacts }) {
-  const more = facts.nodes.length - WORKFLOW_TILE_NODES;
+  const shown = useStepReading() ? facts.nodes : facts.nodes.slice(0, WORKFLOW_TILE_NODES);
+  const more = facts.nodes.length - shown.length;
   return (
     <ol data-testid="workflow-sample" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8, ...text(textStep.body, 400, t.text2), lineHeight: "23px" }}>
-      {facts.nodes.slice(0, WORKFLOW_TILE_NODES).map((node) => (
+      {shown.map((node) => (
         <li key={node.key} style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
           <span style={{ ...tnum, minWidth: 16, color: t.label }}>{node.at}</span>
           {/* Where a card is narrow, the type stands under the name. */}
@@ -1531,8 +1538,12 @@ function OutputMenu({ piece, of, props }: { piece: Step; of: Step | null; props:
   );
 }
 
-/** TR-03: the sample inside a made piece: three numbered lines of code, a file's preview, a command's last lines, two lines of a text. Null: nothing past its title. */
-function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactNode {
+const codeLabel = (step: Step): string => `${KIND_NAME.code}: ${stepTitle(step)}`;
+/** RP-07: every line of a piece of code, numbered, for a step that is read whole. */
+const CodeWhole = ({ step }: { step: Step }) => <LongLines numbered text={step.text} label={codeLabel(step)} testId="code-whole" />;
+
+/** TR-03: the sample inside a made piece: three numbered lines of code, a file's preview, a command's last lines, two lines of a text. Null: nothing past its title. RP-07: `reading`, all of it. */
+function outputSample(piece: Step, full: boolean, reading: boolean, props: BuildListProps): ReactNode {
   if (piece.kind === "code") {
     const lines = piece.text.replace(/(\r?\n)+$/, "").split(/\r?\n/);
     /* WD-14: what is shared, and where it changes an earlier version, stays above the code; the line over the title has said the language and the length. */
@@ -1541,16 +1552,16 @@ function outputSample(piece: Step, full: boolean, props: BuildListProps): ReactN
       <>
         {view && (view.notShared || view.changes || view.changesOnly) ? <CodeMonoLine step={piece} /> : null}
         <CodePartLine step={piece} />
-        {piece.text.trim() ? <SmallCodeWell text={piece.text} lines={full ? lines.length : CODE_TILE_LINES} label={`${KIND_NAME.code}: ${stepTitle(piece)}`} /> : null}
+        {!piece.text.trim() ? null : reading ? <CodeWhole step={piece} /> : <SmallCodeWell text={piece.text} lines={full ? lines.length : CODE_TILE_LINES} label={codeLabel(piece)} />}
       </>
     );
   }
   if (piece.workflow) return piece.workflow.nodes.length > 0 ? <WorkflowSample facts={piece.workflow} /> : null;
   if (piece.kind === "file") return <FileTileBody step={piece} lean onPreview={props.onEditTile ? () => props.onEditTile?.(piece.id) : undefined} />;
-  if (piece.kind === "command") return piece.command && commandSampleOf(piece.command).length > 0 ? <CommandSample facts={piece.command} /> : null;
+  if (piece.kind === "command") return piece.command && (reading ? piece.command.output : commandSampleOf(piece.command).length > 0) ? <CommandSample facts={piece.command} /> : null;
   /* TR-06: a plan shows its first two items; a revision shows none, because its line and its foot say what it changes. */
   if (piece.written?.plan) {
-    const items = planSampleOf(piece.written, piece.planLinks);
+    const items = reading ? piece.written.plan.items.map((item) => item.text) : planSampleOf(piece.written, piece.planLinks);
     return items.length > 0 ? <PlanSample items={items} /> : null;
   }
   /* A text whose first line is its name does not say it twice. */
@@ -1592,7 +1603,8 @@ function OutputCard({ output, of, grip, props }: { output: GroupOutput; of: Step
   const used = of ? outputUseOf(of, edgeContext(props), props.outputs?.[of.id] ?? [], output.id) : null;
   const ink = used ? fileInk(used.order, theme) : null;
   const usedFoot = used && of ? <UsedInFoot id={output.id} of={of.id} props={props} /> : null;
-  const sample = piece ? outputSample(piece, full, props) : null;
+  const reading = useStepReading();
+  const sample = piece ? outputSample(piece, full, reading, props) : null;
   return (
     <div
       ref={cardRef}
@@ -1937,7 +1949,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
       <div data-testid="tile-head-phone" style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
           {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
-          <NumberBadge selected={selected}>{badge}</NumberBadge>
+          <StepNumber id={step.id} number={step.number} selected={selected}>{badge}</StepNumber>
           <span aria-hidden="true" style={{ display: "inline-flex", color: t.text2, flexShrink: 0 }}>
             <MobileIcon name={KIND_ICON[step.kind] ?? "prompt"} size={16} />
           </span>
@@ -1966,7 +1978,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
     <>
     <div style={TILE_HEAD}>
       {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
-      <NumberBadge selected={selected}>{badge}</NumberBadge>
+      <StepNumber id={step.id} number={step.number} selected={selected}>{badge}</StepNumber>
       <div style={TILE_TEXT}>
         {output ? (
           <span style={{ display: "flex", alignItems: "baseline", gap: space[2], minWidth: 0, paddingRight: variant.headRoom }}>
@@ -2873,6 +2885,7 @@ function openLink(step: Step, noun: string, props: BuildListProps): ReactNode {
 }
 
 function ManualCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
+  const reading = useStepReading();
   const command = step.command;
   if (command) return <PlainCard step={step} index={index} last={last} props={props} noun={KIND_NAME.command} body={(indent) => <ManualCommandBody step={step} facts={command} indent={indent} />} />;
   /* TR-01: the footer has one job: its facts ("4 steps · 1 screenshot"), then "Open manual step". Every step and the screenshot are in the window. */
@@ -2883,7 +2896,7 @@ function ManualCard({ step, index, last, props }: { step: Step; index: number; l
       last={last}
       props={props}
       noun="Manual step"
-      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={false} lean /></KeyText>}
+      body={() => <KeyText phone={props.phone} flush={props.reader}><ManualTileBody step={step} picture={reading} lean /></KeyText>}
     />
   );
 }
@@ -2925,7 +2938,8 @@ function SystemPromptCard({ step, index, last, props }: { step: Step; index: num
 
 /** CA-15 P9: a dataset as a tile: what it is and its columns; its use is in its type line. */
 function DatasetCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
-  return <PlainCard step={step} index={index} last={last} props={props} noun="Dataset" body={(indent) => <DatasetTileBody step={step} indent={indent} />} />;
+  const reading = useStepReading();
+  return <PlainCard step={step} index={index} last={last} props={props} noun="Dataset" body={(indent) => <DatasetTileBody step={step} indent={indent} sample={reading && step.dataset ? <DatasetSample facts={step.dataset} /> : null} />} />;
 }
 
 /** CA-15 P9: a GitHub repository as a tile: what it is for and how it was used, with a link to it. */
@@ -2958,9 +2972,10 @@ function FileCard({ step, index, last, props }: { step: Step; index: number; las
   return <PlainCard step={step} index={index} last={last} props={props} noun="File" link={link} body={(indent) => <FileTileBody step={step} lean indent={indent} onPreview={props.onEditTile ? () => props.onEditTile?.(step.id) : undefined} />} />;
 }
 
-/** CA-02 P7, WD-14: a piece of code as a module: its type line, its title, then one mono line (scope, file, language) and no code. */
+/** CA-02 P7, WD-14: a piece of code as a module: its type line, its title, then one mono line (scope, file, language) and no code. RP-07: read whole, its code is under that. */
 function CodeCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
   const INDENT = useTileIndent();
+  const reading = useStepReading();
   const focus = useItemRing(step.id);
   const { phone } = props;
   const picked = usePicked(step.id);
@@ -3001,9 +3016,10 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
         title={<TileTitle step={step} rename={rename} noun="Code" phone={phone} />}
         menu={<TileMenu step={step} noun="Code" index={index} last={last} props={props} rename={rename} />}
       />
-      <div style={{ paddingLeft: INDENT, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{ paddingLeft: INDENT, minWidth: 0, display: "flex", flexDirection: "column", ...(reading ? { gap: space[2] } : null) }}>
         <CodeMonoLine step={step} />
         <CodePartLine step={step} />
+        {reading && step.text.trim() ? <CodeWhole step={step} /> : null}
       </div>
       <LinkLines lines={[...callsOf(step.id, props.steps), ...definesOf(step.id, props.steps)]} onOpen={props.onSelect} indent={INDENT} />
       <TileCostLines step={step} audience="maker" groups={props.costGroups ?? []} indent={INDENT} />
@@ -3019,6 +3035,16 @@ function CodeCard({ step, index, last, props }: { step: Step; index: number; las
 /** How many lines of code a tile shows before "Show all <n> lines". */
 export const CODE_TILE_LINES = 3;
 
+/** RP-07: a line of a check that its tile leaves to its window, for a step that is read whole. */
+function CheckWords({ label, indent, children }: { label?: string; indent: number; children: string | null | undefined }) {
+  return children?.trim() ? (
+    <p data-testid="check-words" style={{ ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, paddingLeft: indent, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
+      {label ? <span style={text(textStep.meta, 400, t.text2)}>{`${label}: `}</span> : null}
+      {children.trim()}
+    </p>
+  ) : null;
+}
+
 /** CA-03 P5: how the build checked its work: its pass criteria, and one status line with a 7px dot. */
 function CheckCard({ step, index, last, props }: { step: Step; index: number; last: boolean; props: BuildListProps }) {
   const INDENT = useTileIndent();
@@ -3029,6 +3055,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
   const rename = useRename(step, props);
   const nest = useNestTile(step.id);
   const cardRef = useCardRef(step.id, nest.setRef);
+  const reading = useStepReading();
   const status = step.check ? checkStatus(step.check) : null;
   const criteria = step.check?.passing.trim() ?? "";
   const history = step.check ? checkHistoryLine(step.check.runs) : null;
@@ -3067,6 +3094,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
         title={<TileTitle step={step} rename={rename} noun="Check" phone={phone} />}
         menu={<TileMenu step={step} noun="Check" index={index} last={last} props={props} rename={rename} />}
       />
+      {reading && step.check?.tested !== stepTitle(step) ? <CheckWords indent={INDENT}>{step.check?.tested}</CheckWords> : null}
       {showText && criteria ? (
         <KeyText phone={phone} flush={props.reader}>
           <p data-testid="check-criteria" style={wholeIf(full, { ...text(textStep.body, 400, t.text), lineHeight: "22px", margin: 0, overflowWrap: "anywhere", ...clamp2 })}>
@@ -3075,6 +3103,7 @@ function CheckCard({ step, index, last, props }: { step: Step; index: number; la
           </p>
         </KeyText>
       ) : null}
+      {reading ? <CheckWords label={STEP_READING_COPY.onFail} indent={INDENT}>{step.check?.onFail}</CheckWords> : null}
       {showText && status ? (
         <DotLine testId="check-status" dot={t.label} style={{ paddingLeft: INDENT, ...text(textStep.body, 400, t.text), lineHeight: "22px" }}>
           <span style={tnum}>{status.line}</span>

@@ -55,6 +55,9 @@ export type AttachmentRole = "original" | "earlier" | "own";
 /** Why there is no work there now: it was deleted, or its builder took it out of this post. */
 export type RemovedWork = "step" | "session" | "build" | "builder";
 
+/** The most posts one thread holds (create_repost, add_to_thread). */
+export const MAX_THREAD_POSTS = 10;
+
 /** One post of a thread, as the window has it. Its work is the writer's own. */
 export interface RepostPost {
   body: string;
@@ -124,4 +127,17 @@ export interface RepostCard {
   original: RepostOriginal | null;
   /** RP-05: the writer's own work, on their card from the moment it is sent until the post itself is read. The database never answers it. */
   own?: OwnWork[];
+  /** RP-06: and the later posts of the thread, the same way. */
+  later?: LaterPost[];
+}
+
+/** RP-06: a post after a thread's first, as a card draws it. */
+export interface LaterPost {
+  id: string;
+  /** The thread, opened at it. */
+  to: string;
+  words: string;
+  own: OwnWork[];
+  /** Its words and work are gone; other people's replies are still under it. */
+  removed?: boolean;
 }

@@ -22,6 +22,7 @@ import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
+import type { ViewerStart } from "@/components/build/sessionViewer/BuildViewers";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useContext } from "react";
 import { PhonePills } from "@/components/phone/PhonePills";
@@ -576,8 +577,8 @@ export function boxTextOf(step: Step, field: string): string {
 }
 
 /** ST-02: the step viewer is asked for when a step is pressed. */
-const loadViewer = () => import("@/components/build/stepViewer/StepViewer");
-const StepViewer = lazy(loadViewer);
+const loadViewer = () => import("@/components/build/sessionViewer/BuildViewers");
+const BuildViewers = lazy(loadViewer);
 
 /** The Result as the List draws it (the map's own mapping, `ReaderMap`). */
 const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((result) => ({ id: result.id, title: result.title, holds: resultHoldsWord(result.facts), facts: result.facts, from: result.from }));
@@ -847,7 +848,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   /* ST-04: a press on a step opens the step viewer on it, wherever the press was: the List, the Map, Details, a window's row, a link in
      the post. A piece inside a step, a built piece, a session and a setup item keep their windows. */
-  const [viewing, setViewing] = useState<{ id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
+  const [viewing, setViewing] = useState<{ start: ViewerStart; id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
   const closeViewer = useCallback(() => setViewing(null), []);
   /** LP-12: a piece opened from a group's window goes back to that window, where it was left. */
   const trail = useGroupTrail((to) => {
@@ -884,14 +885,20 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
     setOpen(null);
     setPart(null);
     setBackToStep(null);
-    setViewing({ id, from, toPost });
+    setViewing({ start: { kind: "step", id }, id, from, toPost });
     return true;
   };
+  /** RP-07: the session opens whole. Its menu's button has the focus back. */
+  const openWhole = useCallback((key: string, firstStep: string) => {
+    const menu = document.activeElement?.closest("[role='menu']");
+    setViewing({ start: { kind: "session", key }, id: firstStep, from: document.getElementById(menu?.getAttribute("aria-labelledby") ?? ""), toPost: false });
+  }, []);
   const viewerClosed = () => {
     if (trail.moved() || !viewing) return;
     if (viewing.toPost && backTo) return backTo();
     const el = viewing.from?.isConnected ? viewing.from : cardOnPage(viewing.id);
-    if (el) focusable(el).focus({ preventScroll: true });
+    // RP-07: a session's menu button takes it itself. Tab reaches that button through its row, so `focusable` would give it to the row.
+    if (el) (el === viewing.from && el.matches("button") ? el : focusable(el)).focus({ preventScroll: true });
   };
   /** A step's viewer, or its window: a prompt's own, any other step's part window. Selects the step, and remembers it for the way back. */
   const openStep = (id: string, from?: HTMLElement | null) => {
@@ -1130,6 +1137,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       },
     };
   }, [steps, flat, view, announce, sayCopied, held.groups, setOpen]);
+  const pieceActions = useMemo(() => (view.viewer ? { ...pieceCopy, openSession: (_size: WorkSize, piece: PieceRef) => (piece.key && piece.firstStep ? openWhole(piece.key, piece.firstStep) : undefined) } : pieceCopy), [pieceCopy, view.viewer, openWhole]);
   const builtList = useMemo(() => {
     const out: Record<string, BuiltPiece[]> = {};
     for (const piece of view.built ?? []) out[piece.session ?? ""] = [...(out[piece.session ?? ""] ?? []), { step: piece.entry.step, madeBy: piece.madeBy, session: piece.session, ...(piece.version ? { version: piece.version } : null) }];
@@ -1229,7 +1237,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
 
   return (
     <LinksHeldProvider value={held}>
-    <PieceActionsProvider value={pieceCopy}>
+    <PieceActionsProvider value={pieceActions}>
     <TeamLinesContext.Provider value={{ open: go, names, phone, steps: steps.flatMap((entry) => [entry.step, ...entry.step.children]) }}>
     <div data-testid="build-steps" style={column(16)}>
       {/* Synth 08: the heading is the fact ("3 sessions · 12 steps"), 20/600, with List and Map as pills at its right. */}
@@ -1323,7 +1331,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
       {viewing && view.viewer ? (
         <Suspense fallback={null}>
-          <StepViewer key={viewing.id} source={view.viewer} view={view} openId={viewing.id} returnTo={viewing.from} onClose={closeMember} onLeft={() => (trail.clear(), closeViewer())} onClosed={viewerClosed} />
+          <BuildViewers key={viewing.id} source={view.viewer} view={view} start={viewing.start} returnTo={viewing.from} onClose={closeMember} onLeft={() => (trail.clear(), closeViewer())} onClosed={viewerClosed} />
         </Suspense>
       ) : null}
       </MemberCrumbProvider>

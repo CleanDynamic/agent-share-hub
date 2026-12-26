@@ -136,11 +136,19 @@ export interface Post {
   spaces: PostSpaceRef[];
   /** Replies in the whole conversation, at every depth, not hidden: exact, kept by the database. A page does not show a zero (UX-03 P8). */
   replyCount: number;
+  /** RP-06: a repost with words, whose own author can add to it. */
+  isRepost?: boolean;
+  /** RP-06: its place in a thread, from 2 to 10. Only a thread's later posts have one: a reply never does. */
+  threadPosition?: number;
+  /** RP-06: its words and work are gone and its place is kept, for the replies under it. */
+  deletedAt?: string;
 }
 
 /** A post with its replies, two levels deep; replyCount holds every depth. */
 export interface PostThread extends Post {
   replies: PostThread[];
+  /** RP-06: on a repost's first post, the thread's later ones in order, each with its own replies. */
+  later?: PostThread[];
 }
 
 export const POST_COLUMNS =
@@ -189,6 +197,10 @@ export interface PostRow {
   reply_count?: number | null;
   created_at: string;
   updated_at: string;
+  /** RP-02's columns, read once they are there (`postColumns.ts`). */
+  is_repost?: boolean | null;
+  thread_position?: number | null;
+  deleted_at?: string | null;
   author?: { id: string; username: string | null; display_name: string | null; avatar_url: string | null } | null;
   attachments?: AttachmentRow[] | null;
   post_spaces?: { space: PostSpaceRef | null }[] | null;
@@ -246,6 +258,9 @@ export const toPost = (row: PostRow): Post => ({
   ...((row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
   spaces: (row.post_spaces ?? []).flatMap((link) => (link.space ? [link.space] : [])),
   replyCount: row.reply_count ?? 0,
+  ...(row.is_repost ? { isRepost: true } : null),
+  ...(typeof row.thread_position === "number" ? { threadPosition: row.thread_position } : null),
+  ...(row.deleted_at ? { deletedAt: row.deleted_at } : null),
 });
 
 /** The refusal from the database, or the failure of an operation. See the note at the top of the file. */

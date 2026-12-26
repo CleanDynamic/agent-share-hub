@@ -317,7 +317,7 @@ export { outputChoiceLabel } from "@/lib/build/stepGroups";
 /** The three ways to attach an output, as text actions beside Post: an image, a file, or pasted text. */
 export function OutputActions({ onPick, phone }: { onPick: (how: "image" | "file" | "text") => void; phone: boolean }) {
   return (
-    <div data-testid="work-attach" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", marginInlineStart: -SPACE.xs }}>
+    <div data-testid="work-attach" style={{ display: "flex", alignItems: "center", flexWrap: "wrap" }}>
       <TextAction label={WORK_COPY.attachImage} phone={phone} testId="attach-image" onPress={() => onPick("image")} />
       <TextAction label={WORK_COPY.attachFile} phone={phone} testId="attach-file" onPress={() => onPick("file")} />
       <TextAction label={WORK_COPY.attachText} phone={phone} testId="attach-text" onPress={() => onPick("text")} />

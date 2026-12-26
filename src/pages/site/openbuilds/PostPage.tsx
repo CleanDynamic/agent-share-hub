@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { SeoHead } from "@/components/SeoHead";
@@ -44,14 +44,19 @@ import { reportError } from "@/lib/errors/report";
 import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
 import type { StepToCopy } from "@/lib/openbuilds/addToDraft";
 import { NO_PIECE_STATE, readPieceState, setPostAnswered, type PieceState, type PieceWork } from "@/lib/openbuilds/pieceState";
-import { readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
+import { flattenThread, readPostExtras, type PostPageExtras } from "@/lib/openbuilds/postPage";
+import { deleteOwnPost } from "@/lib/reposts/writes";
+import { placeIn } from "@/lib/reposts/threads";
+import { keepPlace } from "@/lib/keepPlace";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { openTopicThread, type TopicShareState } from "@/lib/messaging/topics";
 import { siteHiddenPostsOf } from "@/lib/moderation/siteHidden";
 import { SiteHiddenNotice } from "./SiteHiddenNotice";
 import { spaceMeta } from "./spaceModel";
 
+import { addPost } from "./addPost";
 import { AddToDraftButton } from "./AddToDraft";
+import { LaterPostRow, canAddTo, threadHeading } from "./ThreadPosts";
 import { PostPieceActions } from "./PostPieceActions";
 import { OpenBuildsState } from "./OpenBuildsFeedParts";
 import { PostLoadingView } from "./PostFrame";
@@ -79,7 +84,6 @@ import { LIVE_REPLIES_COPY, useNewReplies } from "@/lib/openbuilds/liveReplies";
 import { PostNotifications } from "./PostNotifications";
 import {
   aiLabelLine,
-  allReplies,
   postBuildOf,
   postExtrasKey,
   postPageKey,
@@ -102,20 +106,26 @@ import { SAVE_FAILED, JOIN_SPACE_FAILED } from "@/lib/copy/copy";
 
 const EMPTY_EXTRAS: PostPageExtras = { work: { builds: new Map(), nodes: new Map() }, signed: new Map(), facts: new Map(), liked: new Set(), crowd: null };
 
+/** What a place on the page is held by: a post of the thread, or a reply. */
+const PLACES = "[data-post-thread] > [data-post], [data-testid='reply']";
+
 /** Every post of the thread, at every depth it holds. */
-const idsOf = (thread: PostThread): string[] => [thread.id, ...thread.replies.flatMap(idsOf)];
+const idsOf = (thread: PostThread): string[] => flattenThread(thread).map((entry) => entry.id);
 
 /** A post in the thread with this change, at whatever depth it is. */
 function patchThread(thread: PostThread, id: string, change: (post: PostThread) => PostThread): PostThread {
   if (thread.id === id) return change(thread);
-  return { ...thread, replies: thread.replies.map((reply) => patchThread(reply, id, change)) };
+  return { ...thread, replies: thread.replies.map((reply) => patchThread(reply, id, change)), ...(thread.later ? { later: thread.later.map((entry) => patchThread(entry, id, change)) } : null) };
 }
 
 /** The replies the Thread draws, at both levels. */
 const drawnIds = (items: readonly ReplyItem[]): string[] => items.flatMap((item) => [item.id, ...drawnIds(item.children)]);
 
 /** Replies a moderator hid are kept out of the Thread. */
-const withoutHidden = (thread: PostThread): PostThread => ({ ...thread, replies: thread.replies.filter((reply) => reply.hiddenBy === null).map(withoutHidden) });
+const withoutHidden = (thread: PostThread): PostThread => {
+  const seen = (entries: readonly PostThread[]) => entries.filter((entry) => entry.hiddenBy === null).map(withoutHidden);
+  return { ...thread, replies: seen(thread.replies), ...(thread.later ? { later: seen(thread.later) } : null) };
+};
 
 export default function PostPage() {
   const { id = "" } = useParams();
@@ -123,7 +133,7 @@ export default function PostPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const viewerId = user?.id ?? null;
   const now = Date.now();
 
@@ -164,9 +174,29 @@ export default function PostPage() {
     if (hash === REPLY_BOX_ID) element.querySelector("textarea")?.focus({ preventScroll: true });
   });
 
+  /* RP-06: opened at a later post or a reply, it stays there while the tiles above it arrive. */
+  const holds = location.hash.startsWith("#reply-") && !arriving && thread !== null;
+  useEffect(() => {
+    const scroller = document.scrollingElement;
+    if (!holds || !(scroller instanceof HTMLElement)) return;
+    return keepPlace({ scroller, content: document.body, marks: () => document.querySelectorAll<HTMLElement>(PLACES), at: 0.5 });
+  }, [holds]);
+
   /* ── the one reply box: at the foot, or under the reply it answers; about a step or not ── */
 
   const [replyAt, setReplyAt] = useState<"foot" | string>("foot");
+  /* RP-06: on a thread's page the box at the foot can be for a later post, or for the next one: the thread's own writer's. */
+  const [answering, setAnswering] = useState<string | null>(null);
+  const [adding, setAdding] = useState<{ start?: ReplyDraft; key: number } | null>(null);
+  /** The box at the foot, brought into view with the cursor in it. */
+  const goToBox = () => {
+    setReplyAt("foot");
+    window.requestAnimationFrame(() => {
+      const box = document.getElementById(REPLY_BOX_ID);
+      box?.scrollIntoView({ block: "center" });
+      box?.querySelector("textarea")?.focus({ preventScroll: true });
+    });
+  };
   /* UX-09 P8: the topic or reply being reported, in the site's report dialog. */
   const [reporting, setReporting] = useState<{ type: "openbuild_post"; id: string; what: "topic" | "reply" } | null>(null);
   const report = (postId: string, what: "topic" | "reply") => (viewerId ? setReporting({ type: "openbuild_post", id: postId, what }) : signIn());
@@ -277,7 +307,8 @@ export default function PostPage() {
     if (followLive && rootId) void markPostRead(rootId).then(() => refreshUnseen(qc), (error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
   }, [followLive, rootId, qc]);
   const fresh = useNewReplies(rootId, viewerId);
-  const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), reposts: data.reposts, now, hrefOf: () => location.pathname, strip: false }) : null;
+  const threads = useMemo(() => new Map([...(data.threads ?? []), ...(thread?.later ? [[thread.id, thread.later] as const] : [])]), [data.threads, thread]);
+  const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), reposts: data.reposts, threads, now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
   /* RP-04: a repost has a row of its own, as in Home. Words about a request for help are answered at the request. */
   const reposted = card?.repost ?? null;
@@ -299,7 +330,7 @@ export default function PostPage() {
   const hiddenRead = useQuery({ queryKey: hiddenKey, queryFn: () => listHiddenWork(idsOf(thread!)), enabled: thread !== null && viewerId !== null && workLive, staleTime: 30_000 });
   const hiddenWork = new Map((hiddenRead.data ?? []).map((entry) => [attachmentKey(entry.postId, entry.position), { reason: entry.reason, reviewAsked: entry.reviewAsked }]));
   const moderates = crowd?.role === "moderator";
-  const authorOf = (postId: string): string | null => (thread ? ([thread, ...allReplies(thread)].find((entry) => entry.id === postId)?.authorId ?? null) : null);
+  const authorOf = (postId: string): string | null => (thread ? (flattenThread(thread).find((entry) => entry.id === postId)?.authorId ?? null) : null);
   const afterWork = () => {
     void qc.invalidateQueries({ queryKey: hiddenKey });
     void qc.invalidateQueries({ queryKey: ["posts", "getPost"] });
@@ -317,7 +348,7 @@ export default function PostPage() {
   const sendWork = async (what: { reason?: WorkReportReason; note?: string; hide?: string }) => {
     const target = workWindow;
     if (!target || !thread) return;
-    const attachment = [thread, ...allReplies(thread)].find((entry) => entry.id === target.postId)?.attachments.find((entry) => entry.position === target.position);
+    const attachment = flattenThread(thread).find((entry) => entry.id === target.postId)?.attachments.find((entry) => entry.position === target.position);
     try {
       if (target.mode === "hide" && what.hide) {
         await hideWork(target.postId, target.position, what.hide);
@@ -339,7 +370,7 @@ export default function PostPage() {
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
-    shown ? (reposted ? REPOST_COPY.page : crumbHeading(headingOf(shown)) || "Post") : post.isPending ? null : "Not found",
+    shown ? (reposted ? threadHeading(shown) : crumbHeading(headingOf(shown)) || "Post") : post.isPending ? null : "Not found",
     firstSpace ? { label: firstSpace.name, href: `/openbuilds/spaces/${firstSpace.slug}` } : null,
   );
 
@@ -362,6 +393,9 @@ export default function PostPage() {
     /* G7: not there, or hidden from this reader: to everyone but its author (above) it is not at this address. */
     return <OpenBuildsState title="Post" read={post} thing="this post" region="The post" kind="post" missing={() => true} />;
   }
+
+  /* RP-06: a later post has no page of its own: its address is the thread's, at it. */
+  if (thread?.threadPosition) return <Navigate to={replyHref(thread.rootId, thread.id)} replace />;
 
   /* ── the view's props ── */
 
@@ -547,18 +581,48 @@ export default function PostPage() {
 
   // The box stands where it was asked for; under a reply that is no longer drawn, it goes back to the foot.
   const at = replyAt !== "foot" && drawnIds(items).includes(replyAt) ? replyAt : "foot";
-  const replyBox = shown
+  /* RP-04: words about a request for help are answered at the request. RP-06: a later post has its own replies. */
+  const toRequest = at === "foot" && !answering && !adding ? request : null;
+  const next = canAddTo(shown, viewerId) ? adding : null;
+  /** Reply on a post of the thread: the box at the foot is for it. */
+  const replyTo = (later: string | null) => {
+    setAdding(null);
+    setAnswering(later);
+    goToBox();
+  };
+  /* RP-06: the later post the box answers, while it is there. */
+  const answered = shown?.later?.find((entry) => entry.id === answering && !entry.deletedAt) ?? null;
+  const answeredPlace = answered ? placeIn(shown?.later, answered.id) : null;
+  const add = async (draft: ReplyDraft, clientId: string): Promise<string | null> => {
+    const done = await addPost({ qc, first: id, clientId, draft, sender: { id: viewerId ?? "", handle: profile?.username ?? null, name: profile?.display_name ?? null, avatarUrl: profile?.avatar_url ?? null } });
+    if ("refused" in done) return done.refused;
+    toast(REPOST_COPY.thread.added, { action: { label: REPOST_COPY.doneUndo, onClick: () => void takeBack(done.id, draft) } });
+    return null;
+  };
+  /** Undo deletes the post, and its words are in the box again. */
+  const takeBack = async (added: string, draft: ReplyDraft) => {
+    try {
+      await deleteOwnPost(added);
+    } catch (error) {
+      return refused(error, "deleteOwnPost", REPOST_COPY.undoFailed);
+    }
+    void qc.invalidateQueries({ queryKey: postPageKey(id) });
+    setAdding((was) => ({ start: draft, key: (was?.key ?? 0) + 1 }));
+    goToBox();
+  };
+  const replyBox = shown && !shown.deletedAt
     ? {
         at,
         node: (
           <>
           {at === "foot" && newReplies ? <div style={{ marginBottom: 12 }}>{newReplies}</div> : null}
           <ReplyBox
-            key={at}
-            pageId={at === "foot" && request ? request.id : id}
-            rootId={at === "foot" && request ? request.id : shown.rootId}
-            parentId={at === "foot" ? (request?.id ?? shown.id) : at}
-            label={at === "foot" && request ? REPOST_COPY.replyTo(request.name, request.kind === "ask_for_help") : undefined}
+            key={at !== "foot" ? at : next ? `next-${next.key}` : (answered?.id ?? at)}
+            pageId={toRequest ? toRequest.id : id}
+            rootId={toRequest ? toRequest.id : shown.rootId}
+            parentId={at !== "foot" ? at : (answered?.id ?? toRequest?.id ?? shown.id)}
+            label={at !== "foot" ? undefined : answeredPlace ? REPOST_COPY.thread.replyTo(answeredPlace.n) : toRequest ? REPOST_COPY.replyTo(toRequest.name, toRequest.kind === "ask_for_help") : undefined}
+            next={at === "foot" && next ? { onPost: add, start: next.start } : undefined}
             about={at === "foot" ? about : null}
             onRemoveAbout={() => setAbout(null)}
             signInTo={signInTo}
@@ -569,7 +633,8 @@ export default function PostPage() {
             buildSlug={replyBuildSlug}
             bar={phone}
             onSent={() => {
-              if (at === "foot" && request) toast(REPOST_COPY.replied, { action: { label: REPOST_COPY.openPost, onClick: () => navigate(topicHref(request.id)) } });
+              if (toRequest) toast(REPOST_COPY.replied, { action: { label: REPOST_COPY.openPost, onClick: () => navigate(topicHref(toRequest.id)) } });
+              setAnswering(null);
               setReplyAt("foot");
               setAbout(null);
             }}
@@ -633,17 +698,30 @@ export default function PostPage() {
                 reposted
                   ? {
                       replies: request?.replyCount ?? shown.replyCount,
-                      onReply: () => {
-                        setReplyAt("foot");
-                        const box = document.getElementById(REPLY_BOX_ID);
-                        box?.scrollIntoView({ block: "center" });
-                        box?.querySelector("textarea")?.focus({ preventScroll: true });
-                      },
+                      onReply: () => replyTo(null),
                       likes: shown.likeCount,
                       liked: data.liked.has(shown.id),
                       onLike: () => void like(shown.id, !data.liked.has(shown.id)),
                       repost: repostOf({ kind: "post", postId: id }),
                       save: saving,
+                    }
+                  : undefined
+              }
+              heading={reposted ? threadHeading(shown) : undefined}
+              laterRow={(entry) => {
+                const post = shown.later?.find((one) => one.id === entry.id);
+                return post ? <LaterPostRow post={post} size={phone ? "phone" : "desktop"} liked={data.liked.has(post.id)} viewerId={viewerId} onReply={() => replyTo(post.id)} onLike={() => void like(post.id, !data.liked.has(post.id))} onSignIn={signIn} /> : null;
+              }}
+              add={
+                canAddTo(shown, viewerId)
+                  ? {
+                      on: next !== null,
+                      onPress: () => {
+                        if (next) return setAdding(null);
+                        setAnswering(null);
+                        setAdding({ key: 0 });
+                        goToBox();
+                      },
                     }
                   : undefined
               }
@@ -679,6 +757,8 @@ export default function PostPage() {
               actions={{
                 onReply: (replyId) => {
                   setReplyAt(replyId);
+                  setAdding(null);
+                  setAnswering(null);
                   setAbout(null);
                 },
                 onLike: (replyId, on) => void like(replyId, on),

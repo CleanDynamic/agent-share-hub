@@ -84,8 +84,10 @@ test.describe("one thing, passed on five ways", () => {
           await expect(page.getByTestId("step-viewer")).toBeVisible();
           await expect(page).toHaveURL(/tab=following/);
         } else if (kind === "session") {
+          // RP-07: it is read whole, over the feed.
           await original.getByText("The engine").first().click();
-          await expect(page).toHaveURL(new RegExp(`/b2/${calculator.slug}#session-${SESSION.engine}`));
+          await expect(page.getByTestId("session-viewer")).toHaveAttribute("data-session-key", SESSION.engine);
+          await expect(page).toHaveURL(/tab=following/);
         } else {
           await original.getByText("Inheritance tax desk calculator").first().click();
           await expect(page).toHaveURL(new RegExp(`/b2/${calculator.slug}`));

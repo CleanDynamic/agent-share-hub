@@ -16,6 +16,7 @@
 
 import { plainWords } from "@/lib/references/references";
 import { pieceAddress } from "@/lib/build/addresses";
+import { isReplyRow, withPosition } from "@/lib/reposts/leaveOut";
 import {
   SocialError,
   currentUserId,
@@ -136,6 +137,8 @@ interface PostSummaryRow {
   id: string;
   root_id: string;
   parent_id: string | null;
+  /** RP-06: a thread's later post is a post. */
+  thread_position?: number | null;
   body: string;
 }
 
@@ -198,7 +201,7 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
       : Promise.resolve({ data: [], error: null, status: 200 }),
     // UX-09 P8: a topic or a reply, named by its first line.
     postIds.length > 0
-      ? db.from("openbuild_posts").select("id, root_id, parent_id, body").in("id", postIds).limit(postIds.length)
+      ? withPosition((extra) => db.from("openbuild_posts").select(`id, root_id, parent_id, body${extra}`).in("id", postIds).limit(postIds.length))
       : Promise.resolve({ data: [], error: null, status: 200 }),
   ]);
   if (builds.error) throw socialError("listOpenReports (builds)", builds);
@@ -207,7 +210,7 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
 
   const buildById = new Map(((builds.data ?? []) as BuildSummaryRow[]).map((row) => [row.id, row]));
   const commentById = new Map(((comments.data ?? []) as CommentSummaryRow[]).map((row) => [row.id, row]));
-  const postById = new Map(((posts.data ?? []) as PostSummaryRow[]).map((row) => [row.id, row]));
+  const postById = new Map(((posts.data ?? []) as unknown as PostSummaryRow[]).map((row) => [row.id, row]));
 
   const reports = rows.map((row): OpenReport => {
     const reporter = first(row.reporter);
@@ -220,19 +223,18 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
         : { text: "A build that is no longer there", href: null };
     } else if (row.target_type === "openbuild_post") {
       const post = postById.get(row.target_id);
-      postKind = post ? (post.parent_id === null ? "topic" : "reply") : null;
+      postKind = post ? (isReplyRow(post) ? "reply" : "topic") : null;
       const firstLine = plainWords(post?.body ?? "").trim().split("\n")[0] ?? "";
       summary = post
-        ? post.parent_id === null
-          ? { text: `Post: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}` }
-          : { text: `Reply: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}#reply-${post.id}` }
+        ? { text: `${isReplyRow(post) ? "Reply" : "Post"}: “${excerpt(firstLine)}”`, href: `/openbuilds/topics/${post.root_id}${post.parent_id === null ? "" : `#reply-${post.id}`}` }
         : { text: "A post or reply that is no longer there", href: null };
     } else {
       const comment = commentById.get(row.target_id);
       const on = first(comment?.build);
       summary = comment
         ? {
-            text: `“${excerpt(plainWords(comment.body))}”${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
+            // A comment can be a piece of work and no words (CS-07, RP-08).
+            text: `${comment.body.trim() ? `“${excerpt(plainWords(comment.body))}”` : "A comment with work"}${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
             href: on ? pieceAddress(on.slug, { kind: "comment", id: row.target_id }) : null,
           }
         : { text: "A comment that is no longer there", href: null };

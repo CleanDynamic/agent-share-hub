@@ -8,7 +8,9 @@
 
 import { LIGHT_COLUMNS, type LightFields } from "@/lib/build/lightRows";
 import { reportError } from "@/lib/errors/report";
+import { onlyReplies } from "@/lib/reposts/leaveOut";
 import { readRepostCards } from "@/lib/reposts/reads";
+import { readThreads } from "@/lib/reposts/threads";
 import type { RepostCard } from "@/lib/reposts/types";
 import { toolName } from "@/lib/tools/registry";
 
@@ -195,14 +197,12 @@ export async function readReplyDigests(rootIds: readonly string[]): Promise<Map<
   const ids = unique(rootIds);
   const out = new Map<string, ReplyDigest>();
   if (ids.length === 0) return out;
-  const response = await db
-    .from("openbuild_posts")
-    .select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:post_attachments(kind, build_id)`)
-    .in("root_id", ids)
-    .not("parent_id", "is", null)
-    .is("hidden_by", null)
-    .order("created_at", { ascending: false })
-    .limit(REPLY_ROWS);
+  const response = await onlyReplies((only) =>
+    only(db.from("openbuild_posts").select(`root_id, created_at, ${AUTHOR_EMBED}, attachments:post_attachments(kind, build_id)`).in("root_id", ids).not("parent_id", "is", null))
+      .is("hidden_by", null)
+      .order("created_at", { ascending: false })
+      .limit(REPLY_ROWS),
+  );
   if (response.error) throw postLayerError("readReplyDigests", response);
   for (const row of (response.data ?? []) as unknown as ReplyRow[]) {
     const digest = out.get(row.root_id) ?? { people: [], builds: 0, latest: null };
@@ -227,6 +227,8 @@ export interface CardExtras {
   labelled?: Set<string>;
   /** RP-04: what is under each repost with words, by post. Empty before reposts are live. */
   reposts?: Map<string, RepostCard>;
+  /** RP-06: the later posts of each thread among them, by its first post, in order. */
+  threads?: Map<string, Post[]>;
 }
 
 export interface CardsPage extends PostsPage {
@@ -236,14 +238,50 @@ export interface CardsPage extends PostsPage {
 /** The five reads a page of cards needs beyond its posts, started together: one round. */
 export async function readCardExtras(posts: readonly Post[]): Promise<CardExtras> {
   const media = posts.flatMap((post) => post.attachments.flatMap((attachment) => (attachment.kind === "media" && attachment.mediaPath ? [{ path: attachment.mediaPath, mediaKind: attachment.mediaKind ?? ("file" as const) }] : [])));
-  const [work, digests, signed, labelled, reposts] = await Promise.all([
+  const [work, digests, signed, labelled, reposts, threads] = await Promise.all([
     readCardWork(posts),
     readReplyDigests(posts.filter((post) => post.replyCount > 0).map((post) => post.id)),
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
     readDisclosures(posts.map((post) => post.id)),
     readUnderReposts(posts),
+    readThreadsOf(posts),
   ]);
-  return { work, digests, signed, labelled, reposts };
+  /* RP-06: two things only the first answers name: the work the later posts carry, and the threads a post passed on is one of. */
+  const [laterWork, others] = await Promise.all([readCardWork([...threads.values()].flat()), readThreadsPassedOn(reposts)]);
+  return { work: joinWork(work, laterWork), digests, signed, labelled, reposts, threads: new Map([...threads, ...others]) };
+}
+
+/** Two reads of work as one, each step once. */
+function joinWork(one: CardWork, other: CardWork): CardWork {
+  if (other.builds.size === 0 && other.nodes.size === 0) return one;
+  const nodes = new Map(one.nodes);
+  for (const [build, rows] of other.nodes) {
+    const held = nodes.get(build) ?? [];
+    const ids = new Set(held.map((row) => row.id));
+    nodes.set(build, [...held, ...rows.filter((row) => !ids.has(row.id))]);
+  }
+  // `making` comes only with the read that needed it.
+  const builds = new Map(one.builds);
+  for (const [id, facts] of other.builds) builds.set(id, facts.making === undefined ? { ...facts, ...builds.get(id) } : facts);
+  return { builds, nodes };
+}
+
+/** RP-06: the threads these posts are part of: a repost's own, and a later post's when it is passed on alone. */
+const readThreadsOf = (posts: readonly Post[]) => readThreadsAt(unique(posts.flatMap((post) => (post.isRepost || post.threadPosition ? [post.rootId] : []))));
+
+/** The threads whose later posts these reposts are about, so each can say which post it is. */
+export const readThreadsPassedOn = (reposts: ReadonlyMap<string, RepostCard>) =>
+  readThreadsAt(unique([...reposts.values()].flatMap(({ original }) => (original?.of === "post" && original.state === "ok" && original.id !== original.rootId ? [original.rootId] : []))));
+
+/** Read beside the rest; a failure is reported and each first post is drawn alone, as it would be with nothing after it. */
+async function readThreadsAt(rootIds: readonly string[]): Promise<Map<string, Post[]>> {
+  if (rootIds.length === 0) return new Map();
+  try {
+    return await readThreads(savedIds(rootIds));
+  } catch (error) {
+    reportError(error, { source: "openbuilds", context: "readThreads" });
+    return new Map();
+  }
 }
 
 /**

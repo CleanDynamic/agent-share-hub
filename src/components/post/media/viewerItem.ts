@@ -13,6 +13,8 @@ export interface ViewerContext {
   words: string;
   /** The place is somewhere to go: a link's address, and what a press does. */
   to?: { href: string; onGo: (from: HTMLElement) => void };
+  /** RP-08: one part of the place is somewhere to go ("Session 3" in a step's), and the rest is plain. `words` is that part, as it stands in the line. */
+  link?: { words: string; href: string; onGo: (from: HTMLElement) => void };
 }
 
 /** One line of the story: "Sent with it", then the pieces, or plain words. */
@@ -46,6 +48,8 @@ export interface ViewerItemDescription {
   context: ViewerContext | null;
   /** The only title in the panel. */
   title: string | null;
+  /** RP-08: beside the title: a step's `...` menu. */
+  menu?: ReactNode;
   meta: string | null;
   story?: {
     /** The item's own words, drawn in the type they are given. */

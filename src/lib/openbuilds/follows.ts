@@ -5,6 +5,7 @@
 // by words) is remembered, and every read after that answers "off" without asking. Off means nothing is drawn: Your threads, the
 // Notifications control and Continue reading wait for the migration. A missing table is never a failure of the page.
 
+import { onlyReplies } from "@/lib/reposts/leaveOut";
 import { currentUserId } from "@/lib/social/types";
 
 import { readTitleWith } from "./postColumns";
@@ -173,7 +174,7 @@ export async function listYourThreads(): Promise<YourThreadsData | null> {
 
   const [roots, replies] = await Promise.all([
     readTitleWith((extra) => db.from("openbuild_posts").select(`id, body, author_id, created_at${extra}, post_spaces(space:spaces(name))`).in("id", ids).is("hidden_by", null).limit(ids.length)),
-    db.from("openbuild_posts").select("id, root_id, parent_id, author_id, created_at").in("root_id", ids).not("parent_id", "is", null).is("hidden_by", null).order("created_at", { ascending: false }).limit(THREAD_REPLIES_MAX),
+    onlyReplies((only) => only(db.from("openbuild_posts").select("id, root_id, parent_id, author_id, created_at").in("root_id", ids).not("parent_id", "is", null)).is("hidden_by", null).order("created_at", { ascending: false }).limit(THREAD_REPLIES_MAX)),
   ]);
   if (roots.error) throw postLayerError("listYourThreads", roots);
   if (replies.error) throw postLayerError("listYourThreads", replies);

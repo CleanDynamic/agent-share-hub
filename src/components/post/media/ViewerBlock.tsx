@@ -1,7 +1,7 @@
 // ViewerBlock: the one block at the foot of every full screen viewer's item, below 768 (VW-01). The reference is
 // design/reference/viewers/ ("The phone block").
 //
-// From the top down, 12 apart: the context line, the title, the meta line, two lines of the item's words, four pills. The comment box
+// From the top down, 12 apart: the context line, the title, the meta line, two lines of the item's words, the pills. The comment box
 // is pinned to the foot under them; as it grows with what is typed it rises over them, on the viewer's scrim. The comments
 // themselves open in a sheet. A `decision` stands in place of the pills where a viewer asks for one (a suggestion's Use this).
 
@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
 import { MobileIcon } from "@/components/brand/MobileIcon";
+import { useOffersOwnWork } from "@/components/social/useOwnWorkInBox";
+import { TOUCH_MIN } from "@/lib/theme/density";
 import { STANDARD } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
@@ -19,12 +21,12 @@ import { CommentBox, type CommentBoxProps } from "./viewerControls";
 import { VIEWER_COPY } from "./viewerCopy";
 import { countOf, nameOf, type ViewerAction, type ViewerItemDescription } from "./viewerItem";
 import { ms, noMotion } from "./viewerMotion";
-import { ContextLine } from "./ViewerPanel";
+import { ContextLine, TitleRow } from "./ViewerPanel";
 import { BLOCK, COMMENT_BOX, VIEWER_PHONE, VIEWER_TIMING } from "./viewerRecipe";
 
 const P = BLOCK.pills;
 const F = COMMENT_BOX.foot;
-/** The comment box at rest, with its room above and below: what the block leaves free at the foot. */
+/** The comment box at rest, with its room above and below: what the block leaves free at the foot. RP-08: and the line of Attach work under it. */
 const FOOT = F.above + COMMENT_BOX.post.height + 2 * COMMENT_BOX.paddingY + F.below;
 
 /** The label mono on the scrim, which is dark in both themes. */
@@ -94,7 +96,8 @@ function Words({ current, onOver, children }: { current: boolean; /** How much t
   );
 }
 
-function Pills({ pills }: { pills: readonly ViewerAction[] }) {
+/** What can be done, in equal columns: the block's, and the foot of a session read whole (RP-07). */
+export function Pills({ pills }: { pills: readonly ViewerAction[] }) {
   return (
     <div role="group" aria-label={VIEWER_COPY.actions} data-viewer-actions="" style={{ display: "grid", gridTemplateColumns: `repeat(${pills.length}, minmax(0, 1fr))`, gap: P.gap }}>
       {pills.map((pill) => {
@@ -147,17 +150,20 @@ export interface ViewerBlockProps {
 
 /** Stands at the foot of a `position: relative` column. Its words, opened, take it up over the item, which keeps its place. */
 export function ViewerBlock({ item, pills, decision, box, current, over = false }: ViewerBlockProps) {
-  const { context, title, meta, story } = item;
+  const { context, title, menu, meta, story } = item;
   const [grown, setGrown] = useState(0);
+  const attaches = useOffersOwnWork();
   const place: CSSProperties = over ? { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: BLOCK.gap } : { position: "relative", marginTop: BLOCK.itemAbove - (grown > 0 ? grown + BLOCK.gap : 0), paddingTop: grown > 0 ? BLOCK.gap : 0, transition: noMotion() ? "none" : `margin-top ${VIEWER_TIMING.caption}ms ${STANDARD}, padding-top ${VIEWER_TIMING.caption}ms ${STANDARD}` };
   return (
     <>
-      <div data-viewer-block="" data-viewer-rest="" style={{ ...place, zIndex: 1, flexShrink: 0, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: BLOCK.gap, paddingLeft: BLOCK.side, paddingRight: BLOCK.side, paddingBottom: BLOCK.gap + (box ? FOOT : 0), background: over || grown > 0 ? PICTURE_SHADE : "transparent", color: PICTURE_INK }}>
+      <div data-viewer-block="" data-viewer-rest="" style={{ ...place, zIndex: 1, flexShrink: 0, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: BLOCK.gap, paddingLeft: BLOCK.side, paddingRight: BLOCK.side, paddingBottom: BLOCK.gap + (box ? FOOT + (attaches ? TOUCH_MIN : 0) : 0), background: over || grown > 0 ? PICTURE_SHADE : "transparent", color: PICTURE_INK }}>
         {context ? <ContextLine context={context} style={quiet(BLOCK.contextSize, BLOCK.contextLine)} /> : null}
         {title ? (
-          <h2 title={title} style={{ margin: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
-            {title}
-          </h2>
+          <TitleRow menu={menu} line={BLOCK.titleLine}>
+            <h2 title={title} style={{ margin: 0, minWidth: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
+              {title}
+            </h2>
+          </TitleRow>
         ) : null}
         {meta ? <p data-viewer-meta="" style={quiet(BLOCK.metaSize, BLOCK.metaLine)}>{meta}</p> : null}
         {story?.text ? <Words current={current} onOver={setGrown}>{story.text}</Words> : null}

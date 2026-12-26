@@ -2,6 +2,9 @@
 export const REPOST_COPY = {
   repost: "Repost",
   undo: "Undo repost",
+  /** RP-08: where more than one thing can be reposted, which: "Repost Step 4". */
+  repostOf: (name: string) => `Repost ${name}`,
+  undoOf: (name: string) => `Undo repost of ${name}`,
   noun: ["repost", "reposts"],
   /** RP-01: Rebuild, first in a card's More, and its count on the build line. */
   rebuild: "Rebuild",
@@ -100,6 +103,36 @@ export const REPOST_COPY = {
     copy: "Copy",
     copied: "Copied.",
     addToDraft: "Add to a draft",
+  },
+  /** RP-08: the same, on a build's comment. */
+  comment: {
+    tooMany: (most: number) => `A comment holds ${most} pieces of work.`,
+    noPart: "A part can't go on a comment. Attach one of its sessions instead.",
+  },
+  /** RP-06: a thread: written, on a card and on its page. */
+  thread: {
+    add: "Add another post",
+    box: (n: number) => `Post ${n}`,
+    remove: (n: number) => `Remove post ${n}`,
+    place: (n: number, of: number) => `Post ${n} of ${of}`,
+    page: (name: string) => (name ? `${name}'s thread` : "Thread"),
+    more: "Add to the thread",
+    next: "Next post",
+    post: "Post",
+    added: "Posted",
+    addFailed: "Couldn't post. Your words are still here.",
+    replyingTo: (n: number) => `Replying to post ${n}`,
+    replyingToRemoved: "Replying to a post that was removed",
+    replyTo: (n: number) => `Reply to post ${n}`,
+    deletePost: "Delete post",
+    deleteThread: "Delete thread",
+    askPost: "Delete this post?",
+    askThread: "Delete this thread?",
+    askLine: "Other people's replies stay.",
+    delete: "Delete",
+    cancel: "Cancel",
+    deleted: { post: "Post deleted.", thread: "Thread deleted." },
+    deleteFailed: "Couldn't delete. Try again.",
   },
   rebuilds: (count: number) => `${count.toLocaleString("en-GB")} ${count === 1 ? "rebuild" : "rebuilds"}`,
 } as const;

@@ -68,7 +68,8 @@ export const COMMAND_COPY = {
   orderNotRecorded: "Order not recorded",
   showAll: "Show all",
   showLess: "Show less",
-  folded: (n: number) => `${COMMAND_COPY.lines(n)} folded here · Show all reveals them`,
+  folded: (n: number) => `${COMMAND_COPY.foldedHere(n)} · Show all reveals them`,
+  foldedHere: (n: number) => `${COMMAND_COPY.lines(n)} folded here`,
   noOutput: "It printed nothing that was recorded.",
   requestedBy: "Requested by",
   where: "Where",
@@ -242,12 +243,14 @@ export interface FoldedOutput {
   tail: string[];
 }
 
-/** An output's first ten and last six lines, and exactly how many stand between them. One that fits is not folded. */
-export function foldedOutputOf(text: string): FoldedOutput {
-  const lines = outputLinesOf(text);
-  const folded = lines.length - OUTPUT_HEAD - OUTPUT_TAIL;
-  return folded > 0 ? { head: lines.slice(0, OUTPUT_HEAD), folded, tail: lines.slice(-OUTPUT_TAIL) } : { head: lines, folded: 0, tail: [] };
+/** The first and last lines of a text, and exactly how many stand between them. One of `most` lines or fewer is not folded. */
+export function foldLines(lines: readonly string[], head: number, tail: number, most = head + tail): FoldedOutput {
+  if (lines.length <= Math.max(most, head + tail)) return { head: [...lines], folded: 0, tail: [] };
+  return { head: lines.slice(0, head), folded: lines.length - head - tail, tail: lines.slice(-tail) };
 }
+
+/** An output's first ten and last six lines, and exactly how many stand between them. One that fits is not folded. */
+export const foldedOutputOf = (text: string): FoldedOutput => foldLines(outputLinesOf(text), OUTPUT_HEAD, OUTPUT_TAIL);
 
 /** Where a command stands among the commands of its step; null for one that is in no step. */
 export function commandPlaceOf(pieces: readonly { id: string; step?: { kind: string } }[], id: string): { at: number; of: number } | null {

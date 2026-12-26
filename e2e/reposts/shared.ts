@@ -1,5 +1,5 @@
-// RP-03: what the reposts walks share: the sample community (src/dev/fixtures/reposts/) behind the real site, signed in as Kit, on the
-// sample's own day. Presses change it as the database would. Nothing reaches the live project.
+// RP-03: what the reposts walks share: the sample community (src/dev/fixtures/reposts/) behind the real site, signed in as Kit or as `reader`, on
+// the sample's own day. Presses change it as the database would. Nothing reaches the live project.
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import type { repostsDatabase } from "../../src/dev/fixtures/reposts";
@@ -55,6 +55,15 @@ const buildShape = (row: Row, db: FakeDb): Row => {
 /** A step as Attach work's menu reads it: with its build. */
 const nodeShape = (row: Row, db: FakeDb): Row => ({ ...row, build: (db.tables.get("builds") ?? []).find((build) => build.id === row.build_id) ?? null });
 
+/** RP-08: a comment as the site reads it: with its author, and its work with the build it is from, which row-level security keeps to a draft's own builder. */
+const commentShape = (reader: string | null) => (row: Row, db: FakeDb): Row => ({
+  ...row,
+  author: (db.tables.get("profiles") ?? []).find((person) => person.id === row.author_id) ?? null,
+  work: (db.tables.get("build_comment_work") ?? [])
+    .filter((one) => one.comment_id === row.id)
+    .map((one) => ({ ...one, build: (db.tables.get("builds") ?? []).find((build) => build.id === one.build_id && (build.status !== "draft" || build.creator_id === reader)) ?? null })),
+});
+
 const profileShape = (row: Row, db: FakeDb): Row => ({ ...row, viewer_follow: (db.tables.get("follows") ?? []).filter((one) => one.following_id === row.id) });
 
 export async function openCommunity(
@@ -70,16 +79,18 @@ export async function openCommunity(
   page.on("pageerror", (error) => errors.push(error.message.slice(0, 300)));
   await page.clock.setFixedTime(new Date(NOW));
   await page.addInitScript((theme) => localStorage.setItem("bg-theme", theme), options.theme ?? "dusk");
-  if (reader) await signIn(page);
+  if (reader) await signIn(page, reader);
 
   const sample = repostsDatabase(options.start, reader ?? "");
   const seed = structuredClone(REPOSTS_SEED) as Record<string, Row[]>;
   seed.space_members ??= [{ id: "m1", user_id: KIT.id, space_id: SPACE.id, role: "member", invited: false, space: { ...(seed.spaces[0] as Row) } }];
-  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, build_nodes: nodeShape, profiles: profileShape } });
+  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, build_nodes: nodeShape, profiles: profileShape, build_comments: commentShape(reader) } });
   // The answers and the tables are one set of rows, so what a press writes is there on the next read.
   db.tables.set("reposts", sample.tables.reposts as unknown as Row[]);
   db.tables.set("openbuild_posts", sample.tables.posts as unknown as Row[]);
   db.tables.set("post_attachments", sample.tables.attachments as unknown as Row[]);
+  db.tables.set("build_comments", sample.tables.comments as unknown as Row[]);
+  db.tables.set("build_comment_work", sample.tables.commentWork as unknown as Row[]);
   await servePictures(page);
 
   const sent: Community["sent"] = [];

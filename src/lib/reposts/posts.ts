@@ -5,6 +5,7 @@ import { ATTACHMENTS_EMBED, AUTHOR_EMBED, SPACES_EMBED, db, postLayerError, toPo
 
 import type { PressedPost } from "./chain";
 import { readRepostCards } from "./reads";
+import { readThreads } from "./threads";
 
 /** The post, or null when there is none the reader may read. Its replies are not read. */
 export async function readPostAlone(id: string): Promise<Post | null> {
@@ -15,6 +16,8 @@ export async function readPostAlone(id: string): Promise<Post | null> {
 
 export interface Pressed extends PressedPost {
   post: Post;
+  /** RP-06: the later posts of its thread, whether it is the first of them or one of them. */
+  thread: Post[];
 }
 
 /** The post that was pressed and what is under it, started together. */
@@ -22,10 +25,12 @@ export async function readPressed(id: string): Promise<Pressed | null> {
   const [post, cards] = await Promise.all([readPostAlone(id), readRepostCards([id])]);
   if (!post) return null;
   const card = cards?.get(id) ?? null;
+  const thread = post.isRepost || post.threadPosition ? ((await readThreads([post.rootId])).get(post.rootId) ?? []) : [];
   const author = post.author ?? { id: post.authorId, handle: null, name: null, avatarUrl: null };
   return {
     post,
-    card: card?.original ? card : null,
+    thread,
+    card: card?.original || post.threadPosition ? card : null,
     words: { state: "ok", id: post.id, rootId: post.rootId, title: post.title, kind: post.kind, body: post.body, createdAt: post.createdAt, replyCount: post.replyCount, isRepost: Boolean(card?.original), author },
   };
 }

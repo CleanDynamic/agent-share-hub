@@ -334,3 +334,38 @@ describe("Comments: opening a thread (CN-09 H15)", () => {
     expect(scrolled).not.toHaveBeenCalled();
   });
 });
+
+describe("Comments: one session's (RP-07)", () => {
+  const scope = { nodeId: null, session: { key: "s3", firstStep: "n4" }, box: "Comment on Session 3", head: (count: number) => `${count} on it`, back: "#session-s3" };
+  const renderScope = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <Comments build={{ id: "b1", slug: "invoice-reader" }} request={null} scope={scope} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  const all = [comment("c1", { sessionKey: "s3" }), comment("c2", { nodeId: "n4" }), comment("c3")] as BuildComment[];
+
+  it("are the ones on the session, and a new one says which session it is on", async () => {
+    listComments.mockResolvedValue({ ...page(all), workAvailable: true });
+    addComment.mockResolvedValue(comment("c4", { sessionKey: "s3" } as Partial<BuildComment>));
+    renderScope();
+    await waitFor(() => expect(items().map((row) => row.dataset.commentId)).toEqual(["c1"]));
+    expect(screen.getByText("1 on it")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("Comment on Session 3"), { target: { value: "Same order for us." } });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(addComment).toHaveBeenCalledWith(expect.objectContaining({ buildId: "b1", nodeId: null, sessionKey: "s3", body: "Same order for us." })));
+  });
+
+  it("are its first step's until a comment can be on a session", async () => {
+    listComments.mockResolvedValue({ ...page(all), workAvailable: false });
+    addComment.mockResolvedValue(comment("c4", { nodeId: "n4" }));
+    renderScope();
+    await waitFor(() => expect(items().map((row) => row.dataset.commentId)).toEqual(["c2"]));
+    fireEvent.change(screen.getByPlaceholderText("Comment on Session 3"), { target: { value: "Same order for us." } });
+    fireEvent.click(screen.getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(addComment).toHaveBeenCalledWith(expect.objectContaining({ nodeId: "n4", body: "Same order for us." })));
+    expect(addComment.mock.calls[0][0]).not.toHaveProperty("sessionKey");
+  });
+});

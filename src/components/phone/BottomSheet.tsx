@@ -12,6 +12,7 @@
 // MOTION. The slide is the `data-motion="sheet"` rule in index.css, with its scrim, together: PHONE_STANDARD up and down on
 // PHONE_EASE (a PHONE_QUICK fade under reduced motion).
 
+import { useOverLayer } from "@/lib/theme/overLayer";
 import { PHONE_EASE, PHONE_QUICK, PHONE_STANDARD, prefersReducedMotion } from "@/lib/theme/motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
@@ -85,7 +86,9 @@ const asideSheet = (): CSSProperties =>
     ? { opacity: 0, pointerEvents: "none", transition: `opacity ${PHONE_QUICK}ms ${PHONE_EASE}` }
     : { opacity: 0, pointerEvents: "none", transform: "translateY(100%)", transition: `transform ${PHONE_QUICK}ms ${PHONE_EASE}, opacity ${PHONE_QUICK}ms ${PHONE_EASE}` };
 
-export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false, line, titleNote, height = "content", dirty, footer, onCloseAutoFocus, stepAside = false, tone = "card", over, children, ...rest }: PhoneBottomSheetProps) {
+export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false, line, titleNote, height = "content", dirty, footer, onCloseAutoFocus, stepAside = false, tone = "card", over: asked, children, ...rest }: PhoneBottomSheetProps) {
+  const standsOn = useOverLayer();
+  const over = asked ?? standsOn;
   const focus = useWindowFocus(open, onCloseAutoFocus);
   const keyboard = useKeyboardInset();
   const start = useRef<{ y: number; at: number } | null>(null);

@@ -2,10 +2,12 @@
 // the walk. `REPOSTS_SEED` is the whole of it as tables, the way e2e/a11y/fakeDb.ts takes a database. DEV ONLY.
 import { buildSessions, nodeTypes } from "../../../../e2e/build-page/build";
 import { ATTACHMENTS, POSTS, REPOSTS, SPACE, POST } from "./posts";
+import { COMMENTS, COMMENT_WORK } from "./comments";
 import { KIT, KIT_FOLLOWS, PEOPLE } from "./people";
 import { BUILDS, NODES, calculatorMedia } from "./work";
 
 export * from "./answers";
+export * from "./comments";
 export * from "./feed";
 export * from "./people";
 export * from "./posts";
@@ -27,4 +29,6 @@ export const REPOSTS_SEED: Record<string, unknown[]> = {
   openbuild_posts: [...POSTS],
   post_attachments: [...ATTACHMENTS],
   reposts: [...REPOSTS],
+  build_comments: [...COMMENTS],
+  build_comment_work: [...COMMENT_WORK],
 };

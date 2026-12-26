@@ -1,7 +1,7 @@
 /* The small controls the comments section is made of (RC-P17): the secondary treatment, the one text field, a tertiary text action and
    a tertiary icon action. Moved out of `Comments.tsx` unchanged, so CS-07's work boxes (`CommentWork.tsx`) draw the same ones. */
 
-import type { CSSProperties, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 
 import { useReferenceField } from "@/components/references/useReferenceField";
 import { buttonStyle, fieldStyle } from "@/lib/theme/controls";
@@ -69,6 +69,12 @@ export function ReferenceBox({ boxRef, label, value, onChange, placeholder, rows
     </div>
   );
 }
+
+/** The same as the text action below, for what opens a menu: the menu gives it its press. */
+export const TextTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { phone: boolean }>(function TextTrigger({ phone, style, ...rest }, ref) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>(rest);
+  return <button ref={ref} type="button" {...rest} {...handlers} style={{ ...buttonStyle("ghost", state), ...labelType, minHeight: target(phone), padding: `0 ${SPACE.xs}px`, ...style }} />;
+});
 
 /** A tertiary text action on a comment: --text2, no fill, 36 tall (44 on a phone). */
 export function TextAction({ label, onPress, phone, disabled = false, testId }: { label: string; onPress: () => void; phone: boolean; disabled?: boolean; testId?: string }) {
