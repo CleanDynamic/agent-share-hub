@@ -233,7 +233,8 @@ export async function listOpenReports(options: ListOpenReportsOptions = {}): Pro
       const on = first(comment?.build);
       summary = comment
         ? {
-            text: `“${excerpt(plainWords(comment.body))}”${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
+            // A comment can be a piece of work and no words (CS-07, RP-08).
+            text: `${comment.body.trim() ? `“${excerpt(plainWords(comment.body))}”` : "A comment with work"}${on ? ` on ${(on.title ?? "").trim() || "Untitled build"}` : ""}`,
             href: on ? pieceAddress(on.slug, { kind: "comment", id: row.target_id }) : null,
           }
         : { text: "A comment that is no longer there", href: null };

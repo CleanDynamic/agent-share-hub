@@ -14,7 +14,7 @@ export const KEPT_COPY = {
   code: "BGWORK",
   gone: (size: "build" | "part" | "session" | "step") => `That ${size} isn't there any more.`,
   empty: "That session has no steps yet.",
-  tooLong: (size: "build" | "part" | "session" | "step") => `That ${size} is too long to copy into a post.`,
+  tooLong: (size: "build" | "part" | "session" | "step") => `That ${size} is too long to attach.`,
   prompts: (kept: number, of: number) => (kept < of ? `Too long to copy whole. This keeps the words of the first ${kept} of its ${prompts(of)}.` : `Too long to copy whole. This keeps the words of its ${prompts(of)}.`),
   pieces: (count: number) => `Too long to copy whole. This keeps the step, without the ${count === 1 ? "piece" : `${count} pieces`} sent with it.`,
 } as const;

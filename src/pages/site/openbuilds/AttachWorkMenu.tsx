@@ -24,8 +24,10 @@ import { listSavedItems, type LibrarySavedItem } from "@/lib/library/savedItems"
 import { reportError } from "@/lib/errors/report";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 import { PageState } from "@/components/pagestate/PageState";
+import { useBackCloses } from "@/lib/routing/backLayers";
 import { ring, fieldStyle } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
+import { useOverLayer } from "@/lib/theme/overLayer";
 import { hoverFill } from "@/lib/theme/refinedControl";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
@@ -311,11 +313,15 @@ export interface AttachWorkOpener {
 }
 
 /** Attach work: the button and its menu, a popover on a wide screen and a sheet on a phone, with Done below it. */
-export function AttachWorkMenu({ open: asked, onOpenChange, trigger, over, ...props }: AttachWorkMenuProps & AttachWorkOpener) {
+export function AttachWorkMenu({ open: asked, onOpenChange, trigger, over: given, ...props }: AttachWorkMenuProps & AttachWorkOpener) {
   const [own, setOwn] = useState(false);
   const open = asked ?? own;
   const setOpen = onOpenChange ?? setOwn;
   const phone = useIsPhone();
+  const standsOn = useOverLayer();
+  const over = given ?? standsOn;
+  /* RP-08: a phone's Back closes the sheet, and leaves what it was opened from. */
+  useBackCloses(() => setOpen(false), open && phone);
   const content = <AttachWorkContent {...props} heading={!phone} onAdd={(piece) => (setOpen(false), props.onAdd(piece))} />;
   const opener = trigger ?? <PostControl>{ATTACH_MENU_COPY.title}</PostControl>;
 

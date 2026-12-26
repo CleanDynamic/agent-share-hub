@@ -29,6 +29,7 @@ import { stepLabel } from "@/lib/build/graph";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { readSessionsOf, type ReadSession } from "@/lib/build/readSession";
 import { useBackCloses } from "@/lib/routing/backLayers";
+import { useViewerLayer } from "@/lib/theme/overLayer";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import type { ReaderBuildView } from "@/pages/site/build/readerView";
@@ -135,6 +136,7 @@ interface Visit {
 
 export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onResult, onOpenStep }: SessionViewerProps) {
   const phone = useIsPhone();
+  const layer = useViewerLayer();
   const location = useLocation();
   const { build } = source;
   const sessions = useMemo(() => readSessionsOf(view), [view]);
@@ -282,7 +284,7 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
                 event.preventDefault();
                 onClosed();
               }}
-              style={{ position: "fixed", inset: 0, zIndex: 60, background: t.bg, color: t.text, fontFamily: FIGTREE, display: "flex", outline: "none", paddingTop: "env(safe-area-inset-top)" }}
+              style={{ position: "fixed", inset: 0, zIndex: layer, background: t.bg, color: t.text, fontFamily: FIGTREE, display: "flex", outline: "none", paddingTop: "env(safe-area-inset-top)" }}
             >
               <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", margin: 0 }}>{sessionName(session)}</Dialog.Title>
               {column}

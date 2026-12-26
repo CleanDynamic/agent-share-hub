@@ -50,6 +50,9 @@ function scrollerOf(shell: HTMLElement): HTMLElement | null {
   return own === document.body || own === document.documentElement ? null : own;
 }
 
+/** Pinned to the foot, how much of it is not the box: what is attached, and Attach work (RP-08). */
+const besides = (shell: HTMLElement): number => (shell.closest("form")?.offsetHeight ?? shell.offsetHeight) - shell.offsetHeight;
+
 /** What the box scrolls in: its nearest scroller, or the page under its header. */
 function viewOf(shell: HTMLElement, keyboard: number): { scroller: Element | null; top: number; bottom: number } {
   const own = scrollerOf(shell);
@@ -82,7 +85,7 @@ export function GrowingCommentBox({ boxRef, label, placeholder = label, value, o
     const box = shell.current;
     if (!node || !box) return;
     const view = viewOf(box, keyboard);
-    const room = foot ? window.innerHeight - keyboard - C.phoneTop - C.foot.below : view.bottom - view.top - 2 * C.windowEnd;
+    const room = foot ? window.innerHeight - keyboard - C.phoneTop - C.foot.below - besides(box) : view.bottom - view.top - 2 * C.windowEnd;
     const most = Math.max(C.post.height, room - 2 * C.paddingY);
     // Measured at one line, which can shorten what the box scrolls in: both keep their place.
     const inside = node.scrollTop;
@@ -115,7 +118,8 @@ export function GrowingCommentBox({ boxRef, label, placeholder = label, value, o
     const box = shell.current;
     if (!box || typeof ResizeObserver === "undefined") return () => window.removeEventListener("resize", fit);
     const own = scrollerOf(box);
-    const sizeOf = () => `${box.offsetWidth} ${own?.clientHeight ?? 0}`;
+    const form = foot ? box.closest("form") : null;
+    const sizeOf = () => `${box.offsetWidth} ${own?.clientHeight ?? 0} ${foot ? besides(box) : 0}`;
     let size = sizeOf();
     const watch = new ResizeObserver(() => {
       // Its own height is what `fit` sets, so only its width and the room around it count.
@@ -125,11 +129,12 @@ export function GrowingCommentBox({ boxRef, label, placeholder = label, value, o
     });
     watch.observe(box);
     if (own) watch.observe(own);
+    if (form) watch.observe(form);
     return () => {
       window.removeEventListener("resize", fit);
       watch.disconnect();
     };
-  }, [fit]);
+  }, [fit, foot]);
 
   return (
     <div

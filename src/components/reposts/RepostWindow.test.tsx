@@ -370,11 +370,11 @@ describe("words", () => {
   });
 
   it("RP-05: a piece that can't be copied says why where its tile would be, and what the database says is over the words", async () => {
-    mocks.readOwn.mockRejectedValue(new PostError("attachmentPayload", "That session is too long to copy into a post.", "BGWORK"));
+    mocks.readOwn.mockRejectedValue(new PostError("attachmentPayload", "That session is too long to attach.", "BGWORK"));
     mount();
     await openWindow();
     fireEvent.click(screen.getByText("Session 2 off"));
-    expect(await screen.findByText("That session is too long to copy into a post.")).toBeInTheDocument();
+    expect(await screen.findByText("That session is too long to attach.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove Session 2 · The engine" })).toBeInTheDocument();
   });
 

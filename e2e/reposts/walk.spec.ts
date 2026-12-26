@@ -51,6 +51,7 @@ test.describe("the reposts walk", () => {
     { prompt: "RP-05", name: "your own work, and opening a copy", pictures: ["12-attach-menu", "17-reply-with-draft-step", "18-copy-open"] },
     { prompt: "RP-06", name: "threads", pictures: ["11-thread-writing", "13-thread-open-in-feed", "14-thread-add-later", "15-thread-page", "16-thread-page-light", "19-repost-one-post"] },
     { prompt: "RP-07", name: "a whole session in the viewer", pictures: ["21-session-top", "22-session-jump", "24-session-end"] },
+    { prompt: "RP-08", name: "steps, sessions and comments", pictures: ["20-step-viewer", "23-session-step-comments"] },
   ]) {
     for (const size of SIZES) {
       test(`${prompt}: ${name}, ${size.name}`, async ({ browser }) => {
@@ -59,7 +60,6 @@ test.describe("the reposts walk", () => {
       });
     }
   }
-  test.fixme("RP-08: steps, sessions and comments (20)", () => {});
   test.fixme("RP-09: every state (25)", () => {});
   test.fixme("RP-10: the whole walk", () => {});
 

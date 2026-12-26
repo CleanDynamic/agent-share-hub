@@ -85,8 +85,8 @@ describe("a session too long to copy whole", () => {
 
   it("is refused when not one prompt fits, and so is a step", async () => {
     read.tree = long(1, 300_000);
-    expect(sayOf(await attachmentPayload(session(DRAFT_SESSION.d1s1)).catch((one: unknown) => one))).toBe("That session is too long to copy into a post.");
-    expect(sayOf(await attachmentPayload(step("n0")).catch((one: unknown) => one))).toBe("That step is too long to copy into a post.");
+    expect(sayOf(await attachmentPayload(session(DRAFT_SESSION.d1s1)).catch((one: unknown) => one))).toBe("That session is too long to attach.");
+    expect(sayOf(await attachmentPayload(step("n0")).catch((one: unknown) => one))).toBe("That step is too long to attach.");
   });
 });
 

@@ -67,8 +67,8 @@ const pick = async (page: Page, menu: string, name: string) => {
 };
 
 /** Attach work's menu, open on the reader's draft: a popover from 768, a sheet below it. */
-export async function openDraft(page: Page, draft = "Payroll engine for a small charity"): Promise<Locator> {
-  await page.getByRole("button", { name: "Attach work" }).last().click();
+export async function openDraft(page: Page, draft = "Payroll engine for a small charity", within: Page | Locator = page): Promise<Locator> {
+  await within.getByRole("button", { name: "Attach work" }).last().click();
   const menu = page.getByTestId("attach-work-menu");
   await menu.getByText("Your drafts").click();
   await menu.getByTestId("attach-row").filter({ hasText: draft }).click();
@@ -234,6 +234,13 @@ export const SCENES: Record<string, Scene> = {
       await expect(page.getByRole("dialog", { name: "Steps in this session" })).toBeVisible();
     },
   },
+  "23-session-step-comments": {
+    go: async (page, _community, size) => {
+      await openSession(page, size);
+      await stepComments(page);
+      await expect(page.getByTestId("comment-own").getByTestId("own-step")).toContainText("Put the 30 cases our planners worked by hand");
+    },
+  },
   "24-session-end": {
     go: async (page, _community, size) => {
       await openSession(page, size);
@@ -270,6 +277,13 @@ export async function sessionFromMenu(page: Page, size: Size, number: number): P
   await page.getByRole("menuitem", { name: "Open session" }).or(page.getByRole("button", { name: "Open session" })).first().click();
   await expect(session(page)).toBeVisible();
   await allDrawn(page);
+}
+/** RP-08: the conversation of the open session's first step, Step 4: beside the session, or its phone's sheet. */
+export async function stepComments(page: Page): Promise<Locator> {
+  await page.getByTestId("step-comment").first().click();
+  const conversation = page.locator("#session-viewer-comments");
+  await expect(conversation.getByRole("heading", { level: 2 })).toHaveText("3 comments on Step 4");
+  return conversation;
 }
 export const stepViewer = (page: Page) => page.getByTestId("step-viewer");
 /** RP-08: the step viewer, on a step pressed on the build page, whose sessions start folded. */

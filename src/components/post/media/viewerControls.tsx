@@ -1,21 +1,27 @@
 // viewerControls: the controls every full screen viewer is made of, written once (PV-02, PV-04; ST-02): the round buttons, and the
 // site's comment box as the phone pins it to the foot. The actions are `ViewerPanel`'s and `ViewerBlock`'s (VW-01).
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Glyph, type GlyphName } from "@/components/brand/Glyph";
+import { AttachToComment, ChosenForComment } from "@/components/social/CommentOwnWork";
 import { GrowingCommentBox } from "@/components/social/GrowingCommentBox";
+import { useAsksForReposts, useOwnWorkInBox } from "@/components/social/useOwnWorkInBox";
 import { useAuth } from "@/contexts/AuthContext";
-import { appendComment, bumpPartCount } from "@/hooks/useBuildComments";
+import { COMMENTS_KEY, appendComment, bumpPartCount } from "@/hooks/useBuildComments";
 import { updateEngagement } from "@/hooks/useEngagement";
 import { signInButton } from "@/lib/copy/copy";
 import { isPermissionError } from "@/lib/errors/permission";
-import { addComment } from "@/lib/social";
+import { postComment } from "@/lib/social/postComment";
 import { buttonStyle } from "@/lib/theme/controls";
+import { OverLayerContext } from "@/lib/theme/overLayer";
+import { r } from "@/lib/theme/radius";
+import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
+import { LAYER } from "@/pages/site/compose/layers";
 
 import { PICTURE_INK, PICTURE_SHADE } from "./shade";
 import { VIEWER_COPY } from "./viewerCopy";
@@ -39,7 +45,7 @@ export interface CommentBoxProps {
 
 /**
  * The site's own comment box (`GrowingCommentBox`, and `Comments`' refusals) at the phone's foot, posting to the build's comments or
- * to one step's.
+ * to one step's. RP-08: Attach work under it, and what is attached over it, on the window's own ground, scrolling past its height.
  */
 export function CommentBox({ build, nodeId = null, parentId = null, label = VIEWER_COPY.commentBox, back = "#comments", boxRef, onGrown }: CommentBoxProps) {
   const { isLoggedIn } = useAuth();
@@ -48,6 +54,12 @@ export function CommentBox({ build, nodeId = null, parentId = null, label = VIEW
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const own = useRef<HTMLTextAreaElement | null>(null);
+  const work = useOwnWorkInBox("foot");
+  useAsksForReposts(build.id);
+  const [grown, setGrown] = useState(false);
+  const holds = work.pieces.length > 0 || work.said !== null;
+  const tall = grown || holds;
+  useLayoutEffect(() => onGrown?.(tall), [tall, onGrown]);
   if (!isLoggedIn) {
     return (
       <Link
@@ -59,25 +71,38 @@ export function CommentBox({ build, nodeId = null, parentId = null, label = VIEW
       </Link>
     );
   }
+  const ready = Boolean(text.trim()) || work.pieces.length > 0;
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!text.trim() || sending) return;
+    if (!ready || sending) return;
     setSending(true);
+    work.say(null);
     try {
-      const comment = await addComment({ buildId: build.id, body: text, ...(parentId ? { parentId } : nodeId ? { nodeId } : null) });
-      appendComment(queryClient, build.id, comment);
-      if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
-      bumpPartCount(queryClient, build.id, comment, 1);
+      const comment = await postComment({ buildId: build.id, body: text, ...(parentId ? { parentId } : nodeId ? { nodeId } : null) }, work.pieces.map((piece) => piece.input));
+      if (comment) {
+        appendComment(queryClient, build.id, comment);
+        if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
+        bumpPartCount(queryClient, build.id, comment, 1);
+      } else void queryClient.invalidateQueries({ queryKey: [COMMENTS_KEY, build.id] });
       setText("");
+      work.clear();
     } catch (error) {
-      toast(isPermissionError(error) ? "You don't have access to this." : "Couldn't post that. Try again.");
+      if (!work.refused(error)) toast(isPermissionError(error) ? "You don't have access to this." : "Couldn't post that. Try again.");
     } finally {
       setSending(false);
     }
   };
   return (
     <form onSubmit={submit} data-viewer-comment-box="">
-      <GrowingCommentBox boxRef={own} label={label} value={text} onChange={setText} buildSlug={build.slug} ready={Boolean(text.trim())} sending={sending} foot onGrown={onGrown} />
+      <OverLayerContext.Provider value={LAYER.promptWindow}>
+        {holds ? (
+          <div data-viewer-scroll="" style={{ maxHeight: "40dvh", overflowY: "auto", overscrollBehavior: "contain", touchAction: "pan-y", boxSizing: "border-box", marginBottom: 8, padding: 12, borderRadius: r.window, background: t.window }}>
+            <ChosenForComment box={work} phone />
+          </div>
+        ) : null}
+        <GrowingCommentBox boxRef={own} label={label} value={text} onChange={setText} buildSlug={build.slug} ready={ready} sending={sending} foot onGrown={setGrown} />
+        <AttachToComment box={work} phone style={{ color: PICTURE_INK, marginInlineStart: -2 }} />
+      </OverLayerContext.Provider>
       {boxRef ? <RefHook box={own} to={boxRef} /> : null}
     </form>
   );

@@ -25,6 +25,7 @@ import { choiceOf, openChoices, type SuggestionItem } from "@/lib/build/suggesti
 import { carryChoice, type Choice } from "@/lib/build/useThis";
 import { copyText } from "@/lib/connect/copyText";
 import { DONE } from "@/lib/copy/copy";
+import { useViewerLayer } from "@/lib/theme/overLayer";
 import { LAYER } from "@/pages/site/compose/layers";
 
 import type { ViewerStart } from "../sessionViewer/BuildViewers";
@@ -89,6 +90,7 @@ const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement
 
 export function SuggestionViewer({ build, items, pieces, openId, returnTo, onClose }: SuggestionViewerProps) {
   const phone = useIsPhone();
+  const layer = useViewerLayer();
   const { user, isLoggedIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -220,7 +222,7 @@ export function SuggestionViewer({ build, items, pieces, openId, returnTo, onClo
                 returnTo?.focus({ preventScroll: true });
               }}
               tabIndex={-1}
-              style={{ position: "fixed", inset: 0, zIndex: 60, background: "transparent", outline: "none" }}
+              style={{ position: "fixed", inset: 0, zIndex: layer, background: "transparent", outline: "none" }}
             >
               {phone ? <PhoneSuggestionViewer {...layout} /> : <DesktopSuggestionViewer {...layout} registerClose={registerClose} />}
             </Dialog.Content>

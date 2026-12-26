@@ -137,7 +137,7 @@ export function markCommentDeleted(queryClient: QueryClient, buildId: string, co
         const row = page.rows.find((candidate) => candidate.id === commentId);
         if (!row) return page;
         before = row;
-        const cleared: BuildComment = { ...row, body: "", nodeId: null, sessionKey: null, partKey: null, workKind: null, snapshot: null, mediaPath: null, mediaKind: null, usedAt: null, usedBy: null, deletedAt: at };
+        const cleared: BuildComment = { ...row, body: "", nodeId: null, sessionKey: null, partKey: null, workKind: null, snapshot: null, mediaPath: null, mediaKind: null, usedAt: null, usedBy: null, deletedAt: at, ownWork: undefined };
         return withRows(page, page.rows.map((candidate) => (candidate.id === commentId ? cleared : candidate)));
       }),
     };

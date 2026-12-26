@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
 import { MobileIcon } from "@/components/brand/MobileIcon";
+import { useOffersOwnWork } from "@/components/social/useOwnWorkInBox";
+import { TOUCH_MIN } from "@/lib/theme/density";
 import { STANDARD } from "@/lib/theme/motion";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
@@ -24,7 +26,7 @@ import { BLOCK, COMMENT_BOX, VIEWER_PHONE, VIEWER_TIMING } from "./viewerRecipe"
 
 const P = BLOCK.pills;
 const F = COMMENT_BOX.foot;
-/** The comment box at rest, with its room above and below: what the block leaves free at the foot. */
+/** The comment box at rest, with its room above and below: what the block leaves free at the foot. RP-08: and the line of Attach work under it. */
 const FOOT = F.above + COMMENT_BOX.post.height + 2 * COMMENT_BOX.paddingY + F.below;
 
 /** The label mono on the scrim, which is dark in both themes. */
@@ -150,10 +152,11 @@ export interface ViewerBlockProps {
 export function ViewerBlock({ item, pills, decision, box, current, over = false }: ViewerBlockProps) {
   const { context, title, menu, meta, story } = item;
   const [grown, setGrown] = useState(0);
+  const attaches = useOffersOwnWork();
   const place: CSSProperties = over ? { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: BLOCK.gap } : { position: "relative", marginTop: BLOCK.itemAbove - (grown > 0 ? grown + BLOCK.gap : 0), paddingTop: grown > 0 ? BLOCK.gap : 0, transition: noMotion() ? "none" : `margin-top ${VIEWER_TIMING.caption}ms ${STANDARD}, padding-top ${VIEWER_TIMING.caption}ms ${STANDARD}` };
   return (
     <>
-      <div data-viewer-block="" data-viewer-rest="" style={{ ...place, zIndex: 1, flexShrink: 0, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: BLOCK.gap, paddingLeft: BLOCK.side, paddingRight: BLOCK.side, paddingBottom: BLOCK.gap + (box ? FOOT : 0), background: over || grown > 0 ? PICTURE_SHADE : "transparent", color: PICTURE_INK }}>
+      <div data-viewer-block="" data-viewer-rest="" style={{ ...place, zIndex: 1, flexShrink: 0, boxSizing: "border-box", display: "flex", flexDirection: "column", gap: BLOCK.gap, paddingLeft: BLOCK.side, paddingRight: BLOCK.side, paddingBottom: BLOCK.gap + (box ? FOOT + (attaches ? TOUCH_MIN : 0) : 0), background: over || grown > 0 ? PICTURE_SHADE : "transparent", color: PICTURE_INK }}>
         {context ? <ContextLine context={context} style={quiet(BLOCK.contextSize, BLOCK.contextLine)} /> : null}
         {title ? (
           <TitleRow menu={menu} line={BLOCK.titleLine}>

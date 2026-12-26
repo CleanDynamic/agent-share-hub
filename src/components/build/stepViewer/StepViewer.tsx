@@ -30,6 +30,7 @@ import { stepViewerItemsOf, type StepViewerItem, type StepViewerLink, type StepV
 import type { ReaderResult } from "@/lib/build/readerSteps";
 import type { BuildComment } from "@/lib/social/types";
 import { parseRefTo, refTo } from "@/lib/build/thread";
+import { useViewerLayer } from "@/lib/theme/overLayer";
 import { inputNamesOf } from "@/pages/site/build/BuildSteps";
 
 import { LinksHeldProvider, useLinksOf } from "../DefinedLinks";
@@ -91,6 +92,7 @@ const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement
 export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed, onSession }: StepViewerProps) {
   const { build, tree, making } = source;
   const phone = useIsPhone();
+  const layer = useViewerLayer();
   const location = useLocation();
   const items = useMemo(() => stepViewerItemsOf(tree, { title: build.title, making }, NO_COMMENTS), [tree, build.title, making]);
   const steps = useMemo(() => view.steps.map((entry) => entry.step), [view.steps]);
@@ -307,7 +309,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
                   else returnTo?.focus({ preventScroll: true });
                 }}
                 tabIndex={-1}
-                style={{ position: "fixed", inset: 0, zIndex: 60, background: "transparent", outline: "none" }}
+                style={{ position: "fixed", inset: 0, zIndex: layer, background: "transparent", outline: "none" }}
               >
                 {phone ? <PhoneStepViewer {...layout} /> : <DesktopStepViewer {...layout} registerClose={registerClose} />}
               </Dialog.Content>

@@ -4,8 +4,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 import { readSample } from "./sample";
-import { SCENES, allDrawn, openSession, openStep, session, sessionScroll, stepSays, stepViewer } from "./scenes";
-import { DESKTOP, PHONE, SIZES, noSideways, openCommunity, repostWindow, said, words, type Size } from "./shared";
+import { SCENES, allDrawn, closeMenu, openDraft, openSession, openStep, session, sessionScroll, stepComments, stepSays, stepViewer, tick } from "./scenes";
+import { DESKTOP, PHONE, SIZES, noSideways, openCommunity, repostWindow, said, words, type Community, type Size } from "./shared";
 
 const OUT = "design/audits/rp/rp-08";
 /** The step pressed is the page's address (CN-11). */
@@ -207,6 +207,229 @@ for (const size of SIZES) {
   });
 }
 
+const DRAFT = "Payroll engine for a small charity";
+const drawer = (page: Page) => page.getByTestId("attach-work-menu");
+/** The comments written since the sample's, and what each carries. */
+const written = async (community: Community) => {
+  const { COMMENTS } = await readSample();
+  const made = community.sample.tables.comments.filter((row) => !COMMENTS.some((one) => one.id === row.id));
+  return made.map((row) => ({ ...row, work: community.sample.tables.commentWork.filter((one) => one.comment_id === row.id) }));
+};
+/** Every draft is somebody else's: the database answers none of it. */
+const withoutDrafts = async () => {
+  const { BUILDS, NODES } = await readSample();
+  const posted = BUILDS.filter((build) => build.status !== "draft");
+  const ids = new Set(posted.map((build) => build.id));
+  return { builds: posted as never[], build_nodes: NODES.filter((node) => ids.has(node.build_id)) as never[] };
+};
+
+for (const size of SIZES) {
+  test.describe(size.name, () => {
+    test("a comment with two pieces, one from a draft, then one with no words, then deleted", async ({ browser }) => {
+      test.setTimeout(180_000);
+      const community = await openCommunity(browser, size);
+      const { ctx, page, errors } = community;
+      const { DRAFT_STEP, STEP, payroll, inbox } = await readSample();
+      const kitBuild = inbox.build.title;
+      await openSession(page, size);
+      const box = await stepComments(page);
+      await expect(box.getByTestId("draft-stays-private")).toHaveCount(0);
+      await box.locator("[data-comment-words]").first().fill("Same order, on payslips.");
+
+      const choices = await openDraft(page, DRAFT, box);
+      await tick(choices, "Step 2 · Write the payslip engine");
+      // The menu is still there for another: keys, and a finger, move nothing under it.
+      for (const key of ["ArrowDown", "ArrowRight", "ArrowUp"]) await page.keyboard.press(key);
+      await expect(page.getByTestId("session-reading")).toHaveText("Step 4 · 1 of 3");
+      await drawer(page).getByText("Your posted work").click();
+      await drawer(page).getByTestId("attach-row").filter({ hasText: kitBuild }).first().click();
+      await expect(drawer(page)).toHaveCount(0);
+
+      const chosen = box.getByTestId("own-in-box");
+      await expect(chosen).toHaveCount(2);
+      await expect(chosen.nth(0)).toContainText(`From your draft ${DRAFT} · Snapshot of 24 Dec`);
+      await expect(chosen.nth(0).getByTestId("own-step")).toContainText("In src/payslip.ts, write one pure function");
+      await expect(chosen.nth(1)).toContainText(kitBuild);
+      await expect(box.getByTestId("draft-stays-private")).toHaveText("Readers get a copy. The rest of your draft stays private.");
+      await noSideways(page);
+      await page.screenshot({ path: `${OUT}/two-pieces-${size.name}.png` });
+
+      // Kept for the step while the session's conversation is looked at.
+      await page.getByRole("button", { name: "Back to the session" }).click();
+      await expect(chosen).toHaveCount(0);
+      if (size.phone) await page.goBack();
+      await page.getByTestId("step-comment").first().click();
+      await expect(chosen).toHaveCount(2);
+
+      await box.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(box.getByRole("heading", { level: 2 })).toHaveText("4 comments on Step 4");
+      const mine = box.getByTestId("comment").filter({ hasText: "Same order, on payslips." });
+      await expect(mine.getByTestId("own-work")).toHaveCount(2);
+      await expect(mine.getByTestId("own-from").first()).toHaveText(`${DRAFT} · Draft, 24 Dec`);
+      const [row] = await written(community);
+      expect(row).toMatchObject({ body: "Same order, on payslips.", node_id: STEP[9] });
+      expect(row.work.map((one) => [one.position, one.kind, one.node_id])).toEqual([[0, "step", DRAFT_STEP.d1n2], [1, "build", null]]);
+      expect(row.work[0].snapshot).toMatchObject({ title: "Write the payslip engine", number: "2" });
+      expect(row.work[1].snapshot).toBeNull();
+      expect(JSON.stringify(row)).not.toContain(payroll.build.slug);
+      expect(JSON.stringify(row)).not.toContain("Lay out the payslip on one A4 page");
+
+      // The copy opens over the viewer, and Escape or Back closes it and nothing else.
+      await mine.getByTestId("own-step").evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await mine.getByTestId("own-step").getByTestId("number-badge").first().click();
+      const copy = page.getByTestId("copy-reader");
+      await expect(copy).toContainText("In src/payslip.ts, write one pure function");
+      await expect.poll(() => copy.evaluate((node) => node.contains(document.elementFromPoint(200, 300)))).toBe(true);
+      if (size.phone) await page.goBack();
+      else await page.keyboard.press("Escape");
+      await expect(copy).toHaveCount(0);
+      await expect(mine).toBeVisible();
+
+      // Work, and no words.
+      const again = await openDraft(page, DRAFT, box);
+      await tick(again, "Session 2 · The engine");
+      await closeMenu(page, size);
+      await box.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(box.getByRole("heading", { level: 2 })).toHaveText("5 comments on Step 4");
+      const [, bare] = await written(community);
+      expect(bare).toMatchObject({ body: "" });
+      expect(bare.work.map((one) => one.kind)).toEqual(["session"]);
+
+      // Deleted, the copy goes with it.
+      await mine.getByRole("button", { name: "Delete" }).click();
+      await page.getByRole("button", { name: "Delete comment" }).click();
+      await expect(mine).toHaveCount(0);
+      expect((await written(community)).map((one) => one.id)).toEqual([bare.id]);
+      expect(community.sample.tables.commentWork.some((one) => one.comment_id === row.id)).toBe(false);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  });
+}
+
+test("a key in a draft's step stops the comment, says so under it, and keeps the words and the piece", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { NODES, DRAFT_STEP } = await readSample();
+  const nodes = structuredClone(NODES) as { id: string; payload: Record<string, unknown> }[];
+  const secret = "the-secret-in-the-step";
+  nodes.find((node) => node.id === DRAFT_STEP.d1n2)!.payload.text = `Use this key: ${secret}`;
+  const community = await openCommunity(browser, DESKTOP, { seed: { build_nodes: nodes as never[] }, functions: { "check-post": (body) => (JSON.stringify(body).includes(secret) ? { ok: false, found: [{ message: "An Anthropic key in the attached step" }], unchecked: [] } : { ok: true, found: [], unchecked: [] }) } });
+  const { ctx, page } = community;
+  await openSession(page, DESKTOP);
+  const box = await stepComments(page);
+  await box.locator("[data-comment-words]").first().fill("Like this.");
+  await tick(await openDraft(page, DRAFT, box), "Step 2 · Write the payslip engine");
+  await closeMenu(page, DESKTOP);
+  await box.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(box.getByTestId("comment-refused")).toHaveText("Your comment hasn't been shared. We found:\nAn Anthropic key in the attached step.");
+  await expect(box.locator("[data-comment-words]").first()).toHaveValue("Like this.");
+  await expect(box.getByTestId("own-in-box")).toHaveCount(1);
+  expect(await written(community)).toEqual([]);
+  await ctx.close();
+});
+
+for (const [who, reader] of [["another person", undefined], ["nobody signed in", null]] as const) {
+  test(`${who} reads a draft's piece on a comment from its copy, and nothing the page asked for holds any more of the draft`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const { ctx, page, sent, errors } = await openCommunity(browser, DESKTOP, { reader, seed: await withoutDrafts() });
+    const { checks } = await readSample();
+    await openSession(page, DESKTOP);
+    const box = await stepComments(page);
+    const own = box.getByTestId("comment-own");
+    await expect(own.getByTestId("own-from")).toHaveText("Estate planning desk checks · Draft, 15 Dec");
+    await expect(own.locator("a")).toHaveCount(0);
+    await expect(box.getByRole("button", { name: "Attach work" })).toHaveCount(reader === null ? 0 : 1);
+    await own.getByTestId("number-badge").first().click();
+    await expect(page.getByTestId("copy-reader")).toContainText("Put the 30 cases our planners worked by hand in checks/cases.csv.");
+    await expect(page.getByTestId("copy-reader").locator("a")).toHaveCount(0);
+    await page.waitForTimeout(500);
+    const all = sent.map((one) => one.answer).join("\n");
+    expect(all).toContain("Put the 30 cases");
+    for (const private_ of [checks.build.slug, "Write down how the desk works a case", "Turn the method into a checklist", "The desk's rules"]) expect(all, private_).not.toContain(private_);
+    expect(sent.filter((one) => /\/build_nodes/.test(one.url) && one.url.includes(checks.build.id)).map((one) => one.url)).toEqual([]);
+    expect(errors).toEqual([]);
+    await ctx.close();
+  });
+}
+
+test("where the comments' table for work isn't there, they read as they did and nothing is offered", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { ctx, page, errors } = await openCommunity(browser, DESKTOP);
+  await page.route(/\/rest\/v1\/build_comments\?.*build_comment_work/, (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "PGRST200", message: "Could not find a relationship" }) }));
+  await openSession(page, DESKTOP);
+  const box = await stepComments(page);
+  await expect(box.getByTestId("comment")).toHaveCount(3);
+  await expect(box.getByRole("button", { name: "Attach work" })).toHaveCount(0);
+  await expect(box.getByTestId("comment-own")).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+for (const size of SIZES) {
+  test.describe(size.name, () => {
+    test("every comment box on a build has Attach work: the build's, the step viewer's and the picture viewer's", async ({ browser }) => {
+      test.setTimeout(180_000);
+      const community = await openCommunity(browser, size);
+      const { ctx, page, errors } = community;
+      // The build's own comments: beside the outputs, and not beside a quote.
+      await page.goto("/b2/iht-desk-calculator#comments", { waitUntil: "load" });
+      const composer = page.getByTestId("comments-composer");
+      await expect(composer.getByTestId("work-attach")).toBeVisible({ timeout: 60_000 });
+      await tick(await openDraft(page, DRAFT, composer), "Step 2 · Write the payslip engine");
+      if (size.phone) await page.goBack();
+      else await page.keyboard.press("Escape");
+      await expect(drawer(page)).toHaveCount(0);
+      await expect(composer.getByTestId("own-step")).toBeVisible();
+      await expect(composer.getByTestId("work-attach")).toHaveCount(0);
+      await composer.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      await noSideways(page);
+      await page.screenshot({ path: `${OUT}/build-comments-${size.name}.png` });
+      await composer.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(composer.getByTestId("own-in-box")).toHaveCount(0);
+      expect(await written(community)).toHaveLength(1);
+
+      // The step viewer's: the panel's, or the one at a phone's foot.
+      await openStep(page);
+      const says = stepSays(page, size);
+      await tick(await openDraft(page, DRAFT, says), "Step 2 · Write the payslip engine");
+      const { STEP } = await readSample();
+      for (const key of ["ArrowDown", "ArrowRight", "ArrowUp"]) await page.keyboard.press(key);
+      expect(await onStep(page)).toBe(STEP[9]);
+      if (size.phone) await page.goBack();
+      else await page.keyboard.press("Escape");
+      await expect(drawer(page)).toHaveCount(0);
+      await expect(stepViewer(page)).toBeVisible();
+      await expect(says.getByTestId("own-step")).toBeVisible();
+      await page.screenshot({ path: `${OUT}/step-attached-${size.name}.png` });
+      await says.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(says.getByTestId("own-in-box")).toHaveCount(0);
+      const made = await written(community);
+      expect(made).toHaveLength(2);
+      expect(made[1]).toMatchObject({ node_id: STEP[9], body: "" });
+
+      // The picture viewer's, over the post's pictures: the comment is the build's.
+      await page.goto("/b2/iht-desk-calculator", { waitUntil: "load" });
+      const picture = page.getByTestId("media-viewer");
+      await expect(async () => {
+        if (!(await picture.isVisible())) await page.locator("[data-open-viewer]").first().click({ timeout: 2_000 });
+        await expect(picture).toBeVisible({ timeout: 4_000 });
+      }).toPass({ timeout: 40_000 });
+      const beside = picture.locator(size.phone ? "section[data-viewer-index]:not([inert])" : "[data-viewer-panel]");
+      await tick(await openDraft(page, DRAFT, beside), "Session 2 · The engine");
+      if (size.phone) await page.goBack();
+      else await page.keyboard.press("Escape");
+      await expect(drawer(page)).toHaveCount(0);
+      await expect(beside.getByTestId("own-session")).toBeVisible();
+      await page.screenshot({ path: `${OUT}/picture-attached-${size.name}.png` });
+      await beside.getByRole("button", { name: "Post", exact: true }).click();
+      await expect(beside.getByTestId("own-in-box")).toHaveCount(0);
+      expect((await written(community))[2]).toMatchObject({ node_id: null, body: "" });
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  });
+}
+
 const WIDTHS = [
   { ...DESKTOP, label: "1440" },
   { ...DESKTOP, width: 1180, label: "1180" },
@@ -215,6 +438,7 @@ const WIDTHS = [
 ];
 for (const [name, scene] of [
   ["step", "20-step-viewer"],
+  ["session", "23-session-step-comments"],
 ] as const) {
   for (const theme of ["dusk", "noon"] as const) {
     for (const size of WIDTHS) {

@@ -38,12 +38,16 @@
 // live piece differs. Deleting a comment that has replies keeps them under "Comment deleted". Until the database has the columns
 // (`CommentPage.workAvailable`) the work controls are hidden, a piece is attached by its step as before, and Delete is the old one.
 //
+// RP-08, YOUR OWN WORK IN A COMMENT. Every box has Attach work (CommentOwnWork.tsx): builds, sessions and steps of the writer's own, any
+// number, with words or without. A box holding a quote, a suggestion or an output carries that instead. A draft's piece is checked for keys
+// by the server before anything is written (postComment.ts), and why it stopped is said under the box.
+//
 // A COMMENT'S WORDS NEVER REACH AN ERROR OR A LOG ⟦neoscale-error-monitoring
 // › Privacy⟧: a refusal is reported by the data layer with ids and a code, and
 // this section says only "Something went wrong." or "You don't have access to
 // this." (row 21) — and keeps what the reader typed in its box.
 
-import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -58,6 +62,7 @@ import { NewPill } from "@/components/shell/NewPill";
 import { commentWatchAddress } from "@/lib/watch/watches";
 import { ReportDialog } from "@/components/moderation/ReportDialog";
 import {
+  COMMENTS_KEY,
   appendComment,
   bumpPartCount,
   markCommentDeleted,
@@ -69,7 +74,6 @@ import {
 import { isPermissionError } from "@/lib/errors/permission";
 import {
   WORK_COPY,
-  addComment,
   commentTime,
   deleteComment,
   editComment,
@@ -82,7 +86,9 @@ import {
   type CommentThread,
   type PieceKey,
 } from "@/lib/social";
+import { postComment } from "@/lib/social/postComment";
 import { uploadEntryMedia } from "@/lib/openbuilds/media";
+import type { OwnPiece } from "@/lib/reposts/ownWork";
 import { buttonStyle, chipStyle, ring, skeletonStyle } from "@/lib/theme/controls";
 import { PANEL } from "@/components/post/media/viewerRecipe";
 import { UnfoldedPiece } from "@/components/post/UnfoldedPiece";
@@ -90,6 +96,7 @@ import { ReferenceText } from "@/components/references/ReferenceText";
 import { unfold } from "@/lib/references/references";
 import { useInteractive } from "@/lib/theme/interactive";
 import { scrollBehavior } from "@/lib/theme/motion";
+import { OverLayerContext } from "@/lib/theme/overLayer";
 import { r } from "@/lib/theme/radius";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SPACE_COMPACT as SPACE } from "@/lib/theme/space";
@@ -101,6 +108,7 @@ import { parseAddress, pieceAddress } from "@/lib/build/addresses";
 
 import { USE_THIS_COPY } from "@/lib/build/useThis";
 import { LAYER } from "@/pages/site/compose/layers";
+import { AttachToComment, ChosenForComment, CommentOwnWork } from "./CommentOwnWork";
 import { IconAction, ReferenceBox, TextAction, secondary, target } from "./commentControls";
 import {
   OutputActions,
@@ -122,6 +130,7 @@ import {
 import { GrowingCommentBox } from "./GrowingCommentBox";
 import { useKept, useKeptState } from "./keptWords";
 import { placeOf, type CommentRequest, type PieceDirectory } from "./pieces";
+import { useOwnWorkInBox } from "./useOwnWorkInBox";
 
 /** How far below the screen the section starts asking for its comments. */
 const NEAR_MARGIN = "400px 0px";
@@ -332,7 +341,9 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   const refused = (error: unknown) =>
     toast(isPermissionError(error) ? "You don't have access to this." : "Something went wrong.");
 
-  const posted = (comment: BuildComment) => {
+  const posted = (comment: BuildComment | null) => {
+    // RP-08: it is in, and could not be read back: the conversation is read again.
+    if (!comment) return void queryClient.invalidateQueries({ queryKey: [COMMENTS_KEY, build.id] });
     appendComment(queryClient, build.id, comment);
     if (!comment.isHidden) updateEngagement(queryClient, build.id, { comments: 1 });
     bumpPartCount(queryClient, build.id, comment, 1);
@@ -396,10 +407,14 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   const own = scope ? threads.flatMap((thread) => [thread, ...thread.replies]).filter((row) => !isDeleted(row) && !row.isHidden) : [];
   const suggested = own.filter((row) => row.workKind === "suggestion").length;
 
+  /* RP-08: in a viewer's panel, whose ground is a tile's. */
+  const raised = inViewer && !phone;
+
   const composer = isLoggedIn ? (
     <Composer
       label={scope?.box}
       outputs={!scope}
+      raised={raised}
       boxRef={composerRef}
       attached={attached && attached !== scopeId ? { id: attached, name: placeOf(pieces?.get({ kind: "step", id: attached })) } : null}
       onDetach={() => setAttached(null)}
@@ -408,8 +423,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       workOn={workOn}
       directory={pieces}
       build={build}
-      onSubmit={async (input) => {
-        const comment = await addComment(threadId !== null ? { buildId: build.id, parentId: threadId, body: input.body } : { buildId: build.id, nodeId: attached ?? scopeId, ...(sessionKey !== null ? { sessionKey } : null), ...input });
+      onSubmit={async (input, own) => {
+        const comment = await postComment(threadId !== null ? { buildId: build.id, parentId: threadId, body: input.body } : { buildId: build.id, nodeId: attached ?? scopeId, ...(sessionKey !== null ? { sessionKey } : null), ...input }, inputsOf(own));
         bringIn();
         posted(comment);
         setAttached(null);
@@ -444,17 +459,18 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
         viewerId={viewerId}
         onUseThis={viewerId !== null && viewerId === builderId ? (comment) => navigate(`/compose/${build.id}?use=${comment.id}`) : undefined}
         canWrite={isLoggedIn}
-        onReply={async (parent, text) => {
-          const reply = await addComment({ buildId: build.id, parentId: parent.id, body: text });
+        onReply={async (parent, text, own) => {
+          const reply = await postComment({ buildId: build.id, parentId: parent.id, body: text }, inputsOf(own));
           bringIn();
           posted(reply);
         }}
-        onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text))}
+        onEdit={async (comment, text) => replaceComment(queryClient, build.id, await editComment(comment.id, text, carriesOwn(comment)))}
         onDelete={(comment) => setConfirming(comment)}
         onReport={(comment) => setReporting({ type: "comment", id: comment.id })}
         onRefused={refused}
         ringedId={rung}
         aboutStep={scopeId ?? undefined}
+        raised={raised}
       />
 
       {pages.hasNextPage && !scope ? (
@@ -472,7 +488,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     </>
   );
 
-  return (
+  const section = (
     <section
       id={id}
       ref={sectionRef}
@@ -547,6 +563,8 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       </Dialog>
     </section>
   );
+  // RP-08: what a comment's work opens stands over the viewer, and over its phone's sheet.
+  return inViewer ? <OverLayerContext.Provider value={LAYER.promptWindow}>{section}</OverLayerContext.Provider> : section;
 }
 
 /** RP-08: a quiet link at the right of the heading. */
@@ -563,6 +581,12 @@ function Beside({ words, onPress }: { words: string; onPress: () => void }) {
    The composer
    ──────────────────────────────────────────────────────────────────────────── */
 
+/** The text actions under a box, their words in line with it. */
+const ACTIONS: CSSProperties = { display: "flex", alignItems: "center", flexWrap: "wrap", marginInlineStart: -SPACE.xs };
+
+const inputsOf = (own: readonly OwnPiece[]) => own.map((piece) => piece.input);
+const carriesOwn = (comment: BuildComment) => (comment.ownWork?.length ?? 0) > 0;
+
 /** What the comment box sends to be posted: the words, the piece it is about, and what it carries. */
 type ComposerPost = Pick<AddCommentInput, "body" | "sessionKey" | "partKey" | "work"> & { nodeId?: string | null };
 
@@ -577,6 +601,7 @@ function Composer({
   build,
   label = "Add a comment",
   outputs = true,
+  raised,
   onSubmit,
   onRefused,
 }: {
@@ -584,6 +609,8 @@ function Composer({
   label?: string;
   /** Whether an output can be attached here. */
   outputs?: boolean;
+  /** RP-08: a tile stands one step up. */
+  raised: boolean;
   boxRef: React.MutableRefObject<HTMLTextAreaElement | null>;
   /** The old chip: the step the comment is about, when the database cannot hold a quote or a suggestion. */
   attached: { id: string; name: string | null } | null;
@@ -594,7 +621,7 @@ function Composer({
   workOn: boolean;
   directory: PieceDirectory | null;
   build: { id: string; slug: string };
-  onSubmit: (input: ComposerPost) => Promise<void>;
+  onSubmit: (input: ComposerPost, own: readonly OwnPiece[]) => Promise<void>;
   onRefused: (error: unknown) => void;
 }) {
   const [text, setText] = useKeptState("box", "");
@@ -602,6 +629,7 @@ function Composer({
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
   const phone = useIsPhone();
+  const own = useOwnWorkInBox("box", !work || work.kind === "offer");
   const words = text.trim().length > 0;
 
   const live = work && work.kind !== "output" ? directory?.get(work.piece) ?? null : null;
@@ -610,11 +638,12 @@ function Composer({
     secrets.length > 0
       ? false
       : !work || work.kind === "quote" || work.kind === "offer"
-      ? words
+      ? words || own.pieces.length > 0
       : work.kind === "suggestion"
         ? live !== null && suggestionIsChange(live.snapshot, work)
         : outputFile(work) !== null;
 
+  const offersOutput = outputs && workOn && (work === null || work.kind === "offer") && own.pieces.length === 0;
   const attach = (how: "image" | "file" | "text") => {
     setProblem(null);
     if (how === "text") {
@@ -661,12 +690,14 @@ function Composer({
     event.preventDefault();
     if (!ready || sending) return;
     setSending(true);
+    own.say(null);
     try {
-      await onSubmit(await toPost());
+      await onSubmit(await toPost(), own.pieces);
       setText("");
+      if (own.offered) own.clear();
     } catch (error) {
       // An upload that did not go has told the reader already; what they typed stays in the box.
-      if (!(error instanceof Error && error.message === "upload")) onRefused(error);
+      if (!own.refused(error) && !(error instanceof Error && error.message === "upload")) onRefused(error);
     } finally {
       setSending(false);
     }
@@ -701,7 +732,14 @@ function Composer({
       />
       <GrowingCommentBox boxRef={boxRef} buildSlug={build.slug} label={label} value={text} onChange={setText} placeholder={work?.kind === "suggestion" ? "Add a note" : label} ready={ready} sending={sending} />
       <SecretLines secrets={secrets} />
-      {outputs && workOn && (work === null || work.kind === "offer") ? <OutputActions onPick={attach} phone={phone} /> : null}
+      {/* Attach work is first, so it keeps its place, and its menu's, when what is attached puts the others away. */}
+      {offersOutput || own.offered ? (
+        <div style={ACTIONS}>
+          <AttachToComment box={own} phone={phone} />
+          {offersOutput ? <OutputActions onPick={attach} phone={phone} /> : null}
+        </div>
+      ) : null}
+      <ChosenForComment box={own} phone={phone} raised={raised} />
       {problem ? (
         <p role="alert" data-testid="work-problem" style={{ ...body, color: t.text, margin: 0 }}>
           {problem}
@@ -727,7 +765,7 @@ interface ListProps {
   /** CS-08: the builder's Use this on an open suggestion; absent for everyone else. */
   onUseThis?: (comment: BuildComment) => void;
   canWrite: boolean;
-  onReply: (parent: CommentThread, text: string) => Promise<void>;
+  onReply: (parent: CommentThread, text: string, own: readonly OwnPiece[]) => Promise<void>;
   onEdit: (comment: BuildComment, text: string) => Promise<void>;
   onDelete: (comment: CommentThread | BuildComment) => void;
   /** RC-P17b: report somebody else's comment. */
@@ -737,6 +775,8 @@ interface ListProps {
   ringedId?: string | null;
   /** ST-02: the rows are all about one step, which the heading above has said: none says "on Step 6", and none is no line. */
   aboutStep?: string;
+  /** RP-08: a tile stands one step up. */
+  raised: boolean;
 }
 
 function CommentList(props: ListProps) {
@@ -796,7 +836,8 @@ function CommentList(props: ListProps) {
 function Thread({ thread, ...props }: { thread: CommentThread } & ListProps) {
   const replyKey = `reply ${thread.id}`;
   const kept = useKept<string>(replyKey);
-  const [replying, setReplying] = useState(() => kept.read() !== undefined);
+  const keptWork = useKept<readonly OwnPiece[]>(`${replyKey} work`);
+  const [replying, setReplying] = useState(() => kept.read() !== undefined || keptWork.read() !== undefined);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
@@ -832,9 +873,11 @@ function Thread({ thread, ...props }: { thread: CommentThread } & ListProps) {
                 slug={props.slug}
                 label={`Reply to ${nameOf(thread)}`}
                 submitLabel="Post reply"
+                attach
+                raised={props.raised}
                 onCancel={() => setReplying(false)}
-                onSubmit={async (text) => {
-                  await props.onReply(thread, text);
+                onSubmit={async (text, own) => {
+                  await props.onReply(thread, text, own);
                   setReplying(false);
                 }}
                 onRefused={props.onRefused}
@@ -865,11 +908,12 @@ function CommentItem({
   onUseThis,
   ringedId,
   aboutStep,
+  raised,
 }: {
   comment: BuildComment;
   onReplyPress?: () => void;
   onDelete: () => void;
-} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis" | "aboutStep">) {
+} & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis" | "aboutStep" | "raised">) {
   const editKey = `edit ${comment.id}`;
   const kept = useKept<string>(editKey);
   const [editing, setEditing] = useState(() => kept.read() !== undefined);
@@ -955,6 +999,7 @@ function CommentItem({
             label="Edit your comment"
             submitLabel="Save"
             initial={comment.body}
+            mayBeEmpty={carriesOwn(comment)}
             onCancel={() => setEditing(false)}
             onSubmit={async (text) => {
               await onEdit(comment, text);
@@ -987,6 +1032,8 @@ function CommentItem({
             {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} /> : null}
           </>
         )}
+        {/* RP-08: the writer's own work. An edit changes the words and not this. */}
+        <CommentOwnWork comment={comment} phone={phone} raised={raised} />
 
         {!editing && (onReplyPress || own || canReport || canUse) ? (
           <div
@@ -1018,6 +1065,9 @@ function InlineBox({
   label,
   submitLabel,
   initial = "",
+  attach = false,
+  raised = false,
+  mayBeEmpty = false,
   onCancel,
   onSubmit,
   onRefused,
@@ -1028,8 +1078,13 @@ function InlineBox({
   label: string;
   submitLabel: string;
   initial?: string;
+  /** RP-08: work can go with it: a reply's, and not an edit's. */
+  attach?: boolean;
+  raised?: boolean;
+  /** RP-08: there is work with it, so it needs no words. */
+  mayBeEmpty?: boolean;
   onCancel: () => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (text: string, own: readonly OwnPiece[]) => Promise<void>;
   onRefused: (error: unknown) => void;
 }) {
   const [text, setText, drop] = useKeptState(keep, initial);
@@ -1037,7 +1092,8 @@ function InlineBox({
   const phone = useIsPhone();
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
   const secrets = commentSecrets(text, null);
-  const empty = text.trim().length === 0 || secrets.length > 0;
+  const own = useOwnWorkInBox(keep, attach);
+  const empty = (text.trim().length === 0 && own.pieces.length === 0 && !mayBeEmpty) || secrets.length > 0;
 
   useEffect(() => {
     boxRef.current?.focus();
@@ -1047,11 +1103,13 @@ function InlineBox({
     event.preventDefault();
     if (empty || sending) return;
     setSending(true);
+    own.say(null);
     try {
-      await onSubmit(text);
+      await onSubmit(text, own.pieces);
       drop();
+      own.clear();
     } catch (error) {
-      onRefused(error);
+      if (!own.refused(error)) onRefused(error);
     } finally {
       setSending(false);
     }
@@ -1061,11 +1119,17 @@ function InlineBox({
     <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <ReferenceBox boxRef={boxRef} label={label} value={text} onChange={setText} buildSlug={slug} />
       <SecretLines secrets={secrets} />
+      {own.offered ? (
+        <div style={ACTIONS}>
+          <AttachToComment box={own} phone={phone} />
+        </div>
+      ) : null}
+      <ChosenForComment box={own} phone={phone} raised={raised} />
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs }}>
         <Button type="submit" variant="outline" disabled={empty || sending} style={secondary(phone)}>
           {submitLabel}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => (drop(), onCancel())} style={{ minHeight: target(phone) }}>
+        <Button type="button" variant="ghost" onClick={() => (drop(), own.clear(), onCancel())} style={{ minHeight: target(phone) }}>
           Cancel
         </Button>
       </div>

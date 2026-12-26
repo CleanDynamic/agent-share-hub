@@ -24,6 +24,7 @@ import type { PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
 import { keptLine } from "@/lib/openbuilds/copyKept";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 import { copyNames, type OwnWork } from "@/lib/reposts/ownWork";
+import { useBackCloses } from "@/lib/routing/backLayers";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -57,6 +58,8 @@ const toCopy = (work: OwnWork): PieceToCopy | null => {
 };
 
 export function CopyReader({ work, at = null, returnTo, onClose }: CopyReaderProps) {
+  // One layer at a time: over a viewer, or its comments' sheet, Back closes the copy alone.
+  useBackCloses(onClose);
   const phone = useIsPhone();
   const theme = useResolvedTheme();
   const close = useInteractive<HTMLButtonElement>();

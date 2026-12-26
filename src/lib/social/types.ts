@@ -85,6 +85,21 @@ export interface BuildCommentRow {
   used_by?: string | null;
   deleted_at?: string | null;
   author?: CommentAuthorRow | CommentAuthorRow[] | null;
+  /** RP-08: the writer's own work. Absent until that migration is applied. */
+  work?: CommentOwnWorkRow[] | null;
+}
+
+/** RP-08: one piece of the writer's own on a comment (supabase/migrations/20270115120300_rp02_comment_work.sql). */
+export interface CommentOwnWorkRow {
+  position: number;
+  kind: "build" | "session" | "step";
+  build_id: string | null;
+  session_key: string | null;
+  node_id: string | null;
+  snapshot: Record<string, unknown> | null;
+  removed: "step" | "session" | "build" | null;
+  /** The build it is from, to a reader who can open it: null while it is someone else's draft. */
+  build?: { slug: string | null; title: string | null; status: string | null } | null;
 }
 
 // =============================================================================
@@ -138,6 +153,21 @@ export interface BuildComment {
   usedBy?: string | null;
   /** Set when the author deleted a comment that has replies: its words and work are gone and the replies stay. */
   deletedAt?: string | null;
+  /** RP-08: the writer's own builds, sessions and steps, in the order they were attached. Absent where the database holds none. */
+  ownWork?: CommentOwnWork[];
+}
+
+/** RP-08: one of them. A draft's is the copy (`snapshot`) made when it was posted; posted work is named and is read as it is now. */
+export interface CommentOwnWork {
+  position: number;
+  kind: "build" | "session" | "step";
+  buildId: string | null;
+  sessionKey: string | null;
+  nodeId: string | null;
+  snapshot: Record<string, unknown> | null;
+  /** What went, when the piece did. */
+  removed: "step" | "session" | "build" | null;
+  build: { slug: string | null; title: string | null; status: string | null } | null;
 }
 
 /** A top-level comment and the replies to it, both oldest first. */

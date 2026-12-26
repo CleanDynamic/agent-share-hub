@@ -33,7 +33,7 @@ const EDIT = "(?:Edit|Suggest an edit)";
 
 const PANELS: readonly Panel[] = [
   { name: "picture", waitsFor: "panel", press: (page) => page.locator("[data-open-viewer]").first().click(), title: posted.title, actions: ["Rebuild", "Like", "Save", "Share"], pills: ["Comment", "Rebuild", "Like", "Save"], placeholder: /^Add a comment$/ },
-  { name: "step", waitsFor: "panel", press: (page) => pressPiece(page, S.engine, N[9], "Write the engine from the rules table"), title: "Write the engine from the rules table", actions: [EDIT, "Rebuild", "Copy", "Save"], pills: ["Comment", EDIT, "Rebuild", "Save"], placeholder: /^Comment on Step \d+$/ },
+  { name: "step", waitsFor: "panel", press: (page) => pressPiece(page, S.engine, N[9], "Write the engine from the rules table"), title: "Write the engine from the rules table", actions: [EDIT, "Copy", "Save"], pills: ["Comment", EDIT, "Copy", "Save"], placeholder: /^Comment on Step \d+$/ },
   { name: "suggestion", waitsFor: "suggestion", press: (page) => pressSuggestion(page, TOMS), title: "Tom Okafor", actions: ["Open Step", "Copy", "Copy link", "Report"], pills: null, placeholder: /^Reply to @tom$/ },
   { name: "output", waitsFor: "output", press: (page) => pressPiece(page, S.artifact, OUTPUTS.html.node, OUTPUTS.html.name), title: OUTPUTS.html.name, actions: ["Download", "Save", "Share", "Copy link"], pills: ["Comment", "Download", "Share", "Save"], placeholder: /^Comment on Step \d+$/ },
   { name: "result", waitsFor: "result", press: (page) => pressWords(page, "The calculator in daily use on the planning desk", { exact: false }), title: posted.title, actions: ["Open", "Copy link", "Rebuild", "Save"], pills: ["Comment", "Rebuild", "Open", "Save"], placeholder: /^Add a comment$/ },

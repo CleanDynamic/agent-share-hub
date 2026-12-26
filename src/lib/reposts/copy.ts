@@ -104,6 +104,11 @@ export const REPOST_COPY = {
     copied: "Copied.",
     addToDraft: "Add to a draft",
   },
+  /** RP-08: the same, on a build's comment. */
+  comment: {
+    tooMany: (most: number) => `A comment holds ${most} pieces of work.`,
+    noPart: "A part can't go on a comment. Attach one of its sessions instead.",
+  },
   /** RP-06: a thread: written, on a card and on its page. */
   thread: {
     add: "Add another post",
