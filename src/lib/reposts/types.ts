@@ -1,5 +1,5 @@
-// RP-02: the shapes of a repost, as the migrations store and answer them (supabase/migrations/20270115120000 to 20270115120400_rp02_*). They
-// are newer than src/integrations/supabase/types.ts, which is generated from the live database, so they are written here, column for column.
+// RP-02: the shapes of a repost, as the migrations store and answer them (supabase/migrations/20270115120000 to 20270115120400_rp02_*),
+// column for column. src/integrations/supabase/types.ts, generated from the live database, says text where these say which words.
 // If the two disagree, the migration is right.
 
 import type { AttachmentInput } from "@/lib/openbuilds/attach";

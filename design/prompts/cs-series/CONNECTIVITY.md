@@ -247,11 +247,11 @@ CM series (`design/prompts/cm-series/`): words the community side changes. Each 
 | What helped? | The question asked when a post is marked Answered |
 | Report this work | Reporting a piece of shared work to the space's moderators |
 
-Nothing ranks on the community side: posts, replies, spaces and people are ordered by time or by name, never by likes, replies, members or activity. The counts shown are comments, suggestions, rebuilds, saves, likes, followers and, on a post, replies. No dislike, no rating, no member count, no "popular" or "busy".
+Nothing ranks on the community side: posts, replies, spaces and people are ordered by time or by name, never by likes, replies, members or activity. The counts shown are comments, suggestions, rebuilds, reposts, saves, likes, followers and, on a post, replies. No dislike, no rating, no member count, no "popular" or "busy".
 
 ### Reposts and threads (RP series)
 
-RP series (`design/prompts/rp-series/`, `design/reference/reposts/README.md`). RP-00 added the words; each screen changes in the RP prompt that draws it, and nothing shows until the series' tables are there.
+RP series (`design/prompts/rp-series/`, `design/reference/reposts/README.md`). RP-02's tables have been there since 25 December 2026. The words are in `REPOST_COPY` (`src/lib/reposts/copy.ts`), and a test fails on any that is out.
 
 | Word | Means |
 | --- | --- |
@@ -261,7 +261,9 @@ RP series (`design/prompts/rp-series/`, `design/reference/reposts/README.md`). R
 | Attach work | Put your own build, session or step in a post, reply or comment |
 | Snapshot | The copy of a draft's piece, with its day |
 
-On screen: Repost, Undo repost, Add your words, Add another post, Add to the thread, Attach work, This step, This session, Whole build, Their post, Followers, Post 3 of 3, 1 earlier post, Hide earlier posts, End of session, Previous session, Next session, Back to the session. "Tom Okafor reposted", "Tom Okafor and Ana Reyes reposted", "Tom Okafor and 4 others reposted", "You reposted", "Reposted by the builder".
+On screen: Repost, Undo repost, Add your words, Add another post, Add to the thread, Attach work, This step, This session, Whole build, Their post, This post, Followers, Post 3 of 3, 1 earlier post, Hide earlier posts, Reposts (a profile's filter), Next post, Delete post, Delete thread, Remove my work from this post, Open step, Open session, Open build, Open rebuild, Open post, End of session, Previous session, Next session, Back to the session. "Tom Okafor reposted", "Tom Okafor and Ana Reyes reposted", "Tom Okafor and 4 others reposted", "You reposted", "Reposted by the builder".
+
+When what was reposted isn't as it was: Changed since, 5 steps now, This step changed. When it can't be shown: Step removed, Session removed, Build removed, Removed by the builder, Post removed, Post hidden, Step hidden, Post unavailable, Post from someone you blocked. The last names nobody, and "unavailable" is all that someone who was blocked is told.
 
 "Quote" stays the word for a comment that quotes a piece. A post's replies used to be called its thread; that switch says Replies since CM, so Thread is free to mean this.
 
@@ -419,15 +421,15 @@ Every page shows the same piece the same way and links to its address.
 | Build page `/b2/<slug>` | The title and the post, open, each able to fold; in the head Rebuild, Copy, Download (`<slug>.md` for an AI, or the file to import), Save and Share, then Lineage only when there is a family, and Compare with the original on a rebuild; no Like and no Comment. The build by part and session, every session one row and folded, opened one at a time or by Expand all; every step with its menu and count, shown in full in place with Show all; any suggestion used on it. What you need grouped by kind, each row with its logo; picking a row lights the steps that use it, picking a step lights what it uses. The Map with Details beside it at 1024 and up: a click fills Details, a double click opens the step. The comments at the foot, their count as the heading; the build's rebuilds |
 | Composer `/compose` | Your drafts, with pieces added from others marked "From … by @…"; suggestions to use side by side; rebuilds with Changed, Added, Removed and Moved marked on each step |
 | Drafts `/drafts` | Your drafts, and Sessions sent in by the connector |
-| Home `/` | Builds, rebuilds (with their note and first Δ line) and posts from people you follow or everyone. One item per build for new comments, shown only to the builder and to people who commented on that build |
+| Home `/` | Builds, rebuilds (with their note and first Δ line) and posts from people you follow or everyone; in Following, also what they reposted, once each with who did in a line over it. Reposts with words are in both. One item per build for new comments, shown only to the builder and to people who commented on that build |
 | Builds `/builds` | Every build; filters by what was built, harness, model; a Rebuilt view |
 | OpenBuilds `/openbuilds` | Spaces, posts and replies, carrying work of any size |
 | Library `/library` | Saved builds and pieces, in collections, each linking to its address; an "edited" note when a saved build changes |
-| Profile `/profile/<handle>` | A person's builds, rebuilds, posts and replies |
+| Profile `/profile/<handle>` | A person's builds, rebuilds, posts, reposts and replies |
 | Activity `/notifications` | What happened to your work, each row linking to the piece |
 | The connector `/connect` | An MCP server that sends a harness conversation to Sessions on Drafts |
 
-Counts shown anywhere are social counts only: comments, suggestions, rebuilds, saves, likes, followers. Each shows on the thing it counts, in the same words on every page, and only when it's above zero.
+Counts shown anywhere are social counts only: comments, suggestions, rebuilds, reposts, saves, likes, followers. Each shows on the thing it counts, in the same words on every page, and only when it's above zero.
 
 One exception: a Library item says "Used in n" (the builds, and topics, a saved piece has been put into). It is about the saver's own work, not how popular a thing is, so it stays.
 
