@@ -30,7 +30,7 @@ import { FIGTREE } from "@/lib/theme/type";
 
 import { MoreOf } from "./MoreOf";
 import { PlaceInThread, PostOriginal, wordsHref } from "./PostOriginal";
-import { By, QuietLink, oneLine, small } from "./repostParts";
+import { By, Gone, QuietLink, oneLine, small } from "./repostParts";
 import { useReposts } from "./repostsContext";
 import { replyAnchor } from "@/lib/reposts/threads";
 import { WordsText, cutAt } from "./WordsText";
@@ -101,27 +101,19 @@ function EarlierToggle({ open, count, size, onToggle }: { open: boolean; count: 
 /** The one thing it is all about, or one line where it isn't there any more. */
 function Under({ original, size, live, place }: { original: RepostOriginal; size: XSize; live: boolean; place?: ThreadPlace }) {
   if (original.of === "post") {
-    return original.state === "ok" ? <PostOriginal words={original} live={live} place={place} /> : <NotThere>{REPOST_COPY.withheld[original.state]}</NotThere>;
+    return original.state === "ok" ? <PostOriginal words={original} live={live} place={place} /> : <Gone>{REPOST_COPY.withheld[original.state]}</Gone>;
   }
-  if (original.state !== "ok") return <NotThere>{REPOST_COPY.withheldWork(original.of, original.state)}</NotThere>;
-  const { of, buildId, buildSlug, buildTitle, postedAt, nodeId, sessionKey, snapshot, builder } = original;
+  if (original.state !== "ok") return <Gone>{REPOST_COPY.withheldWork(original.of, original.state)}</Gone>;
+  const { of, buildId, buildSlug, buildTitle, postedAt, nodeId, sessionKey, seenSteps, snapshot, builder } = original;
   return (
     <Suspense fallback={<TilePlace />}>
-      <Original work={{ of, buildId, slug: buildSlug, title: buildTitle, postedAt, nodeId, sessionKey, snapshot, builder }} size={size} live={live} />
+      <Original work={{ of, buildId, slug: buildSlug, title: buildTitle, postedAt, nodeId, sessionKey, seenSteps, snapshot, builder }} size={size} live={live} />
     </Suspense>
   );
 }
 
 /** A tile's place while it is on its way. */
 const TilePlace = () => <div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 200 }} />;
-
-function NotThere({ children }: { children: string }) {
-  return (
-    <div data-testid="original-gone" style={{ background: t.module, borderRadius: 14, padding: "12px 14px" }}>
-      <p style={small(t.text2)}>{children}</p>
-    </div>
-  );
-}
 
 /** Where the original opens, for More. */
 function openOriginal(original: RepostOriginal): MoreItem[] {

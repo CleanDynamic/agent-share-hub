@@ -23,8 +23,8 @@ import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
 
-import { BOX, Gone, Original, SessionFace, TILE_LINES, Waiting } from "./Original";
-import { QuietLink, small, type Goes } from "./repostParts";
+import { BOX, Original, SessionFace, TILE_LINES, Waiting } from "./Original";
+import { Gone, QuietLink, small, type Goes } from "./repostParts";
 import type { OwnWorkRead } from "./useOwnWork";
 
 const CopyReader = lazy(() => import("./CopyReader"));

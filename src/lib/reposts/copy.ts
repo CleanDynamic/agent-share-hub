@@ -67,6 +67,24 @@ export const REPOST_COPY = {
     if (state === "hidden") return `${name[of]} hidden`;
     return `${name[state]} removed`;
   },
+  /** RP-09: the work isn't as it was passed on. "Changed since · See Step 4 now"; a session is live, so it says how many steps it has. */
+  changed: "Changed since",
+  stepsNow: (count: number) => `${count} ${count === 1 ? "step" : "steps"} now`,
+  /** RP-09: in the window, when the step was edited while the words were being written. */
+  changedHere: "This step changed.",
+  /** RP-09: the build couldn't be read, which isn't the same as gone. */
+  unread: "Couldn't load this build.",
+  step: (number: string) => `Step ${number}`,
+  theStep: "the step",
+  /** RP-09: its builder takes it out of someone's post. */
+  removeWork: {
+    item: "Remove my work from this post",
+    ask: "Remove your work from this post?",
+    line: "The words stay. You can't put it back in this post.",
+    remove: "Remove",
+    done: "Your work is out of that post.",
+    failed: "Couldn't remove your work. Try again.",
+  },
   /** RP-04: the words between the newest and the original. */
   earlier: (count: number) => `${count} earlier ${count === 1 ? "post" : "posts"}`,
   hideEarlier: "Hide earlier posts",
