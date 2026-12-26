@@ -3,7 +3,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-import { DESKTOP, PHONE, SIZES, noSideways, openCommunity, openFollowing, said, sizeOf } from "./shared";
+import { DESKTOP, SIZES, noSideways, openCommunity, openFollowing, said, sizeOf, words } from "./shared";
 import { readSample } from "./sample";
 
 const OUT = "design/audits/rp/rp-03";
@@ -74,7 +74,7 @@ test.describe("reposting from the feed", () => {
     await openFollowing(page);
     await first(page).focus();
     await page.keyboard.press("Enter");
-    await expect(send(page)).toBeFocused();
+    await expect(words(page)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(window_(page)).toHaveCount(0);
     await expect(first(page)).toBeFocused();
@@ -83,10 +83,12 @@ test.describe("reposting from the feed", () => {
     const step = page.getByTestId("reposted-piece").first();
     await arrows(step).focus();
     await page.keyboard.press("Enter");
-    await expect(send(page)).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await page.keyboard.press("Shift+Tab");
-    await expect(page.getByTestId("repost-what")).toBeFocused();
+    await expect(words(page)).toBeFocused();
+    await send(page).focus();
+    for (const control of ["repost-attach", "repost-who", "repost-what"]) {
+      await page.keyboard.press("Shift+Tab");
+      await expect(page.getByTestId(control)).toBeFocused();
+    }
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menuitemradio", { name: /This step/ })).toBeFocused();
     await page.keyboard.press("ArrowDown");
@@ -181,7 +183,7 @@ test.describe("over the step viewer", () => {
 
       await page.evaluate(() => window.dispatchEvent(new Event("reposts:open")));
       await expect(window_(page)).toBeVisible();
-      await expect(send(page)).toBeFocused();
+      await expect(size.phone ? send(page) : words(page)).toBeFocused();
       // The step can't change underneath.
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowDown");

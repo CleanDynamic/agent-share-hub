@@ -48,6 +48,7 @@ test.describe("the reposts walk", () => {
   for (const { prompt, name, pictures } of [
     { prompt: "RP-03", name: "the line in Following, and the window", pictures: ["01-feed", "02-feed-light", "06-window"] },
     { prompt: "RP-04", name: "words, stacking and what is reposted", pictures: ["03-stacking-step", "04-stacking-session", "05-stacking-build", "07-window-switch", "08-window-session", "09-window-to", "10-window-leave"] },
+    { prompt: "RP-05", name: "your own work, and opening a copy", pictures: ["12-attach-menu", "17-reply-with-draft-step", "18-copy-open"] },
   ]) {
     for (const size of SIZES) {
       test(`${prompt}: ${name}, ${size.name}`, async ({ browser }) => {
@@ -56,7 +57,6 @@ test.describe("the reposts walk", () => {
       });
     }
   }
-  test.fixme("RP-05: your own work, and opening a copy (12, 17, 18)", () => {});
   test.fixme("RP-06: threads (11, 13 to 16, 19)", () => {});
   test.fixme("RP-07: a whole session in the viewer (21 to 24)", () => {});
   test.fixme("RP-08: steps, sessions and comments (20)", () => {});
