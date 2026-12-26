@@ -27,7 +27,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import type { ReaderBuildView } from "@/pages/site/build/readerView";
 
-import type { StepViewerSource, StepViewerView } from "../stepViewer/stepViewerSource";
+import { StepViewerGoProvider, type StepViewerSource, type StepViewerView } from "../stepViewer/stepViewerSource";
 import { SessionBar, onPage } from "./SessionBar";
 import { SessionScroll, type SessionPlace, type SessionScrollHandle, type SessionScrollProps } from "./SessionScroll";
 import { SESSION_VIEWER_COPY, sessionLine, sessionName } from "./sessionViewerCopy";
@@ -50,6 +50,8 @@ export interface SessionViewerProps {
   onClosed: () => void;
   /** After the last session, where the build has a result. */
   onResult?: (from: HTMLElement) => void;
+  /** RP-08: a step of it, on its own in the step viewer, over this. */
+  onOpenStep?: (id: string, from: HTMLElement) => void;
 }
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -115,7 +117,7 @@ interface Visit {
   n: number;
 }
 
-export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onResult }: SessionViewerProps) {
+export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onResult, onOpenStep }: SessionViewerProps) {
   const phone = useIsPhone();
   const location = useLocation();
   const { build } = source;
@@ -160,6 +162,16 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
     if (visit.n > 0 && (!now || now === document.body || !content.current?.contains(now) || now === content.current || now.style.visibility === "hidden")) scroll.current?.focus();
   }, [visit.n]);
 
+  /* RP-08: a step pressed in its comments opens over it, as its number does. */
+  const goInside = useCallback(
+    (slug: string, id: string) => {
+      if (slug !== build.slug || !onOpenStep) return false;
+      onOpenStep(id, document.activeElement as HTMLElement);
+      return true;
+    },
+    [build.slug, onOpenStep],
+  );
+
   /* A link followed from inside it: the page moves, so the viewer is done. */
   const here = useRef(location.key);
   useEffect(() => {
@@ -196,7 +208,7 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
   const column = (
     <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
       <SessionBar key={session.key} session={session} at={reading} phone={phone} onPrevious={onPrevious} onNext={onNext} onStep={onStep} />
-      <Scroll key={visit.n} ref={scroll} session={drawn} view={reader} build={build} phone={phone} start={visit.start} onReading={setReading} after={end} testId="session-scroll" />
+      <Scroll key={visit.n} ref={scroll} session={drawn} view={reader} build={build} phone={phone} start={visit.start} onReading={setReading} onOpenStep={onOpenStep} after={end} testId="session-scroll" />
       {phone ? (
         <div data-testid="session-foot" style={{ flex: "none", background: t.module, borderTop: PANEL_RULE, padding: "10px 16px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 10 }}>
           <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color: t.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessionLine(session)}</p>
@@ -208,39 +220,41 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
 
   return (
     <div style={{ display: "contents" }} onClick={stop} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
-      <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
-        <Dialog.Portal>
-          <Dialog.Content
-            ref={content}
-            aria-describedby={undefined}
-            data-testid="session-viewer"
-            data-viewer-shape={phone ? "phone" : "desktop"}
-            data-session-key={session.key}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              scroll.current?.focus();
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              onClosed();
-            }}
-            style={{ position: "fixed", inset: 0, zIndex: 60, background: t.bg, color: t.text, fontFamily: FIGTREE, display: "flex", outline: "none", paddingTop: "env(safe-area-inset-top)" }}
-          >
-            <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", margin: 0 }}>{sessionName(session)}</Dialog.Title>
-            {column}
-            {phone ? null : (
-              <aside aria-label={SESSION_VIEWER_COPY.panel} data-viewer-panel="" style={{ flex: "none", width: VIEWER_DESKTOP.panelWidth, boxSizing: "border-box", padding: PANEL.side, background: t.module, borderLeft: PANEL_RULE, overflowY: "auto", overscrollBehavior: "contain" }}>
-                <ViewerPanel index={index} count={sessions.length} describe={(which) => describe(sessions[which], build)} actions={actions.panel} conversation={build.published ? conversation(session, false) : null} />
-              </aside>
-            )}
-            {sheet ? (
-              <ConversationSheet title={sessionName(session)} focusBox onClose={closeSheet} returnTo={sheet}>
-                {conversation(session, true)}
-              </ConversationSheet>
-            ) : null}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <StepViewerGoProvider value={goInside}>
+        <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
+          <Dialog.Portal>
+            <Dialog.Content
+              ref={content}
+              aria-describedby={undefined}
+              data-testid="session-viewer"
+              data-viewer-shape={phone ? "phone" : "desktop"}
+              data-session-key={session.key}
+              onOpenAutoFocus={(event) => {
+                event.preventDefault();
+                scroll.current?.focus();
+              }}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                onClosed();
+              }}
+              style={{ position: "fixed", inset: 0, zIndex: 60, background: t.bg, color: t.text, fontFamily: FIGTREE, display: "flex", outline: "none", paddingTop: "env(safe-area-inset-top)" }}
+            >
+              <Dialog.Title style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", margin: 0 }}>{sessionName(session)}</Dialog.Title>
+              {column}
+              {phone ? null : (
+                <aside aria-label={SESSION_VIEWER_COPY.panel} data-viewer-panel="" style={{ flex: "none", width: VIEWER_DESKTOP.panelWidth, boxSizing: "border-box", padding: PANEL.side, background: t.module, borderLeft: PANEL_RULE, overflowY: "auto", overscrollBehavior: "contain" }}>
+                  <ViewerPanel index={index} count={sessions.length} describe={(which) => describe(sessions[which], build)} actions={actions.panel} conversation={build.published ? conversation(session, false) : null} />
+                </aside>
+              )}
+              {sheet ? (
+                <ConversationSheet title={sessionName(session)} focusBox onClose={closeSheet} returnTo={sheet}>
+                  {conversation(session, true)}
+                </ConversationSheet>
+              ) : null}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </StepViewerGoProvider>
     </div>
   );
 }

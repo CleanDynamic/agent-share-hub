@@ -157,9 +157,9 @@ export function ViewerBlock({ item, pills, decision, box, current, over = false 
         {context ? <ContextLine context={context} style={quiet(BLOCK.contextSize, BLOCK.contextLine)} /> : null}
         {title ? (
           <TitleRow menu={menu} line={BLOCK.titleLine}>
-          <h2 title={title} style={{ margin: 0, minWidth: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
-            {title}
-          </h2>
+            <h2 title={title} style={{ margin: 0, minWidth: 0, fontFamily: FIGTREE, fontSize: BLOCK.titleSize, lineHeight: `${BLOCK.titleLine}px`, fontWeight: BLOCK.titleWeight, color: PICTURE_INK, display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: BLOCK.titleLines, overflow: "hidden", overflowWrap: "anywhere" }}>
+              {title}
+            </h2>
           </TitleRow>
         ) : null}
         {meta ? <p data-viewer-meta="" style={quiet(BLOCK.metaSize, BLOCK.metaLine)}>{meta}</p> : null}

@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 import { readSample } from "./sample";
-import { SCENES, openStep, stepSays, stepViewer } from "./scenes";
+import { SCENES, allDrawn, openStep, session, sessionScroll, stepSays, stepViewer } from "./scenes";
 import { DESKTOP, PHONE, SIZES, noSideways, openCommunity, repostWindow, said, words, type Size } from "./shared";
 
 const OUT = "design/audits/rp/rp-08";
@@ -94,6 +94,57 @@ for (const size of SIZES) {
       await page.goBack();
       await expect(post).toHaveCount(0);
       expect(await onStep(page)).toBe(STEP[9]);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  });
+}
+
+for (const size of SIZES) {
+  test.describe(size.name, () => {
+    test("step to session to step, and out one layer at a time", async ({ browser }) => {
+      test.setTimeout(150_000);
+      const { ctx, page, errors } = await openCommunity(browser, size);
+      const { STEP, SESSION } = await readSample();
+      const link = () => stepSays(page, size).getByRole("link", { name: "Session 3" });
+      const reading = page.getByTestId("session-reading");
+      await openStep(page);
+      // By keyboard from 768, by touch below it.
+      const press = async (at: Locator) => (size.phone ? at.tap() : (await at.focus(), page.keyboard.press("Enter")));
+      const out = () => (size.phone ? page.goBack() : page.keyboard.press("Escape"));
+
+      await press(link());
+      await expect(session(page)).toHaveAttribute("data-session-key", SESSION.engine);
+      await allDrawn(page);
+      await expect(reading).toHaveText("Step 4 · 1 of 3");
+      // Somewhere else in the session, then one of its steps on its own.
+      const number = sessionScroll(page).getByRole("button", { name: "Open Step 5" });
+      await number.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const line = await sessionScroll(page).evaluate((node) => node.scrollTop);
+      expect(line).toBeGreaterThan(0);
+      await press(number);
+      await expect(stepViewer(page)).toBeVisible();
+      expect(await onStep(page)).toBe(STEP[11]);
+
+      // One layer: the step. The session is on the same line.
+      await out();
+      await expect(stepViewer(page)).toHaveCount(0);
+      await expect(session(page)).toBeVisible();
+      expect(await sessionScroll(page).evaluate((node) => node.scrollTop)).toBe(line);
+      await expect(number).toBeFocused();
+
+      // Again, and "Session 3" goes back to the session it was opened in.
+      await press(number);
+      await press(link());
+      await expect(stepViewer(page)).toHaveCount(0);
+      await expect(session(page)).toBeVisible();
+      await expect(reading).toHaveText("Step 5 · 2 of 3");
+
+      // The last layer, then the page: the step this began from made way for the one opened in the session.
+      await out();
+      await expect(session(page)).toHaveCount(0);
+      await expect(stepViewer(page)).toHaveCount(0);
+      await expect(page).toHaveURL(HERE);
       expect(errors).toEqual([]);
       await ctx.close();
     });

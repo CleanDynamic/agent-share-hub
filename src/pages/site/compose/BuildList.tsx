@@ -152,8 +152,9 @@ import type { MapTilePart } from "@/lib/build/mapLayout";
 import { settingsRowsOf } from "@/lib/build/mapInside";
 import type { Attachment } from "@/lib/build/attachments";
 import { RouteBuildContext, RouteLine, SubagentBody, SubagentEyebrow } from "./RouteLine";
+import { StepNumber } from "./StepNumber";
 import { toolsUsedIn } from "@/lib/build/route";
-import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, NumberBadge, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
+import { ConnectionMark, BOX_ROWS, BoxRow, FOOT_LINK, KeyText, LIST_BOX, TEXT_LINK_BOX, textLinkBox, MarkedName, listRow, RUN, SmallCodeWell, TILE_EYEBROW, TILE_HEAD, TILE_INDENT, TILE_TEXT, TILE_TITLE, TileOptions, drawsGroup, groupCounts, tileStyle as tileCard } from "./tileRecipes";
 
 /** CA-15b: a tile's body and foot sit 34 in, under its title. */
 /* Prompt 23: a tile's lines stand under its title at TILE_INDENT on a computer; on a phone the title row stands above them and
@@ -1948,7 +1949,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
       <div data-testid="tile-head-phone" style={{ display: "flex", flexDirection: "column", gap: space[1], minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: space[2], minWidth: 0 }}>
           {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
-          <NumberBadge selected={selected}>{badge}</NumberBadge>
+          <StepNumber id={step.id} number={step.number} selected={selected}>{badge}</StepNumber>
           <span aria-hidden="true" style={{ display: "inline-flex", color: t.text2, flexShrink: 0 }}>
             <MobileIcon name={KIND_ICON[step.kind] ?? "prompt"} size={16} />
           </span>
@@ -1977,7 +1978,7 @@ function TileHeader({ step, nest, phone, typeLine: kindLine, typeTestId, title, 
     <>
     <div style={TILE_HEAD}>
       {onMap || brief || reading ? null : <DragHandle label={`Move ${gripName(step)}`} nest={nest} />}
-      <NumberBadge selected={selected}>{badge}</NumberBadge>
+      <StepNumber id={step.id} number={step.number} selected={selected}>{badge}</StepNumber>
       <div style={TILE_TEXT}>
         {output ? (
           <span style={{ display: "flex", alignItems: "baseline", gap: space[2], minWidth: 0, paddingRight: variant.headRoom }}>

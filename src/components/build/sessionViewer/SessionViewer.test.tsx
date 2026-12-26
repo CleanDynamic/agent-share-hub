@@ -153,6 +153,81 @@ describe("the session viewer", () => {
   });
 });
 
+describe("between a step and its session", () => {
+  const id = (number: string) => view.steps.find((entry) => entry.step.number === number)!.step.id;
+  const stepOf = () => screen.getByTestId("step-viewer");
+  const onStep = () => stepOf().querySelector("[data-viewer-current]")!.getAttribute("data-step-id");
+  const placeLink = () => within(stepOf()).getByRole("link", { name: "Session 3" });
+  const openOnStep = () => {
+    render(
+      <Providers>
+        <Page start={{ kind: "step", id: id("5") }} />
+      </Providers>,
+    );
+    const card = screen.getByText("the card");
+    card.focus();
+    fireEvent.click(card);
+  };
+  const reading = () => within(bar()).getByTestId("session-reading").textContent;
+
+  it("a step's number opens it over the session, and closing it comes back to the number", async () => {
+    const viewer = await open();
+    const numbers = within(viewer).getAllByTestId("open-step");
+    // One to a step, and none on a piece inside one.
+    expect(numbers.map((button) => button.getAttribute("aria-label"))).toEqual(["Open Step 4", "Open Step 5", "Open Step 6"]);
+    numbers[1].focus();
+    fireEvent.click(numbers[1]);
+    expect(onStep()).toBe(id("5"));
+    expect(screen.getByTestId("session-viewer")).toBe(viewer);
+    fireEvent.keyDown(stepOf(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("step-viewer")).toBeNull());
+    expect(screen.getByTestId("session-viewer")).toBe(viewer);
+    await waitFor(() => expect(document.activeElement).toBe(numbers[1]));
+  });
+
+  it("a press on the rest of a step's tile opens nothing", async () => {
+    const viewer = await open();
+    fireEvent.click(within(viewer).getAllByText("Write the engine from the rules table")[0]);
+    expect(screen.queryByTestId("step-viewer")).toBeNull();
+  });
+
+  it("the session named in a step's place is a link that opens it at that step, over the step", async () => {
+    openOnStep();
+    expect(placeLink().getAttribute("href")).toMatch(new RegExp(`#session-${S.engine}$`));
+    expect(placeLink().closest("[data-viewer-context]")!.textContent).toBe("5Step 5 of 15 · Session 3 · Claude Code");
+    fireEvent.click(placeLink());
+    expect(screen.getByTestId("session-viewer").dataset.sessionKey).toBe(S.engine);
+    expect(reading()).toBe("Step 5 · 2 of 3");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("session-viewer")).toBeNull());
+    expect(onStep()).toBe(id("5"));
+  });
+
+  it("keeps two layers at most, and goes back to the session a step was opened in", async () => {
+    openOnStep();
+    fireEvent.click(placeLink());
+    const session = screen.getByTestId("session-viewer");
+    fireEvent.click(await within(session).findByRole("button", { name: "Open Step 6" }));
+    // The step it started from is gone: the session, and Step 6 over it.
+    expect(screen.getAllByTestId("step-viewer")).toHaveLength(1);
+    expect(onStep()).toBe(id("6"));
+    fireEvent.click(placeLink());
+    await waitFor(() => expect(screen.queryByTestId("step-viewer")).toBeNull());
+    expect(screen.getByTestId("session-viewer")).toBe(session);
+    expect(reading()).toBe("Step 6 · 3 of 3");
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Step 6, Property tests for the taper"));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("session-viewer")).toBeNull());
+    expect(screen.queryByTestId("step-viewer")).toBeNull();
+  });
+
+  it("with a modifier key the link is the browser's own", async () => {
+    openOnStep();
+    fireEvent.click(placeLink(), { metaKey: true });
+    expect(screen.queryByTestId("session-viewer")).toBeNull();
+  });
+});
+
 describe("the session's own row", () => {
   it("in the panel: what it is, who built it, Repost, Copy and Save, and the box for a comment on the session", async () => {
     const viewer = await open();

@@ -1,4 +1,6 @@
-// BuildViewers: the full screen viewers of one build, and which is open over which (RP-07; RP-08 links them). A step, a session, the Result.
+// BuildViewers: the full screen viewers of one build, and which is open over which (RP-07). A step, a session, the Result.
+//
+// RP-08: a step's place names its session, which opens it at that step; in a session, a step's number opens it on its own.
 //
 // TWO LAYERS AT MOST. What was opened from a viewer stands over it, and closing it comes back to where the reader was: the one under it
 // is still there. A third takes the place of the one furthest down. Going to a session from a step that was opened inside one is going back.
@@ -42,24 +44,26 @@ function BackLayer({ onClose, children }: { onClose: () => void; children: React
 export function BuildViewers({ source, view, start, returnTo, onClose, onLeft = onClose, onClosed }: BuildViewersProps) {
   const count = useRef(0);
   const [layers, setLayers] = useState<Layer[]>(() => [{ n: 0, start, from: returnTo }]);
+  const open = useRef(layers);
+  open.current = layers;
+  /** The one left by going back to the session under it, which puts the focus on the step it was asked for. */
+  const wentBack = useRef<number | null>(null);
   const openOver = useCallback((next: ViewerStart, from: HTMLElement | null) => {
+    const [under, top] = open.current.slice(-2);
+    if (next.kind === "session" && top && under.start.kind === "session") {
+      wentBack.current = top.n;
+      return setLayers([{ ...under, start: next }]);
+    }
     count.current += 1;
-    const n = count.current;
-    setLayers((was) => {
-      const under = was[was.length - 2];
-      if (next.kind === "session" && under?.start.kind === "session") return [{ ...under, start: next }];
-      return [...was.slice(-1), { n, start: next, from }];
-    });
+    setLayers([...open.current.slice(-1), { n: count.current, start: next, from }]);
   }, []);
   const close = useCallback((n: number) => setLayers((was) => was.filter((layer) => layer.n !== n)), []);
   const none = layers.length === 0;
-  const open = useRef(layers);
-  open.current = layers;
   /** Focus goes back to what was pressed: on the page once the last has closed, in the viewer under it before that. */
   const closed = (n: number, from: HTMLElement | null) => {
     const top = open.current[open.current.length - 1];
-    // Another took its place: the focus is there.
-    if (top && top.n > n) return;
+    // Another took its place, or the session under it was asked for: the focus is there.
+    if ((top && top.n > n) || wentBack.current === n) return;
     if (!top && onClosed) return onClosed();
     const to = top ? from : returnTo;
     if (to?.isConnected) to.focus({ preventScroll: true });
@@ -71,11 +75,13 @@ export function BuildViewers({ source, view, start, returnTo, onClose, onLeft = 
   }, [none]);
 
   const onResult = useCallback((from: HTMLElement) => openOver({ kind: "result" }, from), [openOver]);
+  const onSession = useCallback((key: string, step: string, from: HTMLElement) => openOver({ kind: "session", key, step }, from), [openOver]);
+  const onOpenStep = useCallback((id: string, from: HTMLElement) => openOver({ kind: "step", id }, from), [openOver]);
   return layers.map(({ n, start: at, from }) => {
     const shared = { source, view, onClose: () => close(n), onLeft, onClosed: () => closed(n, from) };
     return (
       <BackLayer key={n} onClose={shared.onClose}>
-        {at.kind === "session" ? <SessionViewer {...shared} at={at} onResult={view.results.length > 0 ? onResult : undefined} /> : <StepViewer {...shared} returnTo={from} openId={at.kind === "step" ? at.id : null} />}
+        {at.kind === "session" ? <SessionViewer {...shared} at={at} onResult={view.results.length > 0 ? onResult : undefined} onOpenStep={onOpenStep} /> : <StepViewer {...shared} returnTo={from} openId={at.kind === "step" ? at.id : null} onSession={onSession} />}
       </BackLayer>
     );
   });

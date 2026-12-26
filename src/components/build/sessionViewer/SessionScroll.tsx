@@ -19,6 +19,7 @@ import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import type { ReaderBuildView } from "@/pages/site/build/readerView";
 import { ReadingListContext } from "@/pages/site/compose/BuildList";
+import { StepNumberContext, type StepNumberPress } from "@/pages/site/compose/StepNumber";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { StepsFullContext, type StepsFull } from "@/pages/site/compose/stepFull";
 import { StepReadingContext } from "@/pages/site/compose/stepReading";
@@ -64,7 +65,9 @@ export interface SessionScrollProps {
   onReading?: (at: number) => void;
   /** Under the session's head (what a copy kept). */
   before?: ReactNode;
-  /** Under a step (RP-08: its own Comment and Repost). */
+  /** RP-08: a step's number opens it in the step viewer. Absent (a copy): the number is a number. It has to stay the same from one drawing to the next. */
+  onOpenStep?: (id: string, from: HTMLElement) => void;
+  /** Under a step (RP-08: its own Comment and Repost). The same goes for this. */
   under?: (entry: ReaderStep) => ReactNode;
   /** After the last step. */
   after?: ReactNode;
@@ -80,7 +83,7 @@ const Tile = memo(function Tile({ id, build, view, phone }: { id: string; build:
   return <PieceView piece={piece} build={build} reader={view} phone={phone} noLink testId="session-step" />;
 });
 
-export function SessionScroll({ session, view, build, phone, start = null, onReading, before, under, after, testId, ref }: SessionScrollProps) {
+export function SessionScroll({ session, view, build, phone, start = null, onReading, onOpenStep, before, under, after, testId, ref }: SessionScrollProps) {
   const { steps } = session;
   const box = useRef<HTMLDivElement | null>(null);
   const column = useRef<HTMLDivElement | null>(null);
@@ -199,6 +202,7 @@ export function SessionScroll({ session, view, build, phone, start = null, onRea
     [go, steps],
   );
 
+  const number = useMemo<StepNumberPress | null>(() => (onOpenStep ? { opens: (id) => steps.some((entry) => entry.step.id === id), onOpen: onOpenStep } : null), [onOpenStep, steps]);
   const facts = sessionFacts(session);
   return (
     <div
@@ -229,26 +233,28 @@ export function SessionScroll({ session, view, build, phone, start = null, onRea
         <StepsFullContext.Provider value={ALL_OPEN}>
           <StepReadingContext.Provider value={true}>
             <ReadingListContext.Provider value={true}>
-              {steps.map((entry, at) => (
-                <section
-                  key={entry.step.id}
-                  ref={(element) => {
-                    if (element) regions.current.set(entry.step.id, element);
-                    else regions.current.delete(entry.step.id);
-                  }}
-                  aria-label={stepName(entry.step.number, entry.title)}
-                  data-read={entry.step.id}
-                  tabIndex={-1}
-                  style={{ marginBottom: phone ? 20 : 28, outline: "none", ...(drawn.has(at) ? null : { minHeight: ROOM }) }}
-                >
-                  {drawn.has(at) ? (
-                    <>
-                      <Tile id={entry.step.id} build={build} view={view} phone={phone} />
-                      {under?.(entry)}
-                    </>
-                  ) : null}
-                </section>
-              ))}
+              <StepNumberContext.Provider value={number}>
+                {steps.map((entry, at) => (
+                  <section
+                    key={entry.step.id}
+                    ref={(element) => {
+                      if (element) regions.current.set(entry.step.id, element);
+                      else regions.current.delete(entry.step.id);
+                    }}
+                    aria-label={stepName(entry.step.number, entry.title)}
+                    data-read={entry.step.id}
+                    tabIndex={-1}
+                    style={{ marginBottom: phone ? 20 : 28, outline: "none", ...(drawn.has(at) ? null : { minHeight: ROOM }) }}
+                  >
+                    {drawn.has(at) ? (
+                      <>
+                        <Tile id={entry.step.id} build={build} view={view} phone={phone} />
+                        {under?.(entry)}
+                      </>
+                    ) : null}
+                  </section>
+                ))}
+              </StepNumberContext.Provider>
             </ReadingListContext.Provider>
           </StepReadingContext.Provider>
         </StepsFullContext.Provider>
