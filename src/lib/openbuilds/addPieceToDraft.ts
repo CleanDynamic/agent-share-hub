@@ -18,8 +18,8 @@ import { currentUserId } from "@/lib/social/types";
 import type { StepToCopy } from "./addToDraft";
 import { signedOut } from "./types";
 
-/** What Add to a draft copies: a step (as before), a session, or the sessions of a part. */
-export type PieceToCopy = StepToCopy | { kind: "session"; buildId: string; sessionKey: string } | { kind: "part"; buildId: string; sessionKeys: readonly string[] };
+/** What Add to a draft copies: a step (as before), a session, the sessions of a part, or (RP-05) a session's copy as it was shared. */
+export type PieceToCopy = StepToCopy | { kind: "session_copy"; sessionKey: string | null; snapshot: Record<string, unknown> } | { kind: "session"; buildId: string; sessionKey: string } | { kind: "part"; buildId: string; sessionKeys: readonly string[] };
 
 /** Put a published session, or every session of a part, at the end of the draft, as the signed-in reader. */
 export async function addSessionsToDraft(draftId: string, buildId: string, sessionKeys: readonly string[]): Promise<void> {
@@ -34,6 +34,13 @@ export async function addSessionsToDraft(draftId: string, buildId: string, sessi
     promptIdsOf(snapshot, added.nodeIds?.length ?? 0).forEach((id, at) => steps.set(id, (added.nodeIds as string[])[at]));
   }
   await copyLinks(draftId, buildId, { node: (id) => steps.get(id) ?? null, session: (key) => sessions.get(key) ?? null });
+}
+
+/** RP-05: put a session's copy at the end of the draft, as it was shared. Its builder is credited, as a published session's is. */
+export async function addSharedSessionToDraft(draftId: string, sessionKey: string | null, snapshot: Record<string, unknown>): Promise<void> {
+  const copier = await currentUserId();
+  if (!copier) throw signedOut("addSharedSessionToDraft");
+  await addSessionCopy(draftId, sessionCopyOf({ id: "", ref: sessionKey, snapshot }, copier));
 }
 
 /** The published prompts a session's copy was made from, in the copy's order; none when they cannot be told one from another. */

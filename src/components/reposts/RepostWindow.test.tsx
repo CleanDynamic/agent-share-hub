@@ -14,8 +14,11 @@ import { readDraft } from "@/lib/reposts/draft";
 import { forgetReposts, learnReposts } from "@/lib/reposts/live";
 import { scopesOf } from "@/lib/reposts/scopes";
 import { useSendingReposts } from "@/lib/reposts/sending";
+import type { OwnWork } from "@/lib/reposts/ownWork";
 import type { RepostTarget } from "@/lib/reposts/types";
 import { readerViewOf } from "@/pages/site/build/readerView";
+import type { AttachWorkMenuProps, AttachWorkOpener } from "@/pages/site/openbuilds/AttachWorkMenu";
+import type { ReplyPiece } from "@/pages/site/openbuilds/sendReply";
 
 const mocks = vi.hoisted(() => ({
   toggleRepost: vi.fn(),
@@ -27,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   listMySpaces: vi.fn(),
   allowed: vi.fn(),
   posting: vi.fn(),
+  readOwn: vi.fn(),
   auth: { user: { id: "kit" } as { id: string } | null, profile: null as { username: string; display_name: string; avatar_url: null } | null, isLoggedIn: true },
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mocks.auth }));
@@ -36,6 +40,14 @@ vi.mock("@/lib/reposts/posts", () => ({ readPressed: mocks.readPressed }));
 vi.mock("@/lib/openbuilds/spaces", async (original) => ({ ...(await original<object>()), listMySpaces: mocks.listMySpaces }));
 vi.mock("@/lib/build/topicSource", async (original) => ({ ...(await original<object>()), getTopicSourceSetting: mocks.allowed }));
 vi.mock("@/pages/site/openbuilds/PostingWindows", () => ({ default: (props: { window: unknown; onSent: () => void }) => (mocks.posting(props.window), (<button onClick={props.onSent}>Post it</button>)) }));
+vi.mock("@/lib/reposts/readOwnWork", () => ({ readOwnWork: mocks.readOwn }));
+vi.mock("@/pages/site/openbuilds/AttachWorkMenu", async (original) => ({ ...(await original<object>()), AttachWorkMenu: ({ trigger, chosen, onToggle, onAdd }: AttachWorkMenuProps & AttachWorkOpener) => (
+  <>
+    {trigger}
+    <button onClick={() => onToggle(ENGINE)}>{`Session 2 ${chosen.has("session:d1:s2") ? "on" : "off"}`}</button>
+    <button onClick={() => onAdd(POSTED)}>Posted step</button>
+  </>
+) }));
 vi.mock("@/lib/reposts/reads", async (original) => ({ ...(await original<object>()), repostState: mocks.repostState }));
 
 const view = readerViewOf(calculator as never, nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[], new Map());
@@ -48,6 +60,12 @@ import { RepostProvider } from "./RepostProvider";
 import { useReposts } from "./repostsContext";
 import { useRepostActions } from "./useRepostActions";
 
+const ENGINE: ReplyPiece = { input: { kind: "session", buildId: "d1", sessionKey: "s2" }, tag: "Session 2 · The engine", fromDraft: true };
+const POSTED: ReplyPiece = { input: { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[11] }, tag: "Step 6 · Check it" };
+const OWN: Record<string, OwnWork> = {
+  session: { key: "session:d1:s2", of: "session", ref: "s2", buildId: "d1", slug: null, title: "Payroll engine", day: "24 Dec", copy: { title: "The engine", number: 2, prompts: [{ text: "Write it" }], nodes: [{ id: "n1", type: "prompt", title: "Write the payslip engine", number: "2", note: null, payload: { text: "Write it" }, children: [] }], source: { tool: "claude-code" } } },
+  step: { key: "step", of: "step", ref: STEP[11], buildId: CALCULATOR_ID, slug: calculator.slug, title: calculator.title, copy: null, day: null },
+};
 const step: RepostTarget = { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[9] };
 const THINGS = [{ target: step, slug: calculator.slug }];
 
@@ -85,6 +103,7 @@ beforeEach(() => {
   window.localStorage.clear();
   mocks.repostState.mockResolvedValue(new Map([[`step:${STEP[9]}`, { on: false, count: 4 }]]));
   mocks.toggleRepost.mockResolvedValue(true);
+  mocks.readOwn.mockImplementation(async (input: { kind: string }) => OWN[input.kind]);
 });
 afterEach(() => {
   cleanup();
@@ -202,7 +221,7 @@ describe("words", () => {
     expect(mine()).toEqual([[expect.stringMatching(/^pending-/), "Adding this to our payroll engine."]]);
     expect(await button(/^Repost, 5 reposts$/)).toHaveAttribute("aria-pressed", "false");
     expect(mocks.toggleRepost).not.toHaveBeenCalled();
-    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "Adding this to our payroll engine." }, null));
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "Adding this to our payroll engine.", own: [] }, null));
     answer("post-1");
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Posted", { action: { label: "Undo", onClick: expect.any(Function) } }));
     expect(mine()).toEqual([["post-1", "Adding this to our payroll engine."]]);
@@ -287,17 +306,76 @@ describe("words", () => {
     mount();
     const window_ = await openWindow();
     write(window_, "How we do it\nAnd why");
+    fireEvent.click(screen.getByText("Session 2 off"));
     await waitFor(() => expect(mocks.allowed).toHaveBeenCalled());
     fireEvent.keyDown(screen.getByTestId("repost-who"), { key: "Enter" });
     expect(await screen.findByRole("menuitemradio", { name: /^Apps and coding/ })).toHaveTextContent("Opens Start a post with this in it");
     fireEvent.click(screen.getByRole("menuitemradio", { name: /^Apps and coding/ }));
     await screen.findByText("Post it");
     expect(screen.queryByTestId("repost-window")).toBeNull();
-    expect(mocks.posting.mock.calls[0][0]).toMatchObject({ kind: "post", draft: { kind: "discuss", body: "How we do it\nAnd why", spaceIds: ["s1"], attachments: [{ input: { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[9] } }] } });
+    expect(mocks.posting.mock.calls[0][0]).toMatchObject({ kind: "post", draft: { kind: "discuss", body: "How we do it\nAnd why", spaceIds: ["s1"], attachments: [{ input: { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[9] } }, { input: ENGINE.input }] } });
     expect(mocks.postWords).not.toHaveBeenCalled();
-    expect(readDraft("kit", step)?.words).toBe("How we do it\nAnd why");
+    expect(readDraft("kit", step)).toMatchObject({ words: "How we do it\nAnd why", own: [{ input: ENGINE.input }] });
     fireEvent.click(screen.getByText("Post it"));
     expect(readDraft("kit", step)).toBeNull();
+  });
+
+  it("RP-05: work with no words is a post: each piece as readers will see it, where it is from over it, and once what stays private", async () => {
+    mount(<Mine />);
+    const window_ = await openWindow();
+    expect(within(window_).getByRole("button", { name: "Attach work" })).toBe(screen.getByTestId("repost-attach"));
+    fireEvent.click(screen.getByText("Session 2 off"));
+    const piece = await screen.findByTestId("own-in-box");
+    expect(await within(piece).findByTestId("own-session")).toHaveTextContent("Session 2Claude CodeThe engine");
+    expect(piece).toHaveTextContent("From your draft Payroll engine · Snapshot of 24 Dec");
+    expect(piece.querySelector("[inert]")).not.toBeNull();
+    expect(screen.getByTestId("draft-stays-private")).toHaveTextContent("Readers get a copy. The rest of your draft stays private.");
+    // It comes after what is reposted, and ticking it again takes it out.
+    expect(window_.querySelector("[data-window-preview]")!.compareDocumentPosition(piece)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    fireEvent.click(screen.getByText("Session 2 on"));
+    expect(screen.queryByTestId("own-in-box")).toBeNull();
+    expect(screen.queryByTestId("draft-stays-private")).toBeNull();
+    fireEvent.click(screen.getByText("Session 2 off"));
+    await screen.findByTestId("own-session");
+    send(window_);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "", own: [{ input: ENGINE.input, name: "Session 2 · The engine" }] }, null));
+    expect(mocks.toggleRepost).not.toHaveBeenCalled();
+  });
+
+  it("RP-05: posted work says its build and nothing of a draft; Remove takes it out and goes back to the words", async () => {
+    mount();
+    const window_ = await openWindow();
+    fireEvent.click(screen.getByText("Posted step"));
+    const piece = await screen.findByTestId("own-in-box");
+    await waitFor(() => expect(piece).toHaveTextContent(`From your build ${calculator.title}`));
+    expect(screen.queryByTestId("draft-stays-private")).toBeNull();
+    fireEvent.click(within(piece).getByRole("button", { name: "Remove Step 6 · Check it" }));
+    expect(screen.queryByTestId("own-in-box")).toBeNull();
+    expect(document.activeElement).toBe(within(window_).getByRole("textbox"));
+  });
+
+  it("RP-05: leaving with work in it asks, a kept draft has it back, and Undo brings it back too", async () => {
+    mount();
+    fireEvent.click(await openWindow().then(() => screen.getByText("Session 2 off")));
+    await screen.findByTestId("own-session");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Keep these words?" })).getByRole("button", { name: "Keep draft" }));
+    await waitFor(() => expect(screen.queryByTestId("repost-window")).toBeNull());
+    // What is kept names the piece. What is in it stays in the draft.
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain("Write it");
+    send(await openWindow().then(async (back) => (await within(back).findByTestId("own-session"), back)));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    mocks.toast.mock.calls[0][1].action.onClick();
+    expect(await within(await screen.findByTestId("repost-window")).findByTestId("own-session")).toBeInTheDocument();
+  });
+
+  it("RP-05: a piece that can't be copied says why where its tile would be, and what the database says is over the words", async () => {
+    mocks.readOwn.mockRejectedValue(new PostError("attachmentPayload", "That session is too long to copy into a post.", "BGWORK"));
+    mount();
+    await openWindow();
+    fireEvent.click(screen.getByText("Session 2 off"));
+    expect(await screen.findByText("That session is too long to copy into a post.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Session 2 · The engine" })).toBeInTheDocument();
   });
 
   it("offers no space for a build whose builder doesn't let others start posts from it", async () => {

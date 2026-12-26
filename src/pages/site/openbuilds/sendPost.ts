@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { AttachmentInput, CardsPage, LabelledWork, Post, PostAttachment, Space } from "@/lib/openbuilds";
 import { KIND_COPY, PENDING_ID_PREFIX, PostCheckError, answersFromWords, bodyOf, createPost, kindTitleLive, resolveMentionIds, storedWords, type PostKind } from "@/lib/openbuilds";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
+import { cantCopyLine } from "@/lib/openbuilds/copyKept";
 import { isHelpRequest } from "@/lib/openbuilds/postKind";
 import { reportError } from "@/lib/errors/report";
 
@@ -258,8 +259,10 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen, onSent
       reopen({ ...draft, checkNotes: error.lines });
       return;
     }
-    reportError(error, { source: "openbuilds", context: "createPost" });
-    toast.error("Your post didn't send. Try again.");
+    // RP-05: work that can't be copied says why itself.
+    const why = cantCopyLine(error);
+    if (!why) reportError(error, { source: "openbuilds", context: "createPost" });
+    toast.error(why ?? "Your post didn't send. Try again.");
     reopen(draft);
   }
 }

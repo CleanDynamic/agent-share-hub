@@ -1,5 +1,5 @@
 // RP-03: how the walk reaches each picture in design/reference/reposts/pictures/ on the site itself, one scene to a picture.
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 import type { RepostsShot } from "../../src/pages/dev/repostsShots";
 import { readSample } from "./sample";
@@ -60,9 +60,33 @@ const write = async (page: Page) => {
   await expect(repostWindow(page).getByTestId("original-step")).toBeVisible();
   await words(page).fill(WRITTEN);
 };
+export const replyBox = (page: Page) => page.getByRole("textbox", { name: "Reply" });
 const pick = async (page: Page, menu: string, name: string) => {
   await page.getByTestId(menu).click();
   await page.getByRole("menuitemradio", { name: new RegExp(`^${name}`) }).click();
+};
+
+/** Attach work's menu, open on the reader's draft: a popover from 768, a sheet below it. */
+export async function openDraft(page: Page, draft = "Payroll engine for a small charity"): Promise<Locator> {
+  await page.getByRole("button", { name: "Attach work" }).last().click();
+  const menu = page.getByTestId("attach-work-menu");
+  await menu.getByText("Your drafts").click();
+  await menu.getByTestId("attach-row").filter({ hasText: draft }).click();
+  const choices = menu.getByRole("region", { name: `${draft} · choose what to share` });
+  await expect(choices.getByRole("checkbox").first()).toBeVisible();
+  return choices;
+}
+export const tick = (choices: Locator, name: string) => choices.getByRole("checkbox", { name }).click();
+/** Out of the menu: a press outside it, or Done on a phone. */
+export async function closeMenu(page: Page, size: Size): Promise<void> {
+  if (size.phone) await page.getByRole("button", { name: "Done" }).click();
+  else await page.keyboard.press("Escape");
+  await expect(page.getByTestId("attach-work-menu")).toHaveCount(0);
+}
+export const thread = async (page: Page) => {
+  const { POST } = await readSample();
+  await page.goto(`/openbuilds/topics/${POST.thread}`, { waitUntil: "load" });
+  await expect(page.getByTestId("words-card")).toBeVisible({ timeout: 60_000 });
 };
 
 export const SCENES: Record<string, Scene> = {
@@ -112,6 +136,31 @@ export const SCENES: Record<string, Scene> = {
       await pick(page, "repost-what", "This session");
       await repostWindow(page).getByRole("button", { name: "Close" }).click();
       await expect(page.getByRole("alertdialog", { name: "Keep these words?" })).toBeVisible();
+    },
+  },
+  "12-attach-menu": {
+    start: writing,
+    go: async (page) => {
+      const { WRITING } = await readSample();
+      await write(page);
+      await words(page).fill(WRITING[0].body);
+      const choices = await openDraft(page);
+      await tick(choices, "Session 2 · The engine");
+      await tick(choices, "Step 2 · Write the payslip engine");
+      await expect(repostWindow(page).getByTestId("own-step")).toHaveCount(1);
+    },
+  },
+  "17-reply-with-draft-step": {
+    go: async (page, _community, size) => {
+      await thread(page);
+      await replyBox(page).fill("Same order, on payslips.");
+      const choices = await openDraft(page);
+      await tick(choices, "Step 2 · Write the payslip engine");
+      await expect(page.getByTestId("own-step")).toHaveCount(1);
+      if (size.phone) await page.getByRole("button", { name: "Close Attach work" }).click();
+      else await page.keyboard.press("Escape");
+      await expect(page.getByTestId("attach-work-menu")).toHaveCount(0);
+      await page.getByTestId("own-step").evaluate((node) => node.scrollIntoView({ block: "center" }));
     },
   },
 };

@@ -2,28 +2,30 @@
    carries the view's one primary, Reply.
 
    CM-06: one box. A Card (the Card fill, radius 12, 16 inside): `Avatar` 32, then `On Step 4 · Prompt` with a Remove link when the
-   reply is about a step, a textarea saying "Explain your idea, ask a question or share work that may help.", each piece chosen as a
-   well (its tag, its source, for a draft's piece "You are sharing this step only. The rest of your draft stays private.", Remove),
-   then Attach work (the four-way menu, `AttachWorkMenu`), Add a file and Add a step as buttons, Build a reply as a text action (the
+   reply is about a step, a textarea saying "Explain your idea, ask a question or share work that may help.", each piece chosen as the
+   tile readers will see (RP-05: where it is from, Remove, and once, while any is from a draft, "Readers get a copy. The rest of your
+   draft stays private."), then Attach work (the four-way menu, `AttachWorkMenu`), Add a file and Add a step as buttons, Build a reply as a text action (the
    composer, replying to the post), and Reply. Add a step writes a step the reply owns: no draft is made to hold it (Decision 6),
    unless the database cannot keep it yet. Text or one piece is enough.
 
    Reply empties the box and the reply is in the Thread at once (`sendReply`); a refusal puts the content back and shows the
    database's words under the box, unchanged. Signed out, Reply goes to sign in and back. */
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { VisuallyHidden } from "@/components/brand/VisuallyHidden";
-import { AttachmentView, PicturesBlock } from "@/components/post/PostCard";
+import type { XSize } from "@/components/gallery/xFeed";
+import { PicturesBlock } from "@/components/post/PostCard";
 import { PostControl, PostPrimary } from "@/components/post/postControls";
-import { cardAttachment, type CardAttachment } from "@/components/post/postCardModel";
+import { DraftStaysPrivate, OwnWorkInBox } from "@/components/reposts/OwnWork";
+import { useOwnWork, type OwnWorkRead } from "@/components/reposts/useOwnWork";
 import { useAuth } from "@/contexts/AuthContext";
 import { fileKindFor, MEDIA_MAX_BYTES } from "@/lib/build/media";
 import { reportError } from "@/lib/errors/report";
-import { POST_CHECK_COPY, readNamedWork, uploadEntryMedia, type AttachmentInput } from "@/lib/openbuilds";
-import { NO_CARD_WORK, workNamedBy, type CardWork } from "@/lib/openbuilds/cardWork";
+import { POST_CHECK_COPY, uploadEntryMedia } from "@/lib/openbuilds";
+import { isWork } from "@/lib/reposts/ownWork";
 import { fieldStyle, ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
@@ -53,7 +55,6 @@ import { StepTileEditor } from "./StepTileEditor";
 import { PhoneReplyBar, attachmentLabel } from "./PhoneReplyBar";
 import { useReferenceField } from "@/components/references/useReferenceField";
 import { PageLink } from "@/lib/routing/PageLink";
-import { attachmentOf, inputOf } from "./sendPost";
 
 /** CM-06 Part 1: the box's words. */
 export const REPLY_BOX_COPY = {
@@ -64,8 +65,6 @@ export const REPLY_BOX_COPY = {
   build: "Build a reply",
   reply: "Reply",
   remove: "Remove",
-  draftScope: "You are sharing this step only. The rest of your draft stays private.",
-  draftScopeOf: (size: string) => `You are sharing this ${size} only. The rest of your draft stays private.`,
   tooMany: `A reply holds up to ${20} pieces.`,
 } as const;
 export const REPLY_PLACEHOLDER = REPLY_BOX_COPY.placeholder;
@@ -137,28 +136,21 @@ function BuildReplyLink({ to }: { to: string }) {
   );
 }
 
-/** CM-06 Part 2: one piece in the box: its tag, its source, the scope line for a draft's piece, and Remove. The control fill, radius 8. */
-function PieceWell({ tag, source, scope, onRemove }: { tag: string; source: string | null; scope: string | null; onRemove: () => void }) {
+/** A file in the box: its name and Remove. The control fill, radius 8. */
+function FileWell({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
-    <div data-testid="reply-piece" style={{ display: "flex", flexDirection: "column", gap: 6, padding: 12, borderRadius: 8, background: t.control, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
-        <RowTab name={tag} ink={t.brandAccent} />
-        <RemoveLink onClick={onRemove} label={`Remove ${tag}`} />
-      </div>
-      {source ? <p style={textLine(13, t.label)}>{source}</p> : null}
-      {scope ? <p style={textLine(13, t.text2)}>{scope}</p> : null}
+    <div data-testid="reply-file" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 12, borderRadius: 8, background: t.control, minWidth: 0 }}>
+      <RowTab name={name} ink={t.brandAccent} />
+      <RemoveLink onClick={onRemove} label={`Remove ${name}`} />
     </div>
   );
 }
-
-const SIZE_OF: Record<string, string> = { build: "build", part: "part", session: "session", step: "step" };
 
 export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signInTo, draftTitle, buildReplyTo, attachOpen = false, buildSlug = null, onSent, bar = false, suggest = null, label }: ReplyBoxProps) {
   const qc = useQueryClient();
   const { user, profile } = useAuth();
   const viewerId = user?.id ?? null;
   const [draft, setDraft] = useState<ReplyDraft>(EMPTY_REPLY);
-  const [work, setWork] = useState<CardWork>(NO_CARD_WORK);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previews, setPreviews] = useState<ReadonlyMap<string, string>>(new Map());
@@ -179,17 +171,10 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
   const reference = useReferenceField({ value: draft.body, onChange: (body) => change({ body }), buildSlug, above: bar });
   const field = useInteractive<HTMLTextAreaElement>({ onBlur: reference.close });
 
-  /** Read what the work pieces name, so their wells and the pending reply can draw them. */
-  const readWork = async (pieces: readonly ReplyPiece[]) => {
-    const named = pieces.filter((piece) => piece.input.kind !== "media" && piece.input.kind !== "reply_step");
-    if (named.length === 0) return;
-    try {
-      const read = await readNamedWork(workNamedBy([{ attachments: named.map((piece, index) => attachmentOf(piece.input, index)) } as unknown as Parameters<typeof workNamedBy>[0][number]]));
-      setWork(read);
-    } catch (error) {
-      reportError(error, { source: "openbuilds", context: "readReplyWork" });
-    }
-  };
+  /* RP-05: the reader's own work, read as it will be posted: a draft's piece is the copy readers get. */
+  const works = useMemo(() => draft.attachments.flatMap(({ input, tag }) => (isWork(input) ? [{ input, name: tag ?? null }] : [])), [draft.attachments]);
+  const reads = useOwnWork(works);
+  const readOf = new Map(reads.map((read) => [pieceKey(read.piece.input), read]));
 
   const keys = new Set(draft.attachments.map((piece) => pieceKey(piece.input)));
   const add = (piece: ReplyPiece) => {
@@ -197,9 +182,7 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
     const key = pieceKey(piece.input);
     if (keys.has(key)) return;
     if (draft.attachments.length >= REPLY_PIECES_MAX) return setNotice(REPLY_BOX_COPY.tooMany);
-    const next = [...draft.attachments, piece];
-    change({ attachments: next });
-    void readWork(next);
+    change({ attachments: [...draft.attachments, piece] });
   };
   const remove = (key: string) => change({ attachments: draft.attachments.filter((piece) => pieceKey(piece.input) !== key) });
   const toggle = (piece: ReplyPiece) => (keys.has(pieceKey(piece.input)) ? remove(pieceKey(piece.input)) : add(piece));
@@ -230,7 +213,9 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
     // A suggestion is one whole, sent alone; a step written here goes after the pieces, as the reply's own.
     const suggestion: ReplyPiece | null = suggest && edited ? { input: { kind: "suggestion", buildId: suggest.buildId, nodeId: suggest.nodeId, snapshot: suggestionSnapshot(suggest.snapshot, edited) as unknown as Record<string, unknown> } } : null;
     const own: ReplyPiece | null = made ? { input: replyStepInput(made, viewerId) } : null;
-    const pieces = suggestion ? [suggestion] : [...draft.attachments, ...(own ? [own] : [])];
+    // Each draft's piece goes with the copy the box has, which the Thread draws until the reply is read back.
+    const chosen = draft.attachments.map((piece): ReplyPiece => ({ ...piece, copy: readOf.get(pieceKey(piece.input))?.work?.copy ?? undefined }));
+    const pieces = suggestion ? [suggestion] : [...chosen, ...(own ? [own] : [])];
     const sent: ReplyDraft = { ...draft, about, attachments: pieces };
     if (!replyHasContent(sent)) return setNotice(EMPTY_REPLY_SEND);
     const kept = { draft, tile, edit };
@@ -264,19 +249,13 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
 
   /* ── what is drawn ── */
 
-  const wells = draft.attachments.map((piece, index) => {
-    const key = pieceKey(piece.input);
-    const input = piece.input;
-    const drawn: CardAttachment | null =
-      input.kind === "media"
-        ? input.mediaKind === "file"
-          ? { kind: "file", key, name: piece.name ?? "File", href: null }
-          : { kind: "picture", key, path: input.mediaPath, mediaKind: input.mediaKind, src: previews.get(input.mediaPath) ?? null }
-        : cardAttachment({ id: "reply", stillOpen: false, aboutNodeId: null }, attachmentOf(input, index), work, new Map());
-    const size = input.kind === "media" ? null : SIZE_OF[input.kind] ?? "step";
-    const tag = piece.tag ?? (drawn ? attachmentLabel(drawn) : piece.name ?? "Work");
-    return { key, piece, drawn, tag, scope: piece.fromDraft && size ? (size === "step" ? REPLY_BOX_COPY.draftScope : REPLY_BOX_COPY.draftScopeOf(size)) : null };
+  const wells = draft.attachments.map(({ input, name: called, tag }) => {
+    const key = pieceKey(input);
+    const picture = input.kind === "media" && input.mediaKind !== "file" ? { kind: "picture" as const, key, path: input.mediaPath, mediaKind: input.mediaKind, src: previews.get(input.mediaPath) ?? null } : null;
+    return { key, picture, read: readOf.get(key) ?? null, name: tag ?? called ?? (picture ? attachmentLabel(picture) : "File") };
   });
+  const tiles = (size: XSize) => (key: string, read: OwnWorkRead) => <OwnWorkInBox key={key} read={read} size={size} raised={size !== "phone"} onRemove={() => remove(key)} />;
+  const fromDraft = draft.attachments.some((piece) => piece.fromDraft || readOf.get(pieceKey(piece.input))?.work?.copy);
   const name = profile?.display_name?.trim() || profile?.username || "You";
   /* SW-11a: the comment box's own editor draws the suggestion: the words, and a grouped step's tiles to add or take out. */
   const view: PieceView | null = suggest
@@ -332,7 +311,8 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
           suggestion={suggest ? { label: edit !== null ? SUGGEST_COPY.close : SUGGEST_COPY.open(suggest.place), onSelect: toggleSuggestion } : undefined}
           about={about}
           onRemoveAbout={onRemoveAbout}
-          attachments={wells.map((well) => ({ key: well.key, label: well.tag, onRemove: () => remove(well.key) }))}
+          attachments={wells.filter((well) => !well.read).map((well) => ({ key: well.key, label: well.name, onRemove: () => remove(well.key) }))}
+          work={works.length > 0 ? <>{wells.map((well) => (well.read ? tiles("phone")(well.key, well.read) : null))}{fromDraft ? <DraftStaysPrivate /> : null}</> : null}
           tile={tile ? <div style={{ maxHeight: "40dvh", overflowY: "auto" }}><StepTileEditor tile={tile} onChange={setTile} idPrefix={`reply-tile-${parentId}`} /></div> : suggestionEditor ? <div style={{ maxHeight: "40dvh", overflowY: "auto" }}>{suggestionEditor}</div> : null}
           notice={notice}
         />
@@ -368,19 +348,22 @@ export function ReplyBox({ pageId, rootId, parentId, about, onRemoveAbout, signI
         {reference.list}
         </div>
         {wells.map((well) =>
-          well.drawn?.kind === "picture" ? (
+          well.picture ? (
             <div key={well.key} style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <PicturesBlock pictures={[well.drawn]} />
+                <PicturesBlock pictures={[well.picture]} />
               </div>
-              <PostControl aria-label={`Remove ${well.piece.name ?? "the picture"}`} onClick={() => remove(well.key)}>
+              <PostControl aria-label={`Remove ${well.name}`} onClick={() => remove(well.key)}>
                 {REPLY_BOX_COPY.remove}
               </PostControl>
             </div>
+          ) : well.read ? (
+            tiles("desktop")(well.key, well.read)
           ) : (
-            <PieceWell key={well.key} tag={well.tag} source={well.piece.source ?? null} scope={well.scope} onRemove={() => remove(well.key)} />
+            <FileWell key={well.key} name={well.name} onRemove={() => remove(well.key)} />
           ),
         )}
+        {fromDraft ? <DraftStaysPrivate /> : null}
         {tile ? <StepTileEditor tile={tile} onChange={setTile} idPrefix={`reply-tile-${parentId}`} owned={replyStepsLive()} /> : null}
         {suggestionEditor}
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>

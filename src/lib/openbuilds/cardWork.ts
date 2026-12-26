@@ -89,7 +89,7 @@ export function harnessOf(madeWith: BuildRow["made_with"]): string | null {
   return first?.trim() ? (toolName(first) ?? first.trim()) : null;
 }
 
-/** The build ids a page of posts names by reference (a copy from a draft needs none), and the step ids to read. */
+/** The build ids a page of posts names, and the step ids to read (a copy from a draft needs none of its steps). */
 export function workNamedBy(posts: readonly Post[]): { builds: string[]; strips: string[]; steps: string[]; making: string[] } {
   const builds: string[] = [];
   const strips: string[] = [];
@@ -99,8 +99,13 @@ export function workNamedBy(posts: readonly Post[]): { builds: string[]; strips:
     if (post.aboutBuildId) builds.push(post.aboutBuildId);
     if (post.aboutNodeId) steps.push(post.aboutNodeId);
     for (const attachment of post.attachments) {
-      // A copy from a draft carries its own words; a reply's suggestion still names a published step, which is read for its place.
-      if (attachment.kind === "media" || !attachment.buildId || (attachment.snapshot && !isSuggestionSnapshot(attachment.snapshot))) continue;
+      if (attachment.kind === "media" || !attachment.buildId) continue;
+      // A copy from a draft carries its own words; a reply's suggestion still names a published step, which is read for its place. RP-05: the
+      // build of a copy is asked for alone, which answers nothing until the draft is posted and then gives the title that opens it.
+      if (attachment.snapshot && !isSuggestionSnapshot(attachment.snapshot)) {
+        builds.push(attachment.buildId);
+        continue;
+      }
       builds.push(attachment.buildId);
       if (attachment.kind === "build" || attachment.kind === "session" || attachment.kind === "step") strips.push(attachment.buildId);
       if (attachment.kind === "step" && attachment.nodeId) steps.push(attachment.nodeId);

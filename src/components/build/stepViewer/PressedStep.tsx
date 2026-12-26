@@ -2,7 +2,8 @@
 //
 // A press on a step, or Enter on it, opens the viewer on that step of its build. The step's own controls (its menu, Copy, Show all,
 // its chips and links) keep their jobs. A suggested edit is one tile, so the whole of it is the step it edits (`only`). Pressed inside
-// the viewer of the same build, it moves that viewer in place of opening a second.
+// the viewer of the same build, it moves that viewer in place of opening a second. RP-05: a copy has no build to open, so its place says
+// what a press does (`onPress`).
 
 import { Suspense, lazy, useCallback, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
@@ -15,12 +16,13 @@ import { useStepViewerGo } from "./stepViewerSource";
 
 const BuildStepViewer = lazy(() => import("./BuildStepViewer"));
 
-export function PressedStep({ slug, only, name, children }: { slug: string; /** The one step it is, for a suggested edit's tile. */ only: string | null; name: string; children: ReactNode }) {
+export function PressedStep({ slug, only, name, onPress, children }: { slug: string; /** The one step it is, for a suggested edit's tile. */ only: string | null; name: string; onPress?: (id: string, from: HTMLElement) => void; children: ReactNode }) {
   const inViewer = useStepViewerGo();
   const [open, setOpen] = useState<{ id: string; from: HTMLElement } | null>(null);
   const { state, handlers } = useInteractive<HTMLDivElement>();
   const close = useCallback(() => setOpen(null), []);
   const go = (id: string, from: HTMLElement) => {
+    if (onPress) return onPress(id, from);
     if (id && !inViewer?.(slug, id)) setOpen({ id, from });
   };
   const cardOf = (target: EventTarget, box: HTMLElement) => (only ? box : ((target as HTMLElement).closest?.<HTMLElement>("[data-node-id]") ?? null));

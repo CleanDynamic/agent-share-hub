@@ -13,7 +13,7 @@ import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { reportError } from "@/lib/errors/report";
 import type { Stored } from "@/lib/reposts/chain";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import { dropDraft, keepDraft, newWritten, type Written } from "@/lib/reposts/draft";
+import { dropDraft, hasSome, keepDraft, newWritten, type Written } from "@/lib/reposts/draft";
 import { dropSending, finishSending, removeFromFeeds, startSending } from "@/lib/reposts/sending";
 import { countRepost, showRepost } from "@/lib/reposts/show";
 import { targetKey, type RepostCard } from "@/lib/reposts/types";
@@ -38,7 +38,7 @@ interface Opened {
 
 /** RP-04: what the window knows of what it posts, for the card its writer sees meanwhile. */
 export interface Posting {
-  /** What is under the words. */
+  /** What is under the words, and the writer's own work with it (RP-05). */
   under: RepostCard;
   stored: Stored;
   /** A session's step count as the window showed it. */
@@ -205,11 +205,11 @@ export function RepostProvider({ children }: { children: ReactNode }) {
     [navigate],
   );
 
-  /* RP-04: a space was chosen. Nothing is posted until Start a post posts it, so the words stay on this device until then. */
+  /* RP-04: a space was chosen. Nothing is posted until Start a post posts it, so what was written stays on this device until then. */
   const startPost = useCallback(
     (thing: RepostThing, written: Written, draft: NewPostDraft) => {
       const id = reader.current?.id ?? null;
-      if (written.words.trim()) keepDraft(id, thing.target, written);
+      if (hasSome(written)) keepDraft(id, thing.target, written);
       setOpened(null);
       setPosting({ window: { kind: "post", draft }, onSent: () => dropDraft(id, thing.target) });
     },

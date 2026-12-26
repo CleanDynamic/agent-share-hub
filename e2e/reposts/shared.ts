@@ -51,6 +51,9 @@ const buildShape = (row: Row, db: FakeDb): Row => {
   return { ...row, creator: builder, maker: builder };
 };
 
+/** A step as Attach work's menu reads it: with its build. */
+const nodeShape = (row: Row, db: FakeDb): Row => ({ ...row, build: (db.tables.get("builds") ?? []).find((build) => build.id === row.build_id) ?? null });
+
 const profileShape = (row: Row, db: FakeDb): Row => ({ ...row, viewer_follow: (db.tables.get("follows") ?? []).filter((one) => one.following_id === row.id) });
 
 export async function openCommunity(
@@ -71,7 +74,7 @@ export async function openCommunity(
   const sample = repostsDatabase(options.start, reader ?? "");
   const seed = structuredClone(REPOSTS_SEED) as Record<string, Row[]>;
   seed.space_members ??= [{ id: "m1", user_id: KIT.id, space_id: SPACE.id, role: "member", invited: false, space: { ...(seed.spaces[0] as Row) } }];
-  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, profiles: profileShape } });
+  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, build_nodes: nodeShape, profiles: profileShape } });
   // The answers and the tables are one set of rows, so what a press writes is there on the next read.
   db.tables.set("reposts", sample.tables.reposts as unknown as Row[]);
   db.tables.set("openbuild_posts", sample.tables.posts as unknown as Row[]);

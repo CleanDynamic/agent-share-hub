@@ -68,9 +68,16 @@ describe("PhoneReplyBar", () => {
     expect(onSend).toHaveBeenCalled();
   });
 
-  it("shows each piece as a card with a 44 remove button", () => {
+  it("RP-05: draws the reader's own work as its tiles, in a part of the bar that scrolls", () => {
+    mount({ hasContent: true, work: <p>Session 2</p> });
+    const work = screen.getByTestId("reply-work");
+    expect(work).toHaveTextContent("Session 2");
+    expect([work.style.maxHeight, work.style.overflowY]).toEqual(["40dvh", "auto"]);
+  });
+
+  it("shows each file as a card with a 44 remove button", () => {
     const onRemove = vi.fn();
-    mount({ hasContent: true, attachments: [{ key: "a", label: "Call notes", onRemove }, { key: "b", label: "Step 4 · Deploy", onRemove: vi.fn() }] });
+    mount({ hasContent: true, attachments: [{ key: "a", label: "Call notes", onRemove }, { key: "b", label: "Rota.pdf", onRemove: vi.fn() }] });
     expect(screen.getAllByTestId("reply-attachment")).toHaveLength(2);
     const remove = screen.getByRole("button", { name: "Remove Call notes" });
     expect(remove.style.height).toBe("44px");

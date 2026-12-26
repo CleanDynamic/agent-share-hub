@@ -4,7 +4,7 @@
 
    Everything on it acts on the original. In the window it is a picture of what the feed will show, and can't be pressed (`live` off). */
 
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { PieceView } from "@/components/build/PieceView";
@@ -28,10 +28,10 @@ import { toolName } from "@/lib/tools/registry";
 import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
 
-import { By, QuietLink, oneLine, small } from "./repostParts";
+import { By, QuietLink, oneLine, small, type Goes } from "./repostParts";
 
 /** The lines of its own words a step's tile shows on a card; one while a phone's keyboard is open. */
-const TILE_LINES = 4;
+export const TILE_LINES = 4;
 const FIRST_STEPS = 3;
 
 export interface Work {
@@ -54,12 +54,12 @@ export interface OriginalProps {
   live?: boolean;
   /** The window with a phone's keyboard open: its title and first line. */
   tight?: boolean;
-  /** The card already names its builder. */
+  /** The card already names its builder, or it is the writer's own (RP-05). */
   bare?: boolean;
 }
 
 const text15 = (weight: 400 | 600 = 400): CSSProperties => ({ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", fontWeight: weight, color: t.text });
-const BOX: CSSProperties = { background: t.module, borderRadius: 14, minWidth: 0 };
+export const BOX: CSSProperties = { background: t.module, borderRadius: 14, minWidth: 0 };
 
 /** The build a step or a session is from, under its builder's name. */
 export function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "title">; live?: boolean }) {
@@ -74,7 +74,7 @@ export function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "ti
 }
 
 /** Its place, kept while its build is on the way. */
-const Waiting = () => <div aria-busy="true" data-testid="original-waiting" style={{ ...BOX, minHeight: 120 }} />;
+export const Waiting = () => <div aria-busy="true" data-testid="original-waiting" style={{ ...BOX, minHeight: 120 }} />;
 
 /** The thing isn't there any more: one line in its place. */
 export function Gone({ children }: { children: string }) {
@@ -85,7 +85,7 @@ export function Gone({ children }: { children: string }) {
   );
 }
 
-function BuildTile({ work, live, tight }: { work: Work; live: boolean; tight: boolean }) {
+function BuildTile({ work, live, tight, bare }: { work: Work; live: boolean; tight: boolean; bare: boolean }) {
   const { data, isPending } = useQuery({ queryKey: ["reposts", "build", work.buildId], queryFn: () => readBuildFacts(work.buildId), staleTime: 60_000, refetchOnWindowFocus: false });
   const cover = useMemo(() => (data ? coverMedia(data.build) : null), [data]);
   const src = useSignedMedia(useMemo(() => (cover && !tight ? [{ ...cover, slotWidth: CARD_MEDIA_WIDTH }] : []), [cover, tight]));
@@ -106,20 +106,94 @@ function BuildTile({ work, live, tight }: { work: Work; live: boolean; tight: bo
   const link: CSSProperties = { display: "block", color: "inherit", textDecoration: "none", ...ring(state.focusVisible) };
   return (
     <div data-testid="original-build" style={{ ...BOX, overflow: "hidden" }}>
-      <div style={{ padding: "14px 14px 0" }}>
-        <By person={work.builder} live={live} />
-      </div>
+      {bare ? null : (
+        <div style={{ padding: "14px 14px 0" }}>
+          <By person={work.builder} live={live} />
+        </div>
+      )}
       {live && slug ? (
         <PageLink to={`/b2/${slug}`} {...handlers} style={{ ...link, borderRadius: 14 }}>
-          <span style={{ display: "block", padding: "0 14px 14px" }}>{inside}</span>
+          <span style={{ display: "block", padding: bare ? "8px 14px 14px" : "0 14px 14px" }}>{inside}</span>
           {picture}
         </PageLink>
       ) : (
         <>
-          <div style={{ padding: "0 14px 14px" }}>{inside}</div>
+          <div style={{ padding: bare ? "8px 14px 14px" : "0 14px 14px" }}>{inside}</div>
           {picture}
         </>
       )}
+    </div>
+  );
+}
+
+export interface SessionFaceProps {
+  /** Absent for a part, which has no one harness. */
+  tool?: string | null;
+  /** "Session 2". */
+  name: string;
+  title: string | null;
+  facts: string | null;
+  /** RP-05: what a copy too long to keep whole kept. */
+  note?: string | null;
+  /** Every step, in order; the first three are drawn and the rest counted. */
+  steps: readonly { id: string; number: string; title: string }[];
+  /** Where the session goes, and where each step does. */
+  goes: (step?: string) => Goes;
+  live: boolean;
+  tight?: boolean;
+  /** Whose it is, over it. */
+  by?: ReactNode;
+  /** RP-05: the piece's menu, where the place has one. */
+  menu?: ReactNode;
+  testId: string;
+}
+
+/** A session as every repost shows it: its mark, its number, its title, its counts and its first three steps. RP-05: a copy of one too. */
+export function SessionFace({ tool, name, title, facts, note, steps, goes, live, tight = false, by, menu, testId }: SessionFaceProps) {
+  const harness = toolName(tool ?? "") ?? tool;
+  const shown = tight ? [] : steps.slice(0, FIRST_STEPS);
+  const more = steps.length - shown.length;
+  return (
+    <div data-testid={testId} style={{ ...BOX, padding: 14 }}>
+      {by ? <div style={{ marginBottom: 12 }}>{by}</div> : null}
+      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        {tool === undefined ? null : <ToolMark tool={tool} size={20} />}
+        <QuietLink {...goes()} live={live} style={{ ...text15(600), flex: "none" }}>
+          {name}
+        </QuietLink>
+        {harness ? <span style={{ ...small(), ...oneLine }}>{harness}</span> : null}
+        {menu ? <span style={{ marginLeft: "auto", flex: "none" }}>{menu}</span> : null}
+      </span>
+      {title ? (
+        <span style={{ display: "block", marginTop: 4, ...text15(), overflowWrap: "anywhere" }}>
+          <QuietLink {...goes()} live={live} again style={text15()}>
+            {title}
+          </QuietLink>
+        </span>
+      ) : null}
+      {facts ? (
+        <span data-testid="session-facts" style={{ display: "block", ...small(t.text2) }}>
+          {facts}
+        </span>
+      ) : null}
+      {note ? (
+        <span data-testid="copy-kept" style={{ display: "block", ...small(t.text2) }}>
+          {note}
+        </span>
+      ) : null}
+      {shown.length > 0 ? (
+        <ol aria-label={name} style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+          {shown.map((entry) => (
+            <li key={entry.id} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, minWidth: 0 }}>
+              <NumberBadge>{entry.number}</NumberBadge>
+              <QuietLink {...goes(entry.id)} live={live} style={{ ...text15(), ...oneLine }}>
+                {entry.title}
+              </QuietLink>
+            </li>
+          ))}
+          {more > 0 ? <li style={{ ...small(), paddingLeft: 38 }}>{REPOST_COPY.moreSteps(more)}</li> : null}
+        </ol>
+      ) : null}
     </div>
   );
 }
@@ -132,47 +206,26 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
   const group = slice?.groups[0];
   if (!slice || !group) return <Gone>{reading.state === "missing" ? REPOST_COPY.gone.build : REPOST_COPY.gone.session}</Gone>;
   const counts = countsOfSteps(slice.steps.map((entry) => entry.step), slice.outputs);
-  const to = pieceAddress(work.slug, { kind: "session", id: work.sessionKey ?? "" });
-  const shown = tight ? [] : slice.steps.slice(0, FIRST_STEPS);
-  const more = slice.steps.length - shown.length;
-  const harness = toolName(group.tool ?? "") ?? group.tool;
   return (
-    <div data-testid="original-session" style={{ ...BOX, padding: 14 }}>
-      {bare ? null : (
-        <div style={{ marginBottom: 12 }}>
-          <By person={work.builder} live={live} />
-          <BuildLine work={work} live={live} />
-        </div>
-      )}
-      <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-        <ToolMark tool={group.tool} size={20} />
-        <QuietLink to={to} live={live} style={{ ...text15(600), flex: "none" }}>
-          {REPOST_COPY.session(group.number)}
-        </QuietLink>
-        {harness ? <span style={{ ...small(), ...oneLine }}>{harness}</span> : null}
-      </span>
-      {group.title ? (
-        <span style={{ display: "block", marginTop: 4, ...text15(), overflowWrap: "anywhere" }}>
-          <QuietLink to={to} live={live} again>
-            {group.title}
-          </QuietLink>
-        </span>
-      ) : null}
-      <span data-testid="session-facts" style={{ display: "block", ...small(t.text2) }}>{REPOST_COPY.facts(counts.steps, counts.outputs)}</span>
-      {shown.length > 0 ? (
-        <ol aria-label={REPOST_COPY.session(group.number)} style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-          {shown.map((entry) => (
-            <li key={entry.step.id} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 36, minWidth: 0 }}>
-              <NumberBadge>{entry.step.number}</NumberBadge>
-              <QuietLink to={pieceAddress(work.slug, { kind: "node", id: entry.step.id })} live={live} style={{ ...text15(), ...oneLine }}>
-                {entry.title}
-              </QuietLink>
-            </li>
-          ))}
-          {more > 0 ? <li style={{ ...small(), paddingLeft: 38 }}>{REPOST_COPY.moreSteps(more)}</li> : null}
-        </ol>
-      ) : null}
-    </div>
+    <SessionFace
+      testId="original-session"
+      tool={group.tool}
+      name={REPOST_COPY.session(group.number)}
+      title={group.title ?? null}
+      facts={REPOST_COPY.facts(counts.steps, counts.outputs)}
+      steps={slice.steps.map((entry) => ({ id: entry.step.id, number: entry.step.number, title: entry.title }))}
+      goes={(step) => ({ to: pieceAddress(work.slug, step ? { kind: "node", id: step } : { kind: "session", id: work.sessionKey ?? "" }) })}
+      live={live}
+      tight={tight}
+      by={
+        bare ? null : (
+          <>
+            <By person={work.builder} live={live} />
+            <BuildLine work={work} live={live} />
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -210,7 +263,7 @@ function StepTile({ work, size, live, tight, bare }: { work: Work; size: XSize; 
 }
 
 export function Original({ work, size, live = true, tight = false, bare = false }: OriginalProps) {
-  const tile = work.of === "build" ? <BuildTile work={work} live={live} tight={tight} /> : work.of === "session" ? <SessionTile work={work} live={live} tight={tight} bare={bare} /> : <StepTile work={work} size={size} live={live} tight={tight} bare={bare} />;
+  const tile = work.of === "build" ? <BuildTile work={work} live={live} tight={tight} bare={bare} /> : work.of === "session" ? <SessionTile work={work} live={live} tight={tight} bare={bare} /> : <StepTile work={work} size={size} live={live} tight={tight} bare={bare} />;
   return live ? tile : <div inert>{tile}</div>;
 }
 

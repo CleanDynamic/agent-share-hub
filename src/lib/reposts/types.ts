@@ -3,6 +3,7 @@
 // If the two disagree, the migration is right.
 
 import type { AttachmentInput } from "@/lib/openbuilds/attach";
+import type { OwnWork } from "./ownWork";
 
 /** What can be reposted. A repost of a build, of one of its sessions and of one of its steps are three things. */
 export type RepostTarget =
@@ -121,4 +122,6 @@ export interface RepostCard {
   /** Nearest first, ten at most. One that can't be shown keeps its place. */
   earlier: EarlierWords[];
   original: RepostOriginal | null;
+  /** RP-05: the writer's own work, on their card from the moment it is sent until the post itself is read. The database never answers it. */
+  own?: OwnWork[];
 }

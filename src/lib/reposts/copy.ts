@@ -40,7 +40,7 @@ export const REPOST_COPY = {
   followers: "Followers",
   followersLine: "In Following and on your profile",
   /** RP-03: a session's card, and the line under a step's tile. */
-  session: (number: number) => `Session ${number}`,
+  session: (number: number | string) => `Session ${number}`,
   facts: (steps: number, outputs: number) => [`${steps} ${steps === 1 ? "step" : "steps"}`, outputs > 0 ? `${outputs} ${outputs === 1 ? "output" : "outputs"}` : null].filter(Boolean).join(" · "),
   buildFacts: (sessions: number, steps: number) => [sessions > 0 ? `${sessions} ${sessions === 1 ? "session" : "sessions"}` : null, steps > 0 ? `${steps} ${steps === 1 ? "step" : "steps"}` : null].filter(Boolean).join(" · "),
   moreSteps: (count: number) => `${count} more ${count === 1 ? "step" : "steps"}`,
@@ -82,5 +82,24 @@ export const REPOST_COPY = {
   page: "Post",
   openPost: "Open post",
   openOriginal: { build: "Open build", session: "Open session", step: "Open step", post: "Open the post it is about" },
+  /** RP-05: work of the writer's own: in the box, on a card and in a reply. */
+  attach: "Attach work",
+  attachDone: "Done",
+  own: {
+    fromDraft: (title: string, day: string) => `From your draft ${title} · Snapshot of ${day}`,
+    fromBuild: (title: string) => `From your build ${title}`,
+    draft: (title: string, day: string | null) => (day ? `${title} · Draft, ${day}` : `${title} · Draft`),
+    private: "Readers get a copy. The rest of your draft stays private.",
+    remove: (name: string) => `Remove ${name}`,
+    untitled: "Untitled build",
+    size: { build: "Build", part: "Part", session: "Session", step: "Step" },
+    unread: "Couldn't read this. It is read again when you post.",
+    tooMany: (most: number) => `A post holds ${most} pieces of work.`,
+    /** A copy opened. */
+    open: (name: string) => `Open ${name}`,
+    copy: "Copy",
+    copied: "Copied.",
+    addToDraft: "Add to a draft",
+  },
   rebuilds: (count: number) => `${count.toLocaleString("en-GB")} ${count === 1 ? "rebuild" : "rebuilds"}`,
 } as const;

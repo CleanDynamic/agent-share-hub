@@ -55,7 +55,7 @@ function matches(row: Row, params: URLSearchParams): boolean {
   return true;
 }
 
-/** The same for a table with a shape (RP-03), which also knows a filter on an embed (`build_nodes.is_gap=eq.false`): it keeps a row whose embed matches when the select says `!inner`, and otherwise says nothing about the row. */
+/** The same for a table with a shape (RP-03), which also knows a filter on an embed (`build_nodes.is_gap=eq.false`): it keeps a row whose embed matches when the select says `!inner` (under its own name or an alias, `build:builds!inner`), and otherwise says nothing about the row. */
 function matchesShaped(row: Row, params: URLSearchParams): boolean {
   const own = new URLSearchParams([...params].filter(([key]) => !key.includes(".")));
   if (!matches(row, own)) return false;
@@ -64,7 +64,7 @@ function matchesShaped(row: Row, params: URLSearchParams): boolean {
   const select = params.get("select") ?? "";
   return [...params].every(([key, value]) => {
     const at = key.indexOf(".");
-    if (at < 0 || !new RegExp(`(^|[,:(])${key.slice(0, at)}![a-z_!]*inner`).test(select)) return true;
+    if (at < 0 || !new RegExp(`(^|[,:( ])${key.slice(0, at)}(:[a-z_]+)?![a-z_!]*inner`).test(select)) return true;
     const inside = row[key.slice(0, at)];
     return (Array.isArray(inside) ? inside : [inside]).some((one) => one && matches(one as Row, new URLSearchParams([[key.slice(at + 1), value]])));
   });

@@ -18,23 +18,24 @@ import { PieceActionsProvider } from "@/components/build/pieceActions";
 import { PartRegistryProvider, type PartRegistry } from "@/components/build/partNav";
 import { EditedStepTile } from "@/components/build/pieceParts";
 import { sliceOf, type PieceSlice } from "@/components/build/pieceSlice";
-import { copyOf, treeOf, type SavedCopy } from "@/components/build/savedPiece";
+import type { SavedCopy } from "@/components/build/savedPiece";
+import { savedSliceOf } from "@/components/build/savedSlice";
 import { PressedStep } from "@/components/build/stepViewer/PressedStep";
 import { useBuildReader, type BuildReading } from "@/components/build/useBuildReader";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { pieceAddress } from "@/lib/build/addresses";
 import { groupKey } from "@/lib/build/graph";
 import { refKindOf } from "@/lib/build/postRefs";
-import { parentNumberOf, placeNameOf } from "@/lib/build/stepGroups";
+import { placeNameOf } from "@/lib/build/stepGroups";
 import type { ReaderStep } from "@/lib/build/readerSteps";
 import { copyText } from "@/lib/connect/copyText";
-import { readGroupFields } from "@/lib/build/groupSnapshot";
+import { keptLine } from "@/lib/openbuilds/copyKept";
 import { readSnapshot, type MarkedWord, type PieceKey, type PieceSnapshot } from "@/lib/social";
 import { space } from "@/lib/theme/space";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE, textStep } from "@/lib/theme/type";
 import { copyTextOf, namesIn } from "@/pages/site/build/BuildSteps";
-import { readerViewOf, type ReaderBuildView } from "@/pages/site/build/readerView";
+import type { ReaderBuildView } from "@/pages/site/build/readerView";
 import { BriefTileContext, BuildList, type BuildListProps } from "@/pages/site/compose/BuildList";
 import { BuildLinksProvider } from "@/components/build/DefinedLinks";
 import { GroupLabelsProvider } from "@/pages/site/compose/groupLabels";
@@ -89,6 +90,10 @@ export interface PieceViewProps {
   opens?: boolean;
   /** RP-03: a step's tile cut short for a repost card: this many lines of its words, and nothing of what went in or came out. */
   brief?: number;
+  /** RP-05: a press on a step in it, or Enter, does this in place of opening the step viewer: a copy opens as itself. */
+  onPressStep?: (id: string, from: HTMLElement) => void;
+  /** RP-05: the steps and nothing round them, where the place has the piece's head already. */
+  stepsOnly?: boolean;
 }
 
 const words = (px: number, weight: 400 | 500 | 600, color: string, line: number) => ({ fontFamily: FIGTREE, fontSize: px, fontWeight: weight, lineHeight: `${line}px`, color }) as const;
@@ -174,7 +179,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0 }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0, onPressStep, stepsOnly = false }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -182,28 +187,9 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
   const drawn = useMemo<Drawn | null>(() => {
     const keep = prefer === "saved" || !liveSlice;
     if (!keep && liveSlice && live) return { slice: liveSlice, view: live, source: "live", copy: null };
-    const copy = saved ? copyOf(saved, piece) : null;
-    if (!copy) return liveSlice && live ? { slice: liveSlice, view: live, source: "live", copy: null } : null;
-    const { tree, making } = treeOf(copy);
-    const view = readerViewOf({ making: making as never }, tree, new Map());
-    const slice = view ? sliceOf(view, copy.kind === "step" ? { kind: "step", id: copy.step?.id ?? "" } : piece.kind === "session" ? { kind: "session", key: copy.sessions[0]?.key ?? piece.key } : { kind: "part", key: piece.kind === "part" ? piece.key : "" }, theme, copy.title ?? name) : null;
-    /* A lone step's copy has no place in a build: it keeps the number it had, when the place says one. */
-    /* SW-03 P2: the tiles sent with it keep theirs under it ("2.1", "Step 2"), never the copy's own "1.1". */
-    /* A place with no number for it (Library's "·") reads the number the copy was made with. */
-    const head = /^\d/.test(badge ?? "") ? (badge as string) : (readGroupFields(saved).number ?? null);
-    const renumber = (entry: ReaderStep, top = true): ReaderStep => {
-      /* TR-03: a piece a step brought back, on its own: its number is the copy's ("4.2"), and so is its step's. */
-      if (top && entry.step.madeIn) {
-        const place = head ?? entry.step.number;
-        return { ...entry, step: { ...entry.step, number: place, madeIn: { ...entry.step.madeIn, number: parentNumberOf(place) ?? entry.step.madeIn.number } } };
-      }
-      const number = top ? (badge ?? entry.step.number) : head ? entry.step.number.replace(/^1(?=\.|$)/, head) : entry.step.number;
-      const inside = entry.step.inside && head ? { ...entry.step.inside, label: entry.step.inside.label.replace(/\b1\b/, head) } : entry.step.inside;
-      const sentWith = entry.sentWith.map((one) => renumber(one, false));
-      return { ...entry, sentWith, step: { ...entry.step, number, ...(inside ? { inside } : null), ...(entry.step.sentWith ? { sentWith: sentWith.map((one) => one.step) } : null) } };
-    };
-    const numbered = slice && copy.kind === "step" && (badge || copy.step?.made) ? { ...slice, steps: slice.steps.map((entry) => renumber(entry)) } : slice;
-    return view && numbered ? { slice: numbered, view, source: "saved", copy } : null;
+    const kept = saved ? savedSliceOf(saved, piece, theme, { name, badge }) : null;
+    if (kept) return { ...kept, source: "saved" };
+    return liveSlice && live ? { slice: liveSlice, view: live, source: "live", copy: null } : null;
   }, [liveSlice, live, saved, piece, prefer, theme, name, badge]);
 
   /* The state of the fold is the visit's: it is not stored. */
@@ -246,19 +232,21 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     copyStep,
   );
   props.pieceHead = hideToggle;
+  if (stepsOnly) Object.assign(props, { groups: [], dividers: new Map(), emptySessions: [], pieceHead: undefined });
 
   const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
   const title = build.title?.trim() || null;
   const credit = by && title ? PIECE_VIEW_COPY.from(title, by) : null;
   /* Gone only once the build is read and the piece is not in it: never while the read is on its way, nor for a draft's copy. */
   const gone = source === "saved" && prefer !== "saved" && (reading.state === "missing" || (reading.state === "found" && reading.published));
-  const label = copy?.old ? PIECE_VIEW_COPY.old : null;
+  /* RP-05: a copy too long to keep whole says what it kept. */
+  const label = copy?.old ? (keptLine(saved) ?? PIECE_VIEW_COPY.old) : null;
   const entry = slice.steps[0];
   /* TR-03: a piece from inside a step says where it is: "4.2 · Code · Step 4". */
   const place = piece.kind === "step" && entry && (entry.step.madeIn || entry.step.inside) && entry.step.number.includes(".") ? placeNameOf(entry.step.number, refKindOf(entry.step)) : null;
   const derived: PieceSnapshot = { type: entry?.step.kind ?? "step", title: entry?.title ?? null, payload: { text: entry?.step.text ?? "", ...(entry?.step.model ? { model: entry.step.model } : null), ...(entry?.step.tool ? { tool: entry.step.tool } : null) } };
   const own = saved ? readSnapshot(saved) : null;
-  const press = opens && build.slug && !editor ? { slug: build.slug, only: editing && piece.kind === "step" ? piece.id : null, name: name ?? "Step" } : null;
+  const press = onPressStep ? { slug: "", only: null, name: name ?? "Step", onPress: onPressStep } : opens && build.slug && !editor ? { slug: build.slug, only: editing && piece.kind === "step" ? piece.id : null, name: name ?? "Step" } : null;
   const body = editing ? (
     <EditedStepTile testId={`${testId}-tile`} badge={entry?.step.number ?? badge ?? "·"} name={name ?? "Step"} snapshot={own ?? derived} mark={mark} marked={marked} editor={editor} controls={controls} menu={menu} phone={phone} />
   ) : (

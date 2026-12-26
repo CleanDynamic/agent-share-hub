@@ -12,6 +12,9 @@ import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork"
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
+import { isReplyStepSnapshot } from "@/lib/openbuilds/replySteps";
+import { ownPieces } from "@/lib/reposts/chain";
+import { dayOf, type OwnWork } from "@/lib/reposts/ownWork";
 import type { RepostCard } from "@/lib/reposts/types";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
@@ -70,7 +73,7 @@ export function repliesDetail(digest: ReplyDigest | undefined, now: number): str
 /* ── the view's shapes ── */
 
 export type CardAttachment =
-  | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; tiles: StripTileData[]; to: string | null }
+  | { kind: "build"; key: string; title: string; harness: string | null; steps: number; /** Synth 11: the sessions its steps came from, once each. */ sessions: number; tiles: StripTileData[]; to: string | null; /** RP-05: the build as its builder's own work. */ work?: OwnWork }
   | { kind: "step"; key: string; head: string; text: string; piece: AttachedPiece }
   /** CS-13b: a session or a part attached to a post, drawn in full (`PieceView`). */
   | { kind: "piece"; key: string; piece: AttachedPiece }
@@ -109,6 +112,8 @@ export interface AttachedPiece {
   builder?: string | null;
   /** CN-09 H23: the work was edited after the post that carries it. */
   changed?: boolean;
+  /** RP-05: the piece as its writer's own work: a copy of a draft's piece, or posted work. Absent on a suggested edit and on a step written in a reply. */
+  work?: OwnWork;
 }
 
 export const PIECE_COPY = {
@@ -140,9 +145,10 @@ export interface PostCardData {
   /** MC-14: "Mostly written with AI", the short form of the post page's line, when its author labelled it so. */
   aiLabel?: string | null;
   /**
-   * RP-04: this post is a repost with words: the words whole (they have no heading), and what is under them. Absent on every other post.
+   * RP-04: this post is a repost with words: the words whole (they have no heading), and what is under them. RP-05: and the work its writer
+   * attached, which comes after it. Absent on every other post.
    */
-  repost?: { words: string; under: RepostCard };
+  repost?: { words: string; under: RepostCard; own?: OwnWork[] };
   /** The build the card's engagement row acts on. */
   engagementBuild: { id: string; slug: string; title: string; rebuild_count: number | null } | null;
 }
@@ -190,6 +196,13 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     return attachment.mediaKind === "image" || attachment.mediaKind === "video" ? { kind: "picture", key, path: attachment.mediaPath ?? "", mediaKind: attachment.mediaKind, src } : { kind: "file", key, name, href: src };
   }
 
+  /* RP-05: a copy keeps its draft's title until the draft is posted; then the build's own title opens it, and the copy stays as it was. */
+  const posted = Boolean(facts?.slug && facts.status !== "draft");
+  const copy = attachment.snapshot && !isSuggestionSnapshot(attachment.snapshot) && !isReplyStepSnapshot(attachment.snapshot) ? snapshot : null;
+  const buildTitle = (posted || !copy ? textOf(facts?.title) : "").trim() || textOf(sourceOf(snapshot).buildTitle).trim();
+  const workOf = (of: OwnWork["of"], ref: string | null): { work?: OwnWork } =>
+    attachment.snapshot && !copy ? {} : { work: { key, of, ref, buildId: attachment.buildId, slug: posted ? (facts?.slug ?? null) : null, title: buildTitle || null, copy, day: copy && post.createdAt ? dayOf(post.createdAt) : null } };
+
   if (attachment.kind === "build") {
     const copied = Array.isArray(snapshot.children) ? (snapshot.children as { id: string; type: string; title: string | null; payload?: Record<string, unknown> }[]) : null;
     const rows: CardNode[] = copied
@@ -210,6 +223,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
       sessions,
       tiles,
       to: facts?.slug && facts.status !== "draft" ? `/b2/${facts.slug}` : null,
+      ...workOf("build", null),
     };
   }
 
@@ -234,8 +248,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
       : node
         ? readSnapshot({ type: node.type, title: node.title, ...(place?.parent ? { note: STEP_GROUP_COPY.partOf(place.parent) } : null), payload: { text: node.text ?? "", model: node.model ?? undefined, tool: node.tool ?? undefined } })
         : readSnapshot({ ...snapshot, payload: { ...payload, text: textOf(payload.text) || textOf(payload.source) } });
-    const copiedFrom = sourceOf(snapshot);
-    const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();
+    const title = buildTitle;
     return {
       kind: "step",
       key,
@@ -258,6 +271,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         changed: !suggestion && editedAfter([node], post.createdAt),
         // CS-16: the step whole, for the tile drawn before (or without) the live read: a code step keeps its lines, as on the build page.
         raw: suggestion ? null : node ? { type: node.type, title: node.title, payload: node.payload ?? { text: node.text ?? "" } } : attachment.snapshot ? snapshot : null,
+        ...workOf("step", attachment.nodeId),
       },
     };
   }
@@ -268,8 +282,7 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
     // A draft's piece goes with its copy; a published one is read from the build. With neither there is nothing to draw.
     if (!attachment.snapshot && (!facts || !pieceKey)) return null;
     const published = Boolean(facts?.slug && facts.status !== "draft");
-    const copiedFrom = sourceOf(snapshot);
-    const title = (facts?.title || textOf(copiedFrom.buildTitle)).trim();
+    const title = buildTitle;
     return {
       kind: "piece",
       key,
@@ -290,7 +303,9 @@ export function cardAttachment(post: Pick<Post, "id" | "stillOpen" | "aboutNodeI
         raw: attachment.snapshot ? snapshot : null,
         buildTitle: title || null,
         builder: facts?.builder ?? null,
-        changed: published && size === "session" && editedAfter(nodes.filter((node) => node.session === pieceKey), post.createdAt),
+        // A copy stays as it was taken: nothing has changed in it.
+        changed: published && !copy && size === "session" && editedAfter(nodes.filter((node) => node.session === pieceKey), post.createdAt),
+        ...workOf(size, pieceKey ?? null),
       },
     };
   }
@@ -329,6 +344,11 @@ export const STATE_COPY = {
   aiLabel: "Mostly written with AI",
 } as const;
 
+const workIn = (attachment: CardAttachment): OwnWork[] => {
+  const work = attachment.kind === "build" ? attachment.work : attachment.kind === "step" || attachment.kind === "piece" ? attachment.piece.work : undefined;
+  return work ? [work] : [];
+};
+
 /** A post as the card draws it. */
 export function toCardData(post: Post, context: CardContext): PostCardData {
   const { heading, text: words } = splitPost(post);
@@ -342,10 +362,13 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);
   const href = context.hrefOf(post);
   const under = context.reposts?.get(post.id);
+  /* RP-05: what the writer attached of their own, in the order they chose it. The card being checked has it from the window. */
+  const mine = under?.original ? new Set(ownPieces(post.attachments, under).map((piece) => `${post.id}:${piece.position}`)) : null;
+  const own = mine ? (post.attachments.length > 0 ? attached.filter((one) => mine.has(one.key)).flatMap(workIn) : (under?.own ?? [])) : [];
   return {
     id: post.id,
     to: href,
-    ...(under?.original ? { repost: { words: [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n"), under } } : null),
+    ...(under?.original ? { repost: { words: [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n"), under, ...(own.length > 0 ? { own } : null) } } : null),
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),
