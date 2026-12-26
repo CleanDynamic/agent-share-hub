@@ -170,3 +170,21 @@ describe("CM-04 · Ask for help with this piece", () => {
     expect(pieceMenuItems("session", true, true)).not.toContain("askHelp");
   });
 });
+
+describe("RP-07 · Open session", () => {
+  it("is in a session's own menu where the page opens one, for the builder too, and in no other menu", () => {
+    const openSession = vi.fn();
+    expect(open("session", { actions: everything({ openSession }) })).toContain("Open session");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open session" }));
+    expect(openSession).toHaveBeenCalledWith("session", PIECES.session);
+    cleanup();
+    expect(open("session", { actions: everything({ openSession }), builder: true })).toContain("Open session");
+    for (const size of ["build", "part", "step"] as const) {
+      cleanup();
+      expect(open(size, { actions: everything({ openSession }) }), size).not.toContain("Open session");
+    }
+  });
+  it("is left out where nothing opens one", () => {
+    expect(open("session")).not.toContain("Open session");
+  });
+});

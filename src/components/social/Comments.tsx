@@ -130,15 +130,17 @@ const NEAR_MARGIN = "400px 0px";
  * rows with their replies. The rows do not say "on Step 6" again, and an output is not offered (it is the build's comments').
  */
 export interface CommentScope {
-  /** The step, for its comments; null for a thread's replies. */
+  /** The step, for its comments; null for a thread's replies, and for a session's. */
   nodeId: string | null;
+  /** RP-07: one session's comments in place of a step's. `firstStep` holds them until comments on a session have a column of their own. */
+  session?: { key: string; firstStep: string | null };
   /** VW-02: one comment's replies in place of a step's comments: the box answers it, and its replies are the rows. */
   thread?: string;
   /** The box's words: "Comment on Step 6". */
   box: string;
   /** The heading's fact, from the rows: "3 comments · 1 suggestion". */
   head: (comments: number, suggestions: number) => string;
-  /** The address signing in returns to: "#node-<id>", "#comment-<id>". */
+  /** The address signing in returns to: "#node-<id>", "#session-<key>", "#comment-<id>". */
   back: string;
 }
 
@@ -270,14 +272,16 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   /* ── The list ─────────────────────────────────────────────────────────────── */
 
   const rows = useMemo(() => pages.data?.pages.flatMap((page) => page.rows) ?? [], [pages.data]);
-  const scopeId = scope?.nodeId ?? null;
+  const session = scope?.session ?? null;
+  const sessionKey = session && workOn ? session.key : null;
+  const scopeId = scope?.nodeId ?? (session && !workOn ? session.firstStep : null);
   const threadId = scope?.thread ?? null;
-  const scoped = scopeId !== null || threadId !== null;
+  const scoped = scopeId !== null || threadId !== null || session !== null;
   const threads = useMemo<CommentThread[]>(() => {
     const all = nestComments(rows);
     if (threadId !== null) return (all.find((thread) => thread.id === threadId)?.replies ?? []).map((reply) => ({ ...reply, replies: [] }));
-    return all.filter((thread) => scopeId === null || thread.nodeId === scopeId);
-  }, [rows, scopeId, threadId]);
+    return all.filter((thread) => (sessionKey !== null ? thread.sessionKey === sessionKey : scopeId === null || thread.nodeId === scopeId));
+  }, [rows, scopeId, sessionKey, threadId]);
   /* ST-02: a step's comments may be on any page, so all of them are read. */
   const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = pages;
   useEffect(() => {
@@ -343,7 +347,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (pages.hasNextPage || rows.some((row) => row.id === comment.id)) return;
     const writing = [...(sectionRef.current?.querySelectorAll("textarea") ?? [])].some((box) => box.value.trim().length > 0);
     // ST-02: in one step's comments, only that step's wait here.
-    const here = threadId !== null ? comment.parentId === threadId : scopeId === null || comment.nodeId === scopeId || threads.some((thread) => thread.id === comment.parentId);
+    const here = threadId !== null ? comment.parentId === threadId : (sessionKey !== null ? comment.sessionKey === sessionKey : scopeId === null || comment.nodeId === scopeId) || threads.some((thread) => thread.id === comment.parentId);
     if (writing && here) setWaiting((was) => [...was, comment]);
     else posted(comment);
   });
@@ -398,7 +402,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       directory={pieces}
       build={build}
       onSubmit={async (input) => {
-        const comment = await addComment(threadId !== null ? { buildId: build.id, parentId: threadId, body: input.body } : { buildId: build.id, nodeId: attached ?? scopeId, ...input });
+        const comment = await addComment(threadId !== null ? { buildId: build.id, parentId: threadId, body: input.body } : { buildId: build.id, nodeId: attached ?? scopeId, ...(sessionKey !== null ? { sessionKey } : null), ...input });
         bringIn();
         posted(comment);
         setAttached(null);

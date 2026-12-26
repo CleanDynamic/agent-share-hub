@@ -92,8 +92,6 @@ export interface PieceViewProps {
   brief?: number;
   /** RP-05: a press on a step in it, or Enter, does this in place of opening the step viewer: a copy opens as itself. */
   onPressStep?: (id: string, from: HTMLElement) => void;
-  /** RP-05: the steps and nothing round them, where the place has the piece's head already. */
-  stepsOnly?: boolean;
   /** VW-02: the comment whose suggestion this is: a press opens the suggestion viewer on it. */
   suggestion?: string;
 }
@@ -181,7 +179,7 @@ function ReadingPiece(props: PieceViewProps) {
   return <PieceDrawing {...props} reading={reading} />;
 }
 
-function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0, onPressStep, stepsOnly = false, suggestion }: PieceViewProps & { reading: BuildReading }) {
+function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = false, menu, note, extra, mark, marked, editor, controls, badge, reader, reading, testId = "piece-view", noLink = false, by = null, after, startFolded = false, opens = false, brief = 0, onPressStep, suggestion }: PieceViewProps & { reading: BuildReading }) {
   const theme = useResolvedTheme();
   const live = reader ?? reading.view;
   const liveSlice = useMemo(() => (live && (reader || reading.published) ? sliceOf(live, piece, theme, name) : null), [live, reader, reading.published, piece, theme, name]);
@@ -234,7 +232,6 @@ function PieceDrawing({ piece, build, saved, prefer = "live", name, phone = fals
     copyStep,
   );
   props.pieceHead = hideToggle;
-  if (stepsOnly) Object.assign(props, { groups: [], dividers: new Map(), emptySessions: [], pieceHead: undefined });
 
   const address = pieceAddress(build.slug, piece.kind === "step" ? { kind: "node", id: piece.id } : { kind: piece.kind, id: piece.key });
   const title = build.title?.trim() || null;

@@ -27,6 +27,7 @@ import { copyText } from "@/lib/connect/copyText";
 import { DONE } from "@/lib/copy/copy";
 import { LAYER } from "@/pages/site/compose/layers";
 
+import type { ViewerStart } from "../sessionViewer/BuildViewers";
 import { StepViewerGoProvider, useStepViewerGo } from "../stepViewer/stepViewerSource";
 import { DesktopSuggestionViewer } from "./DesktopSuggestionViewer";
 import { PhoneSuggestionViewer } from "./PhoneSuggestionViewer";
@@ -35,7 +36,7 @@ import { contextOf, placeOf, whoOf, type SuggestionActs } from "./describeSugges
 import { SUGGESTION_VIEWER_COPY } from "./suggestionViewerCopy";
 import { SuggestionViewerGoProvider } from "./suggestionViewerGo";
 
-const BuildStepViewer = lazy(() => import("../stepViewer/BuildStepViewer"));
+const BuildViewer = lazy(() => import("../sessionViewer/BuildViewer"));
 
 export interface SuggestionViewerBuild {
   id: string;
@@ -109,13 +110,13 @@ export function SuggestionViewer({ build, items, pieces, openId, returnTo, onClo
 
   const [keep, setKeep] = useState<Readonly<Record<string, boolean>>>({});
   const [reporting, setReporting] = useState<{ type: "comment"; id: string } | null>(null);
-  const [step, setStep] = useState<{ id: string; from: HTMLElement | null } | null>(null);
+  const [step, setStep] = useState<{ start: ViewerStart; from: HTMLElement | null } | null>(null);
   const closeStep = useCallback(() => setStep(null), []);
   const outer = useStepViewerGo();
   const openStep = useCallback(
     (node: string, from: HTMLElement | null) => {
       if (outer?.(build.slug, node)) onClose();
-      else setStep({ id: node, from });
+      else setStep({ start: { kind: "step", id: node }, from });
     },
     [outer, build.slug, onClose],
   );
@@ -230,7 +231,7 @@ export function SuggestionViewer({ build, items, pieces, openId, returnTo, onClo
       {step ? (
         <SuggestionViewerGoProvider value={goSuggestion}>
           <Suspense fallback={null}>
-            <BuildStepViewer slug={build.slug} openId={step.id} returnTo={step.from} onClose={closeStep} />
+            <BuildViewer slug={build.slug} start={step.start} returnTo={step.from} onClose={closeStep} />
           </Suspense>
         </SuggestionViewerGoProvider>
       ) : null}

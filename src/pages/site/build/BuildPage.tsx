@@ -1341,7 +1341,7 @@ function BuildPageBody() {
         onBackToPost: postLinks?.onBackToPost,
         groups: postLinks?.groups,
         viewer: {
-          build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0, by: record.maker?.username ?? null },
+          build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0, by: record.maker?.username ?? null, builder: build.creator_id ? { id: build.creator_id, handle: record.maker?.username ?? null, name: record.maker?.displayName ?? null, avatarUrl: record.maker?.avatarUrl ?? null } : null },
           tree,
           making: postMaking,
           pieces: pieceDirectory,

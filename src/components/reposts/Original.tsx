@@ -4,16 +4,16 @@
 
    Everything on it acts on the original. In the window it is a picture of what the feed will show, and can't be pressed (`live` off). */
 
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { PieceView } from "@/components/build/PieceView";
 import { sliceOf } from "@/components/build/pieceSlice";
+import type { ViewerStart } from "@/components/build/sessionViewer/BuildViewers";
 import { useBuildReader } from "@/components/build/useBuildReader";
 import { CARD_MEDIA_WIDTH, coverMedia, stillFor, useSignedMedia } from "@/components/gallery/cardMedia";
 import type { XSize } from "@/components/gallery/xFeed";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
-import { pieceAddress } from "@/lib/build/addresses";
 import { countsOfSteps } from "@/lib/build/stepAndOutputCounts";
 import { readBuildFacts } from "@/lib/reposts/builds";
 import { REPOST_COPY } from "@/lib/reposts/copy";
@@ -29,6 +29,8 @@ import { ToolMark } from "@/pages/site/compose/refinedPieces";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
 
 import { By, QuietLink, oneLine, small, type Goes } from "./repostParts";
+
+const BuildViewer = lazy(() => import("@/components/build/sessionViewer/BuildViewer"));
 
 /** The lines of its own words a step's tile shows on a card; one while a phone's keyboard is open. */
 export const TILE_LINES = 4;
@@ -198,15 +200,18 @@ export function SessionFace({ tool, name, title, facts, note, steps, goes, live,
   );
 }
 
+/** RP-07: pressed, it opens whole over the page, from its top or at the step that was pressed. */
 function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; tight: boolean; bare: boolean }) {
   const theme = useResolvedTheme();
+  const [open, setOpen] = useState<{ start: ViewerStart; from: HTMLElement } | null>(null);
+  const close = useCallback(() => setOpen(null), []);
   const reading = useBuildReader(work.slug);
   const slice = useMemo(() => (reading.view && work.sessionKey ? sliceOf(reading.view, { kind: "session", key: work.sessionKey }, theme) : null), [reading.view, work.sessionKey, theme]);
   if (reading.state === "loading") return <Waiting />;
   const group = slice?.groups[0];
   if (!slice || !group) return <Gone>{reading.state === "missing" ? REPOST_COPY.gone.build : REPOST_COPY.gone.session}</Gone>;
   const counts = countsOfSteps(slice.steps.map((entry) => entry.step), slice.outputs);
-  return (
+  const face = (
     <SessionFace
       testId="original-session"
       tool={group.tool}
@@ -214,7 +219,7 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
       title={group.title ?? null}
       facts={REPOST_COPY.facts(counts.steps, counts.outputs)}
       steps={slice.steps.map((entry) => ({ id: entry.step.id, number: entry.step.number, title: entry.title }))}
-      goes={(step) => ({ to: pieceAddress(work.slug, step ? { kind: "node", id: step } : { kind: "session", id: work.sessionKey ?? "" }) })}
+      goes={(step) => ({ onPress: (from) => setOpen({ start: { kind: "session", key: work.sessionKey ?? "", step }, from }) })}
       live={live}
       tight={tight}
       by={
@@ -226,6 +231,16 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
         )
       }
     />
+  );
+  return (
+    <>
+      {face}
+      {open && work.slug ? (
+        <Suspense fallback={null}>
+          <BuildViewer slug={work.slug} start={open.start} returnTo={open.from} onClose={close} />
+        </Suspense>
+      ) : null}
+    </>
   );
 }
 

@@ -7,6 +7,9 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { Glyph } from "@/components/brand/Glyph";
+import { DATASET_READER_COPY, datasetReaderOf } from "@/lib/build/datasetReader";
+import type { DatasetFacts } from "@/lib/build/sourceTiles";
+import { sampleCells } from "@/lib/build/workedOut";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { hoverFill } from "@/lib/theme/refinedControl";
@@ -212,6 +215,13 @@ export function FieldRows({ names, types }: { names: readonly string[]; types: r
       ))}
     </ul>
   );
+}
+
+/** RP-07: the sample as its window shows it, on a tile that is read whole: the rows, or that they weren't published. */
+export function DatasetSample({ facts }: { facts: DatasetFacts }) {
+  const model = datasetReaderOf(facts);
+  if (model.sample) return <SampleTable headers={model.fields.names} rows={model.sample.map(sampleCells)} />;
+  return model.sampleHidden ? <span data-testid="sample-hidden" style={face(textStep.meta, 400, t.label, 20)}>{DATASET_READER_COPY.sampleHidden}</span> : null;
 }
 
 /** The sample as a table with its headers; a cell never wraps, so the table scrolls sideways (audit B-01). */

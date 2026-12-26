@@ -63,8 +63,8 @@ export interface StepLayoutProps {
 export interface StepViewerProps {
   source: StepViewerSource;
   view: StepViewerView;
-  /** The step or piece to open on. */
-  openId: string;
+  /** The step or piece to open on. RP-07: null, the Result. */
+  openId: string | null;
   /** What was pressed: the card grows from it. */
   returnTo: HTMLElement | null;
   onClose: () => void;
@@ -98,10 +98,10 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
   /* ── Where it is ── */
 
   const [start] = useState(() => {
-    const at = indexOf(openId);
+    const at = openId === null ? items.length - 1 : indexOf(openId);
     if (at >= 0) return { index: at, piece: null };
     // A piece inside a step: its step, with the piece's window above.
-    const holder = groupPlaces(stepGroupsOf(steps, tree)).get(openId)?.group.id;
+    const holder = groupPlaces(stepGroupsOf(steps, tree)).get(openId ?? "")?.group.id;
     return { index: Math.max(0, holder ? indexOf(holder) : 0), piece: openId };
   });
   const [index, setIndex] = useState(start.index);

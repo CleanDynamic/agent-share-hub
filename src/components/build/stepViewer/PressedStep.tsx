@@ -14,22 +14,23 @@ import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
 import { pressesStep } from "@/pages/site/compose/BuildList";
 
+import type { ViewerStart } from "../sessionViewer/BuildViewers";
 import { useSuggestionViewerGo } from "../suggestionViewer/suggestionViewerGo";
 import { useStepViewerGo } from "./stepViewerSource";
 
-const BuildStepViewer = lazy(() => import("./BuildStepViewer"));
+const BuildViewer = lazy(() => import("../sessionViewer/BuildViewer"));
 const BuildSuggestionViewer = lazy(() => import("../suggestionViewer/BuildSuggestionViewer"));
 
 export function PressedStep({ slug, only, suggestion, name, inner = false, onPress, children }: { slug: string; /** The one step it is, for a suggested edit's tile. */ only: string | null; /** The comment whose suggestion the tile is. */ suggestion?: string; name: string; /** A piece from inside a step, on its own. In the List it keeps a press to itself, so the step round it isn't pressed; here there is none, so its press is heard first. */ inner?: boolean; onPress?: (id: string, from: HTMLElement) => void; children: ReactNode }) {
   const inStep = useStepViewerGo();
   const inSuggestion = useSuggestionViewerGo();
   const inViewer = suggestion ? inSuggestion : inStep;
-  const [open, setOpen] = useState<{ id: string; from: HTMLElement } | null>(null);
+  const [open, setOpen] = useState<{ start: ViewerStart; from: HTMLElement } | null>(null);
   const { state, handlers } = useInteractive<HTMLDivElement>();
   const close = useCallback(() => setOpen(null), []);
   const go = (id: string, from: HTMLElement) => {
     if (onPress) return onPress(id, from);
-    if (id && !inViewer?.(slug, suggestion ?? id)) setOpen({ id, from });
+    if (id && !inViewer?.(slug, suggestion ?? id)) setOpen({ start: { kind: "step", id }, from });
   };
   const cardOf = (target: EventTarget, box: HTMLElement) => (only ? box : ((target as HTMLElement).closest?.<HTMLElement>("[data-node-id]") ?? null));
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -53,7 +54,7 @@ export function PressedStep({ slug, only, suggestion, name, inner = false, onPre
       </div>
       {open ? (
         <Suspense fallback={null}>
-          {suggestion ? <BuildSuggestionViewer slug={slug} target={{ comment: suggestion }} returnTo={open.from} onClose={close} /> : <BuildStepViewer slug={slug} openId={open.id} returnTo={open.from} onClose={close} />}
+          {suggestion ? <BuildSuggestionViewer slug={slug} target={{ comment: suggestion }} returnTo={open.from} onClose={close} /> : <BuildViewer slug={slug} start={open.start} returnTo={open.from} onClose={close} />}
         </Suspense>
       ) : null}
     </>

@@ -534,7 +534,7 @@ export function SystemPromptTileBody({ step, indent = 0, full: whole = false }: 
 /* ── a dataset (CA-15 P9) ── */
 
 /** WD-09: the description on one line, then in mono the structure ("CSV · 240 rows · 4 fields") with the access on the right. */
-export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: number }) {
+export function DatasetTileBody({ step, indent = 0, sample }: { step: Step; indent?: number; /** RP-07: its sample rows, where the step is read whole. */ sample?: ReactNode }) {
   const facts = step.dataset;
   const used = useBuildConnections()?.datasetIn?.get(step.id);
   /* BP-04: a step shown in full has its description and its structure uncut. */
@@ -572,6 +572,7 @@ export function DatasetTileBody({ step, indent = 0 }: { step: Step; indent?: num
           ) : null}
         </div>
       ) : null}
+      {sample}
     </div>
   );
 }

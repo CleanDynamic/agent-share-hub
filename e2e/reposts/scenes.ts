@@ -225,6 +225,55 @@ export const SCENES: Record<string, Scene> = {
     },
   },
   "18-copy-open": { go: async (page) => openCopy(page) },
+  "21-session-top": { go: async (page, _community, size) => openSession(page, size) },
+  "22-session-jump": {
+    go: async (page, _community, size) => {
+      await openSession(page, size);
+      await page.getByTestId("session-reading").click();
+      await expect(page.getByRole("dialog", { name: "Steps in this session" })).toBeVisible();
+    },
+  },
+  "24-session-end": {
+    go: async (page, _community, size) => {
+      await openSession(page, size);
+      await toEnd(page);
+    },
+  },
+};
+
+export const session = (page: Page) => page.getByTestId("session-viewer");
+export const sessionScroll = (page: Page) => page.getByTestId("session-scroll");
+/** Every step of the open session is drawn. */
+export const allDrawn = async (page: Page) => {
+  const steps = sessionScroll(page).locator("[data-read]");
+  await expect(sessionScroll(page).getByTestId("session-step")).toHaveCount(await steps.count());
+};
+/** The build page, and a session of it opened from that session's own menu. */
+export async function openSession(page: Page, size: Size, { slug = "iht-desk-calculator", number = 3 }: { slug?: string; number?: number } = {}): Promise<void> {
+  await page.goto(`/b2/${slug}`, { waitUntil: "load" });
+  await sessionFromMenu(page, size, number);
+}
+export async function sessionFromMenu(page: Page, size: Size, number: number): Promise<void> {
+  const menu = page.getByRole("button", { name: `Session ${number} options` });
+  const expand = page.getByRole("button", { name: `Expand Session ${number}` });
+  await expect(size.phone ? expand : menu).toBeVisible({ timeout: 60_000 });
+  // On a phone a session's row has its menu once it is opened. A press before the page has all of its answers can be lost.
+  if (size.phone) {
+    await expect(async () => {
+      if (await expand.isVisible()) await expand.click({ timeout: 2_000 });
+      await expect(menu).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 40_000 });
+  }
+  await menu.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Open session" }).or(page.getByRole("button", { name: "Open session" })).first().click();
+  await expect(session(page)).toBeVisible();
+  await allDrawn(page);
+}
+/** To the very end, as a reader's own scroll goes there. */
+export const toEnd = async (page: Page) => {
+  await sessionScroll(page).evaluate((node) => (node.scrollTop = node.scrollHeight));
+  await expect(page.getByTestId("session-end")).toBeInViewport();
 };
 
 /** A session of Priya's draft, shared on her reply, opened from its title. */

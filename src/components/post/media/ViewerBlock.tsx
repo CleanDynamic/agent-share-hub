@@ -94,7 +94,8 @@ function Words({ current, onOver, children }: { current: boolean; /** How much t
   );
 }
 
-function Pills({ pills }: { pills: readonly ViewerAction[] }) {
+/** What can be done, in equal columns: the block's, and the foot of a session read whole (RP-07). */
+export function Pills({ pills }: { pills: readonly ViewerAction[] }) {
   return (
     <div role="group" aria-label={VIEWER_COPY.actions} data-viewer-actions="" style={{ display: "grid", gridTemplateColumns: `repeat(${pills.length}, minmax(0, 1fr))`, gap: P.gap }}>
       {pills.map((pill) => {
