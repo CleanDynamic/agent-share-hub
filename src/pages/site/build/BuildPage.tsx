@@ -42,6 +42,7 @@ import { AnatomyTree } from "@/components/build/AnatomyTree";
 import { BuildConnectionsProvider, inCollectionsText, type BuildConnections } from "@/components/build/BuildConnections";
 import { inCollectionsCount, usedInCounts } from "@/lib/build/connections";
 import { useDatasetUse } from "@/hooks/useDatasetUse";
+import { useNodeTypes } from "@/hooks/useNodeType";
 import { useSavedPieces } from "@/hooks/useSavedPieces";
 import { CreditLine } from "@/components/build/CreditLine";
 import { useForkBuild } from "@/components/build/ForkControl";
@@ -193,6 +194,8 @@ import { FOLLOW_PERSON_FAILED, UNFOLLOW_PERSON_FAILED } from "@/lib/copy/copy";
 
 /** CS-09: how many of the newest rebuilds read their record for a first Δ line. */
 const REBUILD_DELTA_CARDS = 5;
+
+const NO_TYPES: readonly NodeType[] = [];
 
 /** A build record does not change while a reader is looking at it. */
 const STALE_TIME = 60_000;
@@ -410,7 +413,10 @@ function BuildPageBody() {
     staleTime: STALE_TIME,
     refetchOnWindowFocus: false,
   });
-  const record = recordQuery.data ?? null;
+  /* RP-10: a record read for a card has no registry of step types: the page fills it in, so everything below has it. */
+  const read = recordQuery.data ?? null;
+  const registry = useNodeTypes(read?.nodeTypes ?? NO_TYPES);
+  const record = useMemo(() => (read && read.nodeTypes.length === 0 ? { ...read, nodeTypes: [...registry] } : read), [read, registry]);
   const build = record?.build;
   const buildId = build?.id;
   const tree = useMemo(() => record?.tree ?? [], [record?.tree]);

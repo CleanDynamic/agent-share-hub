@@ -4,15 +4,13 @@
 import type { GalleryBuild } from "@/lib/build";
 import { getGalleryBuildsByIds } from "@/lib/build/gallery";
 import { db, postLayerError } from "@/lib/openbuilds/types";
+import { together } from "@/lib/query/together";
 
 export interface BuildFacts {
   build: GalleryBuild;
   sessions: number;
   steps: number;
 }
-
-type Wait = { id: string; done: (facts: BuildFacts | null) => void; failed: (error: unknown) => void };
-let waiting: Wait[] = [];
 
 async function countsOf(ids: string[]): Promise<Map<string, { sessions: number; steps: number }>> {
   const answer = await db.from("builds").select("id, step_count, session_count").in("id", ids).limit(ids.length);
@@ -24,23 +22,10 @@ async function countsOf(ids: string[]): Promise<Map<string, { sessions: number; 
   return new Map(((answer.data ?? []) as { id: string; step_count: number | null; session_count: number | null }[]).map((row) => [row.id, { sessions: row.session_count ?? 0, steps: row.step_count ?? 0 }]));
 }
 
-async function flush(): Promise<void> {
-  const asked = waiting;
-  waiting = [];
-  const ids = [...new Set(asked.map((one) => one.id))];
-  try {
-    const [builds, counts] = await Promise.all([getGalleryBuildsByIds(ids), countsOf(ids)]);
-    const byId = new Map<string, BuildFacts>(builds.map((build) => [build.id, { build, ...(counts.get(build.id) ?? { sessions: 0, steps: 0 }) }]));
-    for (const one of asked) one.done(byId.get(one.id) ?? null);
-  } catch (error) {
-    for (const one of asked) one.failed(error);
-  }
-}
+const ask = together<BuildFacts>(async (ids) => {
+  const [builds, counts] = await Promise.all([getGalleryBuildsByIds(ids), countsOf(ids)]);
+  return new Map(builds.map((build) => [build.id, { build, ...(counts.get(build.id) ?? { sessions: 0, steps: 0 }) }]));
+});
 
 /** One build's picture and counts, read with every other tile that asked in the same moment. Null when there is no such posted build. */
-export function readBuildFacts(id: string): Promise<BuildFacts | null> {
-  return new Promise((done, failed) => {
-    waiting.push({ id, done, failed });
-    if (waiting.length === 1) queueMicrotask(() => void flush());
-  });
-}
+export const readBuildFacts = async (id: string): Promise<BuildFacts | null> => (await ask(id)) ?? null;

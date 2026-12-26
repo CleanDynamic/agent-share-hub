@@ -21,7 +21,7 @@ export const NODE_COLUMNS =
   "id, build_id, parent_id, position, type, title, note, payload, source_ref, event_id, is_gap, created_at";
 
 /** A build far past this is a data problem, not a page worth rendering. */
-const NODE_LIMIT = 2000;
+export const NODE_LIMIT = 2000;
 
 /** Parking offset used while reordering. See reorderNodes. */
 const PARK_OFFSET = -100000;
