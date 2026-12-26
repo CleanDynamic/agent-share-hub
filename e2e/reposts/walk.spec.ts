@@ -227,8 +227,17 @@ for (const size of [DESKTOP, PHONE]) {
       /** Every item of the feed in order, with what it says, on the screen or below it. Ages and counts are in the words. */
       const feed = async () => {
         await openFollowing(page);
-        await page.waitForTimeout(600);
-        return page.getByTestId("home-feed-item").evaluateAll((items) => items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()));
+        const said = () => page.getByTestId("home-feed-item").evaluateAll((items) => items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()));
+        // A repost with words is a post until the read of what is under it lands: wait for that, then for a second with nothing changing.
+        await expect(page.getByTestId("words-card").first()).toBeAttached();
+        let last: string[] = [];
+        await expect(async () => {
+          const now = await said();
+          const same = JSON.stringify(now) === JSON.stringify(last);
+          last = now;
+          expect(same).toBe(true);
+        }).toPass({ intervals: [1_000], timeout: 30_000 });
+        return last;
       };
       const before = await feed();
       expect(before.length).toBeGreaterThan(4);
