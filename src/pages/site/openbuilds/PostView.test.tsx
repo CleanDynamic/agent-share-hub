@@ -10,6 +10,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: false, user: null }) }));
 
 import type { PostCardData } from "@/components/post/postCardModel";
+import type { RepostCard } from "@/lib/reposts/types";
 
 import type { ReplyActions } from "./PostReplies";
 import { PostView, type PostViewProps } from "./PostView";
@@ -106,6 +107,18 @@ describe("the post page's anatomy", () => {
     // Not a link on its own page, and the body is not clamped.
     expect(screen.queryByTestId("post-card-heading-link")).toBeNull();
     expect(screen.getByText(/And a fourth\./).getAttribute("style") ?? "").not.toContain("line-clamp");
+  });
+
+  it("RP-04: a repost's page is headed Post, its words are no heading, and it has a row of its own", () => {
+    const words = "Adding this to our payroll engine.";
+    const under: RepostCard = { earlier: [], original: { of: "step", state: "builder" } };
+    draw({ card: { ...card, spaces: [], heading: words, text: "", repost: { under, words } }, row: { replies: 2, onReply: vi.fn(), likes: 1, liked: false, onLike: vi.fn() } });
+    expect(screen.getAllByRole("heading", { level: 1 }).map((one) => one.textContent)).toEqual(["Post"]);
+    expect(screen.queryByRole("navigation", { name: "Where this post is" })).toBeNull();
+    expect(screen.getByTestId("card-words")).toHaveTextContent(words);
+    expect(within(screen.getByTestId("card-words")).queryByRole("link")).toBeNull();
+    expect(screen.getByText("Removed by the builder")).toBeInTheDocument();
+    expect(screen.getByTestId("engagement-row")).toBeInTheDocument();
   });
 
   it("links to OpenBuilds above the post when the topic is in no space", () => {

@@ -5,7 +5,9 @@
    from the board's sample data. */
 
 import type { PlaqueBuild } from "@/components/brand/Plaque";
+import type { Reposters } from "@/lib/reposts/line";
 import type { RepostAction } from "@/lib/reposts/live";
+import type { RepostTarget } from "@/lib/reposts/types";
 import type { RowEngagement } from "@/components/social/EngagementRow";
 import { headingOf, topicHref } from "@/components/post/postCardModel";
 import type { GalleryBuild } from "@/lib/build/gallery";
@@ -13,7 +15,7 @@ import type { Post } from "@/lib/openbuilds";
 import type { Classification } from "@/lib/classify/types";
 import type { CommentItem } from "@/lib/feed/commentItems";
 import type { ActivityEvent } from "@/lib/feed/activity";
-import type { FeedItem, FeedItemKind, PostFeedEntry } from "@/lib/feed/getBuildFeed";
+import type { FeedItem, FeedItemKind, PostFeedEntry, RepostedPiece } from "@/lib/feed/getBuildFeed";
 import { groupEvents } from "@/lib/feed/groupEvents";
 import { pieceAddress } from "@/lib/build/addresses";
 
@@ -48,6 +50,9 @@ export function matchesFilter(kind: FeedItemKind | HomePostItem["kind"], filter:
   return filter === "all" || (KINDS_OF_FILTER[filter] as readonly string[]).includes(kind);
 }
 
+/** What an item is to the filters. RP-03: a reposted session or step goes where its build goes. */
+export const filterKind = (item: HomeFeedItem): FeedItemKind | HomePostItem["kind"] => (item.kind === "piece" ? (item.piece.build.rebuild ? "rebuild" : "build") : item.kind);
+
 /** A filter from the address: anything else is All. */
 export function filterOf(value: string | null): HomeFilter {
   return HOME_FILTERS.some((item) => item.value === value) ? (value as HomeFilter) : "all";
@@ -77,8 +82,10 @@ export interface HomeBuildPost {
   plaque: PlaqueBuild;
   classification: Classification | null;
   engagement?: RowEngagement;
-  /** RP-01: Repost. Nothing passes it until RP-03. */
+  /** RP-01: Repost. */
   repost?: RepostAction;
+  /** RP-03: who reposted it, over the card. It takes the place of the card's reason. */
+  reposted?: Reposters;
   /** CN-05 H6: why the card is here, after its time. One, or none. */
   reason?: string | null;
   /** CN-05 H3: the heading of the topic the build was posted in answer to. */
@@ -98,11 +105,21 @@ export interface HomeRebuildPost {
   plaque: PlaqueBuild;
   engagement?: RowEngagement;
   repost?: RepostAction;
+  reposted?: Reposters;
   reason?: string | null;
   answers?: string | null;
 }
 
-export type HomeFeedItem = HomeBuildPost | HomeRebuildPost | HomePostItem;
+/** RP-03: a session or a step someone reposted without words. */
+export interface HomePiecePost {
+  kind: "piece";
+  key: string;
+  at: string;
+  piece: RepostedPiece;
+  repost?: RepostAction;
+}
+
+export type HomeFeedItem = HomeBuildPost | HomeRebuildPost | HomePostItem | HomePiecePost;
 
 /** The feed rows Home draws. */
 export type HomeFeedRow = FeedItem;
@@ -282,6 +299,8 @@ export interface HomePostDetail {
 export interface HomeItemContext {
   details: ReadonlyMap<string, HomePostDetail>;
   engagement: (buildId: string) => RowEngagement | undefined;
+  /** RP-03: each thing's Repost. */
+  repost?: (target: RepostTarget) => RepostAction | undefined;
   /** CN-05: the topic each build answers, and each row's one reason. */
   answer?: (buildId: string) => string | null;
   reason?: (item: HomeFeedRow) => string | null;
@@ -293,6 +312,9 @@ export function homeItemOf(item: HomeFeedRow, context: HomeItemContext): HomeFee
   const href = `/b2/${build.slug}`;
 
   const detail = context.details.get(build.id);
+  const reposts = { repost: context.repost?.({ kind: "build", buildId: build.id }), reposted: item.reposted };
+  // RP-03: one reason a card. Who reposted it is the reason then.
+  const reason = item.reposted ? null : (context.reason?.(item) ?? null);
   if (item.kind === "rebuild") {
     return {
       kind: "rebuild",
@@ -304,7 +326,8 @@ export function homeItemOf(item: HomeFeedRow, context: HomeItemContext): HomeFee
       build: detail?.build ?? build,
       plaque: build,
       engagement: context.engagement(build.id),
-      reason: context.reason?.(item) ?? null,
+      ...reposts,
+      reason,
       answers: context.answer?.(build.id) ?? null,
     };
   }
@@ -319,7 +342,8 @@ export function homeItemOf(item: HomeFeedRow, context: HomeItemContext): HomeFee
     plaque: build,
     classification: detail?.classification ?? null,
     engagement: context.engagement(build.id),
-    reason: context.reason?.(item) ?? null,
+    ...reposts,
+    reason,
     answers: context.answer?.(build.id) ?? null,
   };
 }
@@ -333,9 +357,12 @@ export function newerThan(items: readonly Pick<FeedItem, "at">[], seen: number |
   }).length;
 }
 
+/** RP-03: whether the reader's own repost is what brought it here. */
+export const broughtBy = (item: { key: string; reposted?: Reposters }, readerId: string | null): boolean => readerId !== null && item.key.startsWith("repost:") && item.reposted?.people[0]?.id === readerId;
+
 /** Prompt 20: the authors of the posts held back as new, newest first, one each, at most `limit`: the floating pill's avatars. */
 export function newAuthorsOf(
-  items: readonly (Pick<FeedItem, "at"> & { maker?: HomePerson | { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null }; author?: { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null }; root?: { author: { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null } } })[],
+  items: readonly (Pick<FeedItem, "at"> & { key?: string; reposted?: Reposters; maker?: HomePerson | { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null }; author?: { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null }; root?: { author: { id: string; handle?: string | null; name?: string | null; avatarUrl?: string | null } } })[],
   seen: number | null,
   limit = 3,
 ): HomePerson[] {
@@ -343,7 +370,8 @@ export function newAuthorsOf(
   const out = new Map<string, HomePerson>();
   const fresh = items.filter((item) => Date.parse(item.at) > seen).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   for (const item of fresh) {
-    const who = item.maker ?? item.author ?? item.root?.author;
+    // RP-03: what a repost brought is there because of who reposted it.
+    const who = (item.key?.startsWith("repost:") ? item.reposted?.people[0] : undefined) ?? item.maker ?? item.author ?? item.root?.author;
     if (!who || out.has(who.id)) continue;
     out.set(who.id, { id: who.id, handle: who.handle ?? null, name: who.name ?? who.handle ?? "Someone", avatarUrl: who.avatarUrl ?? null });
     if (out.size >= limit) break;

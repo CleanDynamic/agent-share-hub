@@ -39,7 +39,7 @@ import { attachSession } from "@/lib/build/sessions";
 import { listCommentItems } from "@/lib/feed/commentItems";
 import { listActivityFor } from "@/lib/feed/activity";
 import { getFollowingFeed } from "@/lib/feed/followingFeed";
-import { getBuildFeed, type FeedItem, type PostFeedEntry } from "@/lib/feed/getBuildFeed";
+import { getBuildFeed, type FeedItem, type PostFeedEntry, type RepostedPiece } from "@/lib/feed/getBuildFeed";
 import { likePost, unlikePost } from "@/lib/openbuilds";
 import { readFeedTopics } from "@/lib/openbuilds/feedTopics";
 import { listYourThreads } from "@/lib/openbuilds/follows";
@@ -49,16 +49,20 @@ import { readFeedAnswers } from "@/lib/feed/answers";
 import { NO_TIES, cardReason, readReaderTies } from "@/lib/feed/cardReasons";
 import { listStepThreads } from "@/lib/watch/stepThreads";
 import { saveItem, savedPostIds, unsaveItem } from "@/lib/library/savedItems";
-import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
+import { REPLY_BOX_ID, ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
 import { replyDraftTitle } from "@/pages/site/openbuilds/postModel";
 import { cardLines } from "@/lib/classify/lines";
 import { LIST_STALE_MS } from "@/lib/query/client";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { draftMeta, draftRowTitle, isUntitled, promptLine, sessionDate } from "@/pages/site/drafts/draftsModel";
 
+import { useRepostActions } from "@/components/reposts/useRepostActions";
+import type { RepostThing } from "@/components/reposts/repostsContext";
+import { feedItemOf, isChecking, useSendingReposts } from "@/lib/reposts/sending";
+
 import { HomeLoadingView } from "./HomeFrame";
 import { HomeView, type HomeScope, type Loadable } from "./HomeView";
-import { feedTopicIds, homePostItemOf } from "./homeTopics";
+import { checkingItemOf, feedTopicIds, homePostItemOf } from "./homeTopics";
 import { homeThreadRows } from "./homeThreads";
 import {
   filterOf,
@@ -78,6 +82,7 @@ import {
   type HomeFilter,
   type HomePostDetail,
   HOME_BUILD_ROWS,
+  broughtBy,
   STILL_OPEN_SHOWN,
   stillOpenRows,
   type StillOpenScope,
@@ -175,15 +180,28 @@ export function HomePage() {
   }, [feedQuery.data]);
 
   /* UX-07 P1: the topics and reply groups the feed carries, kept apart from the build items, newest first. */
+  /* RP-04: the reader's own reposts with words from this visit: first while they are checked, then with the feed's rows until the feed
+     has them itself. */
+  const sending = useSendingReposts();
+  const checking = useMemo(() => sending.filter(isChecking), [sending]);
+  const sent = useMemo(() => new Map(sending.map((one) => [one.id, one.under])), [sending]);
   const postEntries = useMemo(() => {
     const byKey = new Map<string, PostFeedEntry>();
     for (const page of feedQuery.data?.pages ?? []) for (const entry of page.postItems ?? []) byKey.set(entry.key, entry);
+    const inFeed = new Set([...byKey.values()].map((entry) => entry.postId));
+    return [...sending.filter((one) => !isChecking(one) && !inFeed.has(one.id)).map(feedItemOf), ...byKey.values()];
+  }, [feedQuery.data, sending]);
+
+  /* RP-03: the sessions and steps people the reader follows reposted. */
+  const pieces = useMemo(() => {
+    const byKey = new Map<string, RepostedPiece>();
+    for (const page of feedQuery.data?.pages ?? []) for (const piece of page.pieces ?? []) byKey.set(piece.key, piece);
     return [...byKey.values()];
   }, [feedQuery.data]);
 
   /* CN-05 H3: the builds posted in answer to a topic: the build's card says so, and the reply that carried it has no card of its own.
      Asked with each page, so it lands with round 2; until it does the reply shows, as it does if the read fails. */
-  const answerOf = useMemo(() => items.map((item) => ({ id: item.build.id, makerId: item.maker.id, at: item.at })), [items]);
+  const answerOf = useMemo(() => items.map((item) => ({ id: item.build.id, makerId: item.maker.id, at: item.build.published_at ?? item.at })), [items]);
   const answers = useQuery({
     queryKey: ["feed", "readFeedAnswers", answerOf.map((build) => build.id).join(",")],
     queryFn: () => readFeedAnswers(answerOf),
@@ -200,21 +218,28 @@ export function HomePage() {
       writeHomeSeen(Date.now());
     }
   }, [feedQuery.isSuccess]);
-  const newCount = revealed ? 0 : newerThan([...items, ...entries], seenAt);
-  const newAuthors = revealed ? [] : newAuthorsOf([...items, ...entries], seenAt);
-  const shown = shownItems(items, seenAt, revealed);
-  const shownPosts = shownItems(entries, seenAt, revealed);
+  // RP-03: what the reader reposted themselves is not news to them. Held back with the rest, it comes with the rest.
+  const isSent = (entry: PostFeedEntry) => entry.kind === "post" && sent.has(entry.postId);
+  const news = [...items, ...entries.filter((entry) => !isSent(entry)), ...pieces].filter((item) => !broughtBy(item, userId));
+  const newCount = revealed ? 0 : newerThan(news, seenAt);
+  const newAuthors = revealed ? [] : newAuthorsOf(news, seenAt);
+  const all = revealed || newCount === 0;
+  const shown = shownItems(items, seenAt, all);
+  // RP-04: what the reader just wrote is never held back.
+  const shownPosts = all ? entries : entries.filter((entry) => isSent(entry) || Date.parse(entry.at) <= (seenAt ?? 0));
+  const shownPieces = shownItems(pieces, seenAt, all);
 
   /* Prompt 29a: the phone's pull to refresh. The feed query is refetched through React Query (the count of new posts is read from
      it), the posts held back for the pill are shown, and the count of posts that were not on screen before is what it announces. */
   const onRefresh = async (): Promise<number> => {
-    const before = new Set<string>([...shown, ...shownPosts].map((item) => item.key));
+    const before = new Set<string>([...shown, ...shownPosts, ...shownPieces].map((item) => item.key));
     const result = await feedQuery.refetch();
     if (result.isError) throw result.error;
     const after = new Set<string>();
     for (const page of result.data?.pages ?? []) {
       for (const item of page.items) after.add(item.key);
       for (const entry of page.postItems ?? []) after.add(entry.key);
+      for (const piece of page.pieces ?? []) after.add(piece.key);
     }
     setRevealed(true);
     return [...after].filter((key) => !before.has(key)).length;
@@ -380,6 +405,8 @@ export function HomePage() {
     }
   };
 
+  const isRepost = (postId: string) => sent.has(postId) || Boolean(topicReads.data?.extras.reposts?.get(postId)?.original);
+
   /* The one reply box, under the topic it answers. */
   const [replyAt, setReplyAt] = useState<string | null>(null);
   const replyEntry = replyAt ? postEntries.find((entry) => entry.postId === replyAt) : undefined;
@@ -388,6 +415,17 @@ export function HomePage() {
 
   const engagementIds = useMemo(() => items.filter((item) => item.kind === "build" || item.kind === "rebuild").map((item) => item.build.id), [items]);
   const engagement = useEngagement(engagementIds);
+
+  /* RP-03: every card's Repost, one read for the page. */
+  const repostThings = useMemo<RepostThing[]>(
+    () => [
+      ...items.map((item): RepostThing => ({ target: { kind: "build", buildId: item.build.id }, slug: item.build.slug })),
+      ...postEntries.flatMap((entry): RepostThing[] => (entry.kind === "post" ? [{ target: { kind: "post", postId: entry.postId } }] : [])),
+      ...pieces.map((piece): RepostThing => ({ target: piece.target, slug: piece.build.slug })),
+    ],
+    [items, postEntries, pieces],
+  );
+  const repost = useRepostActions(repostThings);
 
   const onAddSession = async (sessionId: string) => {
     try {
@@ -442,6 +480,7 @@ export function HomePage() {
     details,
     // Drawn from the start, its counts filling in when they come, so the row does not push the feed down.
     engagement: (buildId: string) => engagementFor(engagement, buildId),
+    repost,
     answer: (buildId: string) => answers.data?.get(buildId)?.topic ?? null,
     reason: (item: HomeFeedRow) => cardReason({ scope, authorId: item.maker.id, space: answers.data?.get(item.build.id)?.space, parentBuildId: item.kind === "rebuild" ? item.build.parent_build_id : null, topic: item.topic }, readerTies),
   };
@@ -504,13 +543,15 @@ export function HomePage() {
           feed={{
             status: feedStatus,
             items: [
+              ...checking.map((one) => checkingItemOf(one, now)),
               ...shown.map((item) => homeItemOf(item, context)),
               ...shownPosts.map((entry) => {
-                const drawn = homePostItemOf(entry, topicReads.data, now, postReason);
+                const drawn = homePostItemOf(entry, topicReads.data, now, postReason, repost, sent);
                 if (drawn.kind !== "topic" || likeShift[drawn.postId] === undefined || likeShift[drawn.postId] === drawn.liked) return drawn;
                 const on = likeShift[drawn.postId];
                 return { ...drawn, liked: on, likes: Math.max(0, drawn.likes + (on ? 1 : -1)) };
               }),
+              ...shownPieces.map((piece) => ({ kind: "piece" as const, key: piece.key, at: piece.at, piece, repost: repost(piece.target) })),
             ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
             hasMore: feedQuery.hasNextPage,
             loadingMore: feedQuery.isFetchingNextPage,
@@ -527,7 +568,8 @@ export function HomePage() {
           onPostsNear={onPostsNear}
           topics={{
             onLike: (postId, on) => void onTopicLike(postId, on),
-            onReply: (postId) => setReplyAt((current) => (current === postId ? null : postId)),
+            // RP-04: a repost's words are answered on its own page, where the box says who the reply goes to.
+            onReply: (postId) => (isRepost(postId) ? navigate(`${topicHref(postId)}#${REPLY_BOX_ID}`) : setReplyAt((current) => (current === postId ? null : postId))),
             save: { isSaved: isTopicSaved, onSave: (postId, on) => void onTopicSave(postId, on) },
             box: replyEntry
               ? {

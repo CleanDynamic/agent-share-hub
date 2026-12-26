@@ -16,13 +16,18 @@ import { buildLayerError } from "@/lib/build/types";
 import { NO_CARD_WORK, readCardExtras, type CardExtras } from "@/lib/openbuilds/cardWork";
 import { readPostsByIds } from "@/lib/openbuilds/feedTopics";
 import { db, unique, type Post } from "@/lib/openbuilds/types";
+import { readProfileReposts, type ProfileRepost } from "@/lib/reposts/profile";
 import { supabase } from "@/integrations/supabase/client";
 
 import type { BuildDisplay, FeedFilter, PinKind } from "./settings";
 
 export const PROFILE_FEED_PAGE = 20;
 
-export type ProfileFeedKind = PinKind;
+/** RP-03: a plain repost can be in the feed and can't be pinned. Its row's id is the repost's own. */
+export type ProfileFeedKind = PinKind | "repost";
+
+/** RP-03: what a profile's feed can be narrowed to: what its owner can open it on, and Reposts, which is only ever chosen. */
+export type ProfileFilter = FeedFilter | "reposts";
 
 /** One row of get_profile_feed, as the function declares it. */
 export interface ProfileFeedRow {
@@ -59,7 +64,14 @@ export interface ProfileReplyItem extends ItemBase {
   root: Post | null;
 }
 
-export type ProfileFeedItem = ProfileBuildItem | ProfileTopicItem | ProfileReplyItem;
+/** RP-03: something they reposted without words, with the post when it is one. */
+export interface ProfileRepostItem extends ItemBase {
+  kind: "repost";
+  repost: ProfileRepost;
+  post: Post | null;
+}
+
+export type ProfileFeedItem = ProfileBuildItem | ProfileTopicItem | ProfileReplyItem | ProfileRepostItem;
 
 export interface ProfileFeedPage {
   items: ProfileFeedItem[];
@@ -70,7 +82,7 @@ export interface ProfileFeedPage {
 }
 
 export interface GetProfileFeedOptions {
-  filter?: FeedFilter;
+  filter?: ProfileFilter;
   cursor?: string | null;
   limit?: number;
 }
@@ -125,11 +137,15 @@ export async function getProfileFeed(handle: string, options: GetProfileFeedOpti
   const ids = (kind: ProfileFeedKind) => rows.filter((row) => row.kind === kind).map((row) => row.id);
   const buildIds = ids("build");
   const postIds = [...ids("topic"), ...ids("reply")];
+  const repostIds = ids("repost");
+  // The posts among them join the page's own, so one read has them all.
+  const reposted = readProfileReposts(repostIds);
 
-  const [builds, displays, posts] = await Promise.all([
+  const [builds, displays, posts, reposts] = await Promise.all([
     buildIds.length ? getGalleryBuildsByIds(buildIds) : Promise.resolve([] as GalleryPostBuild[]),
     readBuildDisplays(buildIds),
-    readProfilePosts(postIds),
+    repostIds.length ? reposted.then((found) => readProfilePosts(unique([...postIds, ...[...found.values()].flatMap((one) => (one.of === "post" ? [one.postId] : []))]))) : readProfilePosts(postIds),
+    reposted,
   ]);
   const buildById = new Map(builds.map((build) => [build.id, build]));
 
@@ -139,6 +155,10 @@ export async function getProfileFeed(handle: string, options: GetProfileFeedOpti
     if (row.kind === "build") {
       const build = buildById.get(row.id);
       if (build) items.push({ ...base, kind: "build", build, display: displays.get(row.id) ?? null });
+    } else if (row.kind === "repost") {
+      const repost = reposts.get(row.id);
+      const post = repost?.of === "post" ? (posts.posts.get(repost.postId) ?? null) : null;
+      if (repost && (repost.of !== "post" || post)) items.push({ ...base, pinned: null, kind: "repost", repost, post });
     } else if (row.kind === "topic" || row.kind === "reply") {
       const post = posts.posts.get(row.id);
       if (!post) continue;

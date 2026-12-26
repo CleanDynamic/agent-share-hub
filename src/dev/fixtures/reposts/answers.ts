@@ -3,6 +3,7 @@
 // it is blocked or private, so those answers come from the SQL tests. DEV ONLY.
 import { stepCopy } from "../../../../supabase/functions/_shared/steps/copy";
 import { targetKey, type RepostRow, type RepostTarget } from "@/lib/reposts/types";
+import { sampleFeeds } from "./feed";
 import { KIT, PEOPLE } from "./people";
 import { ATTACHMENTS, POSTS, REPOST_COUNTS, REPOSTS, type AttachmentRow, type SamplePostRow } from "./posts";
 import { BUILDS, NODES, NOW } from "./work";
@@ -175,5 +176,5 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
   }
   const get_repost_state = (args: Json): Json[] => [...new Set(args.p_keys as string[])].map((key) => ({ target_key: key, reposted: reposts.some((row) => row.user_id === reader && row.target_key === key && row.undone_at === null), repost_count: countOf(key) }));
 
-  return { tables: { reposts, posts, attachments }, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards } };
+  return { tables: { reposts, posts, attachments }, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards, ...sampleFeeds({ reposts, posts, attachments }, reader) } };
 }

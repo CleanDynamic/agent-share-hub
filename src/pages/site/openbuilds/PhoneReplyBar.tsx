@@ -83,6 +83,8 @@ export interface PhoneReplyBarProps {
   id: string;
   fieldId: string;
   placeholder: string;
+  /** RP-04: the field's name, when the reply goes somewhere other than this post. */
+  label?: string;
   /** The field's value and handlers (CN-04: it completes references). */
   field: ReferenceField["field"] & { onBlur: () => void };
   /** The references offered, over the field. */
@@ -106,7 +108,9 @@ export interface PhoneReplyBarProps {
   /** "On Step 4 · Prompt" with its Remove. */
   about: { label: string } | null;
   onRemoveAbout: () => void;
-  /** CM-06: every piece in the reply, each with Remove. */
+  /** RP-05: the reader's own work in the reply, as the tiles readers will see. */
+  work?: ReactNode;
+  /** CM-06: every file in the reply, each with Remove. */
   attachments: readonly { key: string; label: string; onRemove: () => void }[];
   /** The step tile's editor, when open. */
   tile: ReactNode;
@@ -172,6 +176,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
         </p>
       ) : null}
       {props.tile}
+      {props.work ? <div data-testid="reply-work" style={{ display: "flex", flexDirection: "column", gap: 14, maxHeight: "40dvh", overflowY: "auto", overscrollBehavior: "contain" }}>{props.work}</div> : null}
       {props.attachments.map((piece) => (
         <div key={piece.key} data-testid="reply-attachment" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: TOUCH_MIN, padding: "0 0 0 14px", background: t.module, borderRadius: 12 }}>
           <span style={{ flex: 1, minWidth: 0, fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{piece.label}</span>
@@ -187,7 +192,7 @@ export function PhoneReplyBar(props: PhoneReplyBarProps) {
         {props.viewerId ? <RoundPlus onPress={() => setSheet(true)} /> : null}
         <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
           <label htmlFor={props.fieldId}>
-            <VisuallyHidden>Reply</VisuallyHidden>
+            <VisuallyHidden>{props.label ?? "Reply"}</VisuallyHidden>
           </label>
           <textarea
             id={props.fieldId}

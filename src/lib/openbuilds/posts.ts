@@ -6,6 +6,7 @@
 import { currentUserId } from "@/lib/social/types";
 import { attachmentPayload, type AttachmentInput } from "./attach";
 import { checkBeforeSending } from "./postCheck";
+import { withoutReposts } from "@/lib/reposts/leaveOut";
 import { carriesKind, kindTitleLive, readPostsWith } from "./postColumns";
 import { ANSWERABLE_KINDS, type PostKind } from "./postKind";
 import { storedWords } from "./kinds";
@@ -94,7 +95,8 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
   }
 
   const inSpace = Boolean(options.spaceId) || mySpaceIds !== null;
-  const response = await readPostsWith((columns) => {
+  // RP-04: a list outside a space leaves reposts out. In a space there are none.
+  const list = (columns: string, leave: <Q>(query: Q) => Q) => {
     let query = db.from("openbuild_posts").select(listSelect(columns, inSpace)).is("parent_id", null);
     if (!options.includeHidden) query = query.is("hidden_by", null);
     if (options.spaceId) query = query.eq("post_spaces.space_id", options.spaceId);
@@ -104,8 +106,9 @@ export async function listPosts(options: ListPostsOptions): Promise<PostsPage> {
     const requests = Boolean(options.requests || options.stillOpen || options.notAnswered);
     if (requests) query = carriesKind(columns) ? query.in("kind", [...ANSWERABLE_KINDS]) : query.eq("still_open", true);
     if (options.notAnswered && carriesKind(columns)) query = query.is("answered_at", null);
-    return query.order("created_at", { ascending: false }).range(from, from + limit - 1);
-  });
+    return leave(query).order("created_at", { ascending: false }).range(from, from + limit - 1);
+  };
+  const response = await readPostsWith((columns) => (inSpace ? list(columns, (query) => query) : withoutReposts((leave) => list(columns, leave as <Q>(query: Q) => Q))));
   if (response.error) throw postLayerError("listPosts", response);
   const rows = (response.data ?? []) as unknown as PostRow[];
   return { posts: rows.map(toPost), next: rows.length < limit ? null : from + rows.length };

@@ -15,13 +15,15 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { FilterChip } from "@/components/brand/FilterChip";
 import { PhonePills } from "@/components/phone/PhonePills";
-import { ANSWERED_COPY, PostCard } from "@/components/post/PostCard";
+import { ANSWERED_COPY, PostCard, type PostCardProps } from "@/components/post/PostCard";
 import { PostControl } from "@/components/post/postControls";
 import type { PostCardData } from "@/components/post/postCardModel";
-import type { RowEngagement } from "@/components/social/EngagementRow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import type { TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { SectionHead } from "@/components/vision/SectionHead";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
+import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 import { PageLink } from "@/lib/routing/PageLink";
 import { ring, touchArea } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -64,7 +66,7 @@ export interface PostSideShared {
 export interface PostViewProps {
   crumbs: readonly { label: string; to: string }[];
   card: PostCardData;
-  engagement?: RowEngagement;
+  engagement?: PostCardProps["engagement"];
   /** UX-09 P8: Report in the topic's `···` menu (everyone but its author). */
   onReport?: () => void;
   /** UX-09 Q4: "Message @maya" in the topic's `···` menu (everyone but its author). */
@@ -99,6 +101,8 @@ export interface PostViewProps {
   answerTo?: string;
   /** MC-14: "Mostly written with AI. Reviewed and posted by @maya", under the post, when its author labelled it so. */
   aiLabel?: string;
+  /** RP-04: a repost's row, as Home has it: it acts on the person whose words these are. */
+  row?: TopicEngagementRowProps;
 }
 
 const words = (size: 13 | 15, color: string, extra: CSSProperties = {}): CSSProperties => ({ fontFamily: FIGTREE, fontSize: size, lineHeight: size === 15 ? "20px" : "16px", color, margin: 0, ...extra });
@@ -194,9 +198,11 @@ function SideColumn({ space, shared, notifications }: PostViewProps["side"]) {
 
 export function PostView(view: PostViewProps) {
   const phone = useIsPhone();
+  // RP-04: a repost is in no space and has no title, so its page is headed Post.
+  const reposted = Boolean(view.card.repost);
   // Prompt 19: the top bar names the topic's space; its More sheet holds the topic's actions (Copy link and Share are the bar's own).
   useRegisterPageBar({
-    title: view.side.space?.name,
+    title: reposted ? REPOST_COPY.page : view.side.space?.name,
     more: [
       ...(view.onMessage ? [{ label: view.onMessage.label, onSelect: view.onMessage.onSelect }] : []),
       ...(view.onReport ? [{ label: "Report", tone: "danger" as const, onSelect: view.onReport }] : []),
@@ -219,13 +225,15 @@ export function PostView(view: PostViewProps) {
     // Prompt 21: on a phone the one reply bar is pinned to the bottom and the replies keep its height free under them.
     <div style={phone ? { padding: "8px 16px 16px" } : undefined}>
       {phone && view.replyBox ? view.replyBox.node : null}
-      {up && !phone ? (
+      {reposted ? (
+        <h1 style={phone ? VISUALLY_HIDDEN : { ...words(15, t.text), fontSize: 17, lineHeight: "24px", fontWeight: 600, marginBottom: 12 }}>{REPOST_COPY.page}</h1>
+      ) : up && !phone ? (
         <nav aria-label="Where this post is" style={{ ...words(13, t.label), marginBottom: 12 }}>
           <UpLink to={up.to}>{up.label}</UpLink>
         </nav>
       ) : null}
 
-      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} answerTo={view.answerTo} engagement={view.engagement} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
+      <PostCard phone={phone ? "home" : undefined} card={view.card} page clamp={false} answerTo={view.answerTo} engagement={view.engagement} topic={view.row} renderTile={view.renderTile} onReport={view.onReport} onMessage={view.onMessage} onBlock={view.onBlock} />
       {view.aiLabel ? (
         <p data-testid="post-ai-label" style={{ ...words(13, t.label), marginTop: 8 }}>
           {view.aiLabel}

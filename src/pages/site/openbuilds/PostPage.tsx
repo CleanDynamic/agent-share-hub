@@ -9,7 +9,7 @@
 
    Likes, pins and hides change the page at once and ask the database after; a refusal puts the page back and says so. */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -30,10 +30,15 @@ import { AnswerNoteBox } from "./AnswerNote";
 import { MARK_ANSWERED_COPY, MarkAnsweredWindow } from "./MarkAnsweredWindow";
 import { answerChoices, helpedLinks, starterName } from "./answerModel";
 import { PostControl } from "@/components/post/postControls";
-import { headingOf, replyHref, toCardData } from "@/components/post/postCardModel";
+import { headingOf, replyHref, toCardData, topicHref } from "@/components/post/postCardModel";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
+import type { RepostThing } from "@/components/reposts/repostsContext";
+import { useAttachedBuildReposts } from "@/components/reposts/useAttachedBuildReposts";
+import { useRepostActions } from "@/components/reposts/useRepostActions";
+import { ownPieces, requestUnder } from "@/lib/reposts/chain";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
 import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
@@ -57,6 +62,7 @@ import { buildReplyHref } from "@/lib/openbuilds/buildReply";
 import { topicSeo } from "./openBuildsSeo";
 import type { ReplyDraft } from "./sendReply";
 import { PostView, type PostSideShared } from "./PostView";
+import { useSavedPost } from "./useSavedPost";
 import { SharedWork } from "./SharedWork";
 import { sharedKey, sharedWorkOf } from "./sharedWork";
 import { WorkReportWindow, type WorkWindowTarget } from "./WorkReportWindow";
@@ -271,8 +277,15 @@ export default function PostPage() {
     if (followLive && rootId) void markPostRead(rootId).then(() => refreshUnseen(qc), (error) => reportError(error, { source: "openbuilds", context: "markPostRead" }));
   }, [followLive, rootId, qc]);
   const fresh = useNewReplies(rootId, viewerId);
-  const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
+  const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), reposts: data.reposts, now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
+  /* RP-04: a repost has a row of its own, as in Home. Words about a request for help are answered at the request. */
+  const reposted = card?.repost ?? null;
+  const request = requestUnder(reposted?.under);
+  const ownThings = useMemo<RepostThing[]>(() => (reposted ? [{ target: { kind: "post", postId: id } }] : []), [reposted, id]);
+  const repostOf = useRepostActions(ownThings);
+  const saving = useSavedPost(reposted ? id : null, viewerId, signIn);
+  const repost = useAttachedBuildReposts(card?.engagementBuild ? [card.engagementBuild] : []);
   /* CS-10: Answered, and the suggestions the builder took. Two columns the migration adds: until it is applied this reads `ready: false`
      and neither is offered. Read beside the thread; it needs only the posts' ids. */
   const pieceKey = ["posts", "pieceState", id, viewerId] as const;
@@ -326,7 +339,7 @@ export default function PostPage() {
   /* UX-09 P6: the trail is OpenBuilds / <first space> / <heading>, or OpenBuilds / <heading> in no space. */
   const firstSpace = shown?.spaces[0];
   useCrumbTitle(
-    shown ? crumbHeading(headingOf(shown)) || "Post" : post.isPending ? null : "Not found",
+    shown ? (reposted ? REPOST_COPY.page : crumbHeading(headingOf(shown)) || "Post") : post.isPending ? null : "Not found",
     firstSpace ? { label: firstSpace.name, href: `/openbuilds/spaces/${firstSpace.slug}` } : null,
   );
 
@@ -454,7 +467,8 @@ export default function PostPage() {
   })();
 
   // CM-07: every piece shared in the post and its replies, once each, by when it was first shared; the side panel lists the same.
-  const shared = shown ? sharedWorkOf(shown, data, now, new Set(hiddenWork.keys())) : [];
+  // RP-04: what a repost is about is under its words already; only what its writer attached is shared here.
+  const shared = shown ? sharedWorkOf(reposted ? { ...shown, attachments: ownPieces(shown.attachments, reposted.under) } : shown, data, now, new Set(hiddenWork.keys())) : [];
   const sideShared: PostSideShared[] = shared.map((entry) => ({ key: entry.key, tag: entry.tag, line: entry.sideLine, replyTo: entry.replyIds[0] ? replyHref(shown!.rootId, entry.replyIds[0]) : null }));
 
   // A step of the post's build, to copy: read again from a published build, or taken from the copy a draft's build carries.
@@ -541,19 +555,21 @@ export default function PostPage() {
           {at === "foot" && newReplies ? <div style={{ marginBottom: 12 }}>{newReplies}</div> : null}
           <ReplyBox
             key={at}
-            pageId={id}
-            rootId={shown.rootId}
-            parentId={at === "foot" ? shown.id : at}
+            pageId={at === "foot" && request ? request.id : id}
+            rootId={at === "foot" && request ? request.id : shown.rootId}
+            parentId={at === "foot" ? (request?.id ?? shown.id) : at}
+            label={at === "foot" && request ? REPOST_COPY.replyTo(request.name, request.kind === "ask_for_help") : undefined}
             about={at === "foot" ? about : null}
             onRemoveAbout={() => setAbout(null)}
             signInTo={signInTo}
             draftTitle={replyDraftTitle(shown)}
             suggest={at === "foot" ? suggestTarget : null}
-            buildReplyTo={buildReplyHref(shown.id)}
+            buildReplyTo={buildReplyHref(request?.id ?? shown.id)}
             attachOpen={at === "foot" && attachOpen}
             buildSlug={replyBuildSlug}
             bar={phone}
             onSent={() => {
+              if (at === "foot" && request) toast(REPOST_COPY.replied, { action: { label: REPOST_COPY.openPost, onClick: () => navigate(topicHref(request.id)) } });
               setReplyAt("foot");
               setAbout(null);
             }}
@@ -612,7 +628,25 @@ export default function PostPage() {
               card={card}
               answerTo={viewerId ? buildReplyHref(shown.id) : signInTo}
               aiLabel={data.labelled?.has(shown.id) ? aiLabelLine(shown.author?.handle ?? null) : undefined}
-              engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
+              engagement={card.engagementBuild ? { ...engagementFor(engagement, card.engagementBuild.id), repost: repost(card.engagementBuild.id) } : undefined}
+              row={
+                reposted
+                  ? {
+                      replies: request?.replyCount ?? shown.replyCount,
+                      onReply: () => {
+                        setReplyAt("foot");
+                        const box = document.getElementById(REPLY_BOX_ID);
+                        box?.scrollIntoView({ block: "center" });
+                        box?.querySelector("textarea")?.focus({ preventScroll: true });
+                      },
+                      likes: shown.likeCount,
+                      liked: data.liked.has(shown.id),
+                      onLike: () => void like(shown.id, !data.liked.has(shown.id)),
+                      repost: repostOf({ kind: "post", postId: id }),
+                      save: saving,
+                    }
+                  : undefined
+              }
               renderTile={renderTile}
               onReport={shown.authorId === viewerId ? undefined : () => report(shown.id, shown.parentId ? "reply" : "topic")}
               onMessage={shown.parentId !== null || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: `Message @${shown.author.handle}`, onSelect: () => void messageAuthor(shown) }}

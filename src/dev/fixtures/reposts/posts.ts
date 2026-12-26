@@ -1,6 +1,7 @@
 // RP-00: the reposts, threads and replies the pictures show, as the rows RP-02's migrations store them: `reposts`, `openbuild_posts`
 // and `post_attachments`. DEV ONLY, all of it made up.
-import { partSnapshot, sessionSnapshot } from "@/lib/library/savedItems";
+import { partSnapshot } from "@/lib/library/savedItems";
+import { draftSessionCopy } from "@/lib/openbuilds/attach";
 import type { AttachmentRole, RemovedWork, RepostRow } from "@/lib/reposts/types";
 import { nestNodes } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
@@ -63,7 +64,7 @@ export const POSTS: readonly SamplePostRow[] = [
   post(POST.anaOnSession, ANA, 120, WORDS.session, { is_repost: true, client_id: id(9, 5), like_count: 11, reply_count: 2 }),
 ];
 
-const draftSession = (): Record<string, unknown> => sessionSnapshot(nestNodes(checks.nodes as never) as NodeTree[], DRAFT_SESSION.x1s1, checks.build as never) as unknown as Record<string, unknown>;
+const draftSession = (): Record<string, unknown> => draftSessionCopy(nestNodes(checks.nodes as never) as NodeTree[], DRAFT_SESSION.x1s1, checks.build as never) as unknown as Record<string, unknown>;
 /** The steps Session 3 had when Ana passed it on. */
 export const ENGINE_STEPS = 3;
 /** Step 4 as it is kept with words over it: what the database copies, which is `partSnapshot` to the letter (src/test/copyStep.test.ts). */

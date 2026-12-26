@@ -39,7 +39,7 @@ import { MapCard } from "@/pages/site/builds/BuildsMapsView";
 
 import { PAGE_TITLE } from "@/components/shell/PageHeader";
 
-import { FEED_COPY, ProfileRebuildNote, UsedSuggestionRow, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
+import { FEED_COPY, ProfileRebuildNote, RepostCard, UsedSuggestionRow, hasMenu, type FeedEntry, type ProfileFeedProps } from "./ProfileFeed";
 import { HEAD_COPY, type ProfileHeadProps } from "./ProfileHead";
 import { SIDE_TITLES, sectionHasContent, sideHeading, type ProfileSideProps, type SideSectionKey } from "./ProfileSide";
 import { linkHostOf } from "./profileFeedModel";
@@ -227,6 +227,8 @@ function PhoneCard({ entry, now }: { entry: FeedEntry; now: number }) {
     case "topic":
     case "reply":
       return <PostCard card={entry.card} headingLevel={2} phone="home" />;
+    case "repost":
+      return <RepostCard entry={entry} now={now} phone />;
     case "suggestion":
       return <UsedSuggestionRow entry={entry} phone />;
   }
@@ -260,7 +262,7 @@ export function ProfileFeedPhone(props: ProfileFeedProps) {
               data-testid="profile-feed-item"
               style={{ padding: `12px ${PHONE_MARGIN}px`, boxSizing: "border-box", contentVisibility: index < 3 ? undefined : "auto", containIntrinsicSize: index < 3 ? undefined : "auto 320px" }}
             >
-              {entry.pinned || (entry.kind === "build" && entry.rebuiltFrom) || entry.kind === "reply" || (props.isOwn && entry.kind !== "suggestion") ? (
+              {entry.pinned || (entry.kind === "build" && entry.rebuiltFrom) || entry.kind === "reply" || (props.isOwn && hasMenu(entry)) ? (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: props.isOwn ? TOUCH_MIN : undefined, paddingBottom: 4 }}>
                   <span style={{ ...small, display: "flex", flexDirection: "column", gap: 2, minWidth: 0, overflowWrap: "anywhere", color: t.text2 }}>
                     {entry.pinned ? <span data-testid="profile-pinned">{FEED_COPY.pinned}</span> : null}

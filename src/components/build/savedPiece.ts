@@ -17,6 +17,8 @@ export interface CopyNode {
   children: CopyNode[];
   /** TR-03: a piece a step brought back, copied on its own. */
   made?: true;
+  /** RP-05: the number a step of a session has in its build ("3"), when its copy keeps one. */
+  number?: string;
 }
 
 export interface CopySession {
@@ -51,7 +53,7 @@ function nodeOf(value: unknown, at: string): CopyNode | null {
   const children = (Array.isArray(value.children) ? value.children : []).map((child, index) => nodeOf(child, `${at}.${index}`)).filter((child): child is CopyNode => child !== null);
   const type = str(value.type) ?? "prompt";
   // TR-03: a copy names a made file by its kind; the build stores it as a document.
-  return { id: str(value.id) ?? at, type: type === "file" && (value.made === true || str(payload.made_by)) ? "document" : type, title: str(value.title), note: str(value.note), payload, children, ...(value.made === true ? { made: true as const } : null) };
+  return { id: str(value.id) ?? at, type: type === "file" && (value.made === true || str(payload.made_by)) ? "document" : type, title: str(value.title), note: str(value.note), payload, children, ...(value.made === true ? { made: true as const } : null), ...(str(value.number) ? { number: value.number as string } : null) };
 }
 
 const nodesOf = (list: unknown, at: string): CopyNode[] => (Array.isArray(list) ? list : []).map((entry, index) => nodeOf(entry, `${at}-${index}`)).filter((node): node is CopyNode => node !== null);
@@ -62,7 +64,7 @@ function sessionOf(value: unknown, key: string): CopySession | null {
   const facts = isRecord(value.facts) ? value.facts : {};
   const own = isRecord(value.payload) ? value.payload : {};
   // A copy that keeps its nodes is read as they are; an older one holds the prompts' text, one tile each.
-  const nodes = Array.isArray(value.nodes) ? nodesOf(value.nodes, key) : nodesOf(Array.isArray(value.prompts) ? value.prompts.map((prompt) => (isRecord(prompt) ? { type: "prompt", payload: { text: prompt.text, ...(prompt.sent_by ? { sent_by: prompt.sent_by } : null) } } : prompt)) : [], key);
+  const nodes = Array.isArray(value.nodes) ? nodesOf(value.nodes, key) : nodesOf(Array.isArray(value.prompts) ? value.prompts.map((prompt) => (isRecord(prompt) ? { type: "prompt", title: prompt.title, number: prompt.number, payload: { text: prompt.text, ...(prompt.sent_by ? { sent_by: prompt.sent_by } : null) } } : prompt)) : [], key);
   return {
     key,
     title: str(value.title),
@@ -96,7 +98,9 @@ export function copyOf(stored: unknown, piece: PieceKey): SavedCopy | null {
     const own = Array.isArray(stored.children) ? children : [];
     return { kind: "part", title: str(stored.title), sessions: [{ key: `${piece.key}-0`, title: null, model: null, tool: null, date: null, nodes: own }], old: !Array.isArray(stored.children) && !Array.isArray(stored.steps) };
   }
-  const step = nodeOf({ ...stored, id: piece.id || "copied", payload: isRecord(stored.payload) ? stored.payload : {}, children: stored.children }, piece.id || "copied");
+  const payload = isRecord(stored.payload) ? stored.payload : {};
+  // RP-05: a piece a step brought back, copied from a draft on its own, says so by the step it names. Without its step it is one still.
+  const step = nodeOf({ ...stored, id: piece.id || "copied", payload, children: stored.children, ...(str(payload.made_by) ? { made: true } : null) }, piece.id || "copied");
   return step ? { kind: "step", title: step.title, step, sessions: [], old: false } : null;
 }
 

@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 const KEY = "signin:finish:v1";
 export const FINISH_WITHIN_MS = 30 * 60_000;
 
-export type FinishKind = "like" | "save" | "savePiece" | "follow" | "followTopic" | "likePost" | "join" | "comment" | "discuss";
+export type FinishKind = "repost" | "like" | "save" | "savePiece" | "follow" | "followTopic" | "likePost" | "join" | "comment" | "discuss";
 
 interface Kept {
   kind: FinishKind;

@@ -1,16 +1,16 @@
 // RP-02 Part 6: attachments whose work has gone, and the role a piece has on a repost.
 import { describe, expect, it, vi } from "vitest";
 
-const answer = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const answer = vi.hoisted(() => ({ rows: [] as unknown[], asked: [] as unknown[] }));
 vi.mock("@/integrations/supabase/client", () => {
   const chain: Record<string, unknown> = {};
   for (const name of ["select", "in", "not", "is", "order", "limit"]) chain[name] = () => chain;
   chain.then = (done: (value: unknown) => unknown) => Promise.resolve({ data: answer.rows, error: null }).then(done);
-  return { supabase: { from: () => chain } };
+  return { supabase: { from: () => chain, rpc: (name: string, args: unknown) => (answer.asked.push([name, args]), Promise.resolve({ data: [], error: null })) } };
 });
 
 import { attachmentPayload } from "./attach";
-import { readReplyDigests } from "./cardWork";
+import { readReplyDigests, readUnderReposts } from "./cardWork";
 import { toPost } from "./types";
 
 type Row = Parameters<typeof toPost>[0];
@@ -26,6 +26,23 @@ describe("toPost", () => {
     expect(shown({ kind: "build", build_id: "b" }, { kind: "session", build_id: "b", session_key: "s" }, { kind: "part", build_id: "b", part_key: "k" }, { kind: "step", build_id: "b", node_id: "n" }, { kind: "media", media_path: "x", media_kind: "image" })).toEqual([0, 1, 2, 3, 4]);
     // A draft's copy outlives the draft, and a reply step and a suggestion are only ever a copy.
     expect(shown({ kind: "step", snapshot: { title: "A copy" } }, { kind: "session", snapshot: { title: "A copy" } })).toEqual([0, 1]);
+  });
+});
+
+describe("readUnderReposts", () => {
+  const post = (id: string, attachments: Record<string, unknown>[], more: Record<string, unknown> = {}) => toPost({ id, author_id: "a", root_id: id, body: "", created_at: "", updated_at: "", attachments: attachments.map((one, position) => row({ position, ...one })), ...more } as unknown as Row);
+
+  it("asks about a post with only someone's words, or only work that is gone, under it", async () => {
+    answer.asked = [];
+    await readUnderReposts([
+      post("work", [{ kind: "step", build_id: "b", node_id: "n" }]),
+      post("words", [{ kind: "post" }]),
+      post("gone", [{ kind: "step", build_id: "b" }]),
+      post("nothing", []),
+      post("reply", [{ kind: "post" }], { parent_id: "words" }),
+      post("in-a-space", [{ kind: "step", build_id: "b", node_id: "n" }], { post_spaces: [{ space: { id: "s", slug: "s", name: "S" } }] }),
+    ]);
+    expect(answer.asked).toEqual([["get_repost_cards", { p_ids: ["work", "words", "gone"] }]]);
   });
 });
 

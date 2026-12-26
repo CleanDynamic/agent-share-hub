@@ -14,6 +14,7 @@ import { spaceSeo } from "./openBuildsSeo";
 import { useCrumbTitle } from "@/components/shell/useBreadcrumb";
 import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAttachedBuildReposts } from "@/components/reposts/useAttachedBuildReposts";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
 import { getSpaceCrowd, hidePost, joinSpace, listFoundSpaces, listHiddenWork, listPostCards, listSpaceRedirects, listSpaceWork, movePost, pinPost, spaceExtrasLive, unhidePost, unpinPost, type CardsPage } from "@/lib/openbuilds";
@@ -157,18 +158,16 @@ export default function SpacePage() {
   const posts = pages.flatMap((page) => page.posts.map((post) => ({ post, extras: page.extras })));
   const view = space?.defaultView === "wall" ? ("shared" as const) : ("thread" as const);
   const contextFor = (extras: CardsPage["extras"]) => ({ work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, now, hrefOf: (target: { id: string }) => topicHref(target.id, { view }), moderator: () => moderator, handleOf: (id: string) => handles.get(id) ?? null });
-  const buildIds = posts.flatMap(({ post, extras }) => {
-    const id = toCardData(post, contextFor(extras)).engagementBuild?.id;
-    return id ? [id] : [];
-  });
-  const engagement = useEngagement(buildIds);
+  const builds = posts.flatMap(({ post, extras }) => toCardData(post, contextFor(extras)).engagementBuild ?? []);
+  const engagement = useEngagement(builds.map((build) => build.id));
+  const repost = useAttachedBuildReposts(builds);
   const items: FeedItem[] = posts.map(({ post, extras }) => {
     const drawn = toCardData(post, contextFor(extras));
     /* CN-13: the page says this space; a card names only the others it is in (F6). */
     const card = { ...drawn, spaces: drawn.spaces.filter((entry) => entry.slug !== space?.slug) };
     return {
       card,
-      engagement: card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined,
+      engagement: card.engagementBuild ? { ...engagementFor(engagement, card.engagementBuild.id), repost: repost(card.engagementBuild.id) } : undefined,
       moderation: moderator
         ? {
             onPin: () => void moderate(post.id, { pinned: true }, { pinned: false }, () => pinPost(post.id)),

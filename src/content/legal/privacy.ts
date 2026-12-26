@@ -310,6 +310,7 @@ export const privacy: LegalText = {
             ["A copy of pages you have read (bg-kept-cache)", "The browser's database (IndexedDB)", "So pages open quickly and can still be read offline", "Up to 24 hours. Removed when you sign out, or when someone else signs in on this device"],
             ["Changes made while offline (bg:pending:…)", "Local storage", "To hold your edits to a build until they reach our servers, so a reload loses nothing", "Until they have been saved"],
             ["Unsent prompts (ux-unsent:…, ux-unsent-tab)", "Session storage", "To keep a prompt you typed but did not send", "Until you send it, or close the tab"],
+            ["A repost you have not finished (reposts:draft:v1:…)", "Local storage", "To keep your words, and which work you attached, when you close the repost window and choose Keep draft", "Until you post it or discard it"],
             ["Scroll position (scroll:v1:…)", "Session storage", "So Back and Forward return you to where you were on a page", "Until you close the tab"],
             ["Builds layout and chosen filters (builds:layout:v1, builds:labels:v1)", "Local storage", "To remember how you like the Builds page", "Until you clear your browser"],
             ["Composer view (bg-compose-view:…)", "Local storage", "To remember how the composer's session list is shown", "Until you clear your browser"],

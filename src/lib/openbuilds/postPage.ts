@@ -11,7 +11,8 @@
 
 import { currentUserId } from "@/lib/social/types";
 
-import { readCardWork, readDisclosures, type CardWork } from "./cardWork";
+import type { RepostCard } from "@/lib/reposts/types";
+import { readCardWork, readDisclosures, readUnderReposts, type CardWork } from "./cardWork";
 import { signEntryMedia } from "./media";
 import { readSpaceStaff, readSpacesWith } from "./spaceRoles";
 import { crowdOf, type SpaceCrowd } from "./spacesFeed";
@@ -50,6 +51,8 @@ export interface PostPageExtras {
   crowd: SpaceCrowd | null;
   /** MC-14: the posts their authors labelled "Mostly written with AI" when they posted them. Absent or empty before the migration. */
   labelled?: ReadonlySet<string>;
+  /** RP-04: what is under the post's words, when it is a repost with words. */
+  reposts?: ReadonlyMap<string, RepostCard>;
 }
 
 const FACT_COLUMNS = "id, slug, title, status, creator_id, parent_build_id, source_handle_at_fork";
@@ -76,13 +79,14 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   const media = posts.flatMap((post) => post.attachments.flatMap((attachment) => (attachment.kind === "media" && attachment.mediaPath ? [{ path: attachment.mediaPath, mediaKind: attachment.mediaKind ?? ("file" as const) }] : [])));
   const space = thread.spaces[0] ?? null;
 
-  const [work, signed, facts, liked, crowd, labelled] = await Promise.all([
+  const [work, signed, facts, liked, crowd, labelled, reposts] = await Promise.all([
     readCardWork(posts),
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
     builds.length ? db.from("builds").select(FACT_COLUMNS).in("id", builds).limit(builds.length) : Promise.resolve({ data: [], error: null }),
     viewerId ? listMyLikes(posts.map((post) => post.id)) : Promise.resolve(new Set<string>()),
     space ? readSpaceCrowd(space.id, viewerId) : Promise.resolve(null),
     readDisclosures(posts.map((post) => post.id)),
+    readUnderReposts([thread]),
   ]);
   if (facts.error) throw postLayerError("readPostExtras", facts);
 
@@ -90,7 +94,7 @@ export async function readPostExtras(thread: PostThread, viewerId: string | null
   for (const row of (facts.data ?? []) as { id: string; slug: string | null; title: string | null; status: string; creator_id: string; parent_build_id: string | null; source_handle_at_fork: string | null }[]) {
     factMap.set(row.id, { id: row.id, slug: row.slug, title: row.title, status: row.status, creatorId: row.creator_id, parentBuildId: row.parent_build_id, sourceHandle: row.source_handle_at_fork });
   }
-  return { work, signed, facts: factMap, liked, crowd, labelled };
+  return { work, signed, facts: factMap, liked, crowd, labelled, reposts };
 }
 
 

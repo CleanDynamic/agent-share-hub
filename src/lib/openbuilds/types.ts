@@ -130,6 +130,8 @@ export interface Post {
   updatedAt: string;
   author: PostAuthor | null;
   attachments: PostAttachment[];
+  /** RP-04: it holds something `attachments` leaves out: a post passed on, or work that has gone. */
+  passesOn?: boolean;
   /** A root post's spaces. Empty on a reply and on a post in none. */
   spaces: PostSpaceRef[];
   /** Replies in the whole conversation, at every depth, not hidden: exact, kept by the database. A page does not show a zero (UX-03 P8). */
@@ -241,6 +243,7 @@ export const toPost = (row: PostRow): Post => ({
       snapshot: a.snapshot,
     }))
     .sort((a, b) => a.position - b.position),
+  ...((row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
   spaces: (row.post_spaces ?? []).flatMap((link) => (link.space ? [link.space] : [])),
   replyCount: row.reply_count ?? 0,
 });

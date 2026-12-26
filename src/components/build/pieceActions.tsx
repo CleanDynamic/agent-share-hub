@@ -80,6 +80,9 @@ export function PieceActionsProvider({ value, children }: { value: PieceActions;
   return <Context.Provider value={merged}>{children}</Context.Provider>;
 }
 
+/** RP-05: a copy on a card, or opened whole: a step's words can be copied, and nothing the page round it offers is about the copy. */
+export const COPY_PIECE_ACTIONS: PieceActions = { only: ["copy"] };
+
 /** The page's actions, or null where there are none (the composer). */
 export const usePieceActions = (): PieceActions | null => useContext(Context);
 

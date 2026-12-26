@@ -64,7 +64,10 @@ export interface PhoneBottomSheetProps {
   height?: PhoneSheetHeight;
   /** Force whether closing asks first. Absent: the sheet watches its fields. */
   dirty?: boolean;
-  footer?: { status?: ReactNode; actions?: ReactNode };
+  /** `fill`: the actions take the whole line (RP-05's Done). */
+  footer?: { status?: ReactNode; actions?: ReactNode; fill?: boolean };
+  /** RP-05: the layer of the window this opens over (`LAYER`), which it stands on. */
+  over?: number;
   onCloseAutoFocus?: (event: Event) => void;
   /** Prompt 23: the sheet steps aside (slides down and fades, still mounted) while something picked up in it is dragged onto the page behind. */
   stepAside?: boolean;
@@ -82,7 +85,7 @@ const asideSheet = (): CSSProperties =>
     ? { opacity: 0, pointerEvents: "none", transition: `opacity ${PHONE_QUICK}ms ${PHONE_EASE}` }
     : { opacity: 0, pointerEvents: "none", transform: "translateY(100%)", transition: `transform ${PHONE_QUICK}ms ${PHONE_EASE}, opacity ${PHONE_QUICK}ms ${PHONE_EASE}` };
 
-export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false, line, titleNote, height = "content", dirty, footer, onCloseAutoFocus, stepAside = false, tone = "card", children, ...rest }: PhoneBottomSheetProps) {
+export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false, line, titleNote, height = "content", dirty, footer, onCloseAutoFocus, stepAside = false, tone = "card", over, children, ...rest }: PhoneBottomSheetProps) {
   const focus = useWindowFocus(open, onCloseAutoFocus);
   const keyboard = useKeyboardInset();
   const start = useRef<{ y: number; at: number } | null>(null);
@@ -156,7 +159,7 @@ export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false,
     <>
       <Dialog.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : requestClose())}>
         <Dialog.Portal>
-          <Dialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: 40, ...(stepAside ? ASIDE_SCRIM : null) }} />
+          <Dialog.Overlay data-motion="scrim" style={{ position: "fixed", inset: 0, background: t.scrim, zIndex: over ? over + 1 : 40, ...(stepAside ? ASIDE_SCRIM : null) }} />
           <Dialog.Content
             ref={sheet}
             data-testid={rest["data-testid"] ?? "bottom-sheet"}
@@ -177,7 +180,7 @@ export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false,
               left: 0,
               right: 0,
               bottom: keyboard,
-              zIndex: 41,
+              zIndex: over ? over + 2 : 41,
               display: "flex",
               flexDirection: "column",
               boxSizing: "border-box",
@@ -249,8 +252,8 @@ export function PhoneBottomSheet({ open, onOpenChange, title, hideTitle = false,
                   background: t.surface,
                 }}
               >
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>{footer.status}</span>
-                <span style={{ display: "inline-flex", gap: 8, flexShrink: 0 }}>{footer.actions}</span>
+                {footer.fill ? null : <span style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: "16px", color: t.label }}>{footer.status}</span>}
+                <span style={footer.fill ? { display: "grid", flex: 1, minWidth: 0 } : { display: "inline-flex", gap: 8, flexShrink: 0 }}>{footer.actions}</span>
               </div>
             ) : null}
           </Dialog.Content>

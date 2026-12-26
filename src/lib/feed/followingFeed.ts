@@ -79,7 +79,7 @@ export function mergeFollowing(people: BuildFeedPage, topics: Pick<BuildFeedPage
   const within = <T extends { at: string }>(list: readonly T[]) => (floor === null ? [...list] : list.filter((item) => time(item.at) >= time(floor)));
   const byPeople = new Set(people.items.map((item) => item.build.id));
   const items = within([...people.items, ...topics.items.filter((item) => !byPeople.has(item.build.id))]).sort((a, b) => time(b.at) - time(a.at));
-  return { items, postItems: within(people.postItems), nextBefore: floor };
+  return { items, postItems: within(people.postItems), pieces: within(people.pieces ?? []), nextBefore: floor };
 }
 
 export async function getFollowingFeed({ before }: { before?: string } = {}): Promise<BuildFeedPage> {

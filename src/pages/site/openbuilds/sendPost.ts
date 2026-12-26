@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import type { AttachmentInput, CardsPage, LabelledWork, Post, PostAttachment, Space } from "@/lib/openbuilds";
 import { KIND_COPY, PENDING_ID_PREFIX, PostCheckError, answersFromWords, bodyOf, createPost, kindTitleLive, resolveMentionIds, storedWords, type PostKind } from "@/lib/openbuilds";
 import type { CardWork } from "@/lib/openbuilds/cardWork";
+import { cantCopyLine } from "@/lib/openbuilds/copyKept";
 import { isHelpRequest } from "@/lib/openbuilds/postKind";
 import { reportError } from "@/lib/errors/report";
 
@@ -210,6 +211,8 @@ export interface SendOptions {
   work: CardWork;
   /** Puts the window back, with its content. */
   reopen: (draft: NewPostDraft) => void;
+  /** RP-04: the post is in. */
+  onSent?: () => void;
 }
 
 /** The names of the files a draft attaches, by their stored path: the check reads each file's name with the file. */
@@ -223,7 +226,7 @@ export function fileNamesOf(draft: NewPostDraft): Record<string, string> {
  * Show the post at once, marked Checking (it is the author's only: nothing is written until the check has passed); then check it and
  * ask the database. A refusal puts the lists back and hands the window its content, with what the check found.
  */
-export async function sendPost({ qc, draft, spaces, sender, work, reopen }: SendOptions): Promise<void> {
+export async function sendPost({ qc, draft, spaces, sender, work, reopen, onSent }: SendOptions): Promise<void> {
   const post = pendingPost(draft, spaces, sender);
   const before = qc.getQueriesData<InfiniteData<CardsPage, number>>({ queryKey: ["posts", "listPostCards"] });
   for (const [key, data] of before) {
@@ -247,6 +250,7 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });
     rememberLastSpace(draft.spaceIds[0]);
+    onSent?.();
   } catch (error) {
     for (const [key, data] of before) qc.setQueryData(key, data);
     if (error instanceof PostCheckError) {
@@ -255,8 +259,10 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
       reopen({ ...draft, checkNotes: error.lines });
       return;
     }
-    reportError(error, { source: "openbuilds", context: "createPost" });
-    toast.error("Your post didn't send. Try again.");
+    // RP-05: work that can't be copied says why itself.
+    const why = cantCopyLine(error);
+    if (!why) reportError(error, { source: "openbuilds", context: "createPost" });
+    toast.error(why ?? "Your post didn't send. Try again.");
     reopen(draft);
   }
 }

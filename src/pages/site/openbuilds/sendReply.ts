@@ -8,6 +8,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { reportError } from "@/lib/errors/report";
 import { PENDING_ID_PREFIX, PostCheckError, createReply, resolveMentionIds, type AttachmentInput, type PostAttachment, type PostThread } from "@/lib/openbuilds";
+import { cantCopyLine } from "@/lib/openbuilds/copyKept";
 import { isReplyStepRefusal, replyStepsLive } from "@/lib/openbuilds/replySteps";
 
 import { attachmentOf, type Sender } from "./sendPost";
@@ -24,8 +25,10 @@ export interface ReplyPiece {
   /** The tag's words, when the box knows them before the work is read ("Step 4 · Deploy to Vercel"). */
   tag?: string;
   source?: string;
-  /** A piece of a draft: shared as a dated copy, and the well says the rest of the draft stays private. */
+  /** A piece of a draft: shared as a dated copy, and the box says the rest of the draft stays private. */
   fromDraft?: boolean;
+  /** RP-05: that copy, for the reply as the thread draws it until the server answers. What is stored is made when it is sent. */
+  copy?: Record<string, unknown>;
 }
 
 /** At most this many pieces on a reply (`post_attachments.position` is 0 to 19). */
@@ -64,7 +67,7 @@ export const pieceKey = (input: AttachmentInput): string => {
 
 /** The reply as the thread draws it until the server answers. */
 export function pendingReply(draft: ReplyDraft, parentId: string, rootId: string, sender: Sender, now: Date = new Date()): PostThread {
-  const attachments: PostAttachment[] = draft.attachments.map((piece, index) => attachmentOf(piece.input, index));
+  const attachments: PostAttachment[] = draft.attachments.map((piece, index) => ({ ...attachmentOf(piece.input, index), ...(piece.copy ? { snapshot: piece.copy } : null) }));
   return {
     id: `${PENDING_ID_PREFIX}${now.getTime()}`,
     authorId: sender.id,
@@ -157,6 +160,9 @@ export async function sendReply({ qc, pageId, parentId, rootId, draft, sender, f
       reportError(new Error(error.unfinished ? "reply check unfinished" : "reply check found something"), { source: "openbuilds", context: "checkPost" });
       return error.lines.join(" ");
     }
+    // RP-05: work that can't be copied is not a failure of ours: its own words say why.
+    const why = cantCopyLine(error);
+    if (why) return why;
     reportError(error, { source: "openbuilds", context: "createReply" });
     // The database's own refusal (a raised exception) is read into our words (G4); anything else is REPLY_FAILED.
     return screenError(error, REPLY_FAILED, false);

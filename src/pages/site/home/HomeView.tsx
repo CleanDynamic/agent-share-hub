@@ -29,6 +29,7 @@ import { X_FEED, xGrid } from "@/components/gallery/xFeed";
 import type { MediaSrcMap } from "@/components/gallery/cardMedia";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { PostCard } from "@/components/post/PostCard";
+import { RepostLine } from "@/components/reposts/RepostLine";
 import { ReplyAnatomy } from "@/pages/site/openbuilds/PostReplies";
 import { SectionHead } from "@/components/vision/SectionHead";
 import { TextTabs } from "@/components/vision/TextTabs";
@@ -39,6 +40,7 @@ import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
 
 import { PhoneHome } from "./PhoneHome";
+import { PieceItem } from "./PieceItem";
 import { SITE_NAV } from "@/components/shell/siteNav";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
@@ -47,6 +49,7 @@ import {
   HOME_FILTERS,
   answersLine,
   atHandle,
+  filterKind,
   matchesFilter,
   shortAgo,
   sinceHeading,
@@ -443,6 +446,7 @@ export function BuildItem({ item, srcByPath, now, onNear }: { item: HomeBuildPos
   return (
     <FeedItemFrame height={640} data-kind="build" data-testid="home-feed-item">
       <div ref={ref}>
+        <RepostLine reposted={item.reposted} size="desktop" now={now} builderId={item.maker.id} repost={item.repost} />
         <FeedPost
           build={item.build}
           srcByPath={srcByPath}
@@ -466,16 +470,18 @@ export function BuildItem({ item, srcByPath, now, onNear }: { item: HomeBuildPos
 export function RebuildItem({ item, srcByPath, now, onNear }: { item: HomeRebuildPost; srcByPath: MediaSrcMap; now: number; onNear?: (ids: string[]) => void }) {
   return (
     <FeedItemFrame height={320} data-kind="rebuild" data-testid="home-feed-item">
+      <RepostLine reposted={item.reposted} size="desktop" now={now} builderId={item.maker.id} repost={item.repost} />
       <RebuildPost item={item} srcByPath={srcByPath} now={now} size="desktop" onNear={onNear} />
     </FeedItemFrame>
   );
 }
 
 /** UX-07 P1: a topic is the post card, its Like, Reply and Save in the engagement row's place, and the reply box under it when open. */
-export function TopicItem({ item, actions }: { item: HomeTopicPost; actions?: HomeTopicActions }) {
+export function TopicItem({ item, actions, now = Date.now() }: { item: HomeTopicPost; actions?: HomeTopicActions; now?: number }) {
   return (
     <FeedItemFrame height={260} data-kind="topic" data-testid="home-feed-item">
       <div>
+        <RepostLine reposted={item.reposted} size="desktop" now={now} builderId={item.card.author.id} repost={item.repost} />
         <PostCard
           x="desktop"
           card={item.card}
@@ -488,6 +494,7 @@ export function TopicItem({ item, actions }: { item: HomeTopicPost; actions?: Ho
                   onLike: () => actions.onLike(item.postId, !item.liked),
                   replies: item.replies,
                   onReply: () => actions.onReply(item.postId),
+                  repost: item.repost,
                   save: actions.save ? { saved: actions.save.isSaved(item.postId), onSave: () => actions.save!.onSave(item.postId, !actions.save!.isSaved(item.postId)) } : undefined,
                 }
               : undefined
@@ -581,7 +588,7 @@ function FeedBody(props: HomeViewProps) {
       </PageState>
     );
   }
-  const visible = feed.items.filter((item) => matchesFilter(item.kind, filter));
+  const visible = feed.items.filter((item) => matchesFilter(filterKind(item), filter));
   return (
     <>
       <PriorityImageScope>
@@ -592,7 +599,11 @@ function FeedBody(props: HomeViewProps) {
             ) : item.kind === "rebuild" ? (
               <RebuildItem key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />
             ) : item.kind === "topic" ? (
-              <TopicItem key={item.key} item={item} actions={props.topics} />
+              <TopicItem key={item.key} item={item} actions={props.topics} now={now} />
+            ) : item.kind === "piece" ? (
+              <FeedItemFrame key={item.key} height={420} data-kind="piece" data-testid="home-feed-item">
+                <PieceItem item={item} size="desktop" now={now} />
+              </FeedItemFrame>
             ) : (
               <ReplyGroupItem key={item.key} item={item} />
             ),

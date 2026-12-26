@@ -38,11 +38,14 @@ import { createDirectThread, sendTextMessage } from "@/lib/messaging";
 import { listPins, pinToProfile, saveProfile, setBuildDisplay, unpinFromProfile, type ProfileDraft } from "@/lib/profile/customise";
 import { followMaker, unfollowMaker } from "@/lib/profile/follow";
 import { readNewBuildNotice, setNewBuildNotice } from "@/lib/profile/newBuildNotices";
-import { getProfileFeed, PROFILE_FEED_PAGE, type ProfileFeedPage } from "@/lib/profile/getProfileFeed";
+import { getProfileFeed, PROFILE_FEED_PAGE, type ProfileFeedPage, type ProfileFilter } from "@/lib/profile/getProfileFeed";
 import { getProfileSide } from "@/lib/profile/profileSide";
 import { listUsedSuggestions, readMostReusedStep } from "@/lib/profile/whereItWent";
 import { getProfileSummary } from "@/lib/profile/getProfileSummary";
-import { DEFAULT_SETTINGS, PINS_MAX, type FeedFilter, type Pin } from "@/lib/profile/settings";
+import { DEFAULT_SETTINGS, PINS_MAX, type Pin } from "@/lib/profile/settings";
+import { hasReposts } from "@/lib/reposts/profile";
+import { useRepostActions } from "@/components/reposts/useRepostActions";
+import type { RepostThing } from "@/components/reposts/repostsContext";
 import { usePageReady } from "@/lib/routing/pageReady";
 
 import { BlockDialog, type BlockTarget } from "@/components/block/BlockDialog";
@@ -66,11 +69,11 @@ const COLLECTIONS_SHOWN = 4;
 export const profileKeys = {
   summary: (lookup: string | null, viewerId: string | null) => ["profile", "getProfileSummary", lookup, viewerId] as const,
   side: (handle: string | null, viewerId: string | null) => ["profile", "getProfileSide", handle, viewerId] as const,
-  feed: (handle: string | null, filter: FeedFilter, viewerId: string | null) => ["profile", "getProfileFeed", handle, filter, viewerId] as const,
+  feed: (handle: string | null, filter: ProfileFilter, viewerId: string | null) => ["profile", "getProfileFeed", handle, filter, viewerId] as const,
 };
 
 /** The feed's first page, as the page and the route's prefetch read it. */
-export const feedQuery = (handle: string, filter: FeedFilter) => ({
+export const feedQuery = (handle: string, filter: ProfileFilter) => ({
   queryFn: ({ pageParam }: { pageParam: string | null }) => getProfileFeed(handle, { filter, cursor: pageParam }),
   initialPageParam: null as string | null,
   getNextPageParam: (last: ProfileFeedPage) => last.next ?? undefined,
@@ -160,12 +163,21 @@ export function ProfilePage() {
     retry: false,
   });
   const used = usedQuery.data ?? [];
-  const counts = side ? { ...side.counts, suggestions: used.length } : null;
+  /* RP-03: whether they have reposted anything. Their Reposts are offered then, and only while reposts are live. */
+  const repostsQuery = useQuery({
+    queryKey: ["profile", "hasReposts", summary?.id ?? null, viewerId],
+    enabled: Boolean(summary?.id) && !locked && !authLoading,
+    queryFn: () => hasReposts(summary?.id as string),
+    staleTime: STALE_MS,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const counts = side ? { ...side.counts, suggestions: used.length, reposts: repostsQuery.data === true } : null;
 
   /* `?show=suggestions` before their count is known is Suggestions still, so its feed never flashes All. */
   const asked = params.get("show");
-  const shown = asked === "suggestions" && usedQuery.isPending ? "suggestions" : shownFilter(asked, settings.feedFilter, counts);
-  const filter: FeedFilter = shown === "suggestions" ? settings.feedFilter : shown;
+  const shown: ShownFilter = asked === "suggestions" && usedQuery.isPending ? "suggestions" : asked === "reposts" && (repostsQuery.isPending || !side) ? "reposts" : shownFilter(asked, settings.feedFilter, counts);
+  const filter: ProfileFilter = shown === "suggestions" ? settings.feedFilter : shown;
   const feedKey = profileKeys.feed(handle, filter, viewerId);
   const feed = useInfiniteQuery({
     queryKey: feedKey,
@@ -181,7 +193,7 @@ export function ProfilePage() {
 
   /* ── what the cards need beyond the feed: pictures signed once, the engagement row, the Maps ── */
 
-  const builds = items.flatMap((item) => (item.kind === "build" ? [item.build] : []));
+  const builds = items.flatMap((item) => (item.kind === "build" ? [item.build] : item.kind === "repost" && item.repost.of === "build" ? [item.repost.build] : []));
   const media = (() => {
     const rows: CardMedia[] = [];
     const seen = new Set<string>();
@@ -196,7 +208,20 @@ export function ProfilePage() {
   })();
   const srcByPath = useSignedMedia(media);
   const engagement = useEngagement(builds.map((build) => build.id));
-  const mapIds = builds.map((build) => build.id).sort().join(",");
+  const repostThings = useMemo<RepostThing[]>(
+    () =>
+      items.flatMap((item): RepostThing[] => {
+        if (item.kind === "build") return [{ target: { kind: "build", buildId: item.build.id }, slug: item.build.slug }];
+        if (item.kind !== "repost") return [];
+        const { repost } = item;
+        if (repost.of === "build") return [{ target: { kind: "build", buildId: repost.build.id }, slug: repost.build.slug }];
+        return repost.of === "post" ? [{ target: { kind: "post", postId: repost.postId } }] : [{ target: repost.piece.target, slug: repost.piece.build.slug }];
+      }),
+    [items],
+  );
+  const repost = useRepostActions(repostThings);
+  // A reposted build is always its first post: the Map card is the owner's own choice for their own.
+  const mapIds = items.flatMap((item) => (item.kind === "build" ? [item.build.id] : [])).sort().join(",");
   const mapsQuery = useQuery({
     queryKey: ["build", "listBuildMaps", mapIds],
     enabled: mapIds.length > 0,
@@ -342,6 +367,7 @@ export function ProfilePage() {
           extras,
           srcByPath,
           engagement: (id) => engagementFor(engagement, id),
+          repost,
           maps,
           mapsFailed: mapsQuery.isError,
           now,

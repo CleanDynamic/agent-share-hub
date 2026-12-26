@@ -6,6 +6,7 @@
 
 import { plainWords } from "@/lib/references/references";
 import { db, postLayerError } from "./types";
+import { withoutReposts } from "@/lib/reposts/leaveOut";
 import { readTitleWith } from "./postColumns";
 import { isPostKind, type PostKind } from "./postKind";
 import { headingOf } from "@/components/post/postCardModel";
@@ -84,10 +85,13 @@ interface CandidateRow {
   kind?: string | null;
 }
 
+const rootsOf = (extra: string) => db.from("openbuild_posts").select(`id, body, created_at${extra}`).is("parent_id", null).is("hidden_by", null);
+
 /** The newest root posts that are not hidden, for `relatedPosts` to choose from. One request. */
 export async function listRelatedCandidates(): Promise<RelatedCandidate[]> {
   const response = await readTitleWith((extra) =>
-    db.from("openbuild_posts").select(`id, body, created_at${extra}`).is("parent_id", null).is("hidden_by", null).order("created_at", { ascending: false }).limit(CANDIDATES_MAX),
+    // RP-04: someone's words over someone else's work are not an earlier question.
+    withoutReposts((leave) => leave(rootsOf(extra)).order("created_at", { ascending: false }).limit(CANDIDATES_MAX)),
   );
   if (response.error) throw postLayerError("listRelatedCandidates", response);
   return ((response.data ?? []) as unknown as CandidateRow[]).map((row) => ({ id: row.id, title: row.title?.trim() ? row.title : null, body: row.body, kind: isPostKind(row.kind) ? row.kind : null, createdAt: row.created_at }));

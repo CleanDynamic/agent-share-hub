@@ -26,6 +26,13 @@ vi.mock("@/lib/openbuilds/replyDraft", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/openbuilds/replyDraft")>()),
   makeReplyDraft: (title: string, tile: unknown) => makeReplyDraft(title, tile),
 }));
+// RP-05: the box reads each piece as it will be posted.
+vi.mock("@/lib/reposts/readOwnWork", () => ({
+  readOwnWork: async (input: { kind: string; buildId: string; nodeId?: string }) => ({
+    key: "k", of: input.kind, ref: input.nodeId ?? null, buildId: input.buildId, slug: null, title: "Booking widget", day: "16 Dec",
+    copy: { type: "prompt", title: input.nodeId === "n4" ? "Deploy to Vercel" : "Add Supabase", number: "4", note: null, payload: { text: "Run it." } },
+  }),
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" }, profile: { username: "me", display_name: "Me", avatar_url: null }, loading: false }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/library/savedItems", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/library/savedItems")>()), listSavedItems: async () => ({ items: [], next: null }) }));
@@ -87,18 +94,32 @@ describe("the reply box", () => {
     const choose = await within(menu).findByRole("region", { name: "Booking widget · choose what to share" });
     expect(within(choose).getAllByRole("checkbox")).toHaveLength(2);
     fireEvent.click(within(choose).getByRole("checkbox", { name: /Deploy to Vercel/ }));
-    // The piece is in the box as a well: its tag, a dated copy of the draft, and the scope line.
-    const well = await screen.findByTestId("reply-piece");
-    expect(well).toHaveTextContent("Deploy to Vercel");
+    // RP-05: the piece is in the box as readers will see it, a dated copy of the draft over it, and once under everything what stays private.
+    const well = await screen.findByTestId("own-in-box");
+    expect(await within(well).findByTestId("own-step")).toHaveTextContent("Deploy to Vercel");
     expect(well).toHaveTextContent(/From your draft Booking widget · Snapshot of \d{1,2} [A-Z][a-z]{2}/);
-    expect(well).toHaveTextContent("You are sharing this step only. The rest of your draft stays private.");
+    expect(within(well).getByRole("button", { name: "Remove Step 4 · Deploy to Vercel" })).toBeInTheDocument();
+    expect(screen.getByTestId("draft-stays-private")).toHaveTextContent("Readers get a copy. The rest of your draft stays private.");
     // Ticking it again takes it out; a second piece can go with the first.
     fireEvent.click(within(choose).getByRole("checkbox", { name: /Add Supabase/ }));
-    expect(screen.getAllByTestId("reply-piece")).toHaveLength(2);
+    expect(screen.getAllByTestId("own-in-box")).toHaveLength(2);
+    expect(screen.getAllByTestId("draft-stays-private")).toHaveLength(1);
     fireEvent.click(within(choose).getByRole("checkbox", { name: /Add Supabase/ }));
-    expect(screen.getAllByTestId("reply-piece")).toHaveLength(1);
+    expect(screen.getAllByTestId("own-in-box")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
     await waitFor(() => expect(createReply).toHaveBeenCalledWith(expect.objectContaining({ attachments: [{ kind: "step", buildId: "d-booking", nodeId: "n4" }] })));
+  });
+
+  it("RP-05: a draft's piece is in the thread at once as the copy, not as a link into the draft", async () => {
+    listAttachableWork.mockImplementation(async (options: { size: string }) => (options.size === "step" ? [draftStep("Deploy to Vercel", "n4")] : []));
+    createReply.mockReturnValue(new Promise(() => undefined));
+    draw();
+    fireEvent.click(screen.getByRole("button", { name: "Attach work" }));
+    fireEvent.click(within(await screen.findByTestId("attach-work-menu")).getByText("Your drafts"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Deploy to Vercel/ }));
+    await screen.findByTestId("own-step");
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    await waitFor(() => expect((client.getQueryData(postPageKey("p1")) as PostThread).replies[0]?.attachments).toEqual([expect.objectContaining({ kind: "step", nodeId: "n4", snapshot: expect.objectContaining({ title: "Deploy to Vercel", number: "4" }) })]));
   });
 
   it("puts the reply in the thread at once, then asks the database", async () => {
@@ -134,6 +155,15 @@ describe("the reply box", () => {
     expect(notice.textContent).not.toContain(key.slice(0, 12));
     expect(box().value).toBe(`Use ${key}`);
     expect((client.getQueryData(postPageKey("p1")) as PostThread).replies).toHaveLength(0);
+  });
+
+  it("RP-04: is named for the request when the reply goes there, and sends it there", async () => {
+    draw({ label: "Reply to Maya's question", rootId: "help", parentId: "help" });
+    const field = screen.getByRole("textbox", { name: "Reply to Maya's question" });
+    expect(field).toHaveAttribute("placeholder", "Reply to Maya's question");
+    fireEvent.change(field, { target: { value: "Change the Site URL first." } });
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    await waitFor(() => expect(createReply).toHaveBeenCalledWith(expect.objectContaining({ parentId: "help" })));
   });
 
   it("CM-02: says the one reminder line under the reply box", () => {

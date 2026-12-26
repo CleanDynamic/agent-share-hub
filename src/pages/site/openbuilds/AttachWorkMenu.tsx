@@ -9,9 +9,10 @@
    the box as a well (`ReplyPieceWell`). On a phone the same menu is a sheet. It reads `listAttachableWork` (labelled by
    `labelAttachable`), `listSavedItems` and `resolveWorkLink`; nothing is read until its row is opened. */
 
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { cloneElement, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { Button } from "@/components/brand/Button";
 import { PhoneBottomSheet } from "@/components/phone/BottomSheet";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -21,6 +22,7 @@ import { stepsThenTiles } from "@/lib/openbuilds/attachLabels";
 import { resolveWorkLink, WORK_LINK_COPY } from "@/lib/openbuilds/workLink";
 import { listSavedItems, type LibrarySavedItem } from "@/lib/library/savedItems";
 import { reportError } from "@/lib/errors/report";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 import { PageState } from "@/components/pagestate/PageState";
 import { ring, fieldStyle } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -33,7 +35,8 @@ import { inputOf } from "./sendPost";
 import { pieceKey, type ReplyPiece } from "./sendReply";
 
 export const ATTACH_MENU_COPY = {
-  title: "Attach work",
+  title: REPOST_COPY.attach,
+  done: REPOST_COPY.attachDone,
   published: { label: "Your posted work", line: "Builds, sessions and steps you've posted" },
   drafts: { label: "Your drafts", empty: "Steps and sessions from your drafts" },
   saved: { label: "Saved work", line: "From your Library" },
@@ -47,10 +50,10 @@ export const ATTACH_MENU_COPY = {
 /** "16 Dec": the day a draft's piece is copied. */
 export const snapshotDay = (now: Date = new Date()): string => now.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** The well's second line. */
+/** Where a piece is from, over it in the box. */
 export const PIECE_SOURCE_COPY = {
-  draft: (title: string, day: string) => `From your draft ${title} · Snapshot of ${day}`,
-  published: (title: string) => `From your build ${title}`,
+  draft: REPOST_COPY.own.fromDraft,
+  published: REPOST_COPY.own.fromBuild,
   saved: (title: string) => `Saved from ${title}`,
 } as const;
 
@@ -154,7 +157,7 @@ function PickRow({ label, line, onPick, disabled = false }: { label: string; lin
 function CheckRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
     <label data-testid="attach-check" style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 12px", borderRadius: 6, cursor: "pointer" }}>
-      <input type="checkbox" checked={checked} onChange={onChange} style={{ width: 16, height: 16, margin: 0, accentColor: t.text }} />
+      <input type="checkbox" checked={checked} onChange={onChange} style={{ width: 16, height: 16, flex: "none", margin: 0, accentColor: t.text }} />
       <span style={{ ...quiet(15), color: t.text2, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
     </label>
   );
@@ -175,9 +178,11 @@ export interface AttachWorkMenuProps {
   onToggle: (piece: ReplyPiece) => void;
   /** Put a piece in the box (published, saved, a link); the menu closes. */
   onAdd: (piece: ReplyPiece) => void;
+  /** Off where the sheet it is in says Attach work already. */
+  heading?: boolean;
 }
 
-export function AttachWorkContent({ userId, chosen, onToggle, onAdd }: AttachWorkMenuProps) {
+export function AttachWorkContent({ userId, chosen, onToggle, onAdd, heading = true }: AttachWorkMenuProps) {
   const [open, setOpen] = useState<Open>(null);
   const [draftOpen, setDraftOpen] = useState<string | null>(null);
   const [link, setLink] = useState("");
@@ -219,7 +224,7 @@ export function AttachWorkContent({ userId, chosen, onToggle, onAdd }: AttachWor
 
   return (
     <div data-testid="attach-work-menu" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-      <p style={{ ...quiet(13), padding: "4px 12px 6px" }}>{ATTACH_MENU_COPY.title}</p>
+      {heading ? <p style={{ ...quiet(13), padding: "4px 12px 6px" }}>{ATTACH_MENU_COPY.title}</p> : null}
 
       <MenuRow label={ATTACH_MENU_COPY.published.label} line={ATTACH_MENU_COPY.published.line} open={open === "published"} onClick={() => toggle("published")} />
       {open === "published" ? (
@@ -296,26 +301,43 @@ export function AttachWorkContent({ userId, chosen, onToggle, onAdd }: AttachWor
   );
 }
 
-/** Attach work: the button and its menu, a popover on a wide screen and a sheet on a phone. */
-export function AttachWorkMenu(props: AttachWorkMenuProps & { trigger?: (open: () => void) => ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export interface AttachWorkOpener {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** RP-05: the place's own control, in place of the reply box's. */
+  trigger?: ReactElement;
+  /** RP-05: the layer of the window it opens over (`LAYER`). */
+  over?: number;
+}
+
+/** Attach work: the button and its menu, a popover on a wide screen and a sheet on a phone, with Done below it. */
+export function AttachWorkMenu({ open: asked, onOpenChange, trigger, over, ...props }: AttachWorkMenuProps & AttachWorkOpener) {
   const [own, setOwn] = useState(false);
-  const open = props.open ?? own;
-  const setOpen = props.onOpenChange ?? setOwn;
+  const open = asked ?? own;
+  const setOpen = onOpenChange ?? setOwn;
   const phone = useIsPhone();
-  const opener = useRef<HTMLButtonElement>(null);
-  const content = <AttachWorkContent {...props} onAdd={(piece) => (setOpen(false), props.onAdd(piece))} />;
+  const content = <AttachWorkContent {...props} heading={!phone} onAdd={(piece) => (setOpen(false), props.onAdd(piece))} />;
+  const opener = trigger ?? <PostControl>{ATTACH_MENU_COPY.title}</PostControl>;
 
   if (phone) {
     return (
       <>
-        {props.trigger ? (
-          props.trigger(() => setOpen(true))
-        ) : (
-          <PostControl ref={opener} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-            {ATTACH_MENU_COPY.title}
-          </PostControl>
-        )}
-        <PhoneBottomSheet open={open} onOpenChange={setOpen} title={ATTACH_MENU_COPY.title} height="half" dirty={false}>
+        {cloneElement(opener as ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>, { "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => setOpen(true) })}
+        <PhoneBottomSheet
+          open={open}
+          onOpenChange={setOpen}
+          title={ATTACH_MENU_COPY.title}
+          dirty={false}
+          over={over}
+          footer={{
+            fill: true,
+            actions: (
+              <Button variant="secondary" onClick={() => setOpen(false)} style={{ minHeight: 44 }}>
+                {ATTACH_MENU_COPY.done}
+              </Button>
+            ),
+          }}
+        >
           <div style={{ padding: "0 8px 12px" }}>{content}</div>
         </PhoneBottomSheet>
       </>
@@ -323,16 +345,15 @@ export function AttachWorkMenu(props: AttachWorkMenuProps & { trigger?: (open: (
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <PostControl aria-haspopup="dialog">{ATTACH_MENU_COPY.title}</PostControl>
-      </PopoverTrigger>
+    // Over a window that holds the page still, the menu holds it too, or its own rows wouldn't scroll.
+    <Popover open={open} onOpenChange={setOpen} modal={over !== undefined}>
+      <PopoverTrigger asChild>{cloneElement(opener as ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>, { "aria-haspopup": "dialog" })}</PopoverTrigger>
       <PopoverContent
         align="start"
         side="top"
         collisionPadding={16}
         aria-label={ATTACH_MENU_COPY.title}
-        style={{ width: 360, maxWidth: "calc(100vw - 32px)", maxHeight: "min(480px, calc(100dvh - 96px))", overflowY: "auto", padding: 8, zIndex: 80, background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: r.window, boxShadow: t.windowShadow }}
+        style={{ width: 360, maxWidth: "calc(100vw - 32px)", maxHeight: "min(480px, calc(100dvh - 96px), var(--radix-popover-content-available-height))", overflowY: "auto", padding: 8, zIndex: 80, background: t.window, border: `1px solid ${t.windowBorder}`, borderRadius: r.window, boxShadow: t.windowShadow }}
       >
         {content}
       </PopoverContent>

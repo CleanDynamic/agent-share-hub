@@ -97,7 +97,8 @@ export async function labelAttachable(works: readonly AttachableWork[]): Promise
       const number = Object.keys(meta).indexOf(work.sessionKey ?? "") + 1;
       const tool = toolLabel(meta[work.sessionKey ?? ""]?.tool);
       const head = [number > 0 ? `Session ${number}` : "Session", tool].filter(Boolean).join(" · ");
-      return { ...work, handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
+      // RP-05: its number too, so its tick in Attach work says which session it is ("Session 2 · The engine").
+      return { ...work, ...(number > 0 ? { number: String(number) } : null), handle: credit, label: named(title ? `${head} · ${title}` : head), context: work.buildTitle };
     }
 
     // A step: its place among the build's top-level steps; a tile inside one, its place in that step's group (SW-03a P4).
