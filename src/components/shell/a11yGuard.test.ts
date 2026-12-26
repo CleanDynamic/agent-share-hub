@@ -37,6 +37,12 @@ const ALLOWED: { file: string; tag: string; rule: string; reason: string }[] = [
     rule: "click",
     reason: "The spot the post's header leaves from, for the 200ms it leaves in: a second quick press there shows the post again. It is aria-hidden; Show post has the focus and is the keyboard's.",
   },
+  {
+    file: "src/components/post/media/AboveFrame.tsx",
+    tag: "div",
+    rule: "click",
+    reason: "RP-08: it does nothing itself. It stops a click on what opened above a viewer (a menu, a sheet) from going on to the viewer's frame, which React has round it.",
+  },
 ];
 
 /** A file whose first line says it is a test's own host (ca26.menuHost.tsx) is not the site. */

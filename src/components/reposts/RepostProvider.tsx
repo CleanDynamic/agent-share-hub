@@ -8,7 +8,6 @@ import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ReactNode 
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { finishAfterSignIn, useFinishAction } from "@/lib/auth/finishAction";
 import { reportError } from "@/lib/errors/report";
@@ -249,7 +248,7 @@ export function RepostProvider({ children }: { children: ReactNode }) {
         for (const queryKey of [["openbuilds", "readFeedTopics"], ["posts", "getPost"], ["posts", "readPostExtras"], ["reposts", "pressed"]]) void queryClient.invalidateQueries({ queryKey });
         void queryClient.invalidateQueries({ queryKey: ["profile", "getProfileFeed"] });
         // Its own page has nothing left to show.
-        if (how === "deleted" && window.location.pathname === topicHref(id)) navigate("/?tab=following", { replace: true });
+        if (how === "deleted" && window.location.pathname === `/openbuilds/topics/${id}`) navigate("/?tab=following", { replace: true });
         say(REPOST_COPY.thread.deleted[thread ? "thread" : "post"]);
       } catch (error) {
         reportError(error, { source: "query", context: "deleteOwnPost" });

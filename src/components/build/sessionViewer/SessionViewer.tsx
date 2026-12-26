@@ -266,7 +266,7 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
   );
 
   return (
-    <div style={{ display: "contents" }} onClick={stop} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
+    <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <StepViewerGoProvider value={goInside}>
         <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
           <Dialog.Portal>
