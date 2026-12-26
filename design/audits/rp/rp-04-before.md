@@ -7,8 +7,8 @@ Written against `b0adadd0` (RP-03, on the same branch). RP-02's migrations are a
 1. **The database decides what is stored** (`create_repost`): the window sends what was pressed. `chain.ts` works out the same answer for what the window, the card being checked and Start a post show, and its tests are the reference README's table.
 2. **A card knows it is a repost from `get_repost_cards`.** A post is a repost with words when that read gives it an original. It is read beside the posts, for the page's posts at once: no request per card and no extra round.
 3. **One place draws it.** `PostCard` hands a repost to `WordsCard`, so Home, a profile, a post's page and the Library agree without a check in each.
-4. **Until the second read lands, a post in no space whose row could be a repost is drawn as words**, not under a bold heading: a feed row has no column that says which it is.
-5. **The card being checked is kept in the query cache** (`["reposts", "sending"]`) and drawn first on Home and on the writer's own profile, in both feeds. Once posted it stays there, with its own row, until the feed itself brings it.
+4. **Until the second read lands, a repost is drawn from its feed row as an ordinary post**: a feed row has no column that says which it is. An `is_repost` column on `get_build_feed`'s and `get_profile_feed`'s rows would end that moment.
+5. **The card being checked is kept in the query cache** (`["reposts", "sending"]`) and drawn first on Home, in both feeds. The writer's own profile shows it once it is posted. Once posted it stays on Home, with its own row, until the feed itself brings it.
 6. **`clientId` is made when the window opens** and kept with the words through a failure and a kept draft, so trying again never posts twice.
 7. **A kept draft is one row of `localStorage` per person and per thing**: `reposts:draft:v1:<user>:<thing>`. It goes when it is posted or discarded.
 8. **Undo on "Posted" deletes the post** (`delete_own_post`) and opens the window with the words and what was chosen back in it, under a new `clientId`: the old one would answer the deleted post.

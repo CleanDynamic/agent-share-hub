@@ -2,7 +2,8 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 
 import type { RepostsShot } from "../../src/pages/dev/repostsShots";
-import { noSideways, openCommunity, openFollowing, type Community, type Size } from "./shared";
+import { readSample } from "./sample";
+import { noSideways, openCommunity, openFollowing, pressRepost, repostWindow, words, type Community, type Size } from "./shared";
 
 type Start = Parameters<typeof openCommunity>[2];
 interface Scene {
@@ -31,6 +32,39 @@ const feed: Scene = {
   },
 };
 
+/** One thing passed on five ways, and nothing else in Following. */
+const stacking = (size: "step" | "session" | "build"): Scene => ({
+  long: true,
+  start: async () => {
+    const { chain } = await readSample();
+    const { reposts, posts, attachments } = chain(size);
+    return { start: { reposts, posts, attachments } };
+  },
+  go: async (page) => {
+    await openFollowing(page);
+    await expect(page.getByTestId("earlier-toggle")).toHaveText("1 earlier post");
+    await drawAll(page);
+  },
+});
+
+export const WRITTEN = "Adding this to our payroll engine today. Constants with the tax year beside them, then tests before anything else.";
+/** Step 4, pressed in Following, with words over it. */
+const writing: Scene["start"] = async () => {
+  const { ANA, CALCULATOR_ID, REPOSTS, STEP, ago } = await readSample();
+  const step = { ...REPOSTS[3], id: "s4", user_id: ANA.id, node_id: STEP[9], target_key: `step:${STEP[9]}`, created_at: ago(5), first_at: ago(5), build_id: CALCULATOR_ID };
+  return { start: { reposts: [step] } };
+};
+const write = async (page: Page) => {
+  await openFollowing(page);
+  await pressRepost(page.locator('[data-testid="reposted-piece"][data-piece="step"]').first());
+  await expect(repostWindow(page).getByTestId("original-step")).toBeVisible();
+  await words(page).fill(WRITTEN);
+};
+const pick = async (page: Page, menu: string, name: string) => {
+  await page.getByTestId(menu).click();
+  await page.getByRole("menuitemradio", { name: new RegExp(`^${name}`) }).click();
+};
+
 export const SCENES: Record<string, Scene> = {
   "01-feed": feed,
   "02-feed-light": feed,
@@ -41,6 +75,43 @@ export const SCENES: Record<string, Scene> = {
       await step.evaluate((node) => node.scrollIntoView({ block: "center" }));
       await step.locator('[data-engagement-action="repost"]').click();
       await expect(page.getByTestId("repost-window").getByTestId("original-step")).toBeVisible();
+    },
+  },
+  "03-stacking-step": stacking("step"),
+  "04-stacking-session": stacking("session"),
+  "05-stacking-build": stacking("build"),
+  "07-window-switch": {
+    start: writing,
+    go: async (page) => {
+      await write(page);
+      await page.getByTestId("repost-what").click();
+      await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+    },
+  },
+  "08-window-session": {
+    start: writing,
+    go: async (page) => {
+      await write(page);
+      await pick(page, "repost-what", "This session");
+      await expect(repostWindow(page).getByTestId("original-session")).toBeVisible();
+    },
+  },
+  "09-window-to": {
+    start: writing,
+    go: async (page) => {
+      await write(page);
+      await pick(page, "repost-what", "This session");
+      await page.getByTestId("repost-who").click();
+      await expect(page.getByRole("menuitemradio", { name: /^Apps and coding/ })).toBeVisible();
+    },
+  },
+  "10-window-leave": {
+    start: writing,
+    go: async (page) => {
+      await write(page);
+      await pick(page, "repost-what", "This session");
+      await repostWindow(page).getByRole("button", { name: "Close" }).click();
+      await expect(page.getByRole("alertdialog", { name: "Keep these words?" })).toBeVisible();
     },
   },
 };

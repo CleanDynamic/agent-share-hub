@@ -1,6 +1,6 @@
 // RP-03: what the reposts walks share: the sample community (src/dev/fixtures/reposts/) behind the real site, signed in as Kit, on the
 // sample's own day. Presses change it as the database would. Nothing reaches the live project.
-import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 
 import type { repostsDatabase } from "../../src/dev/fixtures/reposts";
 import { installFakeDb, type FakeDb } from "../a11y/fakeDb";
@@ -39,6 +39,12 @@ const postShape = (row: Row, db: FakeDb): Row => ({
   post_spaces: (db.tables.get("post_spaces") ?? []).filter((one) => one.post_id === row.id).map((one) => ({ space_id: one.space_id, space: (db.tables.get("spaces") ?? []).find((space) => space.id === one.space_id) ?? null })),
 });
 
+/** A piece of work as the build page reads who shared it: with its post (`listTopicsAbout`). */
+const attachmentShape = (row: Row, db: FakeDb): Row => {
+  const post = (db.tables.get("openbuild_posts") ?? []).find((one) => one.id === row.post_id);
+  return { ...row, post: post ? postShape(post, db) : null };
+};
+
 /** A build as the site reads it: with its builder, whom the cards call `creator` and the build page `maker`. */
 const buildShape = (row: Row, db: FakeDb): Row => {
   const builder = (db.tables.get("profiles") ?? []).find((person) => person.id === row.creator_id) ?? null;
@@ -65,7 +71,7 @@ export async function openCommunity(
   const sample = repostsDatabase(options.start, reader ?? "");
   const seed = structuredClone(REPOSTS_SEED) as Record<string, Row[]>;
   seed.space_members ??= [{ id: "m1", user_id: KIT.id, space_id: SPACE.id, role: "member", invited: false, space: { ...(seed.spaces[0] as Row) } }];
-  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: options.functions, shapes: { openbuild_posts: postShape, builds: buildShape, profiles: profileShape } });
+  const db = await installFakeDb(page, { ...seed, ...options.seed }, { rpcs: sample.rpcs, functions: { "check-post": () => ({ ok: true, found: [], unchecked: [] }), ...options.functions }, shapes: { openbuild_posts: postShape, post_attachments: attachmentShape, builds: buildShape, profiles: profileShape } });
   // The answers and the tables are one set of rows, so what a press writes is there on the next read.
   db.tables.set("reposts", sample.tables.reposts as unknown as Row[]);
   db.tables.set("openbuild_posts", sample.tables.posts as unknown as Row[]);
@@ -84,6 +90,18 @@ export async function openCommunity(
 export async function openFollowing(page: Page): Promise<void> {
   await page.goto("/?tab=following", { waitUntil: "load" });
   await expect(page.getByTestId("repost-line").first()).toBeVisible({ timeout: 60_000 });
+}
+/** The repost window, its words, and the button that sends them. */
+export const repostWindow = (page: Page) => page.getByTestId("repost-window");
+export const words = (page: Page) => repostWindow(page).getByRole("textbox", { name: "Add your words" });
+export const send = (page: Page) => repostWindow(page).locator("[data-repost-send]");
+export const card = (page: Page | Locator, name: string) => page.locator(`[data-testid="words-card"][aria-label^="${name}:"]`);
+export const arrows = (within: Page | Locator) => within.locator('[data-engagement-action="repost"]');
+/** Opens the window from a card's own row. */
+export async function pressRepost(within: Page | Locator): Promise<void> {
+  const button = arrows(within).first();
+  await button.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await button.click();
 }
 /** What the site just said, in its toast. */
 export const said = (page: Page, words: string) => expect(page.locator("[data-sonner-toast] [data-title]", { hasText: words }).first()).toBeVisible();
