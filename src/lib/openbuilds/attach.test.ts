@@ -89,3 +89,25 @@ describe("a session too long to copy whole", () => {
     expect(sayOf(await attachmentPayload(step("n0")).catch((one: unknown) => one))).toBe("That step is too long to copy into a post.");
   });
 });
+
+describe("a part", () => {
+  it("near the most a post can hold is kept as its prompts, with the room the other copies leave", async () => {
+    read.build = { ...build, making: { ...(build.making as object), workstreams: [{ key: "w1", name: "Payslips" }] } };
+    const input = { kind: "part" as const, buildId: build.id, partKey: "w1" };
+    expect((await copyOf(input)).kept).toBeUndefined();
+    // One step whose whole copy is over the room and under the database's limit.
+    let size = 100_000;
+    for (let i = 0; i < 40; i++) {
+      read.tree = long(1, size);
+      const copy = await copyOf(input);
+      if (copy.kept) {
+        expect(snapshotBytes(copy)).toBeLessThanOrEqual(COPY_ROOM);
+        expect(size).toBeLessThan(COPY_ROOM);
+        return;
+      }
+      expect(snapshotBytes(copy)).toBeLessThanOrEqual(COPY_ROOM);
+      size += 2_000;
+    }
+    throw new Error("it was never kept as its prompts");
+  });
+});

@@ -165,7 +165,7 @@ export async function attachedWork(input: AttachmentInput | PassedOnPost): Promi
       .map((key) => withoutAddress(sessionSnapshot(tree, key, build)));
     if (sessions.length === 0) throw cantCopy(KEPT_COPY.gone("part"));
     const whole = { title: stored.find((part) => part.key === input.partKey)?.name ?? null, sessions, source };
-    if (snapshotBytes(whole) <= SNAPSHOT_MAX_BYTES) return copied(whole);
+    if (snapshotBytes(whole) <= COPY_ROOM) return copied(whole);
     // A post holds 256 KiB of copy (`post_attachments_snapshot_size`): a part too long to keep every step is kept as its prompts, as before CS-13b.
     const prompts = sessions.reduce((sum, session) => sum + session.prompts.length, 0);
     const words = { ...whole, sessions: sessions.map(({ nodes: _nodes, ...rest }) => rest), kept: { prompts, of: prompts } };
