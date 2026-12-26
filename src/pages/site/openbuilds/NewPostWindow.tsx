@@ -82,7 +82,7 @@ function AnswerField({ id, phone, value, onChange, buildSlug }: { id: string; ph
   return <FieldArea id={id} phone={phone} rows={3} titled={false} {...field} onBlur={close} under={list} />;
 }
 
-export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }: { spaceSlug?: string; draft?: NewPostDraft; onClose: () => void; onReopen: (draft: NewPostDraft) => void }) {
+export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, onSent }: { spaceSlug?: string; draft?: NewPostDraft; onClose: () => void; onReopen: (draft: NewPostDraft) => void; /** RP-04: the post is in. */ onSent?: () => void }) {
   const phone = useIsPhone();
   const qc = useQueryClient();
   const { user, profile } = useAuth();
@@ -234,6 +234,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen }:
       sender: { id: viewerId ?? "", handle: profile?.username ?? null, name: profile?.display_name ?? null, avatarUrl: profile?.avatar_url ?? null },
       work,
       reopen: onReopen,
+      onSent,
     });
   };
 

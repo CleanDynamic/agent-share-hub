@@ -3,7 +3,7 @@
 
 import { PostError } from "@/lib/openbuilds/types";
 
-/** Codes whose words are for the reader: a raised refusal, a policy's, and no code at all where the site wrote the sentence itself. */
-const SAID = new Set(["P0001", "42501"]);
+/** Codes whose words are for the reader: a raised refusal, a policy's, and a step whose copy couldn't be made. */
+const SAID = new Set(["P0001", "42501", "BGCPY"]);
 
 export const sayOf = (error: unknown): string | null => (error instanceof PostError && error.code !== null && SAID.has(error.code) ? error.message : null);

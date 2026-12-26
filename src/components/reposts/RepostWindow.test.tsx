@@ -1,22 +1,41 @@
 // RP-03: the window, the Repost button's two states, and what happens when a repost doesn't go.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { calculator, CALCULATOR_ID, NODES, SESSION, STEP } from "@/dev/fixtures/reposts";
 import { nestNodes } from "@/lib/build/nodes";
 import type { NodeTree } from "@/lib/build/types";
+import { PostCheckError } from "@/lib/openbuilds/postCheck";
 import { PostError } from "@/lib/openbuilds/types";
+import { readDraft } from "@/lib/reposts/draft";
 import { forgetReposts, learnReposts } from "@/lib/reposts/live";
 import { scopesOf } from "@/lib/reposts/scopes";
+import { useSendingReposts } from "@/lib/reposts/sending";
 import type { RepostTarget } from "@/lib/reposts/types";
 import { readerViewOf } from "@/pages/site/build/readerView";
 
-const mocks = vi.hoisted(() => ({ toggleRepost: vi.fn(), toast: vi.fn(), repostState: vi.fn(), auth: { user: { id: "kit" } as { id: string } | null, isLoggedIn: true } }));
+const mocks = vi.hoisted(() => ({
+  toggleRepost: vi.fn(),
+  toast: vi.fn(),
+  repostState: vi.fn(),
+  postWords: vi.fn(),
+  deleteOwnPost: vi.fn(),
+  readPressed: vi.fn(),
+  listMySpaces: vi.fn(),
+  allowed: vi.fn(),
+  posting: vi.fn(),
+  auth: { user: { id: "kit" } as { id: string } | null, profile: null as { username: string; display_name: string; avatar_url: null } | null, isLoggedIn: true },
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => mocks.auth }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
-vi.mock("./repostWrites", async () => ({ toast: mocks.toast, toggleRepost: mocks.toggleRepost, sayOf: (await vi.importActual<typeof import("@/lib/reposts/say")>("@/lib/reposts/say")).sayOf }));
+vi.mock("./repostWrites", async (original) => ({ ...(await original<object>()), toast: mocks.toast, toggleRepost: mocks.toggleRepost, postWords: mocks.postWords, deleteOwnPost: mocks.deleteOwnPost }));
+vi.mock("@/lib/reposts/posts", () => ({ readPressed: mocks.readPressed }));
+vi.mock("@/lib/openbuilds/spaces", async (original) => ({ ...(await original<object>()), listMySpaces: mocks.listMySpaces }));
+vi.mock("@/lib/build/topicSource", async (original) => ({ ...(await original<object>()), getTopicSourceSetting: mocks.allowed }));
+vi.mock("@/pages/site/openbuilds/PostingWindows", () => ({ default: (props: { window: unknown; onSent: () => void }) => (mocks.posting(props.window), (<button onClick={props.onSent}>Post it</button>)) }));
 vi.mock("@/lib/reposts/reads", async (original) => ({ ...(await original<object>()), repostState: mocks.repostState }));
 
 const view = readerViewOf(calculator as never, nestNodes(NODES.filter((row) => row.build_id === CALCULATOR_ID) as never) as NodeTree[], new Map());
@@ -26,6 +45,7 @@ vi.mock("@/lib/reposts/builds", () => ({ readBuildFacts: async () => ({ build: c
 import { TopicEngagementRow } from "@/components/social/EngagementRow";
 
 import { RepostProvider } from "./RepostProvider";
+import { useReposts } from "./repostsContext";
 import { useRepostActions } from "./useRepostActions";
 
 const step: RepostTarget = { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[9] };
@@ -35,12 +55,13 @@ function Row() {
   const repost = useRepostActions(THINGS);
   return <TopicEngagementRow replies={0} onReply={() => undefined} copy={() => undefined} repost={repost(step)} />;
 }
-const mount = () =>
+const mount = (more?: ReactNode) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={["/?tab=following"]}>
         <RepostProvider>
           <Row />
+          {more}
         </RepostProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -56,7 +77,12 @@ const send = (within: HTMLElement) => fireEvent.click(within.querySelector("[dat
 beforeAll(() => import("./RepostWindow"), 30_000);
 beforeEach(() => {
   learnReposts(true);
-  mocks.auth = { user: { id: "kit" }, isLoggedIn: true };
+  mocks.auth = { user: { id: "kit" }, profile: { username: "kit", display_name: "Kit Ward", avatar_url: null }, isLoggedIn: true };
+  mocks.postWords.mockResolvedValue("post-1");
+  mocks.deleteOwnPost.mockResolvedValue("deleted");
+  mocks.listMySpaces.mockResolvedValue([{ id: "s1", slug: "apps", name: "Apps and coding" }]);
+  mocks.allowed.mockResolvedValue(true);
+  window.localStorage.clear();
   mocks.repostState.mockResolvedValue(new Map([[`step:${STEP[9]}`, { on: false, count: 4 }]]));
   mocks.toggleRepost.mockResolvedValue(true);
 });
@@ -74,8 +100,7 @@ describe("reposting", () => {
     expect(window.querySelector('[data-window-preview="step"]')).toHaveTextContent(calculator.title);
     expect(window.querySelector('[data-window-preview] [inert]')).not.toBeNull();
     expect(screen.getByTestId("repost-what")).toHaveAccessibleName("What to repost: This step");
-    // RP-03 has no text box.
-    expect(window.querySelector("textarea")).toBeNull();
+    expect(within(window).getByRole("textbox", { name: "Add your words" })).toHaveValue("");
   });
 
   it("turns the arrows on and counts one more before the database answers, then says so with Undo", async () => {
@@ -130,13 +155,13 @@ describe("reposting", () => {
     pressed.focus();
     fireEvent.click(pressed);
     const window = await screen.findByTestId("repost-window");
-    await waitFor(() => expect(window.querySelector("[data-repost-send]")).toHaveFocus());
+    await waitFor(() => expect(within(window).getByRole("textbox")).toHaveFocus());
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(pressed).toHaveFocus());
   });
 
   it("asks a reader who is signed out to sign in", async () => {
-    mocks.auth = { user: null, isLoggedIn: false };
+    mocks.auth = { user: null, profile: null, isLoggedIn: false };
     mount();
     const window = await openWindow();
     expect(window.querySelector("[data-repost-send]")).toHaveTextContent("Sign in to repost");
@@ -150,6 +175,189 @@ describe("reposting", () => {
     mocks.repostState.mockResolvedValue(null);
     mount();
     expect(screen.queryByRole("button", { name: /repost/i })).toBeNull();
+  });
+});
+
+/** What the reader's own cards in the page are, as Home reads them. */
+function Mine() {
+  const sending = useSendingReposts();
+  return <ul aria-label="Mine">{sending.map((one) => <li key={one.clientId} data-id={one.id} data-original={one.under.original?.of}>{one.words}</li>)}</ul>;
+}
+const write = (within_: HTMLElement, words: string) => fireEvent.change(within(within_).getByRole("textbox"), { target: { value: words } });
+const mine = () => [...document.querySelectorAll('[aria-label="Mine"] li')].map((row) => [row.getAttribute("data-id"), row.textContent]);
+const pick = async (menu: string, name: string) => {
+  fireEvent.keyDown(screen.getByTestId(menu), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: new RegExp(`^${name}`) }));
+};
+
+describe("words", () => {
+  it("makes a post of them, shown to its writer as Checking until it is in, then says Posted with Undo", async () => {
+    let answer: (id: string) => void = () => undefined;
+    mocks.postWords.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mount(<Mine />);
+    const window_ = await openWindow();
+    write(window_, "Adding this to our payroll engine.");
+    send(window_);
+    await waitFor(() => expect(screen.queryByTestId("repost-window")).toBeNull());
+    expect(mine()).toEqual([[expect.stringMatching(/^pending-/), "Adding this to our payroll engine."]]);
+    expect(await button(/^Repost, 5 reposts$/)).toHaveAttribute("aria-pressed", "false");
+    expect(mocks.toggleRepost).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith({ clientId: expect.any(String), target: step, words: "Adding this to our payroll engine." }, null));
+    answer("post-1");
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("Posted", { action: { label: "Undo", onClick: expect.any(Function) } }));
+    expect(mine()).toEqual([["post-1", "Adding this to our payroll engine."]]);
+  });
+
+  it("deletes it on Undo and opens the window with everything back in it, as a new post", async () => {
+    mount(<Mine />);
+    const window_ = await openWindow();
+    write(window_, "Two things to copy.");
+    await pick("repost-what", "This session");
+    send(window_);
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
+    const first = mocks.postWords.mock.calls[0];
+    expect(first[0].target).toEqual({ kind: "session", buildId: CALCULATOR_ID, sessionKey: SESSION.engine });
+    expect(first[1]).toBe(3);
+    mocks.toast.mock.calls[0][1].action.onClick();
+    const again = await screen.findByTestId("repost-window");
+    expect(mocks.deleteOwnPost).toHaveBeenCalledWith("post-1");
+    expect(mine()).toEqual([]);
+    expect(within(again).getByRole("textbox")).toHaveValue("Two things to copy.");
+    expect(screen.getByTestId("repost-what")).toHaveAccessibleName("What to repost: This session");
+    send(again);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledTimes(2));
+    expect(mocks.postWords.mock.calls[1][0].clientId).not.toBe(first[0].clientId);
+  });
+
+  it("puts the words back when it doesn't go, and tries again as the same post", async () => {
+    mocks.postWords.mockRejectedValueOnce(new Error("offline"));
+    mount(<Mine />);
+    const window_ = await openWindow();
+    write(window_, "Worth copying.");
+    send(window_);
+    expect(await screen.findByTestId("repost-notice")).toHaveTextContent("Couldn't repost. Your words are still here.");
+    const again = screen.getByTestId("repost-window");
+    expect(within(again).getByRole("textbox")).toHaveValue("Worth copying.");
+    expect(mine()).toEqual([]);
+    send(again);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledTimes(2));
+    expect(mocks.postWords.mock.calls[1][0]).toEqual(mocks.postWords.mock.calls[0][0]);
+  });
+
+  it("says what the check found, and nothing is posted", async () => {
+    mocks.postWords.mockRejectedValue(new PostCheckError("createRepost", ["Your post has an API key in it.", "Take it out, then post."], false));
+    mount(<Mine />);
+    const window_ = await openWindow();
+    write(window_, "My key is in here");
+    send(window_);
+    const notice = await screen.findByTestId("repost-notice");
+    expect(notice.textContent).toBe("Your post has an API key in it.\nTake it out, then post.");
+    expect(within(screen.getByTestId("repost-window")).getByRole("textbox")).toHaveValue("My key is in here");
+    expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("asks before leaving, keeps a draft for the next time, and forgets it when it is discarded", async () => {
+    mount();
+    const window_ = await openWindow();
+    write(window_, "Half a thought");
+    fireEvent.click(within(window_).getByRole("button", { name: "Close" }));
+    let asked = await screen.findByRole("alertdialog", { name: "Keep these words?" });
+    expect(within(asked).getAllByRole("button").map((one) => one.textContent)).toEqual(["Keep draft", "Discard", "Continue writing"]);
+    fireEvent.click(within(asked).getByRole("button", { name: "Continue writing" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    fireEvent.click(within(window_).getByRole("button", { name: "Close" }));
+    asked = await screen.findByRole("alertdialog");
+    fireEvent.click(within(asked).getByRole("button", { name: "Keep draft" }));
+    await waitFor(() => expect(screen.queryByTestId("repost-window")).toBeNull());
+
+    const back = await openWindow();
+    expect(within(back).getByRole("textbox")).toHaveValue("Half a thought");
+    // Nothing has changed since it was kept, so leaving asks nothing.
+    fireEvent.click(within(back).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByTestId("repost-window")).toBeNull());
+
+    const third = await openWindow();
+    write(third, "Half a thought, changed");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    expect(within(await openWindow()).getByRole("textbox")).toHaveValue("");
+  });
+
+  it("goes to a space through Start a post, with the words and the piece in it and nothing posted", async () => {
+    mount();
+    const window_ = await openWindow();
+    write(window_, "How we do it\nAnd why");
+    await waitFor(() => expect(mocks.allowed).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByTestId("repost-who"), { key: "Enter" });
+    expect(await screen.findByRole("menuitemradio", { name: /^Apps and coding/ })).toHaveTextContent("Opens Start a post with this in it");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Apps and coding/ }));
+    await screen.findByText("Post it");
+    expect(screen.queryByTestId("repost-window")).toBeNull();
+    expect(mocks.posting.mock.calls[0][0]).toMatchObject({ kind: "post", draft: { kind: "discuss", body: "How we do it\nAnd why", spaceIds: ["s1"], attachments: [{ input: { kind: "step", buildId: CALCULATOR_ID, nodeId: STEP[9] } }] } });
+    expect(mocks.postWords).not.toHaveBeenCalled();
+    expect(readDraft("kit", step)?.words).toBe("How we do it\nAnd why");
+    fireEvent.click(screen.getByText("Post it"));
+    expect(readDraft("kit", step)).toBeNull();
+  });
+
+  it("offers no space for a build whose builder doesn't let others start posts from it", async () => {
+    mocks.allowed.mockResolvedValue(false);
+    mount();
+    await openWindow();
+    await waitFor(() => expect(mocks.allowed).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByTestId("repost-who"), { key: "Enter" });
+    expect((await screen.findAllByRole("menuitemradio")).map((one) => one.textContent)).toEqual(["FollowersIn Following and on your profile"]);
+  });
+});
+
+describe("someone's words", () => {
+  const priya = { id: "priya", handle: "priya", name: "Priya Shah", avatarUrl: null };
+  const words = { state: "ok" as const, id: "p1", rootId: "p1", title: null, kind: null, body: "Constants with the tax year beside them.", createdAt: "2026-12-24T10:00:00Z", replyCount: 0, isRepost: true, author: priya };
+  const original = { of: "step" as const, state: "ok" as const, buildId: CALCULATOR_ID, buildSlug: calculator.slug, buildTitle: calculator.title, postedAt: null, nodeId: STEP[9], sessionKey: null, seenSteps: null, snapshot: null, builder: { id: "amara", handle: "amara", name: "Amara Bennett", avatarUrl: null } };
+  const post = { id: "p1", authorId: "priya", parentId: null, rootId: "p1", title: null, kind: null, body: words.body, createdAt: words.createdAt, updatedAt: words.createdAt, author: priya, attachments: [], spaces: [], tags: [], likeCount: 3, replyCount: 0, stillOpen: false, hiddenBy: null, hiddenReason: null, pinnedBy: null, pinnedAt: null, aboutBuildId: null, aboutNodeId: null };
+  const pressedPost: RepostTarget = { kind: "post", postId: "p1" };
+
+  function Open() {
+    const reposts = useReposts();
+    return <button onClick={() => reposts?.open({ target: pressedPost })}>Open it</button>;
+  }
+
+  it("shows their card, offers the step under it too, and stores theirs as the earlier post", async () => {
+    mocks.readPressed.mockResolvedValue({ post, words, card: { earlier: [], original } });
+    mount(<><Open /><Mine /></>);
+    fireEvent.click(screen.getByText("Open it"));
+    const window_ = await screen.findByTestId("repost-window");
+    expect(await within(window_).findByTestId("words-card")).toHaveAccessibleName(/^Priya Shah: Constants/);
+    expect(screen.getByTestId("repost-what")).toHaveAccessibleName("What to repost: Their post");
+    write(window_, "Same here.");
+    send(window_);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith(expect.objectContaining({ target: pressedPost }), null));
+    expect(document.querySelector('[aria-label="Mine"] li')).toHaveAttribute("data-original", "step");
+  });
+
+  it("keeps the words when what is reposted changes", async () => {
+    mocks.readPressed.mockResolvedValue({ post, words, card: { earlier: [], original } });
+    mount(<Open />);
+    fireEvent.click(screen.getByText("Open it"));
+    const window_ = await screen.findByTestId("repost-window");
+    write(window_, "Only the step, please.");
+    await within(window_).findByTestId("words-card");
+    await pick("repost-what", "This step");
+    expect(within(window_).queryByTestId("words-card")).toBeNull();
+    expect(window_.querySelector('[data-window-preview="step"]')).toHaveTextContent(calculator.title);
+    expect(within(window_).getByRole("textbox")).toHaveValue("Only the step, please.");
+    send(window_);
+    await waitFor(() => expect(mocks.postWords).toHaveBeenCalledWith(expect.objectContaining({ target: step }), null));
+  });
+
+  it("has nothing to choose for a post on its own", async () => {
+    mocks.readPressed.mockResolvedValue({ post: { ...post, title: "Which rule comes first?", kind: "ask_for_help" }, words: { ...words, title: "Which rule comes first?", kind: "ask_for_help", isRepost: false }, card: null });
+    mount(<Open />);
+    fireEvent.click(screen.getByText("Open it"));
+    const window_ = await screen.findByTestId("repost-window");
+    expect(await within(window_).findByTestId("original-post")).toHaveTextContent("Which rule comes first?");
+    expect(screen.queryByTestId("repost-what")).toBeNull();
+    expect(mocks.listMySpaces).not.toHaveBeenCalled();
   });
 });
 

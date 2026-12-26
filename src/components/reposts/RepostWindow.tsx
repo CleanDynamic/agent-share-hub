@@ -2,26 +2,34 @@
    at the left and Repost at the right of its bar, so the keyboard never covers either, and the controls in a bar that rides above the
    keyboard. It stands over the step viewer and the session reader, and gives the focus back to what opened it.
 
-   The tile is what the feed will show, and can't be pressed here. */
+   The tile is what the feed will show, and can't be pressed here. RP-04: with words it is a post, over what What says; leaving with words
+   asks whether to keep them, and a kept draft is back the next time this is opened on the same thing. */
 
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { VISUALLY_HIDDEN } from "@/components/brand/VisuallyHidden";
 import { useBuildReader } from "@/components/build/useBuildReader";
 import { useKeyboardInset } from "@/components/phone/useKeyboardInset";
-import { splitPost } from "@/components/post/postCardModel";
+import { toCardData } from "@/components/post/postCardModel";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import type { XSize } from "@/components/gallery/xFeed";
 import { useAuth } from "@/contexts/AuthContext";
+import { getTopicSourceSetting } from "@/lib/build/topicSource";
+import { NO_CARD_WORK } from "@/lib/openbuilds/cardWork";
+import { listMySpaces } from "@/lib/openbuilds/spaces";
+import { cardUnder, storedOf, workUnder, type WorkTarget } from "@/lib/reposts/chain";
 import { REPOST_COPY } from "@/lib/reposts/copy";
-import { readPostAlone } from "@/lib/reposts/posts";
+import { dropDraft, hasWords, keepDraft, newWritten, readDraft, type Written } from "@/lib/reposts/draft";
+import { readPressed, type Pressed } from "@/lib/reposts/posts";
 import { sameTarget, scopesOf, type Scope } from "@/lib/reposts/scopes";
-import type { RepostTarget } from "@/lib/reposts/types";
+import { useRepostStates } from "@/lib/reposts/state";
+import { targetKey, type RepostTarget } from "@/lib/reposts/types";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -29,10 +37,17 @@ import { FIGTREE } from "@/lib/theme/type";
 import { LAYER } from "@/pages/site/compose/layers";
 import { WINDOW_TOP, frameStyle, scrimAt } from "@/pages/site/compose/modalRecipes";
 import { menuItem, menuSurface } from "@/pages/site/compose/refinedStyles";
+import type { NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 
 import { Gone, Original, type Work } from "./Original";
-import { By, small } from "./repostParts";
+import { KeepWords } from "./KeepWords";
+import { PostOriginal } from "./PostOriginal";
+import type { Posting } from "./RepostProvider";
+import { small } from "./repostParts";
 import type { RepostThing } from "./repostsContext";
+import { spaceDraftOf } from "./spaceDraft";
+import { WordsBox } from "./WordsBox";
+import { WordsCard } from "./WordsCard";
 
 const WIDTH = 600;
 /** A phone's screen with the keyboard up, where the keyboard shrinks the page in place of covering it. */
@@ -42,9 +57,15 @@ export interface RepostWindowProps {
   thing: RepostThing;
   /** Why the last try didn't go. */
   notice?: string;
+  /** RP-04: what was being written, back in the window. */
+  written?: Written;
   onClose: () => void;
   onRepost: (thing: RepostThing) => void;
-  onSignIn: (thing: RepostThing) => void;
+  /** RP-04: with words, it is a post. */
+  onPost: (thing: RepostThing, written: Written, posting: Posting) => void;
+  onSignIn: (thing: RepostThing, written?: Written) => void;
+  /** RP-04: a space was chosen: Start a post, with this in it. */
+  onStartPost: (thing: RepostThing, written: Written, draft: NewPostDraft) => void;
 }
 
 const CHIP: CSSProperties = { appearance: "none", border: 0, borderRadius: 999, background: t.control, color: t.text, height: 36, padding: "0 12px", display: "inline-flex", alignItems: "center", gap: 6, fontFamily: FIGTREE, fontSize: 14, fontWeight: 500, lineHeight: "20px", whiteSpace: "nowrap", cursor: "pointer" };
@@ -110,49 +131,112 @@ function CloseButton({ phone, onClick }: { phone: boolean; onClick: () => void }
   );
 }
 
-/** A post being passed on: whose it is, its title and its first words. */
-function PostTile({ postId, tight }: { postId: string; tight: boolean }) {
-  const { data, isPending } = useQuery({ queryKey: ["reposts", "post", postId], queryFn: () => readPostAlone(postId), staleTime: 60_000, refetchOnWindowFocus: false });
-  if (isPending) return <div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 96 }} />;
-  if (!data) return <Gone>{REPOST_COPY.gone.post}</Gone>;
-  const { heading, text } = splitPost(data);
-  const author = data.author ?? { id: data.authorId, handle: null, name: null, avatarUrl: null };
+/** The counts under a post's own card in the window: a picture of its row. */
+const still = () => undefined;
+
+/** A post being passed on: with words over something, its own card as the feed has it; on its own, the post. */
+function PostPreview({ pressed, waiting, size, tight }: { pressed: Pressed | null | undefined; waiting: boolean; size: XSize; tight: boolean }) {
+  const states = useRepostStates(useMemo(() => (pressed ? [{ kind: "post" as const, postId: pressed.post.id }] : []), [pressed]));
+  if (waiting) return <div aria-busy="true" style={{ background: t.module, borderRadius: 14, minHeight: 96 }} />;
+  if (!pressed) return <Gone>{REPOST_COPY.gone.post}</Gone>;
+  const { post, words, card } = pressed;
+  if (!card || tight) return <PostOriginal words={words} live={false} tight={tight} />;
+  const drawn = toCardData(post, { work: NO_CARD_WORK, signed: new Map(), digests: new Map(), reposts: new Map([[post.id, card]]), now: Date.now(), hrefOf: () => "", strip: false });
+  if (!drawn.repost) return <PostOriginal words={words} live={false} />;
+  const counted = states[targetKey({ kind: "post", postId: post.id })];
   return (
-    <div inert data-testid="original-post" style={{ background: t.module, borderRadius: 14, padding: 14 }}>
-      <By person={author} live={false} />
-      <p style={{ margin: "6px 0 0", fontFamily: FIGTREE, fontSize: 15, fontWeight: text ? 600 : 400, lineHeight: "20px", color: t.text, overflowWrap: "anywhere" }}>{heading}</p>
-      {text && !tight ? <p style={{ margin: "4px 0 0", fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text2, overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 4, overflow: "hidden" }}>{text}</p> : null}
-    </div>
+    <WordsCard
+      card={{ ...drawn, repost: drawn.repost }}
+      size={size}
+      live={false}
+      topic={{ replies: post.replyCount, onReply: still, likes: post.likeCount, liked: false, onLike: still, repost: { on: counted?.on ?? false, count: counted?.count ?? 0, onPress: still }, save: { saved: false, onSave: still } }}
+    />
   );
 }
 
-export function RepostWindow({ thing, notice, onClose, onRepost, onSignIn }: RepostWindowProps) {
+export function RepostWindow({ thing, notice, written: back, onClose, onRepost, onPost, onSignIn, onStartPost }: RepostWindowProps) {
   const phone = useIsPhone();
   const size: XSize = phone ? "phone" : "desktop";
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user, profile } = useAuth();
+  const me = user?.id ?? null;
   const inset = useKeyboardInset();
   const content = useRef<HTMLDivElement>(null);
-  const [target, setTarget] = useState<RepostTarget>(thing.target);
-  const reading = useBuildReader(thing.slug, target.kind !== "post");
+  const box = useRef<HTMLTextAreaElement>(null);
 
-  const scopes = useMemo<Scope[]>(() => scopesOf(thing.target, reading.view), [thing.target, reading.view]);
+  /* What is written: back from a try that didn't go or from signing in, else the draft kept for this thing, else nothing yet. */
+  const [start] = useState(() => {
+    const kept = readDraft(me, thing.target);
+    return { kept, written: back ?? kept ?? newWritten(thing.target) };
+  });
+  const [written, setWritten] = useState<Written>(start.written);
+  const { target } = written;
+  const setTarget = (next: RepostTarget) => setWritten((was) => ({ ...was, target: next }));
+  const [asking, setAsking] = useState(false);
+
+  /* What was pressed. A post says what its words are about, which gives the build whose choices there are. */
+  const pressedId = thing.target.kind === "post" ? thing.target.postId : null;
+  const { data: pressed, isPending: pressing } = useQuery({ queryKey: ["reposts", "pressed", pressedId], queryFn: () => readPressed(pressedId as string), enabled: pressedId !== null, staleTime: 60_000, refetchOnWindowFocus: false });
+  const waiting = pressedId !== null && pressing;
+  const about = useMemo(() => workUnder(pressed?.card), [pressed]);
+  const under = pressed?.card?.original;
+  const underWork = under && under.of !== "post" && under.state === "ok" ? under : null;
+  const slug = thing.slug ?? underWork?.buildSlug ?? null;
+  const reading = useBuildReader(slug, slug !== null);
+
+  const scopes = useMemo<Scope[]>(() => scopesOf(thing.target, reading.view, about), [thing.target, reading.view, about]);
   const tight = phone && (inset > 0 || (typeof window !== "undefined" && window.innerHeight < SHORT_SCREEN));
+  const builder = reading.build ? { id: reading.build.builderId ?? "", handle: reading.build.builder ?? null, name: reading.build.builderName ?? null, avatarUrl: reading.build.builderAvatar ?? null } : (underWork?.builder ?? { id: "", handle: null, name: null, avatarUrl: null });
   const work: Work | null =
     target.kind === "post"
       ? null
       : {
           of: target.kind,
           buildId: target.buildId,
-          slug: thing.slug ?? null,
-          title: reading.build?.title ?? null,
+          slug,
+          title: reading.build?.title ?? underWork?.buildTitle ?? null,
           nodeId: target.kind === "step" ? target.nodeId : null,
           sessionKey: target.kind === "session" ? target.sessionKey : null,
-          builder: { id: reading.build?.builderId ?? "", handle: reading.build?.builder ?? null, name: reading.build?.builderName ?? null, avatarUrl: reading.build?.builderAvatar ?? null },
+          builder,
         };
 
-  const send = () => (isLoggedIn ? onRepost({ ...thing, target }) : onSignIn({ ...thing, target }));
+  /* ── who it goes to ── */
+
+  /* A space takes a build, a session or a step; and only a build whose builder lets others start posts from it. */
+  const spaceWork = target.kind === "post" ? null : target;
+  const mine = me !== null && builder.id === me;
+  const { data: spaces } = useQuery({ queryKey: ["posts", "listMySpaces", me], queryFn: listMySpaces, enabled: me !== null && spaceWork !== null, staleTime: 60_000, refetchOnWindowFocus: false });
+  const { data: allowed } = useQuery({ queryKey: ["reposts", "topicSource", spaceWork?.buildId ?? null], queryFn: () => getTopicSourceSetting((spaceWork as WorkTarget).buildId), enabled: me !== null && spaceWork !== null && !mine, staleTime: 60_000, refetchOnWindowFocus: false });
+  const toSpaces = spaceWork && (mine || allowed === true) ? (spaces ?? []) : [];
+
+  /* ── sending and leaving ── */
+
+  const worded = hasWords(written);
+  const send = () => {
+    if (!isLoggedIn) return onSignIn({ ...thing, target: thing.target }, worded || !sameTarget(target, thing.target) ? written : undefined);
+    if (!worded) {
+      dropDraft(me, thing.target);
+      return onRepost({ ...thing, target });
+    }
+    const original = work ? ({ state: "ok", of: work.of, buildId: work.buildId, buildSlug: work.slug, buildTitle: work.title, postedAt: null, nodeId: work.nodeId ?? null, sessionKey: work.sessionKey ?? null, seenSteps: null, snapshot: null, builder } as const) : null;
+    const session = target.kind === "session" ? reading.view?.map.groups?.find((group) => group.key === target.sessionKey) : null;
+    onPost(thing, written, { under: cardUnder(target.kind === "post" ? (pressed ?? null) : null, original), stored: storedOf(target, pressed ?? null), seenSteps: session?.stepNumbers.length ?? null });
+  };
+  const goOn = () => {
+    setAsking(false);
+    window.setTimeout(() => box.current?.focus({ preventScroll: true }), 0);
+  };
+  /** A kept draft nobody touched is still kept; anything else with words in it is asked about. */
+  const leave = () => {
+    if (asking) return goOn();
+    const same = !notice && start.kept !== null && start.kept.words === written.words && sameTarget(start.kept.target, target);
+    if (worded && !same) return setAsking(true);
+    if (!worded) dropDraft(me, thing.target);
+    onClose();
+  };
+
   const act = (
-    <Button variant="primary" data-repost-send="" onClick={send}>
+    // The words need what they are over: a post's own card is read first.
+    <Button variant="primary" data-repost-send="" disabled={worded && target.kind === "post" && !pressed} onClick={send}>
       {isLoggedIn ? REPOST_COPY.repost : REPOST_COPY.signIn}
     </Button>
   );
@@ -168,23 +252,40 @@ export function RepostWindow({ thing, notice, onClose, onRepost, onSignIn }: Rep
           choices={scopes.map((one) => ({ key: one.name, name: one.name, line: one.line, on: one === what, onPick: () => setTarget(one.target) }))}
         />
       ) : null}
-      <ChoiceMenu testId="repost-who" label={REPOST_COPY.whoLabel} value={REPOST_COPY.followers} phone={phone} choices={[{ key: "followers", name: REPOST_COPY.followers, line: REPOST_COPY.followersLine, on: true, onPick: () => undefined }]} />
+      <ChoiceMenu
+        testId="repost-who"
+        label={REPOST_COPY.whoLabel}
+        value={REPOST_COPY.followers}
+        phone={phone}
+        choices={[
+          { key: "followers", name: REPOST_COPY.followers, line: REPOST_COPY.followersLine, on: true, onPick: () => undefined },
+          ...toSpaces.map((space) => ({ key: space.id, name: space.name, line: REPOST_COPY.spaceLine, on: false, onPick: () => onStartPost(thing, written, spaceDraftOf(spaceWork as WorkTarget, written.words, space.id)) })),
+        ]}
+      />
+    </div>
+  );
+  const name = profile?.display_name?.trim() || profile?.username || REPOST_COPY.you;
+  const preview = (
+    /* From 768 the window is one step up from the feed, so the tile's ground is too. A phone's window is the page's own ground. */
+    <div data-window-preview={target.kind} style={phone ? undefined : { ["--module" as string]: t.control }}>
+      {work ? <Original key={target.kind} work={work} size={size} live={false} tight={tight} /> : <PostPreview pressed={pressed} waiting={waiting} size={size} tight={tight} />}
     </div>
   );
   const body = (
-    /* From 768 the window is one step up from the feed, so the tile's ground is too. A phone's window is the page's own ground. */
-    <div data-window-preview={target.kind} style={phone ? undefined : { ["--module" as string]: t.control }}>
-      {work ? <Original key={target.kind} work={work} size={size} live={false} tight={tight} /> : target.kind === "post" ? <PostTile postId={target.postId} tight={tight} /> : null}
+    <div style={{ display: "grid", gridTemplateColumns: "40px minmax(0, 1fr)", columnGap: 12 }}>
+      <Avatar size={40} userId={me ?? "signed-out"} name={name} src={profile?.avatar_url ?? null} phone />
+      <WordsBox value={written.words} onChange={(words) => setWritten((was) => ({ ...was, words }))} label={REPOST_COPY.words} buildSlug={slug} phone={phone} boxRef={box} />
+      <div style={{ gridColumn: phone ? "1 / -1" : 2, marginTop: 12, minWidth: 0 }}>{preview}</div>
     </div>
   );
   const said = notice ? (
-    <p role="alert" data-testid="repost-notice" style={{ ...small(t.text), padding: phone ? "0 16px 10px" : "0 24px 12px" }}>
+    <p role="alert" data-testid="repost-notice" style={{ ...small(t.text), padding: phone ? "0 16px 10px" : "0 24px 12px", whiteSpace: "pre-line" }}>
       {notice}
     </p>
   ) : null;
 
   return (
-    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+    <Dialog.Root open onOpenChange={(open) => !open && leave()}>
       <Dialog.Portal>
         <Dialog.Overlay style={scrimAt(LAYER.promptWindow)} />
         <Dialog.Content
@@ -193,7 +294,12 @@ export function RepostWindow({ thing, notice, onClose, onRepost, onSignIn }: Rep
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            content.current?.querySelector<HTMLElement>("[data-repost-send]")?.focus({ preventScroll: true });
+            // A phone's keyboard would cover the thing before it has been seen, so there the words wait for a press.
+            if (phone) content.current?.querySelector<HTMLElement>("[data-repost-send]")?.focus({ preventScroll: true });
+            else {
+              box.current?.focus({ preventScroll: true });
+              box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+            }
           }}
           // The provider gives the focus back to what opened it.
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -203,24 +309,39 @@ export function RepostWindow({ thing, notice, onClose, onRepost, onSignIn }: Rep
               : { position: "fixed", top: WINDOW_TOP, left: "50%", transform: "translateX(-50%)", zIndex: LAYER.promptWindow, ...frameStyle(WIDTH), maxHeight: `calc(100dvh - ${2 * WINDOW_TOP}px)`, outline: "none" }
           }
         >
-          {phone ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 16px", flex: "none" }}>
-              <CloseButton phone onClick={onClose} />
-              <Dialog.Title style={VISUALLY_HIDDEN}>{REPOST_COPY.repost}</Dialog.Title>
-              {act}
+          <div inert={asking || undefined} style={{ flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" }}>
+            {phone ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 60, padding: "0 16px", flex: "none" }}>
+                <CloseButton phone onClick={leave} />
+                <Dialog.Title style={VISUALLY_HIDDEN}>{REPOST_COPY.repost}</Dialog.Title>
+                {act}
+              </div>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 12px", flex: "none" }}>
+                <Dialog.Title style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 500, lineHeight: "26px", color: t.text }}>{REPOST_COPY.repost}</Dialog.Title>
+                <CloseButton phone={false} onClick={leave} />
+              </div>
+            )}
+            <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: phone ? "4px 16px 16px" : "4px 24px 20px" }}>{body}</div>
+            {said}
+            <div data-testid="repost-controls" style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: phone ? "8px 16px calc(8px + env(safe-area-inset-bottom))" : "14px 24px 18px", borderTop: `1px solid ${t.hairlineModule}` }}>
+              {controls}
+              {phone ? null : act}
             </div>
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 24px 12px", flex: "none" }}>
-              <Dialog.Title style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 500, lineHeight: "26px", color: t.text }}>{REPOST_COPY.repost}</Dialog.Title>
-              <CloseButton phone={false} onClick={onClose} />
-            </div>
-          )}
-          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: phone ? "4px 16px 16px" : "4px 24px 20px" }}>{body}</div>
-          {said}
-          <div data-testid="repost-controls" style={{ flex: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: phone ? "8px 16px calc(8px + env(safe-area-inset-bottom))" : "14px 24px 18px", borderTop: `1px solid ${t.hairlineModule}` }}>
-            {controls}
-            {phone ? null : act}
           </div>
+          {asking ? (
+            <KeepWords
+              onKeep={() => {
+                keepDraft(me, thing.target, written);
+                onClose();
+              }}
+              onDiscard={() => {
+                dropDraft(me, thing.target);
+                onClose();
+              }}
+              onContinue={goOn}
+            />
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

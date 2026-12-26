@@ -54,5 +54,33 @@ export const REPOST_COPY = {
   copyFailed: "Couldn't copy. Try again.",
   /** The work isn't there any more. */
   gone: { step: "Step removed", session: "Session removed", build: "Build removed", post: "Post removed" },
+  /** RP-04: why a post's words, or the work under them, aren't shown. */
+  withheld: { removed: "Post removed", blocked: "Post from someone you blocked", unavailable: "Post unavailable", hidden: "Post hidden" },
+  withheldWork: (of: "build" | "session" | "step", state: "step" | "session" | "build" | "builder" | "blocked" | "unavailable" | "hidden") => {
+    const name = { step: "Step", session: "Session", build: "Build" };
+    if (state === "builder") return "Removed by the builder";
+    if (state === "blocked") return `${name[of]} from someone you blocked`;
+    if (state === "unavailable") return `${name[of]} unavailable`;
+    if (state === "hidden") return `${name[of]} hidden`;
+    return `${name[state]} removed`;
+  },
+  /** RP-04: the words between the newest and the original. */
+  earlier: (count: number) => `${count} earlier ${count === 1 ? "post" : "posts"}`,
+  hideEarlier: "Hide earlier posts",
+  /** RP-04: the window's words, and leaving with some. */
+  words: "Add your words",
+  posted: "Posted",
+  keep: { ask: "Keep these words?", keep: "Keep draft", discard: "Discard", go: "Continue writing" },
+  /** RP-04: who it goes to, when that is a space: the New post window has the last press. */
+  spaceLine: "Opens Start a post with this in it",
+  /** RP-04: the reply box under words about a request: what is written there answers the request. */
+  replyTo: (name: string, question: boolean) => (name ? `Reply to ${name}'s ${question ? "question" : "request"}` : `Reply to the ${question ? "question" : "request"}`),
+  replied: "Replied.",
+  /** RP-04: a card its writer sees while the check runs. */
+  checking: "Checking",
+  /** RP-04: a repost's own page. */
+  page: "Post",
+  openPost: "Open post",
+  openOriginal: { build: "Open build", session: "Open session", step: "Open step", post: "Open the post it is about" },
   rebuilds: (count: number) => `${count.toLocaleString("en-GB")} ${count === 1 ? "rebuild" : "rebuilds"}`,
 } as const;

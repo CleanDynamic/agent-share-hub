@@ -65,7 +65,7 @@ async function copyStep(operation: string, step: string): Promise<void> {
   const said = await (typeof context?.json === "function" ? context.json().catch(() => null) : null);
   const words = (said as { error?: unknown } | null)?.error;
   const known = typeof words === "string" && [404, 413, 429].includes(context?.status ?? 0);
-  throw new PostError(operation, known ? words : REPOST_COPY.noCopy, null, context?.status ?? null);
+  throw new PostError(operation, known ? words : REPOST_COPY.noCopy, NEEDS_COPY, context?.status ?? null);
 }
 
 export interface RepostInput {

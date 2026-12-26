@@ -1042,8 +1042,8 @@ input:-webkit-autofill:focus {
 }
 
 /* Synth 09: the notepad's title and text sit on the notepad itself, with no field edge or well of their own. VW-01: the comment
-   box's words likewise, in the box that Post stands in, which draws the field. */
-:is(input, textarea):is([data-notepad-field], [data-comment-words]) {
+   box's words likewise, in the box that Post stands in, which draws the field. RP-04: a repost's words, on its window. */
+:is(input, textarea):is([data-notepad-field], [data-comment-words], [data-repost-words]) {
   background: transparent !important;
   border-width: 0 !important;
   border-radius: 0;

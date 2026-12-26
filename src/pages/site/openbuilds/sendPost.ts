@@ -210,6 +210,8 @@ export interface SendOptions {
   work: CardWork;
   /** Puts the window back, with its content. */
   reopen: (draft: NewPostDraft) => void;
+  /** RP-04: the post is in. */
+  onSent?: () => void;
 }
 
 /** The names of the files a draft attaches, by their stored path: the check reads each file's name with the file. */
@@ -223,7 +225,7 @@ export function fileNamesOf(draft: NewPostDraft): Record<string, string> {
  * Show the post at once, marked Checking (it is the author's only: nothing is written until the check has passed); then check it and
  * ask the database. A refusal puts the lists back and hands the window its content, with what the check found.
  */
-export async function sendPost({ qc, draft, spaces, sender, work, reopen }: SendOptions): Promise<void> {
+export async function sendPost({ qc, draft, spaces, sender, work, reopen, onSent }: SendOptions): Promise<void> {
   const post = pendingPost(draft, spaces, sender);
   const before = qc.getQueriesData<InfiniteData<CardsPage, number>>({ queryKey: ["posts", "listPostCards"] });
   for (const [key, data] of before) {
@@ -247,6 +249,7 @@ export async function sendPost({ qc, draft, spaces, sender, work, reopen }: Send
     void qc.invalidateQueries({ queryKey: ["posts", "listPostCards"] });
     void qc.invalidateQueries({ queryKey: ["posts", "listRecentPostTimes"] });
     rememberLastSpace(draft.spaceIds[0]);
+    onSent?.();
   } catch (error) {
     for (const [key, data] of before) qc.setQueryData(key, data);
     if (error instanceof PostCheckError) {
