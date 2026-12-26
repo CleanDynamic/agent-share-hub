@@ -21,7 +21,7 @@ export interface StepWatch {
 
 export function useStepWatch(stepId: string | null, slug: string | null, reading: BuildReading): StepWatch {
   const queryClient = useQueryClient();
-  const { data: version } = useQuery({ queryKey: ["reposts", "stepVersion", stepId], queryFn: () => readStepVersion(stepId as string), enabled: stepId !== null && slug !== null, refetchInterval: EVERY, refetchOnWindowFocus: "always", staleTime: 0, gcTime: 0, retry: false });
+  const { data: version } = useQuery({ queryKey: ["reposts", "stepVersion", stepId], queryFn: () => readStepVersion(stepId as string), enabled: stepId !== null && slug !== null, refetchInterval: EVERY, refetchIntervalInBackground: false, refetchOnWindowFocus: "always", staleTime: 0, gcTime: 0, retry: false });
   const [changed, setChanged] = useState<string | null>(null);
   const first = useRef<{ id: string; copy: unknown } | null>(null);
   const known = useRef<{ id: string; version: string } | null>(null);

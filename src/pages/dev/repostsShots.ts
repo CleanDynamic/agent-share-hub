@@ -12,7 +12,7 @@ export interface RepostsShot {
 }
 
 /** The pictures the site draws so far. The walk takes each on the site itself (e2e/reposts/scenes.ts). */
-const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "03-stacking-step", "04-stacking-session", "05-stacking-build", "06-window", "07-window-switch", "08-window-session", "09-window-to", "10-window-leave", "11-thread-writing", "12-attach-menu", "13-thread-open-in-feed", "14-thread-add-later", "15-thread-page", "16-thread-page-light", "17-reply-with-draft-step", "18-copy-open", "19-repost-one-post", "20-step-viewer", "21-session-top", "22-session-jump", "23-session-step-comments", "24-session-end"];
+const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "03-stacking-step", "04-stacking-session", "05-stacking-build", "06-window", "07-window-switch", "08-window-session", "09-window-to", "10-window-leave", "11-thread-writing", "12-attach-menu", "13-thread-open-in-feed", "14-thread-add-later", "15-thread-page", "16-thread-page-light", "17-reply-with-draft-step", "18-copy-open", "19-repost-one-post", "20-step-viewer", "21-session-top", "22-session-jump", "23-session-step-comments", "24-session-end", "25-states"];
 const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt, drawn: DRAWN.includes(picture) });
 
 export const REPOSTS_SHOTS: readonly RepostsShot[] = [

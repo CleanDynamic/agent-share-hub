@@ -88,3 +88,60 @@ describe("the reposts sample", () => {
     expect([...allPosts.map((post) => post.body)].join(" ")).not.toMatch(/\b(reblog|retweet|quote post|QRT|viral|impressions)\b/i);
   });
 });
+
+describe("every state of a repost (RP-09)", () => {
+  const cards = (of: "step" | "session" | "build") => {
+    const start = sample.everyState(of);
+    const db = sample.repostsDatabase(start);
+    const ids = start.posts.filter((post) => post.is_repost && !post.deleted_at).map((post) => post.id);
+    return { start, db, cards: db.rpcs.get_repost_cards({ p_ids: ids }) as { post_id: string; earlier: { state: string }[]; original: { of: string; state: string } }[] };
+  };
+
+  it.each(["step", "session", "build"] as const)("answers why for each, and nothing else: %s", (of) => {
+    const { cards: all } = cards(of);
+    const says = (name: sample.StateName) => {
+      const card = all.find((one) => one.post_id === sample.statePost(of, name));
+      return card && `${card.earlier.map((one) => one.state).join(" ")}|${card.original.state}`;
+    };
+    expect(["changed", "removed", "builder", "draft", "post-removed", "further-removed", "post-blocked", "post-unavailable", "post-hidden", "all-gone", "thread"].map((name) => says(name as sample.StateName))).toEqual(
+      ["|ok", `|${of}`, "|builder", "|build", "removed|ok", "ok removed|ok", "blocked ok|ok", "unavailable ok|ok", "hidden ok|ok", `removed|${of}`, "|ok"]);
+    expect(says("hidden-work")).toBe(of === "step" ? "|hidden" : undefined);
+    const said = JSON.stringify(all);
+    for (const held of Object.values(sample.WITHHELD)) expect(said).not.toContain(held);
+    for (const person of [sample.ANA, sample.TOM, sample.LEE]) expect(said).not.toContain(person.id);
+  });
+
+  it("gives Following none of the people who are blocked, and nothing that is hidden", () => {
+    const { db } = cards("step");
+    const said = JSON.stringify(db.rpcs.get_build_feed({ only_following: true }));
+    for (const person of [sample.ANA, sample.TOM, sample.LEE]) expect(said).not.toContain(person.id);
+    expect(JSON.stringify(sample.repostsDatabase().rpcs.get_build_feed({ only_following: true }))).toContain(sample.TOM.id);
+  });
+
+  it("reads each table as row security does", () => {
+    const { db, start } = cards("step");
+    const { reads } = db;
+    const rows = (name: sample.StateName) => start.attachments.filter((row) => row.post_id === sample.statePost("step", name)).filter(reads.post_attachments);
+    expect(rows("hidden-work")).toEqual([]);
+    expect(rows("removed")).toHaveLength(1);
+    expect(sample.BUILDS.filter(reads.builds).map((build) => build.status === "draft" ? build.creator_id : "posted")).not.toContain(PEOPLE[2].id);
+    expect(db.tables.blocks.filter(reads.user_blocks)).toHaveLength(1);
+    // Someone the builder blocked is given no row that names the work.
+    const across = sample.repostsDatabase({ blocks: [{ blocker_id: sample.AMARA.id, blocked_id: KIT.id }] });
+    expect(ATTACHMENTS.filter((row) => row.role === "original").filter(across.reads.post_attachments)).toEqual([]);
+  });
+
+  it("takes everything of a step out when it is deleted, and out of sight while it is hidden", () => {
+    const db = sample.repostsDatabase();
+    const original = () => (db.rpcs.get_repost_cards({ p_ids: [POST.priyaOnStep] }) as { original: Record<string, unknown> }[])[0].original;
+    db.happens.stepHidden(STEP[9], true);
+    expect(original()).toEqual({ of: "step", state: "hidden" });
+    expect(() => db.rpcs.toggle_repost({ _kind: "step", _build: sample.CALCULATOR_ID, _node: STEP[9], _on: true })).toThrow("That step is hidden, so it can't be reposted.");
+    db.happens.stepHidden(STEP[9], false);
+    expect(original()).toMatchObject({ state: "ok", node_id: STEP[9] });
+    db.happens.stepDeleted(STEP[9]);
+    expect(original()).toEqual({ of: "step", state: "step" });
+    db.happens.buildDeleted(sample.CALCULATOR_ID);
+    expect(original()).toEqual({ of: "step", state: "build" });
+  });
+});

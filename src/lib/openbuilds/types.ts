@@ -273,7 +273,8 @@ export const toPost = (row: PostRow): Post => ({
       snapshot: a.snapshot,
     }))
     .sort((a, b) => a.position - b.position),
-  ...((row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
+  // RP-09: a row under a repost isn't returned at all when a block or a hide keeps the work from this reader, so the post says it itself.
+  ...(row.is_repost || (row.attachments ?? []).some((a) => !isWork(a)) ? { passesOn: true } : null),
   ...((row.attachments ?? []).some((a) => a.removed) ? { gone: goneOf(row.attachments ?? []) } : null),
   spaces: (row.post_spaces ?? []).flatMap((link) => (link.space ? [link.space] : [])),
   replyCount: row.reply_count ?? 0,

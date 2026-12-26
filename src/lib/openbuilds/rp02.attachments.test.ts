@@ -42,6 +42,12 @@ describe("what has gone (RP-09)", () => {
     expect(gone({ kind: "session", build_id: "b", session_key: "s", removed: "session" }).attachments).toEqual([]);
   });
 
+  it("is a repost still when the reader is given none of its rows, so its card is asked for", () => {
+    const bare = toPost({ id: "p", author_id: "a", root_id: "p", body: "Words", created_at: "", updated_at: "", is_repost: true, attachments: [] } as unknown as Row);
+    expect(bare).toMatchObject({ passesOn: true, attachments: [] });
+    expect(bare).not.toHaveProperty("gone");
+  });
+
   it("says nothing where no reason was read, or it isn't one of ours", () => {
     expect(gone({ kind: "step", build_id: "b" })).not.toHaveProperty("gone");
     expect(gone({ kind: "step", removed: "something new" }).gone).toEqual([]);
