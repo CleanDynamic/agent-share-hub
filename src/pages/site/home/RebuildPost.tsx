@@ -49,7 +49,7 @@ export function RebuildPost({ item, srcByPath, now, size, onNear, onMore }: { it
   const phone = size === "phone";
   const live = useLiveRepost(item.repost);
   const source = atHandle(item.source.handle);
-  const line = [atHandle(item.maker.handle), shortAgo(item.at, now), item.reason].filter(Boolean).join(" · ");
+  const line = [atHandle(item.maker.handle), shortAgo(item.reposted ? (item.build.published_at ?? item.at) : item.at, now), item.reason].filter(Boolean).join(" · ");
 
   /* The rebuild's own thread, when its write-up has more than one post. The note and the Card are its first post's place, so
      the thread opens with the posts after it. */

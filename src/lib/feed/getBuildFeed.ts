@@ -27,12 +27,18 @@ import {
   type GalleryBuild,
   type GalleryMedia,
 } from "@/lib/build";
+import type { Reposter, Reposters } from "@/lib/reposts/line";
+import { learnReposts } from "@/lib/reposts/live";
+import type { RepostKind, RepostTarget } from "@/lib/reposts/types";
 
 /** What the Builds tab asks for, and what the function defaults to. */
 export const FEED_PAGE_SIZE = 20;
 
 /** The four kinds of thing the feed carries. */
 export type FeedItemKind = "build" | "rebuild";
+
+/** RP-02: a build, a session, a step or a post that people the reader follows reposted. Following only. */
+export type RepostFeedItemKind = "repost";
 
 /** UX-04: the two kinds that carry posts. A function that predates 20261107170000 never returns them. */
 export type PostFeedItemKind = "post" | "reply_group";
@@ -45,7 +51,7 @@ export type PostFeedItemKind = "post" | "reply_group";
  * rest of the app consumes.
  */
 export interface BuildFeedRow {
-  item_kind: FeedItemKind | PostFeedItemKind;
+  item_kind: FeedItemKind | PostFeedItemKind | RepostFeedItemKind;
   item_at: string;
   build_id: string;
   slug: string;
@@ -92,6 +98,19 @@ export interface BuildFeedRow {
   reply_body?: string | null;
   /** Replies new to the viewer, counted up to 100; null in the Everyone scope. */
   reply_new_count?: number | null;
+  /**
+   * RP-02: the columns 20270115120400 appends, for a 'repost' row: what was reposted, a step's or session's own title, and when the thing
+   * itself was posted (`item_at` is then the newest repost's). The build's columns are the build's, or the reposted post's are the post's.
+   */
+  repost_target_kind?: RepostKind | null;
+  repost_target_key?: string | null;
+  repost_session_key?: string | null;
+  repost_node_id?: string | null;
+  repost_piece_title?: string | null;
+  repost_original_at?: string | null;
+  /** The newest three who reposted it, newest first, and how many have. Also on a build, rebuild or post its own card still stands for. */
+  reposters?: { id: string; username: string | null; display_name: string | null; avatar_url: string | null; at: string }[] | null;
+  reposter_count?: number | null;
 }
 
 /**
@@ -120,6 +139,8 @@ export interface BuildFeedItem {
   maker: FeedMaker;
   /** CN-08: the followed topic that brought it to Following, by name; absent when a person did. */
   topic?: string;
+  /** RP-03: who the reader follows that reposted it. */
+  reposted?: Reposters;
 }
 
 /**
@@ -136,9 +157,24 @@ export interface RebuildFeedItem {
   note: string | null;
   /** CN-08: as on a build. */
   topic?: string;
+  reposted?: Reposters;
 }
 
 export type FeedItem = BuildFeedItem | RebuildFeedItem;
+
+/** RP-03: a session or a step someone reposted without words: a card of its own, under its builder's name. */
+export interface RepostedPiece {
+  kind: "piece";
+  key: string;
+  /** The keyset cursor this row sits at: the newest repost of it. */
+  at: string;
+  target: Extract<RepostTarget, { kind: "session" | "step" }>;
+  build: { id: string; slug: string; title: string; postedAt: string | null; rebuild: boolean };
+  builder: FeedMaker;
+  /** The step's or the session's own title, or null. */
+  title: string | null;
+  reposted: Reposters;
+}
 
 /** A person on a post or a reply, from the columns the feed row carries. Same shape as FeedMaker. */
 export type PostFeedPerson = FeedMaker;
@@ -156,6 +192,9 @@ export interface PostFeedItem {
   stillOpen: boolean;
   /** Replies in the whole conversation, exact. A page does not show a zero. */
   replyCount: number;
+  /** RP-03: when it was posted, where `at` is the repost that brought it here. */
+  postedAt?: string;
+  reposted?: Reposters;
 }
 
 /**
@@ -182,6 +221,8 @@ export interface BuildFeedPage {
    * them. Empty when the function predates 20261107170000. Merge with `items` by `at` to draw one feed.
    */
   postItems: PostFeedEntry[];
+  /** RP-03: the page's reposted sessions and steps, apart for the same reason. Absent on a page kept from before. */
+  pieces?: RepostedPiece[];
   /**
    * The cursor for the next page, or null at the end of the feed.
    *
@@ -239,8 +280,16 @@ export async function getBuildFeed(
   const rows = data ?? [];
   const items: FeedItem[] = [];
   const postItems: PostFeedEntry[] = [];
+  const pieces: RepostedPiece[] = [];
+  // RP-03: the columns come from the same migration as `get_repost_state`, so a row that has them says reposts are there.
+  if (rows.some((row) => "repost_target_kind" in row)) learnReposts(true);
   for (const row of rows) {
-    if (isPostKind(row.item_kind)) {
+    if (row.item_kind === "repost") {
+      const { item, entry, piece } = toReposted(row);
+      if (item) items.push(item);
+      if (entry) postItems.push(entry);
+      if (piece) pieces.push(piece);
+    } else if (isPostKind(row.item_kind)) {
       const entry = toPostFeedEntry(row);
       if (entry) postItems.push(entry);
     } else if (isOldKind(row.item_kind)) {
@@ -252,6 +301,7 @@ export async function getBuildFeed(
   return {
     items,
     postItems,
+    pieces,
     nextBefore:
       rows.length < pageSize ? null : rows[rows.length - 1]?.item_at ?? null,
   };
@@ -289,6 +339,7 @@ export function toPostFeedEntry(row: BuildFeedRow): PostFeedEntry | null {
       body: row.post_body ?? "",
       stillOpen: row.post_still_open === true,
       replyCount: row.post_reply_count ?? 0,
+      ...repostedOf(row),
     };
   }
 
@@ -349,7 +400,7 @@ function toGalleryBuild(row: BuildFeedRow): GalleryBuild {
     repo_url: null,
     hero_node_id: null,
     cover_media_id: row.cover_media_id,
-    // item_at IS published_at on a build and a rebuild row.
+    // item_at IS published_at on a build and a rebuild row (`toReposted` puts the build's own back on a repost of one).
     published_at: row.item_at,
     parent_build_id: row.parent_build_id,
     rebuild_count: row.rebuild_count,
@@ -445,6 +496,7 @@ export function toFeedItem(row: BuildFeedRow): FeedItem {
       build: toGalleryBuild(row),
       maker: makerOf(row),
       note: firstLine(row.rebuild_note),
+      ...repostedOf(row),
     };
   }
 
@@ -454,5 +506,39 @@ export function toFeedItem(row: BuildFeedRow): FeedItem {
     at: row.item_at,
     build: toGalleryBuild(row),
     maker: makerOf(row),
+    ...repostedOf(row),
   };
+}
+
+/** RP-03: who reposted the row's thing, when anyone the reader follows has. */
+function repostedOf(row: BuildFeedRow): { reposted?: Reposters } {
+  const people = (row.reposters ?? []).map((one): Reposter => ({ id: one.id, handle: one.username, name: one.display_name, avatarUrl: one.avatar_url, at: one.at }));
+  return people.length > 0 ? { reposted: { people, count: Math.max(people.length, row.reposter_count ?? 0) } } : {};
+}
+
+/**
+ * RP-03: a 'repost' row as what Home draws: the build's, rebuild's or post's own card, at the time of its newest repost, or a session's or
+ * a step's card. A row that lacks what its kind needs is dropped, as a post's is.
+ */
+function toReposted(row: BuildFeedRow): { item?: FeedItem; entry?: PostFeedEntry; piece?: RepostedPiece } {
+  const key = `repost:${row.repost_target_key}:${row.item_at}`;
+  const { reposted } = repostedOf(row);
+  if (!reposted) return {};
+  if (row.repost_target_kind === "post") {
+    const entry = toPostFeedEntry({ ...row, item_kind: "post" });
+    return entry?.kind === "post" ? { entry: { ...entry, key, postedAt: row.repost_original_at ?? row.post_created_at ?? undefined } } : {};
+  }
+  if (!row.build_id) return {};
+  if (row.repost_target_kind === "build") {
+    const posted = toFeedItem({ ...row, item_kind: row.parent_build_id ? "rebuild" : "build" });
+    return { item: { ...posted, key, build: { ...posted.build, published_at: row.repost_original_at ?? null } } };
+  }
+  const target: RepostedPiece["target"] | null =
+    row.repost_target_kind === "session" && row.repost_session_key
+      ? { kind: "session", buildId: row.build_id, sessionKey: row.repost_session_key }
+      : row.repost_target_kind === "step" && row.repost_node_id
+        ? { kind: "step", buildId: row.build_id, nodeId: row.repost_node_id }
+        : null;
+  if (!target) return {};
+  return { piece: { kind: "piece", key, at: row.item_at, target, build: { id: row.build_id, slug: row.slug, title: row.title, postedAt: row.repost_original_at ?? null, rebuild: row.parent_build_id !== null }, builder: makerOf(row), title: row.repost_piece_title?.trim() || null, reposted } };
 }

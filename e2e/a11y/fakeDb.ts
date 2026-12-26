@@ -55,6 +55,21 @@ function matches(row: Row, params: URLSearchParams): boolean {
   return true;
 }
 
+/** The same for a table with a shape (RP-03), which also knows a filter on an embed (`build_nodes.is_gap=eq.false`): it keeps a row whose embed matches when the select says `!inner`, and otherwise says nothing about the row. */
+function matchesShaped(row: Row, params: URLSearchParams): boolean {
+  const own = new URLSearchParams([...params].filter(([key]) => !key.includes(".")));
+  if (!matches(row, own)) return false;
+  // `ilike` with no wildcard, as a handle is looked up.
+  if (![...own].every(([key, value]) => !value.startsWith("ilike.") || String(row[key] ?? "").toLowerCase() === value.slice(6).replace(/\\(.)/g, "$1").toLowerCase())) return false;
+  const select = params.get("select") ?? "";
+  return [...params].every(([key, value]) => {
+    const at = key.indexOf(".");
+    if (at < 0 || !new RegExp(`(^|[,:(])${key.slice(0, at)}![a-z_!]*inner`).test(select)) return true;
+    const inside = row[key.slice(0, at)];
+    return (Array.isArray(inside) ? inside : [inside]).some((one) => one && matches(one as Row, new URLSearchParams([[key.slice(at + 1), value]])));
+  });
+}
+
 /** `*,build_nodes(*),author:profiles(*)` -> the embedded names, with their aliases. */
 function embeds(select: string | null): { as: string; table: string }[] {
   if (!select) return [];
@@ -81,8 +96,8 @@ function withEmbeds(db: FakeDb, table: string, rows: Row[], select: string | nul
 const json = (route: Route, status: number, body: unknown, headers: Record<string, string> = {}) =>
   route.fulfill({ status, contentType: "application/json", headers: { ...CORS, ...headers }, body: body === undefined ? "" : JSON.stringify(body) }).catch(() => undefined);
 
-/** `functions`: what an edge function answers, by name. `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed): the answer itself, or a function of what it was sent (RP-02). Any other function answers as before. */
-export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown>; functions?: Record<string, (body: Row) => unknown> } = {}): Promise<FakeDb> {
+/** `functions`: what an edge function answers, by name. `rpcs`: what a database function answers, by name, for the specs that need one (get_build_feed): the answer itself, or a function of what it was sent (RP-02). Any other function answers as before. A function that throws an error with a `code` is a refusal, answered as the database raises one (RP-03). `shapes`: what a table's rows also hold when they are read, by table: an embed this file's rule can't find, such as a post's author (RP-03). */
+export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}, options: { rpcs?: Record<string, unknown>; functions?: Record<string, (body: Row) => unknown>; shapes?: Record<string, (row: Row, db: FakeDb) => Row> } = {}): Promise<FakeDb> {
   const db: FakeDb = { tables: new Map(Object.entries(seed).map(([table, rows]) => [table, rows.map((row) => ({ ...row }))])), writes: [] };
   // Auth, functions, storage and the realtime socket as prompt 10's "empty" answers; the REST API below, on top.
   await installCondition(page, "empty");
@@ -124,7 +139,13 @@ export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}
       const name = path.slice(4);
       if (options.rpcs && name in options.rpcs) {
         const answer = options.rpcs[name];
-        return json(route, 200, typeof answer === "function" ? (answer as (args: Row) => unknown)((request.postDataJSON() ?? {}) as Row) : answer);
+        try {
+          return await json(route, 200, typeof answer === "function" ? (answer as (args: Row) => unknown)((request.postDataJSON() ?? {}) as Row) : answer);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          if (!code) throw error;
+          return json(route, code === "42501" ? 403 : 400, { code, message: (error as Error).message, details: null, hint: null });
+        }
       }
       return json(route, 200, name in SCALAR_RPCS ? SCALAR_RPCS[name] : []);
     }
@@ -139,7 +160,8 @@ export async function installFakeDb(page: Page, seed: Record<string, Row[]> = {}
     };
 
     if (method === "GET" || method === "HEAD") {
-      const picked = rows.filter((row) => matches(row, params));
+      const shape = options.shapes?.[table];
+      const picked = shape ? rows.map((row) => shape(row, db)).filter((row) => matchesShaped(row, params)) : rows.filter((row) => matches(row, params));
       const limit = Number(params.get("limit") ?? "0");
       return answer(limit > 0 ? picked.slice(0, limit) : picked);
     }

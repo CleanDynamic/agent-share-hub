@@ -7,6 +7,9 @@
 
 import { replyHref, repliesWords, toCardData, topicHref, type PostCardData } from "@/components/post/postCardModel";
 import type { PostFeedEntry, PostFeedPerson, ReplyGroupFeedItem } from "@/lib/feed/getBuildFeed";
+import type { Reposters } from "@/lib/reposts/line";
+import type { RepostAction } from "@/lib/reposts/live";
+import type { RepostTarget } from "@/lib/reposts/types";
 import { NO_CARD_WORK } from "@/lib/openbuilds/cardWork";
 import type { FeedTopics } from "@/lib/openbuilds/feedTopics";
 import type { Post, PostAuthor, PostThread } from "@/lib/openbuilds/types";
@@ -22,6 +25,9 @@ export interface HomeTopicPost {
   likes: number;
   liked: boolean;
   replies: number;
+  /** RP-03: Repost, and who has, over the card. */
+  repost?: RepostAction;
+  reposted?: Reposters;
   /** CN-05 H6: why the card is here. A topic in a space already says the space, so it has none. */
   reason?: string | null;
 }
@@ -47,7 +53,7 @@ const author = (person: PostFeedPerson): PostAuthor => ({ id: person.id, handle:
 
 /** A post as far as the feed row tells it: no spaces, tags or attachments until the second read brings them. */
 export function postOfRow(entry: PostFeedEntry): Post {
-  const root = entry.kind === "post" ? { author: entry.author, body: entry.body, createdAt: entry.at, replyCount: entry.replyCount } : entry.root;
+  const root = entry.kind === "post" ? { author: entry.author, body: entry.body, createdAt: entry.postedAt ?? entry.at, replyCount: entry.replyCount } : entry.root;
   return {
     id: entry.postId,
     authorId: root.author.id,
@@ -100,16 +106,16 @@ export function replyGroupCount(entry: ReplyGroupFeedItem, newReplies: Readonly<
 }
 
 /** One topic or reply group as Home draws it. */
-export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number, reason?: (authorId: string, space: string | null) => string | null): HomePostItem {
+export function homePostItemOf(entry: PostFeedEntry, read: FeedTopics | undefined, now: number, reason?: (authorId: string, space: string | null) => string | null, repost?: (target: RepostTarget) => RepostAction | undefined): HomePostItem {
   const work = read?.extras.work ?? NO_CARD_WORK;
   const signed = read?.extras.signed ?? new Map<string, string>();
   const root = read?.posts.get(entry.postId) ?? postOfRow(entry);
   // The feed row's reply count is exact and newer than nothing: it wins over the post read's.
   const topic: Post = { ...root, replyCount: entry.kind === "post" ? entry.replyCount : entry.root.replyCount };
-  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, now, hrefOf: (post) => topicHref(post.id) });
+  const card = toCardData(topic, { work, signed, digests: read?.extras.digests ?? new Map(), labelled: read?.extras.labelled, now, hrefOf: (post) => (post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id)) });
 
   if (entry.kind === "post") {
-    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount, reason: card.spaces.length === 0 ? (reason?.(topic.authorId, null) ?? null) : null };
+    return { kind: "topic", key: entry.key, at: entry.at, postId: entry.postId, card, likes: topic.likeCount, liked: read?.liked.has(topic.id) ?? false, replies: topic.replyCount, repost: repost?.({ kind: "post", postId: entry.postId }), reposted: entry.reposted, reason: card.spaces.length === 0 && !entry.reposted ? (reason?.(topic.authorId, null) ?? null) : null };
   }
 
   const read_ = read?.posts.get(entry.reply.id);

@@ -11,7 +11,9 @@ export interface RepostsShot {
   drawn: boolean;
 }
 
-const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt, drawn: false });
+/** The pictures the site draws so far. The walk takes each on the site itself (e2e/reposts/scenes.ts). */
+const DRAWN: readonly string[] = ["01-feed", "02-feed-light", "06-window"];
+const shot = (picture: string, prompt: string, shows: string, theme: RepostsTheme = "dusk"): RepostsShot => ({ picture, theme, shows, prompt, drawn: DRAWN.includes(picture) });
 
 export const REPOSTS_SHOTS: readonly RepostsShot[] = [
   shot("01-feed", "RP-03, RP-04, RP-06", "Following, with everything the people Kit follows passed on"),

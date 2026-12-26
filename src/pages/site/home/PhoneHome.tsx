@@ -23,6 +23,7 @@ import type { MediaSrcMap } from "@/components/gallery/cardMedia";
 import { PhoneRow } from "@/components/phone/PhoneRow";
 import { PhoneTabs } from "@/components/phone/PhoneTabs";
 import { PostCard } from "@/components/post/PostCard";
+import { RepostLine } from "@/components/reposts/RepostLine";
 import { PANEL_GUTTER, PHONE_TOPBAR } from "@/components/shell/chromeSize";
 import { useColumnPanels } from "@/components/shell/frameChrome";
 import { LazyBottomSheet } from "@/components/shell/LazyBottomSheet";
@@ -41,8 +42,9 @@ import { FIGTREE } from "@/lib/theme/type";
 
 import { SITE_NAV } from "@/components/shell/siteNav";
 import { HOME_THREADS_COPY } from "./homeThreads";
-import { answersLine, atHandle, HOME_FILTERS, refreshedLine, STILL_OPEN_HREF, REQUESTS_COPY, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
+import { answersLine, atHandle, filterKind, HOME_FILTERS, matchesFilter, refreshedLine, STILL_OPEN_HREF, REQUESTS_COPY, type HomeBuildPost, type HomeFilter, type HomeFeedItem, type HomeRebuildPost } from "./homeModel";
 import type { HomeScope, HomeViewProps } from "./HomeView";
+import { PieceItem } from "./PieceItem";
 import { RebuildPost } from "./RebuildPost";
 import { useNear } from "./useNear";
 
@@ -175,6 +177,7 @@ function BuildPost({ item, srcByPath, now, onNear }: { item: HomeBuildPost; srcB
   return (
     <Frame height={560} kind="build">
       <div ref={ref}>
+        <RepostLine reposted={item.reposted} size="phone" now={now} builderId={item.maker.id} repost={item.repost} />
         <FeedPost
           x="phone"
           build={item.build}
@@ -219,15 +222,17 @@ function RebuildItem({ item, srcByPath, now, onNear }: { item: HomeRebuildPost; 
   const live = useLiveRepost(item.repost);
   return (
     <Frame height={320} kind="rebuild">
+      <RepostLine reposted={item.reposted} size="phone" now={now} builderId={item.maker.id} repost={item.repost} />
       <RebuildPost item={item} srcByPath={srcByPath} now={now} size="phone" onNear={onNear} onMore={() => setMore(true)} />
       <MoreSheet open={more} onOpenChange={setMore} link={siteUrl(`/b2/${item.build.slug}`)} name={item.build.title} items={buildMoreItems({ slug: item.build.slug, rebuild: true }, Boolean(live))} />
     </Frame>
   );
 }
 
-function TopicPost({ item, actions }: { item: Extract<HomeFeedItem, { kind: "topic" }>; actions?: HomeViewProps["topics"] }) {
+function TopicPost({ item, actions, now }: { item: Extract<HomeFeedItem, { kind: "topic" }>; actions?: HomeViewProps["topics"]; now: number }) {
   return (
     <Frame height={260} kind="topic">
+      <RepostLine reposted={item.reposted} size="phone" now={now} builderId={item.card.author.id} repost={item.repost} />
       <PostCard
         phone="home"
         x="phone"
@@ -241,6 +246,7 @@ function TopicPost({ item, actions }: { item: Extract<HomeFeedItem, { kind: "top
                 onLike: () => actions.onLike(item.postId, !item.liked),
                 replies: item.replies,
                 onReply: () => actions.onReply(item.postId),
+                repost: item.repost,
                 save: actions.save ? { saved: actions.save.isSaved(item.postId), onSave: () => actions.save!.onSave(item.postId, !actions.save!.isSaved(item.postId)) } : undefined,
               }
             : undefined
@@ -297,7 +303,7 @@ export function PhoneHome(props: HomeViewProps) {
     );
   }
 
-  const visible = feed.items.filter((item) => filter === "all" || (filter === "builds" ? item.kind === "build" : filter === "rebuilds" ? item.kind === "rebuild" : item.kind === "topic" || item.kind === "reply_group"));
+  const visible = feed.items.filter((item) => matchesFilter(filterKind(item), filter));
   const openRows = props.requests.status === "ready" ? props.requests.data : [];
   // CN-05 H4: the reader's threads with something new take the row, and with none it is not drawn; absent, today's requests.
   const openLine = props.threads ? (props.threads.length > 0 ? HOME_THREADS_COPY.title : null) : openRows.length > 0 ? REQUESTS_COPY.row[props.stillOpenScope ?? "spaces"] : null;
@@ -332,7 +338,11 @@ export function PhoneHome(props: HomeViewProps) {
                 ) : item.kind === "rebuild" ? (
                   <RebuildItem key={item.key} item={item} srcByPath={srcByPath} now={now} onNear={onPostsNear} />
                 ) : item.kind === "topic" ? (
-                  <TopicPost key={item.key} item={item} actions={props.topics} />
+                  <TopicPost key={item.key} item={item} actions={props.topics} now={now} />
+                ) : item.kind === "piece" ? (
+                  <Frame key={item.key} height={420} kind="piece">
+                    <PieceItem item={item} size="phone" now={now} />
+                  </Frame>
                 ) : (
                   <ReplyGroup key={item.key} item={item} />
                 );

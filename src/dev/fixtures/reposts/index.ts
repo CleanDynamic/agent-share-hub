@@ -6,6 +6,7 @@ import { KIT, KIT_FOLLOWS, PEOPLE } from "./people";
 import { BUILDS, NODES, calculatorMedia } from "./work";
 
 export * from "./answers";
+export * from "./feed";
 export * from "./people";
 export * from "./posts";
 export * from "./work";

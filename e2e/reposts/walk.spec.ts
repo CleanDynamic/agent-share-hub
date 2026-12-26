@@ -1,15 +1,15 @@
 // RP-00 Part 3: the reposts walk. It opens the dev state of each picture in design/reference/reposts/pictures/ at 390 and 1440 in both
-// themes, takes a frame of every one that is drawn, and lays each frame beside its picture on a contact sheet. A picture whose prompt
-// has not run yet has no frame, and its sheet says "Not taken yet". Frames go to test-results/reposts/, sheets to
-// test-results/reposts/sheets/.
+// themes, and lays a frame of every one that is drawn beside its picture on a contact sheet. A picture whose prompt has not run yet has
+// no frame, and its sheet says "Not taken yet". Frames go to test-results/reposts/, sheets to test-results/reposts/sheets/.
 //
 // Each later prompt has its own step below, empty until that prompt fills it and turns it on. Those steps use the site itself, on
-// `REPOSTS_SEED` (src/dev/fixtures/reposts/), signed in as Kit.
+// `REPOSTS_SEED` (src/dev/fixtures/reposts/), signed in as Kit, and take the frames (RP-03): scenes.ts says how each is reached.
 import { expect, test } from "@playwright/test";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 
 import { REPOSTS_SHOTS } from "../../src/pages/dev/repostsShots";
 import { contactSheet } from "../tile-rule/sheet";
+import { takeFrame } from "./scenes";
 
 const OUT = "test-results/reposts";
 const SHEETS = `${OUT}/sheets`;
@@ -38,7 +38,6 @@ test.describe("the reposts walk", () => {
           await expect(state).toBeVisible({ timeout: 60_000 });
           await expect(state).toHaveAttribute("data-reposts-drawn", String(shot.drawn));
           expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${shot.picture} is wider than the window`).toBe(0);
-          if (shot.drawn) await page.screenshot({ path: `${OUT}/${shot.picture}-${size.name}${theme === shot.theme ? "" : `-${theme}`}.png` });
         }
         expect(errors).toEqual([]);
         await ctx.close();
@@ -46,7 +45,14 @@ test.describe("the reposts walk", () => {
     }
   }
 
-  test.fixme("RP-03: a plain repost, Undo, and the line in Following (01, 06)", () => {});
+  for (const { prompt, name, pictures } of [{ prompt: "RP-03", name: "the line in Following, and the window", pictures: ["01-feed", "02-feed-light", "06-window"] }]) {
+    for (const size of SIZES) {
+      test(`${prompt}: ${name}, ${size.name}`, async ({ browser }) => {
+        test.setTimeout(300_000);
+        for (const picture of pictures) await takeFrame(browser, size, REPOSTS_SHOTS.find((shot) => shot.picture === picture)!, OUT);
+      });
+    }
+  }
   test.fixme("RP-04: words, stacking and what is reposted (02 to 05, 07 to 10)", () => {});
   test.fixme("RP-05: your own work, and opening a copy (12, 17, 18)", () => {});
   test.fixme("RP-06: threads (11, 13 to 16, 19)", () => {});
