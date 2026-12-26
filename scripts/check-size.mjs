@@ -2,7 +2,9 @@
 //   - the first download (index.html's scripts, preloads and styles, gzipped, signed out on `/`) is over 200 KB, or
 //   - the composer's own chunk (SandboxPage-*.js, gzipped) is over 120 KB, or
 //   - MS-15: the map editor (MapEditorHost-*.js) or the canvas it shares with the build page's map (MapStack-*.js) is not its own
-//     chunk, or the composer's chunk imports either up front: both load only when the Map view opens.
+//     chunk, or the composer's chunk imports either up front: both load only when the Map view opens, or
+//   - RP-10: the session reader (SessionScroll-*.js) is not its own chunk, or the first download or Home brings it: it loads
+//     when a session is first pressed.
 // KB here is 1000 bytes, as `vite build` prints it. Run after `vite build` (npm run audit:pages does).
 
 import fs from "node:fs";
@@ -35,6 +37,13 @@ if (composerFile) {
   const upFront = staticImports(composerFile);
   for (const { name, file } of mapChunks) if (file && upFront.has(file)) failures.push(`the composer's chunk imports ${name} up front`);
 }
+// RP-10: everything the first download and Home bring with them, followed through their own imports.
+const reader = chunk("SessionScroll");
+console.log(`session reader chunk ${reader ? `${kb(gz(`${DIST}/assets/${reader}`))} KB` : "NOT FOUND"}`);
+const brought = new Set([...files.filter((f) => f.endsWith(".js")).map((f) => f.replace("/assets/", "")), chunk("HomePage")].filter(Boolean));
+for (const file of brought) for (const next of staticImports(file)) if (next.endsWith(".js")) brought.add(next);
+if (!reader) failures.push("the session reader's chunk is not in dist");
+else if (brought.has(reader)) failures.push("the session reader comes with the first download or with Home");
 if (first > FIRST_MAX) failures.push(`the first download is ${kb(first)} KB, over ${kb(FIRST_MAX)} KB`);
 if (!composerFile) failures.push("the composer's chunk (SandboxPage-*.js) is not in dist");
 else if (composer > COMPOSER_MAX) failures.push(`the composer's chunk is ${kb(composer)} KB, over ${kb(COMPOSER_MAX)} KB`);
