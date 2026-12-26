@@ -28,6 +28,8 @@ export const REPOST_COPY = {
   failedPlain: "Couldn't repost. Try again.",
   undoFailed: "Couldn't undo your repost. Try again.",
   signIn: "Sign in to repost",
+  /** RP-03: a profile's filter, and one with none. */
+  profile: { filter: "Reposts", none: "No reposts yet." },
   /** RP-03: the window. */
   close: "Close",
   what: { step: "This step", session: "This session", build: "Whole build", post: "Their post", alone: "This post" },
@@ -53,6 +55,8 @@ export const REPOST_COPY = {
   openStep: "Open step",
   openSession: "Open session",
   openBuild: "Open build",
+  /** RP-01: a rebuild's card says what it is. */
+  openRebuild: "Open rebuild",
   copyLink: "Copy link",
   copyFailed: "Couldn't copy. Try again.",
   /** The work isn't there any more. */

@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 
 import { DESKTOP, SIZES, noSideways, openCommunity, openFollowing, said, sizeOf, words } from "./shared";
 import { readSample } from "./sample";
+import { openStep, stepSays } from "./scenes";
 
 const OUT = "design/audits/rp/rp-03";
 const arrows = (within: Page | Locator) => within.locator('[data-engagement-action="repost"]');
@@ -171,18 +172,12 @@ test.describe("over the step viewer", () => {
     test(`the window stands over it and gives the step back, ${size.name}`, async ({ browser }) => {
       test.setTimeout(120_000);
       const { ctx, page, errors } = await openCommunity(browser, size);
-      await page.goto("/dev/kit/pages/reposts?shot=over&theme=dusk", { waitUntil: "load" });
-      const tile = page.getByTestId("original-step");
-      await expect(tile).toContainText("Engine matches 40 worked cases", { timeout: 60_000 });
-      await tile.getByText("Engine matches 40 worked cases").click();
+      await openStep(page);
       const viewer = page.getByTestId("step-viewer");
-      await expect(viewer).toBeVisible();
       const current = viewer.locator("[data-viewer-current]").first();
       const step = await current.getAttribute("data-viewer-current");
-      const held = viewer.getByRole("button", { name: "Close" }).first();
-      await held.focus();
-
-      await page.evaluate(() => window.dispatchEvent(new Event("reposts:open")));
+      const repost = stepSays(page, size).getByTestId("step-repost");
+      await repost.click();
       await expect(window_(page)).toBeVisible();
       await expect(size.phone ? send(page) : words(page)).toBeFocused();
       // The step can't change underneath.
@@ -196,10 +191,10 @@ test.describe("over the step viewer", () => {
       await page.keyboard.press("Escape");
       await expect(window_(page)).toHaveCount(0);
       await expect(viewer).toBeVisible();
-      await expect(held).toBeFocused();
+      await expect(repost).toBeFocused();
       expect(await current.getAttribute("data-viewer-current")).toBe(step);
 
-      await page.evaluate(() => window.dispatchEvent(new Event("reposts:open")));
+      await repost.click();
       await send(page).click();
       await expect(window_(page)).toHaveCount(0);
       await said(page, "Reposted");

@@ -3,6 +3,7 @@
 
 import type { ProfileFilter } from "@/lib/profile/getProfileFeed";
 import type { BuildDisplay, FeedFilter } from "@/lib/profile/settings";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 
 /** 1,284: `en-GB` grouping everywhere a count is printed. */
 const count = (n: number): string => n.toLocaleString("en-GB");
@@ -95,7 +96,7 @@ export const FEED_OPTIONS: readonly { value: ShownFilter; label: string }[] = [
   { value: "builds", label: "Builds" },
   { value: "topics", label: "Posts" },
   { value: "replies", label: "Replies" },
-  { value: "reposts", label: "Reposts" },
+  { value: "reposts", label: REPOST_COPY.profile.filter },
   { value: "suggestions", label: "Suggestions" },
 ];
 
@@ -144,7 +145,7 @@ export function emptyFeed(filter: ShownFilter, own: boolean): EmptyFeed {
     case "replies":
       return { line: "No replies yet.", action: null };
     case "reposts":
-      return { line: "No reposts yet.", action: null };
+      return { line: REPOST_COPY.profile.none, action: null };
     case "notes":
       return { line: "No notes yet.", action: null };
     default:

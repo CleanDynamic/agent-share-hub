@@ -8,7 +8,7 @@ import { readRepostCards } from "./reads";
 import { readThreads } from "./threads";
 
 /** The post, or null when there is none the reader may read. Its replies are not read. */
-export async function readPostAlone(id: string): Promise<Post | null> {
+async function readPostAlone(id: string): Promise<Post | null> {
   const answer = await readPostsWith((columns) => db.from("openbuild_posts").select(`${columns}, ${AUTHOR_EMBED}, ${attachmentsEmbed(columns)}, ${SPACES_EMBED}`).eq("id", id).limit(1).maybeSingle());
   if (answer.error) throw postLayerError("readPostAlone", answer);
   return answer.data ? toPost(answer.data as unknown as PostRow) : null;

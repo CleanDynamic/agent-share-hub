@@ -26,7 +26,10 @@ vi.mock("@/lib/build/nodes", async (original) => {
   return { ...nodes, getNodeTree: async (id: string) => nodes.nestNodes(sample.NODES.filter((node) => node.build_id === id) as never) };
 });
 
-import { addToThread, createRepost, deleteOwnPost, readRepostCards, removeMyWork, REPOST_COPY, repostState, targetKey, toggleRepost, type RepostTarget } from ".";
+import { REPOST_COPY } from "./copy";
+import { readRepostCards, repostState } from "./reads";
+import { targetKey, type RepostTarget } from "./types";
+import { addToThread, createRepost, deleteOwnPost, removeMyWork, toggleRepost } from "./writes";
 import { forgetReposts } from "./live";
 
 const { AMARA, ANA, CALCULATOR_ID, DRAFT_STEP, KIT, NODES, POST, PRIYA, SESSION, STEP, TOM } = sample;

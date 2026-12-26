@@ -13,6 +13,6 @@ export interface BuildMoreOf {
 
 export const buildMoreItems = ({ slug, handle, rebuild = false }: BuildMoreOf, live: boolean): MoreItem[] => [
   ...(live ? [{ label: REPOST_COPY.rebuild, to: `/rebuild/${slug}` }] : []),
-  { label: rebuild ? "Open rebuild" : "Open build", to: `/b2/${slug}` },
+  { label: rebuild ? REPOST_COPY.openRebuild : REPOST_COPY.openBuild, to: `/b2/${slug}` },
   ...(handle ? [{ label: `@${handle}`, to: `/profile/${encodeURIComponent(handle)}` }] : []),
 ];

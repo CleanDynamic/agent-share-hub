@@ -105,7 +105,7 @@ export interface Choice {
 }
 
 /** One of the window's two controls: what is chosen, and a menu of the choices with a line each. */
-export function ChoiceMenu({ label, value, choices, phone, testId }: { label: string; value: string; choices: readonly Choice[]; phone: boolean; testId: string }) {
+function ChoiceMenu({ label, value, choices, phone, testId }: { label: string; value: string; choices: readonly Choice[]; phone: boolean; testId: string }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   return (
     <Menu.Root>

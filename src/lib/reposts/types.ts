@@ -43,14 +43,6 @@ export interface RepostRow {
   undone_at: string | null;
 }
 
-/** What `openbuild_posts` gains. */
-export interface RepostPostColumns {
-  is_repost: boolean;
-  thread_position: number | null;
-  client_id: string | null;
-  deleted_at: string | null;
-}
-
 export type AttachmentRole = "original" | "earlier" | "own";
 /** Why there is no work there now: it was deleted, or its builder took it out of this post. */
 export type RemovedWork = "step" | "session" | "build" | "builder";

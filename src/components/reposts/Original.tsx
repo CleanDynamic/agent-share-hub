@@ -80,7 +80,7 @@ const text15 = (weight: 400 | 600 = 400): CSSProperties => ({ fontFamily: FIGTRE
 export const BOX: CSSProperties = { background: t.module, borderRadius: 14, minWidth: 0 };
 
 /** The build a step or a session is from, under its builder's name. */
-export function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "title">; live?: boolean }) {
+function BuildLine({ work, live = true }: { work: Pick<Work, "slug" | "title">; live?: boolean }) {
   if (!work.title) return null;
   return (
     <span data-testid="repost-build" style={{ display: "block", marginTop: 4, minWidth: 0, ...small(t.text2), overflowWrap: "anywhere" }}>

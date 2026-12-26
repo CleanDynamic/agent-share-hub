@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast";
 import { COPY_LINK_FAILED, DONE } from "@/lib/copy/copy";
 import { copyToClipboard } from "@/lib/deepLink";
+import { REPOST_COPY } from "@/lib/reposts/copy";
 import { PageLink } from "@/lib/routing/PageLink";
 import { siteUrl } from "@/lib/site";
 
@@ -37,7 +38,7 @@ export function BuildMoreMenu({ title, phone, box, hit, ...of }: BuildMoreOf & {
             <PageLink to={item.to ?? ""}>{item.label}</PageLink>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuItem onSelect={() => void copyToClipboard(link).then((ok) => toast({ title: ok ? DONE.linkCopied : COPY_LINK_FAILED }))}>Copy link</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void copyToClipboard(link).then((ok) => toast({ title: ok ? DONE.linkCopied : COPY_LINK_FAILED }))}>{REPOST_COPY.copyLink}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

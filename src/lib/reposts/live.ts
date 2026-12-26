@@ -1,8 +1,9 @@
 // RP-01: whether reposts are there. ONE CHECK FOR THE WHOLE SITE.
 //
-// The tables come from RP-02's migrations (written, not applied). Until something has asked for them and been answered, `repostsLive()` is
-// false, and every row, menu and build line is what it was before the series: no Repost button and nothing new anywhere. The answer
-// is learned once and shared, the way `postFollowsLive` (src/lib/openbuilds/follows.ts) learns about its table.
+// The tables come from RP-02's migrations (supabase/migrations/20270115120000 to 20270115120400). Until something has asked for them and
+// been answered, `repostsLive()` is false, and every row, menu and build line is what it was before the series: no Repost button and
+// nothing new anywhere. The answer is learned once and shared, the way `postFollowsLive` (src/lib/openbuilds/follows.ts) learns about
+// its table. design/audits/rp/rp-10-before.md says how to take this check out, and Rebuild's old place in the row with it.
 //
 // A component never keeps a flag of its own. It asks for `useRepostsLive()`, or passes what it was given through `useLiveRepost`, so
 // the change from the old row to the new one happens everywhere at the same moment.
