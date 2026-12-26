@@ -28,6 +28,7 @@ const WRITERS: Record<string, string[]> = {
   "src/lib/query/persist.ts": ["bg-kept-cache"],
   "src/lib/build/writeGuard.ts": ["bg:pending:"],
   "src/pages/site/compose/useUnsentPrompts.tsx": ["ux-unsent:", "ux-unsent-tab"],
+  "src/lib/reposts/draft.ts": ["reposts:draft:v1:"],
   "src/lib/routing/ScrollKeeper.tsx": ["scroll:v1:"],
   "src/lib/build/buildsLayout.ts": ["builds:layout:v1"],
   "src/pages/site/builds/classificationModel.ts": ["builds:labels:v1"],
