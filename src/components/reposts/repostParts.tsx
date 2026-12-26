@@ -16,11 +16,11 @@ export const oneLine: CSSProperties = { overflow: "hidden", textOverflow: "ellip
 export const small = (color: string = t.label): CSSProperties => ({ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color });
 
 /** A link that reads as the words it holds: the place says it opens. Plain words where nothing can be pressed. */
-export function QuietLink({ to, live = true, style, children, label }: { to: string | null; live?: boolean; style?: CSSProperties; children: ReactNode; label?: string }) {
+export function QuietLink({ to, live = true, style, children, label, again = false }: { to: string | null; live?: boolean; style?: CSSProperties; children: ReactNode; label?: string; /** RP-04: a second way to where the link before it goes: pressed, and passed over by Tab. */ again?: boolean }) {
   const { state, handlers } = useInteractive<HTMLAnchorElement>();
   if (!live || !to) return <span style={style}>{children}</span>;
   return (
-    <PageLink to={to} aria-label={label} {...handlers} style={{ color: "inherit", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, borderRadius: 4, ...style, ...ring(state.focusVisible) }}>
+    <PageLink to={to} aria-label={label} tabIndex={again ? -1 : undefined} {...handlers} style={{ color: "inherit", textDecoration: state.hovered ? "underline" : "none", textUnderlineOffset: 3, borderRadius: 4, ...style, ...ring(state.focusVisible) }}>
       {children}
     </PageLink>
   );

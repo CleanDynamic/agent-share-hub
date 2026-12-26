@@ -7,10 +7,14 @@
 // Work copied from a draft carries its own snapshot and needs no read.
 
 import { LIGHT_COLUMNS, type LightFields } from "@/lib/build/lightRows";
+import { reportError } from "@/lib/errors/report";
+import { readRepostCards } from "@/lib/reposts/reads";
+import type { RepostCard } from "@/lib/reposts/types";
 import { toolName } from "@/lib/tools/registry";
 
 import { signEntryMedia } from "./media";
 import { isSuggestionSnapshot } from "./pieceState";
+import { savedIds } from "./pending";
 import { listPosts, type ListPostsOptions, type PostsPage } from "./posts";
 import { db, AUTHOR_EMBED, postLayerError, unique, type Post } from "./types";
 
@@ -216,22 +220,40 @@ export interface CardExtras {
   signed: Map<string, string>;
   /** MC-14: the posts that carry "Mostly written with AI". Absent or empty before the migration. */
   labelled?: Set<string>;
+  /** RP-04: what is under each repost with words, by post. Empty before reposts are live. */
+  reposts?: Map<string, RepostCard>;
 }
 
 export interface CardsPage extends PostsPage {
   extras: CardExtras;
 }
 
-/** The four reads a page of cards needs beyond its posts, started together: one round. */
+/** The five reads a page of cards needs beyond its posts, started together: one round. */
 export async function readCardExtras(posts: readonly Post[]): Promise<CardExtras> {
   const media = posts.flatMap((post) => post.attachments.flatMap((attachment) => (attachment.kind === "media" && attachment.mediaPath ? [{ path: attachment.mediaPath, mediaKind: attachment.mediaKind ?? ("file" as const) }] : [])));
-  const [work, digests, signed, labelled] = await Promise.all([
+  const [work, digests, signed, labelled, reposts] = await Promise.all([
     readCardWork(posts),
     readReplyDigests(posts.filter((post) => post.replyCount > 0).map((post) => post.id)),
     media.length ? signEntryMedia(media) : Promise.resolve(new Map<string, string>()),
     readDisclosures(posts.map((post) => post.id)),
+    readUnderReposts(posts),
   ]);
-  return { work, digests, signed, labelled };
+  return { work, digests, signed, labelled, reposts };
+}
+
+/**
+ * RP-04: what is under each repost with words among these posts. Only a first post in no space with something under it can be one, so a page
+ * with none asks nothing. Read beside the rest; a failure is reported and the posts are drawn as any other.
+ */
+export async function readUnderReposts(posts: readonly Pick<Post, "id" | "parentId" | "spaces" | "attachments" | "passesOn">[]): Promise<Map<string, RepostCard>> {
+  const ids = savedIds(posts.filter((post) => !post.parentId && post.spaces.length === 0 && (post.attachments.length > 0 || post.passesOn)).map((post) => post.id));
+  if (ids.length === 0) return new Map();
+  try {
+    return (await readRepostCards(ids)) ?? new Map();
+  } catch (error) {
+    reportError(error, { source: "openbuilds", context: "readRepostCards" });
+    return new Map();
+  }
 }
 
 /**

@@ -1,35 +1,31 @@
 /* RP-03: a step or a session someone passed on without words: a card of its own under its builder's name. The build's title, then the
    step's tile or the session's card. Everything on it acts on the piece in its build. */
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Avatar } from "@/components/brand/Avatar";
 import { sliceOf } from "@/components/build/pieceSlice";
 import { useBuildReader } from "@/components/build/useBuildReader";
-import { MoreButton } from "@/components/gallery/MoreButton";
 import { X_FEED, X_ROW_GAP, xGrid, xMeta, xName, type XSize } from "@/components/gallery/xFeed";
 import { TopicEngagementRow } from "@/components/social/EngagementRow";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreSheet } from "@/components/shell/MoreSheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { usePartCommentCounts } from "@/hooks/useBuildComments";
 import { useSavedPieces } from "@/hooks/useSavedPieces";
 import { pieceAddress } from "@/lib/build/addresses";
-import { COPY_LINK_FAILED, DONE } from "@/lib/copy/copy";
+import { DONE } from "@/lib/copy/copy";
 import { copyToClipboard } from "@/lib/deepLink";
 import type { RepostedPiece } from "@/lib/feed/getBuildFeed";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 import type { RepostAction } from "@/lib/reposts/live";
-import { PageLink } from "@/lib/routing/PageLink";
-import { siteUrl } from "@/lib/site";
 import { shortAge } from "@/lib/social/time";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import { copyTextOf } from "@/pages/site/build/BuildSteps";
 
+import { MoreOf } from "./MoreOf";
 import { Original, type Work } from "./Original";
 import { QuietLink, oneLine, personName, profileOf, small } from "./repostParts";
 
@@ -78,7 +74,18 @@ export function PieceCard({ item, size, now, repost }: PieceCardProps) {
           </QuietLink>
           <span style={{ ...words, ...xMeta(size), color: t.label, ...oneLine }}>{line}</span>
           <span style={{ flex: 1 }} />
-          <PieceMore to={to} build={build} handle={builder.handle} title={item.title ?? build.title} phone={phone} box={m.moreBox} hit={m.moreHit} step={target.kind === "step"} />
+          <MoreOf
+            to={to}
+            name={item.title ?? build.title}
+            phone={phone}
+            box={m.moreBox}
+            hit={m.moreHit}
+            items={[
+              { label: target.kind === "step" ? REPOST_COPY.openStep : REPOST_COPY.openSession, to },
+              { label: REPOST_COPY.openBuild, to: `/b2/${build.slug}` },
+              ...(builder.handle ? [{ label: `@${builder.handle}`, to: `/profile/${encodeURIComponent(builder.handle)}` }] : []),
+            ]}
+          />
         </div>
         <div style={{ marginBottom: 10, minWidth: 0 }}>
           <QuietLink to={`/b2/${build.slug}`} style={{ ...small(t.text2), overflowWrap: "anywhere" }}>
@@ -96,40 +103,6 @@ export function PieceCard({ item, size, now, repost }: PieceCardProps) {
         />
       </div>
     </article>
-  );
-}
-
-/** More on it: the piece in its build, the build, its builder and Copy link, as a build's card has. */
-function PieceMore({ to, build, handle, title, phone, box, hit, step }: { to: string; build: RepostedPiece["build"]; handle: string | null; title: string; phone: boolean; box: number; hit: number; step: boolean }) {
-  const [open, setOpen] = useState(false);
-  const items = [
-    { label: step ? REPOST_COPY.openStep : REPOST_COPY.openSession, to },
-    { label: REPOST_COPY.openBuild, to: `/b2/${build.slug}` },
-    ...(handle ? [{ label: `@${handle}`, to: `/profile/${encodeURIComponent(handle)}` }] : []),
-  ];
-  const link = siteUrl(to);
-  if (phone) {
-    return (
-      <>
-        <MoreButton onPress={() => setOpen(true)} box={box} hit={hit} />
-        <MoreSheet open={open} onOpenChange={setOpen} link={link} name={title} items={items} />
-      </>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <MoreButton box={box} hit={hit} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {items.map((one) => (
-          <DropdownMenuItem key={one.label} asChild>
-            <PageLink to={one.to}>{one.label}</PageLink>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem onSelect={() => void copyToClipboard(link).then((ok) => toast(ok ? DONE.linkCopied : COPY_LINK_FAILED))}>{REPOST_COPY.copyLink}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

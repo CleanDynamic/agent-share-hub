@@ -12,6 +12,7 @@ import type { CardNode, CardWork, ReplyDigest } from "@/lib/openbuilds/cardWork"
 import { isSuggestionSnapshot } from "@/lib/openbuilds/pieceState";
 import type { Post, PostAttachment } from "@/lib/openbuilds/types";
 import { isHelpRequest, kindLine } from "@/lib/openbuilds/postKind";
+import type { RepostCard } from "@/lib/reposts/types";
 import { readSnapshot, type PieceSnapshot } from "@/lib/social/work";
 import { shortAge } from "@/lib/social/time";
 
@@ -138,6 +139,10 @@ export interface PostCardData {
   hidden: { by: string; reason: string | null } | null;
   /** MC-14: "Mostly written with AI", the short form of the post page's line, when its author labelled it so. */
   aiLabel?: string | null;
+  /**
+   * RP-04: this post is a repost with words: the words whole (they have no heading), and what is under them. Absent on every other post.
+   */
+  repost?: { words: string; under: RepostCard };
   /** The build the card's engagement row acts on. */
   engagementBuild: { id: string; slug: string; title: string; rebuild_count: number | null } | null;
 }
@@ -307,6 +312,8 @@ export interface CardContext {
   strip?: boolean;
   /** MC-14: the posts their authors labelled "Mostly written with AI". */
   labelled?: ReadonlySet<string>;
+  /** RP-04: what is under each repost's words, by post. */
+  reposts?: ReadonlyMap<string, RepostCard>;
 }
 
 /** "Maya" from "Maya Chen": the state line names the starter as the reference does. */
@@ -334,9 +341,11 @@ export function toCardData(post: Post, context: CardContext): PostCardData {
   const name = post.author?.name?.trim() || post.author?.handle || "Someone";
   const buildFacts = post.attachments.map((attachment) => (attachment.kind === "build" && attachment.buildId ? context.work.builds.get(attachment.buildId) : undefined)).find(Boolean);
   const href = context.hrefOf(post);
+  const under = context.reposts?.get(post.id);
   return {
     id: post.id,
     to: href,
+    ...(under?.original ? { repost: { words: [post.title?.trim(), post.body.trim()].filter(Boolean).join("\n"), under } } : null),
     author: { id: post.authorId, name, handle: post.author?.handle ?? null, avatarUrl: post.author?.avatarUrl ?? null },
     age: shortAge(post.createdAt, context.now),
     spaces: post.spaces.map((space) => ({ slug: space.slug, name: space.name })),

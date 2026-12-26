@@ -151,7 +151,13 @@ function SessionTile({ work, live, tight, bare }: { work: Work; live: boolean; t
         </QuietLink>
         {harness ? <span style={{ ...small(), ...oneLine }}>{harness}</span> : null}
       </span>
-      {group.title ? <span style={{ display: "block", marginTop: 4, ...text15(), overflowWrap: "anywhere" }}>{group.title}</span> : null}
+      {group.title ? (
+        <span style={{ display: "block", marginTop: 4, ...text15(), overflowWrap: "anywhere" }}>
+          <QuietLink to={to} live={live} again>
+            {group.title}
+          </QuietLink>
+        </span>
+      ) : null}
       <span data-testid="session-facts" style={{ display: "block", ...small(t.text2) }}>{REPOST_COPY.facts(counts.steps, counts.outputs)}</span>
       {shown.length > 0 ? (
         <ol aria-label={REPOST_COPY.session(group.number)} style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>

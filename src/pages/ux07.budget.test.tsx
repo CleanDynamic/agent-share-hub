@@ -21,7 +21,7 @@ import { HomeView, type HomeViewProps } from "@/pages/site/home/HomeView";
 import { HOME_FILTERS } from "@/pages/site/home/homeModel";
 import { homePostItemOf } from "@/pages/site/home/homeTopics";
 import { ReplyBox } from "@/pages/site/openbuilds/ReplyBox";
-import { FEED_OPTIONS } from "@/pages/site/profile/profileFeedModel";
+import { FEED_OPTIONS, feedOptions } from "@/pages/site/profile/profileFeedModel";
 
 beforeEach(() =>
   vi.stubGlobal("matchMedia", (query: string) => {
@@ -58,7 +58,14 @@ describe("UX-07 P8: the counts", () => {
   });
 
   it("keeps a profile's filter at five or fewer (UX-10: the works tabs became the feed's filter)", () => {
-    expect(FEED_OPTIONS.length).toBeLessThanOrEqual(5);
+    expect(FEED_OPTIONS.filter((option) => option.value !== "reposts").length).toBeLessThanOrEqual(5);
+  });
+
+  // RP-03 asks for a sixth, Reposts. It is only there for a person who has some.
+  it("adds Reposts to them only for a person who has some", () => {
+    const has = { builds: 1, topics: 1, replies: 1, notes: 0, suggestions: 1 };
+    expect(feedOptions(has)).toHaveLength(5);
+    expect(feedOptions({ ...has, reposts: true }).map((option) => option.label)).toEqual(["All", "Builds", "Posts", "Replies", "Reposts", "Suggestions"]);
   });
 });
 

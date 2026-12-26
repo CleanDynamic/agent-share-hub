@@ -19,6 +19,7 @@ import { PostMediaGrid } from "@/components/post/media/PostMediaGrid";
 import { EngagementRow, TopicEngagementRow, type RowEngagement, type TopicEngagementRowProps } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ReferenceText } from "@/components/references/ReferenceText";
+import { WordsCard } from "@/components/reposts/WordsCard";
 import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
 import type { RepostAction } from "@/lib/reposts/live";
@@ -255,7 +256,16 @@ function MoveForm({ spaces, onMove, onCancel }: { spaces: readonly { id: string;
 
 export const ANSWERED_COPY = { state: "Answered", mark: "Mark as answered", undo: "Mark as not answered" } as const;
 
-export function PostCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x, reason, answerTo }: PostCardProps) {
+/** Every post. RP-04: a repost with words has a card of its own; one a moderator hid is the hidden line, as any post is. */
+export function PostCard(props: PostCardProps) {
+  const { card, page, compact, phone, x, topic, onReport, onMessage, onBlock } = props;
+  if (card.repost && !card.hidden) {
+    return <WordsCard card={{ ...card, repost: card.repost }} size={x ?? (phone ? "phone" : "desktop")} page={page} compact={compact} topic={topic} strip={card.replies && !page ? <RepliesStrip replies={card.replies} /> : null} onReport={onReport} onMessage={onMessage} onBlock={onBlock} />;
+  }
+  return <TopicCard {...props} />;
+}
+
+function TopicCard({ card: full, clamp = true, page = false, headingLevel = 3, renderTile, moderation, engagement, topic, compact = false, onReport, onMessage, onBlock, phone, x, reason, answerTo }: PostCardProps) {
   const xm = x ? X_FEED[x] : null;
   const pieces = usePieceState();
   /* The post page reads Answered itself (it changes there); null where no page read it. */
