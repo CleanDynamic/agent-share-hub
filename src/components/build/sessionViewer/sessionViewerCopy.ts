@@ -1,6 +1,7 @@
 // sessionViewerCopy: every word the session viewer says that the site does not already say elsewhere (RP-07). Sentence case, no em dashes.
 
 import type { ReadSession } from "@/lib/build/readSession";
+import { STEP_WINDOW_COPY } from "@/components/build/stepWindowKit";
 import { REPOST_COPY } from "@/lib/reposts/copy";
 
 const steps = (n: number): string => `${n} ${n === 1 ? "step" : "steps"}`;
@@ -20,12 +21,17 @@ export const SESSION_VIEWER_COPY = {
   none: "No steps match.",
   panel: "The session",
   /** The session's own row. */
-  comment: (number: number) => `Comment on Session ${number}`,
+  comment: (number: number) => STEP_WINDOW_COPY.commentOn(REPOST_COPY.session(number)),
   copy: "Copy",
   save: "Save",
   unsave: "Unsave",
   noun: ["comment", "comments"],
-  conversation: (count: number) => (count === 0 ? "No comments on this session" : `${count} ${count === 1 ? "comment" : "comments"} on this session`),
+  /** RP-08: over the conversation, which is the session's until Comment is pressed under a step. "3 comments on Step 4". */
+  conversation: (comments: number, suggestions: number, on = "this session") =>
+    `${[comments > 0 ? STEP_WINDOW_COPY.comments(comments) : null, suggestions > 0 ? STEP_WINDOW_COPY.suggestions(suggestions) : null].filter(Boolean).join(" · ") || STEP_WINDOW_COPY.none} on ${on}`,
+  back: "Back to the session",
+  /** Under a step: the two words, and what they are called aloud. */
+  under: { comment: "Comment", repost: "Repost" },
   failed: "Couldn't open the session. Try again.",
   gone: "This session isn't in the build any more.",
 } as const;

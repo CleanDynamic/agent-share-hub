@@ -4,6 +4,9 @@
    Everything in the panel and at the foot of the phone is the session's, so nothing there changes as the reader scrolls. Scrolling only
    scrolls: nothing closes it or changes session but a button, a key, or Back. It has no address of its own.
 
+   RP-08: each step has its own Comment and Repost under it. Comment puts that step's conversation where the session's is, until Back to the
+   session or another session; what is typed in either is kept while the viewer is open.
+
    A session left by Next is where it was when the reader comes back with Previous, for as long as the viewer is open. */
 
 import * as Dialog from "@radix-ui/react-dialog";
@@ -18,19 +21,24 @@ import { PANEL_RULE, ViewerPanel } from "@/components/post/media/ViewerPanel";
 import { PANEL, VIEWER_DESKTOP } from "@/components/post/media/viewerRecipe";
 import { By } from "@/components/reposts/repostParts";
 import { useIsPhone } from "@/components/shell/useMinWidth";
-import { Comments } from "@/components/social/Comments";
+import { Comments, type CommentScope } from "@/components/social/Comments";
+import { KeptWordsContext, type KeptWords } from "@/components/social/keptWords";
 import { useResolvedTheme } from "@/contexts/ThemeContext";
 import { pieceAddress, pieceHash } from "@/lib/build/addresses";
+import { stepLabel } from "@/lib/build/graph";
+import type { ReaderStep } from "@/lib/build/readerSteps";
 import { readSessionsOf, type ReadSession } from "@/lib/build/readSession";
 import { useBackCloses } from "@/lib/routing/backLayers";
 import { t } from "@/lib/theme/tokens";
 import { FIGTREE } from "@/lib/theme/type";
 import type { ReaderBuildView } from "@/pages/site/build/readerView";
 
+import { STEP_WINDOW_COPY } from "../stepWindowKit";
 import { StepViewerGoProvider, type StepViewerSource, type StepViewerView } from "../stepViewer/stepViewerSource";
 import { SessionBar, onPage } from "./SessionBar";
 import { SessionScroll, type SessionPlace, type SessionScrollHandle, type SessionScrollProps } from "./SessionScroll";
-import { SESSION_VIEWER_COPY, sessionLine, sessionName } from "./sessionViewerCopy";
+import { SESSION_VIEWER_COPY, sessionLine, sessionName, stepName } from "./sessionViewerCopy";
+import { StepFeetContext, StepFoot, type StepFeet } from "./StepFoot";
 import { useSessionActions } from "./useSessionActions";
 
 /** Which session, and the step in it to be at. A new one moves a viewer that is open. */
@@ -53,6 +61,14 @@ export interface SessionViewerProps {
   /** RP-08: a step of it, on its own in the step viewer, over this. */
   onOpenStep?: (id: string, from: HTMLElement) => void;
 }
+
+/** The conversation's section, its heading, and its box, or the way in for a reader who is signed out. */
+const CONVERSATION = "session-viewer-comments";
+const CONVERSATION_HEAD = `#${CONVERSATION}-heading`;
+const CONVERSATION_BOX = `#${CONVERSATION} [data-comment-words], #${CONVERSATION} [data-testid="comments-sign-in"]`;
+
+/** One for every drawing of the session, so its steps are left alone. */
+const stepFoot = (entry: ReaderStep) => <StepFoot step={entry.step} />;
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -130,6 +146,8 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
   const scroll = useRef<SessionScrollHandle | null>(null);
   const content = useRef<HTMLDivElement | null>(null);
   const actions = useSessionActions(build, session);
+  /** RP-08: the step whose comments are on the screen; null for the session's own. */
+  const [about, setAbout] = useState<string | null>(null);
 
   /* ── Moving about ── */
 
@@ -140,6 +158,7 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
       if (place) places.current.set(was.key, place);
       return { key, start, n: was.n + 1 };
     });
+    setAbout(null);
   }, []);
   const before = sessions[index - 1]?.key;
   const after = sessions[index + 1]?.key;
@@ -178,24 +197,48 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
     if (here.current !== location.key) onLeft();
   }, [location.key, onLeft]);
 
-  /* ── The session's comments ── */
+  /* ── The conversation: the session's, or one of its steps' ── */
 
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
-  const closeSheet = useCallback(() => setSheet(null), []);
+  const closeSheet = useCallback(() => {
+    setSheet(null);
+    setAbout(null);
+  }, []);
   useBackCloses(closeSheet, sheet !== null);
-  const conversation = (of: ReadSession, inSheet: boolean): ReactNode => (
-    <Comments
-      key={of.key}
-      id="session-viewer-comments"
-      build={build}
-      builderId={build.builderId}
-      pieces={source.pieces}
-      request={null}
-      inViewer
-      scope={{ nodeId: null, session: { key: of.key, firstStep: of.steps[0]?.step.id ?? null }, box: SESSION_VIEWER_COPY.comment(of.number), head: SESSION_VIEWER_COPY.conversation, back: pieceHash({ kind: "session", id: of.key }) }}
-      sheet={inSheet ? COMMENTS_SHEET : undefined}
-    />
+  const [typed] = useState<KeptWords>(() => new Map());
+  /** Where the focus goes, once the conversation asked for is drawn. */
+  const [focusOn, setFocusOn] = useState<{ at: string } | null>(null);
+  useLayoutEffect(() => {
+    if (focusOn) document.querySelector<HTMLElement>(focusOn.at)?.focus();
+  }, [focusOn]);
+  const onComment = useCallback(
+    (id: string, from: HTMLElement) => {
+      setAbout(id);
+      // The sheet focuses its own box.
+      if (phone) setSheet(from);
+      else setFocusOn({ at: CONVERSATION_BOX });
+    },
+    [phone],
   );
+  const onBack = useCallback(() => {
+    setAbout(null);
+    setFocusOn({ at: CONVERSATION_HEAD });
+  }, []);
+  const feet = useMemo<StepFeet | null>(() => (actions.steps ? { ...actions.steps, onComment, phone } : null), [actions.steps, onComment, phone]);
+  const asStep = session?.steps.find((entry) => entry.step.id === about);
+  const conversation = (of: ReadSession, inSheet: boolean): ReactNode => {
+    const step = asStep?.step;
+    const name = step && stepLabel(step.number);
+    const scope: CommentScope =
+      step && name
+        ? { nodeId: step.id, box: STEP_WINDOW_COPY.commentOn(name), head: (comments, suggestions) => SESSION_VIEWER_COPY.conversation(comments, suggestions, name), back: pieceHash({ kind: "node", id: step.id }), beside: { words: SESSION_VIEWER_COPY.back, onPress: onBack } }
+        : { nodeId: null, session: { key: of.key, firstStep: of.steps[0]?.step.id ?? null }, box: SESSION_VIEWER_COPY.comment(of.number), head: SESSION_VIEWER_COPY.conversation, back: pieceHash({ kind: "session", id: of.key }) };
+    return (
+      <KeptWordsContext.Provider value={{ store: typed, of: step?.id ?? of.key }}>
+        <Comments key={step?.id ?? of.key} id={CONVERSATION} build={build} builderId={build.builderId} pieces={source.pieces} request={null} inViewer scope={scope} sheet={inSheet ? COMMENTS_SHEET : undefined} />
+      </KeptWordsContext.Provider>
+    );
+  };
 
   const drawn = useMemo<SessionScrollProps["session"] | null>(() => (session ? { ...session, name: session.title ?? sessionLine(session) } : null), [session]);
   const end = useMemo(() => <End onPrevious={onPrevious} onNext={onNext} onResult={onResult} />, [onPrevious, onNext, onResult]);
@@ -208,7 +251,9 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
   const column = (
     <div style={{ flex: "1 1 auto", minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 }}>
       <SessionBar key={session.key} session={session} at={reading} phone={phone} onPrevious={onPrevious} onNext={onNext} onStep={onStep} />
-      <Scroll key={visit.n} ref={scroll} session={drawn} view={reader} build={build} phone={phone} start={visit.start} onReading={setReading} onOpenStep={onOpenStep} after={end} testId="session-scroll" />
+      <StepFeetContext.Provider value={feet}>
+        <Scroll key={visit.n} ref={scroll} session={drawn} view={reader} build={build} phone={phone} start={visit.start} onReading={setReading} onOpenStep={onOpenStep} under={stepFoot} after={end} testId="session-scroll" />
+      </StepFeetContext.Provider>
       {phone ? (
         <div data-testid="session-foot" style={{ flex: "none", background: t.module, borderTop: PANEL_RULE, padding: "10px 16px calc(12px + env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", gap: 10 }}>
           <p style={{ margin: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: "18px", color: t.label, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sessionLine(session)}</p>
@@ -247,7 +292,7 @@ export function SessionViewer({ source, view, at, onClose, onLeft, onClosed, onR
                 </aside>
               )}
               {sheet ? (
-                <ConversationSheet title={sessionName(session)} focusBox onClose={closeSheet} returnTo={sheet}>
+                <ConversationSheet title={asStep ? stepName(asStep.step.number, asStep.title) : sessionName(session)} focusBox onClose={closeSheet} returnTo={sheet}>
                   {conversation(session, true)}
                 </ConversationSheet>
               ) : null}

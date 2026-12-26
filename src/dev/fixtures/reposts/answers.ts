@@ -3,6 +3,7 @@
 // it is blocked or private, so those answers come from the SQL tests. DEV ONLY.
 import { stepCopy } from "../../../../supabase/functions/_shared/steps/copy";
 import { targetKey, type RepostRow, type RepostTarget } from "@/lib/reposts/types";
+import { COMMENTS, COMMENT_WORK, type CommentRow, type CommentWorkRow } from "./comments";
 import { sampleFeeds } from "./feed";
 import { KIT, PEOPLE } from "./people";
 import { ATTACHMENTS, POSTS, REPOST_COUNTS, REPOSTS, type AttachmentRow, type SamplePostRow } from "./posts";
@@ -33,6 +34,8 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
   const reposts = (start.reposts ?? REPOSTS).map((row) => ({ ...row }));
   const posts = (start.posts ?? POSTS).map((row) => ({ ...row }));
   const attachments = (start.attachments ?? ATTACHMENTS).map((row) => ({ ...row }));
+  const comments: CommentRow[] = COMMENTS.map((row) => ({ ...row }));
+  const commentWork: CommentWorkRow[] = COMMENT_WORK.map((row) => ({ ...row }));
   let made = 0;
   const newId = () => `c9000000-0000-4000-8000-${String(++made).padStart(12, "0")}`;
   const now = () => new Date(NOW + made * 1000).toISOString();
@@ -176,5 +179,34 @@ export function repostsDatabase(start: { reposts?: readonly RepostRow[]; posts?:
   }
   const get_repost_state = (args: Json): Json[] => [...new Set(args.p_keys as string[])].map((key) => ({ target_key: key, reposted: reposts.some((row) => row.user_id === reader && row.target_key === key && row.undone_at === null), repost_count: countOf(key) }));
 
-  return { tables: { reposts, posts, attachments }, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards, ...sampleFeeds({ reposts, posts, attachments }, reader) } };
+  /** RP-08: a comment and its pieces together, by `check_comment_work`'s rules. */
+  function add_build_comment({ p }: Json): string {
+    const sent = p as { build_id: string; parent_id?: string | null; node_id?: string | null; session_key?: string | null; part_key?: string | null; body?: string; pieces?: (Pick<CommentWorkRow, "kind"> & Partial<CommentWorkRow>)[] };
+    const body = (sent.body ?? "").trim();
+    const pieces = sent.pieces ?? [];
+    if (!body && pieces.length === 0) refuse("A comment needs words or work.");
+    const id = newId();
+    const work = pieces.map((piece, position): CommentWorkRow => {
+      const build = BUILDS.find((one) => one.id === piece.build_id);
+      if (build?.creator_id !== reader) refuse("You can attach only your own work.");
+      if (build?.status === "draft" && !piece.snapshot) refuse("Work from a draft needs a copy taken when it is attached.");
+      return { comment_id: id, position, kind: piece.kind, build_id: piece.build_id ?? null, session_key: piece.session_key ?? null, node_id: piece.node_id ?? null, removed: null, snapshot: build?.status === "draft" ? (piece.snapshot ?? null) : null };
+    });
+    comments.push({ id, build_id: sent.build_id, node_id: sent.node_id ?? null, parent_id: sent.parent_id ?? null, author_id: reader, body, is_hidden: false, created_at: now(), edited_at: null, work_kind: null, session_key: sent.session_key ?? null, part_key: sent.part_key ?? null, snapshot: null, media_path: null, media_kind: null, used_at: null, used_by: null, deleted_at: null });
+    commentWork.push(...work);
+    return id;
+  }
+
+  /** A comment with replies is kept as "Comment deleted", with nothing on it; any other goes, and its work with it. */
+  function delete_build_comment({ _comment_id }: Json): "kept" | "deleted" {
+    const at = comments.findIndex((row) => row.id === _comment_id);
+    if (at < 0 || comments[at].author_id !== reader) refuse("That comment is not yours to delete.", "42501");
+    const kept = comments.some((row) => row.parent_id === _comment_id);
+    if (kept) Object.assign(comments[at], { deleted_at: now(), body: "", node_id: null, session_key: null, part_key: null });
+    else comments.splice(at, 1);
+    for (let i = commentWork.length - 1; i >= 0; i--) if (commentWork[i].comment_id === _comment_id) commentWork.splice(i, 1);
+    return kept ? "kept" : "deleted";
+  }
+
+  return { tables: { reposts, posts, attachments, comments, commentWork }, rpcs: { toggle_repost, create_repost, add_to_thread, delete_own_post, remove_my_work, get_repost_state, get_repost_cards, add_build_comment, delete_build_comment, ...sampleFeeds({ reposts, posts, attachments }, reader) } };
 }

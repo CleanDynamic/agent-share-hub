@@ -13,6 +13,7 @@ const me = vi.hoisted(() => ({ id: "a-reader" as string | null }));
 const saved = vi.hoisted(() => ({ toggle: vi.fn() }));
 const copied = vi.hoisted(() => ({ text: "" }));
 const repost = vi.hoisted(() => ({ open: vi.fn() }));
+const talk = vi.hoisted(() => ({ rows: [] as unknown[], counts: {} as Record<string, { comments: number; suggestions: number }> }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isLoggedIn: me.id !== null, user: me.id ? { id: me.id } : null }) }));
 vi.mock("@/lib/theme/motion", async (original) => ({ ...(await original<typeof import("@/lib/theme/motion")>()), prefersReducedMotion: () => true }));
 vi.mock("@/hooks/useSavedPieces", () => ({ useSavedPieces: () => (me.id ? { isSaved: () => false, toggle: saved.toggle } : null) }));
@@ -20,8 +21,8 @@ vi.mock("@/lib/connect/copyText", () => ({ copyText: async (text: string) => ((c
 vi.mock("@/components/reposts/useRepostActions", () => ({ useRepostActions: () => (target: unknown) => ({ on: false, count: 2, known: true, onPress: () => repost.open(target) }) }));
 vi.mock("@/hooks/useBuildComments", async (original) => ({
   ...(await original<typeof import("@/hooks/useBuildComments")>()),
-  useCommentPages: () => ({ data: { pages: [{ rows: [], workAvailable: true }] }, isPending: false, isLoading: false, isError: false, hasNextPage: false }),
-  usePartCommentCounts: () => ({ data: { node: {}, session: { [S.engine]: { comments: 3, suggestions: 0 } }, part: {} } }),
+  useCommentPages: () => ({ data: { pages: [{ rows: talk.rows, workAvailable: true }] }, isPending: false, isLoading: false, isError: false, hasNextPage: false }),
+  usePartCommentCounts: () => ({ data: { node: talk.counts, session: { [S.engine]: { comments: 3, suggestions: 0 } }, part: {} } }),
 }));
 
 function Page({ start }: { start: ViewerStart }) {
@@ -228,6 +229,87 @@ describe("between a step and its session", () => {
   });
 });
 
+describe("Comment and Repost under each step", () => {
+  const four = view.steps.find((entry) => entry.step.number === "4")!.step.id;
+  const foot = (viewer: HTMLElement, at: number) => within(viewer).getAllByTestId("step-foot")[at];
+  const names = (at: HTMLElement) => within(at).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+  const conversation = () => document.getElementById("session-viewer-comments")!;
+  const heading = () => within(conversation()).getByRole("heading").textContent;
+  const box = () => within(conversation()).getByRole<HTMLTextAreaElement>("textbox");
+  beforeEach(() => {
+    talk.rows = [1, 2, 3].map((n) => ({ id: `c${n}`, buildId: source().build.id, nodeId: four, parentId: null, authorId: "tom", author: { id: "tom", username: "tom", displayName: "Tom", avatarUrl: null }, body: `Said ${n}`, isHidden: false, createdAt: `2026-12-0${n}T10:00:00Z`, editedAt: null }));
+    talk.counts = { [four]: { comments: 3, suggestions: 0 } };
+  });
+  afterEach(() => {
+    talk.rows = [];
+    talk.counts = {};
+  });
+
+  it("says each step's own counts, nothing at nought, and names the step", async () => {
+    const viewer = await open();
+    expect(foot(viewer, 0).textContent).toBe("Comment3Repost2");
+    expect(names(foot(viewer, 0))).toEqual(["Comment on Step 4, 3 comments", "Repost Step 4, 2 reposts"]);
+    expect(foot(viewer, 1).textContent).toBe("CommentRepost2");
+    fireEvent.click(within(foot(viewer, 1)).getByRole("button", { name: /^Repost Step 5/ }));
+    expect(repost.open).toHaveBeenCalledWith({ kind: "step", buildId: source().build.id, nodeId: view.steps.find((entry) => entry.step.number === "5")!.step.id });
+  });
+
+  it("has Comment alone until reposts are live", async () => {
+    learnReposts(false);
+    const viewer = await open();
+    expect(names(foot(viewer, 0))).toEqual(["Comment on Step 4, 3 comments"]);
+  });
+
+  it("puts the step's conversation where the session's was, keeps what is typed in each, and goes back", async () => {
+    const viewer = await open();
+    expect(heading()).toBe("No comments on this session");
+    expect(within(conversation()).queryByRole("button", { name: "Back to the session" })).toBeNull();
+    fireEvent.change(box(), { target: { value: "About all of it" } });
+    fireEvent.click(within(foot(viewer, 0)).getByRole("button", { name: /^Comment/ }));
+    expect(heading()).toBe("3 comments on Step 4");
+    expect(box().getAttribute("aria-label")).toBe("Comment on Step 4");
+    expect(box().value).toBe("");
+    expect(document.activeElement).toBe(box());
+    fireEvent.change(box(), { target: { value: "About the engine" } });
+    fireEvent.click(within(conversation()).getAllByRole("button", { name: "Reply" })[1]);
+    fireEvent.change(within(conversation()).getByRole("textbox", { name: "Reply to Tom" }), { target: { value: "Half a reply" } });
+    // Scrolling never switches it.
+    fireEvent.scroll(within(viewer).getByTestId("session-scroll"));
+    expect(heading()).toBe("3 comments on Step 4");
+    fireEvent.click(within(conversation()).getByRole("button", { name: "Back to the session" }));
+    expect(heading()).toBe("No comments on this session");
+    expect(document.activeElement).toBe(within(conversation()).getByRole("heading"));
+    expect(box().value).toBe("About all of it");
+    fireEvent.click(within(foot(viewer, 0)).getByRole("button", { name: /^Comment/ }));
+    expect(within(conversation()).getAllByRole<HTMLTextAreaElement>("textbox").map((one) => one.value)).toEqual(["About the engine", "Half a reply"]);
+  });
+
+  it("goes back to the session's conversation with another session", async () => {
+    const viewer = await open();
+    fireEvent.click(within(foot(viewer, 0)).getByRole("button", { name: /^Comment/ }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Next session" }));
+    expect(heading()).toBe("No comments on this session");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Previous session" }));
+    expect(heading()).toBe("No comments on this session");
+  });
+
+  it("opens as a sheet on a phone, and closing it gives the focus back to the step's Comment", async () => {
+    width(390);
+    const viewer = await open();
+    const press = within(foot(viewer, 0)).getByRole("button", { name: /^Comment/ });
+    fireEvent.click(press);
+    expect(await screen.findByRole("dialog", { name: "Step 4, Write the engine from the rules table" })).toBeTruthy();
+    expect(heading()).toBe("3 comments on Step 4");
+    fireEvent.click(within(conversation()).getByRole("button", { name: "Back to the session" }));
+    expect(heading()).toBe("No comments on this session");
+    // The sheet is the session's again, as what is under it is.
+    expect(screen.getAllByRole("dialog", { name: "Session 3, The engine" })).toHaveLength(2);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(document.getElementById("session-viewer-comments")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(press));
+  });
+});
+
 describe("the session's own row", () => {
   it("in the panel: what it is, who built it, Repost, Copy and Save, and the box for a comment on the session", async () => {
     const viewer = await open();
@@ -236,7 +318,7 @@ describe("the session's own row", () => {
     expect(within(panel).getByText("Amara Bennett")).toBeTruthy();
     expect(within(panel).getByTestId("session-build").getAttribute("href")).toMatch(/#session-/);
     const actions = within(panel).getByRole("group", { name: "Actions" });
-    expect(within(actions).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Repost, 2 reposts", "Copy", "Save"]);
+    expect(within(actions).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Repost Session 3, 2 reposts", "Copy", "Save"]);
     expect(within(panel).getByText("No comments on this session")).toBeTruthy();
     expect(within(panel).getByPlaceholderText("Comment on Session 3")).toBeTruthy();
     fireEvent.click(within(actions).getByRole("button", { name: "Save" }));
@@ -259,7 +341,7 @@ describe("the session's own row", () => {
     const viewer = await open();
     const foot = within(viewer).getByTestId("session-foot");
     expect(foot.textContent).toContain("Session 3 · The engine");
-    expect(within(foot).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Comment on Session 3, 3 comments", "Repost, 2 reposts", "Copy", "Save"]);
+    expect(within(foot).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Comment on Session 3, 3 comments", "Repost Session 3, 2 reposts", "Copy", "Save"]);
     expect(within(viewer).queryByRole("complementary")).toBeNull();
     fireEvent.click(within(foot).getByRole("button", { name: /^Comment/ }));
     expect(await screen.findByPlaceholderText("Comment on Session 3")).toBeTruthy();

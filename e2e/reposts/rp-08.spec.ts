@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 import { readSample } from "./sample";
-import { SCENES, allDrawn, openStep, session, sessionScroll, stepSays, stepViewer } from "./scenes";
+import { SCENES, allDrawn, openSession, openStep, session, sessionScroll, stepSays, stepViewer } from "./scenes";
 import { DESKTOP, PHONE, SIZES, noSideways, openCommunity, repostWindow, said, words, type Size } from "./shared";
 
 const OUT = "design/audits/rp/rp-08";
@@ -145,6 +145,62 @@ for (const size of SIZES) {
       await expect(session(page)).toHaveCount(0);
       await expect(stepViewer(page)).toHaveCount(0);
       await expect(page).toHaveURL(HERE);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    });
+  });
+}
+
+for (const size of SIZES) {
+  test.describe(size.name, () => {
+    test("under each step of a session, its own Comment and Repost", async ({ browser }) => {
+      test.setTimeout(150_000);
+      const { ctx, page, errors } = await openCommunity(browser, size);
+      await openSession(page, size);
+      const foot = page.getByTestId("step-foot").first();
+      await expect(foot).toHaveText(/^Comment\s*3\s*Repost\s*4$/);
+      await expect(page.getByTestId("step-foot").nth(1)).toHaveText(/^Comment\s*Repost\s*1$/);
+      const heading = page.locator("#session-viewer-comments-heading");
+      const box = page.locator("#session-viewer-comments [data-comment-words]").first();
+
+      // Something typed about the session, then the step's conversation, and scrolling leaves it alone.
+      if (size.phone) await page.getByTestId("session-comment").tap();
+      await expect(heading).toHaveText("No comments on this session");
+      await box.fill("About all of it");
+      if (size.phone) await page.goBack();
+      await foot.getByRole("button", { name: "Comment on Step 4, 3 comments" }).click();
+      await expect(heading).toHaveText("3 comments on Step 4");
+      await expect(box).toBeFocused();
+      await box.fill("About the engine");
+      if (!size.phone) {
+        await sessionScroll(page).evaluate((node) => (node.scrollTop = node.scrollHeight));
+        await expect(page.getByTestId("session-reading")).toHaveText("Step 6 · 3 of 3");
+        await expect(heading).toHaveText("3 comments on Step 4");
+      }
+      await page.getByRole("button", { name: "Back to the session" }).click();
+      await expect(heading).toHaveText("No comments on this session");
+      await expect(heading).toBeFocused();
+      await expect(box).toHaveValue("About all of it");
+      if (size.phone) await page.goBack();
+      await expect(heading).toHaveCount(size.phone ? 0 : 1);
+      await foot.getByRole("button", { name: /^Comment on Step 4/ }).click();
+      await expect(box).toHaveValue("About the engine");
+
+      // Posted to the step: its count is one more, and the box is empty.
+      await page.locator("#session-viewer-comments").getByRole("button", { name: "Post", exact: true }).click();
+      await expect(heading).toHaveText("4 comments on Step 4");
+      await expect(box).toHaveValue("");
+      if (size.phone) await page.goBack();
+      await expect(foot.getByRole("button", { name: "Comment on Step 4, 4 comments" })).toBeVisible();
+
+      // Repost, for this step.
+      await foot.getByRole("button", { name: "Repost Step 4, 4 reposts" }).click();
+      const window = repostWindow(page);
+      await expect(window.getByTestId("original-step")).toContainText("Write the engine from the rules table");
+      await window.getByRole("button", { name: "Repost", exact: true }).click();
+      await expect(window).toHaveCount(0);
+      await expect(foot.getByRole("button", { name: "Undo repost of Step 4, 5 reposts" })).toBeVisible();
+      await expect(session(page)).toBeVisible();
       expect(errors).toEqual([]);
       await ctx.close();
     });

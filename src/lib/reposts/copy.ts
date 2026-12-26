@@ -2,6 +2,9 @@
 export const REPOST_COPY = {
   repost: "Repost",
   undo: "Undo repost",
+  /** RP-08: where more than one thing can be reposted, which: "Repost Step 4". */
+  repostOf: (name: string) => `Repost ${name}`,
+  undoOf: (name: string) => `Undo repost of ${name}`,
   noun: ["repost", "reposts"],
   /** RP-01: Rebuild, first in a card's More, and its count on the build line. */
   rebuild: "Rebuild",

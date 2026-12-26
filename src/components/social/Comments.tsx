@@ -120,6 +120,7 @@ import {
   type WorkDraft,
 } from "./CommentWork";
 import { GrowingCommentBox } from "./GrowingCommentBox";
+import { useKept, useKeptState } from "./keptWords";
 import { placeOf, type CommentRequest, type PieceDirectory } from "./pieces";
 
 /** How far below the screen the section starts asking for its comments. */
@@ -142,6 +143,8 @@ export interface CommentScope {
   head: (comments: number, suggestions: number) => string;
   /** The address signing in returns to: "#node-<id>", "#session-<key>", "#comment-<id>". */
   back: string;
+  /** RP-08: at the right of the heading, the way to the conversation this one took the place of. */
+  beside?: { words: string; onPress: () => void };
 }
 
 export interface CommentsProps {
@@ -343,6 +346,10 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     waiting.forEach(posted);
     setWaiting([]);
   };
+  /* RP-08: another conversation can take this one's place at a press, so those still waiting go in as it leaves. */
+  const leaving = useRef(bringIn);
+  leaving.current = bringIn;
+  useEffect(() => () => leaving.current(), []);
   useLiveComments(build.id, viewerId, near && pages.data !== undefined, (comment) => {
     if (pages.hasNextPage || rows.some((row) => row.id === comment.id)) return;
     const writing = [...(sectionRef.current?.querySelectorAll("textarea") ?? [])].some((box) => box.value.trim().length > 0);
@@ -475,12 +482,16 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
       style={{ display: "flex", flexDirection: "column", gap: sheet ? 0 : inViewer ? HEAD.boxBelow : SPACE.md, scrollMarginTop: SPACE.md, ...(sheet ? { flex: 1, minHeight: 0 } : null) }}
     >
       {/* Synth 08: the heading is the fact ("4 comments"), 20/600; nothing before the first read says a number. VW-01: in a viewer, the panel's. */}
-      <h2
-        id={`${id}-heading`}
-        style={{ fontFamily: FIGTREE, ...(inViewer ? { fontSize: HEAD.headingSize, fontWeight: HEAD.headingWeight, lineHeight: `${HEAD.headingLine}px` } : { fontSize: 20, fontWeight: 600, lineHeight: "24px" }), color: t.text, margin: 0, ...(sheet ? { padding: `0 ${sheet.side}px`, flexShrink: 0 } : null) }}
-      >
-        {fact}
-      </h2>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: SPACE.sm, ...(sheet ? { padding: `0 ${sheet.side}px`, flexShrink: 0 } : null) }}>
+        <h2
+          id={`${id}-heading`}
+          tabIndex={-1}
+          style={{ fontFamily: FIGTREE, ...(inViewer ? { fontSize: HEAD.headingSize, fontWeight: HEAD.headingWeight, lineHeight: `${HEAD.headingLine}px` } : { fontSize: 20, fontWeight: 600, lineHeight: "24px" }), color: t.text, margin: 0, flex: "1 1 auto", outline: "none" }}
+        >
+          {fact}
+        </h2>
+        {scope?.beside ? <Beside {...scope.beside} /> : null}
+      </div>
 
       {/* CN-12: with no comments, where the piece is talked about and rebuilt instead, then the box. */}
       {pages.data && shown === 0 && elsewhere && elsewhere.length > 0 ? (
@@ -538,6 +549,16 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   );
 }
 
+/** RP-08: a quiet link at the right of the heading. */
+function Beside({ words, onPress }: { words: string; onPress: () => void }) {
+  const { state, handlers } = useInteractive<HTMLButtonElement>();
+  return (
+    <button type="button" data-hit="" data-testid="comments-beside" onClick={onPress} {...handlers} style={{ appearance: "none", border: 0, background: "none", margin: 0, padding: 0, fontFamily: FIGTREE, fontSize: 13, lineHeight: `${HEAD.headingLine}px`, color: state.hovered ? t.text : t.text2, textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer", borderRadius: r.chip, ...ring(state.focusVisible) }}>
+      {words}
+    </button>
+  );
+}
+
 /* ────────────────────────────────────────────────────────────────────────────
    The composer
    ──────────────────────────────────────────────────────────────────────────── */
@@ -576,7 +597,7 @@ function Composer({
   onSubmit: (input: ComposerPost) => Promise<void>;
   onRefused: (error: unknown) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useKeptState("box", "");
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
@@ -773,7 +794,9 @@ function CommentList(props: ListProps) {
 }
 
 function Thread({ thread, ...props }: { thread: CommentThread } & ListProps) {
-  const [replying, setReplying] = useState(false);
+  const replyKey = `reply ${thread.id}`;
+  const kept = useKept<string>(replyKey);
+  const [replying, setReplying] = useState(() => kept.read() !== undefined);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
@@ -805,6 +828,7 @@ function Thread({ thread, ...props }: { thread: CommentThread } & ListProps) {
           {replying ? (
             <li>
               <InlineBox
+                keep={replyKey}
                 slug={props.slug}
                 label={`Reply to ${nameOf(thread)}`}
                 submitLabel="Post reply"
@@ -846,7 +870,9 @@ function CommentItem({
   onReplyPress?: () => void;
   onDelete: () => void;
 } & Pick<ListProps, "directory" | "slug" | "viewerId" | "canWrite" | "onEdit" | "onReport" | "onRefused" | "ringedId" | "onUseThis" | "aboutStep">) {
-  const [editing, setEditing] = useState(false);
+  const editKey = `edit ${comment.id}`;
+  const kept = useKept<string>(editKey);
+  const [editing, setEditing] = useState(() => kept.read() !== undefined);
   const phone = useIsPhone();
   const own = viewerId !== null && viewerId === comment.authorId;
   // RC-P17b: a signed-in reader may report somebody else's comment, unless an
@@ -924,6 +950,7 @@ function CommentItem({
 
         {editing ? (
           <InlineBox
+            keep={editKey}
             slug={slug}
             label="Edit your comment"
             submitLabel="Save"
@@ -986,6 +1013,7 @@ function CommentItem({
 
 /** A reply or an edit, in place: a box, a secondary submit, a tertiary Cancel. */
 function InlineBox({
+  keep,
   slug,
   label,
   submitLabel,
@@ -994,6 +1022,8 @@ function InlineBox({
   onSubmit,
   onRefused,
 }: {
+  /** The name its words are kept under. */
+  keep: string;
   slug: string;
   label: string;
   submitLabel: string;
@@ -1002,7 +1032,7 @@ function InlineBox({
   onSubmit: (text: string) => Promise<void>;
   onRefused: (error: unknown) => void;
 }) {
-  const [text, setText] = useState(initial);
+  const [text, setText, drop] = useKeptState(keep, initial);
   const [sending, setSending] = useState(false);
   const phone = useIsPhone();
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
@@ -1019,6 +1049,7 @@ function InlineBox({
     setSending(true);
     try {
       await onSubmit(text);
+      drop();
     } catch (error) {
       onRefused(error);
     } finally {
@@ -1034,7 +1065,7 @@ function InlineBox({
         <Button type="submit" variant="outline" disabled={empty || sending} style={secondary(phone)}>
           {submitLabel}
         </Button>
-        <Button type="button" variant="ghost" onClick={onCancel} style={{ minHeight: target(phone) }}>
+        <Button type="button" variant="ghost" onClick={() => (drop(), onCancel())} style={{ minHeight: target(phone) }}>
           Cancel
         </Button>
       </div>
