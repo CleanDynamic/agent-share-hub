@@ -8,6 +8,7 @@ const stand = vi.hoisted(() => ({
   rows: [] as unknown[],
   rpcs: [] as { fn: string; params: Record<string, unknown> }[],
   reads: [] as string[],
+  reposts: [] as unknown[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -19,21 +20,15 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-vi.mock("@/lib/social/types", () => {
-  const chain = (table: string) => {
-    const query = {
-      select: () => query,
-      in: () => query,
-      limit: async () => {
-        stand.reads.push(table);
-        if (table === "build_profile_display") return { data: [{ build_id: "b1", display: "map" }], error: null };
-        return { data: [], error: null };
-      },
-    };
-    return query;
-  };
-  return { db: { from: chain } };
-});
+vi.mock("@/lib/openbuilds/types", async (original) => ({
+  ...(await original<object>()),
+  db: {
+    from: (table: string) => {
+      const query = { select: () => query, in: () => query, limit: async () => (stand.reads.push(table), { data: table === "reposts" ? stand.reposts : table === "build_profile_display" ? [{ build_id: "b1", display: "map" }] : [], error: null }) };
+      return query;
+    },
+  },
+}));
 
 vi.mock("@/lib/build/gallery", () => ({
   getGalleryBuildsByIds: vi.fn(async (ids: string[]) => {
@@ -145,5 +140,37 @@ describe("what get_profile_feed never returns", () => {
 
   it("never reads saves", () => {
     expect(feed).not.toMatch(/saved/);
+  });
+});
+
+describe("a profile's plain reposts (RP-03)", () => {
+  beforeEach(() => {
+    stand.reposts = [
+      { id: "x1", target_kind: "build", build_id: "b1", session_key: null, node_id: null, post_id: null, first_at: "2026-12-24T14:00:00Z" },
+      { id: "x2", target_kind: "step", build_id: "b1", session_key: null, node_id: "n1", post_id: null, first_at: "2026-12-24T13:00:00Z" },
+      { id: "x3", target_kind: "post", build_id: null, session_key: null, node_id: null, post_id: "t1", first_at: "2026-12-24T12:00:00Z" },
+      { id: "x4", target_kind: "build", build_id: "gone", session_key: null, node_id: null, post_id: null, first_at: "2026-12-24T11:00:00Z" },
+    ];
+    stand.rows = [row("repost", "x1", "2026-12-24T14:00:00Z"), row("repost", "x2", "2026-12-24T13:00:00Z"), row("topic", "t2", "2026-12-24T12:30:00Z"), row("repost", "x3", "2026-12-24T12:00:00Z"), row("repost", "x4", "2026-12-24T11:00:00Z")];
+  });
+
+  it("reads what each one passed on, in its place, with the posts in the page's one read", async () => {
+    const page = await getProfileFeed("tom");
+    expect(page.items.map((item) => [item.kind, item.id, item.at])).toEqual([
+      ["repost", "x1", "2026-12-24T14:00:00Z"],
+      ["repost", "x2", "2026-12-24T13:00:00Z"],
+      ["topic", "t2", "2026-12-24T12:30:00Z"],
+      ["repost", "x3", "2026-12-24T12:00:00Z"],
+    ]);
+    expect(page.items[0]).toMatchObject({ repost: { of: "build", build: { id: "b1" } }, post: null });
+    expect(page.items[1]).toMatchObject({ repost: { of: "piece", piece: { target: { kind: "step", buildId: "b1", nodeId: "n1" } } } });
+    expect(page.items[3]).toMatchObject({ repost: { of: "post", postId: "t1" }, post: { id: "t1" } });
+    expect(stand.reads.filter((read) => read.startsWith("posts:"))).toEqual(["posts:t2,t1"]);
+  });
+
+  it("asks the function for Reposts by name, and leaves out what isn't there any more", async () => {
+    const page = await getProfileFeed("tom", { filter: "reposts" });
+    expect(stand.rpcs.at(-1)?.params.p_filter).toBe("reposts");
+    expect(page.items.some((item) => item.id === "x4")).toBe(false);
   });
 });

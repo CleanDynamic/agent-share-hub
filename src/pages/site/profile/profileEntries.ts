@@ -9,7 +9,9 @@ import type { RowEngagement } from "@/components/social/EngagementRow";
 import type { BuildMap } from "@/lib/build/buildsMaps";
 import type { BuildsTableBuild, GalleryPostBuild } from "@/lib/build/gallery";
 import type { CardExtras } from "@/lib/openbuilds/cardWork";
-import type { ProfileFeedItem } from "@/lib/profile/getProfileFeed";
+import type { ProfileFeedItem, ProfileRepostItem } from "@/lib/profile/getProfileFeed";
+import type { RepostAction } from "@/lib/reposts/live";
+import type { RepostTarget } from "@/lib/reposts/types";
 import type { BuildDisplay } from "@/lib/profile/settings";
 import { cardOf } from "@/pages/site/builds/mapsModel";
 
@@ -22,6 +24,8 @@ export interface EntryContext {
   extras: CardExtras;
   srcByPath: MediaSrcMap;
   engagement: (buildId: string) => RowEngagement | undefined;
+  /** RP-03: each thing's Repost. */
+  repost?: (target: RepostTarget) => RepostAction | undefined;
   /** The Maps read so far, by build id. */
   maps: ReadonlyMap<string, BuildMap>;
   /** The Maps' read failed. */
@@ -48,6 +52,33 @@ export function tableBuildOf(build: GalleryPostBuild, maker: EntryContext["maker
 /** Whether the build has a first post to show: its write-up's thread. */
 export const hasFirstPost = (build: Pick<GalleryPostBuild, "post_doc">): boolean => Boolean(build.post_doc);
 
+/** RP-03: a plain repost: the line names the profile's owner, and the card is the thing's own. */
+function repostEntryOf(item: ProfileRepostItem, context: EntryContext): FeedEntry {
+  const { repost, post } = item;
+  const { maker } = context;
+  const base = { kind: "repost" as const, key: item.key, id: item.id, pinned: false, reposted: { people: [{ id: maker.id, handle: maker.handle, name: maker.name, avatarUrl: maker.avatarUrl, at: item.at }], count: 1 } };
+  if (repost.of === "piece") {
+    return { ...base, heading: repost.piece.build.title || "Untitled build", builderId: repost.piece.builder.id, repost: context.repost?.(repost.piece.target), of: { kind: "piece", piece: { ...repost.piece, reposted: base.reposted } } };
+  }
+  if (repost.of === "post" && post) {
+    const to = post.parentId ? replyHref(post.rootId, post.id) : topicHref(post.id);
+    const card = toCardData(post, { ...context.extras, now: context.now, hrefOf: () => to, strip: !post.parentId });
+    return { ...base, heading: card.heading || "Untitled post", builderId: post.authorId, repost: context.repost?.({ kind: "post", postId: post.id }), of: { kind: "post", card } };
+  }
+  const { build, builder } = repost as Extract<typeof repost, { of: "build" }>;
+  const action = context.repost?.({ kind: "build", buildId: build.id });
+  return {
+    ...base,
+    heading: build.title || "Untitled build",
+    builderId: builder.id,
+    repost: action,
+    of: {
+      kind: "build",
+      post: { build, srcByPath: context.srcByPath, makerHandle: builder.handle, makerName: builder.name ?? builder.handle ?? "Someone", makerAvatar: builder.avatarUrl, modelsUsed: build.models_used ?? [], classification: build.classifiedAs ?? null, engagement: context.engagement(build.id), repost: action },
+    },
+  };
+}
+
 export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry {
   const pinned = item.pinned !== null;
   switch (item.kind) {
@@ -71,10 +102,13 @@ export function entryOf(item: ProfileFeedItem, context: EntryContext): FeedEntry
           modelsUsed: build.models_used ?? [],
           classification: build.classifiedAs ?? null,
           engagement: context.engagement(build.id),
+          repost: context.repost?.({ kind: "build", buildId: build.id }),
         },
         map: cardOf(tableBuildOf(build, context.maker), context.maps.get(build.id), context.now, context.mapsFailed),
       };
     }
+    case "repost":
+      return repostEntryOf(item, context);
     case "topic": {
       const card = toCardData(item.post, { ...context.extras, now: context.now, hrefOf: () => topicHref(item.post.id), strip: true });
       return { kind: "topic", key: item.key, id: item.id, heading: card.heading || "Untitled post", pinned, card };

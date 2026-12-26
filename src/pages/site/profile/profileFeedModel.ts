@@ -1,6 +1,7 @@
 /* UX-10: the profile as a feed. The pure rules the head, the feed and the side column follow: what each line says, what drops
    out, which filter options show, how a build is drawn. NOTHING HERE FETCHES. */
 
+import type { ProfileFilter } from "@/lib/profile/getProfileFeed";
 import type { BuildDisplay, FeedFilter } from "@/lib/profile/settings";
 
 /** 1,284: `en-GB` grouping everywhere a count is printed. */
@@ -86,14 +87,15 @@ export const privateLine = (handle: string): string => `@${handle}'s profile is 
 
 /* ── the feed ── */
 
-/** CN-10 H18: the page's filters: the owner can open on any of `FeedFilter`; Suggestions is only ever chosen. */
-export type ShownFilter = FeedFilter | "suggestions";
+/** CN-10 H18: the page's filters: the owner can open on any of `FeedFilter`; Suggestions, and RP-03's Reposts, are only ever chosen. */
+export type ShownFilter = ProfileFilter | "suggestions";
 
 export const FEED_OPTIONS: readonly { value: ShownFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "builds", label: "Builds" },
   { value: "topics", label: "Posts" },
   { value: "replies", label: "Replies" },
+  { value: "reposts", label: "Reposts" },
   { value: "suggestions", label: "Suggestions" },
 ];
 
@@ -104,11 +106,13 @@ export interface KindCounts {
   notes: number;
   /** CN-10: theirs that a builder used. Absent: not known, so not offered. */
   suggestions?: number;
+  /** RP-03: whether they have a plain repost. Absent: not known, or reposts aren't live, so not offered. */
+  reposts?: boolean;
 }
 
-/** The filter's options: an option with no items is hidden, All never is. Unknown counts hide nothing but Suggestions. Synth 12: no Notes. */
+/** The filter's options: an option with no items is hidden, All never is. Unknown counts hide nothing but Suggestions and Reposts. Synth 12: no Notes. */
 export function feedOptions(counts: KindCounts | null): { value: ShownFilter; label: string }[] {
-  return FEED_OPTIONS.filter((option) => option.value === "all" || (option.value === "suggestions" ? (counts?.suggestions ?? 0) > 0 : !counts || counts[option.value as keyof KindCounts] > 0));
+  return FEED_OPTIONS.filter((option) => option.value === "all" || (option.value === "reposts" ? counts?.reposts === true : option.value === "suggestions" ? (counts?.suggestions ?? 0) > 0 : !counts || (counts[option.value as Exclude<keyof KindCounts, "reposts">] ?? 0) > 0));
 }
 
 /** The filter the feed opens on: `?show=` wins, then the owner's, then All; an option that is hidden falls back to All. */
@@ -139,6 +143,8 @@ export function emptyFeed(filter: ShownFilter, own: boolean): EmptyFeed {
       return { line: "No posts yet.", action: own ? { label: "New post", to: "/openbuilds?new=1" } : null };
     case "replies":
       return { line: "No replies yet.", action: null };
+    case "reposts":
+      return { line: "No reposts yet.", action: null };
     case "notes":
       return { line: "No notes yet.", action: null };
     default:

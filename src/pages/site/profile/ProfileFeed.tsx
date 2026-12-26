@@ -18,7 +18,7 @@
 
 import { PageEmpty, PageState } from "@/components/pagestate/PageState";
 import { readOf, type ReadLike } from "@/components/pagestate/pageStateModel";
-import type { CSSProperties, ReactNode } from "react";
+import { Suspense, lazy, type CSSProperties, type ReactNode } from "react";
 
 import { PostControl } from "@/components/post/postControls";
 import { PostCard } from "@/components/post/PostCard";
@@ -34,11 +34,17 @@ import { FIGTREE } from "@/lib/theme/type";
 import { MapCard, type MapCardView } from "@/pages/site/builds/BuildsMapsView";
 
 import { useIsPhone } from "@/components/shell/useMinWidth";
+import { RepostLine } from "@/components/reposts/RepostLine";
+import type { RepostedPiece } from "@/lib/feed/getBuildFeed";
+import type { Reposters } from "@/lib/reposts/line";
+import type { RepostAction } from "@/lib/reposts/live";
 
 import { ProfileFeedPhone } from "./ProfilePhone";
 import type { EmptyFeed } from "./profileFeedModel";
 
-export type FeedFilterValue = "all" | "builds" | "topics" | "replies" | "notes" | "suggestions";
+const PieceCard = lazy(() => import("@/components/reposts/PieceCard"));
+
+export type FeedFilterValue = "all" | "builds" | "topics" | "replies" | "notes" | "reposts" | "suggestions";
 export type BuildDisplayValue = "first_post" | "map";
 
 interface EntryBase {
@@ -79,7 +85,19 @@ export interface SuggestionEntry extends EntryBase {
   line: string;
 }
 
-export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry | SuggestionEntry;
+/** RP-03: something they reposted without words: its own card, with the line over it. It has no menu: it is not theirs to pin. */
+export interface RepostEntry extends EntryBase {
+  kind: "repost";
+  reposted: Reposters;
+  builderId: string;
+  repost?: RepostAction;
+  of: { kind: "build"; post: Omit<FeedPostProps, "now"> } | { kind: "post"; card: PostCardData } | { kind: "piece"; piece: RepostedPiece };
+}
+
+export type FeedEntry = BuildEntry | TopicEntry | ReplyEntry | RepostEntry | SuggestionEntry;
+
+/** Whether an item has a menu on its owner's profile. */
+export const hasMenu = (entry: FeedEntry): boolean => entry.kind !== "suggestion" && entry.kind !== "repost";
 
 export interface ProfileFeedProps {
   filter: FeedFilterValue;
@@ -186,6 +204,28 @@ export function UsedSuggestionRow({ entry, phone = false }: { entry: SuggestionE
   );
 }
 
+/** RP-03: a repost on a profile, at either size: the line, then the card the thing has everywhere else. */
+export function RepostCard({ entry, now, phone = false }: { entry: RepostEntry; now: number; phone?: boolean }) {
+  const { of } = entry;
+  const line = <RepostLine reposted={entry.reposted} size={phone ? "phone" : "desktop"} now={now} builderId={entry.builderId} repost={entry.repost} />;
+  if (of.kind === "piece") {
+    return (
+      <>
+        {line}
+        <Suspense fallback={<div aria-busy="true" style={{ minHeight: 200 }} />}>
+          <PieceCard item={{ ...of.piece, reposted: entry.reposted }} size={phone ? "phone" : "desktop"} now={now} repost={entry.repost} />
+        </Suspense>
+      </>
+    );
+  }
+  return (
+    <>
+      {line}
+      {of.kind === "build" ? <FeedPost {...of.post} phoneFeed={phone || undefined} now={now} /> : <PostCard card={of.card} headingLevel={2} phone={phone ? "home" : undefined} />}
+    </>
+  );
+}
+
 function Card({ entry, now }: { entry: FeedEntry; now: number }) {
   switch (entry.kind) {
     case "build":
@@ -203,6 +243,12 @@ function Card({ entry, now }: { entry: FeedEntry; now: number }) {
     case "reply":
       // G12: the feed sits right under the profile's h1, so a post's heading is an h2.
       return <PostCard card={entry.card} headingLevel={2} />;
+    case "repost":
+      return (
+        <div style={{ paddingTop: 12, ...(entry.of.kind === "piece" ? { paddingBottom: 16 } : null) }}>
+          <RepostCard entry={entry} now={now} />
+        </div>
+      );
     case "suggestion":
       return <UsedSuggestionRow entry={entry} />;
   }
@@ -243,7 +289,7 @@ export function ProfileFeed(props: ProfileFeedProps) {
               <TopLine
                 entry={entry}
                 menu={
-                  isOwn && entry.kind !== "suggestion" ? (
+                  isOwn && hasMenu(entry) ? (
                     <ItemMenu
                       entry={entry}
                       canPin={props.canPin}
