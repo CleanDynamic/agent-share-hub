@@ -14,6 +14,8 @@ export interface RepostAction {
   on: boolean;
   count: number;
   onPress: () => void;
+  /** RP-03: whether the database has answered for it. Not yet, `on` is only a guess. */
+  known?: boolean;
 }
 
 /** null: nobody has asked yet. */

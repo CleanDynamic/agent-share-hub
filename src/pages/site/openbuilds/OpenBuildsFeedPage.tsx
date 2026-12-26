@@ -18,6 +18,7 @@ import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
 import { allFailed, type ReadLike } from "@/components/pagestate/pageStateModel";
 import { toCardData, topicHref } from "@/components/post/postCardModel";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAttachedBuildReposts } from "@/components/reposts/useAttachedBuildReposts";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { joinSpace, listMySpaces, listOpenSpaces, listPostCards, listRecentPostTimes } from "@/lib/openbuilds";
 import { listWaitingForFirstReply, listYourThreads } from "@/lib/openbuilds/follows";
@@ -129,14 +130,12 @@ export default function OpenBuildsFeedPage() {
 
   const pages = feed.data?.pages ?? [];
   const posts = pages.flatMap((page) => page.posts.map((post) => ({ post, extras: page.extras })));
-  const buildIds = posts.flatMap(({ post, extras }) => {
-    const id = toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, now, hrefOf: () => "" }).engagementBuild?.id;
-    return id ? [id] : [];
-  });
-  const engagement = useEngagement(buildIds);
+  const builds = posts.flatMap(({ post, extras }) => toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, now, hrefOf: () => "" }).engagementBuild ?? []);
+  const engagement = useEngagement(builds.map((build) => build.id));
+  const repost = useAttachedBuildReposts(builds);
   const items = posts.map(({ post, extras }) => {
     const card = toCardData(post, { work: extras.work, signed: extras.signed, digests: extras.digests, labelled: extras.labelled, now, hrefOf: (target) => topicHref(target.id) });
-    return { card, engagement: card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined };
+    return { card, engagement: card.engagementBuild ? { ...engagementFor(engagement, card.engagementBuild.id), repost: repost(card.engagementBuild.id) } : undefined };
   });
 
   const move = (next: Parameters<typeof feedSearch>[1]) => setParams(feedSearch(params, next, viewerId !== null), { replace: true });

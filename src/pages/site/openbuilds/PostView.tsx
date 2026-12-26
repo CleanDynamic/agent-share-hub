@@ -15,10 +15,9 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { FilterChip } from "@/components/brand/FilterChip";
 import { PhonePills } from "@/components/phone/PhonePills";
-import { ANSWERED_COPY, PostCard } from "@/components/post/PostCard";
+import { ANSWERED_COPY, PostCard, type PostCardProps } from "@/components/post/PostCard";
 import { PostControl } from "@/components/post/postControls";
 import type { PostCardData } from "@/components/post/postCardModel";
-import type { RowEngagement } from "@/components/social/EngagementRow";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SectionHead } from "@/components/vision/SectionHead";
 import type { StripTileData } from "@/components/vision/StepStripTiles";
@@ -64,7 +63,7 @@ export interface PostSideShared {
 export interface PostViewProps {
   crumbs: readonly { label: string; to: string }[];
   card: PostCardData;
-  engagement?: RowEngagement;
+  engagement?: PostCardProps["engagement"];
   /** UX-09 P8: Report in the topic's `···` menu (everyone but its author). */
   onReport?: () => void;
   /** UX-09 Q4: "Message @maya" in the topic's `···` menu (everyone but its author). */

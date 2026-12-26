@@ -12,10 +12,9 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { FilterChip } from "@/components/brand/FilterChip";
 import { Glyph } from "@/components/brand/Glyph";
-import { PostCard, type CardModeration } from "@/components/post/PostCard";
+import { PostCard, type CardModeration, type PostCardProps } from "@/components/post/PostCard";
 import { PostControl, PostPrimary } from "@/components/post/postControls";
 import type { PostCardData } from "@/components/post/postCardModel";
-import type { RowEngagement } from "@/components/social/EngagementRow";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { SectionHead } from "@/components/vision/SectionHead";
@@ -51,7 +50,7 @@ export interface FeedSpaceRow {
 
 export interface FeedItem {
   card: PostCardData;
-  engagement?: RowEngagement;
+  engagement?: PostCardProps["engagement"];
   moderation?: CardModeration;
 }
 

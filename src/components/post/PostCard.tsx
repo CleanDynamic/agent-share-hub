@@ -21,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ReferenceText } from "@/components/references/ReferenceText";
 import { tileBox, type StripTileData } from "@/components/vision/StepStripTiles";
 import { isChecking } from "@/lib/openbuilds/pending";
+import type { RepostAction } from "@/lib/reposts/live";
 import { PageLink as Link } from "@/lib/routing/PageLink";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
@@ -58,7 +59,7 @@ export interface PostCardProps {
   /** UX-06: what each step of an attached build is drawn inside (the post page's step menu). */
   renderTile?: (tile: StripTileData, inner: ReactNode) => ReactNode;
   moderation?: CardModeration;
-  engagement?: RowEngagement;
+  engagement?: RowEngagement & { /** RP-03: its Repost. */ repost?: RepostAction };
   /** UX-07: the topic's own Like, Reply and Save, drawn in the engagement row's place (Home, profiles). */
   topic?: TopicEngagementRowProps;
   /** UX-07 P4: the Library's compact card: the head, the heading and the first attachment, nothing else. */
@@ -447,7 +448,7 @@ export function PostCard({ card: full, clamp = true, page = false, headingLevel 
         {card.replies ? <RepliesStrip replies={card.replies} /> : null}
 
         {topic && !compact ? <TopicEngagementRow {...topic} phoneFeed={Boolean(phone) && !x} x={x} style={x ? topic.style : phone ? { marginTop: 0, ...topic.style } : { marginTop: 12, maxWidth: 425, justifyContent: "space-between", ...topic.style }} /> : null}
-        {!topic && !compact && engagement && card.engagementBuild ? <EngagementRow variant="card" build={card.engagementBuild} counts={engagement.counts} liked={engagement.liked} saved={engagement.saved} phoneFeed={Boolean(phone)} style={phone ? undefined : { marginTop: 12, maxWidth: 425, justifyContent: "space-between" }} /> : null}
+        {!topic && !compact && engagement && card.engagementBuild ? <EngagementRow variant="card" build={card.engagementBuild} counts={engagement.counts} liked={engagement.liked} saved={engagement.saved} repost={engagement.repost} phoneFeed={Boolean(phone)} style={phone ? undefined : { marginTop: 12, maxWidth: 425, justifyContent: "space-between" }} /> : null}
       </div>
     </article>
   );

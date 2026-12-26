@@ -34,6 +34,7 @@ import { headingOf, replyHref, toCardData } from "@/components/post/postCardMode
 import type { StripTileData } from "@/components/vision/StepStripTiles";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAttachedBuildReposts } from "@/components/reposts/useAttachedBuildReposts";
 import { engagementFor, useEngagement } from "@/hooks/useEngagement";
 import { reportError } from "@/lib/errors/report";
 import { getPost, hidePost, joinSpace, leaveSpace, likePost, pinPost, unlikePost, unpinPost, type PostThread } from "@/lib/openbuilds";
@@ -273,6 +274,7 @@ export default function PostPage() {
   const fresh = useNewReplies(rootId, viewerId);
   const card = shown ? toCardData(shown, { work: data.work, signed: data.signed, digests: new Map(), now, hrefOf: () => location.pathname, strip: false }) : null;
   const engagement = useEngagement(card?.engagementBuild ? [card.engagementBuild.id] : []);
+  const repost = useAttachedBuildReposts(card?.engagementBuild ? [card.engagementBuild] : []);
   /* CS-10: Answered, and the suggestions the builder took. Two columns the migration adds: until it is applied this reads `ready: false`
      and neither is offered. Read beside the thread; it needs only the posts' ids. */
   const pieceKey = ["posts", "pieceState", id, viewerId] as const;
@@ -612,7 +614,7 @@ export default function PostPage() {
               card={card}
               answerTo={viewerId ? buildReplyHref(shown.id) : signInTo}
               aiLabel={data.labelled?.has(shown.id) ? aiLabelLine(shown.author?.handle ?? null) : undefined}
-              engagement={card.engagementBuild ? engagementFor(engagement, card.engagementBuild.id) : undefined}
+              engagement={card.engagementBuild ? { ...engagementFor(engagement, card.engagementBuild.id), repost: repost(card.engagementBuild.id) } : undefined}
               renderTile={renderTile}
               onReport={shown.authorId === viewerId ? undefined : () => report(shown.id, shown.parentId ? "reply" : "topic")}
               onMessage={shown.parentId !== null || shown.authorId === viewerId || !shown.author?.handle ? undefined : { label: `Message @${shown.author.handle}`, onSelect: () => void messageAuthor(shown) }}
