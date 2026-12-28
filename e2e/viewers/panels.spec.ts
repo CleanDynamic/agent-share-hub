@@ -12,7 +12,7 @@ import { N, S, posted } from "../build-page/build";
 import { finishFilm } from "../picture-viewer/shared";
 import { STEP9_NOW, TOMS, sgComments } from "./fixture-suggestions";
 import { ENGINE_NOW, OUTPUTS, rebuild, rebuildNodes, viewerMedia, viewerNodes } from "./fixture-viewers";
-import { PANEL_PICTURES, READY, SIZES, VIEWER, WAITS, itemOf, openPage, pressPiece, pressSuggestion, pressWords, type Size, type ViewerKey } from "./shared";
+import { PANEL_PICTURES, READY, SIZES, VIEWER, WAITS, itemOf, loadOf, openPage, pressPiece, pressSuggestion, pressWords, type Size, type ViewerKey } from "./shared";
 
 const OUT = PANEL_PICTURES;
 const still = (page: Page, size: Size, name: string) => page.screenshot({ path: `${OUT}/panel-${size.phone ? "phone" : "desk"}-${name}.jpg`, type: "jpeg", quality: 92 });
@@ -135,7 +135,7 @@ for (const [at, panel] of PANELS.entries())
       if (size.phone) await expectBlock(viewer, panel, size);
       else await expectPanel(viewer, panel);
       if (panel.name === "step") await expectGrowing(page, viewer, size);
-      await finishFilm(page, size.name, `${OUT}/${at}-${panel.name}`);
+      await finishFilm(page, size.name, `${OUT}/${at}-${panel.name}`, loadOf(page));
       if (!page.isClosed()) await page.context().close();
     });
   }

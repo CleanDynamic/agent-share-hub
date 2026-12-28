@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { N, S, posted } from "../build-page/build";
 import { finishFilm } from "../picture-viewer/shared";
 import { CHANGED, ENGINE_NOW, LIVE_URL, OUTPUTS, OUTPUT_ORDER, rebuild, rebuildNodes, viewerMedia, viewerNodes } from "./fixture-viewers";
-import { FILMS, READY, SIZES, VIEWER, WAITS, close, expectWalkthrough, frames, itemOf, next, openPage, pressPiece, pressWords, swipe, type Size, type ViewerKey } from "./shared";
+import { FILMS, READY, SIZES, VIEWER, WAITS, close, expectWalkthrough, frames, itemOf, next, loadOf, openPage, pressPiece, pressWords, swipe, type Size, type ViewerKey } from "./shared";
 
 interface Section {
   key: Exclude<ViewerKey, "panel" | "suggestion">;
@@ -187,6 +187,6 @@ for (const section of SECTIONS)
       await section.walk(page, viewer, size, frame);
       await close(page, viewer, size);
       await frame("closed");
-      await finishFilm(page, size.name, `${FILMS}/${section.folder}`);
+      await finishFilm(page, size.name, `${FILMS}/${section.folder}`, loadOf(page));
     });
   }

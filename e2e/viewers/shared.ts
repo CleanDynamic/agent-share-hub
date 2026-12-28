@@ -110,6 +110,7 @@ export async function openPage(browser: Browser, size: Size, extra: Extra & { bu
   const viewport = { width: size.width, height: size.height };
   const context = await browser.newContext({ viewport, colorScheme: THEME === "dusk" ? "dark" : "light", isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: size.phone ? 2 : 1, ...(process.env.PV_FILM_DIR ? { recordVideo: { dir: process.env.PV_FILM_DIR, size: viewport } } : null) });
   const page = await context.newPage();
+  const began = Date.now();
   await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), THEME);
   await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_sessions: buildSessions, build_media: media, build_comments: COMMENTS, ...extra });
   await servePictures(page);
@@ -118,8 +119,13 @@ export async function openPage(browser: Browser, size: Size, extra: Extra & { bu
   await page.goto(`/b2/${posted.slug}`, { waitUntil: "load" });
   await page.waitForSelector('[data-testid="build-phone-head"], [data-testid="build-title-block"]', { timeout: 90_000 });
   await page.waitForTimeout(1500);
+  loading.set(page, Math.max(0, (Date.now() - began) / 1000 - 1));
   return page;
 }
+
+/** How long each page took to load, which its film leaves off (`finishFilm`). */
+const loading = new WeakMap<Page, number>();
+export const loadOf = (page: Page): number => loading.get(page) ?? 0;
 
 /** A frame taker into one folder of design/audits/vw/films/, emptied first: `00-page.jpg`, `01-open.jpg`, ... */
 export const FILMS = `${AUDIT}/films`;
