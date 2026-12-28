@@ -1,8 +1,9 @@
 {
   "name": "openbuilds",
-  "version": "1.0.0",
-  "description": "Share coding work on OpenBuilds.ai: find your past sessions on this computer, remove secrets here, and send only the ones you pick through the OpenBuilds connector. Never posts.",
+  "version": "1.1.0",
+  "description": "Share your work on OpenBuilds.ai: take a finished project apart and write the build that makes it again, or find your past sessions on this computer. Secrets are removed here, and only what you pick is sent, through the OpenBuilds connector. Never posts.",
   "author": { "name": "OpenBuilds.ai", "url": "https://openbuilds.ai" },
   "homepage": "https://openbuilds.ai/connect",
-  "keywords": ["openbuilds", "sessions", "share"]
+  "keywords": ["openbuilds", "sessions", "share"],
+  "agents": ["./claude-agents/openbuilds-reader.md"]
 }
