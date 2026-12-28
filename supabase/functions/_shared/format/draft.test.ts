@@ -173,3 +173,48 @@ Deno.test("LP-07: how the sessions fit together waits as a proposal on the first
   assertEquals(rows.sessions.map((s) => s.meta.composed_key), doc.sessions.map((s: { key: string }) => s.key));
   assertEquals(rows.nodes, plain.nodes);
 });
+
+// ---- RE-01: a build made from its output -------------------------------------
+
+const fromOutput = () => JSON.parse(FORMAT_FILES["examples/from-output.json"]);
+
+Deno.test("RE-01: no node of a build made from its output holds a path or a detail id; the draft's own record holds both", () => {
+  const doc = fromOutput();
+  const rows = draftOf(doc);
+  type Item = { key: string; details?: string[]; worked_from?: unknown[]; pieces?: Item[] };
+  const steps = doc.sessions.flatMap((s: { steps: Item[] }) => s.steps) as Item[];
+  const everyDetail = [...steps, ...steps.flatMap((s) => s.pieces ?? [])].flatMap((item) => item.details ?? []);
+  const nodes = JSON.stringify(rows.nodes);
+  for (const never of [...everyDetail, "src-invoice-desk", "src/", ".ts\"", "HISTORY.txt", '"ref"', "worked_from", "from_output\":", "approach"]) assert(!nodes.includes(never), never);
+  assertEquals(rows.values.approach, "from_output");
+  const reader = rows.values.by_key!["reader-3"];
+  assertEquals(reader.details, steps.find((s) => s.key === "reader-3")!.details);
+  assertEquals(reader.worked_from, steps.find((s) => s.key === "reader-3")!.worked_from);
+  // A copied value's source is kept too, by the key it is stored under.
+  assertEquals(rows.values.by_key!["reader-2.1"].refs!.system_prompt, { source_id: "src-invoice-desk", entry: "src/agent/instructions.ts" });
+  assertEquals(rows.nodes.find((n) => n.key === "reader-2.1")!.values.system_prompt, { source: "read_from_file" });
+});
+
+Deno.test("RE-01: a prompt written from the output is neither rebuilt nor written by the AI, and its variables open in the composer", () => {
+  const rows = draftOf(fromOutput());
+  assertEquals(rows.rebuilt, []);
+  assertEquals(rows.ai_written.filter((key) => !key.includes(".")), []);
+  const row = rows.nodes.find((n) => n.key === "sheet-1")!;
+  assertEquals(row.values.text, { source: "written_from_output" });
+  assertEquals(row.payload.variables, [{ name: "month end", description: "The last day that counts as this month. Ours is the 25th" }]);
+});
+
+Deno.test("RE-01: a build made as it happened gets no new rows", () => {
+  for (const doc of [iht(), n8n()]) {
+    const { values } = draftOf(doc);
+    assertEquals([values.approach, values.by_key], [undefined, undefined]);
+  }
+});
+
+Deno.test("RE-01: a change to a build made from its output names no source in its node", () => {
+  const text = { value: "Ask", source: "quoted", source_ref: { source_id: "s", entry: "notes/one.md" } };
+  const change = [{ op: "replace" as const, key: "reader-3", step: { kind: "prompt", text, details: ["d-009"] } }];
+  assert(JSON.stringify(patchesOf(change).patches).includes("notes/one.md"));
+  const kept = JSON.stringify(patchesOf(change, undefined, "from_output").patches);
+  for (const never of ["notes/one.md", "d-009"]) assert(!kept.includes(never), never);
+});

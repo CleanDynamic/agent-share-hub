@@ -281,3 +281,105 @@ Deno.test("LP-07: a link that says how the work fits together names parts the do
   assert(!JSON.stringify(missing).includes(MARKER), "never repeats what was written");
   assertEquals(checked(beside(), beside()).errors.map((e) => e.path), [`/links/${at + 1}/id`]);
 });
+
+// ---- RE-01: a build made from its output -------------------------------------
+
+const made = (): Doc => JSON.parse(FORMAT_FILES["examples/from-output.json"]);
+const written = (value: string) => ({ value, source: "written_from_output" });
+
+Deno.test("RE-01: the example made from an output passes, with only the gaps it lists and no result link", () => {
+  const result = checkBuild(made());
+  assertEquals(result.errors, []);
+  assertEquals(result.secrets, []);
+  assertEquals(codes(result.gaps), ["declared", "declared", "no_result_link"]);
+  assertEquals([result.counts.written_prompts, result.counts.quoted_prompts, result.counts.by_source.rebuilt], [6, 0, 0]);
+});
+
+Deno.test("RE-01: the examples made as it happened are checked as they were", () => {
+  // The counts from before the sixth source, on main at e8918dd9.
+  const was = { iht: { quoted: 7, errors: 0 }, n8n: { quoted: 2, errors: 0 } };
+  for (const name of ["iht", "n8n"] as const) {
+    const plain = checkBuild(example(name));
+    assertEquals([plain.counts.quoted_prompts, plain.errors.length, plain.counts.written_prompts], [was[name].quoted, was[name].errors, 0], name);
+    assertEquals(plain.counts.by_source.written_from_output, 0);
+    // Saying so changes nothing, and none of the from_output rules is read.
+    assertEquals({ ...checkBuild({ ...example(name), approach: "as_it_happened" }), size: null }, { ...plain, size: null }, name);
+  }
+});
+
+/** One way to break each rule, on the example. The code is found once, where the path says. */
+const BREAKS: [code: string, kind: "errors" | "gaps", path: string, breakIt: (doc: Doc) => void][] = [
+  ["no_output", "errors", "", (d) => delete d.result],
+  ["no_output", "errors", "/result/summary", (d) => (d.result.summary.value = " ")],
+  ["piece_without_step", "errors", "/sessions/0/pieces/0", (d) => (d.sessions[0].pieces = [{ key: "loose", kind: "code", role: "came_back", order: null, producing_step: "not_recorded", fields: { code: { value: "let a = 1;", source: "ai_written" } } }])],
+  ["code_without_prompt", "errors", "/sessions/2/steps/1/text", (d) => {
+    const s = step(d, "page-2");
+    delete s.text;
+    s.pieces = [{ key: "alone", kind: "code", role: "came_back", order: 1, fields: { code: { value: "let a = 1;", source: "ai_written" } } }];
+  }],
+  ["unlabelled_variable", "errors", "/sessions/1/steps/0/text", (d) => delete step(d, "sheet-1").fields.variables],
+  ["unlabelled_variable", "errors", "/sessions/1/steps/0/text", (d) => (step(d, "sheet-1").fields.variables = [written("month end:")])],
+  ["written_from_output_misplaced", "errors", "/title", (d) => (d.title.source = "written_from_output")],
+  ["written_from_output_misplaced", "errors", "/sessions/0/steps/1/pieces/0/fields/model", (d) => (step(d, "reader-2").pieces[0].fields.model = written("A model"))],
+  ["written_with_source_ref", "errors", "/sessions/0/steps/2/text", (d) => (step(d, "reader-3").text.source_ref = { source_id: "s", entry: "README.md" })],
+  ["prompt_holds_code", "gaps", "/sessions/2/steps/1/text", (d) => {
+    const lines = ["let one = 1;", "let two = 2;", "let three = 3;", "let four = 4;", "let five = 5;"];
+    const s = step(d, "page-2");
+    s.text.value = `Use this:\n\n${lines.join("\n\n")}`;
+    s.pieces = [{ key: "again", kind: "code", role: "came_back", order: 1, fields: { code: { value: `// top\n  ${lines.join("\n  ")}`, source: "ai_written" } } }];
+  }],
+  ["no_response", "gaps", "/sessions/0/steps/2", (d) => delete step(d, "reader-3").fields.response],
+  ["agent_incomplete", "gaps", "/sessions/0/steps/1/pieces/0", (d) => delete step(d, "reader-2").pieces[0].fields.tools],
+  ["no_check", "gaps", "/parts/2", (d) => d.sessions[2].steps.pop()],
+  ["check_without_result", "gaps", "/sessions/0/steps/3", (d) => (step(d, "reader-4").fields = {})],
+];
+
+Deno.test("RE-01: each code is found once, in a document that breaks its rule, and in no other example", () => {
+  for (const [code, kind, path, breakIt] of BREAKS) {
+    const doc = made();
+    breakIt(doc);
+    const result = checkBuild(doc);
+    assertEquals(result[kind].filter((f) => f.code === code).map((f) => f.path), [path], code);
+    if (kind === "gaps") assertEquals(result.errors, [], code);
+    for (const other of [made(), example("iht"), example("n8n")]) {
+      const clean = checkBuild(other);
+      assert(![...codes(clean.errors), ...codes(clean.gaps)].includes(code), code);
+    }
+  }
+});
+
+Deno.test("RE-01: a document with no parts needs one Check somewhere", () => {
+  const doc = made();
+  delete doc.parts;
+  assert(!codes(checkBuild(doc).gaps).includes("no_check"));
+  for (const session of doc.sessions) session.steps = session.steps.filter((s: Doc) => s.kind !== "check");
+  assertEquals(checkBuild(doc).gaps.filter((g) => g.code === "no_check").map((g) => g.path), [""]);
+});
+
+Deno.test("RE-01: what an agent, a system prompt or a decision is told may be written; {name} in a code prompt is code", () => {
+  const doc = made();
+  const [agent, decision] = step(doc, "reader-2").pieces;
+  agent.fields.instructions = written("Read one invoice.");
+  decision.fields.questions = [written("Which category?")];
+  step(doc, "page-2").pieces = [{ key: "rules", kind: "system_prompt", role: "sent", order: 1, fields: { text: written("Be brief.") } }];
+  step(doc, "page-2").kind = "code_prompt";
+  step(doc, "page-2").text.value = "const f = ({ row }) => row;";
+  assertEquals(checkBuild(doc).errors, []);
+});
+
+Deno.test("RE-01: a prompt written from the output is refused in a build made as it happened", () => {
+  const doc = example("n8n");
+  stepsOf(doc)[0].text = written("Pull the fields out.");
+  const found = checkBuild(doc).errors;
+  assertEquals(codes(found), ["written_from_output_misplaced"]);
+  assertEquals(checkBuild({ ...doc, approach: "from_output" }).errors.filter((e) => e.code === "written_from_output_misplaced"), []);
+});
+
+Deno.test("RE-01: no message repeats the document's text", () => {
+  const doc = made();
+  for (const [, , , breakIt] of BREAKS.filter(([code]) => !["no_output", "no_check", "code_without_prompt"].includes(code))) breakIt(doc);
+  step(doc, "sheet-1").text.value = `Use {${MARKER}}`;
+  doc.approach = "from_output";
+  const said = JSON.stringify(checkBuild(doc));
+  for (const text of [MARKER, "let one", "README.md", "month end", "d-001"]) assert(!said.includes(text), text);
+});

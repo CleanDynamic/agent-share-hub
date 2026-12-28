@@ -1,8 +1,9 @@
 /* RE-00: the three projects a build is made from, their answer keys, and the judge. Nothing here runs a model. */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { redactSecrets } from "../../supabase/functions/_shared/redact/index.ts";
+import { INSTRUCTIONS } from "../../e2e/connector/fixtures/from-output/invoice-tool/project/src/agent/instructions.ts";
 import { holds, judge, type Planted } from "../../scripts/judge-breakdown.ts";
 
 const ROOT = "e2e/connector/fixtures/from-output";
@@ -92,6 +93,30 @@ describe.each(Object.entries(LEAST))("%s", (name, least) => {
   it("reports what must not appear, wherever it is", () => {
     const leaky = { sessions: [], gaps: planted.must_not_appear.map((m) => ({ source_ref: { path: m.value } })) };
     expect(judge(planted, leaky).leaked).toHaveLength(planted.must_not_appear.length);
+  });
+});
+
+describe("RE-01: the example build made from invoice-tool", () => {
+  const planted: Planted = json(join(ROOT, "invoice-tool", "planted.json"));
+  const example = json("supabase/functions/_shared/format/examples/from-output.json");
+  const steps = example.sessions.flatMap((s: { steps: unknown[] }) => s.steps) as { key: string; kind: string; text: { value: string }; pieces: { key: string; fields: Record<string, { value: string }> }[] }[];
+
+  it("holds every exact detail and nothing that must not appear, and each of the rest is close to a step", () => {
+    const report = judge(planted, example);
+    expect(report.details.filter((one) => one.exact && !one.found).map((one) => [one.key, one.missing])).toEqual([]);
+    expect(report.details.filter((one) => !one.found).map((one) => one.key)).toEqual([]);
+    expect(report.leaked).toEqual([]);
+  });
+
+  it("carries the reading agent's instructions exactly", () => {
+    const agent = steps.flatMap((s) => s.pieces).find((p) => p.key === "reader-2.1");
+    expect(agent?.fields.instructions.value).toBe(INSTRUCTIONS);
+  });
+
+  it("names only files the project has in what it was worked from", () => {
+    const named = [...JSON.stringify(example).matchAll(/"entry":"([^"]+)"/g)].map((m) => m[1]);
+    expect(named.length).toBeGreaterThan(20);
+    for (const file of new Set(named)) expect(existsSync(join(ROOT, "invoice-tool", "project", file)), file).toBe(true);
   });
 });
 
