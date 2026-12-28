@@ -14,11 +14,19 @@ export { CLASSIFICATION_FACETS, checkBuild, isFromOutput, PIECE_KINDS, readDocum
 export type { CheckCounts, CheckResult, ClassificationFacet, Finding, ResolvedClassification, ValueSource } from "./check.ts";
 export { draftOf, FIELD_PAYLOAD, PIECE_TYPE, patchesOf, redactDocument, SETUP_KIND, STEP_TYPE } from "./draft.ts";
 export type { DraftEvent, DraftNode, DraftNotes, DraftPatch, DraftPatchIn, DraftRows, DraftSession, DraftValues, Skipped, ValueOrigin } from "./draft.ts";
+export { ADDS, changeDraft } from "./change.ts";
+export type { Changed, DraftChange, DraftChangeIn } from "./change.ts";
+export { documentOf, pagesOf } from "./document.ts";
+export type { DraftDocument, DraftState, Unsaid } from "./document.ts";
 export {
   FORMAT_NAME,
   FORMAT_PUBLIC_PATH,
   FORMAT_VERSION,
   FORMAT_VERSIONS_READ,
   MAX_COMPOSED_CHARS,
+  MAX_DRAFT_CHARS,
+  MAX_DRAFT_FILES_BYTES,
+  MAX_DRAFT_NODES,
+  MAX_DRAFT_SESSIONS,
   MAX_FILES_PER_DRAFT,
 } from "./limits.ts";

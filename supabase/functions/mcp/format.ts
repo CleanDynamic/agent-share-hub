@@ -173,13 +173,13 @@ export const FORMAT_PROMPTS: readonly FormatPrompt[] = [
   prompt(
     "improve_draft",
     "Improve my draft",
-    "Checks a build the builder gives you against the build format and fixes what is wrong without changing what was quoted.",
+    "Reads one of the builder's drafts, checks it against the build format and fixes what is wrong without changing what was quoted.",
     [
       "Call openbuilds_get_build_format.",
-      "Ask the builder for the draft's document, if they have not given it. openbuilds_list_drafts lists their drafts by title and id, and openbuilds_preview_draft outlines one; neither returns a draft's content.",
-      "Check it with openbuilds_check_build. Fix every error: move outputs and commands inside the step that made them, turn copies into links, point every quoted value at its source.",
-      "Never change a quoted value. Where the sources hold more than the draft, add it, quoted. Where they hold less, list a gap.",
-      "Check it again. For a draft you composed, send the changes with openbuilds_update_draft against its revision; otherwise give the builder the document. Then tell them what you changed and its gaps.",
+      "Read the draft with openbuilds_get_draft, every page. openbuilds_list_drafts lists the builder's drafts by title and id. When reading is off or isn't available, ask the builder for the draft's document.",
+      "Check the document with openbuilds_check_build. Fix every error: move outputs and commands inside the step that made them, turn copies into links, point every quoted value at its source.",
+      "Never change a quoted value. Where the sources hold more than the draft, add it, quoted. Where they hold less, list a gap. What the builder changed is theirs: leave it, and tell them what you would change.",
+      "Send the changes with openbuilds_update_draft against the draft's revision, whichever tool composed it; one the builder made by hand can't be changed, so give them the document. Then tell them what you changed and its gaps.",
     ],
   ),
   prompt(

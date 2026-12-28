@@ -193,8 +193,9 @@ export function readDocument(input: unknown): { doc: unknown; chars: number; err
   }
 }
 
-/** Checks a composed document. Never throws, never rewrites, never stores. */
-export function checkBuild(input: unknown): CheckResult {
+/** Checks a composed document. Never throws, never rewrites, never stores. RE-06: `most` for a draft written in parts, which
+ * is larger than one send and whose size the database decides. */
+export function checkBuild(input: unknown, most: { chars: number } = { chars: MAX_COMPOSED_CHARS }): CheckResult {
   const errors: Finding[] = [];
   const gaps: Finding[] = [];
   const by_source = Object.fromEntries(VALUE_SOURCES.map((s) => [s, 0])) as Record<ValueSource, number>;
@@ -209,7 +210,7 @@ export function checkBuild(input: unknown): CheckResult {
     gaps,
     counts,
     secrets: [...secretCounts].map(([kind, count]) => ({ kind, count })),
-    size: { chars, max_chars: MAX_COMPOSED_CHARS, files, max_files: MAX_FILES_PER_DRAFT },
+    size: { chars, max_chars: most.chars, files, max_files: MAX_FILES_PER_DRAFT },
     classification,
   });
   const err = (code: string, path: string, message: string) => errors.push({ code, path, message });
@@ -536,7 +537,7 @@ export function checkBuild(input: unknown): CheckResult {
   }
 
   // ---- size ---------------------------------------------------------------
-  if (chars > MAX_COMPOSED_CHARS) err("too_large", "", `The document is ${chars.toLocaleString("en-GB")} characters; the limit is ${MAX_COMPOSED_CHARS.toLocaleString("en-GB")}. Send the rest as a second draft.`);
+  if (chars > most.chars) err("too_large", "", `The document is ${chars.toLocaleString("en-GB")} characters; the limit is ${most.chars.toLocaleString("en-GB")}. Send the rest as a second draft.`);
   if (files > MAX_FILES_PER_DRAFT) err("too_many_files", "", `The document holds ${files} files; a draft holds at most ${MAX_FILES_PER_DRAFT}.`);
 
   // ---- the schema, last: a path a named error already covers is not repeated

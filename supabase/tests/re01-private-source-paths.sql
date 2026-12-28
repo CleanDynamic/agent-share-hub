@@ -19,7 +19,8 @@ INSERT INTO public.composed_drafts (build_id, user_id, client_id, composed_by, i
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-0000000001aa', 'c', 'Claude', 're01-key-ordinary', 1, '{}',
    '{"title":{"source":"ai_written"},"by_key":{"s1":{"details":["d1"]}}}'),
   ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-0000000001aa', 'c', 'Claude', 're01-key-full-one', 1, '{}',
-   jsonb_build_object('pad', repeat('x', 399900)));
+   -- Full, whatever the record's limit is now (RE-06 raised it).
+   jsonb_build_object('pad', repeat('x', (SELECT substring(pg_get_constraintdef(oid) FROM '<= ([0-9]+)')::int - 100 FROM pg_constraint WHERE conname = 'composed_drafts_record_size'))));
 INSERT INTO public.build_nodes (id, build_id, position, type, title, payload, source_ref, updated_at) VALUES
   ('c0000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-000000000001', 0, 'prompt', 'One', '{"text":"Ask"}',
    '{"composed":{"key":"s1","sha":"abc","values":{"text":{"source":"quoted","ref":{"source_id":"s","entry":"src/secret-path.ts"}},"reply":{"source":"ai_written"}}}}', '2026-01-01'),

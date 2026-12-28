@@ -166,7 +166,7 @@ Deno.test("supabase/tests/mc06-iht-rows.json is draftOf's rows of the iht exampl
 Deno.test("LP-07: how the sessions fit together waits as a proposal on the first session, and is no use of a piece", () => {
   const doc = iht();
   const plain = draftOf(doc, () => true);
-  assert(plain.sessions.every((s) => !("composed_key" in s.meta) && !("proposed_links" in s.meta)));
+  assert(plain.sessions.every((s) => s.meta.composed_key === s.key && !("proposed_links" in s.meta)));
   const link = { id: "l1", kind: "parallel", parts: doc.sessions.slice(0, 2).map((s: { key: string }) => ({ type: "session", key: s.key })), joined_in: "not_recorded", source: "session", intent: "recorded" };
   const rows = draftOf({ ...doc, links: [...doc.links, link] }, () => true);
   assertEquals(rows.sessions[0].meta.proposed_links, [{ ...link, found: "composed" }]);
@@ -204,12 +204,12 @@ Deno.test("RE-01: a prompt written from the output is neither rebuilt nor writte
   assertEquals(row.payload.variables, [{ name: "month end", description: "The last day that counts as this month. Ours is the 25th" }]);
 });
 
-Deno.test("RE-01: a build made as it happened keeps its paths on the draft's record too, and says nothing else new", () => {
+Deno.test("RE-01: a build made as it happened keeps its paths on the draft's record too, with only what reading it back needs beside them", () => {
   for (const doc of [iht(), n8n()]) {
     const { nodes, values } = draftOf(doc);
     assertEquals(values.approach, undefined);
     assert(!JSON.stringify(nodes).includes('"ref"'));
-    assert(Object.values(values.by_key!).every((n) => Object.keys(n).join() === "refs"));
+    assert(Object.values(values.by_key!).every((n) => Object.keys(n).every((name) => ["refs", "kind", "state", "files"].includes(name))));
   }
   assertEquals(draftOf(iht()).values.by_key!["rules-1"].refs!.text.source_id, "src-rules-gemini");
 });
