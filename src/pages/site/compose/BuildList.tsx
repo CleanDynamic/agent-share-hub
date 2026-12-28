@@ -99,6 +99,7 @@ import { refTo } from "@/lib/build/thread";
 import { Glyph } from "@/components/brand/Glyph";
 import { Pill } from "@/components/brand/Pill";
 import type { SessionGroup, Step } from "@/lib/build/graph";
+import { liveLinkOf } from "@/lib/build/liveResult";
 import { footerFactsOf, resultTypeLine } from "@/lib/build/tileLines";
 import { CARD_LAYOUT_COPY, cardLayoutOf, fullBodyOf, promptCardOf } from "@/lib/build/cardLayout";
 import { usePieceCount } from "@/components/social/pieceCounts";
@@ -3158,7 +3159,9 @@ export const RESULT_CARD_COPY = {
  * name) and, when the title is its address, the title is the link to it: the link row under it, which said the address and the
  * kind again, is left out. A title in the maker's own words keeps the row (R2).
  */
-function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { result: ListResult; selected: boolean; ringed?: boolean; onSelect: (id: string) => void; onEdit?: (id: string) => void }) {
+function ResultCard({ result, selected, ringed = false, onSelect, onEdit, openOnClick = false }: { result: ListResult; selected: boolean; ringed?: boolean; onSelect: (id: string) => void; onEdit?: (id: string) => void; openOnClick?: boolean }) {
+  /* VW-04: on the build page a press on a live result, its link included, opens it in its viewer. With a modifier key the link is the browser's own. */
+  const opens = openOnClick && onEdit && liveLinkOf(result) ? onEdit : null;
   const focus = useItemRing(result.id);
   const titled = resultTitleSaysIt(result.title, result.facts);
   const address = titled ? result.facts.link : null;
@@ -3172,11 +3175,22 @@ function ResultCard({ result, selected, ringed = false, onSelect, onEdit }: { re
       tabIndex={0}
       {...focus.bind}
       aria-pressed={selected}
-      onClick={() => onSelect(result.id)}
+      onClickCapture={(event) => {
+        if (!opens || !(event.target as HTMLElement).closest("a") || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect(result.id);
+        opens(result.id);
+      }}
+      onClick={(event) => {
+        onSelect(result.id);
+        if (pressesStep(event.currentTarget, event.target)) opens?.(result.id);
+      }}
       onKeyDown={(event) => {
         if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
           event.preventDefault();
           onSelect(result.id);
+          if (event.key === "Enter") opens?.(result.id);
         }
       }}
       style={{ ...tileCard(selected), flexDirection: "row", alignItems: "flex-start", gap: 12, outline: "none", ...focus.ring, cursor: "pointer", ...ring(ringed) }}
@@ -4114,7 +4128,7 @@ export function BuildList(raw: BuildListProps) {
         </>
       )}
       {props.results.map((result) => (
-        <ResultCard key={result.id} result={result} selected={props.selectedId === result.id} ringed={props.ringedId === result.id} onSelect={props.onSelect} onEdit={props.onEditTile} />
+        <ResultCard key={result.id} result={result} selected={props.selectedId === result.id} ringed={props.ringedId === result.id} onSelect={props.onSelect} onEdit={props.onEditTile} openOnClick={props.openOnClick} />
       ))}
       {props.pendingAdd ? <PendingAddCard kind={props.pendingAdd} /> : null}
       {/* SV-07 P5: what the List says is heard through the page's one announcer, and the notice is the one thing seen. These
