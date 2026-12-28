@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import { useOutputViewerGo } from "@/components/build/outputViewer/outputViewerGo";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PieceView as PieceDrawing } from "@/components/build/PieceView";
+import { RebuildLink } from "@/components/build/rebuildViewer/RebuildLink";
 import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
 import { readRebuildReplyTarget } from "@/lib/build/rebuildReply";
 import { IMAGE_MAX_BYTES, VIDEO_MAX_BYTES } from "@/lib/media/uploadMedia";
@@ -392,9 +393,9 @@ export function RebuildReplyCard({ comment, phone }: { comment: BuildComment; ph
     <div data-testid="comment-rebuild" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, padding: SPACE.sm, border: `1px solid ${t.line}`, borderRadius: 8, background: t.surface, minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.xs }}>
         {found ? (
-          <Link to={`/b2/${found.slug}`} data-testid="comment-rebuild-link" style={{ ...labelType, color: t.text, fontWeight: 600, textDecoration: "none" }}>
+          <RebuildLink opens={found.slug} slug={found.slug} page="build" data-testid="comment-rebuild-link" style={{ ...labelType, color: t.text, fontWeight: 600 }}>
             {found.title}
-          </Link>
+          </RebuildLink>
         ) : (
           <span style={{ ...labelType, color: t.text2 }}>Rebuild</span>
         )}

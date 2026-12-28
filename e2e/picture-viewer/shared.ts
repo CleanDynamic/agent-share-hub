@@ -60,5 +60,6 @@ export async function finishFilm(page: Page, name: "phone" | "desktop", films: s
   await page.context().close();
   const source = await video?.path();
   if (!source) return;
+  mkdirSync(films, { recursive: true });
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", source, "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", `${films}/${name}.mp4`]);
 }

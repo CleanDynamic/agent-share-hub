@@ -101,12 +101,16 @@ export interface Extra {
   build_comments?: Record<string, unknown>[];
 }
 
-/** The build page, dark, with what the walk adds to the BP fixture. */
+/** `VW_THEME=noon` walks the light theme (VW-08). Its pictures are for looking at, so they go beside the test results. */
+const THEME = process.env.VW_THEME === "noon" ? "noon" : "dusk";
+const AUDIT = THEME === "noon" ? "test-results/vw-noon" : "design/audits/vw";
+
+/** The build page, dark or light, with what the walk adds to the BP fixture. */
 export async function openPage(browser: Browser, size: Size, extra: Extra & { build_nodes: Record<string, unknown>[] }): Promise<Page> {
   const viewport = { width: size.width, height: size.height };
-  const context = await browser.newContext({ viewport, colorScheme: "dark", isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: size.phone ? 2 : 1, ...(process.env.PV_FILM_DIR ? { recordVideo: { dir: process.env.PV_FILM_DIR, size: viewport } } : null) });
+  const context = await browser.newContext({ viewport, colorScheme: THEME === "dusk" ? "dark" : "light", isMobile: size.phone, hasTouch: size.phone, deviceScaleFactor: size.phone ? 2 : 1, ...(process.env.PV_FILM_DIR ? { recordVideo: { dir: process.env.PV_FILM_DIR, size: viewport } } : null) });
   const page = await context.newPage();
-  await page.addInitScript(() => window.localStorage.setItem("bg-theme", "dusk"));
+  await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), THEME);
   await installFakeDb(page, { node_types: nodeTypes, profiles: [AMARA, PRIYA, TOM], builds: [posted], build_sessions: buildSessions, build_media: media, build_comments: COMMENTS, ...extra });
   await servePictures(page);
   await serveViewerAssets(page);
@@ -118,7 +122,8 @@ export async function openPage(browser: Browser, size: Size, extra: Extra & { bu
 }
 
 /** A frame taker into one folder of design/audits/vw/films/, emptied first: `00-page.jpg`, `01-open.jpg`, ... */
-export const FILMS = "design/audits/vw/films";
+export const FILMS = `${AUDIT}/films`;
+export const PANEL_PICTURES = `${AUDIT}/panels`;
 export function frames(page: Page, folder: string): (name: string) => Promise<unknown> {
   const dir = `${FILMS}/${folder}`;
   rmSync(dir, { recursive: true, force: true });

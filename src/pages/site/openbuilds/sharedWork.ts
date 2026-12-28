@@ -62,6 +62,8 @@ export interface SharedCard {
   quote: string | null;
   /** "Suggested edit to Step 2 of <build>", "Rebuilt from <build>", "Shared from a draft on 16 Dec". */
   relation: string | null;
+  /** VW-08: the rebuild itself, when the relation is "Rebuilt from": pressed, it opens what the rebuild changed. */
+  rebuildSlug: string | null;
   /** The side panel's short line: "Suggested edit by @testviewer", "Session by @ana · from a draft". */
   sideLine: string;
   /** The side panel's tag: "Step 2 · Add the redirect URL", the build's or the session's name. */
@@ -148,6 +150,7 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
 
   // The relation: a suggestion's target, a rebuild's source, or the day a draft's copy was taken. A new build has none.
   let relation: string | null = null;
+  let rebuilt = false;
   let short: string = SHARED_WORK_COPY.size[size];
   if (suggestion && (drawn.kind === "step" || drawn.kind === "piece")) {
     relation = SHARED_WORK_COPY.suggestion(drawn.piece.badge !== "·" ? drawn.piece.badge : null, drawn.piece.buildTitle ?? null);
@@ -160,6 +163,7 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
       const parent = extras.facts.get(facts.parentBuildId)?.title?.trim() || extras.work.builds.get(facts.parentBuildId)?.title?.trim();
       relation = SHARED_WORK_COPY.rebuilt(parent || (facts.sourceHandle ? `@${facts.sourceHandle}'s build` : "another build"));
       short = "Rebuild";
+      rebuilt = true;
     }
   }
 
@@ -197,6 +201,7 @@ function cardOf(entry: PostThread, attachment: PostAttachment, drawn: CardAttach
     age: shortAge(entry.createdAt, now),
     quote: firstLine(plainWords(entry.parentId === null ? (entry.title ?? entry.body) : entry.body)),
     relation,
+    rebuildSlug: rebuilt ? buildSlug : null,
     sideLine: [SHARED_WORK_COPY.sideBy(short, handle), fromDraft ? SHARED_WORK_COPY.sideFromDraft : null].filter(Boolean).join(" · "),
     tag: tagOf(drawn, title),
     open,

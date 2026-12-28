@@ -9,11 +9,12 @@ import { mkdirSync } from "node:fs";
 
 import { BLOCK, COMMENT_BOX, PANEL } from "../../src/components/post/media/viewerRecipe";
 import { N, S, posted } from "../build-page/build";
+import { finishFilm } from "../picture-viewer/shared";
 import { STEP9_NOW, TOMS, sgComments } from "./fixture-suggestions";
 import { ENGINE_NOW, OUTPUTS, rebuild, rebuildNodes, viewerMedia, viewerNodes } from "./fixture-viewers";
-import { READY, SIZES, VIEWER, WAITS, itemOf, openPage, pressPiece, pressSuggestion, pressWords, type Size, type ViewerKey } from "./shared";
+import { PANEL_PICTURES, READY, SIZES, VIEWER, WAITS, itemOf, openPage, pressPiece, pressSuggestion, pressWords, type Size, type ViewerKey } from "./shared";
 
-const OUT = "design/audits/vw/panels";
+const OUT = PANEL_PICTURES;
 const still = (page: Page, size: Size, name: string) => page.screenshot({ path: `${OUT}/panel-${size.phone ? "phone" : "desk"}-${name}.jpg`, type: "jpeg", quality: 92 });
 
 interface Panel {
@@ -134,6 +135,7 @@ for (const [at, panel] of PANELS.entries())
       if (size.phone) await expectBlock(viewer, panel, size);
       else await expectPanel(viewer, panel);
       if (panel.name === "step") await expectGrowing(page, viewer, size);
-      await page.context().close();
+      await finishFilm(page, size.name, `${OUT}/${at}-${panel.name}`);
+      if (!page.isClosed()) await page.context().close();
     });
   }

@@ -140,6 +140,8 @@ function renderAt(path: string) {
 const rowTitles = () =>
   screen.getAllByTestId("library-row").map((row) => {
     const card = row.querySelector('[data-testid="library-tile"] [data-testid="step-card"]');
+    // VW-08: a press on it opens it in its viewer.
+    expect(card?.closest("[data-opens-step]")).toBeTruthy();
     const heading = card?.querySelector("h3, h2");
     const drawn = card ? { textContent: heading?.textContent ?? card.getAttribute("aria-label")?.split(": ").pop() } : row.querySelector('[data-testid="library-build-card"] p');
     return drawn ? drawn.textContent : within(row).getByRole("button").firstChild?.textContent;

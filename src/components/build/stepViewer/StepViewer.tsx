@@ -79,6 +79,8 @@ export interface StepViewerProps {
   onLeft?: () => void;
   /** RP-08: opens a step's session, at that step. Absent: its place line is plain words. */
   onSession?: (key: string, step: string, from: HTMLElement) => void;
+  /** VW-08: opens a piece that has a viewer of its own, over this one. False: it has none. */
+  onPiece?: (id: string, from: HTMLElement | null) => boolean;
   /** Called once it has closed, to put focus back. Absent: `returnTo` takes it. */
   onClosed?: () => void;
 }
@@ -89,7 +91,7 @@ const NO_COMMENTS: readonly BuildComment[] = [];
 /** Focus on the part of the viewer that hears the arrow keys. */
 const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
 
-export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed, onSession }: StepViewerProps) {
+export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = onClose, onClosed, onSession, onPiece }: StepViewerProps) {
   const { build, tree, making } = source;
   const phone = useIsPhone();
   const layer = useViewerLayer();
@@ -143,6 +145,8 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
       if (parseLinkTo(to)) return (leave(open, to, was), setPrompt(null), setPart(to));
       const target = parseRefTo(to);
       if (!target) return;
+      // What was pressed has the focus. Whatever is open stays under it.
+      if (target.kind === "node" && onPiece?.(target.id, document.activeElement as HTMLElement | null)) return;
       leave(open, to, was);
       const step = target.kind === "node" ? indexOf(target.id) : -1;
       setPrompt(null);
@@ -151,7 +155,7 @@ export function StepViewer({ source, view, openId, returnTo, onClose, onLeft = o
       else if (target.kind === "node" && windowPrompts(steps).some((step) => step.id === target.id)) setPrompt(target.id);
       else setPart(to);
     },
-    [indexOf, steps, leave],
+    [indexOf, steps, leave, onPiece],
   );
   const goLink = useCallback((link: StepViewerLink) => goTo(refTo({ kind: link.session === undefined ? "node" : "session", id: link.id })), [goTo]);
   const openable = useMemo(() => new Set([...allParts(steps), ...built.map((piece) => piece.step)].map((step) => step.id)), [steps, built]);

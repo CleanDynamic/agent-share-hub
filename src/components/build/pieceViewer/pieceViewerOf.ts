@@ -10,6 +10,12 @@ import type { StepViewerView } from "../stepViewer/stepViewerSource";
 
 export type PieceViewerName = "output" | "result" | "code" | "dataset";
 
+/** The same for anything that can be pressed in a build. A step has the step viewer, except a dataset with sample rows: its table. */
+export function viewerInBuild(view: Pick<StepViewerView, "steps" | "made" | "results">, tree: readonly NodeTree[], id: string): PieceViewerName | null {
+  const own = pieceViewerOf(view, tree, id);
+  return own !== "dataset" && view.steps.some((entry) => entry.step.id === id) ? null : own;
+}
+
 export function pieceViewerOf(view: Pick<StepViewerView, "made" | "results">, tree: readonly NodeTree[], id: string): PieceViewerName | null {
   if (liveLinkOf(view.results.find((result) => result.id === id))) return "result";
   const step = view.made?.find((piece) => piece.entry.step.id === id)?.entry.step;

@@ -14,6 +14,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { BellRing } from "lucide-react";
 
+import { RebuildLink } from "@/components/build/rebuildViewer/RebuildLink";
 import { Avatar } from "@/components/brand/Avatar";
 import { Button } from "@/components/brand/Button";
 import { MobileIcon } from "@/components/brand/MobileIcon";
@@ -266,7 +267,7 @@ export function ProfileFeedPhone(props: ProfileFeedProps) {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: props.isOwn ? TOUCH_MIN : undefined, paddingBottom: 4 }}>
                   <span style={{ ...small, display: "flex", flexDirection: "column", gap: 2, minWidth: 0, overflowWrap: "anywhere", color: t.text2 }}>
                     {entry.pinned ? <span data-testid="profile-pinned">{FEED_COPY.pinned}</span> : null}
-                    {entry.kind === "build" && entry.rebuiltFrom ? <span style={{ color: t.label }}>{entry.rebuiltFrom}</span> : null}
+                    {entry.kind === "build" && entry.rebuiltFrom ? <RebuildLink opens={entry.post.build.slug} slug={entry.post.build.slug} data-testid="profile-rebuilt-from" reach style={{ color: t.label }}>{entry.rebuiltFrom}</RebuildLink> : null}
                     {entry.kind === "reply" ? (
                       <Link to={entry.repliedTo.to} data-testid="profile-replied-to" style={{ color: t.label, textDecoration: "none" }}>
                         {entry.repliedTo.text}

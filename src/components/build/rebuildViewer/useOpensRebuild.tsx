@@ -7,6 +7,10 @@ import { useGo } from "@/lib/routing/go";
 import { useNavigate } from "react-router-dom";
 
 const BuildRebuildViewer = lazy(() => import("./BuildRebuildViewer"));
+const OnlyRebuildViewer = lazy(() => import("./OnlyRebuildViewer"));
+
+/** A rebuild by its slug, or the only rebuild of a build (its id). */
+export type OpensTarget = string | { onlyOf: string };
 
 export interface OpensRebuild {
   onClick: (event: MouseEvent<HTMLElement>) => void;
@@ -14,8 +18,8 @@ export interface OpensRebuild {
   viewer: ReactNode;
 }
 
-/** `slug`: the rebuild's. Null: nothing opens and the link is a link. `to`: where the link goes. */
-export function useOpensRebuild(slug: string | null | undefined, to: string): OpensRebuild {
+/** `target`: the rebuild. Null: nothing opens and the link is a link. `to`: where the link goes. */
+export function useOpensRebuild(target: OpensTarget | null | undefined, to: string): OpensRebuild {
   const [from, setFrom] = useState<HTMLElement | null>(null);
   const go = useGo();
   const navigate = useNavigate();
@@ -27,15 +31,15 @@ export function useOpensRebuild(slug: string | null | undefined, to: string): Op
   }, [go, navigate, to]);
   return {
     onClick: (event) => {
-      if (!slug || event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+      if (!target || event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
       event.stopPropagation();
       setFrom(event.currentTarget);
     },
     viewer:
-      slug && from ? (
+      target && from ? (
         <Suspense fallback={null}>
-          <BuildRebuildViewer slug={slug} returnTo={from} onClose={close} onNone={follow} />
+          {typeof target === "string" ? <BuildRebuildViewer slug={target} returnTo={from} onClose={close} onNone={follow} /> : <OnlyRebuildViewer of={target.onlyOf} returnTo={from} onClose={close} onNone={follow} />}
         </Suspense>
       ) : null,
   };

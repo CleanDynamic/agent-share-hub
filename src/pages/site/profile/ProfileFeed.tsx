@@ -16,6 +16,7 @@
 
    THE FEED is a `feed` list of `article`s, each labelled by its heading, with aria-setsize -1 while more can load. */
 
+import { RebuildLink } from "@/components/build/rebuildViewer/RebuildLink";
 import { PageEmpty, PageState } from "@/components/pagestate/PageState";
 import { readOf, type ReadLike } from "@/components/pagestate/pageStateModel";
 import { Suspense, lazy, type CSSProperties, type ReactNode } from "react";
@@ -162,7 +163,7 @@ function ItemMenu({ entry, canPin, onPin, onUnpin, onDisplay }: { entry: FeedEnt
 function TopLine({ entry, menu }: { entry: FeedEntry; menu: ReactNode }) {
   const lines: ReactNode[] = [];
   if (entry.pinned) lines.push(<span key="pinned" data-testid="profile-pinned">{FEED_COPY.pinned}</span>);
-  if (entry.kind === "build" && entry.rebuiltFrom) lines.push(<span key="rebuilt">{entry.rebuiltFrom}</span>);
+  if (entry.kind === "build" && entry.rebuiltFrom) lines.push(<RebuildLink key="rebuilt" opens={entry.post.build.slug} slug={entry.post.build.slug} data-testid="profile-rebuilt-from" reach>{entry.rebuiltFrom}</RebuildLink>);
   if (entry.kind === "reply") {
     lines.push(
       <Link key="replied" to={entry.repliedTo.to} data-testid="profile-replied-to" style={{ color: t.label, textDecoration: "none" }}>
