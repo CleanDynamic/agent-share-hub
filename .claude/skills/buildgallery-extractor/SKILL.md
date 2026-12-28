@@ -69,6 +69,18 @@ From `design/reference/connector/README.md`. Each holds for every step.
 9. **The model narrates; the server supplies facts.** The server returns exact
    source text, ids, links, counts and checks. It never summarises or writes
    prose of its own.
+10. **There are two ways to compose** (RE series). *As it happened* records
+    what the builder did and quotes it. It is everything above, unchanged.
+    *From the output* takes a finished project apart and writes the build that
+    makes it again. Only in the second may an AI write a prompt no source holds
+    as the prompt to use, and it is marked `written_from_output`. A document
+    says which it is in `approach`.
+11. **The server keeps a breakdown and leads the work** (RE series). What it
+    tells an AI to do next is fixed text written by OpenBuilds, with ids and
+    counts filled in, for work the builder asked for. The method is published
+    with the format's files, a pass names only this server's tools, and nothing
+    read from a project is ever part of it. Decision 9 still holds: the server
+    never writes prose about anyone's project.
 
 ---
 
@@ -130,10 +142,22 @@ every tool description, page and reply.
 | **Group** | Sources the hub thinks belong to one build, with the reasons |
 | **Rebuilt** | A prompt the AI wrote from memory because no source held it |
 | **Gap** | Something the sources don't record, listed as such |
+| **Breakdown** | The private record of what a project holds and where each detail went |
+| **Detail** | One thing that has to be true of a copy |
+| **Open** | A detail with no home, a unit nobody read, or a question nobody answered |
+| **Output** | The finished thing. In the document, `result` |
+| **Written from the output** | Where such a prompt came from. On screen: "Written by Claude from the output" |
+| **Making** | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
+| **As expected, Not as expected, Not looked at, Skipped** | What a Check showed the person making it. Never "passed" or "failed" |
+| **Your version** | What someone made from a build. It becomes a rebuild only when they post it |
 
 Note that **gap** in the build vocabulary (a narrative node type) and **Gap**
 in the connector's words (something the sources don't record) are different
 things; a composed draft lists its gaps in the format's `gaps` array.
+
+Never on screen, from the RE series: "forensic", "reverse engineer",
+"deconstruct", "ledger", "obligation", "unit", "home". Never "route" for this:
+that is the RT series' word.
 
 ---
 
@@ -278,6 +302,10 @@ that carries none of the scopes is decided by the switch; with
 `MCP_REQUIRE_SCOPES` set, it is refused at the door with the step-up challenge
 (`403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="..."`) so
 the client asks the builder to authorise again.
+
+**A breakdown** (RE series) is made and read by the tool that started it under
+Compose drafts. Another of the builder's tools needs Read your Sources too.
+Every read by a tool that didn't start it is logged, as a read of a Source is.
 
 ---
 
@@ -933,6 +961,14 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
 11. **No bare `auth.uid()` in any RLS policy.** Always `(select auth.uid())`.
 12. **No content in logs, errors or telemetry.** Sizes, counts, states and ids
     only.
+13. **No work the builder has no right to share.** Asked once, before a
+    breakdown starts. Not for an app, site or repository that isn't theirs.
+14. **No real people's data in a build.** A sample keeps its shape and has
+    invented contents.
+15. **No breakdown shown to a reader.** Not its units, details, paths, commits
+    or questions, and nothing about a copy that was made to test a build. No
+    answer to anyone but the builder carries them, and no posted build's rows
+    do.
 
 ---
 
