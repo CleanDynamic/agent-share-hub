@@ -969,6 +969,10 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
     or questions, and nothing about a copy that was made to test a build. No
     answer to anyone but the builder carries them, and no posted build's rows
     do.
+16. **No source path in a node, however the build was composed.** Anyone can
+    read a posted build's nodes through the API. A node says how a value is
+    known (`quoted`); where it came from is on `composed_drafts`, which only the
+    builder reads.
 
 ---
 

@@ -22,9 +22,10 @@
 // link is payload.uses on the step or piece that uses it. Nodes are named by
 // the document's own keys here; the database gives each a uuid.
 //
-// Every value's source goes beside it: on the node, { <payload key>: { source,
-// ref? } }; for the build's own values, on the draft's record. A build made from
-// the output (RE-01) keeps every ref on the draft's record instead, by key.
+// Every value's source goes beside it: on the node, { <payload key>: { source } };
+// for the build's own values, on the draft's record. Where it came from, its ref,
+// is kept on the draft's record too, by key, for the builder only: anyone can
+// read a posted build's nodes.
 //
 // PURE. No I/O. Imported by the edge function and, by relative path, by src/.
 // =============================================================================
@@ -201,7 +202,7 @@ export interface DraftNotes {
   details?: string[];
   /** What it was written from. */
   worked_from?: Obj[];
-  /** Where its values came from, by payload key. Set for a build made from the output, whose nodes name no source. */
+  /** Where its values came from, by payload key. Never in a node: a posted build's nodes can be read by anyone. */
   refs?: Record<string, Obj>;
 }
 
@@ -236,6 +237,9 @@ export interface DraftRows {
 
 /** The node types a draft can hold today. The database refuses any other; the caller passes the registry's. */
 export type TypeKnown = (type: string) => boolean;
+
+/** Half of what composed_drafts holds for one draft (composed_drafts_record_size, 400,000 bytes). */
+const MAX_REFS_BYTES = 200_000;
 
 /** A checked document as the rows a composed draft is written from. Never throws on a checked document. */
 export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows {
@@ -292,11 +296,9 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
 
   const node = (n: Omit<DraftNode, "uses" | "tried_with" | "values" | "setup"> & Partial<Pick<DraftNode, "values" | "setup" | "tried_with">>): DraftNode => {
     const full: DraftNode = { uses: [], tried_with: [], values: {}, setup: null, ...n };
-    if (fromOutput) {
-      const refs = Object.entries(full.values).filter(([, origin]) => origin.ref !== undefined).map(([at, origin]) => [at, origin.ref as Obj]);
-      if (refs.length > 0) notes(full.key, { refs: Object.fromEntries(refs) });
-      full.values = Object.fromEntries(Object.entries(full.values).map(([at, { source }]) => [at, { source }]));
-    }
+    const refs = Object.entries(full.values).filter(([, origin]) => origin.ref !== undefined).map(([at, origin]) => [at, origin.ref as Obj]);
+    if (refs.length > 0) notes(full.key, { refs: Object.fromEntries(refs) });
+    full.values = Object.fromEntries(Object.entries(full.values).map(([at, { source }]) => [at, { source }]));
     rows.nodes.push(full);
     return full;
   };
@@ -522,6 +524,15 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
   }
   for (const n of rows.nodes) n.tried_with = n.tried_with.filter((k) => held.has(k));
 
+  // The draft's record has a limit of its own. A draft that would have fitted without its refs is stored without them.
+  const by_key = rows.values.by_key ?? {};
+  if (new TextEncoder().encode(JSON.stringify(Object.values(by_key).map((n) => n.refs))).length > MAX_REFS_BYTES) {
+    for (const [key, { refs: _refs, ...rest }] of Object.entries(by_key)) {
+      if (Object.keys(rest).length > 0) by_key[key] = rest;
+      else delete by_key[key];
+    }
+  }
+
   for (const gap of list(d.gaps)) {
     if (!isObj(gap)) continue;
     const text = str(plain(gap.text)?.value);
@@ -591,10 +602,9 @@ export type DraftPatch =
 /**
  * The changes as rows. A replacement carries content only: where the node sits (session, parent, maker, order, uses)
  * stays as stored. A change this cannot read is returned in `refused` by index, and nothing is applied.
- * `approach` is the draft's (RE-01): a change to a build made from the output
- * names no source in its node either.
+ * Its values say how each is known and never where from: a node can be read by anyone once the build is posted.
  */
-export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true, approach?: string): { patches: DraftPatch[]; refused: number[] } {
+export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true): { patches: DraftPatch[]; refused: number[] } {
   const out: DraftPatch[] = [];
   const refused: number[] = [];
   patches.forEach((p, i) => {
@@ -608,7 +618,7 @@ export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true
     const step = isObj(p.step) ? { ...p.step, key: p.key, pieces: [] } : null;
     const piece = isObj(p.piece) ? { ...p.piece, key: p.key, role: "came_back", order: null } : null;
     if (!step === !piece) return void refused.push(i);
-    const doc = { ...(approach && { approach }), title: { value: "x", source: "ai_written" }, sessions: [{ key: "s", harness: { value: "x", source: "ai_written" }, steps: step ? [step] : [{ key: "__holder", kind: "manual", pieces: [piece] }] }] };
+    const doc = { title: { value: "x", source: "ai_written" }, sessions: [{ key: "s", harness: { value: "x", source: "ai_written" }, steps: step ? [step] : [{ key: "__holder", kind: "manual", pieces: [piece] }] }] };
     const rows = draftOf(doc, known);
     const n = rows.nodes.find((candidate) => candidate.key === p.key);
     if (!n) return void refused.push(i);

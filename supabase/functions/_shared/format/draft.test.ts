@@ -204,17 +204,31 @@ Deno.test("RE-01: a prompt written from the output is neither rebuilt nor writte
   assertEquals(row.payload.variables, [{ name: "month end", description: "The last day that counts as this month. Ours is the 25th" }]);
 });
 
-Deno.test("RE-01: a build made as it happened gets no new rows", () => {
+Deno.test("RE-01: a build made as it happened keeps its paths on the draft's record too, and says nothing else new", () => {
   for (const doc of [iht(), n8n()]) {
-    const { values } = draftOf(doc);
-    assertEquals([values.approach, values.by_key], [undefined, undefined]);
+    const { nodes, values } = draftOf(doc);
+    assertEquals(values.approach, undefined);
+    assert(!JSON.stringify(nodes).includes('"ref"'));
+    assert(Object.values(values.by_key!).every((n) => Object.keys(n).join() === "refs"));
   }
+  assertEquals(draftOf(iht()).values.by_key!["rules-1"].refs!.text.source_id, "src-rules-gemini");
 });
 
-Deno.test("RE-01: a change to a build made from its output names no source in its node", () => {
+Deno.test("RE-01: refs too big for the draft's record are left out, and its details are kept", () => {
+  const doc = fromOutput();
+  const far = { source_id: "s".repeat(200), entry: "e".repeat(400) };
+  doc.sessions[0].steps[1].fields.settings = [{ value: "x", source: "quoted", source_ref: far }];
+  doc.sessions[0].steps[1].pieces = Array.from({ length: 400 }, (_, i) => ({ key: `f${i}`, kind: "file", role: "sent", order: i + 1, name: { value: "x", source: "quoted", source_ref: far }, fields: {} }));
+  const { values } = draftOf(doc);
+  assert(!JSON.stringify(values.by_key).includes('"refs"'));
+  assertEquals(values.by_key!["reader-3"].details!.length, 14);
+  assertEquals(values.by_key!.f1, undefined);
+});
+
+Deno.test("RE-01: a change names no source in its node", () => {
   const text = { value: "Ask", source: "quoted", source_ref: { source_id: "s", entry: "notes/one.md" } };
-  const change = [{ op: "replace" as const, key: "reader-3", step: { kind: "prompt", text, details: ["d-009"] } }];
-  assert(JSON.stringify(patchesOf(change).patches).includes("notes/one.md"));
-  const kept = JSON.stringify(patchesOf(change, undefined, "from_output").patches);
+  const { patches } = patchesOf([{ op: "replace", key: "reader-3", step: { kind: "prompt", text, details: ["d-009"] } }]);
+  const kept = JSON.stringify(patches);
+  assert(kept.includes('"quoted"'));
   for (const never of ["notes/one.md", "d-009"]) assert(!kept.includes(never), never);
 });

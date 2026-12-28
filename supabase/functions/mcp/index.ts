@@ -3778,16 +3778,7 @@ export function buildServer(
       if (!(await composeLive(supabase))) return fail(ERR_COMPOSE_NOT_LIVE);
       const { doc: clean, findings } = redactDocument(patches);
       const types = await knownTypes(supabase);
-      // RE-01: a build made from the output keeps no path in its nodes, which anyone can read once it is posted. If how it was
-      // composed can't be read, no path is kept.
-      let approach: string | undefined;
-      if (JSON.stringify(clean).includes('"source_ref"')) {
-        const { data: composed, error: unread } = await (supabase as unknown as {
-          from: (t: string) => { select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { approach: string | null } | null; error: unknown }> } } };
-        }).from("composed_drafts").select("approach:values->>approach").eq("build_id", draft_id).maybeSingle();
-        approach = unread ? "from_output" : composed?.approach ?? undefined;
-      }
-      const { patches: rows, refused } = patchesOf(clean as unknown as DraftPatchIn[], (t) => types === null || types.has(t), approach);
+      const { patches: rows, refused } = patchesOf(clean as unknown as DraftPatchIn[], (t) => types === null || types.has(t));
       if (refused.length) return fail(errPatchUnread(refused));
       const { data, error } = await callFn("update_composed_draft", { _draft_id: draft_id, _base_revision: base_revision, _patches: rows });
       if (error || !data) {
