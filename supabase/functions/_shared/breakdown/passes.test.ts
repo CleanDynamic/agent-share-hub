@@ -43,14 +43,14 @@ Deno.test("RE-03: the order, from an empty breakdown to nothing open", () => {
 });
 
 Deno.test("RE-03: an area is read for each subject that applies, the ones that matter most first", () => {
-  const b = breakdown({ kind: "agent", units: [unit("u1"), unit("u2", { area: "notes" }), unit("u3", { area: "vendor", state: "set_aside", reason: "dependency" })], passes: [pass("list")] });
+  const b = breakdown({ kind: "automation", units: [unit("u1"), unit("u2", { area: "notes" }), unit("u3", { area: "vendor", state: "set_aside", reason: "dependency" })], passes: [pass("list")] });
   const { passes, beside } = nextPasses(b);
-  assertEquals(passes.map((p) => `${p.area} ${p.subject}`).slice(0, 9), ["ai", "does", "rules", "content", "data", "connects", "runs", "went_wrong"].map((s) => `reader ${s}`).concat("notes ai"));
+  assertEquals(passes.map((p) => `${p.area} ${p.subject}`).slice(0, 9), ["does", "rules", "connects", "ai", "data", "runs", "content", "went_wrong"].map((s) => `reader ${s}`).concat("notes does"));
   assertEquals([passes.length, beside], [16, true]);
 });
 
 Deno.test("RE-03: a big area is cut into passes that can be read, and only what changed is read again", () => {
-  const many = Array.from({ length: 45 }, (_, i) => unit(`u${i}`));
+  const many = Array.from({ length: 65 }, (_, i) => unit(`u${i}`));
   const b = breakdown({ units: many, passes: [pass("list")] });
   assertEquals(nextPasses(b).passes.filter((p) => p.subject === "does").map((p) => p.units.length), [MAX_PASS_UNITS, MAX_PASS_UNITS, 5]);
   const long = breakdown({ units: many.map((u) => ({ ...u, name: "x".repeat(300), key: u.key.padEnd(80, "k") })), passes: [pass("list")] });

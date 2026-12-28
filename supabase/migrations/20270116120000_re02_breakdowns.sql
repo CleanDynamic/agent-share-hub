@@ -648,6 +648,7 @@ BEGIN
     IF _done IS NOT NULL AND jsonb_typeof(_done) = 'object' AND _p.done_at IS NULL THEN
       IF cardinality(_unread) > 0 THEN _why := 'unread';
       ELSIF _p.stage = 'list' AND _n_units = 0 THEN _why := 'nothing_listed';
+      ELSIF _p.stage = 'write' AND _row.build_id IS NULL THEN _why := 'no_draft';
       ELSIF _p.stage = 'read' AND cardinality(_no_det) = cardinality(_p.units) AND coalesce(_done ->> 'nothing', '') <> 'true' THEN _why := 'no_detail';
       ELSE
         _p.done_at := now();

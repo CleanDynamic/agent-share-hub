@@ -145,6 +145,12 @@ SELECT public.lend_breakdown_passes(:'bd2', '[{"stage": "list"}]', 1) #>> '{lent
 SELECT pg_temp.check(public.lend_breakdown_passes(:'bd2', '[{"stage": "list"}]', 1) -> 'lent' = '[]', 'the list is made by one at a time');
 SELECT pg_temp.check(public.lend_breakdown_passes(:'bd2', '[{"stage": "list"}]', 1, true) #>> '{lent,0,id}' = :'lp', 'a new chat gets back the pass its tool held');
 SELECT pg_temp.check(public.record_findings(:'bd2', '{"pass_done": {}}', :'lp') #>> '{pass,refused}' = 'nothing_listed', 'a list of nothing is not done');
+SAVEPOINT writing;
+RESET ROLE;
+UPDATE public.breakdown_passes SET stage = 'write' WHERE id = :'lp';
+SET ROLE authenticated;
+SELECT pg_temp.check(public.record_findings(:'bd2', '{"pass_done": {}}', :'lp') #>> '{pass,refused}' = 'no_draft', 'the writing is not done until a draft is stored');
+ROLLBACK TO writing;
 
 -- ---------------------------------------------------------------------------
 -- 3. One bad finding

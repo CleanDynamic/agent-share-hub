@@ -320,6 +320,7 @@ import {
   PASS_NOT_DONE,
   passSections,
   passText,
+  passTitle,
   readStoredDraft,
   RECORD_FINDINGS_DESCRIPTION,
   REFUSED_BECAUSE,
@@ -4011,10 +4012,15 @@ export function buildServer(
         units: pass.units.map((key) => ({ key, kind: units.get(key)?.kind ?? "other", name: units.get(key)?.name ?? "" })),
         about: pass.about,
       });
-      text.push(passText(pass, units, next.beside), "");
+      text.push(passText(pass, units, next.beside, out.passes.length > 1), "");
     }
     if (out.passes.length === 0) {
-      text.push(`Every piece of work that can be done now is with someone else. The first is offered again at ${(lent.first_back ?? "").slice(11, 16)} UTC, if it isn't finished before then.`);
+      const out_now = work.passes.filter((pass) => !pass.done);
+      text.push(
+        `Every piece of work that can be done now is already lent, to you or to someone beside you. The first is offered again at ${(lent.first_back ?? "").slice(11, 16)} UTC, if it isn't finished before then.`,
+        "", "Lent now. If one is yours, finish it with its pass_id:",
+        ...out_now.slice(0, 20).map((pass) => `- ${pass.id}: ${passTitle({ stage: pass.stage, subject: pass.subject ?? undefined })}`),
+      );
     } else {
       text.push(`${fmt(next.left)} pass${next.left === 1 ? "" : "es"} left, ${out.passes.length === 1 ? "this one" : "these"} included. ${METHOD_LINE}`);
     }
@@ -4368,7 +4374,7 @@ export function buildServer(
         // Another tool's reads are logged one by one, so it isn't made to read only for this line.
         const after = r.yours ? (await readBreakdown(breakdown_id, false)).work : null;
         const next = after ? nextPasses(after) : null;
-        tell = tellTheBuilder(r.recorded.details ?? 0, next ? next.left : null, next?.passes[0]);
+        tell = tellTheBuilder(r.totals.details ?? 0, next ? next.left : null, next?.passes[0]);
       }
       const output = {
         breakdown_id,
@@ -4389,7 +4395,7 @@ export function buildServer(
         const some = (keys: string[]) => keys.slice(0, 50).join(", ") + (keys.length > 50 ? " and more" : "");
         lines.push("", output.pass.done ? "The pass is done." : `The pass isn't done${output.pass.why_not ? `: ${output.pass.why_not}` : ""}.`);
         if (output.pass.unread.length) lines.push(`Not read for it yet: ${some(output.pass.unread)}`);
-        if (output.pass.done && output.pass.led_to_nothing.length) lines.push(`Led to nothing on its subject: ${some(output.pass.led_to_nothing)}`);
+        if (output.pass.done && output.pass.led_to_nothing.length && output.pass.led_to_nothing.length <= 10) lines.push(`Led to nothing on its subject: ${some(output.pass.led_to_nothing)}`);
       }
       if (removed.length) lines.push("", `Secrets removed: ${removed.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
       if (tell) lines.push("", tell);

@@ -6,14 +6,14 @@
     "list": {
       "title": "The list",
       "section": "The list",
-      "record": "Every unit there is to read, each with a key, an area, its kind, its name and its sha256 where it is a file. Set aside what can't be part of the output, with the reason.",
+      "record": "Every unit there is to read, each with a key, an area, its kind, its name and its sha256 where it is a file. Every area is read once for each subject, so a small project is one area. Set aside what can't be part of the output, with the reason.",
       "done": "Every file, screen, node, agent, section, session and prompt of the project is listed, and none is missing without you having said so to the builder."
     },
     "read": {
       "title": "Reading",
       "section": "How to read",
       "record": "Each thing about this subject that is true of the finished project, as its own detail, with its exact values and the units it came from. Then each unit you read to its end, with state \"read\".",
-      "done": "Every unit below was read to its end for this subject, and each thing found is a detail. If there is nothing on this subject here, finish the pass with nothing: true."
+      "done": "Every unit below was read to its end for this subject, and each thing found is a detail. If there is nothing on this subject here, or it is all recorded already, finish the pass with nothing: true."
     },
     "again": {
       "title": "Units that led to nothing",
@@ -42,7 +42,7 @@
     "write": {
       "title": "The writing",
       "section": "The writing",
-      "record": "Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. For a draft already stored, use openbuilds_update_draft.",
+      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. For a draft already stored, use openbuilds_update_draft.",
       "done": "The draft is stored, and openbuilds_check_breakdown finds nothing open."
     },
     "last": {
@@ -66,7 +66,7 @@
   "kinds": {
     "software": { "title": "Software", "units": "Each source, configuration, test and instruction file; each screen in each state; each agent and prompt; each commit that fixed something; each chat.", "first": ["does", "rules", "looks", "data"], "skip": [] },
     "automation": { "title": "An automation", "units": "Each node of the workflow with its settings, each prompt and expression in it, the schedule, and any note beside it.", "first": ["does", "rules", "connects", "ai"], "skip": ["looks"] },
-    "agent": { "title": "An agent, or several", "units": "Each agent's instructions and settings, each skill, tool and reference file it reads, and each conversation that shows it working.", "first": ["ai", "does", "rules", "content"], "skip": ["looks"] },
+    "agent": { "title": "An agent, or several", "units": "Each agent's instructions and settings, each skill, tool and reference file it reads, and each conversation that shows it working.", "first": ["ai", "does", "rules", "content"], "skip": [] },
     "document": { "title": "A document or deck", "units": "Each section or slide, the template, each table and picture, the sources it was written from, and each chat it came out of.", "first": ["looks", "content", "data", "does"], "skip": ["ai", "connects"] },
     "spreadsheet": { "title": "A spreadsheet", "units": "Each sheet, each block of formulas, each named range, each rule for colouring or checking cells, and each script.", "first": ["data", "rules", "does", "looks"], "skip": ["ai"] },
     "image": { "title": "An image, or a set", "units": "Each finished image, each prompt with its settings, each reference picture, each mask or layer, and each edit made after.", "first": ["looks", "runs", "content", "went_wrong"], "skip": ["data", "ai", "connects"] },

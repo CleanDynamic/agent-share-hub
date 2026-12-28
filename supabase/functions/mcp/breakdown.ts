@@ -149,6 +149,7 @@ export const PASS_NOT_DONE: Record<string, string> = {
   unread: "units of it are unread. Read each to its end and record it with state \"read\" and this pass_id, or set it aside with a reason",
   no_detail: "no detail on its subject came from it. Record what was found, or finish it with nothing: true",
   nothing_listed: "no unit is listed yet",
+  no_draft: "no draft is stored with this breakdown_id yet",
 };
 
 // -----------------------------------------------------------------------------
@@ -170,6 +171,11 @@ export interface StoredDraft {
   nodes: StoredNode[];
 }
 const STEPS = new Set(["prompt", "manual_step", "eval_run"]);
+/** Every word a value holds. Flat, because a stored field can be called "source" or "kind", which in a document aren't content. */
+const wordsIn = (value: unknown): Array<string | number> =>
+  typeof value === "string" || typeof value === "number" ? [value]
+  : value && typeof value === "object" ? Object.values(value).flatMap(wordsIn)
+  : [];
 /** Where a node sits, not what it says. */
 const PLACED = new Set(["session", "made_by", "uses", "tried_with", "order", "step", "setup"]);
 
@@ -179,7 +185,7 @@ export function draftDocument(draft: StoredDraft): Record<string, unknown> {
   const said = (node: StoredNode) => ({
     ...(node.source_ref?.composed?.key && { key: node.source_ref.composed.key }),
     title: node.title,
-    holds: Object.fromEntries(Object.entries(node.payload ?? {}).filter(([name]) => !PLACED.has(name))),
+    holds: Object.entries(node.payload ?? {}).filter(([name]) => !PLACED.has(name)).flatMap(([, value]) => wordsIn(value)),
   });
   const steps = new Map<string, Record<string, unknown> & { pieces: unknown[] }>();
   const sessions = new Map<string, { steps: unknown[]; around: unknown[] }>();
@@ -276,8 +282,9 @@ export interface LentPass extends Pass {
 /** A name on one line, so it can't look like anything but a name. */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** One pass as text. The project's own words come last, under a heading that says what they are. */
-export function passText(pass: LentPass, units: ReadonlyMap<string, Unit>, beside: boolean): string {
+/** One pass as text. The project's own words come last, under a heading that says what they are. `again`: beside another that has
+ * said what to record. */
+export function passText(pass: LentPass, units: ReadonlyMap<string, Unit>, beside: boolean, again = false): string {
   const words = METHOD.passes[pass.stage];
   const lines = [
     `## ${passTitle(pass)}`,
@@ -285,8 +292,7 @@ export function passText(pass: LentPass, units: ReadonlyMap<string, Unit>, besid
     `Pass ${pass.id}, lent until ${pass.lent_until.slice(11, 16)} UTC.${beside ? " It can be done beside others." : ""}`,
     "",
     `- What to look for: ${passSections(pass).map((s) => `"${s}"`).join(" and ")} in the method.`,
-    `- Record: ${words.record}`,
-    `- Done when: ${words.done}`,
+    ...(again ? ["- Record, and done when: as for the first."] : [`- Record: ${words.record}`, `- Done when: ${words.done}`]),
   ];
   if (pass.about.length) lines.push("", `Keys it is about: ${pass.about.join(", ")}`);
   if (pass.units.length) {
@@ -328,10 +334,10 @@ export function openText(items: OpenItem[], most = 20): string[] {
   });
 }
 
-/** One line for the builder, after a pass. */
+/** One line for the builder, after a pass: everything found so far, since a call's own count says little. */
 export function tellTheBuilder(found: number, left: number | null, next: Pass | undefined): string {
-  const details = found === 1 ? "one detail" : `${found} details`;
-  if (left === null) return `Tell the builder: ${details} recorded. Next: ask openbuilds_next_pass.`;
-  if (!next) return `Tell the builder: ${details} recorded, and nothing is left open.`;
-  return `Tell the builder: ${details} recorded. ${left === 1 ? "One piece" : `${left} pieces`} of work left. Next: ${lower(passTitle(next))}.`;
+  const details = found === 1 ? "one detail" : `${found.toLocaleString("en-GB")} details`;
+  if (left === null) return `Tell the builder: ${details} so far. Next: ask openbuilds_next_pass.`;
+  if (!next) return `Tell the builder: ${details} so far, and nothing is left open.`;
+  return `Tell the builder: ${details} so far. ${left === 1 ? "One piece" : `${left} pieces`} of work left. Next: ${lower(passTitle(next))}.`;
 }

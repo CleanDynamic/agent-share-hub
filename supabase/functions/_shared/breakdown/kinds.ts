@@ -5,7 +5,7 @@ import { type OutputKind, type Subject, SUBJECTS } from "./types.ts";
 export const DOES_NOT_APPLY: Record<OutputKind, readonly Subject[]> = {
   software: [],
   automation: ["looks"],
-  agent: ["looks"],
+  agent: [],
   document: ["ai", "connects"],
   spreadsheet: ["ai"],
   image: ["data", "ai", "connects"],

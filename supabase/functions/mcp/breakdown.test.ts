@@ -104,7 +104,7 @@ class Store {
         const refused = f.pass_done && p.stage === "read" && unread.length ? "unread" : null;
         if (f.pass_done && !refused) p.done = true;
         const recorded = Object.fromEntries(["units", "details", "questions", "answers", "homes"].filter((l) => f[l].length).map((l) => [l, f[l].length]));
-        return { data: { recorded, refused: [], yours: b.by === this.client, pass: p ? { id: p.id, done: p.done, refused, unread, led_to_nothing: [] } : null, totals: { units: b.units.length } }, error: null };
+        return { data: { recorded, refused: [], yours: b.by === this.client, pass: p ? { id: p.id, done: p.done, refused, unread, led_to_nothing: [] } : null, totals: { units: b.units.length, details: b.details.length } }, error: null };
       }
       case "join_breakdown_draft":
         b.build_id = a._draft_id;
@@ -235,7 +235,7 @@ Deno.test("RE-03: a pass with a unit unread isn't done, and names it; done twice
   const rest = { breakdown_id: BD, pass_id: p.pass_id, units: [{ key: "n2", state: "read" }], details: [{ key: "d1", subject: "does", text: "t", known: "seen", from: ["n2"] }], pass_done: {} };
   const once = await call(s, "record_findings", rest);
   assertEquals(once.out.pass.done, true);
-  assertEquals(once.out.tell_the_builder, "Tell the builder: one detail recorded. 11 pieces of work left. Next: its rules and odd cases.");
+  assertEquals(once.out.tell_the_builder, "Tell the builder: one detail so far. 11 pieces of work left. Next: its rules and odd cases.");
   const before = JSON.stringify(s.breakdowns.get(BD));
   await call(s, "record_findings", rest);
   assertEquals(JSON.stringify(s.breakdowns.get(BD)), before);
@@ -251,6 +251,8 @@ Deno.test("RE-03: four callers at once get four passes, and one that runs out is
   const none = await call(s, "next_pass", { breakdown_id: BD });
   assertEquals([none.out.passes.length, none.out.with_others], [0, 8]);
   assertStringIncludes(none.text, "offered again at 12:30 UTC");
+  assertStringIncludes(none.text, `- ${four[0].out.passes[0].pass_id}: What it does`);
+  assertEquals(several.text.match(/- Record: /g)?.length, 1, "what to record is said once");
   s.at += 31 * 60_000;
   assertEquals((await call(s, "next_pass", { breakdown_id: BD })).out.passes[0].subject, four[0].out.passes[0].subject);
 });
@@ -264,7 +266,7 @@ Deno.test("RE-03: another tool finishes what one began", async () => {
   assertEquals(picked.out.passes[0].stage, "read");
   const p = picked.out.passes[0];
   const r = await call(s, "record_findings", { breakdown_id: BD, pass_id: p.pass_id, units: [{ key: "n1", state: "read" }], pass_done: { nothing: true } });
-  assertEquals(r.out.tell_the_builder, "Tell the builder: 0 details recorded. Next: ask openbuilds_next_pass.");
+  assertEquals(r.out.tell_the_builder, "Tell the builder: 4 details so far. Next: ask openbuilds_next_pass.");
   assertEquals(s.calls.at(-1)!.fn, "record_findings", "its reads are logged, so none is made only for that line");
   assertEquals((await work(s)).seen.at(-1), "write");
 });
@@ -348,14 +350,14 @@ Deno.test("RE-03: a stored draft reads back in the document's shape, by its keys
   const node = (id: string, type: string, over: Any = {}) => ({ id, parent_id: null, type, title: id, payload: {}, source_ref: { composed: { key: `k-${id}` } }, ...over });
   const doc = draftDocument({ title: "T", outcome: "O", making: null, nodes: [
     node("a", "prompt", { payload: { text: "ask", session: "s1", order: 3 } }),
-    node("b", "code", { parent_id: "a", payload: { code: "x" } }),
+    node("b", "code", { parent_id: "a", payload: { source: "x", runsWhen: { kind: "y" } } }),
     node("c", "file", { payload: { name: "f", made_by: "b" } }),
     node("r", "result", { payload: { url: "u" } }),
   ] }) as Any;
-  assertEquals(doc.sessions, [{ steps: [{ key: "k-a", title: "a", holds: { text: "ask" }, pieces: [
-    { key: "k-b", title: "b", holds: { code: "x" } }, { key: "k-c", title: "c", holds: { name: "f" } },
+  assertEquals(doc.sessions, [{ steps: [{ key: "k-a", title: "a", holds: ["ask"], pieces: [
+    { key: "k-b", title: "b", holds: ["x", "y"] }, { key: "k-c", title: "c", holds: ["f"] },
   ] }], around: [] }]);
-  assertEquals(doc.result.holds, { url: "u" });
+  assertEquals(doc.result.holds, ["u"]);
 });
 
 // -----------------------------------------------------------------------------

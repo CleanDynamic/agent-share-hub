@@ -59,7 +59,7 @@ export interface Next {
 }
 
 /** Small enough to be read to the end in one go, in a chat app's turn too. */
-export const MAX_PASS_UNITS = 20;
+export const MAX_PASS_UNITS = 30;
 /** Their keys and names, so the pass stays under 24,000 characters with its instructions. */
 const MAX_PASS_UNIT_CHARS = 12_000;
 /** Keys of details or questions named in one pass. The rest are in openbuilds_check_breakdown. */
