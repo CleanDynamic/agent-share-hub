@@ -8,6 +8,8 @@ What RE-00's three projects are for: give one to a connected AI, as a builder wo
 | `inbox-workflow` | Any connected chat, with the two files attached |
 | `brief-writer` | A coding tool in the folder, or a chat with the files and the session attached |
 
+**`invoice-tool` is also the format's own example** (`examples/from-output.json`), so a connected AI can read the finished build before it writes one. Use it to see that the whole thing works. To judge how much an AI finds by itself, use the other two.
+
 ## Before
 
 1. **Copy the project out of this repository.** Only the `project` folder, never its parent. The answer key sits beside it, and an AI that has read the key tells you nothing.
