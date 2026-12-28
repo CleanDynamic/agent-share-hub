@@ -1630,7 +1630,7 @@ function SandboxPageBody() {
   /* MC-06: a draft a connected tool composed opens on its panel where the empty line shows; its tool's own text is tagged where it sits. */
   const composedQuery = useQuery({ queryKey: composedDraftKey(buildId), queryFn: () => readComposedDraft(buildId as string), enabled: Boolean(buildId), staleTime: 60_000,
     /* RE-06: while a tool is writing it, look again, and read the build when its revision has moved. */
-    refetchInterval: (query) => (query.state.data?.live && query.state.data.draft?.writing ? 5_000 : false) });
+    refetchInterval: (query) => (query.state.data?.live && query.state.data.draft?.writing ? 5_000 : false), refetchIntervalInBackground: false });
   const composed = composedQuery.data?.live ? composedQuery.data.draft : null;
   const seenRevision = useRef<number | null>(null);
   useEffect(() => {

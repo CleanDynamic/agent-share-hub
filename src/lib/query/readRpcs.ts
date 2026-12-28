@@ -41,6 +41,7 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "resolve_report",
   "save_profile",
   "set_build_post_media",
+  "set_draft_writing",
   "set_notification_preference",
   "settle_composed_rebuilt",
   "soft_delete_primitive_comment",
