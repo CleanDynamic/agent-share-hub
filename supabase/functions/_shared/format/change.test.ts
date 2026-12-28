@@ -10,6 +10,7 @@ import { draftOf } from "./draft.ts";
 import { FORMAT_FILES } from "./files.ts";
 
 // deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the examples as JSON, reached into by path
 type Any = any;
 const example = (name: "iht" | "n8n" | "from-output"): Any => JSON.parse(FORMAT_FILES[`examples/${name}.json`]);
 

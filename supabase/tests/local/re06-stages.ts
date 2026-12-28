@@ -13,6 +13,8 @@ import { isDeepStrictEqual } from "node:util";
 
 import { changeDraft, checkBuild, type DraftChangeIn, documentOf, draftOf, type DraftState, pagesOf } from "../../functions/_shared/format/index.ts";
 
+const say = (line: string) => void process.stdout.write(`${line}\n`);
+
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const USER = "a0000000-0000-4000-8000-0000000006aa";
 const CLAIMS = JSON.stringify({ sub: USER, role: "authenticated", aud: "authenticated", client_id: "re06-client", scope: "drafts:write sources:read", iat: Math.floor(Date.now() / 1000) + 60 });
@@ -39,7 +41,7 @@ const quoted = (value: unknown) => `'${(typeof value === "string" ? value : JSON
 let failed = 0;
 const ok = (said: boolean, label: string, more = "") => {
   if (!said) failed++;
-  console.log(`${said ? "ok  " : "FAIL"} ${label}${said ? "" : `\n     ${more.slice(0, 1500)}`}`);
+  say(`${said ? "ok  " : "FAIL"} ${label}${said ? "" : `\n     ${more.slice(0, 1500)}`}`);
 };
 
 let known: Set<string>;
@@ -146,7 +148,7 @@ try {
     ok(isDeepStrictEqual(count(doc), count(back.document)), `1 ${name}: the same sessions, steps, commands and prompts`, JSON.stringify([count(doc), count(back.document)]));
     const texts = (d: Any) => d.sessions.map((s: Any) => [s.key, s.steps.map((t: Any) => [t.key, t.kind, t.text, t.fields, t.details, t.worked_from, t.pieces.map((p: Any) => p.key).sort()])]);
     ok(isDeepStrictEqual(texts(doc), texts(back.document)), `1 ${name}: every step word for word, with its fields, details and pieces`, differ(texts(doc), texts(back.document)).join("\n"));
-    console.log(`     can't be said: ${back.unsaid.length} ${JSON.stringify(back.unsaid.slice(0, 3))}; changed: ${back.changed_by_builder.length}`);
+    say(`     can't be said: ${back.unsaid.length} ${JSON.stringify(back.unsaid.slice(0, 3))}; changed: ${back.changed_by_builder.length}`);
     const pages = pagesOf(back.document, 10_000);
     ok(pages.length > 0 && pages.every((p) => JSON.stringify(p).length < 40_000), `1 ${name}: in ${pages.length} pages`);
     const stages = await inFive(doc);
@@ -190,7 +192,7 @@ try {
   const before = await read(bigId, "change");
   const readIn = performance.now() - from;
   await change(bigId, [{ op: "add_step", into: big.sessions[0].key, after: null, step: step("n-more") }]);
-  console.log(`     ${before.nodes.length} steps and pieces, ${JSON.stringify(before).length.toLocaleString("en-GB")} characters: read in ${Math.round(readIn)} ms, one more first in ${Math.round(performance.now() - from - readIn)} ms`);
+  say(`     ${before.nodes.length} steps and pieces, ${JSON.stringify(before).length.toLocaleString("en-GB")} characters: read in ${Math.round(readIn)} ms, one more first in ${Math.round(performance.now() - from - readIn)} ms`);
   let refusal = "none";
   try {
     await change(bigId, Array.from({ length: 30 }, (_, i): DraftChangeIn => ({ op: "add_step", into: big.sessions[0].key, step: step(`n-over-${i}`) })));
@@ -204,5 +206,5 @@ try {
 } finally {
   psql.stdin.end();
 }
-console.log(failed === 0 ? "\nRE-06 stages: all ok" : `\nRE-06 stages: ${failed} failed`);
+say(failed === 0 ? "\nRE-06 stages: all ok" : `\nRE-06 stages: ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
