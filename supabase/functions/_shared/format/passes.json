@@ -42,7 +42,7 @@
     "write": {
       "title": "The writing",
       "section": "The writing",
-      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. For a draft already stored, use openbuilds_update_draft.",
+      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. Too big for one send, store it with writing true and add the rest with openbuilds_update_draft; use that too for a draft already stored.",
       "done": "The draft is stored, and openbuilds_check_breakdown finds nothing open."
     },
     "last": {

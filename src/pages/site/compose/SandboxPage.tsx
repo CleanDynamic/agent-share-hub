@@ -137,8 +137,8 @@ import { ATTACHMENT_COPY, ATTACHMENTS_MAX, placeholderFor, type Attachment } fro
 import { PictureEditor } from "@/components/build/PictureEditor";
 import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
-import { ComposedPanel } from "./ComposedPanel";
-import { composedDraftKey, readComposedDraft, settleRebuilt } from "@/lib/build/composedDraft";
+import { COMPOSED_COPY, ComposedPanel } from "./ComposedPanel";
+import { composedDraftKey, readComposedDraft, settleRebuilt, takeOverDraft } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import { EditFileDialog } from "./EditFileDialog";
 import { AddCommandDialog, EditCommandDialog, type WhoRan } from "./AddCommandDialog";
@@ -1628,8 +1628,21 @@ function SandboxPageBody() {
   );
   /* CM-04: the requests for help that attach this build's pieces, for the line under each. */
   /* MC-06: a draft a connected tool composed opens on its panel where the empty line shows; its tool's own text is tagged where it sits. */
-  const composedQuery = useQuery({ queryKey: composedDraftKey(buildId), queryFn: () => readComposedDraft(buildId as string), enabled: Boolean(buildId), staleTime: 60_000 });
+  const composedQuery = useQuery({ queryKey: composedDraftKey(buildId), queryFn: () => readComposedDraft(buildId as string), enabled: Boolean(buildId), staleTime: 60_000,
+    /* RE-06: while a tool is writing it, look again, and read the build when its revision has moved. */
+    refetchInterval: (query) => (query.state.data?.live && query.state.data.draft?.writing ? 5_000 : false) });
   const composed = composedQuery.data?.live ? composedQuery.data.draft : null;
+  const seenRevision = useRef<number | null>(null);
+  useEffect(() => {
+    if (!composed) return;
+    if (seenRevision.current !== null && seenRevision.current !== composed.revision) void queryClient.refetchQueries({ queryKey: composeBuildQueryKey(buildId), exact: true });
+    seenRevision.current = composed.revision;
+  }, [buildId, composed, queryClient]);
+  const takeOver = useCallback(async () => {
+    if (!buildId) return;
+    await takeOverDraft(buildId);
+    await queryClient.invalidateQueries({ queryKey: composedDraftKey(buildId), exact: true });
+  }, [buildId, queryClient]);
   const stepNumbers = useMemo(() => new Map(steps.map((step) => [step.id, step.number])), [steps]);
   const settleComposed = useCallback(
     async (nodeId: string, choice: "kept" | "removed") => {
@@ -1649,6 +1662,7 @@ function SandboxPageBody() {
       draft={composed}
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
+      onTakeOver={compose.isOwner ? takeOver : undefined}
       links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
       loose={Object.values(makerUnknownByKey).flat().map((piece) => ({ id: piece.id, name: piece.name }))}
       onOpen={openLinked}
@@ -2300,7 +2314,7 @@ function SandboxPageBody() {
         description: viewProps.description,
         cover: viewProps.cover?.kind ?? null,
         tiles: tileCount,
-        blockers: [...runtimeFound.blockers, ...secretBlockers],
+        blockers: [...(composed?.writing ? [{ line: COMPOSED_COPY.writingBlocker(composed.composedBy ?? null), stepId: null }] : []), ...runtimeFound.blockers, ...secretBlockers],
         threadHold,
         reminders: runtimeFound.reminders,
         appless: appless,
@@ -2309,7 +2323,7 @@ function SandboxPageBody() {
         unsent: unsentBoxes,
         empty: emptyToPublish,
       }),
-    [missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, secretBlockers, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
+    [missing, viewProps.title, viewProps.description, viewProps.cover?.kind, tileCount, runtimeFound, secretBlockers, composed?.writing, composed?.composedBy, threadHold, appless, classificationCard.live, classificationCard.stored, unsentBoxes, emptyToPublish],
   );
   /* CA-25 P2: what Confirm lists, read when it opens: the post as it stands, and the parts, sessions, tiles and files. */
   const confirmInput = useCallback(

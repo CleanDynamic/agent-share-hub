@@ -108,7 +108,7 @@ Write the build in the format `openbuilds_get_build_format` gave you, from the b
 - Commands, plans and code sit inside the step that sent or made them.
 - If this tool can run the result and the builder agrees, take screenshots of it and send them with the draft. If it cannot, list the missing picture as a gap.
 
-Check it with `openbuilds_check_build`, then `openbuilds_create_draft` (or `openbuilds_update_draft` for a draft this tool composed). Send the bundle's entries and screenshots with `openbuilds_upload_files`, using each entry's `bytes`, `media_type` and `sha256` from `manifest.json`. Then tell the builder the draft is waiting on their Drafts page for them to read and post.
+Check it with `openbuilds_check_build`, then `openbuilds_create_draft` (or `openbuilds_update_draft` for a draft already there; `openbuilds_get_draft` reads one back, whichever tool composed it). A build too big for one send goes in parts: `writing: true` with the first, `openbuilds_update_draft` for the rest, `writing: false` with the last. Send the bundle's entries and screenshots with `openbuilds_upload_files`, using each entry's `bytes`, `media_type` and `sha256` from `manifest.json`. Then tell the builder the draft is waiting on their Drafts page for them to read and post.
 
 ## Never
 

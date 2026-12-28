@@ -250,6 +250,8 @@ Read the guide's "A build made from its output", the schema, and the example `ex
 
 Write one part at a time, and check the document so far with `openbuilds_check_build` before the next. When it is whole, `openbuilds_check_breakdown` with the document says which details aren't in the step that was meant to hold them. Then read each prompt once more as the person who will send it, and ask what they would have to guess.
 
+When the build is too big for one send, store it in parts. `openbuilds_create_draft` with `writing: true` stores the first; `openbuilds_update_draft` adds the parts, sessions, steps, pieces and links that follow, against the revision each call returns; the last of them has `writing: false`. The builder watches it arrive and can take it over; if they do, the next change says so, and you ask them before you go on. When a draft can't grow that far, say which details don't fit and let the builder choose.
+
 When the build is long, regroup it into clearer parts. Never drop a detail to make it shorter.
 
 ## The last look

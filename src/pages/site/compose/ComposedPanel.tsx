@@ -49,6 +49,12 @@ export const COMPOSED_COPY = {
   /** TR-09 Part 3: what the sources record without the step that made it. */
   loose: (n: number) => `${plural(n, "piece")} with no producing step recorded`,
   looseWhy: "Each stands at the end of its session. Move one into its step there, or leave it.",
+  /** RE-06: a tool is writing the draft part by part. */
+  writing: (tool: string | null) => `${tool ?? "The tool"} is still writing this`,
+  writingWhy: "New steps appear here as they are added. You can post it when it is finished, or take it over now.",
+  takeOver: "Take over",
+  takeOverFailed: "That did not work. Try again.",
+  writingBlocker: (tool: string | null) => `${tool ?? "The tool"} is still writing this draft. Take it over to post it now`,
   keep: "Keep, marked rebuilt",
   remove: "Remove",
   kept: "Kept, marked rebuilt",
@@ -97,10 +103,12 @@ export interface ComposedPanelProps {
   /** TR-09: the pieces whose producing step was not recorded, and how one is shown in the List. */
   loose?: readonly { id: string; name: string }[];
   onShow?: (id: string) => void;
+  /** RE-06: the builder takes over a draft still being written. */
+  onTakeOver?: () => Promise<void>;
   now?: Date;
 }
 
-export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, now }: ComposedPanelProps) {
+export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, onTakeOver, now }: ComposedPanelProps) {
   const total = VALUE_SOURCES.reduce((sum, s) => sum + draft.values[s], 0);
   const secrets = draft.secrets.reduce((sum, s) => sum + s.count, 0);
   const open = draft.rebuilt.filter((r) => r.settled !== "removed");
@@ -110,6 +118,8 @@ export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, l
         <h3 style={HEAD_TITLE}>{COMPOSED_COPY.heading(draft.composedBy)}</h3>
         <p style={{ ...HEAD_LINE, marginTop: 4 }}>{COMPOSED_COPY.when(draft.composedAt, draft.sources, draft.tools.length, now)}</p>
       </header>
+
+      {draft.writing ? <StillWriting tool={draft.composedBy} onTakeOver={onTakeOver} /> : null}
 
       <section data-testid="composed-values" style={SECTION_BREAK}>
         <h4 style={SECTION_LABEL}>{COMPOSED_COPY.values(total)}</h4>
@@ -143,6 +153,31 @@ export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, l
         <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{COMPOSED_COPY.secretsWhen}</p>
       </section>
     </div>
+  );
+}
+
+function StillWriting({ tool, onTakeOver }: { tool: string | null; onTakeOver?: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const take = () => {
+    if (!onTakeOver || busy) return;
+    setBusy(true);
+    setSaid(null);
+    onTakeOver()
+      .catch(() => setSaid(COMPOSED_COPY.takeOverFailed))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section data-testid="composed-writing" style={SECTION_BREAK}>
+      <h4 role="status" style={SECTION_LABEL}>{COMPOSED_COPY.writing(tool)}</h4>
+      <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{COMPOSED_COPY.writingWhy}</p>
+      {onTakeOver ? (
+        <Button variant="secondary" size={32} fontSize={textStep.meta} style={{ ...BUTTON_PAD_SMALL_TEXT, alignSelf: "flex-start", marginTop: 10 }} disabled={busy} onClick={take}>
+          {COMPOSED_COPY.takeOver}
+        </Button>
+      ) : null}
+      {said ? <p role="status" style={{ ...PROSE_MUTED, marginTop: 6 }}>{said}</p> : null}
+    </section>
   );
 }
 
