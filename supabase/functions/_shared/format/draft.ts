@@ -23,7 +23,8 @@
 // the document's own keys here; the database gives each a uuid.
 //
 // Every value's source goes beside it: on the node, { <payload key>: { source,
-// ref? } }; for the build's own values, on the draft's record.
+// ref? } }; for the build's own values, on the draft's record. A build made from
+// the output (RE-01) keeps every ref on the draft's record instead, by key.
 //
 // PURE. No I/O. Imported by the edge function and, by relative path, by src/.
 // =============================================================================
@@ -33,6 +34,7 @@ import type { RedactFinding } from "../redact/index.ts";
 import { commandForStorage, commandPayloadOf } from "./command.ts";
 import { textForStorage } from "./text.ts";
 import { workflowForStorage } from "./workflow.ts";
+import { isFromOutput } from "./check.ts";
 import type { Json } from "./validate.ts";
 
 type Obj = Record<string, Json>;
@@ -193,6 +195,26 @@ export interface Skipped {
   why: "no_node_type" | "no_setup_kind";
 }
 
+/** RE-01: what the builder alone may see about a step or piece: it is stored on composed_drafts, which only its owner reads. */
+export interface DraftNotes {
+  /** The breakdown's details it holds. */
+  details?: string[];
+  /** What it was written from. */
+  worked_from?: Obj[];
+  /** Where its values came from, by payload key. Set for a build made from the output, whose nodes name no source. */
+  refs?: Record<string, Obj>;
+}
+
+/** What `composed_drafts."values"` holds: the build's own values, how it was composed, and notes by step or piece key. */
+export interface DraftValues {
+  title?: ValueOrigin;
+  description?: ValueOrigin;
+  made_for?: ValueOrigin;
+  result?: ValueOrigin;
+  approach?: string;
+  by_key?: Record<string, DraftNotes>;
+}
+
 export interface DraftRows {
   title: string;
   outcome: string | null;
@@ -203,8 +225,7 @@ export interface DraftRows {
   sessions: DraftSession[];
   nodes: DraftNode[];
   events: DraftEvent[];
-  /** The build's own values: title, description, made_for, result. */
-  values: Record<string, ValueOrigin>;
+  values: DraftValues;
   /** Steps whose prompt was rebuilt, by key, in order. */
   rebuilt: string[];
   /** Nodes whose main value was written by the AI, by key. */
@@ -235,13 +256,27 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     gaps: [],
     skipped: [],
   };
-  const header = (name: string, value: Json | undefined) => {
+  const header = (name: "title" | "description" | "made_for", value: Json | undefined) => {
     const f = field(value);
     if (f) rows.values[name] = f.origin;
   };
   header("title", d.title);
   header("description", d.description);
   header("made_for", d.made_for);
+
+  // RE-01. A posted build's nodes can be read by anyone, so nothing about the breakdown, and no path, goes in one.
+  const fromOutput = isFromOutput(d);
+  if (typeof d.approach === "string") rows.values.approach = d.approach;
+  const notes = (key: string, add: DraftNotes) => {
+    if (Object.keys(add).length === 0) return;
+    rows.values.by_key ??= {};
+    rows.values.by_key[key] = { ...rows.values.by_key[key], ...add };
+  };
+  const notesOf = (item: Obj): DraftNotes => {
+    const details = list(item.details).filter((id): id is string => typeof id === "string");
+    const worked_from = list(item.worked_from).filter(isObj);
+    return { ...(details.length > 0 && { details }), ...(worked_from.length > 0 && { worked_from }) };
+  };
 
   // Parts: the session names its part (making.sessions_meta[key].workstream).
   const partOf = new Map<string, string>();
@@ -257,6 +292,11 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
 
   const node = (n: Omit<DraftNode, "uses" | "tried_with" | "values" | "setup"> & Partial<Pick<DraftNode, "values" | "setup" | "tried_with">>): DraftNode => {
     const full: DraftNode = { uses: [], tried_with: [], values: {}, setup: null, ...n };
+    if (fromOutput) {
+      const refs = Object.entries(full.values).filter(([, origin]) => origin.ref !== undefined).map(([at, origin]) => [at, origin.ref as Obj]);
+      if (refs.length > 0) notes(full.key, { refs: Object.fromEntries(refs) });
+      full.values = Object.fromEntries(Object.entries(full.values).map(([at, { source }]) => [at, { source }]));
+    }
     rows.nodes.push(full);
     return full;
   };
@@ -269,7 +309,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       const f = field(value);
       if (!f) continue;
       const at = map[section] ?? section;
-      payload[at] = f.value;
+      payload[at] = fromOutput && section === "variables" ? variablesOf(f.value) : f.value;
       values[at] = f.origin;
     }
   };
@@ -337,6 +377,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       payload,
       values,
     });
+    notes(key, notesOf(piece));
     if (mainOf(kind, values)?.source === "ai_written") rows.ai_written.push(key);
   };
 
@@ -427,6 +468,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       // TR-08: the tool proposes these links; the builder keeps them in the Check's window, and until then only they see them.
       if (tried.length > 0) payload.tried_with_proposed = true;
       node({ key: step.key, type, title: null, parent: null, made_by: null, session: sk, position: position++, payload, values, tried_with: tried });
+      notes(step.key, notesOf(step));
       for (const piece of list(step.pieces)) if (isObj(piece)) pieceRow(piece, sk, step.key);
       for (const event of list(step.events)) {
         if (!isObj(event)) continue;
@@ -488,6 +530,14 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
   return rows;
 }
 
+/** "client: the name on the cover", as the composer keeps a variable: its name, and what to put there. */
+function variablesOf(value: Json): Json {
+  return (Array.isArray(value) ? value : [value]).map((line) => {
+    const [, name, description] = /^\s*\{?\s*([^:{}]+?)\s*\}?\s*:\s*(\S[\s\S]*)$/.exec(String(line)) ?? [];
+    return name === undefined ? line : { name, description: description.trim() };
+  });
+}
+
 /** The value a tile shows first, for the "Written by" tag. */
 function mainOf(kind: string, values: Record<string, ValueOrigin>): ValueOrigin | undefined {
   const main: Record<string, string> = { code: "source", file: "summary", agent: "system_prompt", team: "system_prompt", system_prompt: "text", dataset: "description", repo: "description", command: "command", text: "text" };
@@ -541,8 +591,10 @@ export type DraftPatch =
 /**
  * The changes as rows. A replacement carries content only: where the node sits (session, parent, maker, order, uses)
  * stays as stored. A change this cannot read is returned in `refused` by index, and nothing is applied.
+ * `approach` is the draft's (RE-01): a change to a build made from the output
+ * names no source in its node either.
  */
-export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true): { patches: DraftPatch[]; refused: number[] } {
+export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true, approach?: string): { patches: DraftPatch[]; refused: number[] } {
   const out: DraftPatch[] = [];
   const refused: number[] = [];
   patches.forEach((p, i) => {
@@ -556,7 +608,7 @@ export function patchesOf(patches: DraftPatchIn[], known: TypeKnown = () => true
     const step = isObj(p.step) ? { ...p.step, key: p.key, pieces: [] } : null;
     const piece = isObj(p.piece) ? { ...p.piece, key: p.key, role: "came_back", order: null } : null;
     if (!step === !piece) return void refused.push(i);
-    const doc = { title: { value: "x", source: "ai_written" }, sessions: [{ key: "s", harness: { value: "x", source: "ai_written" }, steps: step ? [step] : [{ key: "__holder", kind: "manual", pieces: [piece] }] }] };
+    const doc = { ...(approach && { approach }), title: { value: "x", source: "ai_written" }, sessions: [{ key: "s", harness: { value: "x", source: "ai_written" }, steps: step ? [step] : [{ key: "__holder", kind: "manual", pieces: [piece] }] }] };
     const rows = draftOf(doc, known);
     const n = rows.nodes.find((candidate) => candidate.key === p.key);
     if (!n) return void refused.push(i);
