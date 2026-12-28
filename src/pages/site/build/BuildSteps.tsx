@@ -22,6 +22,7 @@ import type { BuiltPiece, SetupEntry } from "@/lib/build/placement";
 import { scrollBehavior } from "@/lib/theme/motion";
 import { NO_HARNESS } from "@/lib/build/harnessWords";
 import { PieceActionsProvider, type PieceRef } from "@/components/build/pieceActions";
+import { pieceViewerOf, type PieceViewerName } from "@/components/build/pieceViewer/pieceViewerOf";
 import type { ViewerStart } from "@/components/build/sessionViewer/BuildViewers";
 import type { WorkSize } from "@/lib/openbuilds/types";
 import { Fragment, Suspense, lazy, useState, type CSSProperties, type FocusEvent as ReactFocusEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useContext } from "react";
@@ -579,6 +580,8 @@ export function boxTextOf(step: Step, field: string): string {
 /** ST-02: the step viewer is asked for when a step is pressed. */
 const loadViewer = () => import("@/components/build/sessionViewer/BuildViewers");
 const BuildViewers = lazy(loadViewer);
+/** VW-03 to VW-05: a made file's, the live result's and the code's. */
+const PieceViewers = lazy(() => import("@/components/build/pieceViewer/PieceViewers"));
 
 /** The Result as the List draws it (the map's own mapping, `ReaderMap`). */
 const listResultsOf = (view: BuildStepsView): ListResult[] => view.results.map((result) => ({ id: result.id, title: result.title, holds: resultHoldsWord(result.facts), facts: result.facts, from: result.from }));
@@ -847,8 +850,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [headKey]);
 
   /* ST-04: a press on a step opens the step viewer on it, wherever the press was: the List, the Map, Details, a window's row, a link in
-     the post. A piece inside a step, a built piece, a session and a setup item keep their windows. */
-  const [viewing, setViewing] = useState<{ start: ViewerStart; id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
+     the post. VW-03 to VW-05: a file or code a step made, and a live result, open their own viewer. Any other piece inside a step, a
+     built piece, a session and a setup item keep their windows. */
+  const [viewing, setViewing] = useState<{ start: ViewerStart | { kind: "piece"; viewer: PieceViewerName }; id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
   const closeViewer = useCallback(() => setViewing(null), []);
   /** LP-12: a piece opened from a group's window goes back to that window, where it was left. */
   const trail = useGroupTrail((to) => {
@@ -881,11 +885,12 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [pageKit, clearTrail]);
   const cardOnPage = (id: string) => document.getElementById(stepDomId(id)) ?? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"], [data-node-id="${CSS.escape(id)}"]`);
   const openViewer = (id: string, from: HTMLElement | null = cardOnPage(id), toPost = false): boolean => {
-    if (!view.viewer || !topIds.has(id)) return false;
+    const viewer = topIds.has(id) ? null : pieceViewerOf({ made: view.made, results: view.results }, id);
+    if (!view.viewer || (!viewer && !topIds.has(id))) return false;
     setOpen(null);
     setPart(null);
     setBackToStep(null);
-    setViewing({ start: { kind: "step", id }, id, from, toPost });
+    setViewing({ start: viewer ? { kind: "piece", viewer } : { kind: "step", id }, id, from, toPost });
     return true;
   };
   /** RP-07: the session opens whole. Its menu's button has the focus back. */
@@ -959,6 +964,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       select(at.id);
       return;
     }
+    if (openViewer(at.id)) return;
     shown.current = at.id;
     setBackToStep(group);
     if (windowPrompts(raw).some((step) => step.id === at.id)) setOpen(at.id);
@@ -1331,7 +1337,11 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
       />
       {viewing && view.viewer ? (
         <Suspense fallback={null}>
-          <BuildViewers key={viewing.id} source={view.viewer} view={view} start={viewing.start} returnTo={viewing.from} onClose={closeMember} onLeft={() => (trail.clear(), closeViewer())} onClosed={viewerClosed} />
+          {viewing.start.kind === "piece" ? (
+            <PieceViewers key={viewing.id} source={view.viewer} view={view} viewer={viewing.start.viewer} openId={viewing.id} returnTo={viewing.from} onClose={closeMember} onClosed={viewerClosed} onStep={(id) => void openViewer(id)} />
+          ) : (
+            <BuildViewers key={viewing.id} source={view.viewer} view={view} start={viewing.start} returnTo={viewing.from} onClose={closeMember} onLeft={() => (trail.clear(), closeViewer())} onClosed={viewerClosed} />
+          )}
         </Suspense>
       ) : null}
       </MemberCrumbProvider>

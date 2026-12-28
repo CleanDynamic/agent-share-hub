@@ -100,6 +100,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: BASE_URL,
+    // VW-03: where an artifact runs, answered by the viewers' walks (`e2e/viewers/shared.ts`).
+    env: { VITE_ARTIFACT_FRAME_URL: "https://artifact-frame.example/" },
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     stdout: "ignore",

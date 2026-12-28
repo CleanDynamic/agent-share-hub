@@ -1,6 +1,7 @@
 import { Suspense, lazy, type ReactNode } from "react";
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import "@/lib/routing/backLayers";
 import { BrowserRouter, Navigate, Route, useLocation, useParams, Routes } from "react-router-dom";
 import { AddToCollectionHost } from "@/components/library/AddToCollectionHost";
 import { connectErrorReporting } from "@/lib/errors/wire";

@@ -1029,7 +1029,7 @@ function CommentItem({
                 ))}
               </div>
             ) : null}
-            {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} /> : null}
+            {comment.workKind === "output" ? <OutputView comment={comment} directory={directory} slug={slug} /> : null}
           </>
         )}
         {/* RP-08: the writer's own work. An edit changes the words and not this. */}

@@ -1,7 +1,7 @@
 // VW-00 Part 2: what the viewers' walks share. The BP fixture's build on the real page, `/b2/<slug>`, with this folder's test-only
 // additions, the fake database, and the made-up assets served from design/reference/viewers/source/assets/.
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 
 import { installFakeDb } from "../a11y/fakeDb";
 import { AMARA, COMMENTS, PRIYA, TOM, buildSessions, media, nodeTypes, posted } from "../build-page/build";
@@ -13,9 +13,9 @@ import { LIVE_URL, VIEWER_BYTES } from "./fixture-viewers";
 export const READY = {
   panel: true,
   suggestion: true,
-  output: false,
-  result: false,
-  code: false,
+  output: true,
+  result: true,
+  code: true,
   rebuild: false,
   dataset: false,
 } as const satisfies Record<string, boolean>;
@@ -67,6 +67,18 @@ export const VIEWER = {
   commentBox: "[data-comment-box]",
 } as const;
 
+/**
+ * The page an artifact runs in (VW README Decision 5): the walk answers for its site with the page and the headers of `artifact-frame/`,
+ * so a rule there that stops an artifact stops the walk. Only the site that may frame it differs. `playwright.config.ts` gives the dev
+ * server this address; a server already running needs `VITE_ARTIFACT_FRAME_URL` set to it.
+ */
+export const ARTIFACT_PAGE = "https://artifact-frame.example/";
+function artifactPolicy(site: string): string {
+  const policy = /Content-Security-Policy = "([^"]+)"/.exec(readFileSync("artifact-frame/netlify.toml", "utf8"))?.[1];
+  if (!policy) throw new Error("artifact-frame/netlify.toml has no policy");
+  return policy.replace(/frame-ancestors .*$/, `frame-ancestors ${site}`);
+}
+
 const HTML = { status: 200, contentType: "text/html; charset=utf-8" };
 
 /** The made-up assets: each output from storage, and the live result from its own origin. Registered last, so it is asked first. */
@@ -78,6 +90,7 @@ export async function serveViewerAssets(page: Page): Promise<void> {
     const { type, body } = VIEWER_BYTES[name];
     return route.fulfill({ status: 200, contentType: type, headers: { "access-control-allow-origin": "*" }, body: body() });
   });
+  await page.route(`${ARTIFACT_PAGE}**`, (route) => route.fulfill({ ...HTML, headers: { "content-security-policy": artifactPolicy(new URL(page.url()).origin) }, body: readFileSync("artifact-frame/index.html") }));
   await page.route(`${new URL(LIVE_URL).origin}/**`, (route) => route.fulfill({ ...HTML, body: VIEWER_BYTES["iht-desk-calculator.html"].body() }));
 }
 
@@ -154,10 +167,10 @@ export async function pressSuggestion(page: Page, comment: string, before?: () =
   await tile.click();
 }
 
-/** One swipe with a finger from the middle of the screen, sideways (`dx`) or up and down (`dy`). */
-export async function swipe(page: Page, { dx = 0, dy = 0 }: { dx?: number; dy?: number }): Promise<void> {
+/** One swipe with a finger from the middle of the screen, sideways (`dx`) or up and down (`dy`), or from `at` down the screen. */
+export async function swipe(page: Page, { dx = 0, dy = 0, at }: { dx?: number; dy?: number; at?: number }): Promise<void> {
   const x = 195 - dx / 2;
-  const y = 440 - dy / 2;
+  const y = at ?? 440 - dy / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(x + (dx * i) / 8, y + (dy * i) / 8);
@@ -165,11 +178,20 @@ export async function swipe(page: Page, { dx = 0, dy = 0 }: { dx?: number; dy?: 
   await page.waitForTimeout(450);
 }
 
+/** Where a swipe starts over an app that runs: on the block under it, since a finger on the app is the app's. Undefined: the middle. */
+async function blockAt(viewer: Locator): Promise<number | undefined> {
+  const item = viewer.locator(VIEWER.phoneItem);
+  if (!(await item.locator("iframe").count())) return undefined;
+  const block = (await item.locator(VIEWER.block).boundingBox())!;
+  // Far enough in that the first step of the swipe is still on it.
+  return block.y + 60;
+}
+
 /** On to the next item: the arrow on the desktop, a swipe up on the phone. */
 export async function next(page: Page, viewer: Locator, size: Size): Promise<void> {
   const current = viewer.locator(VIEWER.current);
   const at = Number(await current.getAttribute("data-viewer-current"));
-  if (size.phone) await swipe(page, { dy: -360 });
+  if (size.phone) await swipe(page, { dy: -360, at: await blockAt(viewer) });
   else await viewer.locator(VIEWER.next).click();
   await expect(current).toHaveAttribute("data-viewer-current", String(at + 1));
   // The desktop draws both items while they slide.
@@ -179,9 +201,9 @@ export async function next(page: Page, viewer: Locator, size: Size): Promise<voi
 /** The item on screen: the phone draws its neighbours too. */
 export const itemOf = (viewer: Locator, size: Size): Locator => (size.phone ? viewer.locator(VIEWER.phoneItem) : viewer.locator(VIEWER.current));
 
-/** Closed: the round Close on the desktop, a swipe down on the phone. The page is behind it. */
+/** Closed: the round Close on the desktop, and on the phone over an app that runs (there is no room to swipe down under it); a swipe down on the phone. The page is behind it. */
 export async function close(page: Page, viewer: Locator, size: Size): Promise<void> {
-  if (size.phone) await swipe(page, { dy: 280 });
+  if (size.phone && !(await blockAt(viewer))) await swipe(page, { dy: 280 });
   else await viewer.locator(VIEWER.close).click();
   await expect(viewer).toHaveCount(0);
 }

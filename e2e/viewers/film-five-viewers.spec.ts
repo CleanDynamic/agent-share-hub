@@ -21,13 +21,24 @@ interface Section {
 
 const toTheEnd = (item: Locator) => item.locator(VIEWER.scroll).evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
 
+/** Pressed where it is drawn: the app is scaled to the stage, and Playwright's own click reckons without the scale. */
+async function pressInApp(item: Locator, selector: string) {
+  const box = (await item.locator("iframe").boundingBox())!;
+  const at = await item.frameLocator("iframe").locator(selector).evaluate((el) => {
+    el.scrollIntoView({ block: "nearest" });
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x: (x + width / 2) / window.innerWidth, y: (y + height / 2) / window.innerHeight };
+  });
+  await item.page().mouse.click(box.x + at.x * box.width, box.y + at.y * box.height);
+}
+
 /** The calculator's own toggle, clicked inside its frame: it is running, not a picture. */
 async function runCalculator(item: Locator, frame: (name: string) => Promise<unknown>) {
   const app = item.frameLocator("iframe");
-  await app.locator('[data-d="before"]').click();
+  await pressInApp(item, '[data-d="before"]');
   await expect(app.getByText("£2,041,200").first()).toBeVisible();
   await frame("app-before");
-  await app.locator('[data-d="after"]').click();
+  await pressInApp(item, '[data-d="after"]');
   await expect(app.getByText("£2,575,800").first()).toBeVisible();
   await frame("app-after");
 }
@@ -56,6 +67,10 @@ const SECTIONS: readonly Section[] = [
         if (key === "text") {
           await toTheEnd(item);
           await frame("text-end");
+          // The film leaves out this one: a file with only its name and size kept, which has its card.
+          await next(page, viewer, size);
+          await expect(viewer.locator(VIEWER.current)).toHaveAttribute(VIEWER.itemId, N[7]);
+          await frame("file-card");
         } else if (key === "html") {
           await expectFenced(item);
           await runCalculator(item, frame);
@@ -103,7 +118,7 @@ const SECTIONS: readonly Section[] = [
         await toTheEnd(item());
         await frame("end");
       }
-      await item().getByRole("button", { name: "Copy" }).click();
+      await item().getByRole("tabpanel").getByRole("button", { name: "Copy" }).click();
       await expect(item().getByRole("button", { name: "Copied" })).toBeVisible();
       await frame("copied");
       // The other files, by their tabs. Neither has an earlier version, so each shows whole with its line count.
