@@ -55,6 +55,13 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_create_draft: ["drafts:write"],
   openbuilds_update_draft: ["drafts:write"],
   openbuilds_preview_draft: ["drafts:write"],
+  // RE-03: a breakdown is made and read under Compose drafts by the tool that started it. The database asks any other of the
+  // builder's tools for Read your Sources too (breakdown_gate), and logs its reads.
+  openbuilds_start_breakdown: ["drafts:write"],
+  openbuilds_next_pass: ["drafts:write"],
+  openbuilds_record_findings: ["drafts:write"],
+  openbuilds_check_breakdown: ["drafts:write"],
+  openbuilds_get_breakdown: ["drafts:write"],
   openbuilds_list_my_work: ["sources:read", "drafts:write"],
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],

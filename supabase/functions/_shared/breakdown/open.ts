@@ -67,7 +67,7 @@ export function homesOf(document: unknown): Homes {
     }
   };
   if (!isObj(document)) return homes;
-  const { sessions, ...rest } = document;
+  const { sessions, result, ...rest } = document;
   const listed = Array.isArray(sessions) ? sessions.filter(isObj) : [];
   // Steps first: a step's key is never taken by something inside another.
   for (const session of listed) {
@@ -79,6 +79,8 @@ export function homesOf(document: unknown): Homes {
     within(around, textOf(around));
   }
   within(rest);
+  // The finished thing's own summary has no key in the document. It is "result", as it is on a stored draft.
+  if (result !== undefined) add("result", textOf(result));
   return homes;
 }
 

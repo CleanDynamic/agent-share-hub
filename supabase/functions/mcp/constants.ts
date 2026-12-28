@@ -28,7 +28,7 @@
 export const SERVER_NAME = "openbuilds-mcp-server";
 
 /** Server version, bumped when the tool surface changes. */
-export const SERVER_VERSION = "0.7.0";
+export const SERVER_VERSION = "0.8.0";
 
 /**
  * What this connector is, in one line, for a caller deciding whether to use it.
@@ -316,6 +316,22 @@ export const MAX_GROUP_SOURCES = 200;
 
 /** The bound on a hub reply: a page of text twice (the markdown and the structured copy), escaped, and its facts. */
 export const HUB_RESULT_MAX_CHARS = 80_000;
+
+// -----------------------------------------------------------------------------
+// RE-03 — the breakdown (its limits are in _shared/breakdown/limits.ts)
+// -----------------------------------------------------------------------------
+
+/** Passes one openbuilds_next_pass call lends. public.lend_breakdown_passes takes 20 at most. */
+export const MAX_PASSES_AT_ONCE = 8;
+
+/** The most characters one pass may be, its words and its units together: what a chat app's turn has room for. */
+export const PASS_MAX_CHARS = CHUNK_SIZE_CHARS;
+
+/** Where a page of openbuilds_get_breakdown is cut, whatever the limit asked for. */
+export const BREAKDOWN_PAGE_CHARS = 40_000;
+
+/** The bound on a breakdown reply: eight passes, or a page twice (the text and the structured copy), escaped, and its facts. */
+export const BREAKDOWN_RESULT_MAX_CHARS = 200_000;
 
 /**
  * How long a 2026-07-28 client may cache a read of the format's files: one

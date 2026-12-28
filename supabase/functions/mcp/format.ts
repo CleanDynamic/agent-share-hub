@@ -3,7 +3,7 @@
 // =============================================================================
 // The model writes; the server checks (research 05, sections 5 and 6). These
 // are the words the connector says about the format: the descriptions of
-// openbuilds_get_build_format and openbuilds_check_build, the seven resources
+// openbuilds_get_build_format and openbuilds_check_build, the nine resources
 // that serve the format's files, and the five ready-made prompts.
 //
 // Every prompt asks for the format first, asks for prompts quoted from their
@@ -25,10 +25,12 @@ export const FORMAT_PUBLIC_URL = new URL(FORMAT_PUBLIC_PATH, SITE_URL).href;
 /** The resources' common address; each file's is this plus its name. */
 export const FORMAT_RESOURCE_BASE = `openbuilds://format/${FORMAT_NAME}/v${FORMAT_VERSION}/`;
 
-/** The seven resources, in the order a model reads them. */
+/** The nine resources, in the order a model reads them. */
 export const FORMAT_RESOURCES: ReadonlyArray<{ file: FormatFileName; name: string; title: string; mimeType: string; description: string }> = [
   { file: "guide.md", name: "openbuilds_format_guide", title: `${FORMAT_NAME} v${FORMAT_VERSION}: the guide`, mimeType: "text/markdown", description: "What each piece of a build is, where it goes, how links work and what each source value means. Read it before composing a build." },
   { file: "style.md", name: "openbuilds_format_style", title: `${FORMAT_NAME} v${FORMAT_VERSION}: the house style`, mimeType: "text/markdown", description: `${SITE_NAME}'s house rules for a composed build: quoted prompts, gaps listed, plain words, no scores.` },
+  { file: "from-output.md", name: "openbuilds_format_from_output", title: `${FORMAT_NAME} v${FORMAT_VERSION}: from the output`, mimeType: "text/markdown", description: "How a finished project is read, subject by subject, and turned into the steps that make it again. Read it before a build made from something finished." },
+  { file: "passes.json", name: "openbuilds_format_passes", title: `${FORMAT_NAME} v${FORMAT_VERSION}: the passes`, mimeType: "application/json", description: "The pieces of work openbuilds_next_pass hands out, with the section of the method each names. Published so anyone can read what an AI is asked." },
   { file: "classification.json", name: "openbuilds_format_classification", title: `${FORMAT_NAME} v${FORMAT_VERSION}: classification ids`, mimeType: "application/json", description: "The ids a build's classification names (what was built, how, autonomy, tools and stack), each with its label." },
   { file: "schema.json", name: "openbuilds_format_schema", title: `${FORMAT_NAME} v${FORMAT_VERSION}: the schema`, mimeType: "application/schema+json", description: "The format as JSON Schema 2020-12." },
   { file: "examples/iht.json", name: "openbuilds_format_example_iht", title: "Example: Inheritance tax desk calculator", mimeType: "application/json", description: "A complete build in eight sessions, with a plan, code and three commands inside one step. Hypothetical data." },

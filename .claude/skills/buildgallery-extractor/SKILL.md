@@ -176,7 +176,7 @@ would collide. The EX series wrote `buildgallery_`; the code is the name.
 
 ## The tools
 
-The tool set, all built by MC-14 (checked against `index.ts` by MC-15). The
+The tool set (checked against `index.ts` by MC-15, and by RE-03 for the breakdown). The
 seven raw-send tools came before the series and are marked; every other tool
 was added by the prompt named beside its group.
 
@@ -185,6 +185,7 @@ was added by the prompt named beside its group.
 | Format | `get_build_format`, `check_build` | MC-04 |
 | Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
 | Composed drafts | `create_draft`, `update_draft`, `preview_draft` | MC-06 |
+| Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
 | Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14 |
@@ -202,6 +203,13 @@ design conversation, not an addition.
   write a build.
 - **Composed drafts** write only through constrained database functions that
   create or change an unpublished build owned by the caller (decision 2).
+- **Breakdown** tools write only the caller's own breakdown, through the RE-02
+  functions, and never a build. What `next_pass` hands out is made from
+  `passes.json`, published with the format: a piece of work, the section of
+  `from-output.md` that covers it, what to record and what done looks like.
+  Units' names are listed under their own heading, as data. `create_draft` and
+  `update_draft` take a `breakdown_id`: with anything open they store nothing
+  and say what is open, unless the builder said to leave it.
 - **Sources hub** tools read the caller's own Sources, drafts and builds, and
   only with that tool's `sources:read` permission. Every read is logged.
 - **Public reading** returns the published, currently eligible version of a
@@ -327,13 +335,13 @@ The first seven:
 | `openbuilds_append_chunk` | false | false | true | false |
 | `openbuilds_finish_import` | false | false | true | false |
 
-The tools the series added, as `index.ts` declares them (`readOnly` or
+The tools added since, as `index.ts` declares them (`readOnly` or
 `write`; `destructiveHint` false, `idempotentHint` true and `openWorldHint`
 false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `preview_draft`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `prepare_help_post`, `prepare_reply` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -354,6 +362,11 @@ must never produce a second copy:
   mechanism; MC-02 and MC-05 give a source its own identity and revisions,
   because a hash of redacted text can merge different sources and cannot see a
   later version of one session.
+
+- `openbuilds_record_findings` writes each finding **by its key**, and a pass
+  done twice is done once. `openbuilds_start_breakdown` returns the one it just
+  started for the same thing. `openbuilds_next_pass` lends a pass for 30
+  minutes; one that isn't used is offered again.
 
 A step that implements a write tool implements its mechanism in the same step.
 
