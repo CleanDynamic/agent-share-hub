@@ -144,7 +144,7 @@ describe("an artifact", () => {
     fireEvent.load(frame);
     expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][0]).toMatchObject({ type: ARTIFACT_MESSAGE, html: "<h1>The desk</h1>" });
-    expect(panel(viewer).textContent).toContain("runs here");
+    expect(panel(viewer).textContent).toContain("works here");
   });
   it("is not run, and not handed on, when it holds what looks like a key", async () => {
     vi.stubEnv("VITE_ARTIFACT_FRAME_URL", PAGE);
@@ -153,12 +153,12 @@ describe("an artifact", () => {
     await waitFor(() => expect(itemIn(viewer).textContent).toContain("looks like a key"));
     expect(frameIn(viewer)).toBeNull();
     expect(actionsIn(panel(viewer))).not.toContain("Download");
-    expect(panel(viewer).textContent).not.toContain("runs here");
+    expect(panel(viewer).textContent).not.toContain("works here");
   });
   it("with no page to run in is its card with Download, never a new tab, and a key still stops the Download", async () => {
     vi.stubEnv("VITE_ARTIFACT_FRAME_URL", "");
     const viewer = await open("html");
-    await waitFor(() => expect(itemIn(viewer).textContent).toContain("can't run here"));
+    await waitFor(() => expect(itemIn(viewer).textContent).toContain("can't be shown here"));
     expect(frameIn(viewer)).toBeNull();
     expect(files.words).not.toHaveBeenCalled();
     expect(viewer.textContent).not.toMatch(/new tab/i);

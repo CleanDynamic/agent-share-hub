@@ -109,7 +109,7 @@ export function LiveStage({ url, name, picture, phone }: { url: string; name: st
     boxShadow: `0 0 0 ${frame.scale > 0 ? edge / frame.scale : edge}px ${t.control}`,
     overflow: "hidden",
     background: t.surface,
-    transition: easing && !noMotion() ? `width ${move}, height ${move}, transform ${move}, border-radius ${move}, box-shadow ${move}` : "none",
+    transition: easing && !noMotion() ? `width ${move}, height ${move}, transform ${move}, border-radius ${move}` : "none",
   };
   return (
     <div data-viewer-media="" style={{ width: "100%", height: "100%", minHeight: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: L.toggle.below }}>

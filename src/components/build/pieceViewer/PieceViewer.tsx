@@ -104,7 +104,7 @@ export function PieceViewer({ source, name, ids, index, onIndex, onClose, onClos
   const current = { "data-viewer-item": name, "data-item-id": ids[index] };
 
   return (
-    <div style={{ display: "contents" }} onClick={stop} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
+    <div style={{ display: "contents" }} onClick={(event) => event.stopPropagation()} onDoubleClick={stop} onKeyDown={stop} onPointerDown={stop} onPointerUp={stop} onMouseOver={stop} onFocus={stop}>
       <Dialog.Root open onOpenChange={(open) => (open ? undefined : onClose())}>
         <Dialog.Portal>
           <Dialog.Content
