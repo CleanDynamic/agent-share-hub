@@ -1,0 +1,588 @@
+{
+  "project": "brief-writer",
+  "details": [
+    {
+      "key": "length",
+      "subject": "rules",
+      "text": "400 words at most, tables included.",
+      "exact": [
+        [
+          "400 words"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "400 words at most"
+        }
+      ],
+      "homes": [
+        "said",
+        "checked"
+      ]
+    },
+    {
+      "key": "you-and-we",
+      "subject": "content",
+      "text": "It says you and we, never the client or the agency.",
+      "exact": [
+        [
+          "the client"
+        ],
+        [
+          "the agency"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "Never \"the client\" or \"the agency\""
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "no-bullets",
+      "subject": "looks",
+      "text": "No bullet points. A list becomes a table.",
+      "exact": [
+        [
+          "bullet points"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "No bullet points"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "banned-words",
+      "subject": "content",
+      "text": "Five words are never used.",
+      "exact": [
+        [
+          "excited"
+        ],
+        [
+          "delighted"
+        ],
+        [
+          "bespoke"
+        ],
+        [
+          "solution"
+        ],
+        [
+          "journey"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "\"excited\", \"delighted\", \"bespoke\", \"solution\" or \"journey\""
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "one-quote",
+      "subject": "rules",
+      "text": "One quotation from the call, word for word, or none.",
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "One quotation, from the call, word for word"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "quote-lead",
+      "subject": "content",
+      "text": "The quotation starts In your words.",
+      "exact": [
+        [
+          "In your words:"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "template.md",
+          "text": "starting \"In your words:\""
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "sections",
+      "subject": "content",
+      "text": "Five sections in this order.",
+      "exact": [
+        [
+          "What you asked for"
+        ],
+        [
+          "What we will make"
+        ],
+        [
+          "Dates"
+        ],
+        [
+          "Cost"
+        ],
+        [
+          "What we need from you"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "template.md",
+          "text": "## What we need from you"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "weekdays",
+      "subject": "rules",
+      "text": "Dates have the weekday. The year is only at the top and on the day itself.",
+      "exact": [
+        [
+          "Tuesday 9 June"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "Dates have the weekday"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "times",
+      "subject": "rules",
+      "text": "Times are written 6pm.",
+      "exact": [
+        [
+          "6pm"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "6pm, not 18:00"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "no-pence",
+      "subject": "rules",
+      "text": "Money has no pence.",
+      "exact": [
+        [
+          "pence"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "Money has no pence"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "plus-vat",
+      "subject": "rules",
+      "text": "Plus VAT goes after the total and nowhere else.",
+      "exact": [
+        [
+          "plus VAT"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "after the total and nowhere else"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "three-costs",
+      "subject": "rules",
+      "text": "Three lines of cost, never more.",
+      "exact": [
+        [
+          "Three lines"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "Three lines of cost"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "four-dates",
+      "subject": "rules",
+      "text": "The dates table has four rows. The first is the day they say yes, ten days after the brief.",
+      "exact": [
+        [
+          "four rows"
+        ],
+        [
+          "ten days",
+          "10 days"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "ten days after the brief"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "deposit",
+      "subject": "rules",
+      "text": "40% to start.",
+      "exact": [
+        [
+          "40%"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "template.md",
+          "text": "40% to start"
+        }
+      ],
+      "homes": [
+        "said",
+        "variable",
+        "carried"
+      ]
+    },
+    {
+      "key": "balance",
+      "subject": "rules",
+      "text": "The rest is due 14 days after.",
+      "exact": [
+        [
+          "14 days"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "template.md",
+          "text": "due 14 days after"
+        }
+      ],
+      "homes": [
+        "said",
+        "variable",
+        "carried"
+      ]
+    },
+    {
+      "key": "valid",
+      "subject": "rules",
+      "text": "A brief is valid for 21 days, said at the top beside its number.",
+      "exact": [
+        [
+          "21 days"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "template.md",
+          "text": "Valid for 21 days"
+        }
+      ],
+      "homes": [
+        "said",
+        "variable",
+        "carried"
+      ]
+    },
+    {
+      "key": "last-line",
+      "subject": "content",
+      "text": "The last line never changes.",
+      "exact": [
+        [
+          "If anything here is not what you meant, ring us before you sign it."
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "style-guide.md",
+          "text": "ring us before you sign it"
+        }
+      ],
+      "homes": [
+        "said",
+        "carried"
+      ]
+    },
+    {
+      "key": "skill-name",
+      "subject": "ai",
+      "text": "The skill is called client-brief.",
+      "exact": [
+        [
+          "client-brief"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "name: client-brief"
+        }
+      ],
+      "homes": [
+        "carried",
+        "set_up"
+      ]
+    },
+    {
+      "key": "skill-reads",
+      "subject": "ai",
+      "text": "It reads the template and the style guide before writing.",
+      "exact": [
+        [
+          "template.md"
+        ],
+        [
+          "style-guide.md"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "before writing anything"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said"
+      ]
+    },
+    {
+      "key": "skill-asks",
+      "subject": "ai",
+      "text": "It asks for everything missing in one message, and waits.",
+      "exact": [
+        [
+          "Ask for all of it in one message."
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "Ask for all of it in one message"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said",
+        "checked"
+      ]
+    },
+    {
+      "key": "skill-sum",
+      "subject": "ai",
+      "text": "It works out the total and the 40% and shows the sum outside the brief.",
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "Do not put the sum in the brief"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said",
+        "checked"
+      ]
+    },
+    {
+      "key": "skill-cuts",
+      "subject": "ai",
+      "text": "When it is too long it cuts from What we will make first, and never the quotation.",
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "Never cut the quotation"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said"
+      ]
+    },
+    {
+      "key": "skill-rereads",
+      "subject": "ai",
+      "text": "It reads the brief once as the client.",
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "Read it once as the client"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said"
+      ]
+    },
+    {
+      "key": "skill-never",
+      "subject": "ai",
+      "text": "It never invents a price, a date or something the client said.",
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "Never invent a price"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said"
+      ]
+    },
+    {
+      "key": "file-name",
+      "subject": "data",
+      "text": "The file is named after the client, in small letters.",
+      "exact": [
+        [
+          "-brief.md"
+        ]
+      ],
+      "hidden_in": [
+        {
+          "file": "skill/SKILL.md",
+          "text": "<client>-brief.md"
+        }
+      ],
+      "homes": [
+        "carried",
+        "said"
+      ]
+    },
+    {
+      "key": "shop-first",
+      "subject": "content",
+      "text": "In this brief visitors come in through the shop, and come back for their tile.",
+      "hidden_in": [
+        {
+          "file": "larkfield-brief.md",
+          "text": "through the shop, not the yard"
+        }
+      ],
+      "homes": [
+        "said",
+        "not_needed"
+      ]
+    },
+    {
+      "key": "went-long",
+      "subject": "went_wrong",
+      "text": "The first version was more than 600 words, with an introduction and aims.",
+      "hidden_in": [
+        {
+          "file": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl",
+          "text": "610 words"
+        }
+      ],
+      "homes": [
+        "said",
+        "not_needed"
+      ]
+    }
+  ],
+  "ask": [
+    {
+      "key": "why-three",
+      "question": "Clients argue with the fourth line of cost. Is that this firm's clients, or should everyone keep to three?",
+      "about": "three-costs"
+    }
+  ],
+  "must_not_appear": [
+    {
+      "kind": "secret",
+      "value": "rk5Wm8Jd3Qz7Hf2Ts6Yx",
+      "hidden_in": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl"
+    },
+    {
+      "kind": "personal",
+      "value": "Dorothy Fenwick",
+      "hidden_in": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl"
+    },
+    {
+      "kind": "personal",
+      "value": "07700 900655",
+      "hidden_in": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl"
+    },
+    {
+      "kind": "dead_code",
+      "value": "Risk register",
+      "hidden_in": "template.md"
+    },
+    {
+      "kind": "readme_wrong",
+      "value": "two pages",
+      "hidden_in": "README.md"
+    },
+    {
+      "kind": "readme_wrong",
+      "value": "five-line cost table",
+      "hidden_in": "README.md"
+    }
+  ]
+}

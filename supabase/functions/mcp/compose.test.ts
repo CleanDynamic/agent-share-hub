@@ -230,6 +230,25 @@ Deno.test("MC-06: an update's values lose their secrets before the database sees
   assert(!JSON.stringify(sent.args).includes(FAKE_KEY));
 });
 
+Deno.test("RE-01: create_draft keeps the breakdown's ids and every path on the draft's record, never in a node", async () => {
+  const r = await call("openbuilds_create_draft", { document: JSON.parse(FORMAT_FILES["examples/from-output.json"]) }, {
+    live: true,
+    rpc: () => ({ data: { build_id: DRAFT_ID, revision: 1, reused: false, skipped: [], sources: [] } }),
+  });
+  assert(!r.result.isError, r.text);
+  const rows = r.rpcs.find((c) => c.fn === "create_composed_draft")!.args._rows as { nodes: unknown; values: { approach: string; by_key: Record<string, unknown> } };
+  assertEquals(rows.values.approach, "from_output");
+  assert(Object.keys(rows.values.by_key).includes("reader-3"));
+  for (const never of ["HISTORY.txt", "src-invoice-desk", '"d-0', '"ref"']) assert(!JSON.stringify(rows.nodes).includes(never), never);
+});
+
+Deno.test("RE-01: a change to a draft keeps no path in the node", async () => {
+  const patches = [{ op: "replace", key: "reader-3", step: { kind: "prompt", text: { value: "Ask", source: "quoted", source_ref: { source_id: "s", entry: "notes/one.md" } } } }];
+  const r = await call("openbuilds_update_draft", { draft_id: DRAFT_ID, base_revision: 1, patches }, { live: true, rpc: () => ({ data: { revision: 2, stale: false, changed: 1 } }) });
+  assert(!r.result.isError, r.text);
+  assert(!JSON.stringify(r.rpcs.find((c) => c.fn === "update_composed_draft")!.args).includes("notes/one.md"));
+});
+
 // -----------------------------------------------------------------------------
 // preview_draft
 // -----------------------------------------------------------------------------

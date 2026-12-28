@@ -3634,7 +3634,7 @@ Deno.test("EX-P19: initialize offers resources and prompts beside the tools", as
   assert(capabilities.prompts, "prompts");
 });
 
-Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's six files, and they are not tools", async () => {
+Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's seven files, and they are not tools", async () => {
   const payload = await ask(rpc("resources/list"));
   const resources = (payload.result as { resources: Array<Record<string, unknown>> }).resources;
 
@@ -4372,6 +4372,19 @@ Deno.test("MC-04: get_build_format with part returns that file alone", async () 
   assert(refused.result?.isError || refused.payload.error, "an unknown part is refused");
 });
 
+Deno.test("RE-01: the example made from an output is answered only when asked for, and everything together stays within the limit", async () => {
+  const all = (await call("openbuilds_get_build_format", {})).result!;
+  assert(text(all).length + JSON.stringify(all.structuredContent).length < FORMAT_RESULT_MAX_CHARS, "every part together");
+  assertStringIncludes(text(all), 'part "from_output"');
+  const one = (await call("openbuilds_get_build_format", { part: "from_output" })).result!;
+  const out = one.structuredContent as Record<string, unknown>;
+  assertEquals(out.examples, { from_output: JSON.parse(FORMAT_FILES["examples/from-output.json"]) });
+  for (const other of ["guide", "style", "classification", "schema"]) assertEquals(out[other], undefined, other);
+  const checked = (await call("openbuilds_check_build", { document: FORMAT_FILES["examples/from-output.json"] })).result!;
+  const counts = (checked.structuredContent as { errors: unknown[]; counts: Record<string, unknown> });
+  assertEquals([counts.errors, counts.counts.written_prompts, counts.counts.quoted_prompts], [[], 6, 0]);
+});
+
 Deno.test("MC-04: check_build passes both examples, and stores, writes and reads nothing", async () => {
   for (const name of ["iht", "n8n"] as const) {
     const { result, queries, bucket } = await call("openbuilds_check_build", { document: JSON.parse(FORMAT_FILES[`examples/${name}.json`]) });
@@ -4411,7 +4424,7 @@ Deno.test("MC-04: check_build reports a missing link, a rebuilt prompt, an unkno
   assertEquals(queries.length, 0);
 });
 
-Deno.test("MC-04: the format's six files are resources, read as they are, cached public for an hour", async () => {
+Deno.test("MC-04: the format's seven files are resources, read as they are, cached public for an hour", async () => {
   for (const resource of FORMAT_RESOURCES) {
     const uri = FORMAT_RESOURCE_BASE + resource.file;
     const payload = await ask(rpc("resources/read", { uri }));

@@ -27,7 +27,7 @@ const DRAFT: ComposedDraft = {
   revision: 1,
   sources: 5,
   tools: ["Gemini", "Claude", "Cursor"],
-  values: { quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1 },
+  values: { quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1, written_from_output: 0 },
   gaps: [{ text: "How the chart in session 4 reached the calculator", nodeId: null }, { text: "<b>not markup</b>", nodeId: null }],
   rebuilt: [{ nodeId: NODE, settled: null }],
   aiWritten: [NODE],

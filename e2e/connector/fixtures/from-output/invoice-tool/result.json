@@ -1,0 +1,38 @@
+{
+  "project": "invoice-tool",
+  "end": {
+    "did": "Opened the page and dropped the four sample invoices, a second copy of oakfield-1042.pdf and a file that isn't an invoice.",
+    "saw": [
+      "Four rows in the sheet: 240.00, 103.76, -60.00 and 310.00.",
+      "The second copy of oakfield-1042.pdf says \"Already in the sheet\" and adds nothing.",
+      "The Pinewood scan is on the tab \"May 2026\" with no invoice number, no net and no VAT, and \"Check category\" in Notes.",
+      "The file that isn't an invoice says \"We couldn't read this one. Try again, or type it in.\" about ten seconds after it was dropped."
+    ]
+  },
+  "on_the_way": [
+    {
+      "after": "the reader works",
+      "did": "Ran oakfield-1042.pdf through it.",
+      "saw": [
+        "Date 03/04/2026, supplier Oakfield Paper Ltd, number OP-1042, net 200.00, VAT 40.00, total 240.00."
+      ]
+    },
+    {
+      "after": "the odd cases are handled",
+      "did": "Ran all four samples.",
+      "saw": [
+        "birchwood-77.pdf: 14/04/2026, not the due date of 14 May. The total is 2p more than net and VAT, and Notes is empty.",
+        "cedar-cn12.pdf: -50.00, -10.00 and -60.00.",
+        "pinewood-scan.png: total 310.00, and Net, VAT and Invoice no. are empty."
+      ]
+    },
+    {
+      "after": "the page is built",
+      "did": "Opened it with nothing in it, then at the width of a phone.",
+      "saw": [
+        "\"Nothing yet. Drop an invoice above to start.\"",
+        "On a phone each row is a card with its labels on the left."
+      ]
+    }
+  ]
+}

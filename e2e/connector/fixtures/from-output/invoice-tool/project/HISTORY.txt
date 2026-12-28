@@ -1,0 +1,11 @@
+9f31c0a 2026-05-11 Send waiting rows before new ones, so the sheet stays in order
+71be2d4 2026-05-06 Months turn on the 25th
+e0457aa 2026-04-29 Leave a missing field empty. "N/A" in Net broke the SUM at the bottom of the sheet
+5cc9d18 2026-04-27 Do not make up an invoice number. It gave Pinewood "INV-001" because the page had none
+b2a6f03 2026-04-22 Credit notes are negative
+0d8e771 2026-04-20 Allow 2p on the total. Birchwood rounds each line and is always a penny or two out
+c47190e 2026-04-16 Stop using the OCR library. Send the scan to the model as an image, it reads better
+4be8a25 2026-04-14 Read dates day first. 03/04/2026 went in as 4 March
+a91d5f6 2026-04-13 Same invoice twice is one row, even when the supplier writes Ltd one month and Limited the next
+38c02bd 2026-04-09 Page: rows become cards on a phone
+17fa6e9 2026-04-08 First version that reads a PDF and adds a row

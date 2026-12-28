@@ -128,7 +128,7 @@
 // instructions. See vocabulary.ts and extract.ts.
 //
 // THE BUILD FORMAT (MC-04). openbuilds_get_build_format returns the format's
-// guide, style, schema and two examples inside its result, and the same five
+// guide, style, schema and examples inside its result, and the same seven
 // files are resources; openbuilds_check_build runs checkBuild and stores
 // nothing. Neither reads the database or the bucket. Five ready-made prompts
 // sit beside `extract`. See format.ts and _shared/format/.
@@ -976,14 +976,14 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 
 /** The parts get_build_format can answer with. */
-const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples"] as const;
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output"] as const;
 
 const GetBuildFormatInput = z
   .object({
     part: z
       .enum(FORMAT_PARTS)
       .default("all")
-      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema" or "examples", e.g. "guide".'),
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples" or "from_output", the example made from a finished project, which "all" leaves out for its size, e.g. "guide".'),
   })
   .strict();
 
@@ -991,7 +991,7 @@ const GetBuildFormatOutput = z.object({
   format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
   version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
   public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
-  resources: z.array(z.string()).describe(`The resource URIs of the six files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the seven files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
   guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
   style: z.string().optional().describe("style.md: the house rules for a composed build."),
   classification: z
@@ -1002,7 +1002,7 @@ const GetBuildFormatOutput = z.object({
   examples: z
     .record(z.string(), z.record(z.string(), z.unknown()))
     .optional()
-    .describe('Two complete builds by name, "iht" and "n8n". Hypothetical data.'),
+    .describe('Complete builds by name: "iht" and "n8n", or "from_output" when part asks for it. Hypothetical data.'),
 });
 
 const CheckBuildInput = z
@@ -1034,6 +1034,8 @@ const CheckBuildOutput = z.object({
       pieces: z.number().int(),
       commands: z.number().int(),
       declared_gaps: z.number().int(),
+      written_prompts: z.number().int().describe("Prompts written from the finished output."),
+      quoted_prompts: z.number().int().describe("Prompts quoted from a source."),
     })
     .describe("Facts about the document. Not a score."),
   secrets: z
@@ -1688,7 +1690,7 @@ async function sha256Bytes(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The six files as get_build_format returns them, for one part or all. */
+/** The files as get_build_format returns them, for one part or all. */
 function formatReply(part: (typeof FORMAT_PARTS)[number]) {
   const want = (p: (typeof FORMAT_PARTS)[number]) => part === "all" || part === p;
   const output: Record<string, unknown> = {
@@ -1723,6 +1725,13 @@ function formatReply(part: (typeof FORMAT_PARTS)[number]) {
     for (const name of ["iht", "n8n"] as const) {
       text.push("", `## examples/${name}.json`, "", "```json", FORMAT_FILES[`examples/${name}.json`].trimEnd(), "```");
     }
+  }
+  // RE-01: on its own only. With it, every part together would be over FORMAT_RESULT_MAX_CHARS.
+  if (part === "from_output") {
+    output.examples = { from_output: JSON.parse(FORMAT_FILES["examples/from-output.json"]) };
+    text.push("", "## examples/from-output.json", "", "```json", FORMAT_FILES["examples/from-output.json"].trimEnd(), "```");
+  } else if (part === "all" || part === "examples") {
+    text.push("", 'A build made from a finished project: ask for part "from_output".');
   }
   return { text: text.join("\n"), output };
 }
@@ -5164,7 +5173,7 @@ export function buildServer(
   );
 
   // --- the build format's files (MC-04) --------------------------------------
-  // The same six files get_build_format returns, one resource each, cached
+  // The same seven files get_build_format returns, one resource each, cached
   // "public" for an hour: they are the same for every caller and public on
   // the site. Nothing is read from the database.
   for (const resource of FORMAT_RESOURCES) {

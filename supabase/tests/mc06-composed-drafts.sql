@@ -144,8 +144,9 @@ SELECT pg_temp.check((SELECT bool_and((u ->> 'node_id')::uuid IN (SELECT id FROM
                      AND (SELECT count(*) FROM public.build_nodes n WHERE n.build_id = pg_temp.draft() AND n.payload ? 'uses') > 0,
   '1 ... links are uses, each naming a node of this draft');
 SELECT pg_temp.check((pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' ->> 'source' = 'quoted'
-                     AND (pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' -> 'ref' ->> 'source_id' = 'src-rules-gemini',
-  '1 ... each value''s source and source_ref beside it');
+                     AND NOT (pg_temp.node('rules-1')).source_ref -> 'composed' -> 'values' -> 'text' ? 'ref'
+                     AND (SELECT "values" -> 'by_key' -> 'rules-1' -> 'refs' -> 'text' ->> 'source_id' FROM public.composed_drafts WHERE build_id = pg_temp.draft()) = 'src-rules-gemini',
+  '1 ... each value''s source beside it, and where it came from on the draft''s own record');
 SELECT pg_temp.check((SELECT client_id = 'claude-client' AND composed_by = 'Claude' AND revision = 1
                          AND jsonb_array_length(rebuilt) = 1 AND rebuilt -> 0 ->> 'key' = 'chart-1' AND rebuilt -> 0 -> 'settled' = 'null'::jsonb
                          AND jsonb_array_length(skipped) > 0 AND (counts ->> 'values')::int > 0
