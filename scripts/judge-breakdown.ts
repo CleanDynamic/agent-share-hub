@@ -78,7 +78,7 @@ function placesOf(doc: unknown): Place[] {
     if (!isObj(session)) return;
     const { steps, ...around } = session;
     list(steps).forEach((step) => {
-      if (isObj(step)) places.push({ name: `${step.key ?? "a step"}: ${textOf(step.title) || "no title"}`, text: textOf(step) });
+      if (isObj(step)) places.push({ name: `${step.key ?? "a step"}: ${textOf(step.text).split("\n")[0].slice(0, 70)}`, text: textOf(step) });
     });
     places.push({ name: `session ${session.key ?? ""}, outside its steps`, text: textOf(around) });
   });
