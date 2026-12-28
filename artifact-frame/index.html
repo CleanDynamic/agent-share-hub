@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Artifact</title>
+</head>
+<body>
+<script>
+  // Takes one artifact from the page that frames this one, and becomes it. The policy this page was served with stays on what is
+  // written, and opening the document takes this listener away, so nothing is taken twice.
+  addEventListener("message", function (event) {
+    var data = event.data;
+    if (window.parent === window || event.source !== window.parent) return;
+    if (!data || data.type !== "openbuilds:artifact" || typeof data.html !== "string") return;
+    document.open();
+    document.write(data.html);
+    document.close();
+  });
+</script>
+</body>
+</html>

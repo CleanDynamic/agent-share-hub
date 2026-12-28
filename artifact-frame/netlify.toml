@@ -1,0 +1,18 @@
+# The second Netlify site (VW README Decision 5): one page, which runs a build's HTML artifact away from OpenBuilds.
+# Its base directory is this folder. Nothing is built. src/lib/build/artifactFrame.test.ts holds the policy below.
+[build]
+  base = "artifact-frame"
+  publish = "."
+  command = ""
+
+# Inline scripts and styles run, because that is what an artifact is. Nothing is fetched from anywhere, no form is sent, the page can
+# never have an origin of its own (`sandbox` here as well as on the frame), and only OpenBuilds may frame it. There is no
+# X-Frame-Options: it cannot name a site, and would refuse OpenBuilds too.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts; frame-ancestors https://openbuilds.ai https://www.openbuilds.ai"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Strict-Transport-Security = "max-age=31536000"

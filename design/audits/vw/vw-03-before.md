@@ -15,7 +15,7 @@ The output viewer. The prompt is `design/prompts/vw-series/VW-03-outputs.md`; th
 | Spreadsheet, archive, anything else | The same | The same | Its name |
 | Code | A `code` node, the source in its payload | Nothing to sign | `CodeReader` |
 | Command, text, plan | `command` and `text` nodes nested in their step | Nothing to sign | Their windows |
-| A comment's output | `build_comments.media_path`, `media_kind` (image, video or file) | `signEntryMedia`, its own bucket | `OutputView` |
+| A comment's output | `build_comments.media_path`, `media_kind` (image, video or file) | `signEntryMedia`, the same bucket under its own prefix | `OutputView` |
 
 ## Decision 5
 
