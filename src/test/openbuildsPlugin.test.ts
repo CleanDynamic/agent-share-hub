@@ -344,10 +344,52 @@ describe("the package", () => {
     expect(skill).not.toMatch(/\bapp\b/);
   });
 
+  it("RE-05: takes a finished project apart first, with the method left on the server", () => {
+    const skill = readFileSync(join(PLUGIN, "skills/openbuilds/SKILL.md"), "utf8");
+    const at = (heading: string) => skill.indexOf(`\n## ${heading}\n`);
+    expect(at("Make a build from something finished")).toBeGreaterThan(at("Before anything"));
+    expect(at("Make a build from something finished")).toBeLessThan(at("Find the sessions"));
+    expect(skill).toContain('part "method"');
+    expect(skill).toContain("312 files in 6 areas. This reads all of them with your own Claude, and may take more than one session. You can stop and carry on later.");
+    expect(skill).toContain("Can I run it here to see every screen?");
+    expect(skill).toContain("The project's files are never sent as a source.");
+    // One copy: none of the method's own sentences are here.
+    const method = readFileSync(join(PLUGIN, "../../supabase/functions/_shared/format/from-output.md"), "utf8");
+    const long = method.split("\n").filter((line) => line.length > 80);
+    expect(long.filter((line) => skill.includes(line.replace(/^[-*\d. ]+/, "").trim()))).toEqual([]);
+  });
+
+  it("RE-05: ships a reading agent for the two tools whose plugins take one, with only the fields they document", () => {
+    const parse = (path: string) => {
+      const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(join(PLUGIN, path), "utf8"))!;
+      const fields = [...head.matchAll(/^([A-Za-z_]+):/gm)].map((m) => m[1]);
+      return { head, body, fields };
+    };
+    const claude = parse("claude-agents/openbuilds-reader.md");
+    const gemini = parse("agents/openbuilds-reader.md");
+    // design/audits/re/re-05-before.md: a plugin's `hooks`, `mcpServers` and `permissionMode` are ignored, and Gemini CLI refuses an unknown field.
+    const CLAUDE = ["name", "description", "tools", "disallowedTools", "model", "maxTurns", "skills", "memory", "background", "omitClaudeMd", "effort", "isolation", "color"];
+    const GEMINI = ["name", "description", "kind", "tools", "model", "temperature", "max_turns", "timeout_mins"];
+    expect(claude.fields.filter((f) => !CLAUDE.includes(f))).toEqual([]);
+    expect(gemini.fields.filter((f) => !GEMINI.includes(f))).toEqual([]);
+    for (const agent of [claude, gemini]) {
+      expect(agent.fields).toEqual(expect.arrayContaining(["name", "description", "tools"]));
+      expect(agent.body).toContain("openbuilds_next_pass");
+      // Reading, and three of the connector's tools. Nothing that writes, runs, or stores a draft.
+      expect(agent.head).not.toMatch(/\b(Bash|Write|Edit|NotebookEdit|Agent|run_shell_command|write_file|replace)\b|create_draft|update_draft|\*/);
+    }
+    expect(gemini.body).toBe(claude.body);
+    expect(json(".claude-plugin/plugin.json").agents).toEqual(["./claude-agents/openbuilds-reader.md"]);
+  });
+
   it("has /openbuilds with share, find and compose for Claude Code, Gemini CLI and Cursor", () => {
     for (const p of ["commands/openbuilds.md", "commands/openbuilds.toml", "cursor/openbuilds.md"]) {
       const text = readFileSync(join(PLUGIN, p), "utf8");
       for (const word of ["share", "find", "compose"]) expect(text, `${p}: ${word}`).toContain(`${word} <work>`);
+      // RE-05: make is the first of them, and the first offered.
+      expect(text.indexOf("make <what>")).toBeGreaterThan(0);
+      expect(text.indexOf("make <what>")).toBeLessThan(text.indexOf("find <work>"));
+      expect(text).toContain("which of the four they want, with make first");
     }
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.md"), "utf8")).toContain("$ARGUMENTS");
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.toml"), "utf8")).toContain("{{args}}");
