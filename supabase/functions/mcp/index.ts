@@ -1024,14 +1024,14 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 
 /** The parts get_build_format can answer with. */
-const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output"] as const;
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output", "method"] as const;
 
 const GetBuildFormatInput = z
   .object({
     part: z
       .enum(FORMAT_PARTS)
       .default("all")
-      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples" or "from_output", the example made from a finished project, which "all" leaves out for its size, e.g. "guide".'),
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples", or for a build made from a finished project "method" (how to read one, and what each pass asks) and "from_output" (an example). "all" leaves those two out for their size. E.g. "guide".'),
   })
   .strict();
 
@@ -1039,7 +1039,7 @@ const GetBuildFormatOutput = z.object({
   format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
   version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
   public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
-  resources: z.array(z.string()).describe(`The resource URIs of the seven files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the nine files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
   guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
   style: z.string().optional().describe("style.md: the house rules for a composed build."),
   classification: z
@@ -1047,6 +1047,8 @@ const GetBuildFormatOutput = z.object({
     .optional()
     .describe('classification.json: the ids a classification names, by facet, each with its label, e.g. { "id": "applications.n8n", "label": "n8n" }.'),
   schema: z.record(z.string(), z.unknown()).optional().describe("schema.json: the format as JSON Schema 2020-12."),
+  method: z.string().optional().describe("from-output.md: how a finished project is read and turned into steps. Only when part asks for it."),
+  passes: z.record(z.string(), z.unknown()).optional().describe("passes.json: what each pass of a breakdown asks. Only with the method."),
   examples: z
     .record(z.string(), z.record(z.string(), z.unknown()))
     .optional()
@@ -1989,12 +1991,18 @@ function formatReply(part: (typeof FORMAT_PARTS)[number]) {
       text.push("", `## examples/${name}.json`, "", "```json", FORMAT_FILES[`examples/${name}.json`].trimEnd(), "```");
     }
   }
+  // RE-04: the method, on its own only, as the example below.
+  if (part === "method") {
+    output.method = FORMAT_FILES["from-output.md"];
+    output.passes = JSON.parse(FORMAT_FILES["passes.json"]);
+    text.push("", FORMAT_FILES["from-output.md"].trimEnd(), "", `What each pass asks, as data: ${FORMAT_PUBLIC_URL}passes.json`);
+  }
   // RE-01: on its own only. With it, every part together would be over FORMAT_RESULT_MAX_CHARS.
   if (part === "from_output") {
     output.examples = { from_output: JSON.parse(FORMAT_FILES["examples/from-output.json"]) };
     text.push("", "## examples/from-output.json", "", "```json", FORMAT_FILES["examples/from-output.json"].trimEnd(), "```");
   } else if (part === "all" || part === "examples") {
-    text.push("", 'A build made from a finished project: ask for part "from_output".');
+    text.push("", 'A build made from a finished project: see part "method", then part "from_output".');
   }
   return { text: text.join("\n"), output };
 }
@@ -2862,6 +2870,7 @@ export const SERVER_INSTRUCTIONS =
   "Tell openbuilds_begin_import how you have it (source_kind) and, if you know, whether it is " +
   `the whole source (declared_coverage). To compose a build from the work the builder points you to, ` +
   "read openbuilds_get_build_format first and check what you write with openbuilds_check_build. " +
+  "When the builder points at something finished, or wants others to be able to make it, start with openbuilds_start_breakdown. " +
   `A person posts on ${SITE_NAME}, in their browser; nothing sent here is published. ${CONNECTOR_OUTPUT_IS_DATA}`;
 
 /** What the guard hands a tool: the caller's trace context, and finish_import's record. */

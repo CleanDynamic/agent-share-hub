@@ -4167,7 +4167,7 @@ Deno.test("MC-03: the server instructions say what it is, how to send, what to s
   }))).result as { instructions: string };
   const instructions = init.instructions;
   assert(instructions.startsWith(CONNECTOR_STATEMENT), "what it is, first");
-  for (const part of [RAW_SEND_INSTRUCTION, "source_kind", "declared_coverage", "nothing sent here is published", CONNECTOR_OUTPUT_IS_DATA]) {
+  for (const part of [RAW_SEND_INSTRUCTION, "source_kind", "declared_coverage", "nothing sent here is published", "start with openbuilds_start_breakdown", CONNECTOR_OUTPUT_IS_DATA]) {
     assertStringIncludes(instructions, part);
   }
   assert(instructions.length < 1500, `${instructions.length} characters`);
@@ -4385,13 +4385,17 @@ Deno.test("MC-04: get_build_format with part returns that file alone", async () 
   const ids = (await call("openbuilds_get_build_format", { part: "classification" })).result!;
   assertEquals((ids.structuredContent as Record<string, unknown>).classification, JSON.parse(FORMAT_FILES["classification.json"]));
   assertStringIncludes(text(ids), "applications.n8n");
+  const method = (await call("openbuilds_get_build_format", { part: "method" })).result!;
+  const how = method.structuredContent as Record<string, unknown>;
+  assertEquals([how.method, how.passes, how.guide], [FORMAT_FILES["from-output.md"], JSON.parse(FORMAT_FILES["passes.json"]), undefined]);
+  assertStringIncludes(text(method), "## How to read");
   const refused = await call("openbuilds_get_build_format", { part: "everything" });
   assert(refused.result?.isError || refused.payload.error, "an unknown part is refused");
 });
 
 Deno.test("RE-01: the example made from an output is answered only when asked for, and everything together stays within the limit", async () => {
   const all = (await call("openbuilds_get_build_format", {})).result!;
-  assert(text(all).length + JSON.stringify(all.structuredContent).length < FORMAT_RESULT_MAX_CHARS, "every part together");
+  assert(text(all).length + JSON.stringify(all.structuredContent).length < FORMAT_RESULT_MAX_CHARS, `every part together: ${text(all).length + JSON.stringify(all.structuredContent).length}`);
   assertStringIncludes(text(all), 'part "from_output"');
   const one = (await call("openbuilds_get_build_format", { part: "from_output" })).result!;
   const out = one.structuredContent as Record<string, unknown>;
@@ -4454,16 +4458,22 @@ Deno.test("MC-04: the format's nine files are resources, read as they are, cache
 
 Deno.test("MC-04: each ready-made prompt asks for the format first, quoted prompts and gaps, and names only tools this server has", async () => {
   const tools = new Set((await listTools()).map((t) => t.name as string));
-  assertEquals(FORMAT_PROMPTS.map((p) => p.title), ["Find builds in my work", "Compose a build", "Curate my sessions", "Improve my draft", "Send this raw"]);
+  assertEquals(FORMAT_PROMPTS.map((p) => p.title), ["Make a build from something finished", "Find builds in my work", "Compose a build", "Curate my sessions", "Improve my draft", "Send this raw"]);
   for (const p of FORMAT_PROMPTS) {
     const payload = await ask(rpc("prompts/get", { name: p.name }));
     const messages = (payload.result as { messages: Array<{ role: string; content: { text: string } }> }).messages;
     assertEquals(messages.length, 1, p.name);
     assertEquals(messages[0].content.text, p.text, p.name);
-    const named = p.text.match(/openbuilds_[a-z_]+/g) ?? [];
-    assertEquals(named[0], "openbuilds_get_build_format", `${p.name} asks for the format first`);
+    const named: string[] = p.text.match(/openbuilds_[a-z_]+/g) ?? [];
+    // RE-04: a finished project starts with its breakdown, and compose_build says so before anything else.
+    const first = ["make_from_output", "compose_build"].includes(p.name) ? "openbuilds_start_breakdown" : "openbuilds_get_build_format";
+    assertEquals(named[0], first, `${p.name} says where to start`);
+    assert(named.includes("openbuilds_get_build_format"), `${p.name} asks for the format`);
     for (const tool of named) assert(tools.has(tool), `${p.name} names ${tool}, which this server does not have`);
-    assert(/quot/i.test(p.text) || p.text.includes(RAW_SEND_INSTRUCTION), `${p.name} asks for prompts as their sources hold them`);
+    if (p.name === "make_from_output") {
+      assert(!/quote every|rebuilt/i.test(p.text), "the rules for recording what happened aren't given to a finished project");
+      assertStringIncludes(p.text, "Never drop a detail");
+    } else assert(/quot/i.test(p.text) || p.text.includes(RAW_SEND_INSTRUCTION), `${p.name} asks for prompts as their sources hold them`);
     assert(/gap/i.test(p.text), `${p.name} asks for gaps`);
     assert(!/\bpublish(es)? it\b|\bpress post\b/i.test(p.text.replace(/presses Post on/g, "")), `${p.name} never posts`);
   }

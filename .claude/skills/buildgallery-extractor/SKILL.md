@@ -190,7 +190,8 @@ was added by the prompt named beside its group.
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
 | Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14 |
 
-All prefixed `openbuilds_`. Ready-made prompts (MC-04): Find builds in my work,
+All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04): Make a
+build from something finished, Find builds in my work,
 Compose a build, Curate my sessions, Improve my draft, Send this raw.
 
 **Never built:** publish, post, accept a suggestion, set Answered, bulk send,
@@ -540,7 +541,8 @@ instructions or a prompt's text.
 
 A composed draft is written in the build format, `openbuilds-build` v1: JSON,
 described by JSON Schema 2020-12 in `supabase/functions/_shared/format/`
-(MC-04). The outline is in `design/reference/connector/README.md`, "The build
+(MC-04). `from-output.md` there is how a finished project is read, and
+`passes.json` what each pass asks (RE-04). The outline is in `design/reference/connector/README.md`, "The build
 format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is
