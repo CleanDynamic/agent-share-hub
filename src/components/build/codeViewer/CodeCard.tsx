@@ -86,16 +86,16 @@ const MARK = { same: "", add: "+", remove: "−" } as const;
 /** The marks are not letters, so a line that has one is said to be added or removed too. */
 const SAID = { same: null, add: COPY.added, remove: COPY.removed } as const;
 const UNSEEN: CSSProperties = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" };
-const GROUND = { same: undefined, add: tokenAlpha("action", 0.18), remove: tokenAlpha("danger-text", 0.18) } as const;
+const LOOK: Record<keyof typeof MARK, CSSProperties> = { same: {}, add: { background: t.evidenceFill, color: t.evidence }, remove: { background: tokenAlpha("danger-text", 0.18), color: t.dangerText } };
 
 function Rows({ file, phone }: { file: CodeFile; phone: boolean }) {
   const S = phone ? CODE.phone : CODE.desktop;
   return (
     <div style={{ width: "max-content", minWidth: "100%", padding: "4px 0 12px", fontFamily: DM_MONO, fontSize: S.size, lineHeight: `${S.line}px`, whiteSpace: "pre", tabSize: 2 }}>
       {codeRowsOf(file).map((row, at) => (
-        <div key={at} data-code-row={row.kind} style={{ position: "relative", display: "flex", minHeight: S.line, background: GROUND[row.kind] }}>
+        <div key={at} data-code-row={row.kind} style={{ position: "relative", display: "flex", minHeight: S.line, ...LOOK[row.kind] }}>
           <span aria-hidden="true" style={{ width: S.numbers, boxSizing: "border-box", paddingRight: 8, flexShrink: 0, textAlign: "right", color: t.label, userSelect: "none" }}>{row.number}</span>
-          <span aria-hidden="true" style={{ width: S.marks, flexShrink: 0, color: t.text2, userSelect: "none" }}>{MARK[row.kind]}</span>
+          <span aria-hidden="true" style={{ width: S.marks, flexShrink: 0, userSelect: "none" }}>{MARK[row.kind]}</span>
           {SAID[row.kind] ? <span style={UNSEEN}>{`${SAID[row.kind]}: `}</span> : null}
           <span style={{ paddingRight: 16 }}>{row.text}</span>
         </div>

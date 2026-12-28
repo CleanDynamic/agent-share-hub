@@ -94,7 +94,7 @@ export function LiveStage({ url, name, picture, phone }: { url: string; name: st
   }, [easing, chosen]);
   if (state === "refused") return <Refused url={url} name={name} picture={picture} phone={phone} />;
 
-  const frame = appFrameOf(chosen, { width, height }, L);
+  const frame = appFrameOf(chosen, { width, height }, L, phone ? 0 : L.phone.edge);
   const { edge } = L.phone;
   const move = `${VIEWER_TIMING.slide}ms ${STANDARD}`;
   const box: CSSProperties = {

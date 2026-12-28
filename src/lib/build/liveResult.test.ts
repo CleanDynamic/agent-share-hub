@@ -52,6 +52,9 @@ describe("the app's sizes", () => {
     expect(narrow.scale).toBeLessThan(1);
     expect(narrow.width).toBe(390);
   });
+  it("is as wide as a phone's own screen on one, its sides past the edges", () => {
+    expect(appFrameOf("phone", { width: 390, height: 440 }, LIVE_RESULT, 0)).toMatchObject({ width: 390, scale: 1, left: 0, height: 440 - 2 * edge });
+  });
   it("has no size before the stage is measured", () => {
     expect(appFrameOf("desktop", { width: 0, height: 0 }, LIVE_RESULT)).toMatchObject({ scale: 0, height: 0 });
   });

@@ -51,14 +51,14 @@ describe("the earlier version", () => {
 });
 
 describe("the lines", () => {
-  it("number the file's own lines, and a line taken out by where it was", () => {
+  it("number the file's own lines, and none on a line taken out", () => {
     const file = engine();
     const rows = codeRowsOf(file);
     const now = rows.filter((row) => row.kind !== "remove");
     expect(now.map((row) => row.number)).toEqual(now.map((_, at) => at + 1));
     expect(now).toHaveLength(file.lines);
     expect(now.map((row) => row.text).join("\n")).toBe(file.source.replace(/\n$/, ""));
-    expect(rows.filter((row) => row.kind === "remove")).toHaveLength(2);
+    expect(rows.filter((row) => row.kind === "remove").map((row) => row.number)).toEqual([null, null]);
   });
   it("are counted without the empty one after the last break", () => {
     expect(["", "a", "a\n", "a\r\nb\r\n", "a\n\n"].map(lineCountOf)).toEqual([0, 1, 1, 2, 2]);

@@ -89,7 +89,7 @@ export function ResultViewer({ source, view, openId, returnTo, onClose, onClosed
         const pills = buildPills(acts, onComment);
         return [...only(pills, "viewer-comment"), ...only(pills, "viewer-rebuild"), open, ...only(pills, "viewer-save")];
       }}
-      roomOf={() => ({ side: LIVE_RESULT.stageSide, end: LIVE_RESULT.stageEnd })}
+      roomOf={() => ({ side: LIVE_RESULT.stageSide, end: LIVE_RESULT.stageEnd, phoneSide: 0 })}
       stage={(_at, { phone }) => <LiveStage key={link.url} url={link.url} name={title} picture={picture} phone={phone} />}
     />
   );

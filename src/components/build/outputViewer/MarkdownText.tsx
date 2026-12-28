@@ -35,9 +35,10 @@ function Block({ block }: { block: MarkdownBlock }) {
     );
   }
   if (block.kind !== "table") return block.kind === "quote" ? <blockquote style={{ margin: 0, paddingLeft: 12, borderLeft: `2px solid ${t.hairline}`, color: t.text2 }}><Words words={block.words} /></blockquote> : <p style={{ margin: 0 }}><Words words={block.words} /></p>;
-  const cell: CSSProperties = { padding: "10px 12px 10px 0", textAlign: "left", verticalAlign: "top", borderBottom: `1px solid ${t.hairline}` };
+  const cell: CSSProperties = { minWidth: 72, padding: "10px 12px 10px 0", overflowWrap: "break-word", textAlign: "left", verticalAlign: "top", borderBottom: `1px solid ${t.hairline}` };
   return (
-    <div style={{ overflowX: "auto" }}>
+    // A column is never narrower than its longest word: where they do not all fit, the table moves sideways.
+    <div style={{ overflowX: "auto", touchAction: "pan-x pan-y" }}>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
           <tr>

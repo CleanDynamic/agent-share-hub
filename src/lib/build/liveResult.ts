@@ -28,10 +28,10 @@ export interface AppFrame {
   radius: number;
 }
 
-/** The app at a width, as large as the room allows inside its edge. Desktop fills the room's height; Phone is never larger than a phone. */
-export function appFrameOf(at: AppWidth, room: { width: number; height: number }, sizes: Sizes): AppFrame {
+/** The app at a width, as large as the room allows inside its edge (`side`: how much of that edge shows at its sides). Desktop fills the room's height; Phone is never larger than a phone. */
+export function appFrameOf(at: AppWidth, room: { width: number; height: number }, sizes: Sizes, side: number = sizes.phone.edge): AppFrame {
   const { edge } = sizes.phone;
-  const across = Math.max(0, room.width - 2 * edge);
+  const across = Math.max(0, room.width - 2 * side);
   const down = Math.max(0, room.height - 2 * edge);
   const { width, radius } = sizes[at];
   const scale = at === "desktop" ? Math.min(1, across / width, down / sizes.desktop.height) : Math.min(1, across / width);

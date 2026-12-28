@@ -54,23 +54,18 @@ export interface CodeFile {
 const linesOf = (source: string): string => source.replace(/\r\n?/g, "\n").replace(/\n$/, "");
 export const lineCountOf = (source: string): number => (linesOf(source) === "" ? 0 : linesOf(source).split("\n").length);
 
-/** What goes in a line's margin: its number in the file it is in, and its mark. */
+/** What goes in a line's margin: its number in the file, and its mark. A line taken out is no longer in it, so it has no number. */
 export interface CodeRow {
   kind: "same" | "add" | "remove";
-  number: number;
+  number: number | null;
   text: string;
 }
 
-/** The file's lines in full; with a change, the lines taken out stand where they were, numbered as they were. */
+/** The file's lines in full; with a change, the lines taken out stand where they were. */
 export function codeRowsOf(file: Pick<CodeFile, "source" | "change">): CodeRow[] {
   if (!file.change) return linesOf(file.source).split("\n").map((text, at) => ({ kind: "same", number: at + 1, text }));
-  let before = 0;
-  let after = 0;
-  return file.change.diff.lines.map(({ kind, text }) => {
-    if (kind !== "add") before += 1;
-    if (kind !== "remove") after += 1;
-    return { kind, number: kind === "remove" ? before : after, text };
-  });
+  let at = 0;
+  return file.change.diff.lines.map(({ kind, text }) => ({ kind, number: kind === "remove" ? null : ++at, text }));
 }
 
 interface Version {
