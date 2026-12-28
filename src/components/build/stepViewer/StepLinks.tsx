@@ -33,7 +33,8 @@ export interface StepRowsArgs {
   onOpen: (to: string) => void;
 }
 
-function Piece({ link, named, onGo }: { link: StepViewerLink; named: boolean; onGo: (() => void) | null }) {
+/** VW-05: the code viewer's rows name steps with it too. */
+export function StepPiece({ link, named, onGo }: { link: StepViewerLink; named: boolean; onGo: (() => void) | null }) {
   const { state, handlers } = useInteractive<HTMLButtonElement>();
   const name = link.session !== undefined ? `${link.name}, ${EDGES_COPY.branch} · ${EDGES_COPY.session(link.session)}` : link.number ? (/\./.test(link.number) ? `${link.number}, ${link.name}` : `Step ${link.number}, ${link.name}`) : link.name;
   const style: CSSProperties = { appearance: "none", border: 0, margin: 0, padding: 0, background: "none", display: "inline-flex", alignItems: "center", gap: L.pieceGap, minWidth: 0, maxWidth: "100%", minHeight: L.labelLine, cursor: "pointer", borderRadius: r.chip, fontFamily: FIGTREE, fontSize: L.valueSize, lineHeight: `${L.valueLine}px`, color: t.text, textAlign: "left", ...ring(state.focusVisible) };
@@ -72,7 +73,7 @@ export function stepRowsOf(item: StepViewerStep, { groups, canOpen, onGo, onOpen
       value: (
         <>
           {row.links.map((link) => (
-            <Piece key={link.id} link={link} named={row.named} onGo={canOpen(link) ? () => onGo(link) : null} />
+            <StepPiece key={link.id} link={link} named={row.named} onGo={canOpen(link) ? () => onGo(link) : null} />
           ))}
           {row.many.map((group) => (
             <ShowMany key={group.id} group={group} phone={false} onOpen={onOpen} />
