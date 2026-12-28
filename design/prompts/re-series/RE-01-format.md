@@ -26,11 +26,12 @@ For `from_output`:
 - error `no_output`: no result, or an empty summary;
 - error `piece_without_step`: anything in `sessions[].pieces`;
 - error `code_without_prompt`: a prompt step holding code and no text;
-- error `unlabelled_variable`: a `{{name}}` in a prompt that its `variables` don't explain;
+- error `unlabelled_variable`: a `{name}` in a prompt that its `variables` don't explain;
 - gap `prompt_holds_code`: a prompt repeating five or more consecutive non-blank lines of a code piece in the document;
 - gap `no_response`: a step that doesn't say what the reader has after it;
 - gap `agent_incomplete`: an agent with no model, instructions or tools;
-- gap `no_check`: a part of the build with no Check in it.
+- gap `no_check`: a part of the build with no Check in it;
+- gap `check_without_result`: a Check that doesn't say what the builder saw. Someone making it needs that to compare with. Use the Check's own fields (`passing`, `cases`, `evidence`); add none.
 
 `counts` gains `written_prompts` and `quoted_prompts`. `rebuilt` doesn't change. No message repeats the document's text. There is no rule on the number of steps: a small automation may take four, a full product a hundred.
 

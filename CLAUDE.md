@@ -95,6 +95,6 @@ The prompts **LP-00 to LP-13** are in `design/prompts/lp-series/`: `README.md` h
 
 The prompts **RP-00 to RP-10** are in `design/prompts/rp-series/`: `README.md` holds the order, the rules and what the series covers, and each prompt is `RP-nn-<name>.md`. When asked to run "RP-01", "rp 1" or similar, open the file with that number and follow it. The decisions, stored shapes, words, states, pictures, the prototype's code and the research are in `design/reference/reposts/`. It can run now; RP-02 writes every migration, for Miles to apply.
 
-## RE series (make a build from something finished)
+## RE series (make a build from something finished, and make someone else's)
 
-The prompts **RE-00 to RE-10** are in `design/prompts/re-series/`: `README.md` holds the order, the rules, the breakdown and the words it adds, and each prompt is `RE-nn-<name>.md`. When asked to run "RE-01", "re 1" or similar, open the file with that number and follow it. It can run now and builds on the MC series' connector and plugin; RE-02, RE-06 and RE-09 each write a migration, for Miles to apply.
+The prompts **RE-00 to RE-18** are in `design/prompts/re-series/`: `README.md` holds the order, the rules, the breakdown and the words it adds, and each prompt is `RE-nn-<name>.md`. When asked to run "RE-01", "re 1" or similar, open the file with that number and follow it. RE-00 to RE-10 turn a finished project into a build; RE-11 to RE-18 help someone else make it. It can run now and builds on the MC series' connector and plugin; RE-02, RE-06, RE-09, RE-11, RE-12 and RE-16 each write a migration, for Miles to apply. The pictures and decisions are in `design/reference/your-ai/`.

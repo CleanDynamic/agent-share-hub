@@ -1,4 +1,4 @@
-# RE-10: install, Connect, words and the walk
+# RE-10: install, Connect, words and the first half's walk
 
 Branch `re-10-install-and-walk`. Pull request title: **RE-10 an installable plugin, and the whole of it walked**.
 
@@ -16,7 +16,7 @@ A test builds the plugin's folder on its own and finds it needs nothing outside 
 
 `PLUGIN_INSTALL_COMMAND` shows only what works. Claude Code adds the marketplace before the install, so show both lines, copied together, and run them on a clean machine or folder first. If they can't be made to work, take the step off the page: a command that fails is worse.
 
-Under Ask your AI, the first phrase is **"Put this on OpenBuilds so someone else can make it"**, in place of "Put this on OpenBuilds". The coding tools' step names `/openbuilds make`.
+Under Ask your AI, the first phrase is **"Put this on OpenBuilds so someone else can make it"**, in place of "Put this on OpenBuilds". The coding tools' step names `/openbuilds make`. Check what each client calls itself today: Cursor's own documentation was under the name Grok Build on 24 December 2026, with `cursor://` links unchanged.
 
 ## Part 3: words
 
