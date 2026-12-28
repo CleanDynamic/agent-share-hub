@@ -396,6 +396,11 @@ The limits the series added, and the constant each became:
 | Read log kept | 90 days | `READ_LOG_DAYS` |
 | Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
 | Page size for lists | 20, at most 50 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` |
+| Units, details in a breakdown | 5,000 each | `MAX_BREAKDOWN_UNITS`, `MAX_BREAKDOWN_DETAILS` (`_shared/breakdown/limits.ts`) |
+| Questions in a breakdown | 200 | `MAX_BREAKDOWN_QUESTIONS` |
+| Breakdowns in progress | 5 | `MAX_OPEN_BREAKDOWNS` |
+| Findings in one call | 200 | `MAX_FINDINGS_PER_CALL` |
+| How long a pass is lent | 30 minutes | `PASS_LENT_MINUTES` |
 
 Ceilings are enforced in the database, because an edge function cannot be
 trusted to count across concurrent requests, and an in-memory counter does not
@@ -409,6 +414,7 @@ hold across instances.
 | Redacted source | Until the builder deletes it |
 | Composed draft | As any draft |
 | Read log | 90 days |
+| Breakdown | Until the builder deletes it, or 90 days after it was last worked on (`BREAKDOWN_TTL_DAYS`) |
 
 ---
 
