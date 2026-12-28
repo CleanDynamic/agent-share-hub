@@ -28,14 +28,14 @@ Its tiles carry what a sentence can't: the three sample invoices (with invented 
 
 ## The order of work
 
-1. **Ask whose it is.** Only the builder's own work, or work they have the right to share. Not an app, site or repository that isn't theirs.
+1. **Ask whose it is.** Only the builder's own work, or work they have the right to share. Not an app, site or repository that isn't theirs. If you have already read a small project, ask everything together.
 2. **Start a breakdown** with `openbuilds_start_breakdown`. It is the builder's private record of what the project holds and where each detail went.
 3. **Take a pass, do it, record it, take the next,** with `openbuilds_next_pass` and `openbuilds_record_findings`. Each pass names the section of this file that covers it. Record as you go, not at the end.
 4. **Store the draft** when nothing is open. The builder reads it and presses Post in their browser.
 
 When OpenBuilds can't save a breakdown, keep the same record yourself and follow the sections below in order: the list, every subject for every area, disagreements, questions, the plan, the writing, the last look.
 
-With no folder to look in, work from what is attached, a repository the builder connected, a live page they own, or an export. Say plainly what you couldn't reach, and leave it open. For a whole project on a computer, tell the builder a coding tool will do it better.
+With no folder to look in, work from what is attached, a repository the builder connected, a live page they own, or an export. Say what you couldn't reach, and leave it open. For a whole project, tell the builder a coding tool will do it better.
 
 ## The list
 
@@ -224,7 +224,7 @@ Which tile carries what:
 | Code a prompt can't get exactly right | Code, inside the step that uses it, and only that part |
 | Agents or sessions working side by side, or a loop | The build's `links` |
 
-`in` is the key the step or piece will have in the document. Choose the keys now and use the same ones when you write. Something about the finished thing as a whole can be `in: "result"`. A detail that fits nowhere usually means a step is missing.
+`in` is the key the step or piece will have in the document. Never a session's key. Choose the keys now and keep them. Something about the finished thing as a whole can be `in: "result"`. A detail that fits nowhere usually means a step is missing.
 
 ## The writing
 

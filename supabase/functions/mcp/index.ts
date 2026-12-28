@@ -1348,7 +1348,7 @@ const RecordFindingsInput = z
           .object({
             detail: BreakdownKey,
             how: z.enum(HOME_WAYS).describe('How the build holds it: "said" in a prompt, "carried" in a tile, "checked", "set_up", a "variable" the reader changes, "kept_back" by the builder, or "not_needed".'),
-            in: BreakdownKey.optional().describe("The key of the step or piece that holds it. Not for not_needed."),
+            in: BreakdownKey.optional().describe("The key of the step or piece that holds it, never a session's. Not for not_needed."),
             why: z.string().min(1).max(MAX_REASON_CHARS).optional().describe("For kept_back and not_needed."),
           })
           .strict(),

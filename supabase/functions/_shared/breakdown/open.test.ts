@@ -76,6 +76,8 @@ Deno.test("RE-02: a value in another step isn't in its home, and one in a piece 
   // Set up is held by the session, and a key alone isn't content.
   assertEquals(openItems(whole({ details: [detail({ exact: ["Google Sheets"], home: { how: "set_up", in: "sheets-key" } })] }), held), []);
   assertEquals(opened(whole({ details: [detail({ exact: ["agent-1"] })] }), held), ["exact_not_in_home"]);
+  // A stored draft doesn't keep a session's key, so it is no home in the document either.
+  assertEquals(opened(whole({ details: [detail({ home: { how: "set_up", in: "s1" } })] }), held), ["home_not_held"]);
 });
 
 Deno.test("RE-02: a value kept back is never looked for, but its step has to be there", () => {

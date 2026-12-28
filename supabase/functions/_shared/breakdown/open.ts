@@ -74,7 +74,8 @@ export function homesOf(document: unknown): Homes {
     for (const step of Array.isArray(session.steps) ? session.steps : []) if (isObj(step)) add(step.key, textOf(step));
   }
   for (const session of listed) {
-    const { steps, ...around } = session;
+    // Not the session's own key: a stored draft doesn't keep it, so a detail placed there would be lost.
+    const { steps, key: _key, ...around } = session;
     for (const step of Array.isArray(steps) ? steps : []) if (isObj(step)) within(step, homes.get(step.key as string));
     within(around, textOf(around));
   }
