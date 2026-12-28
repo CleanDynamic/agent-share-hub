@@ -225,7 +225,7 @@ SELECT pg_temp.raises(format('SELECT public.record_findings(%L, ''{}'')', :'bd')
 RESET ROLE;
 SELECT pg_temp.check(NOT has_function_privilege('anon', 'public.' || f, 'EXECUTE'), 'nobody signed out calls ' || f)
   FROM unnest(ARRAY['start_breakdown(text, text)', 'list_breakdowns()', 'breakdown_state(uuid, boolean)', 'record_findings(uuid, jsonb, uuid)',
-                    'lend_breakdown_passes(uuid, jsonb, integer, boolean)', 'join_breakdown_draft(uuid, uuid)', 'delete_breakdown(uuid)']) f;
+                    'lend_breakdown_passes(uuid, jsonb, integer, boolean)', 'join_breakdown_draft(uuid, uuid, jsonb)', 'delete_breakdown(uuid)']) f;
 SELECT pg_temp.check(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename LIKE 'breakdown%'
   AND (coalesce(qual, '') || coalesce(with_check, '')) ~ 'auth\.uid\(\)' AND (coalesce(qual, '') || coalesce(with_check, '')) !~* 'SELECT auth\.uid\(\)'), 'every policy selects auth.uid() once');
 
@@ -235,7 +235,17 @@ SELECT pg_temp.check(NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'p
 SET ROLE authenticated;
 SELECT pg_temp.become((SELECT a FROM ids), 'claude');
 SELECT pg_temp.raises(format('SELECT public.join_breakdown_draft(%L, gen_random_uuid())', :'bd'), 'BGNOF', 'it joins only a composed draft of the builder''s');
-SELECT public.join_breakdown_draft(:'bd', (SELECT draft FROM ids));
+RESET ROLE;
+UPDATE public.composed_drafts SET gaps = '[{"text": "The document''s own", "node_id": null}]' WHERE build_id = (SELECT draft FROM ids);
+INSERT INTO public.build_nodes (id, build_id, position, type, title, payload, source_ref)
+SELECT '02000000-0000-4000-8000-0000000000c1', draft, 1, 'prompt', 'x', '{"text": "x"}', '{"composed": {"key": "step-1", "values": {}}}' FROM ids;
+SET ROLE authenticated;
+SELECT public.join_breakdown_draft(:'bd', (SELECT draft FROM ids), '[{"text": "One file wasn''t read", "where": null}, {"text": "Second", "where": "step-1"}]');
+SELECT public.join_breakdown_draft(:'bd', (SELECT draft FROM ids), '[{"text": "The builder kept part of this step private", "where": "step-1"}]');
+SELECT pg_temp.become((SELECT a FROM ids));
+SELECT pg_temp.check((SELECT string_agg((g ->> 'text') || ' ' || coalesce(right(g ->> 'node_id', 2), '-'), ' / ') FROM public.composed_drafts, jsonb_array_elements(gaps) g WHERE build_id = (SELECT draft FROM ids))
+  = 'The document''s own - / The builder kept part of this step private c1', 'what it left open replaces what it left last time, on its step, and the document''s own gaps stay');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude');
 SELECT pg_temp.check(public.breakdown_state(:'bd') ->> 'state' = 'drafted' AND (public.breakdown_state(:'bd') ->> 'build_id')::uuid = (SELECT draft FROM ids), 'its draft is joined to it');
 RESET ROLE;
 SET LOCAL session_replication_role = replica;

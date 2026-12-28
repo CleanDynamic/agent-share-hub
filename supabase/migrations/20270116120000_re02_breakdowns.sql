@@ -660,7 +660,7 @@ BEGIN
   END IF;
   UPDATE public.breakdowns SET worked_at = now() WHERE id = _id;
 
-  RETURN jsonb_build_object('recorded', _kept, 'refused', _refused, 'pass', _pass_is,
+  RETURN jsonb_build_object('recorded', _kept, 'refused', _refused, 'pass', _pass_is, 'yours', _row.client_id IS NOT DISTINCT FROM _client,
     'totals', (SELECT jsonb_build_object(
       'units', _n_units,
       'units_unread', (SELECT count(*) FROM public.breakdown_units u WHERE u.breakdown_id = _id AND u.state = 'unread'),
@@ -671,8 +671,9 @@ BEGIN
 END;
 $$;
 
--- A stored draft and the breakdown it was written from.
-CREATE OR REPLACE FUNCTION public.join_breakdown_draft(_id uuid, _draft_id uuid)
+-- A stored draft and the breakdown it was written from. _gaps is what was left open or kept back when it was stored, as plain
+-- words and the key of the step they belong to: they replace the ones it wrote last time, and leave the document's own alone.
+CREATE OR REPLACE FUNCTION public.join_breakdown_draft(_id uuid, _draft_id uuid, _gaps jsonb DEFAULT '[]'::jsonb)
 RETURNS void
 LANGUAGE plpgsql
 VOLATILE
@@ -683,11 +684,20 @@ DECLARE
   _row public.breakdowns%ROWTYPE;
 BEGIN
   -- Not refuse_connector(): breakdown_gate decides, and refuses a revoked tool first.
+  IF jsonb_typeof(_gaps) IS DISTINCT FROM 'array' OR jsonb_array_length(_gaps) > 500 OR octet_length(_gaps::text) > 100000 THEN
+    RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
+  END IF;
   _row := public.breakdown_gate(_id, true);
   IF NOT EXISTS (SELECT 1 FROM public.builds b JOIN public.composed_drafts c ON c.build_id = b.id
                   WHERE b.id = _draft_id AND b.creator_id = _row.user_id AND c.user_id = _row.user_id AND b.status = 'draft') THEN
     RAISE EXCEPTION 'no such draft' USING ERRCODE = 'BGNOF', DETAIL = jsonb_build_object('what', 'draft')::text;
   END IF;
+  UPDATE public.composed_drafts c SET gaps =
+      (SELECT coalesce(jsonb_agg(g.value), '[]'::jsonb) FROM jsonb_array_elements(c.gaps) g WHERE NOT g.value ? 'breakdown')
+      || (SELECT coalesce(jsonb_agg(jsonb_build_object('text', left(g.value ->> 'text', 1000), 'breakdown', true, 'node_id',
+            (SELECT n.id FROM public.build_nodes n WHERE n.build_id = _draft_id AND n.source_ref -> 'composed' ->> 'key' = g.value ->> 'where' LIMIT 1))), '[]'::jsonb)
+            FROM jsonb_array_elements(_gaps) g WHERE coalesce(g.value ->> 'text', '') <> '')
+   WHERE c.build_id = _draft_id;
   UPDATE public.breakdowns SET build_id = _draft_id, state = 'drafted', worked_at = now() WHERE id = _id;
 END;
 $$;
@@ -714,7 +724,7 @@ COMMENT ON FUNCTION public.list_breakdowns() IS 'RE-02. The caller''s breakdowns
 COMMENT ON FUNCTION public.breakdown_state(uuid, boolean) IS 'RE-02. One of the caller''s breakdowns as one value; its texts only with _text. A read by a tool that didn''t start it is logged.';
 COMMENT ON FUNCTION public.lend_breakdown_passes(uuid, jsonb, integer, boolean) IS 'RE-02. Lends the first free passes to the caller for 30 minutes.';
 COMMENT ON FUNCTION public.record_findings(uuid, jsonb, uuid) IS 'RE-02. Records units, details, questions, answers and homes by key, and finishes a pass. The same call twice changes nothing.';
-COMMENT ON FUNCTION public.join_breakdown_draft(uuid, uuid) IS 'RE-02. Joins a breakdown to the composed draft written from it.';
+COMMENT ON FUNCTION public.join_breakdown_draft(uuid, uuid, jsonb) IS 'RE-02. Joins a breakdown to the composed draft written from it, and lists what was left open or kept back among its gaps.';
 COMMENT ON FUNCTION public.delete_breakdown(uuid) IS 'RE-02. The builder deletes a breakdown, in the browser. A connected tool is refused.';
 
 DO $$
@@ -722,7 +732,7 @@ DECLARE
   _f text;
 BEGIN
   FOREACH _f IN ARRAY ARRAY['start_breakdown(text, text)', 'list_breakdowns()', 'breakdown_state(uuid, boolean)',
-    'lend_breakdown_passes(uuid, jsonb, integer, boolean)', 'record_findings(uuid, jsonb, uuid)', 'join_breakdown_draft(uuid, uuid)', 'delete_breakdown(uuid)'] LOOP
+    'lend_breakdown_passes(uuid, jsonb, integer, boolean)', 'record_findings(uuid, jsonb, uuid)', 'join_breakdown_draft(uuid, uuid, jsonb)', 'delete_breakdown(uuid)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon', _f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO authenticated, service_role', _f);
   END LOOP;
