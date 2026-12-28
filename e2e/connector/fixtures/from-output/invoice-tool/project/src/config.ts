@@ -14,7 +14,7 @@ export const FIRM = "Harbour Lane Studio";
 export const MAX_FILES = 10;
 export const MAX_MB = 8;
 
-/** The original is deleted after this. The row stays. */
+/** The original is deleted after 30 days. The row stays. */
 export const KEEP_DAYS = 30;
 
 /** An invoice dated after this day goes on the next month's tab. */

@@ -1,5 +1,3 @@
-import { MAX_MB } from "../config.ts";
-
 /** Every word on the page. */
 export const SAYS = {
   title: "Invoice desk",
@@ -12,6 +10,6 @@ export const SAYS = {
   again: "Try again",
   download: "Download this month",
   tooMany: "Ten at a time, please.",
-  tooBig: `That file is over ${MAX_MB} MB.`,
+  tooBig: "That file is over 8 MB.",
   wrongType: "Only PDF, PNG or JPG.",
 };

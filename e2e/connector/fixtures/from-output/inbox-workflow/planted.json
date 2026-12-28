@@ -499,7 +499,7 @@
       "hidden_in": [
         {
           "file": "workflow.json",
-          "text": "\"labelIds\": [\n        \"sorted\""
+          "text": "\"Mark as sorted\""
         }
       ],
       "homes": [
