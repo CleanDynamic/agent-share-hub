@@ -136,14 +136,15 @@ export function PhoneFrame({ count, index, onIndex, onClose, returnTo, grow = "s
   useEffect(() => {
     const el = track.current;
     if (!el) return;
-    let from: { y: number; scroller: HTMLElement | null; scrolls: boolean | null } | null = null;
+    let from: { x: number; y: number; scroller: HTMLElement | null; scrolls: boolean | null } | null = null;
     const start = (event: TouchEvent) => {
-      from = event.touches.length === 1 ? { y: event.touches[0].clientY, scroller: scrollerOf(event.target), scrolls: null } : null;
+      from = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY, scroller: scrollerOf(event.target), scrolls: null } : null;
     };
     const move = (event: TouchEvent) => {
       if (!from?.scroller || from.scroller.dataset.viewerScroll !== "edge") return;
       const dy = event.touches[0].clientY - from.y;
-      if (from.scrolls === null && dy !== 0) from.scrolls = canScroll(from.scroller, dy);
+      // VW-07: a table is also moved sideways, and a finger moving sideways is never quite level.
+      if (from.scrolls === null && dy !== 0) from.scrolls = Math.abs(event.touches[0].clientX - from.x) > Math.abs(dy) || canScroll(from.scroller, dy);
       if (from.scrolls === false && event.cancelable) event.preventDefault();
     };
     el.addEventListener("touchstart", start, { passive: true });

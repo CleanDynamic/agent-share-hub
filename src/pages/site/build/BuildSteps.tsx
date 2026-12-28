@@ -850,7 +850,7 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [headKey]);
 
   /* ST-04: a press on a step opens the step viewer on it, wherever the press was: the List, the Map, Details, a window's row, a link in
-     the post. VW-03 to VW-05: a file or code a step made, and a live result, open their own viewer. Any other piece inside a step, a
+     the post. VW-03 to VW-07: a file or code a step made, a live result and a dataset with sample rows open their own viewer. Any other piece inside a step, a
      built piece, a session and a setup item keep their windows. */
   const [viewing, setViewing] = useState<{ start: ViewerStart | { kind: "piece"; viewer: PieceViewerName }; id: string; from: HTMLElement | null; toPost: boolean } | null>(null);
   const closeViewer = useCallback(() => setViewing(null), []);
@@ -885,7 +885,9 @@ export function StepsList({ view, phone, announce, titled = false }: StepsListPr
   }, [pageKit, clearTrail]);
   const cardOnPage = (id: string) => document.getElementById(stepDomId(id)) ?? document.querySelector<HTMLElement>(`[data-tile-id="${CSS.escape(id)}"], [data-node-id="${CSS.escape(id)}"]`);
   const openViewer = (id: string, from: HTMLElement | null = cardOnPage(id), toPost = false): boolean => {
-    const viewer = topIds.has(id) ? null : pieceViewerOf({ made: view.made, results: view.results }, id);
+    // VW-07: a dataset with sample rows opens as its table, a step of its own or not. Any other step has the step viewer.
+    const own = pieceViewerOf({ made: view.made, results: view.results }, view.viewer?.tree ?? [], id);
+    const viewer = topIds.has(id) && own !== "dataset" ? null : own;
     if (!view.viewer || (!viewer && !topIds.has(id))) return false;
     setOpen(null);
     setPart(null);

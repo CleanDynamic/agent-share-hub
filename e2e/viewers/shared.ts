@@ -17,7 +17,7 @@ export const READY = {
   result: true,
   code: true,
   rebuild: true,
-  dataset: false,
+  dataset: true,
 } as const satisfies Record<string, boolean>;
 export type ViewerKey = keyof typeof READY;
 
