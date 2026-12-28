@@ -1,0 +1,35 @@
+{
+  "project": "brief-writer",
+  "end": {
+    "did": "Pasted notes from a different first call and asked for a brief.",
+    "saw": [
+      "One message asking for the date and the print cost, which were missing.",
+      "Then a brief under 400 words with the five sections, three costs and four dates.",
+      "The sum under it, not in it."
+    ]
+  },
+  "on_the_way": [
+    {
+      "after": "the first brief is right",
+      "did": "Counted the words and added up the cost.",
+      "saw": [
+        "Fewer than 400 words. 640 + 215 + 480 = 1,335, and 40% of that is 534."
+      ]
+    },
+    {
+      "after": "the template and the rules are written",
+      "did": "Compared both with the brief.",
+      "saw": [
+        "The template has the brief's five sections in order.",
+        "Twelve rules, one line each."
+      ]
+    },
+    {
+      "after": "the skill is written",
+      "did": "Gave it notes with no price in them.",
+      "saw": [
+        "It asked for the price and wrote nothing."
+      ]
+    }
+  ]
+}

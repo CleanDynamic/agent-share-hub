@@ -1,0 +1,12 @@
+{
+  "name": "invoice-desk",
+  "private": true,
+  "version": "1.4.0",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "demo": "node src/cli.ts samples --saved",
+    "test": "node --test test/rules.ts"
+  }
+}
