@@ -1,5 +1,5 @@
 // PieceViewer: the full screen viewer of a build's own pieces, one at a time: its outputs (VW-03), its live result (VW-04) and its code
-// (VW-05). The frames, the panel and the phone's block are every viewer's; what differs is the stage, the words and the actions, which
+// (VW-05), its datasets (VW-07), and what a rebuild of it changed (VW-06). The frames, the panel and the phone's block are every viewer's; what differs is the stage, the words and the actions, which
 // each gives.
 //
 // The comments are the item's step's, with a box that says so, or the build's where the item has no step.
@@ -37,7 +37,7 @@ export interface StageHow {
 export interface PieceViewerProps {
   source: Pick<StepViewerSource, "build" | "pieces">;
   /** "output" is `data-testid="output-viewer"`. */
-  name: "output" | "result" | "code";
+  name: "output" | "result" | "code" | "rebuild" | "dataset";
   /** Each item's node, or its comment. */
   ids: readonly string[];
   index: number;
@@ -53,6 +53,8 @@ export interface PieceViewerProps {
   describe: (at: number) => ViewerItemDescription;
   /** The step whose comments they are; null, the build's. */
   stepOf: (at: number) => { id: string; number: string } | null;
+  /** The build's comment box's name, where it is not "Add a comment": "Comment on the rebuild". */
+  commentLabel?: string;
   panelActions: readonly ViewerAction[];
   /** The phone's, after Comment. */
   pills: (at: number, onComment: (from: HTMLElement) => void) => readonly ViewerAction[];
@@ -65,7 +67,7 @@ const stop = (event: SyntheticEvent) => event.stopPropagation();
 const toKeys = (viewer: HTMLElement | null) => viewer?.querySelector<HTMLElement>("[data-viewer-keys]")?.focus({ preventScroll: true });
 const MIDDLE: CSSProperties = { display: "flex", alignItems: "center", justifyContent: "center" };
 
-export function PieceViewer({ source, name, ids, index, onIndex, onClose, onClosed, returnTo, title, labels, describe, stepOf, panelActions, pills, stage, roomOf }: PieceViewerProps) {
+export function PieceViewer({ source, name, ids, index, onIndex, onClose, onClosed, returnTo, title, labels, describe, stepOf, commentLabel, panelActions, pills, stage, roomOf }: PieceViewerProps) {
   const { build, pieces } = source;
   const phone = useIsPhone();
   const layer = useViewerLayer();
@@ -97,6 +99,7 @@ export function PieceViewer({ source, name, ids, index, onIndex, onClose, onClos
         pieces={pieces}
         request={null}
         inViewer
+        box={commentLabel}
         scope={step ? { nodeId: step.id, box: STEP_VIEWER_COPY.commentOn(step.number), head: (comments, suggestions) => conversationHead(comments, null, suggestions), back: pieceHash({ kind: "node", id: step.id }) } : undefined}
         sheet={inSheet ? COMMENTS_SHEET : undefined}
       />
@@ -164,7 +167,7 @@ export function PieceViewer({ source, name, ids, index, onIndex, onClose, onClos
                         <ViewerBlock
                           item={item}
                           pills={pills(at, setSheet)}
-                          box={!build.published ? null : its ? { build, nodeId: its.id, label: STEP_VIEWER_COPY.commentOn(its.number), back: pieceHash({ kind: "node", id: its.id }) } : { build }}
+                          box={!build.published ? null : its ? { build, nodeId: its.id, label: STEP_VIEWER_COPY.commentOn(its.number), back: pieceHash({ kind: "node", id: its.id }) } : { build, label: commentLabel }}
                           current={live}
                         />
                       </section>

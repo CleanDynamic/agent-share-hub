@@ -1469,6 +1469,7 @@ function BuildPageBody() {
             credit: build.source_title_at_fork?.trim() ? { title: build.source_title_at_fork.trim(), handle: build.source_handle_at_fork?.trim() || null } : null,
             sourceSlug: source.data?.build.slug ?? null,
             rebuildCount: rebuilds.data?.length ?? 0,
+            onlyRebuild: rebuilds.data?.length === 1 ? rebuilds.data[0].slug : null,
             posts: discussedPosts,
             sourceChanged: sourceChanges.length > 0
               ? {

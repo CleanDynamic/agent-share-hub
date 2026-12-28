@@ -174,6 +174,8 @@ export interface CommentsProps {
   id?: string;
   /** ST-02: one step's comments in place of the build's. */
   scope?: CommentScope;
+  /** VW-06: the box's name, for a build whose comments are not the page's own ("Comment on the rebuild"). A scope names its own. */
+  box?: string;
   /** ST-02: inside a full screen viewer: the page's address is not its business, and its dialogs open over the viewer. */
   inViewer?: boolean;
   /** VW-01: in the phone's sheet: the heading stays, and the box and the rows scroll under it. */
@@ -185,7 +187,7 @@ const HEAD = PANEL.conversation;
 /** CS-06: how long the comment a link named keeps the selection ring. */
 const RING_MS = 1200;
 
-export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments", scope, inViewer = false, sheet }: CommentsProps) {
+export function Comments({ build, builderId = null, pieces = null, request, onCommentGone, onThreadOpened, elsewhere, id = "comments", scope, box: boxName, inViewer = false, sheet }: CommentsProps) {
   const { user, isLoggedIn } = useAuth();
   const phone = useIsPhone();
   const viewerId = user?.id ?? null;
@@ -412,7 +414,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
 
   const composer = isLoggedIn ? (
     <Composer
-      label={scope?.box}
+      label={scope?.box ?? boxName}
       outputs={!scope}
       raised={raised}
       boxRef={composerRef}

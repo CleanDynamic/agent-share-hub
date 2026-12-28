@@ -126,7 +126,7 @@ describe("the items and the stage", () => {
     fireEvent.keyDown(tab("Suggested"), { key: "ArrowLeft" });
     expect(tab("Current").getAttribute("aria-selected")).toBe("true");
     expect(document.activeElement).toBe(tab("Current"));
-    const stage = item(viewer).querySelector("[data-suggestion-stage]")!;
+    const stage = item(viewer).querySelector("[data-versions-stage]")!;
     fireEvent.pointerDown(stage, { clientX: 300, clientY: 400 });
     fireEvent.pointerMove(stage, { clientX: 180, clientY: 404 });
     fireEvent.pointerUp(stage, { clientX: 80, clientY: 404 });
