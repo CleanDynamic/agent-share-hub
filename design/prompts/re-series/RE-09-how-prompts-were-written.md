@@ -6,7 +6,7 @@ A reader should know whether a prompt is the one the builder sent, and otherwise
 
 ## Part 0: plan
 
-Read `ComposedPanel.tsx`, `composedDraft.ts`, `composedLine.ts`, the byline in `BuildView.tsx` (about line 656) and `composed_line` in `20270103120000_mc15_composed_line.sql`. Picture a composed draft and a composed build at every width, in both themes.
+Read `ComposedPanel.tsx`, `composedDraft.ts`, `composedLine.ts`, the byline in `BuildView.tsx` (about line 656) and `composed_line` in `20270103120000_mc15_composed_line.sql`. Picture a composed draft and a composed build at every width, in both themes. The target is `05-composer-written-from-the-output.jpg`.
 
 ## Part 1: the composer
 

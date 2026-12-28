@@ -4,7 +4,7 @@ Branch `re-08-drafts`. Pull request title: **RE-08 a breakdown on Drafts**.
 
 ## Part 0: plan
 
-Read `DraftsView.tsx`, `HubSections.tsx`, `HubPanels.tsx`, `hubModel.ts` (`askRequest`, `askLinks`) and Manage. Picture Drafts today with the sample hub at 1440, 1180, 900 and 390, in both themes. Everything here is drawn on that real page with the parts it already has.
+Read `DraftsView.tsx`, `HubSections.tsx`, `HubPanels.tsx`, `hubModel.ts` (`askRequest`, `askLinks`) and Manage. Picture Drafts today with the sample hub at 1440, 1180, 900 and 390, in both themes. Everything here is drawn on that real page with the parts it already has. The targets are `01-start-on-drafts.jpg` and `03-breakdown-on-drafts.jpg`.
 
 ## Part 1: starting
 
@@ -16,7 +16,7 @@ On Drafts, a button: **Make a build from something finished**. It opens the pane
 Then what to do, for that answer:
 
 - on a computer: the coding tools that are connected, and `/openbuilds make …` to copy. With none connected, a link to Connect;
-- otherwise: Open in Claude, Open in ChatGPT and Copy, from `askLinks`.
+- otherwise: Open in Claude, Open in ChatGPT and Copy, from `askLinks`. Both addresses fill the box without being documented by their makers, so Copy is always there. Test ChatGPT's before using it: `?q=` was reported in November 2026 to send at once for someone signed out, and `?prompt=` to only fill the box. The person should always be the one who sends.
 
 The request names the project and asks the AI to start a breakdown. It holds nothing private, and goes in a link only because the builder pressed it.
 

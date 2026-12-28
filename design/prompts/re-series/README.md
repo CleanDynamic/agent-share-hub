@@ -1,13 +1,15 @@
-# Series RE-00 to RE-10: take a project apart and write the build that makes it again
+# Series RE-00 to RE-18: take a project apart, write the build that makes it again, and help someone else make it
 
 When this series is done, a builder says **"Put this on OpenBuilds so someone else can make it"** in the AI they already use. The connector then takes that AI, and any agents it can start, through a forensic read of the finished project. Every detail that makes the project what it is gets found, recorded and given a place in a step. What lands in Drafts is a build that someone else can follow to make the project again: the same behaviour, look, data, rules, agents and settings. The builder adds the post and presses Post.
 
-Two things are true of the result at once:
+The series has two halves. **RE-00 to RE-10** turn a finished project into a build. **RE-11 to RE-18** are the other direction: someone else's AI finds that build, helps them make it their own, and brings back what they improved.
+
+Two things are true of a build from the first half:
 
 - **It is complete.** Nothing that matters is left for the reader to discover. If the finished tool rounds down, retries twice and uses `#1F2A44`, the build says so.
 - **It is made of steps, not files.** A step is something a person asks an AI for. One prompt can make hundreds of lines across many files, so the build never retells the code file by file. The detail goes into the prompts and the other step tiles, where it does the work.
 
-This file is `design/prompts/re-series/README.md`. Every prompt sits beside it as `RE-nn-<name>.md`. Every prompt reads first: this file, `design/reference/connector/README.md`, `design/reference/tile-rule/README.md`, `design/prompts/cs-series/CONNECTIVITY.md` and `.claude/skills/buildgallery-extractor/SKILL.md`.
+This file is `design/prompts/re-series/README.md`. Every prompt sits beside it as `RE-nn-<name>.md`. The pictures to compare against, and the decisions behind the second half, are in `design/reference/your-ai/`. Every prompt reads first: this file, `design/reference/your-ai/README.md`, `design/reference/connector/README.md`, `design/reference/tile-rule/README.md`, `design/prompts/cs-series/CONNECTIVITY.md` and `.claude/skills/buildgallery-extractor/SKILL.md`.
 
 ## What surface level looks like, and what this makes instead
 
@@ -95,7 +97,7 @@ REA is not a dependency, and none of its text or code is copied. Its own instruc
 
 ## How the connector triggers someone's AI
 
-A connector can't start a chat by itself: nothing in MCP lets a server wake an AI that isn't already talking to it. So the work starts from the builder, and from then on the connector leads.
+A connector can't open a chat for someone who hasn't asked. So the work starts from the builder, and from then on the connector leads. (MCP's Events extension lets a client subscribe and be woken later. On 28 December 2026 Claude Code had it as a beta, with the session left open, and ChatGPT through a plugin. Nothing here depends on it. See Out of scope.)
 
 1. **It starts** in any of three ways: the builder says the phrase; types `/openbuilds make` in a coding tool; or presses **Make a build from something finished** on Drafts, which opens Claude or ChatGPT with the request written, or copies it for any other tool.
 2. **The connector leads.** `openbuilds_next_pass` returns one piece of work: what to read, what to look for, what to record. When it is recorded, the next is ready.
@@ -117,6 +119,19 @@ A connector can't start a chat by itself: nothing in MCP lets a server wake an A
 | 8. The read-through | A fresh agent says where it would have to guess |
 | 9. The copy | Offered: a fresh agent makes the project from the build, and it is compared |
 
+## Making someone else's build
+
+| | |
+| --- | --- |
+| **It starts** | From **Make this with my AI** on the build page, an OpenBuilds link pasted into a connected AI, or "Make Amara's calculator for our Edinburgh desk" |
+| **It asks first** | What should change. The builder's rules and limits stay unless the person changes them |
+| **It works** | One step at a time, the prompt exactly as written, with the person's own changes put in |
+| **It stops** | At every Check, with the builder's result beside theirs. OpenBuilds holds the stop, not the prompt: a tool told only in words to stop has been seen to run on (`github/spec-kit` issue 4582) |
+| **It gets help** | By searching for the step that solves it, closest match first, or by preparing a help post |
+| **It is remembered** | In **builds you're making**, a private list of its own. It is not a draft, and it is not a rebuild |
+| **It can come back** | As the person's own version with credit, or as a suggestion on one step. Only if they choose |
+| **It works without a connector** | On the build page itself, on a phone, one step at a time |
+
 ## Words
 
 | Word | Means |
@@ -126,6 +141,9 @@ A connector can't start a chat by itself: nothing in MCP lets a server wake an A
 | Open | A detail with no home, a unit nobody read, or a question nobody answered |
 | Output | The finished thing. In the document, `result` |
 | Written from the output | Where such a prompt came from. On screen: "Written by Claude from the output" |
+| Making | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
+| As expected, Not as expected, Not looked at, Skipped | What a Check showed the person making it. Never "passed" or "failed" |
+| Your version | What someone made from a build. It becomes a rebuild only when they post it |
 
 Never on screen: "forensic", "reverse engineer", "deconstruct", "ledger", "obligation", "unit", "home". Never "route" for this: that is the RT series' word.
 
@@ -147,6 +165,9 @@ The MC series' house rules hold (`design/prompts/mc-series/README.md`), above al
 - **No real people's data.** Samples keep the shape and have invented contents.
 - **Following a build is never shown as proof.** No tick, score, percentage or "tested" on the site. The breakdown shows the builder counts of what is open, as facts.
 - **Running the project, and making a copy, are asked for first.** They run code and use the builder's allowance.
+- **What someone is making is theirs alone.** The builder is never told who is making their build, or how it is going. They hear when a version is posted, as today.
+- **Search orders by the words typed,** closest first. Never by likes, saves, rebuilds or who posted it.
+- **Nothing a stranger wrote is installed or run by itself.** Commands, hooks, servers and skills are shown, with what they do, and the person decides in their own tool.
 - **Copy:** sentence case, no em dashes, British English, every string in a `*_COPY` object. A harness is never an "app".
 
 ## Order
@@ -163,9 +184,19 @@ The MC series' house rules hold (`design/prompts/mc-series/README.md`), above al
 | RE-07 | The read-through and the copy | no |
 | RE-08 | Drafts: start it, follow it, answer its questions | no |
 | RE-09 | The composer and the build page say how the prompts were written | written, not applied |
-| RE-10 | Installing the plugin, Connect, words and the walk | no |
+| RE-10 | Installing the plugin, Connect, words and the walk of the first half | no |
+| RE-11 | Search that finds the right step, and links that open one | written, not applied |
+| RE-12 | Builds you're making: the private list | written, not applied |
+| RE-13 | Make this with my AI, and making it on the page | no |
+| RE-14 | Making it from a chat or a harness | no |
+| RE-15 | Post your version | no |
+| RE-16 | Suggest a better step from a chat | written, not applied |
+| RE-17 | Catching up, and collections an AI can use | no |
+| RE-18 | Words, and the walk from Amara to Priya and back | no |
 
-In order. RE-06 needs only RE-01. RE-08 needs RE-03 and can run beside RE-05 to RE-07.
+The first half in order. RE-06 needs only RE-01. RE-08 needs RE-03 and can run beside RE-05 to RE-07.
+
+RE-11 needs nothing and can run at any time, even before RE-00; run it before RE-13. RE-12 to RE-15 run in order, after RE-01; they work on any posted build, and are at their best on one from the first half. RE-16 needs RE-14. RE-17 needs RE-11. RE-18 is last.
 
 ## Out of scope
 
@@ -174,3 +205,5 @@ In order. RE-06 needs only RE-01. RE-08 needs RE-03 and can run beside RE-05 to 
 - Writing the post, or making its pictures.
 - Reading Cursor's own session storage, still undocumented (MC-10).
 - Recording a session live.
+- Keeping old versions of posted builds, updating a posted build from a tool, and showing people what changed in one they are making. The site is a prototype with no real posts, so this waits (Miles, 28 December 2026).
+- Being woken by MCP Events, and drawing inside the chat with MCP Apps. Both are uneven across clients. Every result here is good plain text first.

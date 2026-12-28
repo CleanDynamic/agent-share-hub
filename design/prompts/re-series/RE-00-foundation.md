@@ -17,7 +17,7 @@ Write `design/audits/re/re-00-before.md`. Check each on main, with file and line
 
 Then, from the sites themselves, with the date read:
 
-- what the MCP revision the server speaks says about a server starting work in a client, so the README's "How the connector triggers someone's AI" is right;
+- what the MCP revision the server speaks, and its Events extension, say about a server starting work in a client, so the README's "How the connector triggers someone's AI" is right on the day you read it. Record which clients have Events and on what terms. Don't build it;
 - what Anthropic's and OpenAI's connector rules say about tool results that tell the model what to do next. `openbuilds_next_pass` does exactly that, in work the builder asked for. If a rule forbids its form, say so and propose the nearest that is allowed.
 
 ## Part 1: the contract
@@ -41,6 +41,8 @@ Under `e2e/connector/fixtures/from-output/`. Small, invented and complete enough
 | `invoice-tool` | About 30 TypeScript files with a small web page: a reading agent with its own instructions and settings, column rules, odd cases, retries, exact colours and spacing, empty and error states, a commit history as text | none |
 | `inbox-workflow` | An n8n export of about 15 nodes with a model step, branches, a schedule, a failure path, and a note | none |
 | `brief-writer` | A finished document, its template, a style guide and a skill. No code | one Claude Code session of 30 prompts, most of them small corrections |
+
+Each project also has `result.json`: what its builder saw at the end and at three points on the way, for the Checks in RE-01 and RE-14.
 
 ## Part 3: the answer key
 

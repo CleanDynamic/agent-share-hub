@@ -50,7 +50,7 @@ And by kind of output, which matter most, which don't apply, and what a unit is:
 1. Put the details in the order someone would build in: what must exist before what. Group into parts where the project has clear stretches of work.
 2. Draw the steps. A step is one thing to ask for that leaves something to look at. Split where the reader should stop and check, a different tool or agent takes over, or one ask would be too much to come back right. Join where two asks would always be sent together. Never one for each file.
 3. Give every detail a home, using the README's two tables. Prefer saying it. Carry it when saying it would come out nearly right.
-4. **Write each prompt** as one person asking for something: what I have, what I want now, everything that has to be true of it, what not to do and why if it went wrong before, and what to show me at the end. As long as its details need. Behaviour, not names of functions. No "make it robust", no "best practices", no "etc.": each of those is a detail that wasn't found.
+4. **Write each prompt** as one person asking for something: what I have, what I want now, everything that has to be true of it, what not to do and why if it went wrong before, and what to show me at the end. In a Check, say exactly what you saw: the figure, the row count, the picture. As long as its details need. Behaviour, not names of functions. No "make it robust", no "best practices", no "etc.": each of those is a detail that wasn't found.
 5. Copy agents' and system prompts' own words exactly. They are part of the output.
 6. **When there are chats:** quote a real prompt if it gets there on its own. When it took twelve corrections, write the one that asks for it properly.
 7. Write part by part, and store each before the next (RE-06).
