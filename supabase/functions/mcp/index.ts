@@ -1039,14 +1039,14 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 
 /** The parts get_build_format can answer with. */
-const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output", "method"] as const;
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output", "method", "after"] as const;
 
 const GetBuildFormatInput = z
   .object({
     part: z
       .enum(FORMAT_PARTS)
       .default("all")
-      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples", or for a build made from a finished project "method" (how to read one, and what each pass asks) and "from_output" (an example). "all" leaves those two out for their size. E.g. "guide".'),
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples", or for a build made from a finished project "method" (how to read one, and what each pass asks), "after" (what to do once it is stored) and "from_output" (an example). "all" leaves those three out for their size. E.g. "guide".'),
   })
   .strict();
 
@@ -1054,7 +1054,7 @@ const GetBuildFormatOutput = z.object({
   format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
   version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
   public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
-  resources: z.array(z.string()).describe(`The resource URIs of the nine files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the ten files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
   guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
   style: z.string().optional().describe("style.md: the house rules for a composed build."),
   classification: z
@@ -1063,6 +1063,7 @@ const GetBuildFormatOutput = z.object({
     .describe('classification.json: the ids a classification names, by facet, each with its label, e.g. { "id": "applications.n8n", "label": "n8n" }.'),
   schema: z.record(z.string(), z.unknown()).optional().describe("schema.json: the format as JSON Schema 2020-12."),
   method: z.string().optional().describe("from-output.md: how a finished project is read and turned into steps. Only when part asks for it."),
+  after: z.string().optional().describe("after-writing.md: having a stored build read, and made, by an agent that hasn't seen the project. Only when part asks for it."),
   passes: z.record(z.string(), z.unknown()).optional().describe("passes.json: what each pass of a breakdown asks. Only with the method."),
   examples: z
     .record(z.string(), z.record(z.string(), z.unknown()))
@@ -2068,6 +2069,10 @@ function formatReply(part: (typeof FORMAT_PARTS)[number]) {
     output.method = FORMAT_FILES["from-output.md"];
     output.passes = JSON.parse(FORMAT_FILES["passes.json"]);
     text.push("", FORMAT_FILES["from-output.md"].trimEnd(), "", `What each pass asks, as data: ${FORMAT_PUBLIC_URL}passes.json`);
+  }
+  if (part === "after") {
+    output.after = FORMAT_FILES["after-writing.md"];
+    text.push("", FORMAT_FILES["after-writing.md"].trimEnd());
   }
   // RE-01: on its own only. With it, every part together would be over FORMAT_RESULT_MAX_CHARS.
   if (part === "from_output") {

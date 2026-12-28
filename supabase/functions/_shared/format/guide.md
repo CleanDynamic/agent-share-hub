@@ -1,6 +1,6 @@
 # openbuilds-build v1: the guide
 
-A build on OpenBuilds is something a person made with AI, written down so someone else can follow it and make it again. This guide says how to write one in the `openbuilds-build` format, version 1, from the work the builder points you to. The schema is `schema.json`; complete builds are in `examples/`; the house style is `style.md`. For a finished project, read `from-output.md` first.
+A build on OpenBuilds is something a person made with AI, written down so someone else can follow it and make it again. This guide says how to write one, from the work the builder points you to. The schema is `schema.json`; complete builds are in `examples/`; the house style is `style.md`. For a finished project, read `from-output.md` first.
 
 You write the document. The server checks it with `openbuilds_check_build` and never rewrites it. A person opens it on OpenBuilds and presses Post. Nothing you send is published.
 

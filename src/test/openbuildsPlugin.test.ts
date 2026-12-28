@@ -379,7 +379,33 @@ describe("the package", () => {
       expect(agent.head).not.toMatch(/\b(Bash|Write|Edit|NotebookEdit|Agent|run_shell_command|write_file|replace)\b|create_draft|update_draft|\*/);
     }
     expect(gemini.body).toBe(claude.body);
-    expect(json(".claude-plugin/plugin.json").agents).toEqual(["./claude-agents/openbuilds-reader.md"]);
+    expect(json(".claude-plugin/plugin.json").agents).toEqual(["./claude-agents/openbuilds-reader.md", "./claude-agents/openbuilds-newcomer.md"]);
+  });
+
+  it("RE-07: ships a newcomer that can read a file and nothing else, and isn't told what the project is", () => {
+    const parts = (path: string) => /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(join(PLUGIN, path), "utf8"))!.slice(1);
+    const [claude, body] = parts("claude-agents/openbuilds-newcomer.md");
+    const [gemini, same] = parts("agents/openbuilds-newcomer.md");
+    expect(same).toBe(body);
+    expect(claude).toMatch(/^tools: Read$/m);
+    expect(claude).toMatch(/^omitClaudeMd: true$/m);
+    expect(gemini).toMatch(/^tools:\n {2}- read_file$/m);
+    expect(claude + gemini).not.toMatch(/openbuilds_|Bash|grep|glob|write/i);
+    expect(body).toContain("Where would I have to guess, or choose?");
+    expect(body.match(/^\d\. /gm)).toHaveLength(4);
+  });
+
+  it("RE-07: the copy is offered, and the skill names only commands Part 0 recorded, with none that skips a prompt", () => {
+    const skill = readFileSync(join(PLUGIN, "skills/openbuilds/SKILL.md"), "utf8");
+    const from = skill.indexOf("**8. Have it read");
+    const copy = skill.slice(from, skill.indexOf("**10. Show the builder"));
+    expect(from).toBeGreaterThan(0);
+    expect(copy).toContain("Only on a yes, for this build.");
+    const named = [...copy.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((text) => !/openbuilds|^---$/.test(text));
+    expect(named).toEqual(["claude", "gemini", "codex -C <folder>"]);
+    const recorded = readFileSync(join(PLUGIN, "../../design/audits/re/re-07-before.md"), "utf8");
+    for (const command of named) expect(recorded, command).toContain(`\`${command}\``);
+    expect(skill).not.toMatch(/dangerously|--yolo|full-access|codex exec|--bare|--ask-for-approval/);
   });
 
   it("has /openbuilds with share, find and compose for Claude Code, Gemini CLI and Cursor", () => {

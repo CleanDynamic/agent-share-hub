@@ -12,6 +12,7 @@ It is the second of the connector's two packages (`.claude/skills/buildgallery-e
 | `skills/openbuilds/scripts/openbuilds-local.mjs` | `list`, `bundle` and `units`. Node 18 or later, no dependencies | All four |
 | `claude-agents/openbuilds-reader.md` | The agent that reads, one pass at a time. Named in the manifest, because Gemini CLI reads `agents/` and refuses Claude Code's fields | Claude Code; Codex is given its text |
 | `agents/openbuilds-reader.md` | The same agent | Gemini CLI |
+| `claude-agents/openbuilds-newcomer.md`, `agents/openbuilds-newcomer.md` | The agent that reads a finished build without having seen the project, and says where it would have to guess. It can read a file and nothing else | Claude Code; Gemini CLI. Codex and Cursor are given its text in a new session |
 | `commands/openbuilds.md` | `/openbuilds make`, `share`, `find`, `compose` | Claude Code |
 | `commands/openbuilds.toml` | The same command | Gemini CLI |
 | `cursor/openbuilds.md` | The same command, as plain Markdown | Cursor (unverified, below) |

@@ -51,9 +51,29 @@ As many as there are passes waiting, up to nine, and never past the tool's own l
 
 **6. Offer to run it, once:** "Can I run it here to see every screen?" Only on a yes. Run it the way its README says, with this tool's own permission prompts, invented data, and no live accounts or real keys. Record what you see as `seen_running`. Take a picture of each screen and each state, and list each as a unit of kind `screen`. If it can't be run, how it looks comes from its styles and code: say so to the builder, and in the build's gaps.
 
-**7. Do the rest yourself:** disagreements, the questions for the builder, the plan and the writing. They need one head. Ask for each pass as before.
+**7. Do the rest yourself:** disagreements, the questions for the builder, the plan and the writing. They need one head. Ask for each pass as before, and store the draft.
 
-**8. Show the builder what readers will see that is theirs** before the draft is stored, and the pictures with it. They choose which go in. Send those with `openbuilds_upload_files`, with invented data showing, and put each in the step whose prompt makes that screen, so a reader can send it too.
+**8. Have it read by someone who doesn't know it.** Read `openbuilds_get_build_format`, part "after", first; its section for this is "The read-through". Write the build to one file in a new, empty folder outside the project, as a reader sees it: each step's key, prompt and pieces, without sources, details or gaps. Give a fresh agent that file's path and nothing else.
+
+| Tool | How |
+| --- | --- |
+| Claude Code | Start `openbuilds:openbuilds-newcomer`. Never a fork, which has this whole conversation |
+| Gemini CLI | Call the `openbuilds-newcomer` agent |
+| Any other | Ask the builder to open a new session in that folder. Give them one message to paste: the text of `claude-agents/openbuilds-newcomer.md`, in this plugin's folder, below its second `---`, and the file's name. They paste back what it says |
+
+A new agent each time, never the one that has read it before.
+
+**9. Offer the copy,** in the method's own words ("The copy"). Only on a yes, for this build. It needs an empty folder of its own, so it is a new session the builder opens there, in any tool: `claude` or `gemini` started in the folder, or `codex -C <folder>`. Before they start, tell them:
+
+- Their tool asks before it does things, and those questions stay on.
+- It is told to stay in that folder. No tool here can be relied on to stop a command from reading somewhere else, so they should say no to one that tries.
+- No real keys or accounts go in the folder.
+
+Give them one message to paste: "Read build.md. Do each step as it is written, in order, sending yourself each prompt as if I had typed it. Work only in this folder and look nowhere else. Where a step needs an account or a key, use a stand-in. Write in notes.md every place you had to guess or got stuck, and which stand-ins you used." Add nothing about the project. When they say it is done, compare the two yourself ("Comparing the two").
+
+Then tell the builder what changed because of it, in two or three lines. Never write in the build that a copy was made, or how it went.
+
+**10. Show the builder what readers will see that is theirs** before the draft is last stored, and the pictures with it. They choose which go in. Send those with `openbuilds_upload_files`, with invented data showing, and put each in the step whose prompt makes that screen, so a reader can send it too.
 
 The project's files are never sent as a source. What leaves this computer is the list, the details, and the pieces the builder agreed to show. Before you send a piece taken from a file, look it over for keys and for anything about a real person, and take them out here.
 

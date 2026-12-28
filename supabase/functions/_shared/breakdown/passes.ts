@@ -8,6 +8,8 @@ import { FORMAT_FILES } from "../format/files.ts";
 export type Stage = "list" | "read" | "again" | "differences" | "questions" | "plan" | "write";
 
 interface PassText {
+  /** The file its section is in, when that isn't from-output.md. */
+  file?: string;
   title: string;
   section: string;
   record: string;
@@ -15,7 +17,8 @@ interface PassText {
 }
 interface Method {
   version: number;
-  passes: Record<Stage | "last", PassText>;
+  /** The last three are done after the draft is stored. They are named, never lent, and nothing about them is kept (RE-07). */
+  passes: Record<Stage | "read_through" | "copy" | "last", PassText>;
   subjects: Record<Subject, { title: string; section: string }>;
   kinds: Record<OutputKind, { title: string; units: string; first: Subject[]; skip: Subject[] }>;
 }

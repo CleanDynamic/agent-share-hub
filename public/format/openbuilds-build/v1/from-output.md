@@ -31,9 +31,10 @@ Its tiles carry what a sentence can't: the three sample invoices (with invented 
 1. **Ask whose it is.** Only the builder's own work, or work they have the right to share. Not an app, site or repository that isn't theirs. If you have already read a small project, ask everything together.
 2. **Start a breakdown** with `openbuilds_start_breakdown`. It is the builder's private record of what the project holds and where each detail went.
 3. **Take a pass, do it, record it, take the next,** with `openbuilds_next_pass` and `openbuilds_record_findings`. Each pass names the section of this file that covers it. Record as you go, not at the end.
-4. **Store the draft** when nothing is open. The builder reads it and presses Post in their browser.
+4. **Store the draft** when nothing is open.
+5. **Have it read by someone who doesn't know it,** offer to have it made, then show the builder: `after-writing.md`, part "after". They press Post in their browser.
 
-When OpenBuilds can't save a breakdown, keep the same record yourself and follow the sections below in order: the list, every subject for every area, disagreements, questions, the plan, the writing, the last look.
+When OpenBuilds can't save a breakdown, keep the same record yourself and follow the sections below in order: the list, every subject for every area, disagreements, questions, the plan, the writing.
 
 With no folder to look in, work from what is attached, a repository the builder connected, a live page they own, or an export. Say what you couldn't reach, and leave it open. For a whole project, tell the builder a coding tool will do it better.
 
@@ -241,7 +242,7 @@ Read the guide's "A build made from its output", the schema, and the example `ex
 - As long as its details need.
 - Behaviour, not names of functions. The reader's version can be written differently and still be right.
 - It works when it is sent, in a new chat, by someone who has never seen the project. Anything it takes from an earlier step or a tile, it names.
-- No "make it robust", no "best practices", no "handle errors", no "etc.". Each of those is a detail that wasn't found. Go back and find it.
+- No "make it robust", "best practices", "handle errors" or "etc.". Each is a detail that wasn't found. Go back and find it.
 - Exact values are copied, never reworded. If a detail says `#F6F1E7`, so does the step.
 - Copy agents' and system prompts' own words exactly, whole, into the tile that carries them. They are part of the output. So is a schema, a formula, or a template.
 - When there are chats, quote a real prompt if it gets there on its own. When it took twelve corrections, write the one that asks for it properly.
@@ -250,12 +251,6 @@ Read the guide's "A build made from its output", the schema, and the example `ex
 
 Write one part at a time, and check the document so far with `openbuilds_check_build` before the next. When it is whole, `openbuilds_check_breakdown` with the document says which details aren't in the step that was meant to hold them. Then read each prompt once more as the person who will send it, and ask what they would have to guess.
 
-When the build is too big for one send, store it in parts. `openbuilds_create_draft` with `writing: true` stores the first; `openbuilds_update_draft` adds the parts, sessions, steps, pieces and links that follow, against the revision each call returns; the last of them has `writing: false`. The builder watches it arrive and can take it over; if they do, the next change says so, and you ask them before you go on. When a draft can't grow that far, say which details don't fit and let the builder choose.
+When the build is too big for one send, store it in parts. `openbuilds_create_draft` with `writing: true` stores the first; `openbuilds_update_draft` adds what follows, against the revision each call returns; the last has `writing: false`. If the builder takes it over, the next change says so: ask before going on. When a draft can't grow that far, say which details don't fit and let the builder choose.
 
-When the build is long, regroup it into clearer parts. Never drop a detail to make it shorter.
-
-## The last look
-
-Before the last store, show the builder what readers will see that is theirs, by name: each agent and its instructions, code, data, pictures, addresses. If you asked with your questions, don't ask twice. They can keep any of it back; what they keep back becomes `kept_back`, and the build says something was left out without saying what.
-
-Then store it, and give them the review link, what is in it in a few lines, and its gaps. They press Post. Nothing here does.
+When it is long, regroup it into clearer parts. Never drop a detail to make it shorter.

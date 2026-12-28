@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { DOES_NOT_APPLY } from "./kinds.ts";
+import { FORMAT_FILES } from "../format/files.ts";
 import { MAX_PASS_UNITS, METHOD, nextPasses, openIn, type StoredBreakdown, type StoredPass } from "./passes.ts";
 import { type Detail, OUTPUT_KINDS, SUBJECTS, type Subject, type Unit } from "./types.ts";
 
@@ -74,5 +75,13 @@ Deno.test("RE-03: passes.json names every kind and subject, and skips what the r
   for (const kind of OUTPUT_KINDS) {
     assertEquals(METHOD.kinds[kind].skip, [...DOES_NOT_APPLY[kind]], kind);
     for (const first of METHOD.kinds[kind].first) assert(!DOES_NOT_APPLY[kind].includes(first), `${kind} ${first}`);
+  }
+});
+
+Deno.test("RE-07: the read-through, the copy and the last look are in the file for after the writing", () => {
+  assertEquals(Object.keys(METHOD.passes).slice(-3), ["read_through", "copy", "last"]);
+  for (const name of ["read_through", "copy", "last"] as const) {
+    assertEquals(METHOD.passes[name].file, "after-writing.md");
+    assert(FORMAT_FILES["after-writing.md"].includes(`\n## ${METHOD.passes[name].section}\n`), name);
   }
 });

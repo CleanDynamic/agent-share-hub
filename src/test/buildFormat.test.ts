@@ -83,4 +83,26 @@ describe("MC-04: the build format", () => {
     expect(result.errors).toEqual([]);
     expect(result.size.max_chars).toBe(MAX_COMPOSED_CHARS);
   });
+
+  it("RE-07: the method has the read-through, the offer and the comparing, and the document has no field for a copy", () => {
+    const method = FORMAT_FILES["after-writing.md"];
+    const section = (name: string) => method.split(`\n## ${name}\n`)[1]?.split("\n## ")[0] ?? "";
+    expect(section("The read-through")).toContain("three times at most");
+    expect(section("The copy")).toContain("I can have a fresh agent make this from the build alone, then compare the two. It uses your own allowance and may take a while. All of it, or one part?");
+    expect(section("The copy")).toContain("Only on a yes.");
+    expect(section("Comparing the two")).toContain("**the same**, **different**, or **couldn't tell**");
+    expect(section("Comparing the two")).toContain("Never write in a title, a description, a step or a gap that a copy was made");
+    const names: string[] = [];
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) return value.forEach(walk);
+      if (typeof value !== "object" || value === null) return;
+      for (const [key, inside] of Object.entries(value)) {
+        if (key === "properties" && typeof inside === "object" && inside !== null) names.push(...Object.keys(inside));
+        walk(inside);
+      }
+    };
+    walk(FORMAT_SCHEMA);
+    expect(names.length).toBeGreaterThan(50);
+    expect(names.filter((name) => /copy|copied|read_through|fidelity|compared|attempt/i.test(name))).toEqual([]);
+  });
 });

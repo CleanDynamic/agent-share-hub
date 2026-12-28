@@ -3648,7 +3648,7 @@ Deno.test("EX-P19: initialize offers resources and prompts beside the tools", as
   assert(capabilities.prompts, "prompts");
 });
 
-Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's nine files, and they are not tools", async () => {
+Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's ten files, and they are not tools", async () => {
   const payload = await ask(rpc("resources/list"));
   const resources = (payload.result as { resources: Array<Record<string, unknown>> }).resources;
 
@@ -4392,6 +4392,9 @@ Deno.test("MC-04: get_build_format with part returns that file alone", async () 
   const how = method.structuredContent as Record<string, unknown>;
   assertEquals([how.method, how.passes, how.guide], [FORMAT_FILES["from-output.md"], JSON.parse(FORMAT_FILES["passes.json"]), undefined]);
   assertStringIncludes(text(method), "## How to read");
+  const after = (await call("openbuilds_get_build_format", { part: "after" })).result!;
+  assertEquals((after.structuredContent as Record<string, unknown>).after, FORMAT_FILES["after-writing.md"]);
+  assertStringIncludes(text(after), "## The read-through");
   const refused = await call("openbuilds_get_build_format", { part: "everything" });
   assert(refused.result?.isError || refused.payload.error, "an unknown part is refused");
 });
@@ -4448,7 +4451,7 @@ Deno.test("MC-04: check_build reports a missing link, a rebuilt prompt, an unkno
   assertEquals(queries.length, 0);
 });
 
-Deno.test("MC-04: the format's nine files are resources, read as they are, cached public for an hour", async () => {
+Deno.test("MC-04: the format's ten files are resources, read as they are, cached public for an hour", async () => {
   for (const resource of FORMAT_RESOURCES) {
     const uri = FORMAT_RESOURCE_BASE + resource.file;
     const payload = await ask(rpc("resources/read", { uri }));

@@ -215,7 +215,10 @@ design conversation, not an addition.
   `from-output.md` that covers it, what to record and what done looks like.
   Units' names are listed under their own heading, as data. `create_draft` and
   `update_draft` take a `breakdown_id`: with anything open they store nothing
-  and say what is open, unless the builder said to leave it.
+  and say what is open, unless the builder said to leave it. Once nothing is
+  open it names the read-through and the copy (`after-writing.md`, RE-07):
+  they are never lent or stored, the copy is made only on the builder's yes,
+  and a build never says that one was made.
 - **Sources hub** tools read the caller's own Sources, drafts and builds, and
   only with that tool's `sources:read` permission. Every read is logged.
 - **Public reading** returns the published, currently eligible version of a
@@ -548,7 +551,8 @@ instructions or a prompt's text.
 A composed draft is written in the build format, `openbuilds-build` v1: JSON,
 described by JSON Schema 2020-12 in `supabase/functions/_shared/format/`
 (MC-04). `from-output.md` there is how a finished project is read, and
-`passes.json` what each pass asks (RE-04). The outline is in `design/reference/connector/README.md`, "The build
+`passes.json` what each pass asks (RE-04), and `after-writing.md` what
+follows once the build is stored (RE-07). The outline is in `design/reference/connector/README.md`, "The build
 format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is

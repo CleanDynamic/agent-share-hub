@@ -5,5 +5,5 @@
   "author": { "name": "OpenBuilds.ai", "url": "https://openbuilds.ai" },
   "homepage": "https://openbuilds.ai/connect",
   "keywords": ["openbuilds", "sessions", "share"],
-  "agents": ["./claude-agents/openbuilds-reader.md"]
+  "agents": ["./claude-agents/openbuilds-reader.md", "./claude-agents/openbuilds-newcomer.md"]
 }
