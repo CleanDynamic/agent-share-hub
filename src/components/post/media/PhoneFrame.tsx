@@ -107,6 +107,8 @@ export function PhoneFrame({ count, index, onIndex, onClose, returnTo, grow = "s
         press.current = null;
         return;
       }
+      // VW-03: held by the track, so a mouse's drag carries on over a page that runs in the item.
+      if (from.axis === "y") track.current?.setPointerCapture?.(event.pointerId);
     }
     if (from.axis !== "y") return;
     swiped.current = true;

@@ -13,9 +13,10 @@ import { groupChanges, groupChangesLine, NO_GROUP_EDIT, suggestedGroupOf, sugges
 import { outputChoiceLabel } from "@/lib/build/stepGroups";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { type CSSProperties } from "react";
+import { Suspense, lazy, useState, type CSSProperties, type MouseEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { useOutputViewerGo } from "@/components/build/outputViewer/outputViewerGo";
 import { PieceMenu } from "@/components/build/PieceMenu";
 import { PieceView as PieceDrawing } from "@/components/build/PieceView";
 import { RebuildNote, useRebuildLine } from "@/components/build/RebuildNote";
@@ -409,8 +410,17 @@ const endingOf = (path: string): string => (path.includes(".") ? `.${path.split(
 
 const OUTPUT_IMAGE: CSSProperties = { display: "block", maxWidth: "100%", maxHeight: 360, borderRadius: 8, objectFit: "contain", alignSelf: "flex-start" };
 
-/** An output under the comment's words, with "from Step 6 · Deploy" when a step was picked. */
-export function OutputView({ comment, directory }: { comment: BuildComment; directory: PieceDirectory | null }) {
+/** The output is its own button, with no box of its own. */
+const OUTPUT_PRESS: CSSProperties = { appearance: "none", border: 0, margin: 0, padding: 0, background: "none", alignSelf: "flex-start", textAlign: "left", cursor: "pointer", borderRadius: 8 };
+const BuildOutputViewer = lazy(() => import("@/components/build/outputViewer/BuildOutputViewer"));
+
+/** An output under the comment's words, with "from Step 6 · Deploy" when a step was picked. VW-03: a press opens it in the output viewer; a video keeps its own controls, so its name under it is what is pressed. */
+export function OutputView({ comment, directory, slug }: { comment: BuildComment; directory: PieceDirectory | null; slug: string }) {
+  const inViewer = useOutputViewerGo();
+  const [open, setOpen] = useState<HTMLElement | null>(null);
+  const press = (event: MouseEvent<HTMLButtonElement>) => {
+    if (!inViewer?.(slug, comment)) setOpen(event.currentTarget);
+  };
   const path = comment.mediaPath ?? "";
   const kind = comment.mediaKind ?? "file";
   const signed = useQuery({
@@ -426,16 +436,25 @@ export function OutputView({ comment, directory }: { comment: BuildComment; dire
   const name = `${WORK_COPY.fileKind[kind]}${endingOf(path) ? ` · ${endingOf(path)}` : ""}`;
   return (
     <div data-testid="comment-output" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
-      {kind === "image" && url ? <img src={url} alt={name} data-testid="comment-output-image" style={OUTPUT_IMAGE} /> : null}
+      {kind === "image" && url ? (
+        <button type="button" onClick={press} aria-label={name} style={{ ...OUTPUT_PRESS, maxWidth: "100%" }}>
+          <img src={url} alt="" data-testid="comment-output-image" style={OUTPUT_IMAGE} />
+        </button>
+      ) : null}
       {kind === "video" && url ? <video src={url} controls aria-label={name} style={OUTPUT_IMAGE} /> : null}
-      {kind === "file" || !url ? (
+      {kind !== "image" || !url ? (
         url ? (
-          <a href={url} target="_blank" rel="noreferrer" data-testid="comment-output-file" style={{ ...body, color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
+          <button type="button" onClick={press} data-testid="comment-output-file" style={{ ...OUTPUT_PRESS, ...body, color: t.text, textDecoration: "underline", textUnderlineOffset: 3 }}>
             {name}
-          </a>
+          </button>
         ) : (
           <span style={{ ...body, color: t.text2 }}>{name}</span>
         )
+      ) : null}
+      {open ? (
+        <Suspense fallback={null}>
+          <BuildOutputViewer slug={slug} comment={comment} returnTo={open} onClose={() => setOpen(null)} />
+        </Suspense>
       ) : null}
       {from ? (
         <span data-testid="comment-output-from" style={{ ...QUIET_LINE }}>
