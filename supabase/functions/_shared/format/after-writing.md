@@ -19,7 +19,9 @@ Then take each answer to the project, not to the build:
 - No detail covers it: look at what the project does, record that as a new detail, and give it a place.
 - It is the reader's to choose, and a copy would be as good either way: leave it, or make it a variable.
 
-Don't argue with an answer. If it had to ask, the step didn't say. A wrong answer to the first question counts too: hold what it thinks it would have against what the project has.
+Don't argue with an answer. If it had to ask, the step didn't say.
+
+**Then hold its answers to the first question against the project, detail by detail.** It can't ask about a rule it never knew was there. When it says all four invoices go on April's tab and one belongs on May's, that is a missing detail, though it asked nothing.
 
 Send every step you changed to a new one, with the rest of the build around it, until a step comes back with nothing to guess: three times at most. What is left then is open, and goes in the gaps.
 
@@ -41,7 +43,7 @@ Only on a yes. A yes for one build isn't a yes for the next.
 
 Go through the breakdown detail by detail, with both in front of you. Run them on the same inputs. Put the same screens side by side. Read the two documents or workflows together. Each detail is **the same**, **different**, or **couldn't tell**. A stand-in, or something nobody could run, is couldn't tell. Never guess it into the same.
 
-Different code that does the same thing is the same. Never compare files.
+Different code that does the same thing is the same. Never compare files. But when its notes say it guessed, and it guessed right, the step still doesn't say it: say it, because the next person may guess otherwise.
 
 For each difference, find which it is:
 
