@@ -37,7 +37,7 @@ Lists of plain text also reach the composer in a shape it only partly reads: a p
 ### What is stored where, and who can read it
 
 - `create_composed_draft` stores `rows.values` whole in `composed_drafts."values"` (`20261227120000_mc06_composed_drafts.sql`). Only its owner can read that table. **Confirmed.**
-- It puts each node's own `values` in that node's `source_ref`, and `build_nodes` can be read by anyone once a build is posted. A value's `source_ref` (`entry`, a path) is in there today. So a posted build made as it happened already carries its sources' paths in its rows, though no page shows them. For `from_output` this may not happen; for the other it is unchanged here and is a question for Miles.
+- It puts each node's own `values` in that node's `source_ref`, and `build_nodes` can be read by anyone once a build is posted. A value's `source_ref` (`entry`, a path) is in there today. So a posted build made as it happened already carries its sources' paths in its rows, though no page shows them. **Decided, 28 December 2026: neither kind may.** New drafts keep the paths on `composed_drafts`, by key. `20270115120500_re01_private_source_paths.sql` moves the ones already stored, for Miles to apply.
 
 ### Size
 

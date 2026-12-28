@@ -48,7 +48,7 @@ Read: `modelcontextprotocol.io/specification/2026-07-28` (changelog, patterns, s
 | OpenAI, plugin guidelines 6.2.a: don't tell the model to use another plugin. Security guide: a response holds only what is relevant to the request and the tool's purpose | Fine on the same two conditions |
 | MCP, tools | Silent |
 
-**No rule names tool results, and none forbids `openbuilds_next_pass` outright.** 2.F is the one a reviewer could apply. The nearest form that is clearly allowed, and what RE-03 and RE-04 should build:
+**No rule names tool results, and none forbids `openbuilds_next_pass` outright.** 2.F is the one a reviewer could apply. The nearest form that is clearly allowed, **agreed by Miles on 28 December 2026** and what RE-03 and RE-04 build:
 
 - the method is one published, versioned, human-readable file, served with the format's other files, not text that appears for the first time in a tool's answer;
 - a pass is work, not behaviour: which units, which subject, what to record, what done looks like. It points at the published method by name;
