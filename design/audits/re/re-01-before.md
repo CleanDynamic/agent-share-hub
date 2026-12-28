@@ -26,7 +26,7 @@ Every row has a field. These don't fit exactly, and nothing is invented for them
 | An agent's settings (temperature, longest answer) | `modelRun`, as text. A value is a string, a number or a boolean, never an object |
 | How an agent's turn ends, its page limit | `limits`, a list |
 | Colours, spacing and sizes | The prompt's own words. A long list can be a `dataset` or `code` |
-| A column's type and rule | `dataset.structure`, a list of lines, with the rules in `rebuild` |
+| A column's type and rule | The names in `dataset.structure`, a list, and the rules in `dataset.description` |
 | What happens when a decision isn't sure | `decision.lowConfidence` |
 | What a manual step or a Check leaves the reader with | None. Only a prompt has `response`, so `no_response` is about prompts |
 | A key needed before starting, by name | Setup has no kind for one. A `tool` piece's `setup`, or a prompt variable |
