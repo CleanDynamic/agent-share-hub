@@ -33,7 +33,6 @@ let ours = 0;
 let from = "";
 /** The router's own count of where the reader is, as last heard: what tells Back from Forward. */
 let lastAt = 0;
-let listening = false;
 let settling = false;
 
 const marked = (state: unknown): number => {
@@ -103,12 +102,12 @@ function settle() {
   window.setTimeout(sync, 0);
 }
 
+/* From the start, and App.tsx reads this file before the router is drawn: Chromium calls the window's own listeners in the order they were
+   added, `capture` or not, so one added later would hear a move after the router had. */
+if (typeof window !== "undefined") window.addEventListener("popstate", onPop, true);
+
 /** Count something as open until what this answers is called. */
 export function openLayer(layer: Layer): () => void {
-  if (!listening) {
-    listening = true;
-    window.addEventListener("popstate", onPop, true);
-  }
   open.push(layer);
   settle();
   return () => {
