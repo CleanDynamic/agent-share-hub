@@ -176,7 +176,7 @@ would collide. The EX series wrote `buildgallery_`; the code is the name.
 
 ## The tools
 
-The tool set, all built by MC-14 (checked against `index.ts` by MC-15). The
+The tool set (checked against `index.ts` by MC-15, and by RE-03 for the breakdown). The
 seven raw-send tools came before the series and are marked; every other tool
 was added by the prompt named beside its group.
 
@@ -185,11 +185,13 @@ was added by the prompt named beside its group.
 | Format | `get_build_format`, `check_build` | MC-04 |
 | Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
 | Composed drafts | `create_draft`, `update_draft`, `preview_draft` | MC-06 |
+| Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
 | Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14 |
 
-All prefixed `openbuilds_`. Ready-made prompts (MC-04): Find builds in my work,
+All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04): Make a
+build from something finished, Find builds in my work,
 Compose a build, Curate my sessions, Improve my draft, Send this raw.
 
 **Never built:** publish, post, accept a suggestion, set Answered, bulk send,
@@ -202,6 +204,13 @@ design conversation, not an addition.
   write a build.
 - **Composed drafts** write only through constrained database functions that
   create or change an unpublished build owned by the caller (decision 2).
+- **Breakdown** tools write only the caller's own breakdown, through the RE-02
+  functions, and never a build. What `next_pass` hands out is made from
+  `passes.json`, published with the format: a piece of work, the section of
+  `from-output.md` that covers it, what to record and what done looks like.
+  Units' names are listed under their own heading, as data. `create_draft` and
+  `update_draft` take a `breakdown_id`: with anything open they store nothing
+  and say what is open, unless the builder said to leave it.
 - **Sources hub** tools read the caller's own Sources, drafts and builds, and
   only with that tool's `sources:read` permission. Every read is logged.
 - **Public reading** returns the published, currently eligible version of a
@@ -327,13 +336,13 @@ The first seven:
 | `openbuilds_append_chunk` | false | false | true | false |
 | `openbuilds_finish_import` | false | false | true | false |
 
-The tools the series added, as `index.ts` declares them (`readOnly` or
+The tools added since, as `index.ts` declares them (`readOnly` or
 `write`; `destructiveHint` false, `idempotentHint` true and `openWorldHint`
 false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `preview_draft`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `prepare_help_post`, `prepare_reply` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -354,6 +363,11 @@ must never produce a second copy:
   mechanism; MC-02 and MC-05 give a source its own identity and revisions,
   because a hash of redacted text can merge different sources and cannot see a
   later version of one session.
+
+- `openbuilds_record_findings` writes each finding **by its key**, and a pass
+  done twice is done once. `openbuilds_start_breakdown` returns the one it just
+  started for the same thing. `openbuilds_next_pass` lends a pass for 30
+  minutes; one that isn't used is offered again.
 
 A step that implements a write tool implements its mechanism in the same step.
 
@@ -396,6 +410,11 @@ The limits the series added, and the constant each became:
 | Read log kept | 90 days | `READ_LOG_DAYS` |
 | Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
 | Page size for lists | 20, at most 50 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` |
+| Units, details in a breakdown | 5,000 each | `MAX_BREAKDOWN_UNITS`, `MAX_BREAKDOWN_DETAILS` (`_shared/breakdown/limits.ts`) |
+| Questions in a breakdown | 200 | `MAX_BREAKDOWN_QUESTIONS` |
+| Breakdowns in progress | 5 | `MAX_OPEN_BREAKDOWNS` |
+| Findings in one call | 200 | `MAX_FINDINGS_PER_CALL` |
+| How long a pass is lent | 30 minutes | `PASS_LENT_MINUTES` |
 
 Ceilings are enforced in the database, because an edge function cannot be
 trusted to count across concurrent requests, and an in-memory counter does not
@@ -409,6 +428,7 @@ hold across instances.
 | Redacted source | Until the builder deletes it |
 | Composed draft | As any draft |
 | Read log | 90 days |
+| Breakdown | Until the builder deletes it, or 90 days after it was last worked on (`BREAKDOWN_TTL_DAYS`) |
 
 ---
 
@@ -521,7 +541,8 @@ instructions or a prompt's text.
 
 A composed draft is written in the build format, `openbuilds-build` v1: JSON,
 described by JSON Schema 2020-12 in `supabase/functions/_shared/format/`
-(MC-04). The outline is in `design/reference/connector/README.md`, "The build
+(MC-04). `from-output.md` there is how a finished project is read, and
+`passes.json` what each pass asks (RE-04). The outline is in `design/reference/connector/README.md`, "The build
 format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is

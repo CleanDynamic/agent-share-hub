@@ -10,7 +10,7 @@
 
 export { FORMAT_FILES, FORMAT_SCHEMA } from "./files.ts";
 export type { FormatFileName } from "./files.ts";
-export { CLASSIFICATION_FACETS, checkBuild, PIECE_KINDS, readDocument, resolveClassification, STEP_KINDS, VALUE_SOURCES } from "./check.ts";
+export { CLASSIFICATION_FACETS, checkBuild, isFromOutput, PIECE_KINDS, readDocument, resolveClassification, STEP_KINDS, VALUE_SOURCES } from "./check.ts";
 export type { CheckCounts, CheckResult, ClassificationFacet, Finding, ResolvedClassification, ValueSource } from "./check.ts";
 export { draftOf, FIELD_PAYLOAD, PIECE_TYPE, patchesOf, redactDocument, SETUP_KIND, STEP_TYPE } from "./draft.ts";
 export type { DraftEvent, DraftNode, DraftNotes, DraftPatch, DraftPatchIn, DraftRows, DraftSession, DraftValues, Skipped, ValueOrigin } from "./draft.ts";

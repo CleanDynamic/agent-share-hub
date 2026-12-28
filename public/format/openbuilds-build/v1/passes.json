@@ -1,0 +1,78 @@
+{
+  "method": "from-output.md",
+  "version": 1,
+  "about": "What openbuilds_next_pass hands out, one at a time. Each pass is a piece of work the builder asked for: what to read, the section of from-output.md that says what to look for, what to record, and what done looks like. The server fills in units, keys and counts. Nothing from a project is ever part of this file.",
+  "passes": {
+    "list": {
+      "title": "The list",
+      "section": "The list",
+      "record": "Every unit there is to read, each with a key, an area, its kind, its name and its sha256 where it is a file. Every area is read once for each subject, so a small project is one area. Set aside what can't be part of the output, with the reason.",
+      "done": "Every file, screen, node, agent, section, session and prompt of the project is listed, and none is missing without you having said so to the builder."
+    },
+    "read": {
+      "title": "Reading",
+      "section": "How to read",
+      "record": "Each thing about this subject that is true of the finished project, as its own detail, with its exact values and the units it came from. Then each unit you read to its end, with state \"read\".",
+      "done": "Every unit below was read to its end for this subject, and each thing found is a detail. If there is nothing on this subject here, or it is all recorded already, finish the pass with nothing: true."
+    },
+    "again": {
+      "title": "Units that led to nothing",
+      "section": "How to read",
+      "record": "Details you missed the first time. Where a unit truly holds nothing a copy needs, set nothing_here: true on it. Either way, state \"read\".",
+      "done": "Every unit below has led to a detail or is marked nothing_here."
+    },
+    "differences": {
+      "title": "Disagreements",
+      "section": "Disagreements",
+      "record": "For each detail that something else contradicts: the units that say otherwise, in against, and which side holds, in decided.",
+      "done": "What the README, the comments, the history and the chats say has been held against what the finished project does, and every difference is decided."
+    },
+    "questions": {
+      "title": "Questions",
+      "section": "Questions for the builder",
+      "record": "Each question with your best guess and the details that wait on it. Ask the builder, at most ten at a time, then record their answers.",
+      "done": "Every detail you only worked out has been asked about, the three questions that are always asked have been, and what the builder said is recorded."
+    },
+    "plan": {
+      "title": "The plan",
+      "section": "The plan",
+      "record": "A place for every detail, in homes: how the build will hold it, and the key of the step or piece that will.",
+      "done": "The steps are drawn, in the order someone would build in, and no detail is without a place."
+    },
+    "write": {
+      "title": "The writing",
+      "section": "The writing",
+      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. For a draft already stored, use openbuilds_update_draft.",
+      "done": "The draft is stored, and openbuilds_check_breakdown finds nothing open."
+    },
+    "last": {
+      "title": "The last look",
+      "section": "The last look",
+      "record": "Nothing.",
+      "done": "The builder has read what readers will see that is theirs, and has the review link."
+    }
+  },
+  "subjects": {
+    "does": { "title": "What it does", "section": "What it does" },
+    "looks": { "title": "How it looks", "section": "How it looks" },
+    "data": { "title": "Its data", "section": "Its data" },
+    "rules": { "title": "Its rules and odd cases", "section": "Its rules and odd cases" },
+    "ai": { "title": "The AI inside it", "section": "The AI inside it" },
+    "connects": { "title": "What it connects to", "section": "What it connects to" },
+    "runs": { "title": "How it is set up and run", "section": "How it is set up and run" },
+    "content": { "title": "Its words and assets", "section": "Its words and assets" },
+    "went_wrong": { "title": "What went wrong on the way", "section": "What went wrong on the way" }
+  },
+  "kinds": {
+    "software": { "title": "Software", "units": "Each source, configuration, test and instruction file; each screen in each state; each agent and prompt; each commit that fixed something; each chat.", "first": ["does", "rules", "looks", "data"], "skip": [] },
+    "automation": { "title": "An automation", "units": "Each node of the workflow with its settings, each prompt and expression in it, the schedule, and any note beside it.", "first": ["does", "rules", "connects", "ai"], "skip": ["looks"] },
+    "agent": { "title": "An agent, or several", "units": "Each agent's instructions and settings, each skill, tool and reference file it reads, and each conversation that shows it working.", "first": ["ai", "does", "rules", "content"], "skip": [] },
+    "document": { "title": "A document or deck", "units": "Each section or slide, the template, each table and picture, the sources it was written from, and each chat it came out of.", "first": ["looks", "content", "data", "does"], "skip": ["ai", "connects"] },
+    "spreadsheet": { "title": "A spreadsheet", "units": "Each sheet, each block of formulas, each named range, each rule for colouring or checking cells, and each script.", "first": ["data", "rules", "does", "looks"], "skip": ["ai"] },
+    "image": { "title": "An image, or a set", "units": "Each finished image, each prompt with its settings, each reference picture, each mask or layer, and each edit made after.", "first": ["looks", "runs", "content", "went_wrong"], "skip": ["data", "ai", "connects"] },
+    "video_audio": { "title": "Video or audio", "units": "Each scene or section, each clip and sound, the script, each prompt with its settings, and the edit.", "first": ["looks", "content", "runs", "went_wrong"], "skip": ["data", "ai", "connects"] },
+    "dataset_model": { "title": "A dataset or trained model", "units": "Each file or table, each step that collected, cleaned or labelled it, the training settings, and each evaluation.", "first": ["data", "rules", "runs", "does"], "skip": ["looks"] },
+    "physical": { "title": "Something physical", "units": "Each part, drawing or model file, each material and setting, each photograph, and each note on assembling it.", "first": ["looks", "data", "runs", "went_wrong"], "skip": ["ai", "connects"] },
+    "other": { "title": "Something else", "units": "Whatever someone would have to look at to make another one: each file, page, part or conversation.", "first": ["does", "looks", "content", "data"], "skip": [] }
+  }
+}

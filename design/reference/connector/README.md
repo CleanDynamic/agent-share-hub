@@ -110,6 +110,12 @@ Public reading (`builds:read`) needs no switch: it reads only what anyone can se
 | Files per draft | 20, 20 MiB each |
 | Reads of Sources per hour, per tool | 60 |
 | Page size for lists | 20, at most 50 |
+| Units in a breakdown (RE-02) | 5,000 |
+| Details in a breakdown | 5,000 |
+| Questions in a breakdown | 200 |
+| Breakdowns in progress | 5 |
+| Findings in one call | 200 |
+| How long a pass is lent | 30 minutes |
 
 ## Retention
 
@@ -119,6 +125,7 @@ Public reading (`builds:read`) needs no switch: it reads only what anyone can se
 | Redacted source | Until the builder deletes it |
 | Composed draft | As any draft |
 | Read log | 90 days |
+| Breakdown (RE-02) | Until the builder deletes it, or 90 days after it was last worked on. The page says the date |
 
 ## Sample data the pictures show
 

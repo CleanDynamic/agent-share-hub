@@ -40,6 +40,10 @@ const ALL_SCOPES: CallerIdentity = { id: USER, email: null, scopes: SWITCH_SCOPE
 
 /** Arguments each tool's schema takes, so the call reaches the tool's own code. */
 const ARGS: Record<string, Record<string, unknown>> = {
+  openbuilds_next_pass: { breakdown_id: DRAFT },
+  openbuilds_record_findings: { breakdown_id: DRAFT },
+  openbuilds_check_breakdown: { breakdown_id: DRAFT },
+  openbuilds_get_breakdown: { breakdown_id: DRAFT },
   openbuilds_list_drafts: {},
   openbuilds_begin_import: { client: "claude" },
   openbuilds_append_chunk: { import_id: IMPORT, seq: 1, text: "hello" },
