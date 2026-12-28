@@ -36,6 +36,7 @@ export const COMPOSED_COPY = {
       case "from_conversation": return `${count} from the conversation`;
       case "ai_written": return `${count} written by ${tool ?? "the tool"}`;
       case "rebuilt": return `${count} rebuilt`;
+      case "written_from_output": return `${count} written from the output`;
     }
   },
   gaps: (n: number) => plural(n, "gap"),

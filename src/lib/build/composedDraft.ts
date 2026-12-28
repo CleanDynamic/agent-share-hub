@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isMissingTable } from "./sources";
 
 /** The value sources of the build format, in the order the panel lists them. */
-export const VALUE_SOURCES = ["quoted", "read_from_file", "from_conversation", "ai_written", "rebuilt"] as const;
+export const VALUE_SOURCES = ["quoted", "read_from_file", "from_conversation", "ai_written", "rebuilt", "written_from_output"] as const;
 export type ValueSource = (typeof VALUE_SOURCES)[number];
 
 export interface ComposedGap {

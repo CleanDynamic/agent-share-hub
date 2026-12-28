@@ -55,7 +55,7 @@ function valueOf(payload: Record<string, unknown>, key: string): string {
   return redactSecrets(items.map((item) => (isRecord(item) ? words(item.text) : "")).join("\n"));
 }
 
-const FROM: Readonly<Record<string, CameFrom>> = { quoted: "quoted", read_from_file: "file", from_conversation: "conversation", ai_written: "written", rebuilt: "written" };
+const FROM: Readonly<Record<string, CameFrom>> = { quoted: "quoted", read_from_file: "file", from_conversation: "conversation", ai_written: "written", rebuilt: "written", written_from_output: "written" };
 
 /** Where a node came from: null for one made here, copied from another build (its credit says so), or whose record does not say. */
 export function cameFromOf(source: unknown): CameFrom | null {

@@ -48,7 +48,7 @@ describe("MC-06 the composed record", () => {
     expect(d.composedBy).toBe("Claude");
     expect(d.sources).toBe(3);
     expect(d.tools).toEqual(["Gemini", "Claude Code"]);
-    expect(d.values).toEqual({ quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1 });
+    expect(d.values).toEqual({ quoted: 31, read_from_file: 9, from_conversation: 0, ai_written: 7, rebuilt: 1, written_from_output: 0 });
     expect(d.gaps).toEqual([{ text: "How the chart reached the calculator", nodeId: null }]);
     expect(d.rebuilt).toEqual([{ nodeId: NODE, settled: null }]);
     expect(d.aiWritten).toEqual([NODE]);
