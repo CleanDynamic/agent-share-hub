@@ -12,7 +12,7 @@ const inside = (parent: string, one: NodeTree): NodeTree => ({ ...one, parent_id
 const tree = [
   node("rules", 1, "prompt", "Gather the rules", { session: "s1", text: "Find the rules for {client}." }),
   node("table", 2, "document", "Rules table", { session: "s1", made_by: "rules", text: "band,rate" }),
-  node("engine", 3, "prompt", "Write the engine", { session: "s2", text: "Use the table for {client} in {year}.", uses: [{ kind: "file", node_id: "table" }], variables: [{ name: "year", description: "The tax year" }] }, [inside("engine", node("snippet", 1, "code", "Start here", { source: "const a = 1;" }))]),
+  node("engine", 3, "prompt", "Write the engine", { session: "s2", text: "Use the table for {client} in {year}.", uses: [{ kind: "file", node_id: "table" }], variables: [{ name: "year", description: "The tax year" }] }, [inside("engine", node("snippet", 1, "code", "Start here", { source: "import { client } from './rules';\nconst a = 1;" }))]),
   node("rows", 4, "dataset", "Estates", { step: true, session: "s2", sample: [{ name: "x" }], sample_public: false }),
   node("check", 5, "eval_run", null, { session: "s2", tested: "The engine runs", uses: [{ kind: "output", node_id: "gone" }] }),
 ];
@@ -48,7 +48,7 @@ describe("what is being made", () => {
     expect(pasteText(first.step, { client: "C-0147" })).toBe("Find the rules for C-0147.");
     const text = pasteText(engine.step, { client: "C-0147" });
     expect(text.startsWith("Use the table for C-0147 in {year}.\n\nStart here (Code):")).toBe(true);
-    expect(text).toContain("const a = 1;");
+    expect(text, "braces in code are code").toContain("import { client } from './rules';\nconst a = 1;");
     expect(text).toContain("Rules table (File): use the one from step 1.");
   });
   it("goes to the next step not done, then back to one left behind", () => {

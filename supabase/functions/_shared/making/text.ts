@@ -10,6 +10,9 @@ type Payload = Record<string, unknown>;
 /** `{name}` as the composer writes a variable (src/lib/build/tileExtras.ts, VARIABLE; a test holds the two together). */
 export const VARIABLE = /\{\s*([A-Za-z_][A-Za-z0-9_ .-]{0,59}?)\s*\}/g;
 
+/** A value whose name says it is a key is never kept: the database's own rule (set_making). */
+export const KEY_NAMED = /(secret|passw|token|credential|api[ _-]?key|private[ _-]?key|access[ _-]?key|[_-]key$)/i;
+
 /** The variable names in a text, each once, in order. */
 export function variablesIn(text: string): string[] {
   const seen = new Set<string>();
@@ -38,7 +41,17 @@ const isRecord = (value: unknown): value is Payload => Boolean(value) && typeof 
 const WORDS = ["text", "system_prompt", "source", "code", "content", "template", "prompt", "body"] as const;
 
 /** Bookkeeping the page never shows: where a piece sits and what it points at. */
-const KEPT_BACK = new Set(["session", "order", "step", "uses", "changes", "variables", "from_steps", "sent_with", "dismissed", "is_gap", "sample_public", "composed_key", "message_uuid", "source_ref", "import_id", "title", "language", "filename", "media", "map", "attribution", "reply", "reply_kind"]);
+export const KEPT_BACK = new Set(["session", "order", "step", "uses", "changes", "variables", "from_steps", "sent_with", "dismissed", "is_gap", "sample_public", "composed_key", "message_uuid", "source_ref", "import_id", "title", "language", "filename", "media", "map", "attribution", "reply", "reply_kind"]);
+
+/** Pieces whose words are sent to an AI or read by a person, where `{name}` is something to fill in. In code it is code. */
+const ASKS = new Set(["prompt", "system_prompt", "agent_config", "team", "manual_step", "eval_run"]);
+
+/** Whether `{name}` in this piece is a variable: by its type, or because the piece lists it. */
+const asksFor = (piece: { type: string; payload?: Payload }) => {
+  if (ASKS.has(piece.type)) return () => true;
+  const listed = new Set((Array.isArray(piece.payload?.variables) ? piece.payload.variables : []).flatMap((one) => (isRecord(one) && typeof one.name === "string" ? [one.name] : [])));
+  return (name: string) => listed.has(name);
+};
 
 /** A piece's own words: a prompt's text, an agent's instructions, a file's code. */
 export function wordsOf(piece: { payload?: Payload }): { field: string; text: string } | null {
@@ -118,7 +131,9 @@ export const isFileOnly = (piece: { type: string; payload?: Payload }): boolean 
   piece.payload !== undefined && !wordsOf(piece) && (["document", "file", "media", "image", "video"].includes(piece.type) || Boolean(piece.payload.media_id));
 
 /** One piece, whole, as an AI is given it. `at` is its address on the site. */
-export function pieceText(piece: { type: string; title?: string | null; note?: string | null; payload?: Payload }, values: Readonly<Record<string, string>>, at?: string): string {
+export function pieceText(piece: { type: string; title?: string | null; note?: string | null; gap?: boolean; payload?: Payload }, given: Readonly<Record<string, string>>, at?: string): string {
+  const asks = asksFor(piece);
+  const values = Object.fromEntries(Object.entries(given).filter(([name]) => asks(name)));
   const words = wordsOf(piece);
   const filename = str(piece.payload?.filename);
   const lines: string[] = [];
@@ -126,6 +141,7 @@ export function pieceText(piece: { type: string; title?: string | null; note?: s
   lines.push(...fieldLines(piece, values, words?.field ?? null));
   if (filename && filename !== piece.title) lines.unshift(`File name: ${nameLine(filename)}`);
   if (piece.note?.trim()) lines.push(`Builder's note: ${piece.note.trim()}`);
+  if (piece.gap) lines.push("The builder marked this as missing. Say so, and don't fill it in with a guess.");
   if (isFileOnly(piece)) lines.push(at ? `This is a file, so it isn't in this text. Get it at ${at}.` : "This is a file, so it isn't in this text. It is on the build's page.");
   return lines.join("\n");
 }
@@ -180,8 +196,9 @@ export function pasteText(step: CopiedPiece & { pieces?: StepPiece[] }, values: 
 export function stepVariables(step: CopiedPiece & { pieces?: StepPiece[] }): string[] {
   const seen = new Set<string>();
   for (const piece of [step, ...(step.pieces ?? [])]) {
+    const asks = asksFor(piece);
     const strings = (value: unknown): string[] => (typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(strings) : []);
-    for (const [key, value] of Object.entries(piece.payload ?? {})) if (!KEPT_BACK.has(key)) for (const text of strings(value)) for (const name of variablesIn(text)) seen.add(name);
+    for (const [key, value] of Object.entries(piece.payload ?? {})) if (!KEPT_BACK.has(key)) for (const text of strings(value)) for (const name of variablesIn(text)) if (asks(name)) seen.add(name);
   }
   return [...seen];
 }

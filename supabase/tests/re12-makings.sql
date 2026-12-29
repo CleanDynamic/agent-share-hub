@@ -114,6 +114,10 @@ SELECT public.start_making((SELECT build FROM ids), 'harness', _wants => 'Use Ed
 SELECT (:'started'::jsonb) ->> 'id' AS m \gset
 SELECT pg_temp.check((:'started'::jsonb) @> '{"title": "Edinburgh calculator", "builder": "re12_b", "step_count": 6, "on_step": 1, "done": 0, "changed": 0, "state": "making", "wants": "Use Edinburgh", "served": true, "build_changed": false, "reused": false}', '1 started: six steps, on the first, and nothing done');
 SELECT public.making_state(:'m') AS st \gset
+-- RE-14: what it asks for, without giving a step. Code's braces ask for nothing, and a Check is told without being reached.
+SELECT pg_temp.check((SELECT o -> 'variables' = '[{"name": "city", "at": [1], "description": null}]' AND o #> '{checks,0,payload}' @> '{"tested": "The bands match"}' AND jsonb_array_length(o -> 'checks') = 2
+  FROM public.making_outline(:'m') o), '14 the outline: its variables and its Checks');
+SELECT pg_temp.check(NOT (public.making_state(:'m') #>> '{steps,2,reached}')::boolean, '14 and no step is reached by it');
 SELECT pg_temp.check((SELECT string_agg(coalesce(s ->> 'title', '-'), ' | ' ORDER BY (s ->> 'at')::int) FROM jsonb_array_elements((:'st'::jsonb) -> 'steps') s)
   = 'Read the bands | The bands match | Draw the page | Do the sums | The sums | Post it', '1 its steps in the page''s order, without what was sent or made');
 SELECT pg_temp.check(NOT (:'st')::text ~ 'Read the bands for|325000|not for you|private row', '1 listing it gives no step''s text, and nothing the builder kept');
@@ -197,6 +201,7 @@ BEGIN
     PERFORM pg_temp.check((SELECT count(*) FROM public.makings) = 0 AND (SELECT count(*) FROM public.making_steps) = 0, '7 ' || _who.name || ' reads no row');
     PERFORM pg_temp.check(public.list_makings() = '{"items": [], "hidden": 0}', '7 ' || _who.name || ' lists nothing');
     PERFORM pg_temp.raises(format('SELECT public.making_state(%L)', _m), 'BGNOF', '7 ' || _who.name || ' can''t open it');
+    PERFORM pg_temp.raises(format('SELECT public.making_outline(%L)', _m), 'BGNOF', '14 nor its outline');
     PERFORM pg_temp.raises(format('SELECT public.making_step_copies(%L, ''{1}'')', _m), 'BGNOF', '7 ' || _who.name || ' can''t read a copy');
     PERFORM pg_temp.raises(format('SELECT public.record_making_step(%L, 1, ''{}'')', _m), 'BGNOF', '7 ' || _who.name || ' can''t write to it');
     PERFORM pg_temp.raises(format('SELECT public.set_making(%L, ''{"state": "put_away"}'')', _m), CASE WHEN _who.client IS NULL THEN 'BGNOF' ELSE 'BGARG' END, '7 ' || _who.name || ' can''t put it away');
@@ -228,6 +233,7 @@ SELECT pg_temp.raises(format('SELECT public.record_making_step(%L, 1, ''{}'')', 
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.become((SELECT a FROM ids), 'noreads');
 SELECT pg_temp.raises(format('SELECT public.making_state(%L)', :'m'), 'BGSCP', '8 another tool without Read your Sources');
+SELECT pg_temp.raises(format('SELECT public.making_outline(%L)', :'m'), 'BGSCP', '14 nor its outline');
 SELECT pg_temp.check(public.list_makings() @> '{"items": [], "hidden": 5}', '8 is told how many there are, and no more');
 SELECT pg_temp.become((SELECT a FROM ids), 'reads');
 SELECT pg_temp.check((public.making_state(:'m') ->> 'id') = :'m', '8 with it, it carries on');

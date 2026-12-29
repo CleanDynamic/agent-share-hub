@@ -74,6 +74,8 @@ export interface CopiedPiece {
   title?: string;
   note?: string;
   parent?: string;
+  /** The builder marked it as missing. */
+  gap?: true;
   payload: Record<string, unknown>;
 }
 
@@ -93,6 +95,16 @@ export interface MakingState extends MakingRow {
   /** The first step not done from where they are, or null when none is left. */
   next: number | null;
   steps: MakingStep[];
+}
+
+/** RE-14: what a making asks for, without any step's words (making_outline). */
+export interface MakingOutline {
+  variables: { name: string; description: string | null; at: number[] }[];
+  /** Tools and setup a step holds or uses, each with the first step that does. */
+  needs: (CopiedPiece & { at: number })[];
+  runs: { at: number; command: string }[];
+  gaps: { at: number; title: string | null }[];
+  checks: { at: number; payload: Record<string, unknown> }[];
 }
 
 /** A step with its copy. */

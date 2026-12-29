@@ -49,6 +49,7 @@ function copyOf(node: BuildNode): CopiedPiece {
     ...(node.title ? { title: node.title } : null),
     ...(node.note ? { note: node.note } : null),
     ...(node.parent_id ? { parent: node.parent_id } : null),
+    ...(node.is_gap ? { gap: true as const } : null),
     payload: node.type === "dataset" && payloadOf(node).sample_public === false ? kept : payloadOf(node),
   };
 }

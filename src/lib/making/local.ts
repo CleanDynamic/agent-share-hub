@@ -1,6 +1,7 @@
 /* RE-13: a build someone is making without an account: kept in this browser and nowhere else, until they sign in. No step's words are
    kept, only which steps are done and what they typed, cleared of keys and tokens. Nothing here throws: with storage refused, it is
    kept while the page is open. */
+import { KEY_NAMED } from "../../../supabase/functions/_shared/making/text.ts";
 import { redactSecrets } from "@/lib/secrets/scan";
 import type { MakingStateWord, MakingWhat, Outcome, StepChange } from "../../../supabase/functions/_shared/making/types.ts";
 import { MAX_OPEN_MAKINGS } from "../../../supabase/functions/_shared/making/limits.ts";
@@ -28,8 +29,7 @@ export interface LocalMaking {
   workedAt: string;
 }
 
-/** A value whose name says it is a key is never kept: the database's own rule (set_making). */
-export const KEY_NAMED = /(secret|passw|token|credential|api[ _-]?key|private[ _-]?key|access[ _-]?key)/i;
+export { KEY_NAMED };
 
 /** What may be kept of what they typed. */
 export const keptVariables = (values: Readonly<Record<string, string>>): Record<string, string> =>

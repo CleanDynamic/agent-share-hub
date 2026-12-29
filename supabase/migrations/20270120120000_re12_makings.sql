@@ -293,7 +293,7 @@ LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
 AS $$
-  SELECT jsonb_strip_nulls(jsonb_build_object('id', _n.id, 'type', _n.type, 'title', _n.title, 'note', _n.note, 'parent', _n.parent_id))
+  SELECT jsonb_strip_nulls(jsonb_build_object('id', _n.id, 'type', _n.type, 'title', _n.title, 'note', _n.note, 'parent', _n.parent_id, 'gap', nullif(_n.is_gap, false)))
       || jsonb_build_object('payload', CASE WHEN _n.type = 'dataset' AND _n.payload -> 'sample_public' = 'false'::jsonb THEN _n.payload - 'sample' ELSE _n.payload END)
       || _more;
 $$;
@@ -650,6 +650,55 @@ END;
 $$;
 COMMENT ON FUNCTION public.making_state(uuid) IS 'RE-12. One the caller is making: its steps by title, and what they did with each. A making of theirs, or nothing.';
 
+-- RE-14: what a making asks for before its steps are given: the variables in their words, the tools and setup they use, what they run,
+-- what the builder left open, and each Check, which goes with the step before it. Nothing here is reaching a step.
+CREATE OR REPLACE FUNCTION public.making_outline(_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+VOLATILE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  _row    public.makings%ROWTYPE;
+  _served boolean;
+BEGIN
+  -- Not refuse_connector(): making_gate decides which tool may read it, and refuses a revoked one first.
+  _row := public.making_gate(_id, false);
+  _served := coalesce(public.build_is_served(_row.build_id), false);
+  RETURN (
+    WITH pieces AS MATERIALIZED (
+      SELECT s.at, 0 AS o, s.step - 'pieces' AS p FROM public.making_steps s WHERE s.making_id = _id AND (_served OR s.reached_at IS NOT NULL)
+      UNION ALL
+      SELECT s.at, e.o::integer, e.p FROM public.making_steps s CROSS JOIN LATERAL jsonb_array_elements(coalesce(s.step -> 'pieces', '[]'::jsonb)) WITH ORDINALITY e(p, o)
+       WHERE s.making_id = _id AND (_served OR s.reached_at IS NOT NULL) AND jsonb_typeof(e.p -> 'payload') = 'object'),
+    -- As stepVariables in _shared/making/text.ts: a name in braces, where words are sent to an AI or a person, or in a piece that lists its own.
+    asked AS (
+      SELECT x.at, x.o, btrim(m[1]) AS name, x.p FROM pieces x
+       CROSS JOIN LATERAL jsonb_each(x.p -> 'payload') f
+       CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(f.value) WHEN 'array' THEN f.value WHEN 'string' THEN jsonb_build_array(f.value) ELSE '[]'::jsonb END) v
+       CROSS JOIN LATERAL regexp_matches(v #>> '{}', '\{\s*([A-Za-z_][A-Za-z0-9_ .-]{0,59})\s*\}', 'g') m
+       WHERE jsonb_typeof(v) = 'string'
+         AND (x.p ->> 'type' IN ('prompt', 'system_prompt', 'agent_config', 'team', 'manual_step', 'eval_run')
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(x.p -> 'payload' -> 'variables') = 'array' THEN x.p -> 'payload' -> 'variables' ELSE '[]'::jsonb END) d WHERE d ->> 'name' = btrim(m[1])))
+         AND f.key NOT IN ('session', 'order', 'step', 'uses', 'changes', 'variables', 'from_steps', 'sent_with', 'dismissed', 'is_gap', 'sample_public', 'composed_key', 'message_uuid', 'source_ref', 'import_id', 'title', 'language', 'filename', 'media', 'map', 'attribution', 'reply', 'reply_kind'))
+    SELECT jsonb_build_object(
+      'variables', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', a.name, 'at', a.ats, 'description', (
+                             SELECT nullif(btrim(d ->> 'description'), '') FROM pieces x
+                              CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(x.p -> 'payload' -> 'variables') = 'array' THEN x.p -> 'payload' -> 'variables' ELSE '[]'::jsonb END) d
+                              WHERE d ->> 'name' = a.name AND btrim(coalesce(d ->> 'description', '')) <> '' ORDER BY x.at, x.o LIMIT 1)) ORDER BY a.ats[1], a.first, a.name), '[]'::jsonb)
+                      FROM (SELECT name, array_agg(DISTINCT at ORDER BY at) AS ats, min(at * 1000 + o) AS first FROM asked GROUP BY name) a),
+      'needs', (SELECT coalesce(jsonb_agg(n.p || jsonb_build_object('at', n.at) ORDER BY n.at, n.o), '[]'::jsonb)
+                  FROM (SELECT DISTINCT ON (x.p ->> 'id') x.* FROM pieces x WHERE x.p ->> 'type' = 'integration' OR jsonb_typeof(x.p -> 'payload' -> 'setup') = 'object' ORDER BY x.p ->> 'id', x.at) n),
+      'runs', (SELECT coalesce(jsonb_agg(jsonb_build_object('at', x.at, 'command', left(x.p -> 'payload' ->> 'command', 200)) ORDER BY x.at, x.o), '[]'::jsonb)
+                 FROM (SELECT DISTINCT ON (y.p ->> 'id') y.* FROM pieces y WHERE jsonb_typeof(y.p -> 'payload' -> 'command') = 'string' ORDER BY y.p ->> 'id', y.at) x),
+      'gaps', (SELECT coalesce(jsonb_agg(jsonb_build_object('at', x.at, 'title', x.p ->> 'title') ORDER BY x.at, x.o), '[]'::jsonb) FROM pieces x WHERE x.p -> 'gap' = 'true'::jsonb),
+      'checks', (SELECT coalesce(jsonb_agg(jsonb_build_object('at', x.at, 'payload', x.p -> 'payload') ORDER BY x.at), '[]'::jsonb) FROM pieces x WHERE x.o = 0 AND x.p ->> 'type' = 'eval_run')));
+END;
+$$;
+COMMENT ON FUNCTION public.making_outline(uuid) IS
+  'RE-14. What one the caller is making asks for: its variables, tools, commands, gaps and Checks, without giving a step or reaching one.';
+
 -- Steps as they were when they started. Reading one is reaching it, so it stays theirs. This is where a connected tool is stopped.
 CREATE OR REPLACE FUNCTION public.making_step_copies(_id uuid, _at integer[])
 RETURNS jsonb
@@ -809,7 +858,7 @@ BEGIN
   -- Never one whose name says it is a key, whoever sends it: that is set up on their computer and nowhere else.
   SELECT coalesce(jsonb_object_agg(e.key, e.value) FILTER (WHERE jsonb_typeof(e.value) = 'string' AND e.value <> '""'::jsonb), '{}'::jsonb) INTO _vars
     FROM jsonb_each(_row.variables || coalesce(_to -> 'variables', '{}'::jsonb)) e
-   WHERE e.key !~* '(secret|passw|token|credential|api[ _-]?key|private[ _-]?key|access[ _-]?key)';
+   WHERE e.key !~* '(secret|passw|token|credential|api[ _-]?key|private[ _-]?key|access[ _-]?key|[_-]key$)';
   IF (SELECT count(*) FROM jsonb_object_keys(_vars)) > 100  -- MAX_MAKING_VARIABLES
      OR EXISTS (SELECT 1 FROM jsonb_each_text(_vars) e WHERE char_length(e.key) > 100 OR char_length(e.value) > 2000) THEN
     RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
@@ -831,7 +880,7 @@ DO $$
 DECLARE
   _fn text;
 BEGIN
-  FOREACH _fn IN ARRAY ARRAY['start_making(uuid, text, text, text, text)', 'list_makings(integer)', 'making_state(uuid)',
+  FOREACH _fn IN ARRAY ARRAY['start_making(uuid, text, text, text, text)', 'list_makings(integer)', 'making_state(uuid)', 'making_outline(uuid)',
                              'making_step_copies(uuid, integer[])', 'record_making_step(uuid, integer, jsonb)', 'set_making(uuid, jsonb)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC, anon', _fn);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO authenticated, service_role', _fn);
