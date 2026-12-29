@@ -96,6 +96,9 @@ import {
 
 /* ── the view's props ── */
 
+/** The one composer piece Drafts uses (UX-07), for the breakdown page as well (RE-08). */
+export { ConfirmDialog };
+
 /** G4: the two reads, as PageState takes them. */
 export type DraftsRead = ReadLike;
 

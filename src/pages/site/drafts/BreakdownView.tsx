@@ -13,11 +13,11 @@ import type { OpenedBreakdown } from "@/lib/breakdown/breakdowns";
 import { PageLink } from "@/lib/routing/PageLink";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
-import { ConfirmDialog } from "@/pages/site/compose/referencePieces";
 import { BREAKDOWN_TTL_DAYS, MAX_ANSWER_CHARS } from "../../../../supabase/functions/_shared/breakdown/limits.ts";
 import type { Detail, Question, Subject } from "../../../../supabase/functions/_shared/breakdown/types.ts";
 
 import { DraftsLayout, SideHead, TextButton } from "./DraftsFrame";
+import { ConfirmDialog } from "./DraftsView";
 import { Chip } from "./HubSections";
 import { Request } from "./StartFromFinished";
 import { BREAKDOWN_COPY as COPY, bySubject, carryOnRequest, goesOn, heldLine, openGroups, placesOf, questionsInOrder, startedAt, yourPieces, type YourPiece } from "./breakdownModel";
