@@ -11,6 +11,8 @@ const shot = async (page: Page, name: string) => {
   await page.waitForTimeout(300);
   await page.screenshot({ path: `test-results/your-ai/${name}.png` });
 };
+/** A whole page load from the dev server, with other walks beside it. */
+const RELOADED = { timeout: 45_000 };
 async function follow(page: Page) {
   await page.getByTestId("make-this").getByRole("button").click();
   await page.getByRole("menuitem", { name: /Follow on this page/ }).click();
@@ -96,7 +98,7 @@ for (const phone of [false, true]) {
     const on = heading?.match(/Step (\d+)/)?.[1];
     await expect(page.getByTestId("make-now")).toHaveText(`You're on step ${on}`);
     await page.reload();
-    await expect(page.getByTestId("make-now")).toHaveText(`You're on step ${on}`);
+    await expect(page.getByTestId("make-now")).toHaveText(`You're on step ${on}`, RELOADED);
     await shot(page, `${at}-6-carry-on`);
     await follow(page);
     await expect(page.getByTestId("making-help")).toBeVisible();
@@ -137,11 +139,13 @@ test("signed in: kept in the account, copied from their own copy, and help opens
 test("signing in moves what this browser had, and the page says so", async ({ browser }) => {
   const rows = seed();
   const { rows: makings, rpcs } = account(rows);
-  const { page, close } = await open(browser, { rows, rpcs, signedIn: true });
+  const { page, asked, close } = await open(browser, { rows, rpcs, signedIn: true });
+  // Signed in and settled, so that it is the reload that finds what this browser had.
+  await expect.poll(() => asked.some((one) => one.name === "list_makings")).toBe(true);
   const first = (rows.build_nodes as { id: string; parent_id: string | null; position: number; type: string }[]).filter((node) => !node.parent_id).sort((a, b) => a.position - b.position)[0].id;
   await page.evaluate(([buildId, slug, id]) => window.localStorage.setItem("making:v1", JSON.stringify([{ buildId, slug, what: "build", key: null, state: "making", onStep: id, variables: { "client ref": "C-0147" }, steps: { [id]: { done: true } }, workedAt: "2026-12-29T10:00:00Z" }])), [BUILD.id, BUILD.slug, first]);
   await page.reload({ waitUntil: "commit" });
-  await expect(page.getByText("What you were making in this browser is in Library now.").first()).toBeAttached();
+  await expect(page.getByText("What you were making in this browser is in Library now.").first()).toBeAttached(RELOADED);
   expect(makings).toHaveLength(1);
   expect(makings[0]).toMatchObject({ variables: { "client ref": "C-0147" } });
   expect((makings[0].steps as { done: boolean }[])[0].done).toBe(true);
