@@ -416,7 +416,8 @@ describe("the package", () => {
       // RE-05: make is the first of them, and the first offered.
       expect(text.indexOf("make <what>")).toBeGreaterThan(0);
       expect(text.indexOf("make <what>")).toBeLessThan(text.indexOf("find <work>"));
-      expect(text).toContain("which of the four they want, with make first");
+      expect(text).toContain("use <address>");
+      expect(text).toContain("which of the five they want, with make first");
     }
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.md"), "utf8")).toContain("$ARGUMENTS");
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.toml"), "utf8")).toContain("{{args}}");

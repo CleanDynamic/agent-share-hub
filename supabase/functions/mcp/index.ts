@@ -250,6 +250,13 @@ import {
   BREAKDOWN_PAGE_CHARS,
   BREAKDOWN_RESULT_MAX_CHARS,
   MAX_PASSES_AT_ONCE,
+  MAKING_BESIDE_MAX,
+  MAKING_CHANGES_SHOWN,
+  MAKING_PAGE_CHARS,
+  MAKING_PAGE_MAX_CHARS,
+  MAKING_PAGE_MIN_CHARS,
+  MAKING_STEPS_DEFAULT,
+  MAKING_STEPS_MAX,
 } from "./constants.ts";
 import type { Database } from "./database.types.ts";
 import {
@@ -358,6 +365,14 @@ import {
   MAX_REASON_CHARS,
   MAX_UNIT_NAME_CHARS,
 } from "../_shared/breakdown/limits.ts";
+import {
+  afterRecording, type CheckOutput, checkLines, checkOf, ERR_MAKING_NOT_LIVE, ERR_MAKING_START, ERR_NOTHING_TO_MAKE, ERR_NOTHING_TO_RECORD, ERR_ONLY_THE_PERSON, ERR_STEP_NOT_THERE, ERR_WHO_SAYS,
+  giveStep, KIND_WORDS, MAKING_UNREADABLE, MAKING_WARNING, makingRefusal, type Need, needsOf, NEXT_STEP_DESCRIPTION, NOT_AS_EXPECTED, numbersIn, partOf, RECORD_STEP_DESCRIPTION, sendsPrompt,
+  SET_UP_FIRST, START_MAKING_DESCRIPTION, stepName, stepsNow, stillToAsk, waitingAt,
+} from "./making.ts";
+import { MAX_CHANGE_CHARS, MAX_GOT_CHARS, MAX_MAKING_VARIABLES, MAX_STEP_CHANGES, MAX_VARIABLE_CHARS, MAX_VARIABLE_NAME_CHARS, MAX_WANTS_CHARS } from "../_shared/making/limits.ts";
+import { nameLine, stepIs } from "../_shared/making/text.ts";
+import { CHECK_STEP, type MakingCopy, type MakingOutline, type MakingRow, type MakingState, type MakingWhat, OUTCOMES, type Recorded } from "../_shared/making/types.ts";
 import { countOpen, OPEN_KINDS, type OpenItem } from "../_shared/breakdown/open.ts";
 import { METHOD, nextPasses, openIn, type StoredBreakdown } from "../_shared/breakdown/passes.ts";
 import { HOME_WAYS, KNOWN, OUTPUT_KINDS, SET_ASIDE_REASONS, SUBJECTS, UNIT_KINDS, UNIT_STATES } from "../_shared/breakdown/types.ts";
@@ -497,7 +512,7 @@ import { renderVocabulary } from "./vocabulary.ts";
 import { COVERAGES, packHint, provenanceOf, readProvenance, SOURCE_KINDS, unpackHint } from "./provenance.ts";
 import type { Provenance } from "./provenance.ts";
 import type { NodeTypeRow } from "./vocabulary.ts";
-import { SITE_NAME } from "../_shared/site.ts";
+import { SITE_NAME, SITE_URL } from "../_shared/site.ts";
 
 type ImportSessionPatch = Database["public"]["Tables"]["import_sessions"]["Update"];
 
@@ -1050,14 +1065,14 @@ function errUnexpected(tool: string): string {
 // -----------------------------------------------------------------------------
 
 /** The parts get_build_format can answer with. */
-const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output", "method", "after"] as const;
+const FORMAT_PARTS = ["all", "guide", "style", "classification", "schema", "examples", "from_output", "method", "after", "make"] as const;
 
 const GetBuildFormatInput = z
   .object({
     part: z
       .enum(FORMAT_PARTS)
       .default("all")
-      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples", or for a build made from a finished project "method" (how to read one, and what each pass asks), "after" (what to do once it is stored) and "from_output" (an example). "all" leaves those three out for their size. E.g. "guide".'),
+      .describe('Which file to return: "all" (the default), "guide", "style", "classification", "schema", "examples", or for a build made from a finished project "method" (how to read one, and what each pass asks), "after" (what to do once it is stored) and "from_output" (an example), or to make someone else\'s posted build "make" (how to go about it). "all" leaves those four out for their size. E.g. "guide".'),
   })
   .strict();
 
@@ -1065,7 +1080,7 @@ const GetBuildFormatOutput = z.object({
   format: z.string().describe(`The format's name, "${FORMAT_NAME}".`),
   version: z.number().int().describe(`Its major version, e.g. ${FORMAT_VERSION}.`),
   public_url: z.string().describe(`Where the site serves the same files, e.g. "${FORMAT_PUBLIC_URL}".`),
-  resources: z.array(z.string()).describe(`The resource URIs of the ten files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
+  resources: z.array(z.string()).describe(`The resource URIs of the eleven files, e.g. "${FORMAT_RESOURCE_BASE}guide.md".`),
   guide: z.string().optional().describe("guide.md: what each piece is, where it goes, how links work, what each source value means."),
   style: z.string().optional().describe("style.md: the house rules for a composed build."),
   classification: z
@@ -1075,6 +1090,7 @@ const GetBuildFormatOutput = z.object({
   schema: z.record(z.string(), z.unknown()).optional().describe("schema.json: the format as JSON Schema 2020-12."),
   method: z.string().optional().describe("from-output.md: how a finished project is read and turned into steps. Only when part asks for it."),
   after: z.string().optional().describe("after-writing.md: having a stored build read, and made, by an agent that hasn't seen the project. Only when part asks for it."),
+  make: z.string().optional().describe("make-a-build.md: helping a person make someone's posted build. Only when part asks for it."),
   passes: z.record(z.string(), z.unknown()).optional().describe("passes.json: what each pass of a breakdown asks. Only with the method."),
   examples: z
     .record(z.string(), z.record(z.string(), z.unknown()))
@@ -1458,6 +1474,122 @@ const RecordFindingsOutput = z.object({
     .nullable(),
   totals: z.record(z.string(), z.number().int()).describe("The whole breakdown."),
   tell_the_builder: z.string().nullable().describe("After a pass: one line for them."),
+  secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })),
+});
+
+// --- making someone's build (RE-14) -----------------------------------------------
+const MakingId = Uuid.describe("From openbuilds_start_making.");
+const VariableName = z.string().min(1).max(MAX_VARIABLE_NAME_CHARS);
+const Answers = z
+  .record(VariableName, z.string().max(MAX_VARIABLE_CHARS))
+  .refine((all) => Object.keys(all).length <= MAX_MAKING_VARIABLES)
+  .describe('What the person said to fill in, by name, e.g. { "client name": "Northgate" }. Never a key, token or password.');
+const MakingWhere = z.enum(["harness", "chat"]);
+
+const StartMakingInput = z
+  .object({
+    build: z.string().min(1).max(500).optional().describe(`The address or id of a posted build, or of a part, session or step in one, e.g. "${SITE_URL}/b2/invoice-desk".`),
+    place: MakingWhere.optional().describe('"harness" when you can work in a folder on the person\'s computer, "chat" when you can\'t. Needed with build.'),
+    wants: z.string().min(1).max(MAX_WANTS_CHARS).optional().describe('What the person said they want different, in their words, e.g. "Edinburgh, not Glasgow".'),
+    making_id: Uuid.optional().describe("To carry one on, its id, without build."),
+    answers: Answers.optional(),
+    limit: z.number().int().min(1).max(MAKING_STEPS_MAX).default(MAKING_STEPS_DEFAULT).describe(`Steps listed in one page, e.g. ${MAKING_STEPS_DEFAULT}. At most ${MAKING_STEPS_MAX}.`),
+    cursor: z.string().max(40).optional().describe("next_cursor from the page before, with the same making_id."),
+  })
+  .strict();
+
+const StepLine = z.object({
+  step: z.number().int().describe("Its place in what is being made, from 1. Pass it to the other two tools."),
+  number: z.number().int().describe("Its number on the build's page."),
+  title: z.string(),
+  kind: z.enum(["prompt", "by_hand", "check", "piece"]),
+  part: z.string().nullable(),
+  session: z.string().nullable(),
+  done: z.boolean(),
+  outcome: z.enum(OUTCOMES).nullable().describe("For a Check: what was recorded."),
+});
+const Question = z.object({ name: z.string(), description: z.string(), steps: z.array(z.number().int()).describe("The steps that use it.") });
+const NeedOutput = z.object({
+  name: z.string(), kind: z.string(), keys: z.array(z.string()).describe("The keys it takes, by name. Never ask for one in the chat."),
+  address: z.string().nullable().describe("Where the builder says it is."), step: z.number().int().describe("The first step that needs it."),
+});
+const StartMakingOutput = z.object({
+  saved: z.boolean().describe(`False when ${SITE_NAME} can't keep one yet: follow the build and keep the record yourself.`),
+  making: z
+    .object({
+      making_id: z.string(), title: z.string(), builder_handle: z.string().nullable(), what: z.enum(["build", "part", "session", "step"]), name: z.string().nullable(),
+      link: z.string().nullable().describe("Null once the build is no longer posted."), credit_line: z.string().nullable(), outcome: z.string().nullable(), place: z.string(), wants: z.string().nullable(),
+      carried_on: z.boolean(), state: z.string(), build_changed: z.boolean().describe("The builder changed the build since this was started. The steps here are as they were then."),
+      step_count: z.number().int(), done: z.number().int(), next_step: z.number().int().nullable(),
+    })
+    .nullable(),
+  steps: z.object({ items: z.array(StepLine), total_count: z.number().int(), has_more: z.boolean(), next_cursor: z.string().nullable() }).nullable(),
+  to_fill_in: z.array(Question).describe("Ask the person all of these together."),
+  filled_in: z.record(z.string(), z.string()),
+  needs: z.array(NeedOutput),
+  runs: z.array(z.object({ step: z.number().int(), what: z.string() })).describe("Steps that install or run something. Show these before the first step."),
+  gaps: z.array(z.object({ step: z.number().int(), what: z.string() })).describe("What the builder marked as missing."),
+  changes: z.array(z.object({ step: z.number().int(), what: z.string(), why: z.string().nullable() })).describe("What the person has changed so far, the latest."),
+  in_progress: z.array(z.object({
+    making_id: z.string(), title: z.string(), builder_handle: z.string().nullable(), name: z.string().nullable(), state: z.string(), on_step: z.number().int(), step_count: z.number().int(),
+    last_worked_on: z.string(), started_by: z.string().nullable().describe("The tool, or null for the person's own browser."),
+  })),
+  elsewhere: z.number().int().describe("How many more another tool started, which this one may not see."),
+  secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })),
+  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+});
+
+const NextStepInput = z
+  .object({
+    making_id: MakingId,
+    step: z.number().int().min(1).optional().describe("A step to read again, by its place, e.g. 4. Left out, the next one."),
+    limit: z.number().int().min(1).max(MAKING_BESIDE_MAX).default(1).describe(`How many to take, when the build ran sessions side by side and you can start agents. At most ${MAKING_BESIDE_MAX}.`),
+    answers: Answers.optional(),
+    leave_blank: z.array(VariableName).max(MAX_MAKING_VARIABLES).default([]).describe("Names the person chose to leave as they are, in braces."),
+    set_up: z.array(z.string().min(1).max(300)).max(50).default([]).describe("Names from needs_setup the person says are in place, or that they will do without."),
+    place: MakingWhere.optional().describe("Where you are working, when it isn't where this was started."),
+    max_chars: z.number().int().min(MAKING_PAGE_MIN_CHARS).max(MAKING_PAGE_MAX_CHARS).default(MAKING_PAGE_CHARS).describe("The most text in one page. Ask for fewer when you have little room; the words are the same."),
+    cursor: z.string().max(80).optional().describe("next_cursor from the page before, for the rest of the same step."),
+  })
+  .strict();
+const CheckShape = z.object({
+  step: z.number().int(), title: z.string(), tested: z.string().nullable(), right_when: z.string().nullable(), builder_saw: z.array(z.string()), if_not: z.string().nullable(),
+  outcome: z.enum(OUTCOMES).nullable(), got: z.string().nullable(),
+});
+const NextStepOutput = z.object({
+  status: z.enum(["step", "needs_answer", "needs_setup", "waiting_at_check", "finished"]),
+  making_id: z.string(),
+  steps: z.array(StepLine).describe("The steps this is about."),
+  text: z.string().nullable().describe("One page of the step or steps, as the builder wrote them, with the person's values filled in."),
+  page: z.object({ offset: z.number().int(), returned_chars: z.number().int(), total_chars: z.number().int(), has_more: z.boolean().describe("True: this isn't all of it. Don't start."), next_cursor: z.string().nullable() }).nullable(),
+  questions: z.array(Question).describe("For needs_answer: ask the person."),
+  setup: z.array(NeedOutput).describe("For needs_setup: what to put in place first."),
+  check: CheckShape.nullable().describe("For waiting_at_check: the Check to record."),
+  steps_left: z.number().int(),
+  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
+});
+
+const RecordStepInput = z
+  .object({
+    making_id: MakingId,
+    step: z.number().int().min(1).describe("Its place in what is being made, as openbuilds_next_step gave it."),
+    done: z.boolean().optional().describe("true once the step is done. For a Check, send outcome instead."),
+    changes: z
+      .array(z.object({ what: z.string().min(1).max(MAX_CHANGE_CHARS).describe('e.g. "Dates as MM/DD/YYYY, not DD/MM/YYYY".'), why: z.string().min(1).max(MAX_CHANGE_CHARS).optional() }).strict())
+      .max(MAX_STEP_CHANGES)
+      .default([])
+      .describe("Each thing that isn't as the builder wrote it."),
+    outcome: z.enum(OUTCOMES).optional().describe("What a Check showed. skipped only when the person says to skip it."),
+    who_says: z.enum(["person", "ai"]).optional().describe('With outcome or go_on: "person" when they said so, "ai" when it is your own reading.'),
+    got: z.string().min(1).max(MAX_GOT_CHARS).optional().describe('What they got, in a few words, e.g. "12 of 14 rows; two dates are blank". For not_looked_at, why.'),
+    go_on: z.boolean().optional().describe("true only when the person chose to go on although a Check wasn't as expected."),
+  })
+  .strict();
+const RecordStepOutput = z.object({
+  making_id: z.string(), step: z.number().int(), done: z.boolean(), outcome: z.enum(OUTCOMES).nullable(), said_by: z.enum(["person", "ai"]).nullable(),
+  went_on: z.boolean(), person_said_otherwise: z.boolean().describe("True: what the person said before was kept."),
+  changes: z.array(z.object({ what: z.string(), why: z.string().nullable() })).describe("Every change kept for this step."),
+  next_step: z.number().int().nullable(), steps_left: z.number().int(), state: z.string(),
   secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })),
 });
 
@@ -2109,12 +2241,16 @@ function formatReply(part: (typeof FORMAT_PARTS)[number]) {
     output.after = FORMAT_FILES["after-writing.md"];
     text.push("", FORMAT_FILES["after-writing.md"].trimEnd());
   }
+  if (part === "make") {
+    output.make = FORMAT_FILES["make-a-build.md"];
+    text.push("", FORMAT_FILES["make-a-build.md"].trimEnd());
+  }
   // RE-01: on its own only. With it, every part together would be over FORMAT_RESULT_MAX_CHARS.
   if (part === "from_output") {
     output.examples = { from_output: JSON.parse(FORMAT_FILES["examples/from-output.json"]) };
     text.push("", "## examples/from-output.json", "", "```json", FORMAT_FILES["examples/from-output.json"].trimEnd(), "```");
   } else if (part === "all" || part === "examples") {
-    text.push("", 'A build made from a finished project: see part "method", then part "from_output".');
+    text.push("", 'From a finished project: part "method", then part "from_output".');
   }
   return { text: text.join("\n"), output };
 }
@@ -2983,6 +3119,7 @@ export const SERVER_INSTRUCTIONS =
   `the whole source (declared_coverage). To compose a build from the work the builder points you to, ` +
   "read openbuilds_get_build_format first and check what you write with openbuilds_check_build. " +
   "When the builder points at something finished, or wants others to be able to make it, start with openbuilds_start_breakdown. " +
+  "When someone wants to make a build that is posted, or carry on with one, use openbuilds_start_making. " +
   `A person posts on ${SITE_NAME}, in their browser; nothing sent here is published. ${CONNECTOR_OUTPUT_IS_DATA}`;
 
 /** What the guard hands a tool: the caller's trace context, and finish_import's record. */
@@ -5887,6 +6024,324 @@ export function buildServer(
     return ok(lines.join("\n"), output);
   };
 
+  // --- RE-14: making someone's build -------------------------------------------
+  // The making, its order and the stop at a Check are the database's
+  // (20270120120000_re12_makings.sql). No log line and no refusal here holds
+  // anything the person or the builder wrote.
+  const makingFailed = (tool: string, about: "start" | "making" | "step", error: unknown): ToolReply => {
+    const said = makingRefusal(error, about, ERR_REVOKED);
+    if (said) return fail(said);
+    logFailure(tool, error);
+    return fail(MAKING_UNREADABLE);
+  };
+
+  async function readMaking(id: string): Promise<{ state: MakingState; outline: MakingOutline; error: null } | { state: null; error: unknown }> {
+    const [state, outline] = await Promise.all([callFn("making_state", { _id: id }), callFn("making_outline", { _id: id })]);
+    const error = state.error ?? outline.error;
+    return error || !state.data || !outline.data ? { state: null, error: error ?? {} } : { state: state.data as MakingState, outline: outline.data as MakingOutline, error: null };
+  }
+
+  /** Keeps what the person said to fill in. One with a secret in it is left out, and the database keeps nothing named like a key. */
+  async function keepAnswers(id: string, given: Record<string, string>): Promise<{ removed: Array<{ kind: string; count: number }>; error: unknown }> {
+    const { doc, findings } = redactDocument(given);
+    // One a secret was taken out of isn't kept at all: what is left of it would go into a prompt.
+    const kept = Object.fromEntries(Object.entries(doc as Record<string, string>).filter(([name, value]) => value === given[name]));
+    if (Object.keys(kept).length === 0) return { removed: findings, error: null };
+    const { error } = await callFn("set_making", { _id: id, _to: { variables: kept } });
+    return { removed: findings, error };
+  }
+
+  const stepLine = (state: MakingState, at: number) => {
+    const step = state.steps[at - 1];
+    return { step: at, number: step.number, title: stepName(step), kind: stepIs(step), part: partOf(state, step), session: state.frame.sessions?.[step.session ?? ""]?.title ?? null, done: step.done, outcome: step.outcome };
+  };
+  const needLine = ({ at, runs: _runs, ...need }: Need) => ({ ...need, step: at });
+  const needWords = (need: Need) => `- **${oneLine(need.name)}** (${need.kind})${need.keys.length ? `: needs ${need.keys.join(", ")}` : ""}${need.address ? ` · ${oneLine(need.address)}` : ""} · from step ${need.at}`;
+
+  /** What an address names, as start_making takes it, or the refusal. */
+  async function whatToMake(input: string): Promise<{ build: string; what: MakingWhat; key: string | null } | ToolReply> {
+    const session = readSessionRef(input);
+    if (session) return { build: session.buildId, what: "session", key: session.key };
+    const place = readPlaceHash(input);
+    const build = await resolveBuild(input);
+    if (build === null) return fail(ERR_NOTHING_TO_MAKE);
+    if (typeof build !== "string") return build;
+    if (place) return { build, what: place.kind === "node" ? "step" : place.kind, key: place.key };
+    // An id on its own can be a build's or a piece's.
+    const ref = readBuildRef(input);
+    if (ref && "id" in ref && input.trim().toLowerCase() === ref.id.toLowerCase()) {
+      const served = await callPublished("build_is_served", { _build_id: build });
+      if (served.data === false) {
+        const { data } = await callPublished("published_piece", { _piece_id: build });
+        const owner = (data as Record<string, unknown> | null)?.build_id;
+        if (typeof owner === "string") return { build: owner, what: "step", key: build };
+      }
+    }
+    return { build, what: "build", key: null };
+  }
+
+  // --- openbuilds_start_making (RE-14) -----------------------------------------
+  server.registerTool(
+    "openbuilds_start_making",
+    {
+      title: `Make a posted build with the person on ${SITE_NAME}`,
+      description: START_MAKING_DESCRIPTION,
+      inputSchema: StartMakingInput,
+      outputSchema: StartMakingOutput,
+      annotations: write,
+      _meta: { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_start_making", async ({ build, place, wants, making_id, answers, limit, cursor }) => {
+      const empty = {
+        saved: true, making: null, steps: null, to_fill_in: [], filled_in: {}, needs: [], runs: [], gaps: [], changes: [], in_progress: [], elsewhere: 0,
+        secrets_removed: [] as Array<{ kind: string; count: number }>, warnings: [] as Array<{ code: string; message: string }>,
+      };
+      const notSaved = () => ok(["# Not kept here yet", "", ERR_MAKING_NOT_LIVE].join("\n"), { ...empty, saved: false });
+      if (Boolean(build) === Boolean(making_id) && (build || place || wants || answers || cursor)) return fail(ERR_MAKING_START);
+      if (build && !place) return fail(ERR_MAKING_START);
+
+      if (!build && !making_id) {
+        const { data, error } = await callFn("list_makings", {});
+        if (breakdownMissing(error)) return notSaved();
+        if (error || !data) return makingFailed("start_making: list", "making", error);
+        const { items: all, hidden } = data as { items: MakingRow[]; hidden: number };
+        const items = all.filter((one) => one.state !== "put_away");
+        const output = {
+          ...empty, elsewhere: hidden, warnings: items.length ? [{ ...COMMUNITY_WARNING }] : [],
+          in_progress: items.map((one) => ({ making_id: one.id, title: one.title, builder_handle: one.builder, name: one.what_name, state: one.state, on_step: one.on_step, step_count: one.step_count, last_worked_on: one.worked_at, started_by: one.tool })),
+        };
+        const lines = [items.length ? `# What the person is making (${items.length})` : "# The person isn't making anything yet", ""];
+        for (const one of items) {
+          lines.push(`- **${oneLine(one.title)}**${one.what_name ? `, ${oneLine(one.what_name)}` : ""} by ${one.builder ? `@${one.builder}` : "a builder"} (${one.id}) · ${one.state === "finished" ? "finished" : `on step ${one.on_step} of ${one.step_count}`} · last worked on ${humanTime(one.worked_at, now())}`);
+        }
+        lines.push("", items.length ? "Carry on with the one they named, with its making_id. If more than one fits, ask." : "Ask for the address of the build they want to make.");
+        if (hidden) lines.push(`${hidden} more ${hidden === 1 ? "was" : "were"} started by another tool. ${errSwitchesOff([SOURCES_READ_SCOPE])}`);
+        lines.push("", CONNECTOR_OUTPUT_IS_DATA);
+        return ok(lines.join("\n"), output);
+      }
+
+      let id = making_id ?? "";
+      let reused = true;
+      let removed: Array<{ kind: string; count: number }> = [];
+      const { doc: said, findings } = redactDocument({ wants: wants ?? "" });
+      const want = (said as { wants: string }).wants.trim().slice(0, MAX_WANTS_CHARS);
+      if (build) {
+        const named = await whatToMake(build);
+        if ("content" in named) return named;
+        const { data, error } = await callFn("start_making", { _build_id: named.build, _place: place, _what: named.what, _key: named.key, _wants: want || null });
+        if (breakdownMissing(error)) return notSaved();
+        if (error || !data) return makingFailed("start_making", "start", error);
+        ({ id, reused } = data as { id: string; reused: boolean });
+        removed = findings;
+      } else if (want) {
+        const { error } = await callFn("set_making", { _id: id, _to: { wants: want } });
+        if (error) return makingFailed("start_making: wants", "making", error);
+        removed = findings;
+      }
+      if (answers) {
+        const kept = await keepAnswers(id, answers);
+        if (kept.error) return makingFailed("start_making: answers", "making", kept.error);
+        removed = [...removed, ...kept.removed];
+      }
+      const { state, outline, error } = await readMaking(id) as { state: MakingState; outline: MakingOutline; error: unknown };
+      if (!state) return makingFailed("start_making: read", "making", error);
+
+      const binding = await bindingOf({ making: id });
+      const offset = readPageCursor(cursor, binding);
+      if (offset === null) return fail(ERR_BAD_PAGE_CURSOR);
+      const shown = state.steps.slice(offset, offset + limit).map((step) => stepLine(state, step.at));
+      const paged = page(offset, shown.length, state.steps.length);
+      const needs = needsOf(state, outline);
+      const questions = stillToAsk(state, outline);
+      const runs = [
+        ...needs.filter((need) => need.runs).map((need) => ({ step: need.at, what: `${need.name} (${need.kind})` })),
+        ...outline.runs.map((run) => ({ step: run.at, what: oneLine(run.command) })),
+      ].sort((a, b) => a.step - b.step);
+      const changes = state.steps.flatMap((step) => step.changes.map((change) => ({ step: step.at, what: change.what, why: change.why ?? null }))).slice(-MAKING_CHANGES_SHOWN);
+      const link = state.slug ? buildLink(state.slug) : null;
+      const output = {
+        ...empty,
+        making: {
+          making_id: id, title: state.title, builder_handle: state.builder, what: state.what, name: state.what_name, link, credit_line: link ? creditLine(state.title, state.builder, link) : null,
+          outcome: state.frame.outcome ?? null, place: state.place, wants: state.wants, carried_on: reused, state: state.state, build_changed: state.build_changed,
+          step_count: state.step_count, done: state.done, next_step: state.next,
+        },
+        steps: { items: shown, total_count: paged.total_count, has_more: paged.has_more, next_cursor: paged.next_offset === null ? null : makePageCursor(paged.next_offset, binding) },
+        to_fill_in: questions, filled_in: state.variables, needs: needs.map(needLine), runs, gaps: outline.gaps.map((gap) => ({ step: gap.at, what: nameLine(gap.title) || "Untitled" })), changes,
+        secrets_removed: removed,
+        warnings: [{ ...COMMUNITY_WARNING }, ...(runs.length ? [{ ...EXECUTABLE_WARNING }] : [])],
+      };
+      const lines = [
+        `# ${reused ? "Carrying on" : "Making"} "${oneLine(state.title)}"${state.what_name ? `, ${oneLine(state.what_name)}` : ""} (${id})`, "",
+        link ? creditLine(oneLine(state.title), state.builder, link) : "The build is no longer posted. The steps already given are still the person's.",
+      ];
+      if (state.frame.outcome) lines.push(`What it is: ${oneLine(state.frame.outcome)}`);
+      if (state.wants) lines.push(`What the person wants: ${oneLine(state.wants)}`);
+      lines.push(state.next === null ? `Every one of its ${state.step_count} steps is done.` : `${state.done} of ${state.step_count} steps done. Next is step ${state.next}.`);
+      if (state.build_changed) lines.push("The builder has changed the build since this was started. The steps here are as they were then. To make the new one, the person finishes or puts this one away first.");
+      if (cursor === undefined) {
+        const list = (title: string, items: string[]) => items.length && lines.push("", `## ${title}`, "", ...items);
+        list("Ask the person, all together", questions.map((one) => `- {${one.name}}${one.description ? `: ${oneLine(one.description)}` : ""} · ${one.steps.length} step${one.steps.length === 1 ? "" : "s"}`));
+        list("What it needs", needs.map(needWords));
+        list("What installs or runs something", runs.map((run) => `- Step ${run.step}: ${run.what}`));
+        list("Marked as missing by the builder", output.gaps.map((gap) => `- Step ${gap.step}: ${gap.what}`));
+        list("Changed so far", changes.map((change) => `- Step ${change.step}: ${oneLine(change.what)}${change.why ? ` (${oneLine(change.why)})` : ""}`));
+      }
+      lines.push("", `## Steps ${offset + 1} to ${offset + shown.length} of ${paged.total_count}`, "");
+      let under = "";
+      for (const one of shown) {
+        const where = [one.part, one.session].filter(Boolean).map((name) => oneLine(name)).join(" · ");
+        if (where !== under) lines.push(...(under ? [""] : []), `**${where || "No session"}**`);
+        under = where;
+        lines.push(`${one.step}. ${oneLine(one.title)} · ${KIND_WORDS[one.kind]}${one.outcome ? ` · ${one.outcome.replace(/_/g, " ")}` : one.done ? " · done" : ""}`);
+      }
+      if (output.steps.next_cursor) lines.push("", `More: pass making_id with cursor "${output.steps.next_cursor}".`);
+      if (state.done === 0 && cursor === undefined) lines.push("", 'Before the first step, read openbuilds_get_build_format, part "make". Then show the person in a few lines what will be made, what it connects to, what will be installed and which folder, and ask for a yes.');
+      if (removed.length) lines.push("", `Secrets removed: ${removed.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
+      for (const warning of output.warnings) lines.push("", warning.message);
+      return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- openbuilds_next_step (RE-14) --------------------------------------------
+  server.registerTool(
+    "openbuilds_next_step",
+    {
+      title: `The next step of a build being made on ${SITE_NAME}`,
+      description: NEXT_STEP_DESCRIPTION,
+      inputSchema: NextStepInput,
+      outputSchema: NextStepOutput,
+      // Giving a step keeps that it was given, so it writes.
+      annotations: write,
+      _meta: { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_next_step", async ({ making_id, step, limit, answers, leave_blank, set_up, place, max_chars, cursor }) => {
+      if (answers) {
+        const kept = await keepAnswers(making_id, answers);
+        if (kept.error) return makingFailed("next_step: answers", "making", kept.error);
+      }
+      const { state, outline, error } = await readMaking(making_id) as { state: MakingState; outline: MakingOutline; error: unknown };
+      if (!state) return makingFailed("next_step", "making", error);
+      const left = state.step_count - state.done;
+      const reply = (status: string, at: number[], lines: string[], more: Record<string, unknown> = {}) =>
+        ok(lines.join("\n"), {
+          status, making_id, steps: at.map((one) => stepLine(state, one)), text: null, page: null, questions: [], setup: [], check: null, steps_left: left, warnings: [] as Array<{ code: string; message: string }>, ...more,
+        });
+      const waiting = (at: number) => {
+        const check = checkOf(state.steps[at - 1], outline);
+        const again = check.outcome === "not_as_expected";
+        return reply("waiting_at_check", [at], [
+          `# Waiting at the Check, step ${at}: ${oneLine(check.title)}`, "",
+          again ? `It was recorded as not as expected${check.got ? ` ("${oneLine(check.got)}")` : ""}. Nothing further is given until it is put right and recorded again, or the person chooses to go on.`
+            : "Nothing further is given until what it showed is recorded with openbuilds_record_step. Show the person the builder's result beside theirs.",
+          "", ...checkLines(check), "", `Its whole text, with anything it uses: openbuilds_next_step with step ${at}.`, "", MAKING_WARNING.message,
+        ], { check, warnings: [{ ...MAKING_WARNING }] });
+      };
+
+      // A cursor says which steps it is for, so the rest of a step can be asked for on its own.
+      const pages = cursor === undefined ? null : /^([\d-]{1,40})~(.+)$/.exec(cursor);
+      if (cursor !== undefined && !pages) return fail(ERR_BAD_PAGE_CURSOR);
+      const at = pages ? pages[1].split("-").map(Number) : step !== undefined ? [step] : stepsNow(state, limit);
+      if (at.length === 0) return reply("finished", [], afterRecording({ at: state.on_step, done: true, changes: [], outcome: null, said_by: null, went_on: false, stands: false, next: null, state: state.state, step_count: state.step_count, left: 0 }, null, {}).slice(-1));
+      if (at.some((one) => !state.steps[one - 1])) return fail(ERR_STEP_NOT_THERE);
+      if (!pages) {
+        for (const one of at) {
+          const held = waitingAt(state, one);
+          if (held) return waiting(held.at);
+        }
+        const now = state.steps[at[0] - 1];
+        if (step === undefined && stepIs(now) === "check" && now.reached && now.outcome === null) return waiting(now.at);
+        // Said once, before a step is first given. Asked again, the step itself says what was left blank.
+        const fresh = new Set(at.filter((one) => !state.steps[one - 1].reached));
+        const questions = stillToAsk(state, outline).filter((one) => one.steps.some((n) => fresh.has(n)) && !leave_blank.includes(one.name));
+        if (questions.length) {
+          return reply("needs_answer", at, [
+            `# Ask the person before step ${at[0]}`, "", ...questions.map((one) => `- {${one.name}}${one.description ? `: ${oneLine(one.description)}` : ""} · used in ${one.steps.length} step${one.steps.length === 1 ? "" : "s"}`), "",
+            "Only they can say. Ask for all of them together, then call again with answers, or with leave_blank for any they would rather leave as it is. Never guess one.",
+          ], { questions, warnings: [{ ...COMMUNITY_WARNING }] });
+        }
+        const setup = needsOf(state, outline).filter((need) => fresh.has(need.at) && (need.keys.length > 0 || SET_UP_FIRST.has(need.kind)) && !set_up.includes(need.name));
+        if (setup.length) {
+          return reply("needs_setup", at, [
+            `# To put in place before step ${at[0]}`, "", ...setup.map(needWords), "",
+            "Say what each is and where to get it: the service's own settings, or the address the builder gave. The person puts it in place in their own tool. Never ask for a key's value here. " +
+            "Then call again with set_up naming each that is ready, or that they will do without.",
+          ], { setup: setup.map(needLine), warnings: [{ ...COMMUNITY_WARNING }] });
+        }
+      }
+
+      const { data, error: refused } = await callFn("making_step_copies", { _id: making_id, _at: at });
+      if ((refused as { code?: string } | null)?.code === "BGCHK") return waiting(numbersIn((refused as { details?: unknown }).details).at ?? at[0]);
+      if (refused || !data) return makingFailed("next_step: copy", "step", refused);
+      const copies = data as MakingCopy[];
+      const noFolder = (place ?? state.place) === "chat";
+      const whole = copies.map((copy) => giveStep({ state, outline, copy, noFolder })).join("\n\n");
+      const binding = await bindingOf({ making: making_id, at, whole: await sha256Hex(whole) });
+      const offset = readPageCursor(pages?.[2], binding);
+      if (offset === null || offset > whole.length) return fail(ERR_BAD_PAGE_CURSOR);
+      const { page: part, next } = cutPage(whole, offset, max_chars);
+      const nextCursor = next === null ? null : `${at.join("-")}~${makePageCursor(next, binding)}`;
+      const names = at.length === 1 ? `step ${at[0]}` : `steps ${at.join(", ")}`;
+      const lines = [`# ${names.replace(/^s/, "S")} of ${state.step_count} · "${oneLine(state.title)}"`, ""];
+      if (at.length === 1 && copies[0].number !== copies[0].at) lines.push(`It is step ${copies[0].number} on the build's page.`, "");
+      if (at.length > 1) lines.push("These ran side by side. Give each to an agent of its own, and record each.", "");
+      const again = copies.find((copy) => copy.outcome === "not_as_expected" && !copy.went_on);
+      if (again) lines.push(`This Check was not as expected${again.got ? ` ("${oneLine(again.got)}")` : ""}. It is the same step again. ${NOT_AS_EXPECTED}`, "");
+      if (offset > 0 || next !== null) lines.push(`Characters ${fmt(offset)} to ${fmt(offset + part.length)} of ${fmt(whole.length)}. Join the pages exactly as they come.`, "");
+      lines.push(part, "", "---", "");
+      if (next !== null) {
+        lines.push(`This isn't all of ${names}. Don't start until you have the rest: call openbuilds_next_step with making_id and cursor "${nextCursor}".`);
+      } else {
+        if (copies.some(sendsPrompt)) lines.push("Do what the prompt asks exactly as it is written. If something has to change for the person, say what before you do it, and record it.");
+        lines.push(copies.some((copy) => copy.type === CHECK_STEP) ? "Show both results, then record what the Check showed with openbuilds_record_step." : "When it is done, call openbuilds_record_step.");
+      }
+      lines.push("", MAKING_WARNING.message);
+      return reply("step", at, lines, {
+        text: part, page: { offset, returned_chars: part.length, total_chars: whole.length, has_more: next !== null, next_cursor: nextCursor }, warnings: [{ ...MAKING_WARNING }],
+      });
+    }),
+  );
+
+  // --- openbuilds_record_step (RE-14) ------------------------------------------
+  server.registerTool(
+    "openbuilds_record_step",
+    {
+      title: `Record a step of a build being made on ${SITE_NAME}`,
+      description: RECORD_STEP_DESCRIPTION,
+      inputSchema: RecordStepInput,
+      outputSchema: RecordStepOutput,
+      annotations: write,
+    },
+    guard("openbuilds_record_step", async ({ making_id, step, done, changes, outcome, who_says, got, go_on }) => {
+      if (done === undefined && changes.length === 0 && !outcome && !go_on) return fail(ERR_NOTHING_TO_RECORD);
+      if ((outcome || go_on) && !who_says) return fail(ERR_WHO_SAYS);
+      if ((outcome === "skipped" || go_on) && who_says !== "person") return fail(ERR_ONLY_THE_PERSON);
+      const { doc, findings } = redactDocument({ got: got ?? "", changes });
+      const clean = doc as { got: string; changes: typeof changes };
+      const { data, error } = await callFn("record_making_step", {
+        _id: making_id, _at: step,
+        _said: {
+          ...(done !== undefined && { done }), ...(clean.changes.length > 0 && { changes: clean.changes }), ...(outcome && { outcome }), ...(outcome && clean.got && { got: clean.got }),
+          ...(who_says && { by: who_says === "person" ? "you" : "your_ai" }), ...(go_on && { go_on: true }),
+        },
+      });
+      if (error || !data) return makingFailed("record_step", "step", error);
+      const r = data as Recorded;
+      let check: CheckOutput | null = null;
+      if (r.outcome === "not_as_expected" && !r.went_on) {
+        const { state, outline } = await readMaking(making_id) as { state: MakingState | null; outline: MakingOutline };
+        if (state) check = checkOf(state.steps[step - 1], outline);
+      }
+      const output = {
+        making_id, step, done: r.done, outcome: r.outcome, said_by: r.said_by === null ? null : r.said_by === "you" ? "person" : "ai", went_on: r.went_on, person_said_otherwise: r.stands,
+        changes: r.changes.map((one) => ({ what: one.what, why: one.why ?? null })), next_step: r.next, steps_left: r.left, state: r.state, secrets_removed: findings,
+      };
+      const lines = afterRecording(r, check, { done, outcome });
+      if (findings.length) lines.push("", `Secrets removed: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
+      return ok(lines.join("\n").trim(), output);
+    }),
+  );
+
   // --- openbuilds_prepare_help_post (MC-14) ----------------------------------
   server.registerTool(
     "openbuilds_prepare_help_post",
@@ -6175,7 +6630,7 @@ export function buildServer(
   );
 
   // --- the build format's files (MC-04) --------------------------------------
-  // The same seven files get_build_format returns, one resource each, cached
+  // The same files get_build_format returns, one resource each, cached
   // "public" for an hour: they are the same for every caller and public on
   // the site. Nothing is read from the database.
   for (const resource of FORMAT_RESOURCES) {
@@ -6193,7 +6648,7 @@ export function buildServer(
     );
   }
 
-  // --- the five ready-made prompts (MC-04) -----------------------------------
+  // --- the ready-made prompts (MC-04) -----------------------------------
   // Find builds in my work, Compose a build, Curate my sessions, Improve my
   // draft, Send this raw. See format.ts.
   for (const p of FORMAT_PROMPTS) {

@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FORMAT = join(root, "supabase/functions/_shared/format");
-export const FORMAT_FILE_NAMES = ["schema.json", "guide.md", "style.md", "classification.json", "examples/iht.json", "examples/n8n.json", "examples/from-output.json", "from-output.md", "after-writing.md", "passes.json"];
+export const FORMAT_FILE_NAMES = ["schema.json", "guide.md", "style.md", "classification.json", "examples/iht.json", "examples/n8n.json", "examples/from-output.json", "from-output.md", "after-writing.md", "passes.json", "make-a-build.md"];
 
 const TABLE_START = "<!-- classification ids: written by scripts/format-files.mjs from classification.json -->";
 const TABLE_END = "<!-- end of classification ids -->";
