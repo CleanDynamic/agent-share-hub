@@ -44,6 +44,8 @@ export const HUB_COPY = {
   thread: "A thread from your notifications",
   readBreakdown: "read a breakdown",
   breakdown: "A breakdown",
+  readDraft: "read one of your drafts",
+  draft: "A draft",
 } as const;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -280,11 +282,12 @@ function readAbout(read: HubRead, sources: readonly HubSource[], groups: readonl
   return null;
 }
 
-/** A read of the inbox (MC-14) or of a breakdown (RE-02), in the hub's words, or null for a read of Sources. */
+/** A read of the inbox (MC-14) of a breakdown (RE-02) or of a draft (RE-06), in the hub's words, or null for a read of Sources. */
 function namedRead(read: HubRead): { verb: string; what: string } | null {
   if (read.kind === "list_notifications") return { verb: HUB_COPY.readNotifications, what: HUB_COPY.notifications };
   if (read.kind === "get_notification_context") return { verb: HUB_COPY.readThread, what: HUB_COPY.thread };
   if (read.kind === "breakdown") return { verb: HUB_COPY.readBreakdown, what: HUB_COPY.breakdown };
+  if (read.kind === "draft") return { verb: HUB_COPY.readDraft, what: HUB_COPY.draft };
   return null;
 }
 

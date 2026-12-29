@@ -65,6 +65,8 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_list_my_work: ["sources:read", "drafts:write"],
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],
+  // RE-06: a draft's own words, so it is a read of the builder's material.
+  openbuilds_get_draft: ["sources:read"],
   openbuilds_group_sources: ["sources:read"],
   // MC-14: preparing needs Prepare posts and replies, and so does the inbox: notifications hold other people's words,
   // and reading them is there to prepare replies. Every inbox read is logged (public.log_source_read).

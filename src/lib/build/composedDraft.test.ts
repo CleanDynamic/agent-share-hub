@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-import { composedOf, readComposedDraft, settleRebuilt, type ComposedClient } from "./composedDraft";
+import { composedOf, readComposedDraft, settleRebuilt, takeOverDraft, type ComposedClient } from "./composedDraft";
 
 const BUILD = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const NODE = "a0000000-0000-4000-8000-0000000000aa";
@@ -81,5 +81,31 @@ describe("MC-06 the composed record", () => {
     await settleRebuilt(BUILD, NODE, "removed", f.client);
     expect(f.calls).toEqual([["rpc", "settle_composed_rebuilt", { _draft_id: BUILD, _node_id: NODE, _choice: "removed" }]]);
     await expect(settleRebuilt(BUILD, NODE, "kept", fake({ data: null, error: { code: "BGNOF" } }, { code: "BGNOF" }).client)).rejects.toThrow();
+  });
+});
+
+describe("RE-06 a draft still being written", () => {
+  it("says so while the tool is writing it, and not once it is done", () => {
+    expect(composedOf({ ...ROW, writing_since: "2026-12-28T10:00:00Z" }).writing).toBe(true);
+    expect(composedOf({ ...ROW, writing_since: null }).writing).toBe(false);
+    expect(composedOf(ROW).writing).toBe(false);
+  });
+
+  it("reads the record as before until the column is there", async () => {
+    const asked: string[] = [];
+    const client = { from: () => ({ select: (columns: string) => ({ eq: () => ({ maybeSingle: () => {
+      asked.push(columns);
+      return Promise.resolve(columns.includes("writing_since") ? { data: null, error: { code: "42703" } } : { data: ROW, error: null });
+    } }) }) }) } as unknown as ComposedClient;
+    const read = await readComposedDraft(BUILD, client);
+    expect(read.live && read.draft?.composedBy).toBe("Claude");
+    expect(asked).toHaveLength(2);
+  });
+
+  it("is taken over with one call, and says when that failed", async () => {
+    const { client, calls } = fake({ data: null, error: null });
+    await takeOverDraft(BUILD, client);
+    expect(calls).toEqual([["rpc", "set_draft_writing", { _draft_id: BUILD, _writing: false }]]);
+    await expect(takeOverDraft(BUILD, fake({ data: null, error: null }, { code: "BGNOF" }).client)).rejects.toThrow();
   });
 });

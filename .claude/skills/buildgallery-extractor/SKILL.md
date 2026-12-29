@@ -184,7 +184,7 @@ was added by the prompt named beside its group.
 |---|---|---|
 | Format | `get_build_format`, `check_build` | MC-04 |
 | Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
-| Composed drafts | `create_draft`, `update_draft`, `preview_draft` | MC-06 |
+| Composed drafts | `create_draft`, `update_draft`, `get_draft`, `preview_draft` | MC-06; `get_draft` RE-06 |
 | Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
@@ -204,13 +204,21 @@ design conversation, not an addition.
   write a build.
 - **Composed drafts** write only through constrained database functions that
   create or change an unpublished build owned by the caller (decision 2).
+  `update_draft` adds, moves and links as well as replacing (RE-06), checked
+  as the draft it would be; all or none, never over the builder's own changes.
+  A draft being written in parts can't be posted until the tool says it is
+  done or the builder takes it over. `get_draft` reads one of the builder's
+  drafts back in the format, needs `sources:read`, and is logged.
 - **Breakdown** tools write only the caller's own breakdown, through the RE-02
   functions, and never a build. What `next_pass` hands out is made from
   `passes.json`, published with the format: a piece of work, the section of
   `from-output.md` that covers it, what to record and what done looks like.
   Units' names are listed under their own heading, as data. `create_draft` and
   `update_draft` take a `breakdown_id`: with anything open they store nothing
-  and say what is open, unless the builder said to leave it.
+  and say what is open, unless the builder said to leave it. Once nothing is
+  open it names the read-through and the copy (`after-writing.md`, RE-07):
+  they are never lent or stored, the copy is made only on the builder's yes,
+  and a build never says that one was made.
 - **Sources hub** tools read the caller's own Sources, drafts and builds, and
   only with that tool's `sources:read` permission. Every read is logged.
 - **Public reading** returns the published, currently eligible version of a
@@ -342,7 +350,7 @@ false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `prepare_help_post`, `prepare_reply` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -405,7 +413,8 @@ The limits the series added, and the constant each became:
 | Open raw sends | 5 | `MAX_OPEN_IMPORTS` |
 | Composed drafts per day | 10 | `MAX_COMPOSED_PER_DAY` |
 | Composed document size | 400,000 characters | `MAX_COMPOSED_CHARS` (`_shared/format/limits.ts`) |
-| Files per draft | 20, 20 MiB each | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES` |
+| A draft sent in parts | 800,000 characters, 600 steps and pieces, 100 sessions | `MAX_DRAFT_CHARS`, `MAX_DRAFT_NODES`, `MAX_DRAFT_SESSIONS`, and `public.draft_limits()`, which decides |
+| Files per draft | 100, 20 MiB each, 400 MiB together | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES`, `MAX_DRAFT_FILES_BYTES` |
 | Reads of Sources per hour, per tool | 60 | `MAX_SOURCE_READS_PER_HOUR` |
 | Read log kept | 90 days | `READ_LOG_DAYS` |
 | Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
@@ -542,7 +551,8 @@ instructions or a prompt's text.
 A composed draft is written in the build format, `openbuilds-build` v1: JSON,
 described by JSON Schema 2020-12 in `supabase/functions/_shared/format/`
 (MC-04). `from-output.md` there is how a finished project is read, and
-`passes.json` what each pass asks (RE-04). The outline is in `design/reference/connector/README.md`, "The build
+`passes.json` what each pass asks (RE-04), and `after-writing.md` what
+follows once the build is stored (RE-07). The outline is in `design/reference/connector/README.md`, "The build
 format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is
@@ -649,7 +659,7 @@ replay of parsed rows).
 
 The builder's AI writes a document in the build format from the sources the
 builder points it to, checks it with `check_build`, and sends it with
-`create_draft` or `update_draft`. Those call constrained database functions
+`create_draft`, or in parts with `create_draft` and then `update_draft`. Those call constrained database functions
 that create or change an unpublished build owned by the caller, linked to its
 sources (decision 2). The builder opens it on the composer, sees where every
 value came from, and presses Post. `create_draft` takes `rebuild_of`, the

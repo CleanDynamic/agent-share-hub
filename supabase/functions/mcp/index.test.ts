@@ -103,6 +103,7 @@ const TOOLS = [
   "openbuilds_upload_files",
   "openbuilds_create_draft",
   "openbuilds_update_draft",
+  "openbuilds_get_draft",
   "openbuilds_preview_draft",
   "openbuilds_start_breakdown",
   "openbuilds_next_pass",
@@ -804,7 +805,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the thirty-one tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the thirty-two tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -818,6 +819,7 @@ Deno.test("every tool carries the four annotations from the contract's table", a
     "openbuilds_list_drafts",
     "openbuilds_list_imports",
     "openbuilds_get_import_status",
+    "openbuilds_get_draft",
     "openbuilds_preview_draft",
     "openbuilds_check_breakdown",
     "openbuilds_get_breakdown",
@@ -866,13 +868,13 @@ Deno.test("every tool declares an input schema and an output schema", async () =
   }
 });
 
-Deno.test("get_import_status, get_build_format, MC-08's three reads, MC-13's five and RE-03's five are annotated with anthropic/maxResultSizeChars in tools/list", async () => {
+Deno.test("get_import_status, get_build_format, MC-08's three reads, RE-06's one, MC-13's five and RE-03's five are annotated with anthropic/maxResultSizeChars in tools/list", async () => {
   const tools = await listTools();
   const status = tools.find((t) => t.name === "openbuilds_get_import_status");
   assertEquals(status?._meta, { "anthropic/maxResultSizeChars": 20000 });
   const format = tools.find((t) => t.name === "openbuilds_get_build_format");
   assertEquals(format?._meta, { "anthropic/maxResultSizeChars": FORMAT_RESULT_MAX_CHARS });
-  const hubReads = ["openbuilds_list_my_work", "openbuilds_list_sources", "openbuilds_get_source"];
+  const hubReads = ["openbuilds_list_my_work", "openbuilds_list_sources", "openbuilds_get_source", "openbuilds_get_draft"];
   for (const name of hubReads) {
     assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": HUB_RESULT_MAX_CHARS }, name);
   }
@@ -3646,7 +3648,7 @@ Deno.test("EX-P19: initialize offers resources and prompts beside the tools", as
   assert(capabilities.prompts, "prompts");
 });
 
-Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's nine files, and they are not tools", async () => {
+Deno.test("EX-P19, MC-04: resources/list offers the node-types vocabulary and the format's ten files, and they are not tools", async () => {
   const payload = await ask(rpc("resources/list"));
   const resources = (payload.result as { resources: Array<Record<string, unknown>> }).resources;
 
@@ -4186,7 +4188,8 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_list_imports: "Lists the builder's recent imports",
     openbuilds_upload_files: "Returns upload targets for files that belong to a draft",
     openbuilds_create_draft: "Stores a build you composed",
-    openbuilds_update_draft: "Changes steps and pieces of a draft you composed",
+    openbuilds_update_draft: "Changes steps and pieces of a composed draft",
+    openbuilds_get_draft: "Returns one of the builder's drafts as a document",
     openbuilds_preview_draft: "Returns the review link for one of the builder's drafts",
     openbuilds_start_breakdown: "Starts a breakdown",
     openbuilds_next_pass: "Returns the next piece of work in a breakdown",
@@ -4389,6 +4392,9 @@ Deno.test("MC-04: get_build_format with part returns that file alone", async () 
   const how = method.structuredContent as Record<string, unknown>;
   assertEquals([how.method, how.passes, how.guide], [FORMAT_FILES["from-output.md"], JSON.parse(FORMAT_FILES["passes.json"]), undefined]);
   assertStringIncludes(text(method), "## How to read");
+  const after = (await call("openbuilds_get_build_format", { part: "after" })).result!;
+  assertEquals((after.structuredContent as Record<string, unknown>).after, FORMAT_FILES["after-writing.md"]);
+  assertStringIncludes(text(after), "## The read-through");
   const refused = await call("openbuilds_get_build_format", { part: "everything" });
   assert(refused.result?.isError || refused.payload.error, "an unknown part is refused");
 });
@@ -4445,7 +4451,7 @@ Deno.test("MC-04: check_build reports a missing link, a rebuilt prompt, an unkno
   assertEquals(queries.length, 0);
 });
 
-Deno.test("MC-04: the format's nine files are resources, read as they are, cached public for an hour", async () => {
+Deno.test("MC-04: the format's ten files are resources, read as they are, cached public for an hour", async () => {
   for (const resource of FORMAT_RESOURCES) {
     const uri = FORMAT_RESOURCE_BASE + resource.file;
     const payload = await ask(rpc("resources/read", { uri }));
@@ -4482,7 +4488,7 @@ Deno.test("MC-04: each ready-made prompt asks for the format first, quoted promp
 Deno.test("MC-04: the composed document limits are typed once, and constants.ts names them", () => {
   assertEquals(constants.MAX_COMPOSED_CHARS, formatLimits.MAX_COMPOSED_CHARS);
   assertEquals(constants.MAX_FILES_PER_DRAFT, formatLimits.MAX_FILES_PER_DRAFT);
-  assertEquals([formatLimits.MAX_COMPOSED_CHARS, formatLimits.MAX_FILES_PER_DRAFT], [400_000, 20]);
+  assertEquals([formatLimits.MAX_COMPOSED_CHARS, formatLimits.MAX_FILES_PER_DRAFT], [400_000, 100]);
 });
 
 Deno.test("MC-04: check_build returns the classification as ids, turning a label into its id", async () => {

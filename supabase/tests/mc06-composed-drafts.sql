@@ -161,7 +161,7 @@ SELECT pg_temp.check((public.create_composed_draft(pg_temp.rows(), pg_temp.chk()
   '2 the same key again is the same draft');
 SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(pg_temp.rows(), '{"errors":[{"code":"schema"}]}'::jsonb)$q$) = 'BGCHK',
   '2 a document the check did not pass is refused');
-SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,type}', '"command"'), pg_temp.chk())$q$) = 'BGTYP',
+SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,type}', '"no_such_type"'), pg_temp.chk())$q$) = 'BGTYP',
   '2 a node type the registry lacks is refused');
 SELECT pg_temp.check(pg_temp.state($q$SELECT public.create_composed_draft(jsonb_set(pg_temp.rows(), '{nodes,0,made_by}', '"nope"'), pg_temp.chk())$q$) = 'BGKEY',
   '2 a maker the draft does not hold is refused');

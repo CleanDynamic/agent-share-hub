@@ -53,6 +53,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   openbuilds_upload_files: { draft_id: DRAFT, files: [{ name: "a.png", media_type: "image/png", size: 10, sha256: "a".repeat(64) }] },
   openbuilds_create_draft: { document: { format: "openbuilds-build", version: 1 } },
   openbuilds_update_draft: { draft_id: DRAFT, base_revision: 1, patches: [{ op: "set_title", value: { value: "Taper", source: "ai_written" } }] },
+  openbuilds_get_draft: { draft_id: DRAFT },
   openbuilds_preview_draft: { draft_id: DRAFT },
   openbuilds_list_my_work: {},
   openbuilds_list_sources: {},

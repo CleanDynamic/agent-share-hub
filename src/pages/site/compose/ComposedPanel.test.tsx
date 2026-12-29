@@ -33,6 +33,7 @@ const DRAFT: ComposedDraft = {
   aiWritten: [NODE],
   descriptionWritten: false,
   secrets: [],
+  writing: false,
 };
 
 describe("MC-06 the composed draft's panel", () => {
@@ -115,5 +116,23 @@ describe("MC-06 in Details", () => {
   it("a draft a person made keeps the empty line", () => {
     render(<DetailsPanel {...nothingSelected()} />);
     expect(screen.getByText(DETAILS_COPY.empty)).toBeTruthy();
+  });
+});
+
+describe("RE-06 a draft still being written", () => {
+  it("says who is writing it and hands over in one press", async () => {
+    const onTakeOver = vi.fn(() => Promise.resolve());
+    render(<ComposedPanel draft={{ ...DRAFT, writing: true }} now={NOW} onTakeOver={onTakeOver} />);
+    expect(screen.getByText("Claude is still writing this")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: COMPOSED_COPY.takeOver }));
+    await waitFor(() => expect(onTakeOver).toHaveBeenCalledTimes(1));
+  });
+
+  it("says when taking over failed, and shows nothing once it is done", async () => {
+    const { rerender } = render(<ComposedPanel draft={{ ...DRAFT, writing: true }} now={NOW} onTakeOver={() => Promise.reject(new Error("no"))} />);
+    fireEvent.click(screen.getByRole("button", { name: COMPOSED_COPY.takeOver }));
+    expect(await screen.findByText(COMPOSED_COPY.takeOverFailed)).toBeTruthy();
+    rerender(<ComposedPanel draft={DRAFT} now={NOW} />);
+    expect(screen.queryByTestId("composed-writing")).toBeNull();
   });
 });

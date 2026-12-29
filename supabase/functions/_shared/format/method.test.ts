@@ -8,7 +8,8 @@ const MD = FORMAT_FILES["from-output.md"];
 const sections = new Map(MD.split(/^## /m).slice(1).map((part) => [part.slice(0, part.indexOf("\n")), part]));
 
 Deno.test("RE-04: every pass names a section the method has", () => {
-  for (const { section } of [...Object.values(METHOD.passes), ...Object.values(METHOD.subjects)]) assert(sections.has(section), section);
+  for (const { section, file } of Object.values(METHOD.passes)) assert(FORMAT_FILES[(file ?? "from-output.md") as "from-output.md"].includes(`\n## ${section}\n`), section);
+  for (const { section } of Object.values(METHOD.subjects)) assert(sections.has(section), section);
 });
 
 Deno.test("RE-04: each subject says what to look for, with three details worth recording and three that aren't", () => {

@@ -313,6 +313,8 @@ export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, to
 export interface WorldExtras {
   import_sessions?: unknown[];
   import_sources?: unknown[];
+  /** RE-06: what differs in the iht draft's `composed_drafts` row. */
+  composed?: Record<string, unknown>;
 }
 
 /** The rows the fake database is seeded with: the iht build as a draft (or published, for `/b2`), and every source as a session. */
@@ -325,7 +327,7 @@ export function connectorSeed(build: "draft" | "published" = "draft", extras: Wo
     import_sessions: [...(extras.import_sessions ?? []), ...SOURCES.map(sessionRow)],
     ...hub,
     import_sources: [...(extras.import_sources ?? []), ...hub.import_sources],
-    composed_drafts: [composedRow(seed)],
+    composed_drafts: [{ ...composedRow(seed), ...extras.composed }],
   };
 }
 

@@ -1,7 +1,7 @@
 {
   "method": "from-output.md",
   "version": 1,
-  "about": "What openbuilds_next_pass hands out, one at a time. Each pass is a piece of work the builder asked for: what to read, the section of from-output.md that says what to look for, what to record, and what done looks like. The server fills in units, keys and counts. Nothing from a project is ever part of this file.",
+  "about": "What openbuilds_next_pass hands out, one at a time. Each pass is a piece of work the builder asked for: what to read, the section of from-output.md that says what to look for, what to record, and what done looks like. The server fills in units, keys and counts. Nothing from a project is ever part of this file. The last three are never handed out: they come after the writing, and nothing about them is kept.",
   "passes": {
     "list": {
       "title": "The list",
@@ -42,11 +42,26 @@
     "write": {
       "title": "The writing",
       "section": "The writing",
-      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. For a draft already stored, use openbuilds_update_draft.",
+      "record": "Before the first store, show the builder what readers will see that is theirs, unless they have already said. Write the document, check it with openbuilds_check_build, then openbuilds_check_breakdown, and store it with openbuilds_create_draft and this breakdown_id. Too big for one send, store it with writing true and add the rest with openbuilds_update_draft; use that too for a draft already stored.",
       "done": "The draft is stored, and openbuilds_check_breakdown finds nothing open."
+    },
+    "read_through": {
+      "title": "The read-through",
+      "file": "after-writing.md",
+      "section": "The read-through",
+      "record": "Each thing a fresh agent would have to guess that the project settles, as a detail with its place in the build. Then the steps that changed, with openbuilds_update_draft.",
+      "done": "Every step came back with nothing to guess, or was read three times and what is left is open."
+    },
+    "copy": {
+      "title": "The copy",
+      "file": "after-writing.md",
+      "section": "The copy",
+      "record": "What the copy did differently, as details, with their places in the build. Never that a copy was made.",
+      "done": "The builder said no, or every detail is the same in both, or couldn't be told, or is open."
     },
     "last": {
       "title": "The last look",
+      "file": "after-writing.md",
       "section": "The last look",
       "record": "Nothing.",
       "done": "The builder has read what readers will see that is theirs, and has the review link."

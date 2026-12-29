@@ -143,7 +143,7 @@ export const FIELD_PAYLOAD: Record<string, Record<string, string>> = {
 };
 
 /** Where a step's own text goes. */
-const STEP_TEXT: Record<string, string> = { prompt: "text", code_prompt: "text", manual: "text", check: "tested" };
+export const STEP_TEXT: Record<string, string> = { prompt: "text", code_prompt: "text", manual: "text", check: "tested" };
 
 /** Where a piece's name goes, besides the node's title. */
 const NAME_PAYLOAD: Record<string, string> = { file: "title", tool: "service" };
@@ -204,6 +204,10 @@ export interface DraftNotes {
   worked_from?: Obj[];
   /** Where its values came from, by payload key. Never in a node: a posted build's nodes can be read by anyone. */
   refs?: Record<string, Obj>;
+  /** RE-06: what the composer's own keys don't say, so the draft can be read back: a code prompt, a setup item's state, the Result's files. */
+  kind?: string;
+  state?: string;
+  files?: string[];
 }
 
 /** What `composed_drafts."values"` holds: the build's own values, how it was composed, and notes by step or piece key. */
@@ -400,6 +404,8 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
     metaValue("tokens", session.tokens);
     if (typeof session.currency === "string") meta.currency = session.currency;
     if (partOf.has(sk)) meta.workstream = partOf.get(sk) as string;
+    // RE-06: the document's key, so a step can be added to this session later. LP-07 reads it too.
+    meta.composed_key = sk;
     const harness = str(meta.tool);
     if (harness) harnesses.add(harness);
     rows.sessions.push({ key: sk, meta });
@@ -436,6 +442,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
         payload.rule = { when: name?.value ?? "" };
       }
       if (item.state === "loaded") payload.loaded = "start";
+      else if (typeof item.state === "string") notes(key, { state: item.state });
       node({ key, type: into.type, title: str(name?.value), parent: null, made_by: null, session: sk, position: position++, payload, values, setup: into.kind });
     }
 
@@ -470,7 +477,7 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       // TR-08: the tool proposes these links; the builder keeps them in the Check's window, and until then only they see them.
       if (tried.length > 0) payload.tried_with_proposed = true;
       node({ key: step.key, type, title: null, parent: null, made_by: null, session: sk, position: position++, payload, values, tried_with: tried });
-      notes(step.key, notesOf(step));
+      notes(step.key, { ...notesOf(step), ...(kind === "code_prompt" && { kind }) });
       for (const piece of list(step.pieces)) if (isObj(piece)) pieceRow(piece, sk, step.key);
       for (const event of list(step.events)) {
         if (!isObj(event)) continue;
@@ -500,14 +507,15 @@ export function draftOf(doc: unknown, known: TypeKnown = () => true): DraftRows 
       rows.live_url = str(url.value);
     }
     if (typeof r.kind === "string") payload.kind = r.kind;
+    const files = list(r.files).filter((key): key is string => typeof key === "string");
+    if (files.length > 0) notes("result", { files });
     node({ key: "result", type: "result", title: null, parent: null, made_by: null, session: null, position: position++, payload, values });
   }
 
   // LP-07: how the sessions and steps fit together is proposed, never written as said. It waits on the first session's entry, by the
-  // document's keys, which each session then keeps, until the builder groups it or says not now (`src/lib/build/linkProposals.ts`).
+  // document's keys, which each session keeps, until the builder groups it or says not now (`src/lib/build/linkProposals.ts`).
   const proposed = list(d.links).filter((link): link is Obj => isObj(link) && "kind" in link).map((link): Obj => ({ ...link, found: "composed" }));
   if (proposed.length > 0 && rows.sessions.length > 0) {
-    rows.sessions.forEach((session) => { session.meta.composed_key = session.key; });
     rows.sessions[0].meta.proposed_links = proposed;
   }
 

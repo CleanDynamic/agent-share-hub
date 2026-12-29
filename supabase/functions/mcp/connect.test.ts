@@ -345,7 +345,7 @@ async function requiring<T>(fn: () => Promise<T>): Promise<T> {
 const TOOLS = [
   "openbuilds_whoami", "openbuilds_list_drafts", "openbuilds_begin_import", "openbuilds_append_chunk", "openbuilds_finish_import",
   "openbuilds_get_import_status", "openbuilds_list_imports", "openbuilds_upload_files", "openbuilds_create_draft",
-  "openbuilds_update_draft", "openbuilds_preview_draft", "openbuilds_list_my_work", "openbuilds_list_sources",
+  "openbuilds_update_draft", "openbuilds_get_draft", "openbuilds_preview_draft", "openbuilds_list_my_work", "openbuilds_list_sources",
   "openbuilds_get_source", "openbuilds_group_sources", "openbuilds_get_build_format", "openbuilds_check_build",
 ];
 

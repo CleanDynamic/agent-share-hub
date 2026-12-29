@@ -51,6 +51,8 @@ export interface ComposedDraft {
   /** The build's description is as the tool wrote it: shown "Written by <tool>" until the builder edits it. */
   descriptionWritten: boolean;
   secrets: ComposedSecret[];
+  /** RE-06: the tool is still writing it, so it can't be posted until it is done or the builder takes it over. */
+  writing: boolean;
 }
 
 export type ComposedRead = { live: false } | { live: true; draft: ComposedDraft | null };
@@ -70,6 +72,7 @@ interface ComposedRow {
   ai_written: unknown;
   description_ai?: unknown;
   secrets: unknown;
+  writing_since?: unknown;
 }
 
 type Answer<T> = PromiseLike<{ data: T | null; error: unknown }>;
@@ -85,6 +88,8 @@ export interface ComposedClient {
 const db = (): ComposedClient => supabase as unknown as ComposedClient;
 
 const COLUMNS = "build_id, composed_by, composed_at, revision, source_ids, tools, counts, gaps, rebuilt, ai_written, description_ai, secrets";
+/** Before RE-06's migration the column isn't there, and a read that names it is refused whole. */
+const MISSING_COLUMN_CODES = new Set(["42703", "PGRST204"]);
 
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 const str = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value : null);
@@ -117,12 +122,15 @@ export function composedOf(row: ComposedRow): ComposedDraft {
       const kind = str((s as { kind?: unknown } | null)?.kind);
       return kind ? [{ kind, count: num((s as { count?: unknown }).count) }] : [];
     }),
+    writing: str(row.writing_since) !== null,
   };
 }
 
 /** The draft's composed record: null when a person made it, not live until the migration is applied. */
 export async function readComposedDraft(buildId: string, client: ComposedClient = db()): Promise<ComposedRead> {
-  const { data, error } = await client.from("composed_drafts").select(COLUMNS).eq("build_id", buildId).maybeSingle();
+  const read = (columns: string) => client.from("composed_drafts").select(columns).eq("build_id", buildId).maybeSingle();
+  let { data, error } = await read(`${COLUMNS}, writing_since`);
+  if (MISSING_COLUMN_CODES.has(String((error as { code?: unknown } | null)?.code ?? ""))) ({ data, error } = await read(COLUMNS));
   if (error) {
     if (isMissingTable(error)) return COMPOSED_NOT_LIVE;
     throw new Error("composed draft read failed");
@@ -134,6 +142,12 @@ export async function readComposedDraft(buildId: string, client: ComposedClient 
 export async function settleRebuilt(buildId: string, nodeId: string, choice: "kept" | "removed", client: ComposedClient = db()): Promise<void> {
   const { error } = await client.rpc("settle_composed_rebuilt", { _draft_id: buildId, _node_id: nodeId, _choice: choice });
   if (error) throw new Error("settle failed");
+}
+
+/** RE-06: the builder takes over a draft a tool is still writing. The tool's next change is refused, and it asks them. */
+export async function takeOverDraft(buildId: string, client: ComposedClient = db()): Promise<void> {
+  const { error } = await client.rpc("set_draft_writing", { _draft_id: buildId, _writing: false });
+  if (error) throw new Error("take over failed");
 }
 
 /** The composer's query key for a draft's composed record. */

@@ -305,9 +305,13 @@ export function passText(pass: LentPass, units: ReadonlyMap<string, Unit>, besid
 
 export const METHOD_LINE = `The method is from-output.md v${METHOD.version}: openbuilds_get_build_format, part "method".`;
 
-/** When nothing is open. */
-export const LAST_STEPS =
-  `Nothing is open. Last: ${METHOD.passes.last.done} The method's section is "${METHOD.passes.last.section}".`;
+/** When nothing is open. RE-07: the read-through and the copy are named here and never lent, so nothing about them is stored. */
+export const LAST_STEPS = [
+  'Nothing is open. What is left isn\'t handed out as passes. openbuilds_get_build_format, part "after", has a section for each:',
+  `1. ${METHOD.passes.read_through.title}: a fresh agent that has only the build says where it would have to guess. Do it whenever you can start one. If it finds something, record it and ask openbuilds_next_pass again.`,
+  `2. ${METHOD.passes.copy.title}: offer it once, and only on a yes have a fresh agent make the project from the build and compare the two.`,
+  `3. ${METHOD.passes.last.title}: ${METHOD.passes.last.done}`,
+].join("\n");
 
 export const OPEN_SAYS: Record<OpenKind, string> = {
   unit_unread: "units nobody has read or set aside",
