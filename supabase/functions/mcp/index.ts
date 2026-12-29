@@ -4780,7 +4780,7 @@ export function buildServer(
           saved: true, breakdown_id: null, kind: null, units_to_look_for: null, open: {}, elsewhere: hidden, ...nothing,
           in_progress: items.map((b) => ({ breakdown_id: b.id, what: b.title, kind: b.kind, state: b.state, last_worked_on: b.worked_at, started_by: b.started_by })),
         };
-        const lines = [items.length ? `# ${items.length} breakdown${items.length === 1 ? "" : "s"} to carry on` : "# No breakdown in progress", ""];
+        const lines = [items.length ? `# ${items.length} breakdown${items.length === 1 ? "" : "s"} to carry on` : "# No breakdown to carry on", ""];
         for (const b of items) lines.push(`- **${b.title.replace(/\s+/g, " ")}** (${b.id}) · ${METHOD.kinds[b.kind as keyof typeof METHOD.kinds]?.title ?? b.kind} · last worked on ${humanTime(b.worked_at, now())}`);
         lines.push(items.length ? "\nAsk the builder which to carry on, then pass its breakdown_id." : "Ask the builder what the finished thing is and whether it is theirs to share, then start one.");
         if (hidden) lines.push(`${hidden} more ${hidden === 1 ? "was" : "were"} started by another tool. ${errSwitchesOff([SOURCES_READ_SCOPE])}`);

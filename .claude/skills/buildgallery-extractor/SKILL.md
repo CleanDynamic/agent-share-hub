@@ -150,6 +150,9 @@ every tool description, page and reply.
 | **Making** | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
 | **As expected, Not as expected, Not looked at, Skipped** | What a Check showed the person making it. Never "passed" or "failed" |
 | **Your version** | What someone made from a build. It becomes a rebuild only when they post it |
+| **Builds you're making** | The private list of them, in Library. Not drafts, not rebuilds, and the builder is never told |
+| **Closest match** | The first in a search: by the words typed, then newest. Never by likes, saves, rebuilds or who posted it |
+| **Caught up** | The time someone last pressed Mark as caught up. What's new starts there |
 
 Note that **gap** in the build vocabulary (a narrative node type) and **Gap**
 in the connector's words (something the sources don't record) are different
@@ -176,7 +179,7 @@ would collide. The EX series wrote `buildgallery_`; the code is the name.
 
 ## The tools
 
-The tool set (checked against `index.ts` by MC-15, and by RE-03 for the breakdown). The
+**37 tools** (checked against `index.ts` by MC-15, by RE-03 for the breakdown and by RE-18 for the total). The
 seven raw-send tools came before the series and are marked; every other tool
 was added by the prompt named beside its group.
 
@@ -186,13 +189,14 @@ was added by the prompt named beside its group.
 | Raw sends | `whoami`, `list_drafts`, `begin_import`, `append_chunk`, `finish_import`, `get_import_status`, `list_imports` (**the first seven**), `upload_files` | before the series; `upload_files` MC-06 |
 | Composed drafts | `create_draft`, `update_draft`, `get_draft`, `preview_draft` | MC-06; `get_draft` RE-06 |
 | Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
-| Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
-| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13; matching, and links to a step, session or part RE-11 |
+| Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08; collections in `list_my_work` RE-17 |
+| What's new | `get_feed` | RE-17 |
+| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13; matching, and links to a step, session or part RE-11; inside a collection, and a saved copy RE-17 |
 | Making | `start_making`, `next_step`, `record_step` | RE-14 |
-| Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14; a help post's exact error, made with, example and removed RE-11 |
+| Preparation | `prepare_help_post`, `prepare_reply`, `prepare_suggestion`, `list_notifications`, `get_notification_context` | MC-14; a help post's exact error, made with, example and removed RE-11; `prepare_suggestion` RE-16 |
 
-All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04; the second, RE-14): Make a
-build from something finished, Make this build with me, Find builds in my work,
+All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04; the second, RE-14; the third, RE-17): Make a
+build from something finished, Make this build with me, What's new for me, Find builds in my work,
 Compose a build, Curate my sessions, Improve my draft, Send this raw.
 
 **Never built:** publish, post, accept a suggestion, set Answered, bulk send,
@@ -231,7 +235,20 @@ design conversation, not an addition.
   build or piece — what anyone can see — as untrusted source material. Reading
   never installs, executes, changes permissions or publishes anything. Hidden,
   reported and draft content is excluded from every read route.
+- **What's new** (`get_feed`) reads what the people the caller follows posted,
+  needs `sources:read`, and is logged. It marks nothing as seen: Mark as caught
+  up is the person's own press, in Activity. It says who, what, when, where and
+  whether it is about a build they are making. What would help is worked out by
+  the caller's AI, and their project is never sent to find out.
+- **Collections** have no tool of their own. `list_my_work` lists theirs,
+  `search` takes one and looks only inside it, and `get_piece` and
+  `export_reuse` read a saved copy as it was saved, saying when the piece has
+  changed or gone since. Someone else's public collection gives its builds; the
+  copies in it are theirs alone. Nothing is saved to one from here.
 - **Preparation** writes private proposals the builder finishes in the browser.
+  A suggestion is one step of someone else's build. The reviewer reads both
+  versions and sends it themselves, and a builder can say who may suggest
+  (`builds.suggestions_from`, RE-16).
 
 ### The first seven
 
@@ -356,7 +373,7 @@ false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `start_making`, `next_step`, `record_step`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `get_feed`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `start_making`, `next_step`, `record_step`, `prepare_help_post`, `prepare_reply`, `prepare_suggestion` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -426,13 +443,14 @@ The limits the series added, and the constant each became:
 | Files per draft | 100, 20 MiB each, 400 MiB together | `MAX_FILES_PER_DRAFT`, `MAX_FILE_BYTES`, `MAX_DRAFT_FILES_BYTES` |
 | Reads of Sources per hour, per tool | 60 | `MAX_SOURCE_READS_PER_HOUR` |
 | Read log kept | 90 days | `READ_LOG_DAYS` |
-| Prepared posts and replies per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
+| Prepared posts, replies and suggestions per day, open | 10, 5 | `MAX_PROPOSALS_PER_DAY`, `MAX_OPEN_PROPOSALS` |
 | Page size for lists | 20, at most 50 | `DEFAULT_PAGE_SIZE`, `MAX_PAGE_SIZE` |
 | Units, details in a breakdown | 5,000 each | `MAX_BREAKDOWN_UNITS`, `MAX_BREAKDOWN_DETAILS` (`_shared/breakdown/limits.ts`) |
 | Questions in a breakdown | 200 | `MAX_BREAKDOWN_QUESTIONS` |
-| Breakdowns in progress | 5 | `MAX_OPEN_BREAKDOWNS` |
+| Breakdowns open at once | 5 | `MAX_OPEN_BREAKDOWNS` |
 | Findings in one call | 200 | `MAX_FINDINGS_PER_CALL` |
 | How long a pass is lent | 30 minutes | `PASS_LENT_MINUTES` |
+| Builds being made at once | 50 | `MAX_OPEN_MAKINGS` (`_shared/making/limits.ts`) |
 
 Ceilings are enforced in the database, because an edge function cannot be
 trusted to count across concurrent requests, and an in-memory counter does not
@@ -447,6 +465,7 @@ hold across instances.
 | Composed draft | As any draft |
 | Read log | 90 days |
 | Breakdown | Until the builder deletes it, or 90 days after it was last worked on (`BREAKDOWN_TTL_DAYS`) |
+| A build being made | Until the account is deleted. Steps not reached go when the build is deleted |
 
 ---
 

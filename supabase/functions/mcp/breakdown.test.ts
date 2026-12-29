@@ -200,7 +200,7 @@ Deno.test("RE-03: start_breakdown asks whose it is, starts one, and gives the fi
 
 Deno.test("RE-03: with nothing given, those in progress come back to be asked about", async () => {
   const s = new Store();
-  assertStringIncludes((await call(s, "start_breakdown", {})).text, "No breakdown in progress");
+  assertStringIncludes((await call(s, "start_breakdown", {})).text, "No breakdown to carry on");
   await call(s, "start_breakdown", START);
   const r = await call(s, "start_breakdown", {});
   assertEquals(r.out.in_progress.map((b: Any) => b.breakdown_id), [BD]);

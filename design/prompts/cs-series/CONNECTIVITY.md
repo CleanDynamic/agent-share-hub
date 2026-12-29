@@ -294,6 +294,12 @@ From the RE series (`design/prompts/re-series/`), for builds made from a finishe
 | Making | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
 | As expected, Not as expected, Not looked at, Skipped | What a Check showed the person making it. Never "passed" or "failed" |
 | Your version | What someone made from a build. It becomes a rebuild only when they post it |
+| Builds you're making | The private list of them, in Library. Not drafts and not rebuilds. The builder is never told who is making their build, or how it is going |
+| Prepared suggestion | A suggested edit of one step that a connected tool wrote. Private until its person reads both versions and presses Send suggestion |
+| Closest match | The first in a search: by the words typed, then newest. Never by likes, saves, rebuilds or who posted it |
+| Caught up | The time someone last pressed Mark as caught up, in Activity. What's new from people they follow starts there |
+
+How a build goes out and comes back: Make this with my AI, or Follow on this page, starts a making. It stops at every Check, with what the builder saw beside what they got. Post your version makes a draft with credit to the builder, and a person posts it. A suggestion is the small way back: one step, sent by a person, used or not by the builder.
 
 Never on screen, from the RE series: "forensic", "reverse engineer", "deconstruct", "ledger", "obligation", "unit", "home". Never "route" for this: that is the RT series' word.
 

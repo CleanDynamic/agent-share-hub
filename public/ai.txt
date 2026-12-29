@@ -9,6 +9,11 @@
 # With it, an AI can make a build from something its user has finished, as a draft
 # only that user sees. They post it themselves. A posted build says whether its
 # prompts were quoted from a session or written from the finished project.
+# It can also help its user make a posted build, one step at a time, stopping at
+# every Check. That stays private to them: the builder isn't told. What they
+# post is their own version, with credit to the builder.
+# Its search puts the closest match to the words typed first, then the newest.
+# Likes, saves, rebuilds and who posted something never change the order.
 
 User-agent: GPTBot
 Allow: /b/

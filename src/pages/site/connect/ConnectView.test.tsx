@@ -50,9 +50,9 @@ describe("ConnectView", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows.map((li) => li.textContent)).toEqual([
       "Send to your SourcesRaw sessions and files you chooseOn",
-      "Compose draftsFinished builds written by your AI, waiting for you to postOn",
-      "Read your SourcesLets it build from work other tools sent. Every read is loggedOff",
-      "Prepare posts and repliesSaved privately until you post themOff",
+      "Compose draftsBuilds your AI writes, waiting for you to post, and where you are in a build you're makingOn",
+      "Read your SourcesLets it read what other tools sent, your collections, and what's new from people you follow. Every read is loggedOff",
+      "Prepare posts and repliesWith suggested edits. Saved privately until you send themOff",
     ]);
     expect(within(list).queryByRole("switch")).toBeNull();
     expect(screen.getByText("It can never post, publish or read anyone else's drafts.")).toBeInTheDocument();

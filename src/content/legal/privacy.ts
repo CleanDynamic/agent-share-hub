@@ -123,6 +123,14 @@ export const privacy: LegalText = {
         },
         {
           kind: "p",
+          text: "When you make someone else's build while signed in, the site keeps your own copy of its steps from when you started, where you are, what you typed into it, the changes you made and what each Check showed you. It is visible only to you, and to the tools you connected. The builder never sees it and is not told that you are making their build. They hear only if you post your version or send a suggestion. Keys and passwords are removed, and something you type under a name like a key is not kept at all. Signed out, all of it stays in your browser.",
+        },
+        {
+          kind: "p",
+          text: "A suggestion your AI tool prepares is visible only to you until you send it. Then anyone who can read the build can read it.",
+        },
+        {
+          kind: "p",
           text: "A public build can be rebuilt by other people, quoted in a reply, and used to start a topic. You can turn off starting a topic from a build in the build's settings. The Terms explain what others can do with your public builds.",
         },
         {
@@ -247,6 +255,9 @@ export const privacy: LegalText = {
             ["Account and profile", "Until you delete your account in Settings › Your data. They leave the site at once."],
             ["Builds, drafts, topics, replies and comments", "Until you delete them or delete your account."],
             ["A breakdown of a project, made by your AI tool", "Until you delete it on Drafts, delete your account, or 90 days pass with nobody working on it."],
+            ["What you keep while making someone else's build", "Until you delete your account. Putting it away takes it off your list. If the builder deletes the build, the steps you had not reached go at once."],
+            ["A post, reply or suggestion your AI tool prepared", "It can be sent for 7 days. {{NEED: when expired ones are deleted}}"],
+            ["When you last pressed Mark as caught up", "One time, replaced each time you press it, until you delete your account."],
             ["Messages", "Until they are deleted. {{NEED: retention period}}"],
             ["Imports sent from your AI tool and not yet reviewed", "They are marked as expired after 7 days. {{NEED: when expired imports are deleted}}"],
             ["Reports", "{{NEED: retention period}}"],

@@ -17,9 +17,9 @@ export const CONNECT_COPY = {
   /** What each switch means, under its name on Connect and on the consent screen. */
   switchLines: {
     sources_write: "Raw sessions and files you choose",
-    drafts_write: "Finished builds written by your AI, waiting for you to post",
-    sources_read: "Lets it build from work other tools sent. Every read is logged",
-    proposals_write: "Saved privately until you post them",
+    drafts_write: "Builds your AI writes, waiting for you to post, and where you are in a build you're making",
+    sources_read: "Lets it read what other tools sent, your collections, and what's new from people you follow. Every read is logged",
+    proposals_write: "With suggested edits. Saved privately until you send them",
   } satisfies Record<Scope, string>,
   never: "It can never post, publish or read anyone else's drafts.",
   /** Signed out, under the switches: they are information until there is an account to set them on. */

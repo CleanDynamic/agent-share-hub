@@ -18,7 +18,7 @@ The script for this skill is `scripts/openbuilds-local.mjs`, in this skill's fol
 
 For "put this on OpenBuilds so someone else can make it", or any finished project without a word about its sessions. How it is done is on the server, in one copy: `openbuilds_get_build_format`, part "method". Read it first and follow it. This section is only what a coding tool adds.
 
-**1. Start.** Ask whether it is theirs to share. Then `openbuilds_start_breakdown`. If a breakdown of it is already in progress, carry that one on.
+**1. Start.** Ask whether it is theirs to share. Then `openbuilds_start_breakdown`. If a breakdown of it has already been started, carry that one on.
 
 **2. List every file with the script,** never from memory:
 

@@ -61,7 +61,7 @@ describe("the consent screen's switches", () => {
     const names = within(list).getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
     expect(names).toEqual(["Send to your Sources", "Compose drafts", "Read your Sources", "Prepare posts and replies"]);
     expect(within(list).getAllByRole("switch").map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true", "false", "false"]);
-    expect(screen.getByText("Lets it build from work other tools sent. Every read is logged")).toBeTruthy();
+    expect(screen.getByText("Lets it read what other tools sent, your collections, and what's new from people you follow. Every read is logged")).toBeTruthy();
     expect(screen.getByTestId("consent-switches")).toHaveTextContent("It can never post, publish or read anyone else's drafts.");
   });
 

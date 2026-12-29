@@ -149,7 +149,7 @@ export const FORMAT_PROMPTS: readonly FormatPrompt[] = [
     "Reads a project the builder has finished, subject by subject, and writes the build someone else can follow to make it again.",
     [
       "Ask the builder what the finished thing is and where it is, if they have not said, and whether it is theirs to share.",
-      "Call openbuilds_start_breakdown with nothing to see any breakdown in progress. Ask which to carry on, or start one.",
+      "Call openbuilds_start_breakdown with nothing to see any breakdown to carry on. Ask which to carry on, or start one.",
       'Call openbuilds_get_build_format with part "method" and read it.',
       "Do the pass you were given. Record what you find with openbuilds_record_findings as you go, and finish the pass. Tell the builder the line it returns.",
       "Call openbuilds_next_pass and do the next, until nothing is left. Where you can start agents, ask for several and give each its own.",

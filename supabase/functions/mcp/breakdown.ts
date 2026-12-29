@@ -78,20 +78,20 @@ export const ERR_BREAKDOWN_NOT_LIVE =
   'each unit, detail, question and the step that holds each detail. Follow the method in order with openbuilds_get_build_format, part "method". ' +
   "openbuilds_check_build and openbuilds_create_draft work as they do now.";
 export const ERR_BREAKDOWN_NOT_FOUND =
-  "No breakdown with that id belongs to this account. Call openbuilds_start_breakdown with nothing to see those in progress.";
+  "No breakdown with that id belongs to this account. Call openbuilds_start_breakdown with nothing to see those to carry on.";
 export const ERR_PASS_NOT_FOUND =
   "That pass isn't in this breakdown: it ran out more than a day ago, or it belongs to another. Findings can be recorded without a pass_id. Call openbuilds_next_pass for the next one.";
 export const ERR_BREAKDOWN_POSTED = "The build made from this breakdown is posted, so nothing more can be recorded in it. Start a new one for a new build.";
 export const ERR_BREAKDOWN_OTHER_TOOL =
   `Another of the builder's tools started this breakdown. ${errSwitchOff("sources:read")}`;
 export const errOpenBreakdowns = (limit: number) =>
-  `${limit} breakdowns are in progress, which is the most. Carry one on with its breakdown_id, or ask the builder to delete one on ${DRAFTS_HTTPS_URL}.`;
+  `${limit} breakdowns are open, which is the most. Carry one on with its breakdown_id, or ask the builder to delete one on ${DRAFTS_HTTPS_URL}.`;
 export const ERR_BREAKDOWN_BAD = "That didn't fit what a breakdown takes, and nothing was recorded. Check the keys, the lengths and the values the input allows.";
 export const errTooManyFindings = (sent: number, limit: number) => `That is ${sent} findings in one call. The limit is ${limit}. Send them in smaller calls; nothing was recorded.`;
 export const ERR_NOT_THEIRS =
   "A breakdown is only for work the builder has the right to share. Ask them. Not for an app, site or repository that isn't theirs.";
 export const ERR_START_INCOMPLETE =
-  "To start a breakdown, pass what (what the finished thing is), kind and theirs_to_share: true, once the builder has said so. To carry one on, pass its breakdown_id alone. Pass nothing to see those in progress.";
+  "To start a breakdown, pass what (what the finished thing is), kind and theirs_to_share: true, once the builder has said so. To carry one on, pass its breakdown_id alone. Pass nothing to see those to carry on.";
 export const ERR_BREAKDOWN_APPROACH =
   'A breakdown goes with a build made from the output, and this document\'s approach isn\'t "from_output". Set approach, or leave breakdown_id out.';
 /** Nothing was stored: what is open, and how to go on. The list and the next pass follow it. */
