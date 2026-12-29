@@ -54,6 +54,10 @@ export const SOURCES: readonly Source[] = [
   { key: "breakdown_units", table: "breakdown_units", by: "user_id", newer: true, columns: "breakdown_id, key, area, kind, name, state, reason, nothing_here" },
   { key: "breakdown_details", table: "breakdown_details", by: "user_id", newer: true, columns: "breakdown_id, key, subject, text, exact, known, from_units, against_units, decided, home_how, home_in, home_why" },
   { key: "breakdown_questions", table: "breakdown_questions", by: "user_id", newer: true, columns: "breakdown_id, key, text, guess, details, answer, answered_by, answered_at" },
+  // RE-12: what they are making from someone's build, and what they did with each step. The step's own copy is its builder's words, so it
+  // stays out, as a repost's does: the file says which step.
+  { key: "makings", table: "makings", by: "user_id", newer: true, columns: "id, build_id, title, builder, what, what_key, what_name, place, tool, wants, variables, state, on_step, step_count, created_at, worked_at" },
+  { key: "making_steps", table: "making_steps", by: "user_id", newer: true, columns: "making_id, at, number, step_id, type, title, session, reached_at, done_at, changes, outcome, got, said_by, went_on" },
 ];
 
 /** No such table: Postgres 42P01 or PostgREST PGRST205. Never by its words. */
