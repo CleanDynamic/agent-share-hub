@@ -144,4 +144,18 @@ test.describe("Activity, live and read", () => {
     expect(patch.query).toContain("is_read=eq.false");
     await expectBadge(page, 0);
   });
+
+  test("RE-17: Mark as caught up keeps one time, and reads no notification", async ({ page }) => {
+    const stub = await installSupabaseStub(page, seed(), { applyPatches: true });
+    await page.goto("/notifications?frame=site");
+    await page.route("**/rest/v1/rpc/mark_caught_up", (route) => route.fulfill({ json: new Date().toISOString(), headers: { "access-control-allow-origin": "*" } }));
+    const line = page.getByTestId("activity-caught-up");
+    await expect(line).toContainText("Ask your AI what's new from people you follow");
+    const press = line.getByRole("button", { name: "Mark as caught up" });
+    if (isPhone(page)) expect((await press.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    if (process.env.SHOTS) await page.screenshot({ path: `test-results/your-ai/13-activity-${isPhone(page) ? "390" : "1440"}.png` });
+    await press.click();
+    await expect(line).toContainText("You caught up just now.");
+    expect(stub.patched("notifications")).toEqual([]);
+  });
 });

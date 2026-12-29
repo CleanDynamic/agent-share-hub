@@ -87,7 +87,7 @@ export interface HubRead {
   tool: string | null;
   sourceIds: string[];
   groupId: string | null;
-  /** Which read (MC-08, MC-14, RE-02, RE-06, RE-12): list_my_work, list_sources, get_source, list_notifications, get_notification_context, breakdown, draft, making. */
+  /** Which read (MC-08, MC-14, RE-02, RE-06, RE-12, RE-17): list_my_work, list_sources, get_source, list_notifications, get_notification_context, breakdown, draft, making, get_feed, collection. */
   kind: string | null;
   at: string;
 }

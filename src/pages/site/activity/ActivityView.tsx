@@ -102,6 +102,8 @@ export interface ActivityViewProps {
   onMute?: (row: ActivityRow, mute: boolean) => void;
   /** CN-09 H14: Mute (or unmute) the thread a row is in. */
   onMuteThread?: (row: ActivityRow, mute: boolean) => void;
+  /** RE-17: when they last caught up with the people they follow, and the press that says so now. Without it nothing is drawn. */
+  caughtUp?: { at: string | null; saving: boolean; onMark: () => void };
 }
 
 /* ── the kinds ── */
@@ -472,6 +474,19 @@ function Head({ unread, live, onMarkAllRead, phone }: { unread: number | null; l
   );
 }
 
+/** RE-17: where their AI starts when they ask what's new. One line and one press; reading never moves it. */
+function CaughtUpLine({ caughtUp, now, phone }: { caughtUp: NonNullable<ActivityViewProps["caughtUp"]>; now: number; phone: boolean }) {
+  const ago = caughtUp.at ? shortAgo(caughtUp.at, now) : null;
+  return (
+    <div data-testid="activity-caught-up" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: `${phone ? 12 : 0}px ${PAD}px 8px` }}>
+      <p style={text(13, 400, t.text2, { margin: 0, flex: "1 1 240px", minWidth: 0 })}>{ago ? ACTIVITY_COPY.caughtUpAt(ago) : ACTIVITY_COPY.caughtUpNever}</p>
+      <Button variant="secondary" size={phone ? 44 : 32} fontSize={13} disabled={caughtUp.saving} onClick={caughtUp.onMark}>
+        {ACTIVITY_COPY.markCaughtUp}
+      </Button>
+    </div>
+  );
+}
+
 /* ── the side ── */
 
 /** The people in this week's rows, newest first, each once. */
@@ -553,7 +568,7 @@ const PHONE_PILLS: readonly { value: string; label: string; kinds: readonly Acti
 ];
 
 function Layout(props: ActivityViewProps) {
-  const { now, list, unread, live, kindCounts, writeError, onOpen, onMarkAllRead, onMute, onMuteThread } = props;
+  const { now, list, unread, live, kindCounts, writeError, onOpen, onMarkAllRead, onMute, onMuteThread, caughtUp } = props;
   useColumnPanels(true);
   const phone = useIsPhone();
   usePhoneRowLine(phone);
@@ -568,6 +583,7 @@ function Layout(props: ActivityViewProps) {
       {/* On a phone the pill row comes first: it sits right under the top bar and carries the structural line. */}
       {phone ? <div style={PHONE_ROW_STYLE}><PhonePills docked label="Show" pills={pills} value={pill} onChange={setPill} /></div> : null}
       <Head unread={unread} live={live} onMarkAllRead={onMarkAllRead} phone={phone} />
+      {caughtUp ? <CaughtUpLine caughtUp={caughtUp} now={now} phone={phone} /> : null}
       {writeError ? (
         <div style={{ padding: `0 ${PAD}px` }}>
           <WriteFailed failure={writeError} />

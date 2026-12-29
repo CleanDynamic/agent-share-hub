@@ -67,6 +67,7 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_next_step: ["drafts:write"],
   openbuilds_record_step: ["drafts:write"],
   openbuilds_list_my_work: ["sources:read", "drafts:write"],
+  openbuilds_get_feed: ["sources:read"],
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],
   // RE-06: a draft's own words, so it is a read of the builder's material.

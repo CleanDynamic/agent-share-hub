@@ -105,9 +105,9 @@ export function fenceFor(text: string): string {
 // -----------------------------------------------------------------------------
 
 export const LIST_MY_WORK_DESCRIPTION =
-  `Lists the builder's own work on ${SITE_NAME}: their drafts, their posted builds and, with Read your Sources, the ` +
-  "groups of sources the hub thinks belong to one build, each with its id, title and counts. Use it first when the " +
-  "builder asks you to find builds in their work, improve a draft or compose from a group. It needs Compose drafts or " +
+  `Lists the builder's own work on ${SITE_NAME}: their drafts, their posted builds, their collections and, with Read your Sources, ` +
+  "the groups of sources the hub thinks belong to one build, each with its id, title and counts. Use it first when the " +
+  "builder asks you to find builds in their work, improve a draft, compose from a group or use a collection of theirs. It needs Compose drafts or " +
   "Read your Sources turned on for this tool; groups need Read your Sources. Every call is logged where the builder " +
   "sees it. It never returns a build's content or a source's text, never lists anyone else's work and never changes " +
   "anything. It returns one page of each list with total_count, has_more and next_offset; see outputSchema.";

@@ -111,6 +111,7 @@ const TOOLS = [
   "openbuilds_check_breakdown",
   "openbuilds_get_breakdown",
   "openbuilds_list_my_work",
+  "openbuilds_get_feed",
   "openbuilds_list_sources",
   "openbuilds_get_source",
   "openbuilds_group_sources",
@@ -809,7 +810,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the thirty-six tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the thirty-seven tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -828,6 +829,7 @@ Deno.test("every tool carries the four annotations from the contract's table", a
     "openbuilds_check_breakdown",
     "openbuilds_get_breakdown",
     "openbuilds_list_my_work",
+    "openbuilds_get_feed",
     "openbuilds_list_sources",
     "openbuilds_get_source",
     "openbuilds_search",
@@ -878,7 +880,7 @@ Deno.test("get_import_status, get_build_format, MC-08's three reads, RE-06's one
   assertEquals(status?._meta, { "anthropic/maxResultSizeChars": 20000 });
   const format = tools.find((t) => t.name === "openbuilds_get_build_format");
   assertEquals(format?._meta, { "anthropic/maxResultSizeChars": FORMAT_RESULT_MAX_CHARS });
-  const hubReads = ["openbuilds_list_my_work", "openbuilds_list_sources", "openbuilds_get_source", "openbuilds_get_draft"];
+  const hubReads = ["openbuilds_list_my_work", "openbuilds_get_feed", "openbuilds_list_sources", "openbuilds_get_source", "openbuilds_get_draft"];
   for (const name of hubReads) {
     assertEquals(tools.find((t) => t.name === name)?._meta, { "anthropic/maxResultSizeChars": HUB_RESULT_MAX_CHARS }, name);
   }
@@ -4204,6 +4206,7 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_next_step: "Returns the next step of a build the person is making",
     openbuilds_record_step: "Records what was done with one step of a build being made",
     openbuilds_list_my_work: "Lists the builder's own work",
+    openbuilds_get_feed: "Lists what the people this person follows on OpenBuilds.ai have posted",
     openbuilds_list_sources: "Lists the builder's Sources",
     openbuilds_get_source: "Returns the text of one of the builder's sources",
     openbuilds_group_sources: "Puts some of the builder's sources together in a group",
@@ -4472,7 +4475,7 @@ Deno.test("MC-04: the format's eleven files are resources, read as they are, cac
 
 Deno.test("MC-04: each ready-made prompt asks for the format first, quoted prompts and gaps, and names only tools this server has", async () => {
   const tools = new Set((await listTools()).map((t) => t.name as string));
-  assertEquals(FORMAT_PROMPTS.map((p) => p.title), ["Make a build from something finished", "Make this build with me", "Find builds in my work", "Compose a build", "Curate my sessions", "Improve my draft", "Send this raw"]);
+  assertEquals(FORMAT_PROMPTS.map((p) => p.title), ["Make a build from something finished", "Make this build with me", "What's new for me", "Find builds in my work", "Compose a build", "Curate my sessions", "Improve my draft", "Send this raw"]);
   for (const p of FORMAT_PROMPTS) {
     const payload = await ask(rpc("prompts/get", { name: p.name }));
     const messages = (payload.result as { messages: Array<{ role: string; content: { text: string } }> }).messages;
@@ -4480,16 +4483,20 @@ Deno.test("MC-04: each ready-made prompt asks for the format first, quoted promp
     assertEquals(messages[0].content.text, p.text, p.name);
     const named: string[] = p.text.match(/openbuilds_[a-z_]+/g) ?? [];
     // RE-04: a finished project starts with its breakdown, and compose_build says so before anything else.
-    const first = ["make_from_output", "compose_build"].includes(p.name) ? "openbuilds_start_breakdown" : p.name === "make_build" ? "openbuilds_start_making" : "openbuilds_get_build_format";
+    const first = ["make_from_output", "compose_build"].includes(p.name) ? "openbuilds_start_breakdown" : p.name === "make_build" ? "openbuilds_start_making" : p.name === "catch_up" ? "openbuilds_get_feed" : "openbuilds_get_build_format";
     assertEquals(named[0], first, `${p.name} says where to start`);
-    assert(named.includes("openbuilds_get_build_format"), `${p.name} asks for the format`);
+    // RE-17: what's new is read, never written, so it needs no format and has no gaps.
+    if (p.name !== "catch_up") {
+      assert(named.includes("openbuilds_get_build_format"), `${p.name} asks for the format`);
+      assert(/gap/i.test(p.text), `${p.name} asks for gaps`);
+    }
     for (const tool of named) assert(tools.has(tool), `${p.name} names ${tool}, which this server does not have`);
     if (p.name === "make_from_output") {
       assert(!/quote every|rebuilt/i.test(p.text), "the rules for recording what happened aren't given to a finished project");
       assertStringIncludes(p.text, "Never drop a detail");
-    } else if (p.name === "make_build") assertStringIncludes(p.text, "Send each prompt as it is written");
+    } else if (p.name === "catch_up") assertStringIncludes(p.text, "Never send their project, or a summary of it, to find out");
+    else if (p.name === "make_build") assertStringIncludes(p.text, "Send each prompt as it is written");
     else assert(/quot/i.test(p.text) || p.text.includes(RAW_SEND_INSTRUCTION), `${p.name} asks for prompts as their sources hold them`);
-    assert(/gap/i.test(p.text), `${p.name} asks for gaps`);
     assert(!/\bpublish(es)? it\b|\bpress post\b/i.test(p.text.replace(/presses Post on/g, "")), `${p.name} never posts`);
   }
 });

@@ -237,6 +237,10 @@ export const ACTIVITY_COPY = {
   mute: "Mute this build",
   unmute: "Unmute this build",
   rowOptions: "Options for this row",
+  /** RE-17: what's new from people they follow, in their AI. */
+  caughtUpNever: "Ask your AI what's new from people you follow. Press this when you've seen it, and next time it starts from there.",
+  caughtUpAt: (ago: string) => `You caught up ${ago === "now" ? "just now" : `${ago} ago`}. When you ask your AI what's new from people you follow, it starts from there.`,
+  markCaughtUp: "Mark as caught up",
 } as const;
 
 /** Why this person got the row. A saver of a build (a node or collection row) is told only what a saver hears. */

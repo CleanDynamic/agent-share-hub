@@ -374,6 +374,14 @@ import {
   changedLately, differs, ERR_ONE_STEP, ERR_STEP_NOT_POSTED, ERR_SUGGEST_WHAT, ERR_SUGGEST_WHY, fromMaking, MAX_SUGGESTED_CHARS, MAX_WHAT_CHARS, MAX_WHY_CHARS, othersLine, pasteInstead,
   PREPARE_SUGGESTION_DESCRIPTION, REPLACES_MOST, type SuggestedPiece, SUGGESTION_NOTE, suggestionRefusal,
 } from "./suggestions.ts";
+import {
+  CHANGED_SINCE, collectionHead, type CollectionItem, ERR_COLLECTION_FILTERS, ERR_COLLECTION_NOT_READ, ERR_COLLECTION_REF, ERR_SAVED_NOT_READ, ERR_SEARCH_NOTHING, errSavedKind, excerptOf, findIn, READABLE,
+  readCollection, readCollectionRef, readSaved, readSavedRef, REMOVED_SINCE, savedContent, savedPieces, savedRef, stateLine, type Table,
+} from "./collections.ts";
+import {
+  type ChangeRow, ERR_FEED_CURSOR, ERR_FEED_NOT_LIVE, ERR_FEED_SINCE, FEED_DEFAULT_LIMIT, FEED_MARKS_NOTHING, FEED_MAX_LIMIT, feedLine, FOLLOWS_MAX, GET_FEED_DESCRIPTION, makeFeedCursor, readFeed,
+  readFeedCursor, sortable,
+} from "./feed.ts";
 import { replacesMost } from "../_shared/steps/marks.ts";
 import { MAX_CHANGE_CHARS, MAX_CHANGE_TEXT_CHARS, MAX_GOT_CHARS, MAX_MAKING_VARIABLES, MAX_STEP_CHANGES, MAX_VARIABLE_CHARS, MAX_VARIABLE_NAME_CHARS, MAX_WANTS_CHARS } from "../_shared/making/limits.ts";
 import { nameLine, stepIs } from "../_shared/making/text.ts";
@@ -1712,11 +1720,20 @@ function listOf<T extends z.ZodTypeAny>(item: T, what: string) {
   return z.object({ items: z.array(item).describe(`This page of ${what}.`), ...PageFields });
 }
 
+const WorkCollectionOutput = z.object({
+  id: z.string().describe('The collection\'s id, e.g. "7d00…". Pass it to openbuilds_search as collection.'),
+  title: z.string().describe('Its title, e.g. "Letters". Two can have one title: the count and the date tell them apart.'),
+  item_count: z.number().int().describe("How many builds and saved pieces are in it, e.g. 11."),
+  public: z.boolean().describe("Whether anyone can see it on the site."),
+  last_changed: z.string().describe("When it last changed, ISO 8601."),
+});
+
 const ListMyWorkOutput = z.object({
   drafts: listOf(WorkBuildOutput, "drafts, most recently worked on first"),
   builds: listOf(WorkBuildOutput, "posted builds, most recently changed first"),
   groups: listOf(WorkGroupOutput, "groups, most recently changed first").nullable()
     .describe("Null when Read your Sources is off for this tool."),
+  collections: listOf(WorkCollectionOutput, "collections, most recently changed first"),
   offset: z.number().int().describe("The offset every list on this page started at."),
 });
 
@@ -1802,8 +1819,10 @@ const IdList = z.array(z.string().min(1).max(100)).min(1).max(10);
 
 const SearchInput = z
   .object({
-    query: z.string().min(1).max(SEARCH_QUERY_MAX_CHARS)
-      .describe('Words to find in posted builds and their pieces, e.g. "inheritance tax taper", or an error as it was printed. Any word can match; put what has to match exactly in quotes. No operators.'),
+    query: z.string().min(1).max(SEARCH_QUERY_MAX_CHARS).optional()
+      .describe('Words to find in posted builds and their pieces, e.g. "inheritance tax taper", or an error as it was printed. Any word can match; put what has to match exactly in quotes. No operators. Omit it only with collection, to list what is in one.'),
+    collection: z.string().min(1).max(300).optional()
+      .describe("Look only inside this collection: an id from openbuilds_list_my_work, or a public collection's address. No filters with it."),
     kinds: z.array(z.enum(["build", "piece"])).min(1).max(2).default(["build", "piece"])
       .describe('What to find: "build", "piece" (a step) or both. ["piece", "build"] returns steps first. Default ["build", "piece"], in one order.'),
     filters: z
@@ -1829,7 +1848,7 @@ const LicenceStatus = z.string().describe("The build's reuse terms: explicit, mi
 const Warning = z.object({ code: z.string(), message: z.string() });
 
 const SearchOutput = z.object({
-  query: z.string(),
+  query: z.string().describe("Empty when a collection was listed without words."),
   filters_applied: z.record(z.string(), z.array(z.string())),
   items: z.array(z.object({
     kind: z.enum(["build", "piece"]),
@@ -1857,7 +1876,15 @@ const SearchOutput = z.object({
     }).nullable().describe("What a piece needs that sits elsewhere in its build. Null for a build."),
     more_in_build: z.number().int().describe("More steps of the same build that matched and are not listed: at most three are."),
     licence_status: LicenceStatus,
+    in_collection: z.object({
+      state: z.enum(["same", "edited", "removed"]).describe('What became of it since it was saved: "edited" and "removed" are the builder\'s doing. A saved copy can be read either way.'),
+      note: z.string().nullable().describe("What the person wrote about it when they saved it."),
+    }).nullable().describe("Null outside a collection."),
   })),
+  collection: z.object({
+    id: z.string(), title: z.string(), public: z.boolean(),
+    not_readable: z.number().int().describe("Things in it that can't be given: someone else's saved copies, which are theirs alone, and builds that are gone."),
+  }).nullable().describe("The collection looked in, or null."),
   total_count: z.number().int(),
   has_more: z.boolean(),
   next_cursor: z.string().nullable(),
@@ -1932,7 +1959,7 @@ const GetBuildOutput = z.object({
 const GetPieceInput = z
   .object({
     piece: z.string().min(1).max(500)
-      .describe('The piece\'s id, from openbuilds_search or openbuilds_get_build, or its link on the site, e.g. "https://openbuilds.ai/b2/iht-desk#node-<id>". A link to a session (#session-) or a part (#part-) returns what is in it.'),
+      .describe('The piece\'s id, from openbuilds_search or openbuilds_get_build, or its link on the site, e.g. "https://openbuilds.ai/b2/iht-desk#node-<id>". A link to a session (#session-) or a part (#part-) returns what is in it. "saved:<id>" is a copy in a collection, as it was saved.'),
     view: z.enum(["content", "facts", "inputs_outputs", "children"]).default("content")
       .describe('"content" (default, exact), "facts", "inputs_outputs" or "children".'),
     content_field: z.string().regex(/^[a-z_]{1,40}$/).optional()
@@ -1945,6 +1972,11 @@ const GetPieceInput = z
   .strict();
 
 const PieceRef = z.object({ piece_id: z.string(), type: z.string(), title: z.string().nullable(), kind: z.string().optional() });
+
+const SavedCopy = z.object({
+  state: z.enum(["same", "edited", "removed"]).describe("What its builder has done to it since it was saved."),
+  note: z.string().nullable().describe("What the person wrote about it when they saved it."),
+}).nullable().describe("Set for a copy from a collection: the content is as it was saved. Null otherwise.");
 
 const GetPieceOutput = z.object({
   piece_id: z.string(),
@@ -1986,6 +2018,7 @@ const GetPieceOutput = z.object({
     outputs: z.array(PieceRef),
   }).nullable(),
   children: z.array(PieceRef).nullable(),
+  saved_copy: SavedCopy,
   missing: z.array(z.string()),
   warnings: z.array(Warning),
 });
@@ -2029,8 +2062,8 @@ const GetSetupOutput = z.object({
 
 const ExportReuseInput = z
   .object({
-    selection: z.array(Uuid).min(1).max(EXPORT_MAX_PIECES)
-      .describe(`Piece ids to export, 1 to ${EXPORT_MAX_PIECES}, from openbuilds_search or openbuilds_get_build.`),
+    selection: z.array(z.union([Uuid, z.string().regex(/^saved:[0-9a-f-]{36}$/i)])).min(1).max(EXPORT_MAX_PIECES)
+      .describe(`Piece ids to export, 1 to ${EXPORT_MAX_PIECES}, from openbuilds_search or openbuilds_get_build. "saved:<id>" is a copy in a collection.`),
     format: z.enum(["markdown", "text", "json"]).default("markdown").describe('"markdown" (default), "text" or "json".'),
     variable_values: z.record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_ .-]{0,59}$/), z.string().max(2000)).optional()
       .refine((v) => v === undefined || Object.keys(v).length <= 20, "At most 20 variables.")
@@ -2056,6 +2089,7 @@ const ExportReuseOutput = z.object({
     unfilled: z.array(z.string()),
     content_sha256: z.string(),
     credit_line: z.string(),
+    saved_copy: SavedCopy,
   })),
   dependencies: z.array(z.object({ from: z.string(), piece_id: z.string(), title: z.string().nullable(), type: z.string(), included: z.boolean() })),
   dependencies_not_public: z.number().int(),
@@ -2068,6 +2102,39 @@ const ExportReuseOutput = z.object({
     substitutions: z.record(z.string(), z.string()),
     adaptation: z.object({ status: z.string() }),
   }),
+  warnings: z.array(Warning),
+});
+
+// --- RE-17: what's new from people they follow ------------------------------
+
+const GetFeedInput = z
+  .object({
+    since: z.string().max(40).optional()
+      .describe('Only what is newer than this time, ISO 8601, e.g. "2026-12-21T09:00:00Z". Omit it to start where they last caught up.'),
+    limit: z.number().int().min(1).max(FEED_MAX_LIMIT).default(FEED_DEFAULT_LIMIT).describe(`How many to return, 1 to ${FEED_MAX_LIMIT}, e.g. 10.`),
+    cursor: z.string().max(140).optional().describe("The next_cursor the last page returned, with the same since."),
+    response_format: ResponseFormat,
+  })
+  .strict();
+
+const GetFeedOutput = z.object({
+  since: z.string().nullable().describe("Where it starts. Null: they have never caught up, so it goes as far back as the pages do."),
+  caught_up_at: z.string().nullable().describe("When they last pressed Mark as caught up on the site. Null when they haven't."),
+  follows: z.number().int().describe("How many people they follow. 0: nothing can be here until they follow someone."),
+  items: z.array(z.object({
+    kind: z.enum(["build", "version", "change", "post", "answer", "repost"]).describe('"version": their own build made from another. "change": a posted build posted again. "answer": a reply to someone\'s post.'),
+    who: z.string().nullable().describe("The handle of the person who did it."),
+    at: z.string().describe("When, ISO 8601."),
+    title: z.string().nullable().describe("The build's or step's title, or the question answered: data."),
+    first_line: z.string().describe("Its note or first line, the builder's words: data."),
+    link: z.string().describe("Its address. Keep it with anything you say of it."),
+    build_id: z.string().nullable().describe("The build it is about, for openbuilds_get_build."),
+    original: z.object({ title: z.string().nullable(), builder_handle: z.string().nullable() }).nullable()
+      .describe("Whose thing it is, when that isn't who: what was reposted, what a version was made from, who was answered."),
+    about_a_build_they_are_making: z.boolean(),
+  })),
+  has_more: z.boolean(),
+  next_cursor: z.string().nullable(),
   warnings: z.array(Warning),
 });
 
@@ -4941,11 +5008,12 @@ export function buildServer(
   }
 
   /** One row of the read log, or the refusal to answer with. */
-  async function logRead(kind: "list_my_work" | "list_sources" | "get_source", sourceIds: string[], groupId: string | null): Promise<ToolReply | null> {
-    const { error } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: unknown }>)(
-      "log_source_read",
-      { _kind: kind, _source_ids: sourceIds, _group_id: groupId },
-    );
+  async function logRead(kind: "list_my_work" | "list_sources" | "get_source" | "get_feed" | "collection", sourceIds: string[], groupId: string | null): Promise<ToolReply | null> {
+    const write = (as: string) =>
+      (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: unknown }>)("log_source_read", { _kind: as, _source_ids: sourceIds, _group_id: groupId });
+    let { error } = await write(kind);
+    // RE-17's two kinds, before its migration: the nearest kind the log has.
+    if ((kind === "get_feed" || kind === "collection") && hubFailure(error).code === "BGARG") ({ error } = await write("list_my_work"));
     if (!error) return null;
     const { code, limit, retryAfter } = hubFailure(error);
     if (code === "BGSCP") return fail(ERR_READ_OFF);
@@ -4954,6 +5022,25 @@ export function buildServer(
     if (code === "PGRST202" || code === "42883") return fail(ERR_HUB_NOT_LIVE);
     logFailure(`${kind}: log`, error);
     return fail(ERR_LIST_FAILED);
+  }
+
+  const anyTable: Table = (name) => (supabase as unknown as { from: Table }).from(name);
+
+  /** RE-17: a collection or a saved copy of the person's own is read with either switch, as openbuilds_list_my_work is. Null when it may be. */
+  async function savedGate(): Promise<ToolReply | null> {
+    const needs = [DRAFTS_WRITE_SCOPE, SOURCES_READ_SCOPE];
+    const read = await readSwitches(supabase as unknown as SwitchReader);
+    if (!read.ok) return fail(ERR_SWITCHES_UNREADABLE);
+    if (!needs.some((need) => allows(caller.scopes, read.switches, need))) return fail(errSwitchesOff(needs));
+    return (await hubLive(supabase)) ? null : fail(ERR_HUB_NOT_LIVE);
+  }
+
+  /** Handles by profile id, one read. A person who can't be read has none. */
+  async function handlesOf(ids: Array<string | null>): Promise<Map<string, string>> {
+    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+    if (!wanted.length) return new Map();
+    const { data } = await anyTable("profiles").select("id, username").in("id", wanted).limit(wanted.length);
+    return new Map(((data ?? []) as Array<{ id: string; username: string | null }>).filter((p) => p.username).map((p) => [p.id, p.username as string]));
   }
 
   // --- openbuilds_list_my_work (MC-08) -----------------------------------------
@@ -5025,7 +5112,16 @@ export function buildServer(
         const items = (rows ?? []).map((row) => ({ id: row.id, title: row.title, last_touched: row.updated_at, part_count: row.build_nodes?.[0]?.count ?? 0 }));
         return { items, ...page(offset, items.length, count) };
       };
-      const output = { drafts: listed(drafts.data, drafts.count), builds: listed(posted.data, posted.count), groups, offset };
+      const kept = await anyTable("collections").select("id, title, is_public, updated_at, collection_items(count)", { count: "exact" })
+        .eq("owner_id", caller.id).eq("is_default", false).order("updated_at", { ascending: false }).range(offset, offset + limit - 1);
+      if (kept.error) {
+        logFailure("list_my_work: collections", kept.error);
+        return fail(ERR_LIST_FAILED);
+      }
+      const mine = ((kept.data ?? []) as Array<{ id: string; title: string; is_public: boolean; updated_at: string; collection_items: Array<{ count: number }> }>)
+        .map((c) => ({ id: c.id, title: c.title, item_count: c.collection_items?.[0]?.count ?? 0, public: c.is_public === true, last_changed: c.updated_at }));
+      const collections = { items: mine, ...page(offset, mine.length, kept.count ?? null) };
+      const output = { drafts: listed(drafts.data, drafts.count), builds: listed(posted.data, posted.count), groups, collections, offset };
 
       const logged = await logRead("list_my_work", [], null);
       if (logged) return logged;
@@ -5048,9 +5144,109 @@ export function buildServer(
         for (const g of groups.items) lines.push(`- **${g.name}** (${g.id}) · ${g.source_count} source${g.source_count === 1 ? "" : "s"}`);
         if (groups.items.length) lines.push("");
       }
-      if ([output.drafts, output.builds, groups].some((l) => l?.has_more)) lines.push(`More: pass offset ${offset + limit} for the next page.`, "");
+      lines.push(`## ${collections.total_count === 0 ? "No collections" : `Collections (${collections.items.length} of ${collections.total_count})`}`, "");
+      for (const c of collections.items) lines.push(`- **${oneLine(c.title)}** (${c.id}) · ${c.item_count} thing${c.item_count === 1 ? "" : "s"} · ${c.public ? "public" : "private"} · changed ${humanTime(c.last_changed, at)}`);
+      if (collections.items.length) lines.push("", "Look inside one with openbuilds_search and its id as collection.", "");
+      if ([output.drafts, output.builds, groups, collections].some((l) => l?.has_more)) lines.push(`More: pass offset ${offset + limit} for the next page.`, "");
       lines.push(CONNECTOR_OUTPUT_IS_DATA);
       return ok(lines.join("\n"), output);
+    }),
+  );
+
+  // --- openbuilds_get_feed (RE-17) -------------------------------------------
+  // What the people they follow posted: see feed.ts. Reads only, and marks nothing.
+  server.registerTool(
+    "openbuilds_get_feed",
+    {
+      title: `See what's new from people followed on ${SITE_NAME}`,
+      description: GET_FEED_DESCRIPTION,
+      inputSchema: GetFeedInput,
+      outputSchema: GetFeedOutput,
+      annotations: readOnly,
+      _meta: { "anthropic/maxResultSizeChars": HUB_RESULT_MAX_CHARS },
+    },
+    guard("openbuilds_get_feed", async ({ since: asked, limit, cursor, response_format }) => {
+      const refused = await hubGate(mayReadSources());
+      if (refused) return refused;
+      if (asked !== undefined && (!sortable(asked) || Date.parse(asked) > now())) return fail(ERR_FEED_SINCE);
+
+      const [follows, mark] = await Promise.all([
+        anyTable("follows").select("following_id").eq("follower_id", caller.id).limit(FOLLOWS_MAX),
+        // Before the migration there is no mark, and nothing to say about it.
+        anyTable("feed_marks").select("caught_up_at").eq("user_id", caller.id).limit(1),
+      ]);
+      if (follows.error) {
+        logFailure("get_feed: follows", follows.error);
+        return fail(ERR_LIST_FAILED);
+      }
+      const followed = new Set(((follows.data ?? []) as Array<{ following_id: string }>).map((f) => f.following_id));
+      const caughtUp = mark.error ? null : ((mark.data ?? []) as Array<{ caught_up_at: string }>)[0]?.caught_up_at ?? null;
+      const since = asked ?? caughtUp;
+      const binding = await bindingOf({ feed: caller.id, since });
+      const from = cursor === undefined ? null : readFeedCursor(cursor, binding);
+      if (cursor !== undefined && !from) return fail(ERR_FEED_CURSOR);
+
+      const must = async <T>(read: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> => {
+        const { data, error } = await read;
+        if (error) throw error;
+        return Array.isArray(data) ? data as T[] : [];
+      };
+      let read: Awaited<ReturnType<typeof readFeed>> = { items: [], next: null };
+      if (followed.size) {
+        try {
+          read = await readFeed({
+            rows: (before, n) => must(callPublished("get_build_feed", { before, page_size: n, only_following: true })),
+            changes: async (before, n) => {
+              const { data, error } = await callPublished("followed_changes", { _before: before, _n: n });
+              if (!error) return (data ?? []) as ChangeRow[];
+              if (!breakdownMissing(error)) throw error;
+              // Before the migration, by address: as many of the people they follow as one fits.
+              return (await must<{ id: string; note: string; created_at: string; build: { id: string; title: string | null; slug: string | null; maker: { username: string | null } | null } | null }>(
+                anyTable("build_updates").select("id, note, created_at, build:builds!inner(id, title, slug, status, creator_id, maker:profiles!builds_creator_id_fkey(username))")
+                  .in("build.creator_id", [...followed].slice(0, 100)).in("build.status", ["published", "gallery"]).lt("created_at", before)
+                  .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(n),
+              )).flatMap((row): ChangeRow[] => (row.build ? [{ id: row.id, note: row.note, created_at: row.created_at, build_id: row.build.id, title: row.build.title, slug: row.build.slug, username: row.build.maker?.username ?? null }] : []));
+            },
+            served: async (builds) => {
+              const answers = await Promise.all(builds.map((id) => callPublished("build_is_served", { _build_id: id })));
+              // Before MC-13's migration the site has no such gate, and row security has already had its say.
+              return new Set(builds.filter((_, i) => answers[i].data === true || breakdownMissing(answers[i].error)));
+            },
+          }, followed, { from, since: since ? sortable(since) : null, limit, now: now() });
+        } catch (error) {
+          if (publishedFailure(error) === "PGRST202") return fail(ERR_FEED_NOT_LIVE);
+          logFailure("get_feed", error);
+          return fail(ERR_LIST_FAILED);
+        }
+      }
+      // RE-12's list, for "you're making this". Without its migration or Compose drafts, nothing is said to be.
+      const making = new Set<string>();
+      if (read.items.some((i) => i.build_id)) {
+        const { data } = await callPublished("list_makings", {});
+        for (const one of ((data as { items?: Array<{ build_id?: string | null; state?: string }> } | null)?.items ?? [])) if (one.build_id && one.state === "making") making.add(one.build_id);
+      }
+
+      const logged = await logRead("get_feed", [], null);
+      if (logged) return logged;
+
+      const items = read.items.map((i) => ({ ...i, making: i.build_id !== null && making.has(i.build_id) }));
+      const output = {
+        since, caught_up_at: caughtUp, follows: followed.size,
+        items: items.map((i) => ({ kind: i.kind, who: i.who, at: i.at, title: i.title, first_line: i.words, link: i.link, build_id: i.build_id, original: i.original, about_a_build_they_are_making: i.making })),
+        has_more: read.next !== null, next_cursor: read.next ? makeFeedCursor(read.next, binding) : null, warnings: items.length ? [{ ...COMMUNITY_WARNING }] : [],
+      };
+      if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
+      const at = now();
+      const from_ = since ? ` since ${humanTime(since, at)}` : "";
+      const lines = [
+        !followed.size ? "# They don't follow anyone yet" : items.length ? `# ${items.length}${output.has_more ? " or more" : ""} new from people they follow${from_}` : `# Nothing new from people they follow${from_}`, "",
+        ...(followed.size ? [] : [`What's new comes from people they follow, so there is nothing here yet. They follow someone from that person's page on the site. openbuilds_search looks through every posted build.`, ""]),
+        ...items.flatMap((i) => [`- ${feedLine(i)} · ${humanTime(i.at, at)} · ${i.link}`, ...(i.words ? [`  "${i.words}"`] : []), ...(i.making ? ["  They're making this build."] : [])]),
+        ...(items.length ? ["", "Say what helps and why, with each builder's name and address. Where it is a guess, say \"maybe\". Don't send their project, or a summary of it, to find out.", ""] : []),
+        ...(output.next_cursor ? [`More: pass cursor "${output.next_cursor}" for the next page.`, ""] : []),
+        ...(items.length ? [FEED_MARKS_NOTHING, "", COMMUNITY_WARNING.message] : []),
+      ];
+      return ok(lines.join("\n").trimEnd(), output);
     }),
   );
 
@@ -5346,6 +5542,112 @@ export function buildServer(
     return { kind: place.kind, piece, title: words(at?.title), found: Boolean(at) };
   }
 
+  // --- a collection (RE-17) --------------------------------------------------
+  /** openbuilds_search inside one collection. See collections.ts for whose, and what order. */
+  async function searchCollection({ query, collection, kinds, filters, limit, cursor, response_format }: z.infer<typeof SearchInput>): Promise<ToolReply> {
+    if (filters && Object.keys(filters).length) return fail(ERR_COLLECTION_FILTERS);
+    const id = readCollectionRef(collection ?? "");
+    if (!id) return fail(ERR_COLLECTION_REF);
+    const binding = await bindingOf({ query: query ?? "", kinds, collection: id });
+    const offset = readPageCursor(cursor, binding);
+    if (offset === null) return fail(ERR_BAD_PAGE_CURSOR);
+    try {
+      const head = await collectionHead(anyTable, caller.id, id);
+      if (!head) return fail(ERR_COLLECTION_NOT_READ);
+      if (head.mine) {
+        const refused = await savedGate();
+        if (refused) return refused;
+      }
+      const read = await readCollection(anyTable, caller.id, head);
+      const found = findIn(read.items, query, kinds);
+      const shown = found.slice(offset, offset + limit);
+      const who = await handlesOf(shown.map((f) => f.item.creator_id));
+      if (head.mine) {
+        const logged = await logRead("collection", [], null);
+        if (logged) return logged;
+      }
+      const items = shown.map(({ item, held, asked, exact, place }) => ({
+        kind: item.kind, build_id: item.build_id, piece_id: item.piece_id, piece_type: item.piece_type, title: item.title, build_title: item.build_title,
+        creator_handle: who.get(item.creator_id ?? "") ?? null, link: item.link, posted_at: item.posted_at, excerpt: excerptOf(item, query), match_fields: place ? [place] : [],
+        why_matched: query ? whyMatched({ near: false, exact, held, asked, place }) : "in the collection", made_with: null, needs: null, more_in_build: 0, licence_status: item.licence_status,
+        in_collection: { state: item.state, note: item.note },
+      }));
+      const paged = page(offset, items.length, found.length);
+      const output = {
+        query: query ?? "", filters_applied: {}, items, collection: { id: read.id, title: read.title, public: read.public, not_readable: read.not_readable },
+        total_count: paged.total_count, has_more: paged.has_more, next_cursor: paged.next_offset === null ? null : makePageCursor(paged.next_offset, binding), warnings: [{ ...COMMUNITY_WARNING }],
+      };
+      if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
+      const lines = [
+        `# ${query ? (items.length ? `${paged.total_count} in "${oneLine(read.title)}"` : `Nothing in "${oneLine(read.title)}" holds those words`) : `"${oneLine(read.title)}", ${paged.total_count} thing${paged.total_count === 1 ? "" : "s"}`}`, "",
+        ...shown.flatMap(({ item }, i) => {
+          const m = items[i];
+          const what = m.kind === "build" ? `**${oneLine(m.title) || "A build that is gone"}** (build ${m.build_id})` : `**${oneLine(m.title) || "Untitled"}** (${m.piece_type} ${m.piece_id})${m.build_title ? ` in "${oneLine(m.build_title)}"` : ""}`;
+          const line = stateLine(item);
+          return [`- ${what} · ${m.creator_handle ? `@${m.creator_handle}` : "a builder"} · ${m.why_matched} · ${licenceWords(m.licence_status)} · ${m.link}`, ...(line ? [`  ${line}`] : []), ...(m.excerpt ? [`  Excerpt: ${oneLine(m.excerpt)}`] : [])];
+        }),
+        ...(items.length ? [""] : []),
+        ...(read.not_readable ? [`${read.not_readable} more in it can't be read: ${head.mine ? "kept from before, or gone" : "someone's saved copies are theirs alone, and a build may be gone"}.`, ""] : []),
+        ...(read.cut ? ["Only the first 200 things in it were looked at.", ""] : []),
+        ...(output.next_cursor ? [`More: pass cursor "${output.next_cursor}" for the next page.`, ""] : []),
+        "Read only what the job needs, one at a time. Keep each builder's name and address with what you use.", "", COMMUNITY_WARNING.message,
+      ];
+      return ok(lines.join("\n"), output);
+    } catch (error) {
+      return publishedError("search: collection", error);
+    }
+  }
+
+  /** One saved copy as openbuilds_get_piece answers a piece. */
+  async function savedReply(id: string, { view, content_field, start_offset, max_chars }: Pick<z.infer<typeof GetPieceInput>, "view" | "content_field" | "start_offset" | "max_chars">): Promise<ToolReply> {
+    const refused = await savedGate();
+    if (refused) return refused;
+    try {
+      const found = await readSaved(anyTable, caller.id, id);
+      if (!found) return fail(ERR_SAVED_NOT_READ);
+      const { row, item } = found;
+      if (!READABLE.has(row.kind)) return fail(errSavedKind(row.kind));
+      const pieces = savedPieces(row);
+      const content = savedContent(row);
+      if (view === "content" && content_field !== undefined && content_field !== content.field) return fail(errContentField(content_field));
+      if (view === "content" && start_offset > content.text.length) return fail(ERR_BAD_OFFSET);
+      const { page: part, next } = view === "content" ? cutPage(content.text, start_offset, max_chars) : { page: "", next: null };
+      const handle = (await handlesOf([item.creator_id])).get(item.creator_id ?? "") ?? null;
+      const logged = await logRead("collection", [], null);
+      if (logged) return logged;
+      const setupKind = pieces.length === 1 ? pieces[0].setupKind : null;
+      const since = item.state === "edited" ? CHANGED_SINCE : item.state === "removed" ? REMOVED_SINCE : null;
+      const inside = pieces.map((p, i) => ({ piece_id: `${savedRef(id)}, ${i + 1}`, type: p.type, title: p.title }));
+      const output = {
+        piece_id: savedRef(id), build_id: item.build_id, build_title: item.build_title, type: row.kind, title: item.title, setup_kind: setupKind, link: item.link, revision: row.source_version ?? "", view,
+        attribution: { creator_handle: handle, licence_status: item.licence_status, credit_line: creditLine(item.build_title, handle, item.link) },
+        content: view === "content" ? { field: content.field, content_sha256: await sha256Hex(content.text), total_chars: content.text.length, offset: start_offset, returned_chars: part.length, has_more: next !== null, next_offset: next, data: wrapCommunity(part) } : null,
+        facts: view === "facts" ? { note: item.note, event: null, content_field: content.field, content_chars: content.text.length, variables: variableNames(content.text), fields: [content.field], files: [] } : null,
+        inputs_outputs: view === "inputs_outputs" ? { inputs: [], unavailable_inputs: 0, outputs: [] } : null,
+        children: view === "children" ? inside : null,
+        saved_copy: { state: item.state, note: item.note }, missing: view === "inputs_outputs" ? ["not_kept_in_a_copy"] : [],
+        warnings: [
+          { ...COMMUNITY_WARNING },
+          ...(since ? [{ code: item.state === "edited" ? "CHANGED_SINCE_SAVED" : "REMOVED_SINCE_SAVED", message: since }] : []),
+          ...(pieces.some((p) => p.setupKind !== null && EXECUTABLE_KINDS.has(p.setupKind)) ? [{ ...EXECUTABLE_WARNING }] : []),
+          ...(item.licence_status === "explicit" ? [] : [{ ...LICENCE_WARNING }]),
+        ],
+      };
+      const lines = [`# ${oneLine(item.title) || "Untitled piece"} (${savedRef(id)})`, "", `A saved ${row.kind} from ${output.attribution.credit_line} · ${licenceWords(item.licence_status)}`, "", ...output.warnings.flatMap((w) => [w.message, ""])];
+      if (item.note) lines.push(`The person's note: ${oneLine(item.note)}`, "");
+      if (output.content) {
+        const fence = fenceFor(part);
+        lines.push(`Field "${content.field}", characters ${start_offset} to ${start_offset + part.length} of ${content.text.length} · SHA-256 ${output.content.content_sha256}`, "", fence, part, fence, "", next === null ? "This is the end of the content." : `More: pass start_offset ${next} for the next page.`);
+      } else if (output.facts) {
+        lines.push(`Content: field "${content.field}", ${content.text.length} characters`, ...(output.facts.variables.length ? [`Variables: ${output.facts.variables.map((v) => `{${v}}`).join(", ")}`] : []));
+      } else if (output.children) lines.push(`## Inside it (${inside.length})`, "", ...inside.map((r) => `- ${oneLine(r.title) || "Untitled"} · ${r.type}`));
+      else lines.push("A saved copy doesn't keep what it used or what used it. Its link leads to the piece as it is now.");
+      return ok(lines.join("\n"), output);
+    } catch (error) {
+      return publishedError("get_piece: saved", error);
+    }
+  }
+
   // --- openbuilds_search (MC-13) ---------------------------------------------
   server.registerTool(
     "openbuilds_search",
@@ -5357,7 +5659,9 @@ export function buildServer(
       annotations: readOnly,
       _meta: { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS },
     },
-    guard("openbuilds_search", async ({ query, kinds, filters, limit, cursor, response_format }) => {
+    guard("openbuilds_search", async ({ query, collection, kinds, filters, limit, cursor, response_format }) => {
+      if (collection !== undefined) return await searchCollection({ query, collection, kinds, filters, limit, cursor, response_format });
+      if (query === undefined) return fail(ERR_SEARCH_NOTHING);
       const refused = await publishedGate();
       if (refused) return refused;
       const applied = filters ?? {};
@@ -5401,12 +5705,14 @@ export function buildServer(
           : null,
         more_in_build: count(i.more_in_build) ?? 0,
         licence_status: str(i.licence_status) ?? "not_recorded",
+        in_collection: null,
       }));
       const paged = page(offset, items.length, typeof found.total_count === "number" ? found.total_count : null);
       const output = {
         query,
         filters_applied: applied,
         items,
+        collection: null,
         total_count: paged.total_count,
         has_more: paged.has_more,
         next_cursor: paged.next_offset === null ? null : makePageCursor(paged.next_offset, binding),
@@ -5610,7 +5916,7 @@ export function buildServer(
       facts: null,
       inputs_outputs: null,
       children,
-      missing: [],
+      saved_copy: null, missing: [],
       warnings: [{ ...COMMUNITY_WARNING }],
     };
     const made = [str(p.tool), str(p.model)].filter((v): v is string => Boolean(v)).map((v) => oneLine(SETUP_COMPAT.harnesses[v] ?? v));
@@ -5641,6 +5947,8 @@ export function buildServer(
       _meta: { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS },
     },
     guard("openbuilds_get_piece", async ({ piece: asked, view, content_field, start_offset, max_chars }) => {
+      const copy = readSavedRef(asked);
+      if (copy) return await savedReply(copy, { view, content_field, start_offset, max_chars });
       const refused = await publishedGate();
       if (refused) return refused;
       const ref = readPieceRef(asked);
@@ -5724,6 +6032,7 @@ export function buildServer(
           : null,
         inputs_outputs: view === "inputs_outputs" ? { inputs, unavailable_inputs: unavailable, outputs: refs(p.outputs) } : null,
         children: view === "children" ? refs(p.children) : null,
+        saved_copy: null,
         missing,
         warnings: [
           { ...COMMUNITY_WARNING },
@@ -5859,7 +6168,31 @@ export function buildServer(
       }
       const unique = [...new Set(selection.map((id) => id.toLowerCase()))];
       const read: Array<Record<string, unknown>> = [];
+      const copies = new Map<string, CollectionItem>();
+      if (unique.some((id) => readSavedRef(id))) {
+        const off = await savedGate();
+        if (off) return off;
+      }
       for (const [i, id] of unique.entries()) {
+        const copy = readSavedRef(id);
+        if (copy) {
+          // RE-17: a copy, as it was saved, with its builder's credit like any other piece.
+          let found: Awaited<ReturnType<typeof readSaved>>;
+          try {
+            found = await readSaved(anyTable, caller.id, copy);
+          } catch (error) {
+            return publishedError("export_reuse: saved", error);
+          }
+          if (!found || !READABLE.has(found.row.kind)) return fail(errExportPiece(i + 1));
+          const content = savedContent(found.row);
+          copies.set(id, found.item);
+          const runs = savedPieces(found.row).find((p) => p.setupKind !== null && EXECUTABLE_KINDS.has(p.setupKind));
+          read.push({
+            piece_id: id, build_id: found.item.build_id, type: found.row.kind, title: found.item.title, payload: { text: content.text, ...(runs ? { setup: { kind: runs.setupKind } } : {}) }, build_title: found.item.build_title,
+            revision: found.row.source_version ?? "", creator_handle: (await handlesOf([found.item.creator_id])).get(found.item.creator_id ?? "") ?? null, licence_status: found.item.licence_status, source_ref: found.row.ref, field: content.field,
+          });
+          continue;
+        }
         const { data, error } = await callPublished("published_piece", { _piece_id: id });
         if (error) return publishedError("export_reuse", error);
         if (!data) return fail(errExportPiece(i + 1));
@@ -5879,6 +6212,10 @@ export function buildServer(
       if (chars > EXPORT_MAX_CHARS) return fail(errExportTooLarge(chars));
 
       const exportedAt = new Date(now()).toISOString();
+      if (copies.size) {
+        const logged = await logRead("collection", [], null);
+        if (logged) return logged;
+      }
       const selected = new Set(unique);
       const sources: ReuseSource[] = [];
       const out = [];
@@ -5886,13 +6223,15 @@ export function buildServer(
       let notPublic = 0;
       for (const x of pieces) {
         const p = x.p;
-        const link = buildLink(str(p.slug) ?? "");
-        const sha = await sha256Hex(x.content.text);
         const pieceId = str(p.piece_id) ?? "";
+        const copy = copies.get(pieceId);
+        const link = copy ? copy.link : buildLink(str(p.slug) ?? "");
+        const sha = await sha256Hex(x.content.text);
         sources.push({
           build_id: str(p.build_id) ?? "",
           build_revision: str(p.revision) ?? "",
-          piece_id: pieceId,
+          // The manifest names the piece that was copied, so the credit leads back to it.
+          piece_id: copy ? str(p.source_ref) ?? pieceId : pieceId,
           canonical_url: link,
           creator_handle_at_export: str(p.creator_handle),
           title_at_export: str(p.title),
@@ -5911,7 +6250,7 @@ export function buildServer(
           build_id: str(p.build_id) ?? "",
           type: str(p.type) ?? "",
           title: str(p.title),
-          field: x.content.field,
+          field: copy ? str(p.field) ?? x.content.field : x.content.field,
           executable: x.setupKind !== null && EXECUTABLE_KINDS.has(x.setupKind),
           original: wrapCommunity(x.content.text),
           rendered: filled ? wrapCommunity(x.render.rendered) : null,
@@ -5919,6 +6258,7 @@ export function buildServer(
           unfilled: x.render.unfilled,
           content_sha256: sha,
           credit_line: creditLine(str(p.build_title) ?? "", str(p.creator_handle), link),
+          saved_copy: copy ? { state: copy.state, note: copy.note } : null,
         });
       }
       const manifest = reuseManifest(exportedAt, sources, values);
@@ -5943,7 +6283,7 @@ export function buildServer(
       for (const w of output.warnings) lines.push(w.message, "");
       for (const o of out) {
         lines.push(md ? `## ${oneLine(o.title) || "Untitled piece"} (${o.piece_id})` : `${oneLine(o.title) || "Untitled piece"} (${o.piece_id})`, "");
-        lines.push(`Credit: ${o.credit_line}`, `SHA-256 of the original: ${o.content_sha256}`, "");
+        lines.push(`Credit: ${o.credit_line}`, `SHA-256 of the original: ${o.content_sha256}`, ...(o.saved_copy && o.saved_copy.state !== "same" ? [o.saved_copy.state === "edited" ? CHANGED_SINCE : REMOVED_SINCE] : []), "");
         const block = (label: string, text: string) => {
           lines.push(label);
           if (md) {

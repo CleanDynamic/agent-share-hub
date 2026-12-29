@@ -41,6 +41,7 @@ import {
   type NotificationRow,
 } from "@/lib/notifications";
 import { muteBuild, muteThread as writeThreadMute, unmuteBuild } from "@/lib/notifications/mutes";
+import { getCaughtUp, markCaughtUp } from "@/lib/notifications/caughtUp";
 import { resolveNotificationCovers } from "@/lib/notifications/covers";
 import type { GetNotificationsResult } from "@/lib/notifications/getNotifications";
 
@@ -188,6 +189,23 @@ export function ActivityPage() {
     [qc, listKey, unreadKey, resync, say],
   );
 
+  /* RE-17: Mark as caught up. One time, kept by this press and nothing else; before its migration there is nothing to offer. */
+  const caughtUpKey = useMemo(() => ["notifications", "getCaughtUp", userId] as const, [userId]);
+  const caughtUpQuery = useQuery({ queryKey: caughtUpKey, enabled: Boolean(userId), queryFn: () => getCaughtUp(userId as string), staleTime: STALE_MS });
+  const [savingCaughtUp, setSavingCaughtUp] = useState(false);
+  const catchUp = useCallback(() => {
+    setSavingCaughtUp(true);
+    markCaughtUp()
+      .then(
+        (kept) => {
+          qc.setQueryData(caughtUpKey, kept);
+          say("Marked as caught up");
+        },
+        (error: unknown) => setWriteFailure({ again: catchUp, error }),
+      )
+      .finally(() => setSavingCaughtUp(false));
+  }, [qc, caughtUpKey, say]);
+
   /* CS-11: Mute on a build's row menu. Every row of that build changes at once; a write the server refuses is rolled back with the
      same line the read writes use. */
   const mute = useCallback(
@@ -291,6 +309,7 @@ export function ActivityPage() {
         onMarkAllRead={markAll}
         onMute={mute}
         onMuteThread={muteThread}
+        caughtUp={caughtUpQuery.data?.live ? { at: caughtUpQuery.data.at, saving: savingCaughtUp, onMark: catchUp } : undefined}
       />
     </>
   );
