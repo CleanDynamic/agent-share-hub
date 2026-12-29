@@ -35,7 +35,7 @@ import {
   CONNECTOR_TOOLS,
   CONNECTOR_URL,
   GUIDE_LINKS,
-  PLUGIN_INSTALL_COMMAND,
+  PLUGIN_INSTALL,
   type ConnectorTool,
 } from "@/lib/connect/connector";
 import { CONNECT_COPY } from "@/lib/connect/connectCopy";
@@ -607,6 +607,15 @@ function useCopied(value: string) {
 }
 
 /** A 44 round copy button for the Card rows. */
+/** RE-10: "Then say /openbuilds make in the project's folder." */
+function PluginStart() {
+  return (
+    <>
+      {CONNECT_COPY.pluginStart} <code style={{ fontFamily: DM_MONO, color: t.text }}>{CONNECT_COPY.pluginMake}</code> {CONNECT_COPY.pluginStartAfter}
+    </>
+  );
+}
+
 function RowCopy({ value, label }: { value: string; label: string }) {
   const { copied, copy } = useCopied(value);
   const { state, handlers } = useInteractive<HTMLButtonElement>();
@@ -695,11 +704,18 @@ function ConnectStepsPhone({ tool, onTool, onDone, doneLabel, signedIn = false }
 
         <PhoneStep ordinal={3} title={CONNECT_COPY.steps[2]}>
           <p style={line15}>{CONNECT_COPY.pluginLead}</p>
-          <div style={cardRow}>
-            <code tabIndex={0} aria-label={CONNECT_COPY.pluginLabel} data-testid="plugin-command" style={{ flex: 1, minWidth: 0, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "nowrap", overflowX: "auto", color: t.text, paddingRight: 12 }}>
-              {PLUGIN_INSTALL_COMMAND}
-            </code>
-          </div>
+          {PLUGIN_INSTALL.map(({ tool: name, command }) => (
+            <div key={name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <p style={line13}>{name}</p>
+              <div style={cardRow}>
+                <code tabIndex={0} aria-label={CONNECT_COPY.pluginLabel(name)} data-testid="plugin-command" style={{ flex: 1, minWidth: 0, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", padding: "12px 0", whiteSpace: "pre", overflowX: "auto", color: t.text }}>
+                  {command}
+                </code>
+                <RowCopy value={command} label={CONNECT_COPY.pluginCopy(name)} />
+              </div>
+            </div>
+          ))}
+          <p style={line15}><PluginStart /></p>
           <div>
             <BigButton onClick={onDone}>{doneLabel}</BigButton>
           </div>
@@ -761,14 +777,23 @@ export function ConnectSteps({ tool, onTool, onDone, doneLabel, signedIn = false
       {/* MC-09: coding tools get the plugin (MC-10), which reads past sessions on the builder's computer. */}
       <NumberedStep ordinal={3} title={CONNECT_COPY.steps[2]}>
         <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}>{CONNECT_COPY.pluginLead}</p>
-        <code
-          tabIndex={0}
-          aria-label={CONNECT_COPY.pluginLabel}
-          data-testid="plugin-command"
-          style={{ alignSelf: "stretch", boxSizing: "border-box", padding: "12px 16px", borderRadius: r.card, background: t.module, color: t.text, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "nowrap", overflowX: "auto" }}
-        >
-          {PLUGIN_INSTALL_COMMAND}
-        </code>
+        {PLUGIN_INSTALL.map(({ tool: name, command }) => (
+          <div key={name} style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+              <span style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>{name}</span>
+              <CopyButton value={command} label={CONNECT_COPY.pluginCopy(name)} phone={phone} />
+            </div>
+            <code
+              tabIndex={0}
+              aria-label={CONNECT_COPY.pluginLabel(name)}
+              data-testid="plugin-command"
+              style={{ boxSizing: "border-box", padding: "12px 16px", borderRadius: r.card, background: t.module, color: t.text, fontFamily: DM_MONO, fontSize: 15, lineHeight: "20px", whiteSpace: "pre", overflowX: "auto" }}
+            >
+              {command}
+            </code>
+          </div>
+        ))}
+        <p style={{ ...text14, fontSize: 15, lineHeight: "20px", color: t.text2 }}><PluginStart /></p>
         <Button variant="primary" size={phone ? 44 : 32} onClick={onDone}>
           {doneLabel}
         </Button>

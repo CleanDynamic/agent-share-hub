@@ -119,6 +119,10 @@ export const privacy: LegalText = {
         },
         {
           kind: "p",
+          text: "If you ask your own AI tool to make a build from something finished, it keeps a breakdown here: the names of the files and other parts it read, what it found in them, the questions it asked and your answers. It does not keep the files themselves. Keys and passwords are removed before it is kept. A breakdown is visible only to you, and to the tools you connected. A posted build says that its prompts were written from the output, and nothing else about the breakdown.",
+        },
+        {
+          kind: "p",
           text: "A public build can be rebuilt by other people, quoted in a reply, and used to start a topic. You can turn off starting a topic from a build in the build's settings. The Terms explain what others can do with your public builds.",
         },
         {
@@ -242,6 +246,7 @@ export const privacy: LegalText = {
           rows: [
             ["Account and profile", "Until you delete your account in Settings › Your data. They leave the site at once."],
             ["Builds, drafts, topics, replies and comments", "Until you delete them or delete your account."],
+            ["A breakdown of a project, made by your AI tool", "Until you delete it on Drafts, delete your account, or 90 days pass with nobody working on it."],
             ["Messages", "Until they are deleted. {{NEED: retention period}}"],
             ["Imports sent from your AI tool and not yet reviewed", "They are marked as expired after 7 days. {{NEED: when expired imports are deleted}}"],
             ["Reports", "{{NEED: retention period}}"],

@@ -557,11 +557,14 @@ format, outline". What the contract requires of it:
 
 - **Every value says where it came from.** Every value that holds content is
   `{ "value", "source", "source_ref"? }`, with `source` one of `quoted`,
-  `read_from_file`, `from_conversation`, `ai_written`, `rebuilt`, and
+  `read_from_file`, `from_conversation`, `ai_written`, `rebuilt`,
+  `written_from_output` (RE-01), and
   `source_ref` pointing at a record in a source
   (`{ source_id, entry, record_id?, json_pointer?, byte_range? }`).
 - **Prompts are quoted from sources** wherever a source holds them. A prompt
-  the AI wrote from memory is `rebuilt` and shown as such.
+  the AI wrote from memory is `rebuilt` and shown as such. In a build made from
+  a finished project (`approach: "from_output"`) a prompt nobody has the words of
+  is `written_from_output`, and says so (RE-09).
 - **Gaps are listed, never smoothed over** (`gaps`).
 - **Raw always survives.** A composed draft points at the raw sources it came
   from. Raw can be sent on its own and never has to become a build.
@@ -577,10 +580,13 @@ rewrites it.
 
 **On the build page (MC-15).** A posted build that was composed says so under
 its byline: "Composed with <tool> from <n> sessions in <n> tools · prompts
-quoted from their sessions", or "· <n> prompts rebuilt" when any were
+quoted from their sessions", or "· <n> prompts rebuilt" when any were. Written
+from a finished project, it says "Composed with <tool> · prompts written from the
+output", or "· 3 prompts quoted, 14 written from the output" (RE-09)
 (`COMPOSED_LINE_COPY` in `src/pages/site/build/BuildView.tsx`). The numbers come
 from `public.composed_line(build_id)`, which returns only the composer, the
-session and tool counts and the rebuilt count, for a build anyone may see,
+session and tool counts, how many prompts were rebuilt, written and quoted, and
+how the build was made, for a build anyone may see,
 because `composed_drafts` is readable by its owner alone. Work copied with
 `export_reuse` and recorded in `created_via.reuse` (MC-13) is credited on the
 same page as "From <build> by @<builder>".

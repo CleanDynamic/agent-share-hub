@@ -6,6 +6,9 @@
 # Connector (MCP server) for Claude, Claude Code, ChatGPT and Cursor:
 # https://zybdotagjwektucfdkri.supabase.co/functions/v1/mcp
 # Setup instructions for each AI tool: /connect
+# With it, an AI can make a build from something its user has finished, as a draft
+# only that user sees. They post it themselves. A posted build says whether its
+# prompts were quoted from a session or written from the finished project.
 
 User-agent: GPTBot
 Allow: /b/

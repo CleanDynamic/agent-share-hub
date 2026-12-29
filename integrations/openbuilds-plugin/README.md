@@ -21,14 +21,27 @@ It is the second of the connector's two packages (`.claude/skills/buildgallery-e
 | `gemini-extension.json` | The manifest | Gemini CLI |
 | `build.mjs` | Copies the server's secret scanner into the script | Building |
 
-## Installing, as each tool documents it (read 19 December 2026)
+## Installing
 
-Publishing to a marketplace is Miles's decision; until then, from a checkout of this repository:
+The repository is its own marketplace (RE-10): `.claude-plugin/marketplace.json` for Claude Code and `.agents/plugins/marketplace.json` for Codex, both named `openbuilds`. `--sparse` fetches only the marketplace and this folder: 4 MB for Claude Code and 12 MB for Codex, where the whole repository is about 1 GB.
 
-- **Claude Code**: `claude --plugin-dir ./integrations/openbuilds-plugin` for one session. Once it is in a marketplace: `claude plugin marketplace add <marketplace>`, then `claude plugin install openbuilds@<marketplace>`.
-- **Codex**: add a marketplace that lists this folder with `codex plugin marketplace add <owner/repo or path>`, then install it from the ChatGPT desktop app, which Codex's documentation names as the place to install. The skill alone also works: copy `skills/openbuilds/` to `~/.agents/skills/openbuilds/`.
-- **Gemini CLI**: `gemini extensions install ./integrations/openbuilds-plugin` (or the repository's GitHub URL). Its documentation now carries "Gemini CLI was replaced by Antigravity CLI on June 18th, 2026".
-- **Cursor**: its documentation could not be read (every page redirected to another host), so nothing here is confirmed. Cursor reads `SKILL.md` folders in the open skills format and Markdown commands, as research 02 observed; copy `skills/openbuilds/` and `cursor/openbuilds.md` where your Cursor version keeps skills and commands. Until its local format is documented, the script does not read Cursor's own storage: use Cursor's export of a chat and send it raw.
+- **Claude Code** (installed with 2.1.358, 29 December 2026):
+
+  ```
+  claude plugin marketplace add CleanDynamic/agent-share-hub --sparse .claude-plugin integrations/openbuilds-plugin
+  claude plugin install openbuilds@openbuilds
+  ```
+
+  `/plugin install openbuilds --marketplace CleanDynamic/agent-share-hub` does it in one step, and fetches the whole repository. From a checkout: `claude --plugin-dir ./integrations/openbuilds-plugin` for one session.
+- **Codex** (installed with codex-cli 0.180.0, 29 December 2026):
+
+  ```
+  codex plugin marketplace add CleanDynamic/agent-share-hub --sparse .agents/plugins --sparse integrations/openbuilds-plugin
+  codex plugin add openbuilds@openbuilds
+  ```
+
+- **Gemini CLI**: an extension's manifest has to be at the root of what is installed, so this repository's address doesn't work. From a checkout: `gemini extensions install ./integrations/openbuilds-plugin`. Its documentation carries "Gemini CLI was replaced by Antigravity CLI on June 18th, 2026".
+- **Cursor**: its own pages still can't be read from here, and are now under the name Grok Build. Nothing about installing there is confirmed. Copy `skills/openbuilds/` and `cursor/openbuilds.md` where your version keeps skills and commands. The script does not read Cursor's own storage: use its export of a chat and send it raw.
 
 The plugin needs the OpenBuilds connector added to the same tool (openbuilds.ai/connect), under the name `openbuilds`, as Connect's own command adds it: the reading agents are allowed three of its tools by name. Claude Code's agent also knows it as `claude_ai_OpenBuilds`, a connector added on claude.ai. Under another name the agents can't reach it, and the passes are done one after another. The script never reads or reuses the tool's own sign-in.
 
