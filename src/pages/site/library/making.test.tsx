@@ -8,7 +8,7 @@ import { visionMakings, visionMakingState } from "@/dev/fixtures/vision/library"
 
 const auth = vi.hoisted(() => ({ user: { id: "reader-1" } as { id: string } | null, profile: { username: "reader" } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: auth.user, profile: auth.profile, isLoggedIn: auth.user !== null }) }));
-const rpc = vi.hoisted(() => vi.fn());
+const rpc = vi.hoisted(() => vi.fn<(fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>>());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc, from: vi.fn(), auth: { getSession: vi.fn(async () => ({ data: { session: null } })), oauth: { listGrants: vi.fn(async () => ({ data: [], error: null })) } }, storage: { from: () => ({ createSignedUrl: vi.fn() }) } } }));
 vi.mock("@/lib/errors/report", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/social", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/social")>()), listMySavedBuilds: vi.fn(async () => ({ items: [], nextBefore: null })) }));
@@ -29,7 +29,7 @@ const answers = (over: Record<string, unknown> = {}) =>
   rpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
     const given = { list_makings: { items: rows, hidden: 0 }, making_state: visionMakingState(NOW), set_making: rows[0], ...over }[fn];
     if (given instanceof Error) return { data: null, error: given };
-    return typeof given === "function" ? given(args) : { data: given ?? null, error: null };
+    return typeof given === "function" ? (given as (args: Record<string, unknown>) => { data: unknown; error: unknown })(args) : { data: given ?? null, error: null };
   });
 
 function Where() {

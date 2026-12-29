@@ -48,7 +48,7 @@ describe("a step as text", () => {
   });
 
   it("reads what a Check asks and what the builder saw, in either shape it is stored", () => {
-    expect(checkWords({ tested: "Compare", cases: ["a: 1", { input: "b", expected: "2", actual: "2" }], evidence: "All four matched" })).toEqual({ tested: "Compare", passing: null, saw: ["a: 1", "b: expected 2: got 2", "All four matched"], onFail: null });
+    expect(checkWords({ tested: "Compare", cases: ["a: 1", { input: "b", expected: "2", actual: "2" }], evidence: "All four matched" })).toEqual({ tested: "Compare", passing: null, saw: ["a: 1", "b: expected 2, got 2", "All four matched"], onFail: null });
     expect(checkWords(undefined).saw).toEqual([]);
   });
 });
