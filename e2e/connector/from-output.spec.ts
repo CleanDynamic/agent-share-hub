@@ -170,6 +170,8 @@ for (const { name, prompt, agent } of PROJECTS) {
         await expect.poll(() => copied(page)).toContain(asks.payload.text);
         await shot(page, "step");
         await page.keyboard.press("Escape");
+        // It fades before it goes, and holds the focus until then.
+        await expect(page.getByTestId("step-viewer")).toHaveCount(0);
 
         const it = nodes.find((n) => n.title === agent);
         const instructions = it.payload.system_prompt ?? it.payload.text;
