@@ -83,26 +83,35 @@ const heldHere: Row[] = Array.from({ length: FROM_OUTPUT.holds }, (_, i) => ({
   key: `s6-${i}`, subject: "looks", text: i === 0 ? FROM_OUTPUT.detail : `The field is ${i} of nine in its row`, exact: i === 0 ? [FROM_OUTPUT.exact] : [], known: "seen", from: ["chart"], against: [], decided: null, home: home("said", FROM_OUTPUT.key),
 }));
 
+/** RE-10: a breakdown and a build as the real connector and the real SQL left them (fixtures/from-output/<name>/recorded.json). */
+export interface Recorded {
+  state: BreakdownWorld["state"];
+  /** What the sample hub's own rows are replaced by, by table. */
+  rows: Record<string, Row[]>;
+  line: Row | null;
+}
 export interface BreakdownWorld {
   /** RE-09: the build's prompts, in order, when it was written from the output. */
   prompts: string[];
   db: FakeDb;
   /** What the functions were sent, in order. */
   calls: Array<{ fn: string; args: Row }>;
-  state: { units: Row[]; details: Row[]; questions: Row[]; row: Row | null };
+  state: { units: Row[]; details: Row[]; questions: Row[]; row: Row | null; passes?: Row[] };
 }
 
 /** The sample hub with one breakdown in progress. `none` leaves out its tables, as before the migration. */
-export async function installBreakdownWorld(page: Page, options: { none?: boolean; tools?: boolean; row?: Row; details?: Row[]; extras?: WorldExtras; written?: { build: "draft" | "published"; quoted: number; before?: boolean; times?: number }; signedOut?: boolean } = {}): Promise<BreakdownWorld> {
-  const state: BreakdownWorld["state"] = structuredClone({ units, details: options.details ?? (options.written ? [...details, ...heldHere] : details), questions, row: breakdownRow(options.row) });
+export async function installBreakdownWorld(page: Page, options: { none?: boolean; tools?: boolean; row?: Row; details?: Row[]; extras?: WorldExtras; written?: { build: "draft" | "published"; quoted: number; before?: boolean; times?: number }; signedOut?: boolean; recorded?: Recorded } = {}): Promise<BreakdownWorld> {
+  const { recorded } = options;
+  const state: BreakdownWorld["state"] = structuredClone(recorded?.state ?? { units, details: options.details ?? (options.written ? [...details, ...heldHere] : details), questions, row: breakdownRow(options.row) });
   const calls: BreakdownWorld["calls"] = [];
   // The fixture is shared: a copy, because the build is changed below.
   const seed: Record<string, Row[]> = structuredClone(connectorSeed(options.written?.build ?? "draft", options.extras) as Record<string, Row[]>);
   if (options.written?.times) longer(seed, options.written.times);
   const made = options.written ? writeFromOutput(seed, options.written.quoted) : null;
+  if (recorded) Object.assign(seed, structuredClone(recorded.rows));
   if (made) Object.assign(state.row!, { state: "drafted", build_id: IHT.id });
-  const of = (rows: Row[]) => rows.map((row) => ({ ...row, ...(row.home ? { home_in: (row.home as Row).in, home_how: (row.home as Row).how } : null), breakdown_id: BREAKDOWN_ID, user_id: MEMBER.id }));
-  Object.assign(seed, { breakdowns: [state.row], breakdown_details: of(state.details), breakdown_questions: of(state.questions) });
+  const of = (rows: Row[]) => rows.map((row) => ({ ...row, ...(row.home ? { home_in: (row.home as Row).in, home_how: (row.home as Row).how } : null), breakdown_id: recorded?.state.row?.id ?? BREAKDOWN_ID, user_id: MEMBER.id }));
+  Object.assign(seed, { breakdowns: state.row ? [state.row] : [], breakdown_details: of(state.details), breakdown_questions: of(state.questions) });
   const heard = (fn: string, answer: (args: Row) => unknown) => (args: Row) => (calls.push({ fn, args }), answer(args));
   let db: FakeDb | null = null;
   const sync = () => {
@@ -112,10 +121,10 @@ export async function installBreakdownWorld(page: Page, options: { none?: boolea
   db = await installFakeDb(page, seed, {
     rpcs: {
       suggest_source_groups: 3,
-      composed_line: !made ? COMPOSED_LINE : options.written?.before ? { composed_by: "Claude", sessions: 6, tools: 0, rebuilt: 0 } : made.line,
+      composed_line: recorded ? recorded.line : !made ? COMPOSED_LINE : options.written?.before ? { composed_by: "Claude", sessions: 6, tools: 0, rebuilt: 0 } : made.line,
       breakdown_state: heard("breakdown_state", () => {
         if (!state.row) throw Object.assign(new Error("no such breakdown"), { code: "BGNOF" });
-        return { ...state.row, yours: false, units: state.units, details: state.details, questions: state.questions, passes: [] };
+        return { ...state.row, yours: false, units: state.units, details: state.details, questions: state.questions, passes: state.passes ?? [] };
       }),
       record_findings: heard("record_findings", (args) => {
         const { answers = [], homes = [] } = args._findings as { answers?: Row[]; homes?: Row[] };

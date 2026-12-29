@@ -781,7 +781,9 @@ export function ConnectSteps({ tool, onTool, onDone, doneLabel, signedIn = false
           <div key={name} style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <span style={{ ...text14, fontSize: 13, lineHeight: "16px", color: t.label }}>{name}</span>
-              <CopyButton value={command} label={CONNECT_COPY.pluginCopy(name)} phone={phone} />
+              <span style={{ display: "inline-flex", flexShrink: 0 }}>
+                <CopyButton value={command} label={CONNECT_COPY.pluginCopy(name)} phone={phone} />
+              </span>
             </div>
             <code
               tabIndex={0}
