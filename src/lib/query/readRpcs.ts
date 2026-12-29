@@ -23,6 +23,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "list_makings",
   "list_profile_follows",
   "making_state",
+  "suggestions_on",
   "rebuild_tree",
   "saved_items_used_in",
   "search_build_ids",
@@ -53,12 +54,14 @@ export const WRITE_RPCS: ReadonlySet<string> = new Set([
   "post_from_proposal",
   "revise_post_proposal",
   "discard_post_proposal",
+  "send_suggestion",
   "release_draft_file",
   // RE-12: starting to make a build, a step read as it was (which keeps it theirs), what was done with one, and the values they use.
   "start_making",
   "making_step_copies",
   "record_making_step",
   "set_making",
+  "mark_caught_up",
   // RP-02: reposting and taking back, a repost with words, one more post on it, deleting one, and taking your own work out of a post.
   "toggle_repost",
   "create_repost",
