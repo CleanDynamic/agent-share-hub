@@ -138,6 +138,7 @@ import { PictureEditor } from "@/components/build/PictureEditor";
 import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import { COMPOSED_COPY, ComposedPanel } from "./ComposedPanel";
+import { breakdownOfDraft } from "@/lib/breakdown/breakdowns";
 import { composedDraftKey, readComposedDraft, settleRebuilt, takeOverDraft } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import { EditFileDialog } from "./EditFileDialog";
@@ -1657,12 +1658,15 @@ function SandboxPageBody() {
   );
   /* TR-08: a Check whose commands a tool linked opens on them. */
   const openLinked = (id: string) => (select(id), setEditId(id));
+  /* RE-08: the breakdown it was written from, read once a tool composed it. A failed read shows no link. */
+  const breakdownQuery = useQuery({ queryKey: ["breakdown", "ofDraft", buildId], queryFn: () => breakdownOfDraft(buildId as string), enabled: Boolean(buildId && composed && compose.isOwner), staleTime: 60_000 });
   const composedPanel = composed ? (
     <ComposedPanel
       draft={composed}
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
       onTakeOver={compose.isOwner ? takeOver : undefined}
+      breakdownId={compose.build?.status === "draft" ? breakdownQuery.data : null}
       links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
       loose={Object.values(makerUnknownByKey).flat().map((piece) => ({ id: piece.id, name: piece.name }))}
       onOpen={openLinked}

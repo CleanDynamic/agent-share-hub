@@ -23,11 +23,11 @@
    optional: if its read fails the line is absent, and the failure is logged.
    The waiting read polls only while the Sessions panel is on screen. */
 
-import { useCallback } from "react";
+import { Suspense, lazy, useCallback, useState } from "react";
 import { usePageReady } from "@/lib/routing/pageReady";
 import { LIST_STALE_MS } from "@/lib/query/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { SeoHead } from "@/components/SeoHead";
@@ -40,6 +40,8 @@ import { attachSession } from "@/lib/build/sessions";
 import { deleteSource, listSources, type SourceSummary } from "@/lib/build/sources";
 import { listPreparedPosts } from "@/lib/openbuilds/proposals";
 import { disconnectTool, dismissGroup, readHub, setPermission, type HubData, type HubGroup, type HubTool, type Scope } from "@/lib/build/hub";
+import { listBreakdowns } from "@/lib/breakdown/breakdowns";
+import { useEverOpened } from "@/lib/routing/lazyHost";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { shownState } from "@/components/pagestate/pageStateModel";
 
@@ -49,7 +51,29 @@ import { draftTitle, withFirstPrompts, withTopics } from "./draftsModel";
 
 const STALE_MS = LIST_STALE_MS;
 
+/* RE-08: loaded when a breakdown is opened, or the panel is. */
+const BreakdownPage = lazy(() => import("./BreakdownPage"));
+const StartFromFinished = lazy(() => import("./StartFromFinished"));
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Drafts, or with ?breakdown=<id> one breakdown on it (RE-08). */
 export function DraftsPage() {
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const breakdown = params.get("breakdown");
+  if (!breakdown || !UUID.test(breakdown)) return <DraftsList />;
+  return (
+    <>
+      <SeoHead title="Drafts" description="A breakdown of something finished." path="/drafts" noIndex />
+      <Suspense fallback={<DraftsLoadingView />}>
+        <BreakdownPage key={breakdown} id={breakdown} userId={user?.id ?? null} />
+      </Suspense>
+    </>
+  );
+}
+
+function DraftsList() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const connector = useConnectorDialog();
@@ -107,6 +131,15 @@ export function DraftsPage() {
     enabled: userId !== null,
     staleTime: STALE_MS,
   });
+  /* RE-08: the breakdowns in progress. Null until their migration is applied: no button and no row. */
+  const breakdownsQuery = useQuery({
+    queryKey: ["breakdown", "list", userId],
+    queryFn: () => listBreakdowns(userId as string),
+    enabled: userId !== null,
+    staleTime: STALE_MS,
+  });
+  const [starting, setStarting] = useState(false);
+  const everStarted = useEverOpened(starting);
   const [sessionsAnchor, sessionsOnScreen] = useOnScreen<HTMLSpanElement>();
   /* CA-12: every finished session, newest first, in pages of 100. Waiting, in a draft, in several, or expired: none is
      hidden and none expires, so there is no second list of "already in a build". */
@@ -315,9 +348,16 @@ export function DraftsPage() {
           onSwitch={(tool, key, on) => void switchTool(tool, key, on)}
           onDisconnect={(tool) => void disconnect(tool)}
           prepared={preparedQuery.data}
+          breakdowns={breakdownsQuery.data}
+          onStart={() => setStarting(true)}
           emptyDrafts={emptyQuery.data && emptyQuery.data.length > 0 ? { count: emptyQuery.data.length, onRemove: () => void removeEmpty() } : undefined}
         />
       </PageArrival>
+      {everStarted ? (
+        <Suspense fallback={null}>
+          <StartFromFinished open={starting} onClose={() => setStarting(false)} tools={hub?.tools ?? []} />
+        </Suspense>
+      ) : null}
     </>
   );
 }

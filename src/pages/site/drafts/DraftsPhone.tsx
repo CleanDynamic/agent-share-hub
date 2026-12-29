@@ -8,8 +8,10 @@
 
 import { useState, type CSSProperties } from "react";
 
+import { Button } from "@/components/brand/Button";
 import { MobileIcon } from "@/components/brand/MobileIcon";
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
+import { BREAKDOWN_START, BreakdownListRow, startLine } from "./BreakdownRows";
 import { PreparedGroup } from "./PreparedGroup";
 import { allFailed, shownState } from "@/components/pagestate/pageStateModel";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
@@ -155,7 +157,8 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
   const pageFailed = allFailed([draftsRead, sessionsRead]);
   const draftsShown = shownState([draftsRead]) === "ready";
   const sessionsShown = shownState([sessionsRead]) === "ready";
-  const fact = draftsShown ? draftsMeta(drafts.length) : null;
+  const breakdowns = props.breakdowns ?? [];
+  const fact = draftsShown ? startLine(draftsMeta(drafts.length), breakdowns.length) : null;
   /* The fact is the bar's title; the page keeps its h1 for screen readers. */
   useRegisterPageBar(fact ? { title: fact } : null);
 
@@ -187,6 +190,11 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
     <div data-testid="drafts-view" data-phone="" style={{ fontFamily: FIGTREE, fontSize: 15, lineHeight: "20px", color: t.text, fontVariantNumeric: "tabular-nums", paddingBottom: 24 }}>
       <h1 className="sr-only">{fact ?? "Drafts"}</h1>
       <PreparedGroup items={props.prepared} />
+      {props.breakdowns && props.onStart ? (
+        <div style={{ padding: `12px ${PHONE_MARGIN}px 4px` }}>
+          <Button variant="secondary" size={44} onClick={props.onStart} style={{ width: "100%" }}>{BREAKDOWN_START}</Button>
+        </div>
+      ) : null}
       <section aria-label="Drafts">
         {pageFailed ? (
           <PageFailed reads={[draftsRead, sessionsRead]} region="Drafts" logs={["[Drafts] drafts read failed", "[Drafts] sessions read failed"]} style={{ padding: PHONE_MARGIN }} />
@@ -198,7 +206,7 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
             log="[Drafts] drafts read failed"
             style={{ padding: PHONE_MARGIN }}
             skeleton={<RowSkeletons count={6} what="your drafts" />}
-            empty={{ when: () => drafts.length === 0, line: "Nothing in progress." }}
+            empty={{ when: () => drafts.length === 0 && breakdowns.length === 0, line: "Nothing in progress." }}
           >
             {() => (
               <>
@@ -214,6 +222,7 @@ export function DraftsPhone(props: DraftsViewProps & { ConfirmDialog: ConfirmDia
                   ]}
                 />
                 <ul style={{ margin: 0, padding: 0 }}>
+                  {breakdowns.map((row) => <BreakdownListRow key={row.id} row={row} now={now} />)}
                   {shown.map((draft) => {
                     const forLine = draftForLine(draft);
                     return (

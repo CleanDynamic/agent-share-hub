@@ -55,6 +55,10 @@ export const COMPOSED_COPY = {
   takeOver: "Take over",
   takeOverFailed: "That did not work. Try again.",
   writingBlocker: (tool: string | null) => `${tool ?? "The tool"} is still writing this draft. Take it over to post it now`,
+  /** RE-08: the breakdown it was written from, on Drafts. */
+  breakdown: "What it was written from",
+  breakdownWhy: "Its details, your answers, and what you kept back. Only you can see it.",
+  breakdownOpen: "Open the breakdown",
   keep: "Keep, marked rebuilt",
   remove: "Remove",
   kept: "Kept, marked rebuilt",
@@ -105,10 +109,12 @@ export interface ComposedPanelProps {
   onShow?: (id: string) => void;
   /** RE-06: the builder takes over a draft still being written. */
   onTakeOver?: () => Promise<void>;
+  /** RE-08: the breakdown it was written from, until the build is posted. */
+  breakdownId?: string | null;
   now?: Date;
 }
 
-export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, onTakeOver, now }: ComposedPanelProps) {
+export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, onTakeOver, breakdownId, now }: ComposedPanelProps) {
   const total = VALUE_SOURCES.reduce((sum, s) => sum + draft.values[s], 0);
   const secrets = draft.secrets.reduce((sum, s) => sum + s.count, 0);
   const open = draft.rebuilt.filter((r) => r.settled !== "removed");
@@ -144,6 +150,16 @@ export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, l
           <RebuiltCard key={r.nodeId} nodeId={r.nodeId} settled={r.settled} name={stepName?.(r.nodeId) ?? null} tool={draft.composedBy} onSettle={onSettle} />
         ))}
       </section>
+
+      {breakdownId ? (
+        <section data-testid="composed-breakdown" style={SECTION_BREAK}>
+          <h4 style={SECTION_LABEL}>{COMPOSED_COPY.breakdown}</h4>
+          <p style={{ ...PROSE_MUTED, marginTop: 4 }}>{COMPOSED_COPY.breakdownWhy}</p>
+          <Button variant="secondary" size={32} fontSize={textStep.meta} style={{ ...BUTTON_PAD_SMALL_TEXT, alignSelf: "flex-start", marginTop: 10 }} href={`/drafts?breakdown=${breakdownId}`}>
+            {COMPOSED_COPY.breakdownOpen}
+          </Button>
+        </section>
+      ) : null}
 
       <PieceButtons testId="composed-links" title={COMPOSED_COPY.links(links.length)} why={COMPOSED_COPY.linksWhy} pieces={links} onPick={onOpen} />
       <PieceButtons testId="composed-loose" title={COMPOSED_COPY.loose(loose.length)} why={COMPOSED_COPY.looseWhy} pieces={loose} onPick={onShow} />

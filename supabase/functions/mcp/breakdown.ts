@@ -25,6 +25,7 @@ import { errSwitchOff } from "./switches.ts";
 import { type OpenItem, OPEN_KINDS, type OpenKind } from "../_shared/breakdown/open.ts";
 import { METHOD, type Pass } from "../_shared/breakdown/passes.ts";
 import { BREAKDOWN_TTL_DAYS, MAX_OPEN_BREAKDOWNS, PASS_LENT_MINUTES } from "../_shared/breakdown/limits.ts";
+import { draftDocument, PLACED, type StoredDraft, type StoredNode } from "../_shared/breakdown/stored.ts";
 import type { Subject, Unit } from "../_shared/breakdown/types.ts";
 import { SITE_NAME } from "../_shared/site.ts";
 
@@ -97,6 +98,10 @@ export const ERR_BREAKDOWN_APPROACH =
 export const errStillOpen = (n: number) =>
   `Nothing was stored: ${n.toLocaleString("en-GB")} thing${n === 1 ? " is" : "s are"} still open in the breakdown. Finish them and send it again. ` +
   "If the builder would rather stop here, ask them; if they say so, send it with leave_open: true and each is listed as a gap.";
+/** RE-08: the document still holds what the builder kept back. */
+export const errKeptBack = (keys: string[]) =>
+  `Nothing was stored: the builder kept ${keys.length === 1 ? "one piece" : `${keys.length} pieces`} of this back on ${SITE_NAME}. Take ${keys.length === 1 ? "it" : "them"} out, with ` +
+  `anything else that says what ${keys.length === 1 ? "it was" : "they were"}, and send it again: ${keys.slice(0, 20).join(", ")}. The build says that something was left out, and not what.`;
 export const BREAKDOWN_UNREADABLE = "The breakdown could not be read just now. Nothing was changed. Try again.";
 
 /** What goes with everything get_breakdown returns. */
@@ -143,6 +148,7 @@ export const REFUSED_BECAUSE: Record<string, string> = {
   unknown_question: "there is no such question",
   from_nothing: 'it needs the units it was found in, unless the builder told you ("told")',
   answered_by_the_builder: "the builder answered it themselves",
+  kept_back_by_the_builder: "the builder kept it back on OpenBuilds. Leave it out of the build, and don't give it another place",
   malformed: "a value isn't one the input allows",
 };
 export const PASS_NOT_DONE: Record<string, string> = {
@@ -156,73 +162,7 @@ export const PASS_NOT_DONE: Record<string, string> = {
 // A draft as it is stored, for the check to read
 // -----------------------------------------------------------------------------
 
-export interface StoredNode {
-  id: string;
-  parent_id: string | null;
-  type: string;
-  title: string | null;
-  payload: Record<string, unknown> | null;
-  source_ref: { composed?: { key?: string } } | null;
-}
-export interface StoredDraft {
-  title: string | null;
-  outcome: string | null;
-  making: Record<string, unknown> | null;
-  nodes: StoredNode[];
-}
-const STEPS = new Set(["prompt", "manual_step", "eval_run"]);
-/** Every word a value holds. Flat, because a stored field can be called "source" or "kind", which in a document aren't content. */
-const wordsIn = (value: unknown): Array<string | number> =>
-  typeof value === "string" || typeof value === "number" ? [value]
-  : value && typeof value === "object" ? Object.values(value).flatMap(wordsIn)
-  : [];
-/** Where a node sits, not what it says. */
-const PLACED = new Set(["session", "made_by", "uses", "tried_with", "order", "step", "setup"]);
-
-/** The draft in the shape the check reads: sessions, their steps, each step's pieces, by the keys it was composed with. What the
- * builder added or changed on the composer counts, because it is what a reader will see. */
-export function draftDocument(draft: StoredDraft): Record<string, unknown> {
-  const said = (node: StoredNode) => ({
-    ...(node.source_ref?.composed?.key && { key: node.source_ref.composed.key }),
-    title: node.title,
-    holds: Object.entries(node.payload ?? {}).filter(([name]) => !PLACED.has(name)).flatMap(([, value]) => wordsIn(value)),
-  });
-  const steps = new Map<string, Record<string, unknown> & { pieces: unknown[] }>();
-  const sessions = new Map<string, { steps: unknown[]; around: unknown[] }>();
-  const sessionOf = (node: StoredNode) => {
-    const key = String(node.payload?.session ?? "");
-    if (!sessions.has(key)) sessions.set(key, { steps: [], around: [] });
-    return sessions.get(key)!;
-  };
-  const parents = new Map(draft.nodes.map((node) => [node.id, node]));
-  const isStep = (node: StoredNode) => STEPS.has(node.type) && !node.parent_id;
-  for (const node of draft.nodes) {
-    if (!isStep(node)) continue;
-    const step = { ...said(node), pieces: [] };
-    steps.set(node.id, step);
-    sessionOf(node).steps.push(step);
-  }
-  let result: unknown;
-  for (const node of draft.nodes) {
-    if (isStep(node)) continue;
-    if (node.type === "result") {
-      result = said(node);
-      continue;
-    }
-    let at = node.parent_id ?? (typeof node.payload?.made_by === "string" ? node.payload.made_by : null);
-    for (let hops = 0; at && !steps.has(at) && hops < 5; hops++) at = parents.get(at)?.parent_id ?? null;
-    const step = at ? steps.get(at) : undefined;
-    if (step) step.pieces.push(said(node));
-    else sessionOf(node).around.push(said(node));
-  }
-  return {
-    title: draft.title,
-    outcome: draft.outcome,
-    making: draft.making,
-    ...(result !== undefined && { result }),
-    sessions: [...sessions.values()],
-  };
-}
+export { draftDocument, type StoredDraft, type StoredNode };
 
 /** The nodes as they would be with these changes made: what openbuilds_update_draft is about to store. */
 export function withPatches(draft: StoredDraft, patches: Array<{ op: string; key?: string; title?: string | null; payload?: Record<string, unknown>; value?: string | null }>): StoredDraft {

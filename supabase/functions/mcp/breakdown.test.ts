@@ -16,8 +16,9 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { FORMAT_FILES } from "../_shared/format/index.ts";
 import {
   CHECK_BREAKDOWN_DESCRIPTION, draftDocument, ERR_BREAKDOWN_APPROACH, ERR_BREAKDOWN_NOT_FOUND, ERR_BREAKDOWN_NOT_LIVE, ERR_BREAKDOWN_OTHER_TOOL, ERR_BREAKDOWN_POSTED,
-  ERR_NOT_THEIRS, ERR_START_INCOMPLETE, errOpenBreakdowns, GET_BREAKDOWN_DESCRIPTION, NEXT_PASS_DESCRIPTION, RECORD_FINDINGS_DESCRIPTION, START_BREAKDOWN_DESCRIPTION,
+  ERR_NOT_THEIRS, ERR_START_INCOMPLETE, errKeptBack, errOpenBreakdowns, GET_BREAKDOWN_DESCRIPTION, NEXT_PASS_DESCRIPTION, RECORD_FINDINGS_DESCRIPTION, REFUSED_BECAUSE, START_BREAKDOWN_DESCRIPTION,
 } from "./breakdown.ts";
+import { keptHereWhy } from "../_shared/breakdown/kept.ts";
 import { ERR_REVOKED } from "./compose.ts";
 import { BREAKDOWN_RESULT_MAX_CHARS, MAX_PASSES_AT_ONCE, PASS_MAX_CHARS } from "./constants.ts";
 import { buildServer } from "./index.ts";
@@ -460,4 +461,30 @@ Deno.test("RE-03: descriptions are short, say what comes back, and only name thi
     assertStringIncludes(d, "never");
   }
   assertEquals(TOOLS.length, 5);
+});
+
+Deno.test("RE-08: what the builder kept back on OpenBuilds stays back", async () => {
+  const s = new Store();
+  await listed(s, [unit("n1")]);
+  await call(s, "record_findings", {
+    breakdown_id: BD,
+    details: ["d1", "d2"].map((key) => ({ key, subject: "ai", text: "t", known: "seen", from: ["n1"] })),
+    homes: [{ detail: "d1", how: "carried", in: "letter-agent" }, { detail: "d2", how: "said", in: "ask-1" }],
+  });
+  // The page stores this, as the builder.
+  const why = keptHereWhy("letter-agent");
+  s.rpc("record_findings", { _id: BD, _findings: { units: [], details: [], questions: [], answers: [], homes: [{ detail: "d1", how: "kept_back", why }] } });
+  const home = () => s.breakdowns.get(BD).details.find((d: Any) => d.key === "d1").home;
+
+  const back = await call(s, "record_findings", { breakdown_id: BD, homes: [{ detail: "d1", how: "carried", in: "letter-agent" }, { detail: "d2", how: "checked", in: "ask-1" }] });
+  assertEquals(back.out.refused.map((r: Any) => [r.key, r.why]), [["d1", REFUSED_BECAUSE.kept_back_by_the_builder]]);
+  assertEquals(home().how, "kept_back");
+  assertEquals(s.breakdowns.get(BD).details.find((d: Any) => d.key === "d2").home.how, "checked", "the rest of the call is stored");
+  await call(s, "record_findings", { breakdown_id: BD, homes: [{ detail: "d1", how: "kept_back", in: "ask-1", why: "a reason of its own" }] });
+  assertEquals([home().in, home().why], ["ask-1", why], "a tool may say which step it was left out of, not whose choice it was");
+
+  const doc = JSON.parse(JSON.stringify(outputDoc()).replaceAll('"reader-1.1"', '"letter-agent"'));
+  const sent = await call(s, "create_draft", { document: doc, breakdown_id: BD, leave_open: true });
+  assertEquals(sent.text, errKeptBack(["letter-agent"]));
+  assert(!s.calls.some((c) => c.fn === "create_composed_draft"));
 });

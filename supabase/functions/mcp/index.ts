@@ -321,6 +321,7 @@ import {
   draftDocument,
   ERR_BREAKDOWN_APPROACH,
   ERR_BREAKDOWN_NOT_LIVE,
+  errKeptBack,
   ERR_NOT_THEIRS,
   ERR_START_INCOMPLETE,
   errStillOpen,
@@ -344,6 +345,7 @@ import {
   withPatches,
 } from "./breakdown.ts";
 import { gapsFor } from "../_shared/breakdown/gaps.ts";
+import { keptButThere, keptHere } from "../_shared/breakdown/kept.ts";
 import {
   MAX_ANSWER_CHARS,
   MAX_AREA_CHARS,
@@ -4109,6 +4111,9 @@ export function buildServer(
   async function againstBreakdown(id: string, document: unknown, leaveOpen: boolean): Promise<BreakdownChecked | { refused: ToolReply }> {
     const { work, error } = await readBreakdown(id, true);
     if (!work) return { refused: breakdownFailed("against_breakdown", error) };
+    // RE-08: what the builder kept back on OpenBuilds is never stored, whatever is left open.
+    const kept = keptButThere(work.details, document);
+    if (kept.length) return { refused: fail(errKeptBack(kept)) };
     const items = openIn(work, document);
     if (items.length === 0 || leaveOpen) return { work, items, gaps: gapsFor(work.details, items, document) };
     const next = await lendNext(work, 1, true, document);
@@ -4571,7 +4576,22 @@ export function buildServer(
       if (sent > MAX_FINDINGS_PER_CALL) return fail(errTooManyFindings(sent, MAX_FINDINGS_PER_CALL));
       // Keys and names too: a path can hold a secret, and the same one is removed the same way wherever it is named.
       const { doc: clean, findings: removed } = redactDocument(findings);
-      const { data, error } = await callFn("record_findings", { _id: breakdown_id, _findings: clean, _pass: pass_id ?? null });
+      // RE-08: what the builder kept back on OpenBuilds stays kept back. A tool may say which step it was left out of, and no more.
+      const stands: Array<{ list: string; key: string; why: string }> = [];
+      const sending = clean as typeof findings;
+      if (sending.homes.length) {
+        const { work, error: readError } = await readBreakdown(breakdown_id, false);
+        if (!work) return breakdownFailed("record_findings: homes", readError);
+        const kept = new Map(work.details.flatMap((detail) => (keptHere(detail) ? [[detail.key, detail.home!.why!] as const] : [])));
+        sending.homes = sending.homes.flatMap((home) => {
+          const why = kept.get(home.detail);
+          if (why === undefined) return [home];
+          if (home.how === "kept_back") return [{ ...home, why }];
+          stands.push({ list: "homes", key: home.detail, why: "kept_back_by_the_builder" });
+          return [];
+        });
+      }
+      const { data, error } = await callFn("record_findings", { _id: breakdown_id, _findings: sending, _pass: pass_id ?? null });
       if (error || !data) return breakdownFailed("record_findings", error);
       const r = data as {
         recorded: Record<string, number>; refused: Array<{ list: string; key: string; why: string }>; yours: boolean; totals: Record<string, number>;
@@ -4587,7 +4607,7 @@ export function buildServer(
       const output = {
         breakdown_id,
         recorded: r.recorded,
-        refused: r.refused.map((one) => ({ ...one, why: REFUSED_BECAUSE[one.why] ?? one.why })),
+        refused: [...r.refused, ...stands].map((one) => ({ ...one, why: REFUSED_BECAUSE[one.why] ?? one.why })),
         pass: r.pass && { pass_id: r.pass.id, done: r.pass.done, why_not: r.pass.refused ? (PASS_NOT_DONE[r.pass.refused] ?? r.pass.refused) : null, unread: r.pass.unread, led_to_nothing: r.pass.led_to_nothing },
         totals: r.totals,
         tell_the_builder: tell,

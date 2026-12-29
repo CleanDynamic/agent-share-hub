@@ -1,11 +1,10 @@
 /* RE-03: which pass comes next. The order is the README's: list everything, read it for each subject, settle what disagrees, ask
  * the builder, give every detail a place, write. PURE: from what is recorded, never from what a project says. */
 import { subjectsFor } from "./kinds.ts";
-import { type OpenItem, openItems } from "./open.ts";
-import { type Breakdown, type OutputKind, SUBJECTS, type Subject } from "./types.ts";
+import type { OpenItem } from "./open.ts";
+import { chunks, openWith, type Pass, type Stage, stillToRead, type StoredBreakdown } from "./reading.ts";
+import { type OutputKind, SUBJECTS, type Subject } from "./types.ts";
 import { FORMAT_FILES } from "../format/files.ts";
-
-export type Stage = "list" | "read" | "again" | "differences" | "questions" | "plan" | "write";
 
 interface PassText {
   /** The file its section is in, when that isn't from-output.md. */
@@ -25,33 +24,7 @@ interface Method {
 /** passes.json, the published data every pass is made from. */
 export const METHOD = JSON.parse(FORMAT_FILES["passes.json"]) as Method;
 
-/** A pass as it was stored: lent, or done. One whose time ran out isn't here. */
-export interface StoredPass {
-  id: string;
-  stage: Stage;
-  subject?: Subject | null;
-  area?: string | null;
-  units: string[];
-  /** For a reading pass: each unit read in it, with its sha256 then. */
-  read_units: Record<string, string>;
-  done: boolean;
-}
-
-/** One breakdown as the database returns it. */
-export interface StoredBreakdown extends Omit<Breakdown, "none"> {
-  passes: StoredPass[];
-  build_id?: string | null;
-}
-
-export interface Pass {
-  stage: Stage;
-  subject?: Subject;
-  area?: string;
-  /** What to read. */
-  units: string[];
-  /** The details or questions it is about. */
-  about: string[];
-}
+export { MAX_PASS_UNITS, type Pass, type Stage, type StoredBreakdown, type StoredPass } from "./reading.ts";
 
 export interface Next {
   passes: Pass[];
@@ -61,27 +34,8 @@ export interface Next {
   beside: boolean;
 }
 
-/** Small enough to be read to the end in one go, in a chat app's turn too. */
-export const MAX_PASS_UNITS = 30;
-/** Their keys and names, so the pass stays under 24,000 characters with its instructions. */
-const MAX_PASS_UNIT_CHARS = 12_000;
 /** Keys of details or questions named in one pass. The rest are in openbuilds_check_breakdown. */
 export const MAX_PASS_ABOUT = 100;
-
-function chunks(units: Breakdown["units"]): string[][] {
-  const out: string[][] = [];
-  let size = Infinity;
-  for (const unit of units) {
-    const chars = unit.key.length + unit.name.length + 8;
-    if (size + chars > MAX_PASS_UNIT_CHARS || out[out.length - 1]?.length >= MAX_PASS_UNITS) {
-      out.push([]);
-      size = 0;
-    }
-    out[out.length - 1].push(unit.key);
-    size += chars;
-  }
-  return out;
-}
 
 const subjectOrder = (kind: OutputKind): Subject[] => {
   const wanted = subjectsFor(kind);
@@ -89,46 +43,9 @@ const subjectOrder = (kind: OutputKind): Subject[] => {
   return [...first.filter((s) => wanted.includes(s)), ...SUBJECTS.filter((s) => wanted.includes(s) && !first.includes(s))];
 };
 
-/** Each area and subject still to be read, with its units: never read for that subject, or changed since. */
-function toRead(b: StoredBreakdown): Pass[] {
-  const areas = new Map<string, Breakdown["units"]>();
-  for (const unit of b.units) if (unit.state !== "set_aside") areas.set(unit.area, [...(areas.get(unit.area) ?? []), unit]);
-  const covered = new Map<Subject, Map<string, Set<string>>>();
-  for (const pass of b.passes) {
-    if (!pass.done || pass.stage !== "read" || !pass.subject) continue;
-    const of = covered.get(pass.subject) ?? new Map<string, Set<string>>();
-    covered.set(pass.subject, of);
-    for (const [key, sha] of Object.entries(pass.read_units)) of.set(key, (of.get(key) ?? new Set()).add(sha));
-  }
-  const passes: Pass[] = [];
-  for (const [area, units] of areas) {
-    for (const subject of subjectOrder(b.kind)) {
-      const left = units.filter((unit) => !covered.get(subject)?.get(unit.key)?.has(unit.sha256 ?? ""));
-      for (const some of chunks(left)) passes.push({ stage: "read", subject, area, units: some, about: [] });
-    }
-  }
-  return passes;
-}
-
-/** Everything open, with the subjects an area hasn't been read for. */
-export function openIn(b: StoredBreakdown, document?: unknown): OpenItem[] {
-  const unread = toRead(b);
-  const at = (subject: string, area: string) => `${subject}\n${area}`;
-  const missing = new Set(unread.map((pass) => at(pass.subject!, pass.area!)));
-  // A done pass found a detail or said there was none, so once nothing is left to read the subject has been answered.
-  const none = b.passes.flatMap((p) => (p.done && p.stage === "read" && !missing.has(at(p.subject!, p.area!)) ? [{ subject: p.subject!, area: p.area! }] : []));
-  const items = openItems({ ...b, none }, document);
-  const said = new Set(items.flatMap((item) => (item.kind === "subject_no_detail" ? [at(item.key, item.area!)] : [])));
-  const more: OpenItem[] = [];
-  for (const pass of unread) {
-    const key = at(pass.subject!, pass.area!);
-    if (said.has(key)) continue;
-    said.add(key);
-    more.push({ kind: "subject_no_detail", key: pass.subject!, area: pass.area! });
-  }
-  const from = items.findIndex((item) => item.kind !== "unit_unread" && item.kind !== "unit_changed");
-  return from < 0 ? [...items, ...more] : [...items.slice(0, from), ...more, ...items.slice(from)];
-}
+/** Everything open, with the subjects an area hasn't been read for, in the method's order. */
+export const openIn = (b: StoredBreakdown, document?: unknown): OpenItem[] => openWith(b, document, subjectOrder);
+const toRead = (b: StoredBreakdown): Pass[] => stillToRead(b, subjectOrder);
 
 /** The next passes, in order. `document` is the draft as it is stored, once there is one. */
 export function nextPasses(b: StoredBreakdown, document?: unknown): Next {
