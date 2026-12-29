@@ -19,6 +19,8 @@ export interface KindQuestion {
   label: string;
   optional?: boolean;
   hint?: string;
+  /** RE-11: asked for once "Add more detail" is pressed, or once it has an answer. */
+  more?: boolean;
 }
 
 export interface KindInfo {
@@ -44,6 +46,10 @@ export const KIND_COPY: Readonly<Record<PostKind, KindInfo>> = {
     questions: [
       { key: "stuck", label: "What are you trying to do, and where are you stuck?" },
       { key: "tried", label: "What have you tried?", optional: true, hint: "It's fine if you don't know where to start." },
+      { key: "error", label: "The exact error", optional: true, more: true, hint: "Paste it as it was printed." },
+      { key: "madeWith", label: "Made with", optional: true, more: true, hint: "Your harness, model and versions." },
+      { key: "example", label: "An example", optional: true, more: true, hint: "The smallest one that shows it." },
+      { key: "removed", label: "Taken out for privacy", optional: true, more: true, hint: "In a few words, so people know something is missing." },
     ],
   },
   request_a_build: {
@@ -84,6 +90,7 @@ export const KIND_WORDS = {
   post: "Your post",
   title: "What is your post about?",
   optional: "Optional",
+  moreDetail: "Add more detail",
   work: "Work",
   attach: "Attach work",
   addFile: "Add a file",

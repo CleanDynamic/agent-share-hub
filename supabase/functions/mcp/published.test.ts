@@ -38,12 +38,16 @@ import {
   GET_BUILD_DESCRIPTION,
   GET_PIECE_DESCRIPTION,
   GET_SETUP_DESCRIPTION,
+  ERR_PIECE_REF,
+  ERR_PLACE_NOT_LIVE,
+  errPieceGone,
   readBuildRef,
   readPageCursor,
   readSessionRef,
   renderVariables,
   SEARCH_DESCRIPTION,
   sha256Hex,
+  whyMatched,
 } from "./published.ts";
 
 const ENDPOINT = "https://zybdotagjwektucfdkri.supabase.co/functions/v1/mcp";
@@ -216,7 +220,7 @@ Deno.test("MC-13: the five tools are listed after the hub's, read-only, closed-w
     assert(t.description.length < 1500, `${t.name}: ${t.description.length} characters`);
   }
   for (const d of [SEARCH_DESCRIPTION, GET_BUILD_DESCRIPTION, GET_PIECE_DESCRIPTION, GET_SETUP_DESCRIPTION, EXPORT_REUSE_DESCRIPTION]) {
-    assert(!/\binstall (it|them|the)\b|verified|score|rank(ed|s)? /i.test(d.replace(/never ranks, scores/, "")), d.slice(0, 40));
+    assert(!/\binstall (it|them|the)\b|verified|score|rank(ed|s)? /i.test(d), d.slice(0, 40));
   }
 });
 
@@ -465,4 +469,107 @@ Deno.test("MC-13: variables are filled by plain replacement, never evaluated", (
   assertEquals(r.unknown, []);
   assertEquals(renderVariables("no variables", { x: "1" }).unknown, ["x"]);
   assertEquals(renderVariables('JSON {"a": 1} stays', {}).substitutions, []);
+});
+
+// -----------------------------------------------------------------------------
+// RE-11: why it matched, and links
+// -----------------------------------------------------------------------------
+
+const NEW_HIT = {
+  kind: "piece", build_id: BUILD, piece_id: STEP, piece_type: "prompt", title: "Build the taper", build_title: "Desk", slug: "iht-desk", creator_handle: "mel",
+  posted_at: "2026-12-18T10:00:00Z", licence_status: "explicit", match_fields: ["title", "prompt"], excerpt: "x", words_held: 4, words_asked: 6, exact: ["code"], place: "prompt",
+  near: false, more_in_build: 2, made_with: { harnesses: ["claude-code"], models: ["Opus 5.5"], tools: ["Google Sheets"] },
+  needs: { pieces: [{ piece_id: CODE, type: "prompt", title: "Taper code" }], not_public: 1, session: "s1", setup_items: 1 },
+};
+const searching = (items: unknown[]) => ({ rpc: (c: Call) => (c.fn === "published_search" ? { data: { items, total_count: items.length } } : undefined) });
+const PLACE = { kind: "session", key: "s1", title: "Engine", tool: "claude-code", model: null, build_id: BUILD, build_title: "Desk", slug: "iht-desk", revision: "2026-12-19T09:00:00Z", creator_handle: "mel", licence_status: "explicit", children: [{ piece_id: STEP, type: "prompt", title: "Build the taper" }] };
+const PART = { ...PLACE, kind: "part", key: "w 1", title: "Reading", tool: null, children: [{ piece_id: `${BUILD}:s1`, type: "session", title: "Engine" }] };
+/** The database with the slug read and RE-11's published_place. */
+const placed = {
+  rpc: (c: Call) => {
+    if (c.fn !== "published_place") return undefined;
+    if (c.args._build_id === BUILD && c.args._kind === "session" && c.args._key === "s1") return { data: PLACE };
+    if (c.args._build_id === BUILD && c.args._kind === "part" && c.args._key === "w 1") return { data: PART };
+    return { data: null };
+  },
+};
+
+Deno.test("RE-11: why it matched is in fixed words, and never a judgement or a mark", () => {
+  const at = (f: Partial<Parameters<typeof whyMatched>[0]>) => whyMatched({ near: false, exact: [], held: 4, asked: 6, place: "prompt", ...f });
+  assertEquals(at({}), "4 of your 6 words, in the prompt");
+  assertEquals(at({ exact: ["code"] }), "same error text; 4 of your 6 words, in the prompt");
+  assertEquals(at({ held: 6, place: "title" }), "all 6 of your words, in the title");
+  assertEquals(at({ held: 1, asked: 1, place: "note" }), "your word, in the note");
+  assertEquals(at({ held: 1, asked: 1, exact: ["version"] }), "same version");
+  assertEquals(at({ near: true, held: 0 }), "a near spelling of your words");
+  assertEquals(at({ held: null, asked: null, place: "title" }), "your words, in the title");
+});
+
+Deno.test("RE-11: a match says what it was made with and what it needs, and links to its step", async () => {
+  const r = await call("openbuilds_search", { query: "ERR_X receipt", kinds: ["piece", "build"] }, searching([NEW_HIT]));
+  const [item] = r.result.structuredContent!.items as Array<Record<string, unknown>>;
+  assertEquals(item.why_matched, "same error text; 4 of your 6 words, in the prompt");
+  assertEquals(item.link, `https://openbuilds.ai/b2/iht-desk#node-${STEP}`);
+  assertEquals(item.needs, { pieces: [{ piece_id: CODE, type: "prompt", title: "Taper code" }], not_public: 1, session: `${BUILD}:s1`, setup_items: 1 });
+  assertStringIncludes(r.text, "Made with: Claude Code, Opus 5.5, Google Sheets");
+  assertStringIncludes(r.text, "2 more steps of this build matched.");
+  assertEquals(r.rpcs.find((c) => c.fn === "published_search")!.args._kinds, ["piece", "build"]);
+  assert(!/\bbest\b|recommended|\d ?%|out of a hundred|score/i.test(r.text));
+});
+
+Deno.test("RE-11: before its migration a search still answers, and nothing found is No close match", async () => {
+  const old = await call("openbuilds_search", { query: "taper" });
+  const items = old.result.structuredContent!.items as Array<Record<string, unknown>>;
+  assertEquals(items.map((i) => [i.why_matched, i.made_with, i.needs]), [["your words, in the description", null, null], ["your words, in its content", null, null]]);
+  assertStringIncludes((await call("openbuilds_search", { query: "zzz" }, searching([]))).text, "# No close match");
+});
+
+Deno.test("RE-11: every form of a step's, a session's and a part's address, and one from another site", async () => {
+  for (const at of [STEP, `/b2/iht-desk#node-${STEP}`, `https://openbuilds.ai/b2/iht-desk#node-${STEP}`, `https://www.openbuilds.ai/b/iht-desk/?a=1#node-${STEP}`]) {
+    const r = await call("openbuilds_get_piece", { piece: at }, placed);
+    assertEquals([r.result.isError, r.result.structuredContent?.piece_id, r.result.structuredContent?.view], [undefined, STEP, "content"], `${at}: ${r.text.slice(0, 120)}`);
+  }
+  for (const at of ["https://openbuilds.ai/b2/iht-desk#session-s1", `${BUILD}:s1`]) {
+    const session = await call("openbuilds_get_piece", { piece: at }, placed);
+    assertEquals([session.result.structuredContent?.type, session.result.structuredContent?.piece_id], ["session", `${BUILD}:s1`], session.text);
+    assertEquals((session.result.structuredContent?.children as unknown[]).length, 1);
+  }
+  for (const at of ["/b2/iht-desk#part-w%201", "/b2/iht-desk#workstream-w%201"]) {
+    const part = await call("openbuilds_get_piece", { piece: at }, placed);
+    assertEquals([part.result.structuredContent?.type, part.result.structuredContent?.link], ["part", "https://openbuilds.ai/b2/iht-desk#part-w%201"], part.text);
+  }
+  for (const at of [`https://evil.example/b2/iht-desk#node-${STEP}`, `https://openbuilds.ai.evil.example/b2/iht-desk#node-${STEP}`, `javascript:/b2/iht-desk#node-${STEP}`, "/b2/iht-desk", "/b2/iht-desk#comment-1", "/b2/iht-desk#node-nope", "/b2/iht-desk#part-%E0%A4%A", "not a link"]) {
+    const r = await call("openbuilds_get_piece", { piece: at }, placed);
+    assertEquals([r.text, r.rpcs.map((c) => c.fn)], [ERR_PIECE_REF, ["build_is_served"]], at);
+  }
+});
+
+Deno.test("RE-11: a piece that is gone says so and offers its build; a build that isn't served stays one answer", async () => {
+  const gone = "13000000-0000-4000-8000-0000000000ff";
+  assertEquals((await call("openbuilds_get_piece", { piece: `/b2/iht-desk#node-${gone}` }, placed)).text, errPieceGone("node", BUILD));
+  assertEquals((await call("openbuilds_get_piece", { piece: `/b2/iht-desk#node-${TRAY}` }, placed)).text, errPieceGone("node", BUILD), "a tray piece reads the same as one that never was");
+  assertEquals((await call("openbuilds_get_piece", { piece: "/b2/iht-desk#session-old" }, placed)).text, errPieceGone("session", BUILD));
+  assertEquals((await call("openbuilds_get_piece", { piece: gone }, placed)).text, ERR_PIECE_NOT_SERVED);
+  assertEquals((await call("openbuilds_get_piece", { piece: `${DRAFT}:s1` }, placed)).text, ERR_BUILD_NOT_SERVED);
+  const before = { rpc: (c: Call) => (c.fn === "published_place" ? { error: { code: "PGRST202" } } : undefined) };
+  assertEquals((await call("openbuilds_get_piece", { piece: "/b2/iht-desk#session-s1" }, before)).text, ERR_PLACE_NOT_LIVE);
+});
+
+Deno.test("RE-11: a build's link with a piece in it says which piece it names", async () => {
+  const names = async (build: string, setup: Setup = placed) => (await call("openbuilds_get_build", { build }, setup)).result.structuredContent!.names;
+  assertEquals(await names(BUILD), null);
+  assertEquals(await names("/b2/iht-desk"), null);
+  assertEquals(await names(`/b2/iht-desk#node-${STEP}`), { kind: "step", piece: STEP, title: "Build the taper", found: true });
+  assertEquals(await names(`/b2/iht-desk#node-${TRAY}`), { kind: "step", piece: TRAY, title: null, found: false });
+  assertEquals(await names("/b2/iht-desk#session-s1"), { kind: "session", piece: `${BUILD}:s1`, title: "Engine", found: true });
+  assertEquals(await names("/b2/iht-desk#session-s1", { rpc: (c) => (c.fn === "published_place" ? { error: { code: "PGRST202" } } : undefined) }), { kind: "session", piece: `${BUILD}:s1`, title: "Engine", found: true }, "before the migration");
+});
+
+Deno.test("RE-11: rows a dataset keeps private never come back with it", async () => {
+  const data = pieceRow(STEP, { sample: ["PRIVATE ROW"], sample_public: false, columns: ["Date"] }, { type: "dataset", title: "Bank lines" });
+  const setup = { rpc: (c: Call) => (c.fn === "published_piece" ? { data } : undefined) };
+  for (const [name, args] of [["openbuilds_get_piece", { piece: STEP }], ["openbuilds_get_piece", { piece: STEP, view: "facts" }], ["openbuilds_export_reuse", { selection: [STEP] }]] as const) {
+    const r = await call(name, args, setup);
+    assert(!JSON.stringify(r.result).includes("PRIVATE ROW"), name);
+  }
 });

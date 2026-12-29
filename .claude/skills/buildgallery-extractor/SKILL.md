@@ -187,8 +187,8 @@ was added by the prompt named beside its group.
 | Composed drafts | `create_draft`, `update_draft`, `get_draft`, `preview_draft` | MC-06; `get_draft` RE-06 |
 | Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
-| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13 |
-| Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14 |
+| Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13; matching, and links to a step, session or part RE-11 |
+| Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14; a help post's exact error, made with, example and removed RE-11 |
 
 All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04): Make a
 build from something finished, Find builds in my work,
@@ -991,7 +991,11 @@ Held by `e2e/tier3/hostile-content.spec.ts`.
    Sources, drafts and builds, and only with the permission the builder turned
    on for that tool. Public reading reads only what anyone can see.
 9. **Nothing ranks or proves.** No scores, completeness grades or "verified"
-   in any tool reply or connector surface.
+   in any tool reply or connector surface. Search has an order, which is not a
+   judgement: `openbuilds_search` orders by the words typed (how many a step
+   holds, how many in its title or prompt, how close together), then newest,
+   and by nothing else (RE-11). No like, save, rebuild or person touches it,
+   and why something matched is said in words the server fixes.
 10. **No asking an AI to search its own chat history.** The listed connector
     receives what the builder selected; reading local session logs is the
     plugin's job.

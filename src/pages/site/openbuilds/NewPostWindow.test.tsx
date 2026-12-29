@@ -108,6 +108,19 @@ describe("NewPostWindow", () => {
     expect(screen.getByRole("button", { name: "Add a file" })).toBeInTheDocument();
   });
 
+  it("Ask for help takes the exact error, what it was made with, an example and what was taken out, once more detail is asked for", async () => {
+    draw();
+    await screen.findByRole("dialog");
+    choose("Ask for help");
+    expect(screen.queryByRole("textbox", { name: /^The exact error/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add more detail" }));
+    for (const label of [/^The exact error/, /^Made with/, /^An example/, /^Taken out for privacy/]) expect(screen.getByRole("textbox", { name: label })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add more detail" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: /^The exact error/ })).toHaveFocus());
+    choose("Discuss");
+    expect(screen.queryByRole("textbox", { name: /^The exact error/ })).toBeNull();
+  });
+
   it("asks each kind its own questions, and only the first is required", async () => {
     draw();
     await screen.findByRole("dialog");
