@@ -10,9 +10,11 @@
 import { useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/brand/Button";
+import { useIsPhone } from "@/components/shell/useMinWidth";
 import { VALUE_SOURCES, type ComposedDraft, type ValueSource } from "@/lib/build/composedDraft";
 import { t, tokenAlpha, tokenVar, type TokenName } from "@/lib/theme/tokens";
 import { textStep } from "@/lib/theme/type";
+import { TextButton } from "./composeControls";
 import { BUTTON_PAD_SMALL_TEXT } from "./modalRecipes";
 import { CHIPS, COLUMN, EMPTY, HEAD_LINE, HEAD_TITLE, PROSE_MUTED, REFS_PANEL, SECTION_BREAK, SECTION_LABEL, VALUE } from "./detailsRecipes";
 
@@ -22,9 +24,9 @@ export const COMPOSED_COPY = {
   /** The head: "Composed by Claude". */
   heading: (tool: string | null) => (tool ? `Composed by ${tool}` : "Composed by a connected tool"),
   /** "Today 14:06 · from 5 sources in 3 tools". */
-  when: (at: string, sources: number, tools: number, now: Date = new Date()) => {
+  when: (at: string, sources: number, tools: number, now: Date = new Date(), finished = false) => {
     const day = dayOf(at, now);
-    const from = sources > 0 ? `from ${plural(sources, "source")}` : "from the conversation";
+    const from = sources > 0 ? `from ${plural(sources, "source")}` : finished ? "from the finished project" : "from the conversation";
     return [day, tools > 0 ? `${from} in ${plural(tools, "tool")}` : from].filter(Boolean).join(" · ");
   },
   values: (n: number) => plural(n, "value"),
@@ -68,6 +70,12 @@ export const COMPOSED_COPY = {
   secretsWhen: "Checked when sent and again before posting",
   /** The tag on a step or piece whose text the tool wrote: "Written by Claude". */
   writtenBy: (tool: string | null) => `Written by ${tool ?? "the tool"}`,
+  /** RE-09: a prompt written from the finished project. */
+  writtenFromOutput: (tool: string | null) => `Written by ${tool ?? "the tool"} from the output`,
+  promptsFromOutput: (n: number, tool: string | null) => `${plural(n, "prompt")} written by ${tool ?? "the tool"} from the output`,
+  holds: (n: number) => `Holds ${plural(n, "detail")}`,
+  lost: "This no longer says",
+  putBack: "Put back",
 } as const;
 
 /** "Today 14:06", "Yesterday 09:12" or "24 Nov 14:06", in the builder's own time. */
@@ -87,10 +95,10 @@ const CHIP_TOKEN: Partial<Record<ValueSource, TokenName>> = { ai_written: "lit",
 const tinted = (name: TokenName): CSSProperties => ({ ...CHIP, color: tokenVar(name), background: tokenAlpha(name, 0.12) });
 
 /** The tag where text the tool wrote sits: in Details, above the step or piece. */
-export function WrittenByTag({ tool }: { tool: string | null }) {
+export function WrittenByTag({ tool, fromOutput = false }: { tool: string | null; fromOutput?: boolean }) {
   return (
     <span data-testid="written-by" style={{ ...tinted("lit"), alignSelf: "flex-start", minHeight: 26, padding: "0 10px" }}>
-      {COMPOSED_COPY.writtenBy(tool)}
+      {fromOutput ? COMPOSED_COPY.writtenFromOutput(tool) : COMPOSED_COPY.writtenBy(tool)}
     </span>
   );
 }
@@ -111,10 +119,12 @@ export interface ComposedPanelProps {
   onTakeOver?: () => Promise<void>;
   /** RE-08: the breakdown it was written from, until the build is posted. */
   breakdownId?: string | null;
+  /** RE-09: the prompts still as the tool wrote them from the finished project. */
+  fromOutput?: readonly { id: string; name: string }[];
   now?: Date;
 }
 
-export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, onTakeOver, breakdownId, now }: ComposedPanelProps) {
+export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, loose = [], onShow, onTakeOver, breakdownId, fromOutput = [], now }: ComposedPanelProps) {
   const total = VALUE_SOURCES.reduce((sum, s) => sum + draft.values[s], 0);
   const secrets = draft.secrets.reduce((sum, s) => sum + s.count, 0);
   const open = draft.rebuilt.filter((r) => r.settled !== "removed");
@@ -122,7 +132,7 @@ export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, l
     <div data-testid="composed-panel" style={{ ...COLUMN, fontSize: textStep.body }}>
       <header>
         <h3 style={HEAD_TITLE}>{COMPOSED_COPY.heading(draft.composedBy)}</h3>
-        <p style={{ ...HEAD_LINE, marginTop: 4 }}>{COMPOSED_COPY.when(draft.composedAt, draft.sources, draft.tools.length, now)}</p>
+        <p style={{ ...HEAD_LINE, marginTop: 4 }}>{COMPOSED_COPY.when(draft.composedAt, draft.sources, draft.tools.length, now, draft.values.written_from_output > 0)}</p>
       </header>
 
       {draft.writing ? <StillWriting tool={draft.composedBy} onTakeOver={onTakeOver} /> : null}
@@ -150,6 +160,8 @@ export function ComposedPanel({ draft, stepName, onSettle, links = [], onOpen, l
           <RebuiltCard key={r.nodeId} nodeId={r.nodeId} settled={r.settled} name={stepName?.(r.nodeId) ?? null} tool={draft.composedBy} onSettle={onSettle} />
         ))}
       </section>
+
+      <PromptsFromOutput tool={draft.composedBy} prompts={fromOutput} onShow={onShow} />
 
       {breakdownId ? (
         <section data-testid="composed-breakdown" style={SECTION_BREAK}>
@@ -211,6 +223,29 @@ function PieceButtons({ testId, title, why, pieces, onPick }: { testId: string; 
           </Button>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** RE-09: "14 prompts written by Claude from the output": one line, which opens a button for each step. */
+function PromptsFromOutput({ tool, prompts, onShow }: { tool: string | null; prompts: readonly { id: string; name: string }[]; onShow?: (id: string) => void }) {
+  const phone = useIsPhone();
+  const [open, setOpen] = useState(false);
+  if (prompts.length === 0) return null;
+  return (
+    <section data-testid="composed-from-output" style={SECTION_BREAK}>
+      <TextButton underline target={phone} aria-expanded={open} onClick={() => setOpen((was) => !was)} style={{ textAlign: "left" }}>
+        {COMPOSED_COPY.promptsFromOutput(prompts.length, tool)}
+      </TextButton>
+      {open ? (
+        <div style={{ ...VALUE, ...CHIPS }}>
+          {prompts.map((prompt) => (
+            <Button key={prompt.id} style={BUTTON_PAD_SMALL_TEXT} variant="secondary" size={phone ? 44 : 32} fontSize={textStep.meta} onClick={() => onShow?.(prompt.id)}>
+              {prompt.name}
+            </Button>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }

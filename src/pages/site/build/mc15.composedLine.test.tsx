@@ -15,7 +15,8 @@ import { parseCreatedVia } from "@/lib/build/provenance";
 import { BuildView, COMPOSED_LINE_COPY, type BuildViewProps } from "./BuildView";
 import { stepTabs, type BuildHeroView } from "./buildModel";
 
-const IHT: ComposedLine = { composedBy: "Claude", sessions: 6, tools: 6, rebuilt: 0 };
+const AFTER = { written: 0, quoted: 14, approach: null };
+const IHT: ComposedLine = { composedBy: "Claude", sessions: 6, tools: 6, rebuilt: 0, ...AFTER };
 
 function props(hero: Partial<BuildHeroView>): BuildViewProps {
   const { title, outcome, ...steps } = buildStepsFixture("list");
@@ -51,11 +52,24 @@ describe("MC-15 the words", () => {
   });
 
   it("counts one session and one tool in the singular", () => {
-    expect(COMPOSED_LINE_COPY.composed({ composedBy: "Codex", sessions: 1, tools: 1, rebuilt: 0 })).toBe("Composed with Codex from 1 session in 1 tool · prompts quoted from its session");
+    expect(COMPOSED_LINE_COPY.composed({ composedBy: "Codex", sessions: 1, tools: 1, rebuilt: 0, ...AFTER })).toBe("Composed with Codex from 1 session in 1 tool · prompts quoted from its session");
   });
 
   it("names no tool it was not told, and leaves out counts it does not have", () => {
-    expect(COMPOSED_LINE_COPY.composed({ composedBy: null, sessions: 0, tools: 0, rebuilt: 0 })).toBe("Composed by a connected tool · prompts quoted from their sessions");
+    expect(COMPOSED_LINE_COPY.composed({ composedBy: null, sessions: 0, tools: 0, rebuilt: 0, ...AFTER })).toBe("Composed by a connected tool · prompts quoted from their sessions");
+  });
+
+  it("RE-09: says how the prompts were written", () => {
+    const say = (over: Partial<ComposedLine>) => COMPOSED_LINE_COPY.composed({ ...IHT, approach: "from_output", ...over });
+    expect(say({ written: 14, quoted: 0 })).toBe("Composed with Claude · prompts written from the output");
+    expect(say({ written: 14, quoted: 3 })).toBe("Composed with Claude · 3 prompts quoted, 14 written from the output");
+    expect(say({ written: 1, quoted: 1, rebuilt: 1 })).toBe("Composed with Claude · 1 prompt quoted, 1 written from the output, 1 rebuilt");
+    // The builder rewrote every one: neither kind is claimed.
+    expect(say({ written: 0, quoted: 0 })).toBe("Composed with Claude");
+  });
+
+  it("RE-09: before the migration the line ends after the tool's name", () => {
+    expect(COMPOSED_LINE_COPY.composed(composedLineOf({ composed_by: "Claude", sessions: 6, tools: 6, rebuilt: 0 })!)).toBe("Composed with Claude");
   });
 
   it("credits each build work was copied from, three at most", () => {
@@ -78,8 +92,8 @@ describe("MC-15 the read", () => {
   };
 
   it("asks composed_line for the one build", async () => {
-    const { client: c, rpc } = client({ data: { composed_by: "Claude", sessions: 6, tools: 6, rebuilt: 1 }, error: null });
-    expect(await readComposedLine("b1", c)).toEqual({ composedBy: "Claude", sessions: 6, tools: 6, rebuilt: 1 });
+    const { client: c, rpc } = client({ data: { composed_by: "Claude", sessions: 6, tools: 6, rebuilt: 1, approach: "from_output", written_prompts: 14, quoted_prompts: 3 }, error: null });
+    expect(await readComposedLine("b1", c)).toEqual({ composedBy: "Claude", sessions: 6, tools: 6, rebuilt: 1, approach: "from_output", written: 14, quoted: 3 });
     expect(rpc).toHaveBeenCalledWith("composed_line", { _build_id: "b1" });
   });
 
@@ -92,7 +106,7 @@ describe("MC-15 the read", () => {
   });
 
   it("reads defensively: a name too long, a negative or odd count, an array", () => {
-    expect(composedLineOf({ composed_by: "x".repeat(65), sessions: -2, tools: "6", rebuilt: 1.7 })).toEqual({ composedBy: null, sessions: 0, tools: 0, rebuilt: 1 });
+    expect(composedLineOf({ composed_by: "x".repeat(65), sessions: -2, tools: "6", rebuilt: 1.7 })).toEqual({ composedBy: null, sessions: 0, tools: 0, rebuilt: 1, written: null, quoted: 0, approach: null });
     expect(composedLineOf([1, 2])).toBeNull();
   });
 

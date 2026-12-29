@@ -106,6 +106,7 @@ import { CommentsHeaded, CreditLine, EditAction, STEP_WINDOW_COPY, StepConversat
 import { space, size } from "@/lib/theme/space";
 import { r } from "@/lib/theme/radius";
 import { DONE, COPY_TEXT_FAILED } from "@/lib/copy/copy";
+import { VALUE_SOURCE_COPY } from "@/lib/build/valueSource";
 
 export type FullPromptMode = "maker" | "reader";
 
@@ -514,6 +515,7 @@ export function PromptFacts({ step, model, modelFromSession = null, tool = null,
     ...(started?.tokens ? [{ key: "subagent-tokens", label: SUBAGENT_FACT_COPY.tokens, value: started.tokens }] : []),
     ...(tool && !repeats(said, { kind: "sentFrom", harness: tool }) ? [{ key: "harness", label: FULL_PROMPT_COPY.harness, value: <BuildsLink kind="harness" name={tool} testId="fact-harness-link" /> }] : []),
     ...(date && !repeats(said, { kind: "date", date }) ? [{ key: "date", label: FULL_PROMPT_COPY.date, value: date }] : []),
+    ...(step.fromOutput ? [{ key: "source", label: VALUE_SOURCE_COPY.source, value: VALUE_SOURCE_COPY.fromOutput }] : []),
   ];
   if (rows.length === 0) return null;
   return (

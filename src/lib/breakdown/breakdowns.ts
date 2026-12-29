@@ -148,6 +148,20 @@ export async function deleteBreakdown(id: string): Promise<void> {
   if (error) throw buildLayerError("deleteBreakdown", error);
 }
 
+export interface StepDetail {
+  key: string;
+  text: string;
+  exact: string[];
+}
+
+/** What one step of the draft was written to hold, by the key it was composed with. */
+export async function detailsHeldBy(breakdownId: string, key: string): Promise<StepDetail[]> {
+  const { data, error } = await db.from("breakdown_details").select("key, text, exact").eq("breakdown_id", breakdownId).eq("home_in", key)
+    .in("home_how", ["said", "carried", "checked", "set_up", "variable"]).order("n", { ascending: true }).limit(PAGE);
+  if (error) throw buildLayerError("detailsHeldBy", error);
+  return ((data ?? []) as StepDetail[]).map((row) => ({ ...row, exact: row.exact ?? [] }));
+}
+
 /** The breakdown a draft was written from, for the composer's link to it. */
 export async function breakdownOfDraft(buildId: string): Promise<string | null> {
   if (!(await breakdownLive())) return null;

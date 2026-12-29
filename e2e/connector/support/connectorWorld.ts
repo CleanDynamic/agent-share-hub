@@ -307,7 +307,7 @@ function composedRow(seed: Record<string, unknown[]>) {
 }
 
 /** MC-15: what `composed_line` answers for the posted iht build (`06-proposed-build-line.jpg`). */
-export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, tools: 6, rebuilt: 0 };
+export const COMPOSED_LINE = { composed_by: COMPOSED.composedBy, sessions: 6, tools: 6, rebuilt: 0, approach: null, written_prompts: 0, quoted_prompts: 31 };
 
 /** What else a walk adds to the world: a raw send's rows (`claudeCodeSend`). */
 export interface WorldExtras {

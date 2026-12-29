@@ -50,7 +50,7 @@ import { NEED_TILE_PHONE, NeedIcon, NeedName, NeedToUse, needKey, needKinds, nee
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId } from "./BuildSteps";
-import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
+import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, MadeFromLines, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
 
 /* ── type ── */
 
@@ -121,6 +121,7 @@ function PhoneHead({ hero, thread }: { hero: BuildHeroView; thread?: BuildThread
       ) : null}
       {/* CN-02 H2, H22: the byline's second line: its links, in the meta's type. The credit is the Rebuilt from link, said once. */}
       <BylineLinks links={hero.links} phone style={type(15, 400, t.label, "20px")} />
+      <MadeFromLines composed={hero.composed} copiedFrom={hero.copiedFrom} />
       {hero.summary ? (
         <p data-testid="build-summary" title={hero.summary} style={{ ...type(13, 400, t.text2, "16px"), margin: 0, minWidth: 0, ...ellipsis }}>
           {hero.summary}

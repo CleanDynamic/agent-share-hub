@@ -120,6 +120,7 @@ import { triedWithOf, withTried, withoutTried, type Tried } from "./triedWith";
 import { approachOf, textFactsOf, textPayloadOf, textRefusal, type PlanLinks, type TextFacts, type TextInput } from "./textFacts";
 import { outputEyebrowOf, outputNameOf } from "./outputKind";
 import { completenessOf, isMissing, withPart, type Completeness, type PastedPart } from "./completeness";
+import { writtenFromOutput } from "./promptWords";
 import { valueSourceOf, withOriginal, type ValueSourceFacts } from "./valueSource";
 import { ShownError } from "@/lib/auth/authMessages";
 
@@ -283,6 +284,8 @@ export interface Step {
   makerUnknown?: true;
   /** TR-09, a piece that was imported (and a manual step that ran a command): where it came from, and what it said before the builder changed it. */
   source?: ValueSourceFacts;
+  /** RE-09: a prompt still as the AI wrote it from the finished project, not one the builder sent. */
+  fromOutput?: true;
   /** TR-09, code and a file: what is missing from it, when the record says something is. A command's and a text's are in their facts. */
   missing?: Completeness;
   /** TR-03: the line over a piece a step brought back ("Code · TypeScript · 84 lines", "Plan · Proposed approach"): its first words are what it is called. */
@@ -1391,6 +1394,7 @@ function stepFor(node: NodeTree, number: string, kind: StepKind, children: Step[
     ...(trigger ? { trigger } : null),
     ...(kind === "manual" ? { mediaId: stringOf(payload.media_id), lines: manualLinesOf(text), ...(where ? { where } : null) } : null),
     ...((kind === "prompt" || kind === "agent" || kind === "code") && modelRunOf(payload.modelRun) ? { modelRun: modelRunOf(payload.modelRun) as ModelRun } : null),
+    ...(kind === "prompt" && writtenFromOutput(node.source_ref) ? { fromOutput: true as const } : null),
     ...(kind === "prompt" && changesOf(payload, text).length > 0 ? { changes: changesOf(payload, text) } : null),
     ...(kind === "agent" ? agentFacts(payload) : null),
     ...(kind === "prompt" && promptModelsOf(payload).length > 0 ? { models: promptModelsOf(payload) } : null),

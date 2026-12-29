@@ -28,6 +28,8 @@ export const VALUE_SOURCE_COPY = {
     conversation: "Said to the tool that made the draft",
     written: "No source records it",
   } satisfies Record<Exclude<CameFrom, "session">, string>,
+  /** RE-09: a prompt an AI wrote from the finished project. */
+  fromOutput: "Written from the output",
   edited: "Edited by the builder",
   empty: "Nothing",
   keep: "Keep the imported words in More details",
