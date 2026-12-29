@@ -67,7 +67,7 @@ export const recordStep = (id: string, at: number, { goOn, got, changes, ...said
     _said: {
       ...said,
       ...(got?.trim() ? { got: redactSecrets(got.trim()) } : null),
-      ...(changes ? { changes: changes.map((one) => ({ what: redactSecrets(one.what), ...(one.why ? { why: redactSecrets(one.why) } : null) })) } : null),
+      ...(changes ? { changes: changes.map((one) => ({ ...one, what: redactSecrets(one.what), ...(one.why ? { why: redactSecrets(one.why) } : null), ...(one.text ? { text: redactSecrets(one.text) } : null) })) } : null),
       ...(goOn ? { go_on: true } : null),
     },
   }));
@@ -76,10 +76,12 @@ export interface MakingSet {
   state?: MakingRow["state"];
   variables?: Readonly<Record<string, string>>;
   onStep?: number;
+  /** RE-15: their own version of it. */
+  versionId?: string;
 }
 
-export const setMaking = (id: string, { onStep, variables, ...to }: MakingSet): Promise<MakingRow> =>
+export const setMaking = (id: string, { onStep, versionId, variables, ...to }: MakingSet): Promise<MakingRow> =>
   answered("setMaking", db.rpc("set_making", {
     _id: id,
-    _to: { ...to, ...(onStep ? { on_step: onStep } : null), ...(variables ? { variables: Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, redactSecrets(value)])) } : null) },
+    _to: { ...to, ...(onStep ? { on_step: onStep } : null), ...(versionId ? { version_id: versionId } : null), ...(variables ? { variables: Object.fromEntries(Object.entries(variables).map(([name, value]) => [name, redactSecrets(value)])) } : null) },
   }));

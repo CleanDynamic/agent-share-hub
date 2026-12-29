@@ -31,7 +31,14 @@ vi.mock("@/lib/build", async (importOriginal) => ({
   publishRebuild: (draft: unknown, note: unknown) => publishRebuild(draft, note),
 }));
 
-import { serialiseChangeSet, changeSet } from "@/lib/build";
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", async (importOriginal) => {
+  const real = await importOriginal<{ supabase: object }>();
+  return { ...real, supabase: Object.assign(Object.create(real.supabase), { rpc }) };
+});
+
+import { NO_CHANGES_REASON, serialiseChangeSet, changeSet } from "@/lib/build";
+import { VERSION_COPY } from "@/lib/making/versionWords";
 
 import { LineagePage } from "./LineagePage";
 import { RebuildPage } from "./RebuildPage";
@@ -122,6 +129,98 @@ beforeEach(() => {
 });
 
 const arrived = (path: string) => waitFor(() => expect(screen.getByTestId("path").textContent).toBe(path));
+
+/* RE-15: `?making=`: nothing is made until they say so. */
+describe("RebuildPage from a finished making", () => {
+  const step = (over: Record<string, unknown> = {}) => ({ at: 1, number: 1, step_id: "s1", type: "system_prompt", title: "System prompt", session: null, reached: true, can_read: true, done: true, changes: [{ what: "Euros too", text: "Triage in {currency}." }], outcome: null, got: null, said_by: null, went_on: false, ...over });
+  const state = (over: Record<string, unknown> = {}) => ({ id: "m1", build_id: "src", title: "Invoice triage agent", builder: "maya", what: "build", variables: { currency: "Euros at Harwood" }, state: "finished", served: true, slug: "invoice-triage", build_changed: false, version: null, frame: {}, next: null, created_at: "2026-10-01T00:00:00Z", steps: [step()], ...over });
+  const making = (of: Record<string, unknown> | { code: string }, list: unknown = []) =>
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "list_makings") return list === null ? { data: null, error: { code: "PGRST202" } } : { data: { items: list }, error: null };
+      if ("code" in of) return { data: null, error: of };
+      const shown = of as ReturnType<typeof state>;
+      return { data: name === "making_state" ? shown : name === "making_step_copies" ? shown.steps.map((one) => ({ ...one, step: { id: "s1", type: "system_prompt", payload: { text: "You triage in {currency}." }, pieces: [] } })) : {}, error: null };
+    });
+  const AT = "/rebuild/invoice-triage?making=m1";
+  const button = (name: string) => screen.findByRole("button", { name });
+
+  it("lists what is theirs, makes nothing by itself, and on the yes makes one credited draft the list knows", async () => {
+    getRebuildDraft.mockResolvedValue(null);
+    making(state());
+    renderAt(AT);
+    const make = await button(VERSION_COPY.make);
+    expect(screen.getByTestId("version-value")).toHaveTextContent("currencyEuros at Harwood");
+    expect(screen.getByRole("radio", { name: VERSION_COPY.variable })).toHaveAttribute("aria-checked", "true");
+    expect(startRebuild).not.toHaveBeenCalled();
+    fireEvent.click(make);
+    await arrived("/compose/draft?from=rebuild");
+    expect(startRebuild).toHaveBeenCalledTimes(1);
+    const { sourceBuildId, adapt } = startRebuild.mock.calls[0][0] as { sourceBuildId: string; adapt: (nodes: unknown[]) => { payload: { text: string } }[] };
+    expect(sourceBuildId).toBe("src");
+    expect(adapt([sourceRecord.tree[0]])[0].payload.text).toBe("Triage in {currency}.");
+    expect(rpc).toHaveBeenCalledWith("set_making", { _id: "m1", _to: { version_id: "draft" } });
+  });
+
+  it("Show keeps what they typed, and a build changed since is said on the draft", async () => {
+    getRebuildDraft.mockResolvedValue(null);
+    making(state({ build_changed: true }));
+    renderAt(AT);
+    fireEvent.click(await screen.findByRole("radio", { name: VERSION_COPY.show }));
+    fireEvent.click(await button(VERSION_COPY.make));
+    await arrived("/compose/draft?from=rebuild&since=1");
+    const { adapt } = startRebuild.mock.calls[0][0] as { adapt: (nodes: unknown[]) => { payload: { text: string } }[] };
+    expect(adapt([sourceRecord.tree[0]])[0].payload.text).toBe("Triage in Euros at Harwood.");
+  });
+
+  it("asks about a draft they already have, and uses it as it is", async () => {
+    making(state());
+    renderAt(AT);
+    fireEvent.click(await button(VERSION_COPY.useDraft));
+    await arrived("/compose/draft?from=rebuild");
+    expect(startRebuild).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("set_making", { _id: "m1", _to: { version_id: "draft" } });
+  });
+
+  it("with nothing changed, says what a rebuild needs and offers a comment that isn't posted", async () => {
+    getRebuildDraft.mockResolvedValue(null);
+    making(state({ variables: {}, steps: [step({ changes: [] }), step({ at: 2, number: 2, step_id: "s2", type: "eval_run", title: "Totals", changes: [], outcome: "as_expected", got: "12 of 12", said_by: "you" })] }));
+    renderAt(AT);
+    fireEvent.click(await button(VERSION_COPY.comment));
+    await arrived("/b2/invoice-triage");
+    expect(startRebuild).not.toHaveBeenCalled();
+    expect(JSON.parse(window.sessionStorage.getItem("signin:finish:v1") ?? "{}")).toMatchObject({ kind: "comment", on: "src", with: { mode: "output", text: "Totals: As expected: 12 of 12" } });
+  });
+
+  it("says why there is nothing to post yet, and opens the draft once there is one", async () => {
+    getRebuildDraft.mockResolvedValue(null);
+    making(state({ variables: {}, steps: [step({ changes: [] })] }));
+    const nothing = renderAt(AT);
+    expect(await screen.findByText(NO_CHANGES_REASON)).toBeInTheDocument();
+    nothing.unmount();
+    making(state({ state: "making", steps: [step({ done: false })] }));
+    const early = renderAt(AT);
+    expect(await screen.findByText(VERSION_COPY.unfinished(1))).toBeInTheDocument();
+    early.unmount();
+    making({ code: "BGNOF" });
+    const other = renderAt(AT);
+    expect(await screen.findByText(VERSION_COPY.notFoundTitle)).toBeInTheDocument();
+    other.unmount();
+    making(state({ version: { id: "theirs", slug: "theirs", posted: true } }));
+    renderAt(AT);
+    await arrived("/b2/theirs");
+    expect(startRebuild).not.toHaveBeenCalled();
+  });
+
+  it("one kept in this browser is found once it is in the account; before the migration it is a rebuild as it always was", async () => {
+    making(state(), [state()]);
+    const found = renderAt("/rebuild/invoice-triage?making=here");
+    await button(VERSION_COPY.another);
+    found.unmount();
+    making(state(), null);
+    renderAt("/rebuild/invoice-triage?making=here");
+    await arrived("/compose/draft?from=rebuild");
+  });
+});
 
 describe("RebuildPage (site frame)", () => {
   it("sends a signed-out reader to sign in and back, hash included", async () => {

@@ -63,7 +63,8 @@ function outThenIn(words: readonly MarkedWord[]): MarkedWord[] {
 
 const factsLine = (payload: PieceSnapshot["payload"]): string => [payload.model ? modelLabel(payload.model) : null, payload.tool].filter(Boolean).join(" · ");
 
-function itemOf(comment: BuildComment, replies: readonly BuildComment[], tree: NodeTree[]): SuggestionItem | null {
+/** One suggestion with the step it is for. RE-16 reads one that is prepared, and not a comment yet, the same way. */
+export function suggestionItemOf(comment: BuildComment, replies: readonly BuildComment[], tree: NodeTree[]): SuggestionItem | null {
   const snapshot = readSnapshot(comment.snapshot);
   if (!snapshot) return null;
   const step = pairSuggestion(comment, tree);
@@ -92,7 +93,7 @@ function itemOf(comment: BuildComment, replies: readonly BuildComment[], tree: N
 export function suggestionItemsOf(rows: readonly BuildComment[], tree: readonly NodeTree[]): SuggestionItem[] {
   return nestComments(rows)
     .filter((thread) => thread.workKind === "suggestion" && thread.nodeId !== null && !isDeleted(thread))
-    .flatMap((thread) => itemOf(thread, thread.replies.filter((reply) => !isDeleted(reply) && !reply.isHidden), tree as NodeTree[]) ?? []);
+    .flatMap((thread) => suggestionItemOf(thread, thread.replies.filter((reply) => !isDeleted(reply) && !reply.isHidden), tree as NodeTree[]) ?? []);
 }
 
 /** The suggestion a step's count opens: the first still open on these steps, else the first. */

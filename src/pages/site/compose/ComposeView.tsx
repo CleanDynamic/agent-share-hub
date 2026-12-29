@@ -50,6 +50,7 @@ import { SaveLine } from "./SaveLine";
 import { fieldBase, useRing } from "./composeFields";
 import { DESCRIPTION_MAX, isUntitled, PUBLISH_WORDS, UNTITLED, type MadeWithChip, type PublishKey, type SaveState } from "./composeModel";
 import { PUBLISH_NEED_ANCHOR } from "@/lib/build/publishCheck";
+import type { SuggestionsFrom } from "@/lib/build/suggestionsFrom";
 import { MadeWithLine } from "./MadeWithLine";
 import { MoreDetails, type ComposeDetailKey, type ComposeDetails } from "./MoreDetails";
 import { PromptsPanel, type ComposePromptRow, type PromptFocus } from "./PromptsPanel";
@@ -158,6 +159,8 @@ export interface ComposeViewProps {
   onDetail: (key: ComposeDetailKey, value: string) => void;
   /** UX-07 P6: Others can start topics from this build. Absent: the setting is not offered. */
   onTopicSourceSwitch?: (on: boolean) => void;
+  /** RE-16: who can suggest an edit of a step. */
+  onSuggestionsFrom?: (from: SuggestionsFrom) => void;
 }
 
 /* ── shared pieces ── */

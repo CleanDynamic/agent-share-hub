@@ -31,6 +31,7 @@ import { getBuild, getBuildHeaderBySlug, getRebuildDraft, matchNodes, rebuildPai
 
 import { readOf } from "@/components/pagestate/pageStateModel";
 import { RebuildViewSkeleton, RebuildViewState } from "./RebuildView";
+import { VersionStart } from "./VersionStart";
 import { PageBreadcrumb } from "@/components/shell/Breadcrumb";
 
 /** A source does not change while somebody is rebuilding it. */
@@ -107,16 +108,18 @@ function RebuildPageBody() {
   });
 
   const answersComment = new URLSearchParams(location.search).get("answers");
+  /* RE-15: from a finished making. No draft is made until they say so (VersionStart). */
+  const making = new URLSearchParams(location.search).get("making");
   const started = useRef(false);
   const [startError, setStartError] = useState<Error | null>(null);
   useEffect(() => {
-    if (!source || !user || started.current) return;
+    if (!source || !user || making || started.current) return;
     if (draftHeader.isPending || draftHeader.isError || draftHeader.data) return;
     started.current = true;
     startRebuild({ sourceBuildId: source.id, answersCommentId: answersComment ?? undefined })
       .then((draft) => queryClient.setQueryData(draftKey(source.id, user.id), draft))
       .catch((cause: unknown) => setStartError(cause instanceof Error ? cause : new Error(String(cause))));
-  }, [source, user, draftHeader.isPending, draftHeader.isError, draftHeader.data, queryClient]);
+  }, [source, user, draftHeader.isPending, draftHeader.isError, draftHeader.data, queryClient, making]);
 
   const draft = draftHeader.data ?? null;
 
@@ -168,6 +171,10 @@ function RebuildPageBody() {
       void draftHeader.refetch();
     };
     return <RebuildViewState title="Rebuild" read={startError ? readOf("error", undefined, retryDraft, startError) : draftHeader} thing="this build" region="Your draft" />;
+  }
+
+  if (making && source && user && !draftHeader.isPending) {
+    return <VersionStart key={making} asked={making} source={source} draft={draft} onMade={(made) => queryClient.setQueryData(draftKey(source.id, user.id), made)} />;
   }
 
   /* A step that could not be paired (the records failed to read) opens the composer on its first step instead. */

@@ -3,7 +3,7 @@
 // before that is applied. Hypothetical data only.
 import type { Browser, Page } from "@playwright/test";
 
-import { installFakeDb } from "../a11y/fakeDb";
+import { installFakeDb, type FakeDb } from "../a11y/fakeDb";
 import { MAP_VISUALISER_BUILDS, seedFor } from "../fixtures/map-visualiser";
 import { servePictures } from "../fixtures/map-visualiser/storage";
 import { signIn } from "../pagestate/network";
@@ -123,12 +123,14 @@ export const NEAR = { published_search: { items: [{ kind: "piece", build_id: "b"
 
 export interface Shown {
   page: Page;
+  /** The tables as they stand, for a function whose answer changes a row. */
+  db: FakeDb;
   errors: string[];
   asked: { name: string; args: Row }[];
   close: () => Promise<void>;
 }
 
-export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedIn = false, phone = false, theme = "dusk", path = `/b2/${BUILD.slug}`, scale = 1 }: { rows?: Record<string, unknown[]>; rpcs?: Record<string, unknown>; signedIn?: boolean; phone?: boolean; theme?: string; path?: string; scale?: number } = {}): Promise<Shown> {
+export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedIn = false, phone = false, theme = "dusk", path = `/b2/${BUILD.slug}`, scale = 1, wait = "make-this" }: { rows?: Record<string, unknown[]>; rpcs?: Record<string, unknown>; signedIn?: boolean; phone?: boolean; theme?: string; path?: string; scale?: number; /** What the page is there by. */ wait?: string } = {}): Promise<Shown> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, deviceScaleFactor: scale, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), theme);
@@ -139,12 +141,12 @@ export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedI
     const at = request.url().indexOf("/rest/v1/rpc/");
     if (at >= 0 && request.method() === "POST") asked.push({ name: request.url().slice(at + 13), args: (request.postDataJSON() ?? {}) as Row });
   });
-  await installFakeDb(page, rows as Record<string, Row[]>, { rpcs: { ...(signedIn ? {} : { list_makings: missing("list_makings") }), ...NEAR, ...rpcs } });
+  const db = await installFakeDb(page, rows as Record<string, Row[]>, { rpcs: { ...(signedIn ? {} : { list_makings: missing("list_makings") }), ...NEAR, ...rpcs } });
   await servePictures(page);
   if (signedIn) await signIn(page);
   await page.goto(path, { waitUntil: "load" });
-  await page.getByTestId("make-this").first().waitFor({ timeout: 45_000 });
-  return { page, errors, asked, close: () => ctx.close() };
+  await page.getByTestId(wait).first().waitFor({ timeout: 45_000 });
+  return { page, db, errors, asked, close: () => ctx.close() };
 }
 
 export const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());

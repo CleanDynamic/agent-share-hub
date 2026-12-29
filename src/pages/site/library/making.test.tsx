@@ -74,7 +74,18 @@ describe("builds you're making", () => {
     expect(drawn[0]).toContain("by @amara · Claude Code · Today 11:42Step 8 of 15Carry on");
     expect(drawn[1]).toContain("On this page · YesterdayStep 3 of 9");
     expect(drawn[2]).toContain("FinishedPost your version");
-    expect(within(section).getByRole("link", { name: "Post your version of Lead scoring from call notes" })).toHaveAttribute("href", expect.stringContaining("/rebuild/"));
+    expect(within(section).getByRole("link", { name: "Post your version of Lead scoring from call notes" })).toHaveAttribute("href", "/rebuild/lead-scoring-from-call-notes?making=vm3".replace("lead-scoring-from-call-notes", rows[2].slug as string));
+  });
+
+  it("a finished one links to its draft, then to the post, whatever became of the build (RE-15)", async () => {
+    const version = (over: object) => answers({ list_makings: { items: [{ ...rows[2], served: false, slug: null, version: { id: "d1", slug: "mine", posted: false, ...over } }], hidden: 0 } });
+    version({});
+    const draft = open();
+    expect(await screen.findByRole("link", { name: "Open your draft of Lead scoring from call notes" })).toHaveAttribute("href", "/compose/d1");
+    draft.unmount();
+    version({ posted: true });
+    open();
+    expect(await screen.findByRole("link", { name: "See your version of Lead scoring from call notes" })).toHaveAttribute("href", "/b2/mine");
   });
 
   it("the panel says what is next, what they changed, and each Check in words", async () => {

@@ -25,6 +25,7 @@ import { FIGTREE, textStep } from "@/lib/theme/type";
 
 import { Field } from "./composeControls";
 import { fieldBase, useRing } from "./composeFields";
+import type { SuggestionsFrom } from "@/lib/build/suggestionsFrom";
 import { size, space } from "@/lib/theme/space";
 
 export interface ComposeDetails {
@@ -38,6 +39,8 @@ export interface ComposeDetails {
   firstResult: string;
   /** UX-07 P6: others can start topics from this build (builds.allow_as_post_source). Absent: on, the default. */
   allowAsTopicSource?: boolean;
+  /** RE-16: who can suggest an edit of a step (builds.suggestions_from). Null or absent until the column is there: no row. */
+  suggestionsFrom?: SuggestionsFrom | null;
 }
 
 export type ComposeDetailKey = "symptom" | "resolution" | "costMonthly" | "costSetup" | "firstResult";

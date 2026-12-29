@@ -42,4 +42,6 @@ export interface CommentRequest {
   mode: "quote" | "suggest" | "output";
   /** A session's first step: where a comment on the session is attached until the migration lets sessions hold their own. */
   firstStep?: string | null;
+  /** RE-15: with `output`, what the box opens holding. It is theirs to change, and nothing is posted until they press it. */
+  text?: string;
 }

@@ -53,9 +53,10 @@ function PreparedRow({ item }: { item: PreparedSummary }) {
 /** The group, headed by its count ("2 posts to review"). Nothing when there are none. */
 export function PreparedGroup({ items }: { items: readonly PreparedSummary[] | undefined }) {
   if (!items || items.length === 0) return null;
+  const head = PREPARED_LIST_COPY.head(items.length, items.filter((item) => item.suggestion).length);
   return (
-    <section aria-label={PREPARED_LIST_COPY.head(items.length)} data-testid="prepared-group" style={{ fontFamily: FIGTREE, margin: "8px 0 16px" }}>
-      <SideHead title={PREPARED_LIST_COPY.head(items.length)} />
+    <section aria-label={head} data-testid="prepared-group" style={{ fontFamily: FIGTREE, margin: "8px 0 16px" }}>
+      <SideHead title={head} />
       <ul style={{ margin: 0, padding: 0 }}>
         {items.map((item) => (
           <PreparedRow key={item.id} item={item} />

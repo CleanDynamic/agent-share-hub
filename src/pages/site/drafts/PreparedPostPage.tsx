@@ -7,7 +7,7 @@
    One column: the feed template's middle track (columns 4 to 9), PageHeader with Drafts above the title. Text a tool wrote is
    shown as text, never as HTML. */
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -33,24 +33,14 @@ import {
   type Proposal,
   type ProposalContext,
 } from "@/lib/openbuilds/proposals";
+import { PREPARED_SUGGESTION_COPY, readPreparedSuggestion, sendSuggestion } from "@/lib/openbuilds/preparedSuggestion";
 import { PageLink } from "@/lib/routing/PageLink";
-import { fieldStyle } from "@/lib/theme/controls";
-import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
-import { FIGTREE, typeSize } from "@/lib/theme/type";
+
+import { Field, preparedText as text, preparedWhen } from "./preparedParts";
+import { PreparedSuggestionView } from "./PreparedSuggestionView";
 
 const preparedKey = (id: string) => ["drafts", "prepared", id] as const;
-
-/** The type area's sizes (typeSize): 15 for what is read, 13 for labels and meta; a heading is 15 at 500. */
-const text = (size: "body" | "meta" | "heading", color: string, extra: CSSProperties = {}): CSSProperties => ({
-  fontFamily: FIGTREE,
-  fontSize: size === "meta" ? typeSize.meta : typeSize.body,
-  lineHeight: size === "meta" ? "16px" : "20px",
-  fontWeight: size === "heading" ? 500 : 400,
-  color,
-  margin: 0,
-  ...extra,
-});
 
 /** The page: a single column inside the one shell. */
 function Column({ children }: { children: ReactNode }) {
@@ -63,11 +53,11 @@ function Column({ children }: { children: ReactNode }) {
   );
 }
 
-function Head() {
+function Head({ title }: { title: string }) {
   return (
     <div style={{ paddingBottom: 24 }}>
       <PageHeader
-        title={PROPOSAL_COPY.title}
+        title={title}
         breadcrumb={
           <PageLink to="/drafts" style={text("meta", t.label, { textDecoration: "none" })}>
             {PROPOSAL_COPY.breadcrumb}
@@ -77,25 +67,6 @@ function Head() {
     </div>
   );
 }
-
-function Field({ id, label, value, onChange, max, rows }: { id: string; label: string; value: string; onChange: (v: string) => void; max: number; rows?: number }) {
-  const field = useInteractive<HTMLTextAreaElement & HTMLInputElement>();
-  const style: CSSProperties = { ...fieldStyle(field.state), ...text("body", t.text), width: "100%", padding: "6px 12px", boxSizing: "border-box" };
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <label htmlFor={id} style={text("meta", t.label)}>
-        {label}
-      </label>
-      {rows ? (
-        <textarea id={id} value={value} maxLength={max} rows={rows} onChange={(e) => onChange(e.target.value)} {...field.handlers} style={{ ...style, resize: "vertical", whiteSpace: "pre-wrap" }} />
-      ) : (
-        <input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} {...field.handlers} style={{ ...style, height: 32 }} />
-      )}
-    </div>
-  );
-}
-
-const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export interface PreparedPostViewProps {
   proposal: Proposal;
@@ -139,7 +110,7 @@ export function PreparedPostView({ proposal: p, context, onSave, onPost, onDisca
         {!help && p.replyToId && p.replyToId !== p.threadId ? <p style={text("body", t.text2)}>{PROPOSAL_COPY.whereReplyTo(context.replyToHandle)}</p> : null}
         <p style={text("meta", t.label)}>
           {PROPOSAL_COPY.preparedBy(p.preparedBy)} {PROPOSAL_COPY.revision(p.revision)}.
-          {open ? ` ${PROPOSAL_COPY.expires(when(p.expiresAt))}` : null}
+          {open ? ` ${PROPOSAL_COPY.expires(preparedWhen(p.expiresAt))}` : null}
         </p>
       </section>
 
@@ -234,6 +205,39 @@ function Loading() {
   );
 }
 
+/** RE-16: the same address, for a suggested edit of a step. */
+function PreparedSuggestion({ proposal, again }: { proposal: Proposal; again: () => Promise<unknown> }) {
+  const navigate = useNavigate();
+  const read = useQuery({ queryKey: [...preparedKey(proposal.id), "suggestion", proposal.revision, proposal.status], queryFn: () => readPreparedSuggestion(proposal), refetchOnWindowFocus: false });
+  return (
+    <PageState read={read} thing="this suggestion" region={PREPARED_SUGGESTION_COPY.title} log="[Prepared suggestion] read failed" skeleton={<Loading />}>
+      {() =>
+        read.data ? (
+          <PreparedSuggestionView
+            key={`${proposal.revision}:${proposal.status}`}
+            proposal={proposal}
+            suggestion={read.data}
+            onSave={async (reason) => {
+              await reviseProposal(proposal, { title: null, body: reason });
+              await again();
+            }}
+            onSend={async () => {
+              const comment = await sendSuggestion(proposal);
+              const slug = read.data?.build?.slug;
+              await again();
+              if (slug) navigate(`/b2/${slug}#comment-${comment}`);
+            }}
+            onDiscard={async () => {
+              await discardProposal(proposal);
+              await again();
+            }}
+          />
+        ) : null
+      }
+    </PageState>
+  );
+}
+
 export default function PreparedPostPage() {
   const { id = "" } = useParams();
   const qc = useQueryClient();
@@ -245,6 +249,7 @@ export default function PreparedPostPage() {
     if (data.state === "not_live") return <p style={text("body", t.text2)}>{PROPOSAL_COPY.notLive}</p>;
     if (data.state === "not_found") return <p style={text("body", t.text2)}>{PROPOSAL_COPY.notFound}</p>;
     const { proposal, context } = data;
+    if (proposal.kind === "suggestion") return <PreparedSuggestion proposal={proposal} again={again} />;
     return (
       <PreparedPostView
         // A new revision is a new form: what is shown is always the revision Post is bound to.
@@ -268,11 +273,12 @@ export default function PreparedPostPage() {
     );
   };
 
+  const title = read.data?.state === "found" && read.data.proposal.kind === "suggestion" ? PREPARED_SUGGESTION_COPY.title : PROPOSAL_COPY.title;
   return (
     <>
-      <SeoHead title={PROPOSAL_COPY.title} description={PROPOSAL_COPY.title} path={`/drafts/prepared/${id}`} noIndex />
+      <SeoHead title={title} description={title} path={`/drafts/prepared/${id}`} noIndex />
       <Column>
-        <Head />
+        <Head title={title} />
         <PageState read={read} thing="this post" region={PROPOSAL_COPY.title} log="[Prepared post] read failed" skeleton={<Loading />}>
           {() => (read.data ? body(read.data) : null)}
         </PageState>

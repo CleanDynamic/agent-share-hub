@@ -80,7 +80,18 @@ export interface ForkBuildInput {
    * folded run means by "here".
    */
   atEventOrdinal?: number;
+  /**
+   * RE-15: the pieces to copy, given the source's as they are now. A piece keeps the id it has in the source; `was` is that piece as
+   * it was when the copy's maker started from it, and null for one that is new. The draft remembers which is which.
+   */
+  adapt?: (nodes: BuildNode[]) => AdaptedNode[];
 }
+
+export type AdaptedNode = BuildNode & {
+  was: Pick<BuildNode, "type" | "title" | "payload"> | null;
+  /** What its maker saw at this Check: their own evidence, so it goes on after the original's is taken off. */
+  seen?: Record<string, Json>;
+};
 
 /** Where a forked build came from. Null for a build that is not a fork. */
 export interface ForkOrigin {
@@ -104,6 +115,7 @@ export interface ForkOrigin {
 export async function forkBuild({
   sourceBuildId,
   atEventOrdinal,
+  adapt,
 }: ForkBuildInput): Promise<Build> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) throw buildLayerError("forkBuild (session)", sessionError);
@@ -129,7 +141,10 @@ export async function forkBuild({
       ? sourceEvents
       : sourceEvents.filter((event) => event.ordinal <= atEventOrdinal);
 
-  const nodes = nodesToCopy(sourceNodes, events, atEventOrdinal);
+  const adapted = adapt?.(sourceNodes);
+  const wasOf = new Map(adapted?.map((node) => [node.id, node.was]));
+  const seenOf = new Map(adapted?.flatMap((node) => (node.seen ? [[node.id, node.seen] as const] : [])));
+  const nodes: BuildNode[] = adapted ?? nodesToCopy(sourceNodes, events, atEventOrdinal);
 
   // Ids are minted here rather than by the database, so every reference —
   // parent_id, event_id, produced_node_id, hero_node_id and the node_id
@@ -158,14 +173,14 @@ export async function forkBuild({
       note: node.note,
       // CA-13 P15: the method, not the evidence: no costs, no "what it did", no trace link; a decision's answer is the original's.
       // SV-27 P3: a front end's address and screenshot are the original's deployment, and go too.
-      payload: keepSourceWas(deploymentMethodOf(node.type, methodOf(rewritePayload(node.payload, typesByKey.get(node.type), copiedNodeIds) as object)), node) as Json,
+      payload: keepSourceWas(deploymentMethodOf(node.type, methodOf(rewritePayload(node.payload, typesByKey.get(node.type), copiedNodeIds) as object)), adapted ? wasOf.get(node.id) ?? null : node, seenOf.get(node.id)) as Json,
       // Provenance of the original capture, which is still true of this text.
       source_ref: node.source_ref,
       event_id: null,
       is_gap: node.is_gap,
       // SV-16: credit is method, so it travels with the tile. A tile with no contributor was its source's maker's; the copy
       // keeps that (null when the forker is the maker). Left out entirely while the column is not there yet.
-      ...creditColumn(creditForInsert(node, source.creator_id, forkerId)),
+      ...creditColumn(adapted && !wasOf.get(node.id) ? null : creditForInsert(node, source.creator_id, forkerId)),
     }));
 
     // CA-13 P16: a ready-made check for each Decision that carries the original's answer (only where the check type is live).
@@ -221,8 +236,12 @@ export async function forkBuild({
     // The hero, when the node it points at came along, and the links between the pieces that did.
     const hero = source.hero_node_id ? copiedNodeIds.get(source.hero_node_id) : undefined;
     const links = copiedLinks(source.making, sourceNodes, copiedNodeIds);
-    if (hero || links.length > 0) {
-      return await updateBuild(build.id, { ...(hero ? { hero_node_id: hero } : null), ...(links.length > 0 ? { making: { ...((build.making ?? {}) as Record<string, Json>), links } } : null) });
+    // RE-15: with a step left out or put in, pairing by place would be one off, so the pairs are written down.
+    const inSource = new Set(sourceNodes.map((node) => node.id));
+    const rebuild_pairs = adapted ? Object.fromEntries(adapted.map((node) => [copiedNodeIds.get(node.id) as string, node.was && inSource.has(node.id) ? node.id : null])) : null;
+    if (hero || links.length > 0 || rebuild_pairs) {
+      const making = { ...((build.making ?? {}) as Record<string, Json>), ...(links.length > 0 ? { links } : null), ...(rebuild_pairs ? { rebuild_pairs } : null) };
+      return await updateBuild(build.id, { ...(hero ? { hero_node_id: hero } : null), ...(links.length > 0 || rebuild_pairs ? { making } : null) });
     }
 
     return build;
@@ -359,9 +378,9 @@ async function insertForkHeader({
 }
 
 /** CN-02 H22: the copy keeps the source step's words as the fork found them, for "when you rebuilt" (sourceChanges.ts). */
-function keepSourceWas(payload: unknown, node: Pick<BuildNode, "type" | "title" | "payload">): unknown {
-  const was = sourceWasOf(node);
-  return was && payload && typeof payload === "object" && !Array.isArray(payload) ? { ...payload, source_was: was } : payload;
+function keepSourceWas(payload: unknown, node: Pick<BuildNode, "type" | "title" | "payload"> | null, seen?: Record<string, Json>): unknown {
+  const was = node && sourceWasOf(node);
+  return (was || seen) && payload && typeof payload === "object" && !Array.isArray(payload) ? { ...payload, ...(was ? { source_was: was } : null), ...(seen ? { evidence: seen } : null) } : payload;
 }
 
 // --- payload rewriting -------------------------------------------------------

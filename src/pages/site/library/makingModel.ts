@@ -21,6 +21,12 @@ export const MAKING_COPY = {
   carryOnWith: (title: string) => `Carry on with ${title}`,
   postYours: "Post your version",
   postYoursOf: (title: string) => `Post your version of ${title}`,
+  openDraft: "Open your draft",
+  openDraftOf: (title: string) => `Open your draft of ${title}`,
+  seeYours: "See your version",
+  seeYoursOf: (title: string) => `See your version of ${title}`,
+  leftOut: (what: string) => `Left out: ${what}`,
+  added: (what: string) => `Added: ${what}`,
   show: (title: string) => `Show ${title}`,
   partOf: (name: string, title: string) => `${name}, from ${title}`,
   next: (at: number) => `Step ${at} is next`,
@@ -109,7 +115,7 @@ export function outcomeLine(step: Pick<MakingStep, "title" | "outcome" | "said_b
 
 export function makingPanel(state: MakingState): MakingPanelFacts {
   const next = state.steps.find((step) => step.at === state.next) ?? null;
-  const changes = state.steps.flatMap((step) => step.changes.map((change) => change.what));
+  const changes = state.steps.flatMap((step) => step.changes.map(({ kind, what }) => (kind === "left_out" ? MAKING_COPY.leftOut(what) : kind === "added" ? MAKING_COPY.added(what) : what)));
   const done = state.steps.filter((step) => step.done);
   const reached = state.steps.filter((step) => step.reached);
   const finished = state.state === "finished";

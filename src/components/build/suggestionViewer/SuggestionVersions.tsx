@@ -87,14 +87,14 @@ function VersionCard({ item, name, phone, head, live, maxHeight }: { item: Sugge
 }
 
 /** The desktop's two columns, with what the builder can do under them. */
-export function VersionsBeside({ item, live, children }: { item: SuggestionItem; live: boolean; children?: ReactNode }) {
+export function VersionsBeside({ item, live, names = PICTURE_INK, children }: { item: SuggestionItem; live: boolean; /** RE-16: the names' ink where the stage isn't the viewer's dark one. */ names?: string; children?: ReactNode }) {
   const D = S.desktop;
   return (
     <div data-suggestion-stage="" style={{ width: "100%", maxWidth: 2 * D.columnMax + D.columnGap, maxHeight: "100%", minHeight: 0, display: "flex", flexDirection: "column", gap: D.groupGap }}>
       <div role="group" aria-label={SUGGESTION_VIEWER_COPY.versions} style={{ flex: "0 1 auto", minHeight: 0, display: "flex", gap: D.columnGap }}>
         {NAMES.map((name) => (
           <section key={name} data-version={name} aria-label={WORD[name]} style={{ flex: "1 1 0", minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", gap: D.nameGap }}>
-            <h3 data-viewer-rest="" style={{ margin: 0, flexShrink: 0, fontFamily: DM_MONO, fontWeight: 400, fontSize: S.name.size, lineHeight: `${S.name.line}px`, color: PICTURE_INK, opacity: 0.64 }}>{WORD[name]}</h3>
+            <h3 data-viewer-rest="" style={{ margin: 0, flexShrink: 0, fontFamily: DM_MONO, fontWeight: 400, fontSize: S.name.size, lineHeight: `${S.name.line}px`, color: names, opacity: names === PICTURE_INK ? 0.64 : 1 }}>{WORD[name]}</h3>
             <VersionCard item={item} name={name} phone={false} live={live} />
           </section>
         ))}

@@ -43,6 +43,8 @@ export const OUTPUT_FILE_MAX_BYTES = 25 * 1024 * 1024;
 export const WORK_COPY = {
   /** The tile's marks. */
   suggestion: "Suggestion",
+  suggestionsClosed: "This build isn't taking suggestions from you at the moment. You can still leave a comment.",
+  suggestedAlready: "That edit was suggested on this step already.",
   used: "Used",
   changedSince: "Changed since this comment",
   /** CN-09 H23: the same line on a post's attachment, and on a step copied into a draft. */
@@ -209,59 +211,18 @@ export function readSnapshot(raw: unknown): PieceSnapshot | null {
 
 /* ── Marking changes against the original ── */
 
-export type MarkedWord = { text: string; mark: "same" | "removed" | "added" };
-
-/** Words and the spaces between them, each its own piece, so a rebuilt string equals the text. */
-const tokens = (value: string): string[] => value.match(/\s+|\S+/g) ?? [];
-
-/** The most tokens either side may have before the diff gives up and marks the whole text. */
-const DIFF_LIMIT = 1500;
-
-/**
- * The edit marked against the original, word by word: words only in the original are `removed` (struck out), words only in the edit
- * are `added` (highlighted), the rest `same`. The longest common run of words decides; ties keep the original's order.
- */
-export function markChanges(original: string, edited: string): MarkedWord[] {
-  const a = tokens(original);
-  const b = tokens(edited);
-  if (original === edited) return a.length ? [{ text: original, mark: "same" }] : [];
-  if (a.length > DIFF_LIMIT || b.length > DIFF_LIMIT) {
-    return [...(original ? [{ text: original, mark: "removed" as const }] : []), ...(edited ? [{ text: edited, mark: "added" as const }] : [])];
-  }
-  const width = b.length + 1;
-  const table = new Uint16Array((a.length + 1) * width);
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      table[i * width + j] = a[i] === b[j] ? table[(i + 1) * width + j + 1] + 1 : Math.max(table[(i + 1) * width + j], table[i * width + j + 1]);
-    }
-  }
-  const out: MarkedWord[] = [];
-  const push = (word: string, mark: MarkedWord["mark"]) => {
-    const last = out[out.length - 1];
-    if (last && last.mark === mark) last.text += word;
-    else out.push({ text: word, mark });
-  };
-  let i = 0;
-  let j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) {
-      push(a[i], "same");
-      i += 1;
-      j += 1;
-    } else if (j < b.length && (i === a.length || table[i * width + j + 1] >= table[(i + 1) * width + j])) {
-      push(b[j], "added");
-      j += 1;
-    } else {
-      push(a[i], "removed");
-      i += 1;
-    }
-  }
-  return out;
-}
+// RE-16: the connector marks a suggestion by the same rule, so it is kept where both read it.
+export { markChanges, replacesMost, type MarkedWord } from "../../../supabase/functions/_shared/steps/marks.ts";
 
 /** Did the edit change anything the suggestion can change: the text, the model or the tool? */
 export function suggestionChanged(original: PieceSnapshot, edited: PieceSnapshot): boolean {
   return facts({ title: original.title, payload: original.payload }) !== facts({ title: edited.title, payload: edited.payload });
+}
+
+/** RE-16: why the database wouldn't take a suggestion (check_suggestion), in words. Null for anything else. */
+export function suggestionRefusal(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "BGPAU" ? WORK_COPY.suggestionsClosed : code === "BGDUP" ? WORK_COPY.suggestedAlready : null;
 }
 
 /* ── Counts ── */

@@ -61,7 +61,8 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import { BUILD_COLUMNS, deleteBuild, getBuildHeader, updateBuild } from "./builds";
-import { forkBuild } from "./fork";
+import { isSeenWhileMaking } from "./evidenceKinds";
+import { forkBuild, type ForkBuildInput } from "./fork";
 import { deploymentMethodOf } from "./deployment";
 import { methodOf, readyChecks } from "./forkRules";
 import { holdsLostLink, sameThroughPairs, type RefPairs } from "./rebuildRefs";
@@ -251,6 +252,8 @@ export interface StartRebuildInput {
   atEventOrdinal?: number;
   /** CS-09b: the comment this rebuild answers, remembered on the draft. Skipped until the migration is applied. */
   answersCommentId?: string;
+  /** RE-15: what its maker did with the pieces. Passed straight through to forkBuild. */
+  adapt?: ForkBuildInput["adapt"];
 }
 
 /**
@@ -277,8 +280,9 @@ export async function startRebuild({
   sourceBuildId,
   atEventOrdinal,
   answersCommentId,
+  adapt,
 }: StartRebuildInput): Promise<Build> {
-  const draft = await forkBuild({ sourceBuildId, atEventOrdinal });
+  const draft = await forkBuild({ sourceBuildId, atEventOrdinal, adapt });
 
   try {
     // Read the source rather than trusting the copy: draft.title is the
@@ -859,6 +863,8 @@ function fieldChanges(
   for (const key of keys) {
     if (sameValue(before[key], after[key], refs)) continue;
     if (key in before && !(key in copied) && blankToNull(after[key]) === null) continue;
+    // RE-15: what they saw at a Check they made isn't something they changed.
+    if ((key === "evidence" || key === "from_original") && isSeenWhileMaking(payloadOf(draft).evidence)) continue;
     if (lostTried && (key === "tried_with_removed" || key === "tried_with_proposed")) continue;
     changes.push(fieldChange(key, labels.get(key) ?? key, before[key], after[key]));
   }

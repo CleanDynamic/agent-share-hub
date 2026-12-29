@@ -55,6 +55,7 @@ import {
 import { localMakings } from "@/lib/making/local";
 import { MAKINGS_KEY, listMakings, readMaking, readStepCopies, setMaking, type MakingRow } from "@/lib/making/makings";
 import { moveLocalMakings } from "@/lib/making/moveLocal";
+import { versionAddress } from "@/lib/making/versionWords";
 import { usePageReady } from "@/lib/routing/pageReady";
 import {
   collectionSavedBy,
@@ -610,11 +611,20 @@ export default function LibraryPage() {
   /* Carry on opens the same choices as the build's own button, at the step they are on. A finished one is posted as a rebuild. */
   const makingAction = (line: MakingLine, primary: boolean) => {
     const row = makingRows.find((one) => one.id === line.id);
-    if (!row?.slug || !line.served) return null;
     const size = layout === "one" ? 44 : 32;
+    // RE-15: their own version is theirs, whatever became of the build.
+    if (row?.version) {
+      const { id, slug, posted } = row.version;
+      return (
+        <Button variant="secondary" size={size} href={posted ? buildPath(slug) : `/compose/${id}`} aria-label={posted ? MAKING_COPY.seeYoursOf(line.title) : MAKING_COPY.openDraftOf(line.title)}>
+          {posted ? MAKING_COPY.seeYours : MAKING_COPY.openDraft}
+        </Button>
+      );
+    }
+    if (!row?.slug || !line.served) return null;
     if (line.finished)
       return (
-        <Button variant="secondary" size={size} href={`/rebuild/${row.slug}`} aria-label={MAKING_COPY.postYoursOf(line.title)}>
+        <Button variant="secondary" size={size} href={versionAddress(row.slug, row.id)} aria-label={MAKING_COPY.postYoursOf(line.title)}>
           {MAKING_COPY.postYours}
         </Button>
       );
@@ -645,7 +655,7 @@ export default function LibraryPage() {
           busy,
           ...(layout === "one"
             ? { onBack: () => move({ making: null }), action: makingAction(makingLine(makingRow, now), true) }
-            : null),
+            : makingRow.state === "finished" ? { action: makingAction(makingLine(makingRow, now), true) } : null),
         }
       : undefined;
 

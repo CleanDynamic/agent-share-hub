@@ -13,9 +13,16 @@ export type SaidBy = "you" | "your_ai";
 
 export const CHECK_STEP = "eval_run";
 
+/** RE-15: `changed` when it isn't said. */
+export const CHANGE_KINDS = ["changed", "left_out", "added"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
 export interface StepChange {
   what: string;
   why?: string;
+  kind?: ChangeKind;
+  /** The step's words as they were sent in place of the builder's, or an added step's. */
+  text?: string;
 }
 
 /** One being made, without its steps. */
@@ -46,6 +53,8 @@ export interface MakingRow {
   slug: string | null;
   /** The builder changed a piece since it was started. */
   build_changed: boolean;
+  /** RE-15: the draft they asked for, then their post. Absent before its migration says it. */
+  version?: { id: string; slug: string; posted: boolean } | null;
 }
 
 export interface MakingStep {
@@ -124,4 +133,6 @@ export interface Recorded {
   state: MakingStateWord;
   step_count: number;
   left: number;
+  /** RE-15: the build's, once nothing is left and it is still posted. */
+  slug?: string | null;
 }

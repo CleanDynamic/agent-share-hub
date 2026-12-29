@@ -12,6 +12,7 @@ describe("RE-12: the migration and the constants say the same", () => {
     ["MAX_OPEN_MAKINGS", /(?:AND|>|:=) (\d+)[^\n]*-- MAX_OPEN_MAKINGS/],
     ["MAX_STEP_CHANGES", /(?:AND|>|:=) (\d+)[^\n]*-- MAX_STEP_CHANGES/],
     ["MAX_MAKING_VARIABLES", /(?:AND|>|:=) (\d+)[^\n]*-- MAX_MAKING_VARIABLES/],
+    ["MAX_CHANGE_TEXT_CHARS", /(?:AND|>|:=) (\d+)[^\n]*-- MAX_CHANGE_TEXT_CHARS/],
     ["MAX_STEPS_PER_READ", /(?:AND|>|:=) (\d+)[^\n]*-- MAX_STEPS_PER_READ/],
   ] as const)("%s", (name, inSql) => {
     const found = [...sql.matchAll(new RegExp(inSql, "g"))].map((m) => Number(m[1]));

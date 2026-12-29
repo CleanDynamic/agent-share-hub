@@ -21,7 +21,7 @@ import { MAKING_PAGE_MAX_CHARS, PUBLIC_RESULT_MAX_CHARS } from "./constants.ts";
 import { buildServer } from "./index.ts";
 import type { CallerClient, CallerIdentity } from "./index.ts";
 import {
-  ERR_MAKING_BAD, ERR_MAKING_GONE, ERR_MAKING_NOT_FOUND, ERR_MAKING_NOT_LIVE, ERR_MAKING_OTHER_TOOL, ERR_MAKING_START, ERR_NOTHING_TO_RECORD, ERR_ONLY_THE_PERSON, ERR_STEP_NOT_THERE, ERR_WHO_SAYS,
+  afterRecording, ERR_MAKING_BAD, ERR_MAKING_GONE, ERR_MAKING_NOT_FOUND, ERR_MAKING_NOT_LIVE, ERR_MAKING_OTHER_TOOL, ERR_MAKING_START, ERR_NOTHING_TO_RECORD, ERR_ONLY_THE_PERSON, ERR_STEP_NOT_THERE, ERR_WHO_SAYS,
   MAKING_UNREADABLE, makingRefusal, NEXT_STEP_DESCRIPTION, RECORD_STEP_DESCRIPTION, START_MAKING_DESCRIPTION, stepsNow, waitingAt,
 } from "./making.ts";
 
@@ -185,4 +185,28 @@ Deno.test("RE-14: the descriptions say whose build it is, what stops, and what o
   assertStringIncludes(NEXT_STEP_DESCRIPTION, "exactly as written");
   assertStringIncludes(RECORD_STEP_DESCRIPTION, "Only the person can skip a Check");
   assertStringIncludes(FORMAT_FILES["make-a-build.md"], "never say it does");
+});
+
+Deno.test("RE-15: the end asks before anything is prepared, gives the page where it is, and never sends a version itself", () => {
+  const done = { at: 3, done: true, changes: [], outcome: null, said_by: null, went_on: false, stands: false, next: null, state: "finished" as const, step_count: 3, left: 0 };
+  const said = afterRecording({ ...done, slug: "invoice-tool" }, null, { making_id: MAKING, done: true }).join("\n");
+  assertStringIncludes(said, '"Your version is done. Shall I prepare it to post?" Do nothing about it unless they say yes.');
+  assertStringIncludes(said, `/rebuild/invoice-tool?making=${MAKING}`);
+  assert(!afterRecording({ ...done, slug: null }, null, { making_id: MAKING, done: true }).join("\n").includes("/rebuild/"));
+  const guide = FORMAT_FILES["make-a-build.md"];
+  for (const words of ["Shall I prepare it to post?", "`rebuild_of`", "`breakdown_id`", "`left_out`"]) assertStringIncludes(guide, words);
+});
+
+Deno.test("RE-15: the words sent in place of a step's reach the database with what kind of change it was, cleared of keys", async () => {
+  const asked: Any[] = [];
+  const rpc: Rpc = (_client, fn, args) => {
+    asked.push([fn, args]);
+    return { data: { at: 1, done: true, changes: args._said?.changes ?? [], outcome: null, said_by: null, went_on: false, stands: false, next: 2, state: "making", step_count: 3, left: 2 }, error: null };
+  };
+  const key = `sk-ant-api03-${"a1B2".repeat(24)}`;
+  const { error } = await call(rpc, "claude-code", "record_step", { making_id: MAKING, step: 1, done: true, changes: [{ what: "Asked in Welsh", text: `Ysgrifennwch. ${key}` }, { what: "Not ours", kind: "left_out" }] });
+  assert(!error);
+  const [change, left] = asked.find(([fn]) => fn === "record_making_step")[1]._said.changes;
+  assertEquals([change.kind, left], ["changed", { what: "Not ours", kind: "left_out" }]);
+  assert(change.text.startsWith("Ysgrifennwch.") && !change.text.includes(key));
 });

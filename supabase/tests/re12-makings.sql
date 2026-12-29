@@ -12,6 +12,7 @@
 --   6. Hidden, then deleted: what was reached stays, the rest can't be fetched
 --   7. The builder, a stranger, nobody signed in, a revoked tool and a switched-off tool see nothing, by any function or table
 --   8. Another tool needs Read your Sources, and is logged once an hour
+--  15. RE-15: a change keeps its kind and words, and a finished one its maker's own draft, never by a tool
 --   9. Finished, put away, taken back; fifty at most; no key is kept; gone with the account
 --
 -- USAGE, on a local database only:
@@ -253,6 +254,24 @@ SELECT public.record_making_step(:'m', s, '{"done": true}') FROM unnest(ARRAY[3,
 SELECT pg_temp.check(public.record_making_step(:'m', 6, '{"done": true}') @> '{"next": 5, "state": "making", "left": 1}', '9 the last done with a Check still open isn''t finished');
 SELECT pg_temp.check(public.record_making_step(:'m', 5, '{"outcome": "skipped"}') @> '{"state": "finished", "left": 0, "next": null}', '9 skipped by the person, nothing is left');
 SELECT pg_temp.check((public.start_making((SELECT build FROM ids), 'page') ->> 'id') <> :'m', '9 after finishing, making it again is a new one');
+
+-- 15. Their own version of it (RE-15)
+SELECT pg_temp.check(public.record_making_step(:'m', 2, '{"changes": [{"what": "Firm named", "why": "Ours", "kind": "changed", "text": "Put {firm} on it."}, {"what": "Not needed", "kind": "left_out"}, {"what": "Say it aloud", "kind": "added", "text": "Read it back."}]}') -> 'changes'
+  @> '[{"what": "Firm named", "why": "Ours", "text": "Put {firm} on it."}, {"what": "Not needed", "kind": "left_out"}, {"what": "Say it aloud", "kind": "added", "text": "Read it back."}]', '15 a change keeps its kind and the words sent');
+SELECT pg_temp.raises(format('SELECT public.record_making_step(%L, 2, ''{"changes": [{"what": "x", "kind": "moved"}]}'')', :'m'), 'BGARG', '15 a kind there isn''t');
+SELECT pg_temp.raises(format('SELECT public.record_making_step(%L, 2, ''{"changes": [{"what": "x", "kind": "left_out", "text": "y"}]}'')', :'m'), 'BGARG', '15 a step left out has no words');
+SELECT pg_temp.raises(format('SELECT public.record_making_step(%L, 2, jsonb_build_object(''changes'', jsonb_build_array(jsonb_build_object(''what'', ''x'', ''text'', repeat(''a'', 40001)))))', :'m'), 'BGARG', '15 nor more than it holds');
+SELECT pg_temp.check(public.record_making_step(:'m', 6, '{"done": true}') ->> 'slug' = (SELECT slug FROM public.builds WHERE id = (SELECT build FROM ids)), '15 finished, it says where the version is prepared');
+INSERT INTO public.builds (id, creator_id, title, slug, status, parent_build_id) SELECT '15000000-0000-4000-8000-000000000001', a, 'Mine', 're15-mine', 'draft', build FROM ids;
+INSERT INTO public.builds (id, creator_id, title, slug, status) SELECT '15000000-0000-4000-8000-000000000002', a, 'Not of it', 're15-other', 'draft' FROM ids;
+SELECT pg_temp.check(public.set_making(:'m', '{"version_id": "15000000-0000-4000-8000-000000000001"}') -> 'version' = '{"id": "15000000-0000-4000-8000-000000000001", "slug": "re15-mine", "posted": false}', '15 the list knows the draft');
+SELECT pg_temp.raises(format('SELECT public.set_making(%L, ''{"version_id": "15000000-0000-4000-8000-000000000002"}'')', :'m'), 'BGNOF', '15 a build that isn''t a rebuild of it');
+SELECT pg_temp.raises(format('SELECT public.set_making(%L, jsonb_build_object(''version_id'', %L::text))', :'m', (SELECT build FROM ids)), 'BGNOF', '15 or somebody else''s');
+SELECT pg_temp.become((SELECT a FROM ids), 'claude-code');
+SELECT pg_temp.raises(format('SELECT public.set_making(%L, ''{"version_id": "15000000-0000-4000-8000-000000000001"}'')', :'m'), 'BGARG', '15 a connected tool can''t say it');
+SELECT pg_temp.become((SELECT a FROM ids));
+DELETE FROM public.builds WHERE id = '15000000-0000-4000-8000-000000000001';
+SELECT pg_temp.check(jsonb_typeof(public.making_state(:'m') -> 'version') = 'null', '15 the draft deleted, it can be made again');
 
 -- 6. Hidden, then deleted
 SELECT (SELECT id FROM public.makings WHERE what = 'build' AND state = 'making') AS again \gset

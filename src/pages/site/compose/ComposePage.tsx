@@ -454,6 +454,7 @@ export function useComposePage({ sessionsActive = true }: { sessionsActive?: boo
     details: details.details,
     onDetail: details.setDetail,
     onTopicSourceSwitch: details.setAllowAsTopicSource,
+    onSuggestionsFrom: details.setSuggestionsFrom,
     answering,
   };
 

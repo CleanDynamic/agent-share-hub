@@ -124,6 +124,7 @@ const TOOLS = [
   "openbuilds_record_step",
   "openbuilds_prepare_help_post",
   "openbuilds_prepare_reply",
+  "openbuilds_prepare_suggestion",
   "openbuilds_list_notifications",
   "openbuilds_get_notification_context",
 ];
@@ -808,7 +809,7 @@ Deno.test("the server is named by the contract", () => {
   assertEquals(SERVER_NAME, "openbuilds-mcp-server");
 });
 
-Deno.test("tools/list offers the thirty-five tools in the contract's order and nothing else", async () => {
+Deno.test("tools/list offers the thirty-six tools in the contract's order and nothing else", async () => {
   const tools = await listTools();
   assertEquals(tools.map((t) => t.name), TOOLS);
 });
@@ -4213,6 +4214,7 @@ Deno.test("MC-03: each description opens with what the tool does, and stays unde
     openbuilds_export_reuse: "Returns a copy of selected pieces of posted builds",
     openbuilds_prepare_help_post: "Prepares a help post for the builder to review and post",
     openbuilds_prepare_reply: "Prepares a reply for the builder to review and post",
+    openbuilds_prepare_suggestion: "Prepares a suggested edit of one step",
     openbuilds_list_notifications: "Lists the builder's OpenBuilds.ai notifications",
     openbuilds_get_notification_context: "Returns what one of the builder's OpenBuilds.ai notifications is about",
   };

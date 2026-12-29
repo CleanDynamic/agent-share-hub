@@ -36,7 +36,7 @@
 // an externally-supplied visual shell that AI-generated surface treatment must
 // not touch. It is reported rather than quietly repainted.
 
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PublishControl } from "@/components/compose/PublishControl";
 import {
@@ -44,6 +44,7 @@ import {
   workspaceHairline,
   type WorkspaceMode,
 } from "@/components/shell/WorkspaceBar";
+import { VERSION_COPY } from "@/lib/making/versionWords";
 import { ring, uiTransition } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { r } from "@/lib/theme/radius";
@@ -264,12 +265,15 @@ function RebuildOriginStrip({
   build: Build;
   rebuild: RebuildDiff;
 }) {
+  const { search } = useLocation();
   const source = rebuild.source;
   const title = build.source_title_at_fork ?? source?.build.title ?? null;
   if (!title) return null;
 
   const handle = build.source_handle_at_fork;
   const slug = source?.build.slug ?? null;
+  // RE-15: made from a finished making, and the build has changed since. Said here, once.
+  const since = new URLSearchParams(search).get("since") === "1";
 
   return (
     <div
@@ -313,6 +317,7 @@ function RebuildOriginStrip({
           <span style={{ color: t.text }}>{title}</span>
         )}
         {handle ? ` by @${handle}` : null}
+        {since ? `. ${VERSION_COPY.since(handle)}` : null}
       </span>
     </div>
   );

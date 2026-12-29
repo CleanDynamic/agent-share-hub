@@ -76,6 +76,8 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   // and reading them is there to prepare replies. Every inbox read is logged (public.log_source_read).
   openbuilds_prepare_help_post: ["proposals:write"],
   openbuilds_prepare_reply: ["proposals:write"],
+  // RE-16: one that comes from a making reads it, so making_gate asks for Compose drafts as well.
+  openbuilds_prepare_suggestion: ["proposals:write"],
   openbuilds_list_notifications: ["proposals:write"],
   openbuilds_get_notification_context: ["proposals:write"],
 };

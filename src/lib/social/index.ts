@@ -59,6 +59,7 @@ export {
   placeLabel,
   readSnapshot,
   suggestionChanged,
+  suggestionRefusal,
   workProblem,
   type MarkedWord,
   type MediaKind,

@@ -22,6 +22,8 @@ import { CHECK_STEP, type CopiedPiece, type MakingCopy, type MakingOutline, type
 import { SITE_NAME, SITE_URL } from "../_shared/site.ts";
 
 const LIBRARY = `${SITE_URL}/library`;
+/** RE-15: where a finished one becomes a draft (src/lib/making/versionWords.ts). A tool gives the address and makes nothing. */
+export const versionLink = (slug: string, making: string): string => `${SITE_URL}/rebuild/${slug}?making=${making}`;
 
 // -----------------------------------------------------------------------------
 // The descriptions
@@ -43,7 +45,7 @@ export const NEXT_STEP_DESCRIPTION =
 
 export const RECORD_STEP_DESCRIPTION =
   "Records what was done with one step of a build being made: that it is done, anything changed from the builder's words and why, or what a Check showed. Use it " +
-  "after each step, and at every Check before going on. An outcome is as_expected, not_as_expected, not_looked_at or skipped, with who says so. Only the person can " +
+  "after each step, and at every Check before going on. When a prompt was sent in other words, send those words whole as the change's text: their version is made from them.  An outcome is as_expected, not_as_expected, not_looked_at or skipped, with who says so. Only the person can " +
   "skip a Check or choose to go on past one that wasn't as expected: never send those unless they said it. The same call twice changes nothing. Secrets are removed " +
   "before anything is kept. It publishes nothing and the builder isn't told. It returns what was kept and what comes next; see outputSchema.";
 
@@ -228,7 +230,7 @@ export function giveStep({ state, outline, copy, noFolder }: GiveStep): string {
   const blank = outline.variables.filter((one) => one.at.includes(copy.at) && !(state.variables[one.name] ?? "").trim());
   if (blank.length) lines.push("", `### Left as it is`, "", ...blank.map((one) => (KEY_NAMED.test(one.name) ? `- {${one.name}} is a key. The person puts it in place themselves; never ask for it here.` : `- {${one.name}} has no value from the person.`)));
   const changed = changesTouching(state, copy);
-  if (changed.length) lines.push("", "### What the person changed that touches this", "", ...changed.flatMap((one) => one.changes.map((change) => `- Step ${one.at}: ${oneLine(change.what)}${change.why ? ` (${oneLine(change.why)})` : ""}`)));
+  if (changed.length) lines.push("", "### What the person changed that touches this", "", ...changed.flatMap((one) => one.changes.map((change) => `- Step ${one.at}: ${change.kind === "left_out" ? "left out: " : change.kind === "added" ? "added after it: " : ""}${oneLine(change.what)}${change.why ? ` (${oneLine(change.why)})` : ""}`)));
   const after = state.steps[copy.at];
   if (copy.type !== CHECK_STEP && after?.type === CHECK_STEP && after.session === copy.session) lines.push("", `### The Check after it, step ${after.at}`, "", ...checkLines(checkOf(after, outline)));
   if (noFolder && (FILES.has(copy.type) || (copy.step.pieces ?? []).some((piece) => FILES.has(piece.type) && piece.is !== "result"))) {
@@ -244,14 +246,14 @@ export const sendsPrompt = (copy: MakingCopy): boolean => stepIs(copy.step) === 
 // What to say after a step is recorded
 // -----------------------------------------------------------------------------
 
-const OUTCOME_WORDS: Readonly<Record<Outcome, string>> = { as_expected: "as expected", not_as_expected: "not as expected", not_looked_at: "not looked at", skipped: "skipped" };
+export const OUTCOME_WORDS: Readonly<Record<Outcome, string>> = { as_expected: "as expected", not_as_expected: "not as expected", not_looked_at: "not looked at", skipped: "skipped" };
 
 export const NOT_AS_EXPECTED =
   "Say what differs from what the builder saw. Try one fix; if it changes a rule, a limit or anything the builder set, ask first. Record the Check again. If it still isn't right, offer to look " +
   "for a step that solves it with openbuilds_search, showing the words you will search with when they hold anything of the person's. Then offer to prepare a help post with openbuilds_prepare_help_post. " +
   "The person can choose to go on as it is: record that with go_on and who_says \"person\".";
 
-export function afterRecording(r: Recorded, check: CheckOutput | null, asked: { done?: boolean; outcome?: Outcome }): string[] {
+export function afterRecording(r: Recorded, check: CheckOutput | null, asked: { making_id: string; done?: boolean; outcome?: Outcome }): string[] {
   const lines: string[] = [];
   const who = r.said_by === "you" ? "the person" : "you, their AI";
   if (r.stands) lines.push(`The person already said what this Check showed: ${r.outcome ? OUTCOME_WORDS[r.outcome] : ""}. That stands; only they can change it.`);
@@ -262,7 +264,9 @@ export function afterRecording(r: Recorded, check: CheckOutput | null, asked: { 
   if (asked.done && !r.done && r.outcome === null) lines.push("This is a Check, so it isn't done until what it showed is recorded, with outcome.");
   if (r.outcome === "not_as_expected" && !r.went_on) lines.push("", NOT_AS_EXPECTED, ...(check?.if_not ? [`The builder says, if it isn't right: ${oneLine(check.if_not)}`] : []));
   lines.push("", r.next === null
-    ? `Every step is done. It is in the person's Library, ${LIBRARY}. If they want to post their version, they do that on ${SITE_NAME} themselves.`
+    ? `Every step is done. It is in the person's Library, ${LIBRARY}. ${r.slug
+      ? `Say: "Your version is done. Shall I prepare it to post?" Do nothing about it unless they say yes. If they do, give them ${versionLink(r.slug, asked.making_id)}: there they say which of their own values to show, and it becomes a draft that credits the builder. They post it, not you.`
+      : "The build isn't posted any more, so their version can't be made from it."}`
     : `${r.left} of ${r.step_count} steps left. ${r.next === r.at ? "This step comes again." : `Next is step ${r.next}.`} Call openbuilds_next_step.`);
   return lines;
 }

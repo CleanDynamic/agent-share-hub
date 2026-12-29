@@ -33,6 +33,7 @@ const TOOLS = [
   "openbuilds_next_step",
   "openbuilds_prepare_help_post",
   "openbuilds_prepare_reply",
+  "openbuilds_prepare_suggestion",
   "openbuilds_preview_draft",
   "openbuilds_record_findings",
   "openbuilds_record_step",

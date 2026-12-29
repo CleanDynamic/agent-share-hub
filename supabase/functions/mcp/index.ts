@@ -370,9 +370,14 @@ import {
   giveStep, KIND_WORDS, MAKING_UNREADABLE, MAKING_WARNING, makingRefusal, type Need, needsOf, NEXT_STEP_DESCRIPTION, NOT_AS_EXPECTED, numbersIn, partOf, RECORD_STEP_DESCRIPTION, sendsPrompt,
   SET_UP_FIRST, START_MAKING_DESCRIPTION, stepName, stepsNow, stillToAsk, waitingAt,
 } from "./making.ts";
-import { MAX_CHANGE_CHARS, MAX_GOT_CHARS, MAX_MAKING_VARIABLES, MAX_STEP_CHANGES, MAX_VARIABLE_CHARS, MAX_VARIABLE_NAME_CHARS, MAX_WANTS_CHARS } from "../_shared/making/limits.ts";
+import {
+  changedLately, differs, ERR_ONE_STEP, ERR_STEP_NOT_POSTED, ERR_SUGGEST_WHAT, ERR_SUGGEST_WHY, fromMaking, MAX_SUGGESTED_CHARS, MAX_WHAT_CHARS, MAX_WHY_CHARS, othersLine, pasteInstead,
+  PREPARE_SUGGESTION_DESCRIPTION, REPLACES_MOST, type SuggestedPiece, SUGGESTION_NOTE, suggestionRefusal,
+} from "./suggestions.ts";
+import { replacesMost } from "../_shared/steps/marks.ts";
+import { MAX_CHANGE_CHARS, MAX_CHANGE_TEXT_CHARS, MAX_GOT_CHARS, MAX_MAKING_VARIABLES, MAX_STEP_CHANGES, MAX_VARIABLE_CHARS, MAX_VARIABLE_NAME_CHARS, MAX_WANTS_CHARS } from "../_shared/making/limits.ts";
 import { nameLine, stepIs } from "../_shared/making/text.ts";
-import { CHECK_STEP, type MakingCopy, type MakingOutline, type MakingRow, type MakingState, type MakingWhat, OUTCOMES, type Recorded } from "../_shared/making/types.ts";
+import { CHANGE_KINDS, CHECK_STEP, type MakingCopy, type MakingOutline, type MakingRow, type MakingState, type MakingWhat, OUTCOMES, type Recorded } from "../_shared/making/types.ts";
 import { countOpen, OPEN_KINDS, type OpenItem } from "../_shared/breakdown/open.ts";
 import { METHOD, nextPasses, openIn, type StoredBreakdown } from "../_shared/breakdown/passes.ts";
 import { HOME_WAYS, KNOWN, OUTPUT_KINDS, SET_ASIDE_REASONS, SUBJECTS, UNIT_KINDS, UNIT_STATES } from "../_shared/breakdown/types.ts";
@@ -1575,7 +1580,10 @@ const RecordStepInput = z
     step: z.number().int().min(1).describe("Its place in what is being made, as openbuilds_next_step gave it."),
     done: z.boolean().optional().describe("true once the step is done. For a Check, send outcome instead."),
     changes: z
-      .array(z.object({ what: z.string().min(1).max(MAX_CHANGE_CHARS).describe('e.g. "Dates as MM/DD/YYYY, not DD/MM/YYYY".'), why: z.string().min(1).max(MAX_CHANGE_CHARS).optional() }).strict())
+      .array(z.object({ what: z.string().min(1).max(MAX_CHANGE_CHARS).describe('e.g. "Dates as MM/DD/YYYY, not DD/MM/YYYY".'), why: z.string().min(1).max(MAX_CHANGE_CHARS).optional(),
+        kind: z.enum(CHANGE_KINDS).default("changed").describe("left_out: the step wasn't done. added: a step of the person's own, after this one."),
+        text: z.string().min(1).max(MAX_CHANGE_TEXT_CHARS).optional().describe("The step's words as you sent them, whole; for added, the new step's. Keep {names} the person filled in as names. Not for left_out."),
+      }).strict())
       .max(MAX_STEP_CHANGES)
       .default([])
       .describe("Each thing that isn't as the builder wrote it."),
@@ -1588,7 +1596,7 @@ const RecordStepInput = z
 const RecordStepOutput = z.object({
   making_id: z.string(), step: z.number().int(), done: z.boolean(), outcome: z.enum(OUTCOMES).nullable(), said_by: z.enum(["person", "ai"]).nullable(),
   went_on: z.boolean(), person_said_otherwise: z.boolean().describe("True: what the person said before was kept."),
-  changes: z.array(z.object({ what: z.string(), why: z.string().nullable() })).describe("Every change kept for this step."),
+  changes: z.array(z.object({ what: z.string(), why: z.string().nullable(), kind: z.enum(CHANGE_KINDS) })).describe("Every change kept for this step."),
   next_step: z.number().int().nullable(), steps_left: z.number().int(), state: z.string(),
   secrets_removed: z.array(z.object({ kind: z.string(), count: z.number().int() })),
 });
@@ -2113,6 +2121,41 @@ const PrepareReplyInput = z
     piece_refs: ProposalCommon.piece_refs.optional(),
   })
   .strict();
+
+const PrepareSuggestionInput = z
+  .object({
+    step: z.string().min(1).max(500).optional().describe(`The one step it is for: its address, e.g. "${SITE_URL}/b2/invoice-desk#node-<id>", or its id. Leave out when it comes from a making.`),
+    making_id: Uuid.optional().describe("Instead of step, what the person is making or made it from, with making_step."),
+    making_step: z.number().int().min(1).max(2_000).optional().describe("With making_id, the step's place in it, from 1."),
+    text: z.string().min(1).max(MAX_SUGGESTED_CHARS).optional().describe("The step's new words, whole. From a making, left out, they are the words recorded for that step."),
+    model: z.string().min(1).max(200).optional().describe("A different model, when that is the change."),
+    tool: z.string().min(1).max(200).optional().describe("A different tool, when that is the change."),
+    what: z.string().min(1).max(MAX_WHAT_CHARS).optional().describe('What is different, in a sentence, e.g. "Asks for the postcode first". The person sees it as yours; what differs is worked out from the words.'),
+    why: z.string().min(1).max(MAX_WHY_CHARS).optional().describe(`Why, for the builder, at most ${MAX_WHY_CHARS} characters. From a making, left out, it is what was recorded and what the Check showed.`),
+    content_origin: ProposalCommon.content_origin,
+    idempotency_key: ProposalCommon.idempotency_key,
+  })
+  .strict();
+
+const PrepareSuggestionOutput = z.object({
+  prepared: z.boolean().describe(`False when ${SITE_NAME} can't keep one yet: give the person text and reason to paste.`),
+  proposal_id: z.string().nullable(),
+  proposal_revision: z.number().int().nullable(),
+  status: z.string().nullable(),
+  review_url: z.string().nullable(),
+  expires_at: z.string().nullable(),
+  reused: z.boolean(),
+  revised: z.boolean(),
+  step_link: z.string(),
+  difference: z.array(z.string()).describe("What differs from the step they started from: words taken out as [-…-], put in as {+…+}."),
+  changed_since: z.boolean().describe("The builder has changed the step since the person started from it."),
+  builder_changed: z.array(z.string()).describe("What the builder changed since, marked the same way."),
+  replaces_most: z.boolean(),
+  text: z.string().nullable().describe("When it can't be kept: the words to paste."),
+  reason: z.string(),
+  already: z.array(z.object({ builder_handle: z.string().nullable(), reason: z.string(), difference: z.array(z.string()), used: z.boolean() })).describe("What this step has been suggested already, newest first. Show these first."),
+  warnings: z.array(Warning),
+});
 
 const PrepareOutput = z.object({
   proposal_id: z.string(),
@@ -6242,7 +6285,7 @@ export function buildServer(
       const pages = cursor === undefined ? null : /^([\d-]{1,40})~(.+)$/.exec(cursor);
       if (cursor !== undefined && !pages) return fail(ERR_BAD_PAGE_CURSOR);
       const at = pages ? pages[1].split("-").map(Number) : step !== undefined ? [step] : stepsNow(state, limit);
-      if (at.length === 0) return reply("finished", [], afterRecording({ at: state.on_step, done: true, changes: [], outcome: null, said_by: null, went_on: false, stands: false, next: null, state: state.state, step_count: state.step_count, left: 0 }, null, {}).slice(-1));
+      if (at.length === 0) return reply("finished", [], afterRecording({ at: state.on_step, done: true, changes: [], outcome: null, said_by: null, went_on: false, stands: false, next: null, state: state.state, step_count: state.step_count, left: 0, slug: state.slug }, null, { making_id }).slice(-1));
       if (at.some((one) => !state.steps[one - 1])) return fail(ERR_STEP_NOT_THERE);
       if (!pages) {
         for (const one of at) {
@@ -6334,9 +6377,9 @@ export function buildServer(
       }
       const output = {
         making_id, step, done: r.done, outcome: r.outcome, said_by: r.said_by === null ? null : r.said_by === "you" ? "person" : "ai", went_on: r.went_on, person_said_otherwise: r.stands,
-        changes: r.changes.map((one) => ({ what: one.what, why: one.why ?? null })), next_step: r.next, steps_left: r.left, state: r.state, secrets_removed: findings,
+        changes: r.changes.map((one) => ({ what: one.what, why: one.why ?? null, kind: one.kind ?? "changed" })), next_step: r.next, steps_left: r.left, state: r.state, secrets_removed: findings,
       };
-      const lines = afterRecording(r, check, { done, outcome });
+      const lines = afterRecording(r, check, { making_id, done, outcome });
       if (findings.length) lines.push("", `Secrets removed: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.`);
       return ok(lines.join("\n").trim(), output);
     }),
@@ -6399,6 +6442,99 @@ export function buildServer(
         title: null, body: values.body, fields: {},
         piece_refs: piece_refs ?? [], attachment_ids: attachment_ids ?? [], content_origin, idempotency_key, findings, response_format,
       });
+    }),
+  );
+
+  // --- openbuilds_prepare_suggestion (RE-16) ----------------------------------
+  server.registerTool(
+    "openbuilds_prepare_suggestion",
+    {
+      title: `Prepare a suggested edit of a step on ${SITE_NAME}`,
+      description: PREPARE_SUGGESTION_DESCRIPTION,
+      inputSchema: PrepareSuggestionInput,
+      outputSchema: PrepareSuggestionOutput,
+      annotations: write,
+    },
+    guard("openbuilds_prepare_suggestion", async ({ step, making_id, making_step, text, model, tool, what, why, content_origin, idempotency_key }) => {
+      if (Boolean(step) === Boolean(making_id) || Boolean(making_id) !== Boolean(making_step)) return fail(ERR_ONE_STEP);
+      let node = "";
+      let made: { state: MakingState; from: NonNullable<ReturnType<typeof fromMaking>> } | null = null;
+      if (making_id) {
+        const { state, error } = await readMaking(making_id);
+        if (!state) return makingFailed("prepare_suggestion: making", "making", error);
+        const from = fromMaking(state, making_step as number);
+        if (!from) return fail(ERR_STEP_NOT_THERE);
+        if (!state.served || !state.build_id) return fail(ERR_STEP_NOT_POSTED);
+        node = state.steps[(making_step as number) - 1].step_id;
+        made = { state, from };
+      } else {
+        const ref = readPieceRef(step as string);
+        if (!ref || ("place" in ref && ref.place.kind !== "node")) return fail(ERR_ONE_STEP);
+        node = "id" in ref ? ref.id : ref.place.key;
+      }
+      const words = text ?? made?.from.text ?? null;
+      const reason = why ?? made?.from.why ?? null;
+      if (words === null && !model && !tool) return fail(ERR_SUGGEST_WHAT);
+      if (reason === null) return fail(ERR_SUGGEST_WHY);
+
+      const { data: piece, error: unread } = await callPublished("published_piece", { _piece_id: node });
+      if (unread) return publishedError("prepare_suggestion: step", unread);
+      const { build_id: build, slug } = (piece ?? {}) as { build_id?: string; slug?: string };
+      if (!build || !slug) return fail(ERR_STEP_NOT_POSTED);
+      const link = placeLink(slug, { kind: "node", key: node });
+
+      const { values, findings } = clean({ text: words ?? undefined, model, tool, what: what ?? made?.from.what ?? undefined, why: reason });
+      const { what: said, why: cleaned, ...edit } = values;
+      const warnings: Array<{ code: string; message: string }> = [];
+      if (findings.length) warnings.push({ code: "SECRETS_REMOVED", message: `Removed before anything was kept: ${findings.map((f) => `${f.count} ${f.kind}`).join(", ")}.` });
+      if (made?.from.others) warnings.push({ code: "ONE_STEP", message: othersLine(made.from.others, made.state, making_id as string) });
+
+      const { data, error } = await callFn("prepare_suggestion", {
+        _build_id: build, _node_id: node, _edit: edit, _reason: cleaned.slice(0, MAX_WHY_CHARS), _fields: said ? { what: said } : {},
+        _content_origin: content_origin, _idempotency_key: idempotency_key, _making: making_id ?? null,
+      });
+      const blank = { proposal_id: null, proposal_revision: null, status: null, review_url: null, expires_at: null, reused: false, revised: false, step_link: link, already: [] };
+      if (breakdownMissing(error)) {
+        const output = { ...blank, prepared: false, difference: [], changed_since: false, builder_changed: [], replaces_most: false, text: edit.text ?? null, reason: cleaned, warnings };
+        const fence = fenceFor(edit.text ?? "");
+        return ok(["# Not kept here yet", "", pasteInstead(link), "", ...(edit.text ? ["The words:", fence, edit.text, fence, ""] : []), ...(edit.model ? [`Model: ${oneLine(edit.model)}`] : []), ...(edit.tool ? [`Tool: ${oneLine(edit.tool)}`] : []), `Why: ${cleaned}`].join("\n"), output);
+      }
+      if (error || !data) {
+        const refused = suggestionRefusal(error, link, ERR_REVOKED);
+        if (refused) return fail(refused);
+        logFailure("prepare_suggestion", error);
+        return fail(errUnexpected("openbuilds_prepare_suggestion"));
+      }
+      const row = data as { id: string; revision: number; status: string; expires_at: string; reused?: boolean; revised?: boolean; was: SuggestedPiece; now: SuggestedPiece; suggested: SuggestedPiece };
+      const there = await callFn("suggestions_on", { _build_id: build, _node_id: node });
+      if (there.error) logFailure("prepare_suggestion: already", there.error);
+      const already = ((there.data ?? []) as Array<{ who: string | null; body: string; snapshot: SuggestedPiece & { was?: SuggestedPiece }; used_at: string | null }>).map((one) => ({
+        builder_handle: one.who, reason: one.body, used: one.used_at !== null, difference: one.snapshot?.payload && one.snapshot.was?.payload ? differs(one.snapshot.was, one.snapshot) : [],
+      }));
+      if (row.reused) warnings.push({ code: "SAME_PROPOSAL", message: "This idempotency_key was used before: this is that suggestion, as it now stands. Nothing new was prepared." });
+      if (row.revised) warnings.push({ code: "NEW_REVISION", message: "The person already had one waiting for this step: this is a new revision of it." });
+      const since = changedLately(row.was, row.now);
+      const most = replacesMost(row.was.payload.text ?? "", row.suggested.payload.text ?? "");
+      if (already.length) warnings.push({ ...COMMUNITY_WARNING });
+      const output = {
+        prepared: true, proposal_id: row.id, proposal_revision: row.revision, status: row.status, review_url: preparedUrl(row.id), expires_at: row.expires_at, reused: Boolean(row.reused), revised: Boolean(row.revised),
+        step_link: link, difference: differs(row.was, row.suggested), changed_since: since, builder_changed: since ? differs(row.was, row.now) : [], replaces_most: most, text: null, reason: cleaned, already, warnings,
+      };
+      const block = (lines: string[]) => {
+        const whole = lines.join("\n\n");
+        const fence = fenceFor(whole);
+        return [fence, whole, fence, ""];
+      };
+      const lines = [
+        `# A suggestion is ready for the person to read (${row.id})`, "",
+        `- Read and send: ${output.review_url}`, `- For ${link}`, `- Revision ${row.revision}, expires ${humanTime(row.expires_at, now())}`, "",
+        "What differs, as the words say it:", ...block(output.difference), ...(most ? [REPLACES_MOST, ""] : []),
+        ...(since ? ["The builder has changed this step since the person started from it. What the builder changed:", ...block(output.builder_changed), "Both are shown on the page. Tell the person.", ""] : []),
+        ...(already.length ? [`## Suggested on this step already (${already.length})`, "", "Show the person these before they send another.", ""] : []),
+        ...already.flatMap((one) => [`${one.builder_handle ? `@${one.builder_handle}` : "Someone"}${one.used ? " (used)" : ""}: ${oneLine(one.reason) || "no reason given"}`, ...(one.difference.length ? block(one.difference) : [""])]),
+        ...warnings.map((w) => `- ${w.message}`), ...(warnings.length ? [""] : []), SUGGESTION_NOTE,
+      ];
+      return ok(lines.join("\n"), output);
     }),
   );
 

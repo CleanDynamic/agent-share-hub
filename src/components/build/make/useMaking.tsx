@@ -149,7 +149,8 @@ export interface MakingProviderProps {
   open: MakingOpen | null;
   onHelp: (stepId: string) => void;
   onSignIn: () => void;
-  onPost: () => void;
+  /** The making's id, or null for one kept in this browser. */
+  onPost: (id: string | null) => void;
   children: ReactNode;
 }
 
@@ -297,7 +298,7 @@ function useFollowing({ page, open, onHelp, onSignIn, onPost }: Omit<MakingProvi
       slug: build.slug,
       fill, done, said, goOn, goTo, look, help,
       signIn: onSignIn,
-      post: onPost,
+      post: () => onPost(id),
     };
   }, [open, build, step, steps, away, id, onPage, copy.data, copy.isPending, asks, values, asked, finished, moves, fill, done, said, goOn, goTo, look, help, onSignIn, onPost]);
 }

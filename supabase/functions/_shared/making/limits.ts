@@ -12,6 +12,8 @@ export const MAX_STEPS_PER_READ = 20;
 
 export const MAX_WANTS_CHARS = 2_000;
 export const MAX_CHANGE_CHARS = 600;
+/** RE-15: a step's words as they were sent. */
+export const MAX_CHANGE_TEXT_CHARS = 40_000;
 export const MAX_GOT_CHARS = 1_000;
 export const MAX_VARIABLE_CHARS = 2_000;
 export const MAX_VARIABLE_NAME_CHARS = 100;

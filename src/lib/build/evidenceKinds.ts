@@ -20,6 +20,9 @@ export const MEASURE_METRIC_MAX = 40;
 export const MEASURE_UNIT_MAX = 12;
 export const MEASURE_RUNS_MAX = 1_000_000;
 
+/** RE-15: evidence that is what someone saw at this Check while making the build, put on their version of it. */
+export const isSeenWhileMaking = (evidence: unknown): boolean => Boolean(evidence) && typeof evidence === "object" && (evidence as { from_making?: unknown }).from_making === true;
+
 export interface EvidenceMeasurement {
   metric: string;
   unit: string;

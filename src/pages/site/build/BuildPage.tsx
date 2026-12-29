@@ -154,6 +154,7 @@ import { MAKE_COPY } from "@/components/build/make/makeModel";
 import { carryOnSource, localVariablesOf, makeSource, nothingToInstall, type SourceOf } from "@/components/build/make/pageSource";
 import { MakingProvider, useMaking, type MakingPage } from "@/components/build/make/useMaking";
 import { stepsHolding } from "@/lib/making/pageSteps";
+import { versionAddress } from "@/lib/making/versionWords";
 import { EMPTY_DRAFT, discussDraftFor, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { stillOpenMarksOf } from "@/lib/openbuilds/stillOpenMarks";
 import { HelpRequestsProvider } from "@/components/build/HelpRequestLine";
@@ -1190,7 +1191,11 @@ function BuildPageBody() {
     navigate(loginBack(`/b2/${build.slug}`));
   }, [build, closeMaking, isLoggedIn, navigate]);
   const signInFromMaking = useCallback(() => build && navigate(loginBack(`/b2/${build.slug}`)), [build, navigate]);
-  const postMade = useCallback(() => build && navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)), [build, isLoggedIn, navigate]);
+  const postMade = useCallback((id: string | null) => {
+    if (!build) return;
+    const to = versionAddress(build.slug, id);
+    navigate(isLoggedIn ? to : loginBack(to));
+  }, [build, isLoggedIn, navigate]);
   /* The viewer opens from the steps, so making it here goes to them. */
   useEffect(() => {
     if (making.open) onTabChange("anatomy");

@@ -17,7 +17,7 @@ Their own tool still asks for its own permissions. OpenBuilds can't enforce any,
 1. `openbuilds_next_step`. If the step comes in pages, get every page before you start it.
 2. Send each prompt as it is written. You are the AI it is sent to: do what it asks, all of it.
 3. If something has to change for this person, say what and why before you do it, and record it. Never shorten a prompt, and never swap part of one for "as usual".
-4. `openbuilds_record_step`, with anything you changed.
+4. `openbuilds_record_step`, with anything you changed. For a prompt sent in other words, send those words whole as the change's `text`, with the person's own values left as `{names}`. A step not done is a change of kind `left_out`; one of theirs put in is `added`.
 
 Something the step needs may be missing. `needs_answer` is a question only the person can answer: ask it, never guess. `needs_setup` is a connection or a key: name it, say where to get it, and let the person put it in place. Never ask for a key in the chat.
 
@@ -59,6 +59,18 @@ Say who looked: the person, or you. Nothing more is given until this is recorded
 4. Then offer to prepare a help post, with `openbuilds_prepare_help_post`. The person posts it, not you.
 
 The person can choose to go on as it is. Record that as theirs.
+
+## When every step is done
+
+Say: "Your version is done. Shall I prepare it to post?" Do nothing about it unless they say yes. If they do, give them the address `openbuilds_record_step` returned. There they see what is theirs, such as a firm's name or a folder, and say what to show. It becomes a draft that credits the builder, and they post it.
+
+If they changed so much that the steps no longer say how it was made, offer to go further: break down what they made with `openbuilds_start_breakdown`, then send it with `openbuilds_create_draft`, with `rebuild_of` as the build they started from and `breakdown_id` as the breakdown. The credit is the same, and it is still a draft.
+
+Nothing changed: there is no version to post. Offer instead to help them tell the builder what they got, in a comment they post.
+
+## When one step came out better
+
+If they changed one step and the Check after it was as expected, you can offer, once, to tell the builder: "You changed step 4 and it came out as expected. Shall I prepare that as a suggestion to the builder?" If they say yes, call `openbuilds_prepare_suggestion` with the `making_id` and `making_step`. Show them what differs and anything suggested on that step already. They send it, not you. Don't offer it twice for a step, and don't go through the build making them: several changed steps are a version of their own.
 
 ## A chat with no folder
 

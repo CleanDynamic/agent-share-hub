@@ -78,6 +78,7 @@ import {
   deleteComment,
   editComment,
   isDeleted,
+  suggestionRefusal,
   nestComments,
   pieceKeyOf,
   placeLabel,
@@ -273,7 +274,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
     if (pages.isPending && !pages.isError) return;
     handled.current = request.at;
     const view = workOn ? pieces?.get(request.piece) ?? null : null;
-    if (view) setWork(request.mode === "output" ? { ...emptyOutput("text"), from: request.piece.kind === "step" ? request.piece.id : "" } : draftFor(request.mode, view));
+    if (view) setWork(request.mode === "output" ? { ...emptyOutput("text"), text: request.text ?? "", from: request.piece.kind === "step" ? request.piece.id : "" } : draftFor(request.mode, view));
     else setAttached(request.piece.kind === "step" ? request.piece.id : request.firstStep ?? null);
     const frame = window.requestAnimationFrame(bringIntoView);
     return () => window.cancelAnimationFrame(frame);
@@ -339,7 +340,7 @@ export function Comments({ build, builderId = null, pieces = null, request, onCo
   /* ── Writing ──────────────────────────────────────────────────────────────── */
 
   const refused = (error: unknown) =>
-    toast(isPermissionError(error) ? "You don't have access to this." : "Something went wrong.");
+    toast(suggestionRefusal(error) ?? (isPermissionError(error) ? "You don't have access to this." : "Something went wrong."));
 
   const posted = (comment: BuildComment | null) => {
     // RP-08: it is in, and could not be read back: the conversation is read again.

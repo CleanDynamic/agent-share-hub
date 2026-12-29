@@ -16,6 +16,9 @@
 --   3. The step rule, in SQL: build_step_ids is numberedSteps (src/lib/build/graph.ts). Both are held to the same cases,
 --      supabase/tests/re12-steps.json, by src/lib/build/stepRule.test.ts and supabase/tests/re12-makings.sql.
 --   4. start_making, list_makings, making_state, making_step_copies, record_making_step, set_making.
+--   4b. RE-15: a step's changes say what kind they are (changed, left_out, added) and hold the words sent in place of the
+--      builder's; and a finished one remembers the draft its maker asked for (version_id), so the list can open it. Added with
+--      ADD COLUMN IF NOT EXISTS: running this file again over an earlier copy of itself is enough.
 --   5. The read log takes an eighth kind, making, and says which one: once an hour for each, as RE-06 logs a draft.
 --
 -- WHO: the tool that started one needs Compose drafts (drafts:write). Any other of the person's tools needs Read your
@@ -26,7 +29,7 @@
 -- there is nothing to hold back.
 --
 -- LIMITS, each mirrored in supabase/functions/_shared/making/limits.ts: 50 being made (MAX_OPEN_MAKINGS), 20 changes a step
--- (MAX_STEP_CHANGES), 100 variables (MAX_MAKING_VARIABLES), 20 steps a read (MAX_STEPS_PER_READ).
+-- (MAX_STEP_CHANGES), 40,000 characters of a step's own words (MAX_CHANGE_TEXT_CHARS), 100 variables (MAX_MAKING_VARIABLES), 20 steps a read (MAX_STEPS_PER_READ).
 --
 -- Errors raise with a five-letter code and numbers in DETAIL, never content:
 --   BGBLK revoked · BGAUT not signed in · BGSWT Compose drafts is off · BGSCP Read your Sources is off, and another tool
@@ -98,6 +101,11 @@ COMMENT ON COLUMN public.making_steps.step IS '{ id, type, title, note, payload,
 COMMENT ON COLUMN public.making_steps.reached_at IS 'When it was first given to them. One that wasn''t is served only while the build is.';
 COMMENT ON COLUMN public.making_steps.went_on IS 'The person said to go on past a Check that was not as expected.';
 
+-- RE-15: the draft made from it, once its maker asked for one. The build is theirs, so nothing here says anything to the builder.
+ALTER TABLE public.makings ADD COLUMN IF NOT EXISTS version_id UUID NULL REFERENCES public.builds(id) ON DELETE SET NULL;
+COMMENT ON COLUMN public.makings.version_id IS 'RE-15. Their own version of it: a rebuild they asked for, then posted themselves. Set in the browser only.';
+CREATE INDEX IF NOT EXISTS idx_makings_version ON public.makings (version_id) WHERE version_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_makings_user_worked ON public.makings (user_id, worked_at DESC);
 CREATE INDEX IF NOT EXISTS idx_makings_build ON public.makings (build_id) WHERE build_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_making_steps_user ON public.making_steps (user_id);
@@ -132,7 +140,7 @@ $$;
 -- What the build is set up with is the builder's words, so the owner's browser reads the row without it: making_state says it while
 -- the build is served.
 REVOKE SELECT ON public.makings FROM authenticated;
-GRANT SELECT (id, user_id, build_id, title, builder, what, what_key, what_name, place, tool, wants, variables, state, on_step, step_count, created_at, worked_at)
+GRANT SELECT (id, user_id, build_id, title, builder, what, what_key, what_name, place, tool, wants, variables, state, on_step, step_count, created_at, worked_at, version_id)
   ON public.makings TO authenticated;
 
 DROP TRIGGER IF EXISTS re12_makings_switch ON public.makings;
@@ -405,7 +413,9 @@ AS $$
     'changed', (SELECT coalesce(sum(jsonb_array_length(s.changes)), 0) FROM public.making_steps s WHERE s.making_id = _row.id),
     'served', served.is,
     'slug', CASE WHEN served.is THEN (SELECT b.slug FROM public.builds b WHERE b.id = _row.build_id) END,
-    'build_changed', served.is AND public.making_stamp(_row.build_id) IS DISTINCT FROM _row.stamp)
+    'build_changed', served.is AND public.making_stamp(_row.build_id) IS DISTINCT FROM _row.stamp,
+    -- RE-15: theirs, so asked for by whose it is and never by who may see it.
+    'version', (SELECT jsonb_build_object('id', v.id, 'slug', v.slug, 'posted', v.status = 'published') FROM public.builds v WHERE v.id = _row.version_id AND v.creator_id = _row.user_id))
     FROM (SELECT coalesce(public.build_is_served(_row.build_id), false) AS is) served;
 $$;
 REVOKE ALL ON FUNCTION public.making_said(public.makings) FROM PUBLIC, anon, authenticated;
@@ -746,7 +756,7 @@ $$;
 COMMENT ON FUNCTION public.making_step_copies(uuid, integer[]) IS
   'RE-12. Up to 20 steps as they were when the caller started, and reaching them. Refused for a connected tool past a Check with no outcome, and for a step not reached of a build no longer served.';
 
--- { done, changes: [{ what, why }], outcome, got, by, go_on }. The same call twice changes nothing.
+-- { done, changes: [{ what, why, kind, text }], outcome, got, by, go_on }. The same call twice changes nothing.
 CREATE OR REPLACE FUNCTION public.record_making_step(_id uuid, _at integer, _said jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -789,7 +799,13 @@ BEGIN
     IF jsonb_typeof(_change) <> 'object' OR char_length(btrim(coalesce(_change ->> 'what', ''))) NOT BETWEEN 1 AND 600 OR char_length(coalesce(_change ->> 'why', '')) > 600 THEN
       RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
     END IF;
-    _change := jsonb_strip_nulls(jsonb_build_object('what', btrim(_change ->> 'what'), 'why', nullif(btrim(coalesce(_change ->> 'why', '')), '')));
+    -- RE-15: `kind` is changed when it isn't said. `text` is the step's words as they were sent, or an added step's.
+    IF coalesce(_change ->> 'kind', 'changed') NOT IN ('changed', 'left_out', 'added') OR char_length(coalesce(_change ->> 'text', '')) > 40000  -- MAX_CHANGE_TEXT_CHARS
+       OR (_change ->> 'kind' = 'left_out' AND _change ->> 'text' IS NOT NULL) THEN
+      RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
+    END IF;
+    _change := jsonb_strip_nulls(jsonb_build_object('what', btrim(_change ->> 'what'), 'why', nullif(btrim(coalesce(_change ->> 'why', '')), ''),
+                                                    'kind', nullif(_change ->> 'kind', 'changed'), 'text', CASE WHEN _change ->> 'text' ~ '\S' THEN _change ->> 'text' END));
     SELECT coalesce(jsonb_agg(CASE WHEN e ->> 'what' = _change ->> 'what' THEN e || _change ELSE e END ORDER BY o), '[]'::jsonb)
            || CASE WHEN bool_or(e ->> 'what' = _change ->> 'what') THEN '[]'::jsonb ELSE jsonb_build_array(_change) END
       INTO _changes FROM jsonb_array_elements(_changes) WITH ORDINALITY x(e, o);
@@ -822,13 +838,16 @@ BEGIN
    WHERE id = _id RETURNING * INTO _row;
   RETURN jsonb_build_object('at', _at, 'done', _s.done_at IS NOT NULL, 'changes', _s.changes, 'outcome', _s.outcome, 'said_by', _s.said_by, 'went_on', _s.went_on,
                             'stands', _stands, 'next', _next, 'state', _row.state, 'step_count', _row.step_count,
-                            'left', (SELECT count(*) FROM public.making_steps s WHERE s.making_id = _id AND s.done_at IS NULL));
+                            'left', (SELECT count(*) FROM public.making_steps s WHERE s.making_id = _id AND s.done_at IS NULL),
+                            -- RE-15: where their version is prepared, once nothing is left.
+                            'slug', CASE WHEN _next IS NULL AND public.build_is_served(_row.build_id) THEN (SELECT b.slug FROM public.builds b WHERE b.id = _row.build_id) END);
 END;
 $$;
 COMMENT ON FUNCTION public.record_making_step(uuid, integer, jsonb) IS
   'RE-12. What the caller did with one step: done, what they changed, what a Check showed and who says so. Finished when nothing is left. The same call twice changes nothing.';
 
--- { wants, variables: { name: value or null }, state, on_step }. Only the person puts one away or takes it back, in the browser.
+-- { wants, variables: { name: value or null }, state, on_step, version_id }. Only the person puts one away or takes it back, or says which
+-- draft is their version of it (RE-15), in the browser.
 CREATE OR REPLACE FUNCTION public.set_making(_id uuid, _to jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -841,14 +860,21 @@ DECLARE
   _row    public.makings%ROWTYPE;
   _vars   jsonb;
   _state  text := _to ->> 'state';
+  _version uuid;
   _limit  constant integer := 50;  -- MAX_OPEN_MAKINGS
 BEGIN
   -- Not refuse_connector(): making_gate decides which tool may write to it, and refuses a revoked one first.
   IF jsonb_typeof(_to) IS DISTINCT FROM 'object' OR char_length(coalesce(_to ->> 'wants', '')) > 2000 OR (_to ? 'variables' AND jsonb_typeof(_to -> 'variables') <> 'object')
-     OR (_state IS NOT NULL AND (_client IS NOT NULL OR _state NOT IN ('making', 'finished', 'put_away'))) OR jsonb_typeof(coalesce(_to -> 'on_step', '1'::jsonb)) <> 'number' THEN
+     OR (_state IS NOT NULL AND (_client IS NOT NULL OR _state NOT IN ('making', 'finished', 'put_away'))) OR jsonb_typeof(coalesce(_to -> 'on_step', '1'::jsonb)) <> 'number'
+     OR (_to ? 'version_id' AND (_client IS NOT NULL OR coalesce(_to ->> 'version_id', '') !~ '^[0-9a-fA-F-]{36}$')) THEN
     RAISE EXCEPTION 'malformed' USING ERRCODE = 'BGARG';
   END IF;
   _row := public.making_gate(_id, true);
+  -- A rebuild of the same build, and their own.
+  IF _to ? 'version_id' THEN
+    SELECT b.id INTO _version FROM public.builds b WHERE b.id = (_to ->> 'version_id')::uuid AND b.creator_id = _row.user_id AND b.parent_build_id = _row.build_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'no such version' USING ERRCODE = 'BGNOF'; END IF;
+  END IF;
   IF _state = 'making' AND _row.state <> 'making' THEN
     PERFORM pg_advisory_xact_lock(hashtextextended('makings:' || _row.user_id::text, 0));
     IF (SELECT count(*) FROM public.makings m WHERE m.user_id = _row.user_id AND m.state = 'making') >= _limit THEN
@@ -867,6 +893,7 @@ BEGIN
     wants = CASE WHEN _to ? 'wants' THEN nullif(btrim(coalesce(_to ->> 'wants', '')), '') ELSE wants END,
     variables = _vars,
     state = coalesce(_state, state),
+    version_id = coalesce(_version, version_id),
     on_step = least(greatest(coalesce((_to ->> 'on_step')::integer, on_step), 1), step_count),
     worked_at = now()
    WHERE id = _id RETURNING * INTO _row;

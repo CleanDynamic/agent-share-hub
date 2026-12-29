@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { SAVE_DEBOUNCE_MS } from "@/hooks/useComposeBuild";
 import type { Build, BuildPatch } from "@/lib/build";
 import { breakageFields, composerBreakage, saveBreakage } from "@/lib/build/composeDetails";
+import { getSuggestionsFrom, suggestionsFromPatch, type SuggestionsFrom } from "@/lib/build/suggestionsFrom";
 import { getTopicSourceSetting, topicSourcePatch } from "@/lib/build/topicSource";
 
 import { parseAmount } from "./composeModel";
@@ -39,6 +40,8 @@ export interface ComposeDetailsState {
   setDetail: (key: ComposeDetailKey, value: string) => void;
   /** UX-07 P6: writes builds.allow_as_post_source through the page's header edit. */
   setAllowAsTopicSource: (on: boolean) => void;
+  /** RE-16: writes builds.suggestions_from the same way. */
+  setSuggestionsFrom: (from: SuggestionsFrom) => void;
   /** Write every pending edit now; resolves once the queue is empty. */
   flush: () => Promise<void>;
 }
@@ -182,5 +185,19 @@ export function useComposeDetails({
     edit(topicSourcePatch(on));
   };
 
-  return { details: { ...details, allowAsTopicSource }, setDetail, setAllowAsTopicSource, flush };
+  /* RE-16: who can suggest an edit, the same way. Null until its column is there. */
+  const suggestions = useQuery({
+    queryKey: ["build", "getSuggestionsFrom", build?.id ?? null],
+    queryFn: () => getSuggestionsFrom(build!.id),
+    enabled: Boolean(build?.id) && hydrate,
+    staleTime: Infinity,
+  });
+  const [chosenFrom, setChosenFrom] = useState<{ buildId: string | null; from: SuggestionsFrom } | null>(null);
+  const suggestionsFrom = suggestions.data && chosenFrom?.buildId === (build?.id ?? null) ? chosenFrom.from : (suggestions.data ?? null);
+  const setSuggestionsFrom = (from: SuggestionsFrom) => {
+    setChosenFrom({ buildId: build?.id ?? null, from });
+    edit(suggestionsFromPatch(from));
+  };
+
+  return { details: { ...details, allowAsTopicSource, suggestionsFrom }, setDetail, setAllowAsTopicSource, setSuggestionsFrom, flush };
 }

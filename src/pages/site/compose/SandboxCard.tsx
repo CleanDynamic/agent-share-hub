@@ -18,7 +18,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Checkbox } from "@/components/brand/Checkbox";
+import { Segmented } from "@/components/brand/Segmented";
 import { hiddenFor, keepHidden, type OptionalSectionSpec } from "@/lib/build/optionalSections";
+import { SUGGESTIONS_FROM_COPY, type SuggestionsFrom } from "@/lib/build/suggestionsFrom";
 import { ring } from "@/lib/theme/controls";
 import { useInteractive } from "@/lib/theme/interactive";
 import { t } from "@/lib/theme/tokens";
@@ -76,6 +78,7 @@ export type CardProps = Pick<
   | "details"
   | "onDetail"
   | "onTopicSourceSwitch"
+  | "onSuggestionsFrom"
 > & {
   /** CA-16: the classification, from the page. Absent: the Card shows only the title, the summary and the build details. */
   classification?: ClassificationCardData;
@@ -170,7 +173,7 @@ function NumberInput({ id, label, value, whole, phone, onChange }: { id: string;
 export const TOPIC_SOURCE_LABEL = "Others can start posts from this build";
 export const TOPIC_SOURCE_NOTE = "Off removes the option for everyone else. Existing posts keep their link and credit.";
 
-function BuildDetails({ phone, details, onChange, onTopicSource }: { phone: boolean; details: ComposeDetails; onChange: (key: ComposeDetailKey, value: string) => void; onTopicSource?: (on: boolean) => void }) {
+function BuildDetails({ phone, details, onChange, onTopicSource, onSuggestionsFrom }: { phone: boolean; details: ComposeDetails; onChange: (key: ComposeDetailKey, value: string) => void; onTopicSource?: (on: boolean) => void; onSuggestionsFrom?: (from: SuggestionsFrom) => void }) {
   const money = (value: string) => (value.trim() ? `£${value}` : "");
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
@@ -197,6 +200,21 @@ function BuildDetails({ phone, details, onChange, onTopicSource }: { phone: bool
           <p data-testid="topic-source-note" style={{ margin: 0, ...text(textStep.meta, 400, t.label) }}>
             {TOPIC_SOURCE_NOTE}
           </p>
+        </OptionalRow>
+      ) : null}
+      {onSuggestionsFrom && details.suggestionsFrom ? (
+        <OptionalRow phone={phone} filledText name={SUGGESTIONS_FROM_COPY.name} description={SUGGESTIONS_FROM_COPY.description} summary={details.suggestionsFrom === "anyone" ? "" : SUGGESTIONS_FROM_COPY.choice[details.suggestionsFrom]}>
+          <div style={{ display: "flex", maxWidth: "100%", overflowX: "auto" }}>
+            <Segmented
+              label={SUGGESTIONS_FROM_COPY.description}
+              semantics="radio"
+              size={phone ? 50 : 32}
+              value={details.suggestionsFrom}
+              onChange={onSuggestionsFrom}
+              items={(["anyone", "following", "paused"] as const).map((value) => ({ value, label: SUGGESTIONS_FROM_COPY.choice[value] }))}
+            />
+          </div>
+          <p style={{ margin: 0, ...text(textStep.meta, 400, t.label) }}>{SUGGESTIONS_FROM_COPY.note}</p>
         </OptionalRow>
       ) : null}
     </div>
@@ -663,7 +681,7 @@ function CardBody(props: SandboxCardProps) {
           </HideSection>
           <HideSection id="details" headTop={space[8]}>
             <WindowSection title={WINDOW_WORDS.buildDetails}>
-              <BuildDetails phone={phone} details={details} onChange={props.onDetail} onTopicSource={props.onTopicSourceSwitch} />
+              <BuildDetails phone={phone} details={details} onChange={props.onDetail} onTopicSource={props.onTopicSourceSwitch} onSuggestionsFrom={props.onSuggestionsFrom} />
             </WindowSection>
           </HideSection>
           <HideButton />

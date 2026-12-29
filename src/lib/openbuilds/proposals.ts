@@ -87,7 +87,8 @@ export interface PieceRef {
 
 export interface Proposal {
   id: string;
-  kind: "help_post" | "reply";
+  /** RE-16: a suggestion is an edit of a step; preparedSuggestion.ts reads and sends it. */
+  kind: "help_post" | "reply" | "suggestion";
   spaceId: string | null;
   threadId: string | null;
   replyToId: string | null;
@@ -134,7 +135,7 @@ const PROPOSAL_COLUMNS =
 
 interface ProposalRow {
   id: string;
-  kind: "help_post" | "reply";
+  kind: Proposal["kind"];
   space_id: string | null;
   thread_id: string | null;
   reply_to_id: string | null;
@@ -260,9 +261,10 @@ async function readContext(p: Proposal, db: ProposalClient): Promise<ProposalCon
 
 /** The words of the "posts to review" group on Drafts. */
 export const PREPARED_LIST_COPY = {
-  head: (n: number) => `${n} ${n === 1 ? "post" : "posts"} to review`,
+  head: (n: number, suggestions = 0) => (suggestions === 0 ? `${n} ${n === 1 ? "post" : "posts"} to review` : suggestions === n ? `${n} ${n === 1 ? "suggestion" : "suggestions"} to review` : `${n} to review`),
   help: (space: string | null) => (space ? `A post asking for help, in ${space}` : "A post asking for help, in a space"),
   reply: (thread: string | null) => (thread ? `A reply in "${thread}"` : "A reply in a thread"),
+  suggestion: (build: string | null) => (build ? `A suggested edit of a step of ${build}` : "A suggested edit of a step"),
   expires: (iso: string) => `Expires ${new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
 } as const;
 
@@ -271,6 +273,8 @@ export interface PreparedSummary {
   id: string;
   where: string;
   expiresAt: string;
+  /** RE-16: a suggested edit of a step rather than a post. */
+  suggestion?: true;
 }
 
 /** The most rows the group reads. A builder has at most five open (MAX_OPEN_PROPOSALS). */
@@ -293,24 +297,30 @@ export async function listPreparedPosts(db: ProposalClient = client(), now: numb
     if (!isMissingTable(read.error)) log("list failed", read.error);
     return [];
   }
-  const rows = (read.data ?? []) as Array<{ id: string; kind: "help_post" | "reply"; space_id: string | null; thread_id: string | null; expires_at: string }>;
+  const rows = (read.data ?? []) as Array<{ id: string; kind: Proposal["kind"]; space_id: string | null; thread_id: string | null; expires_at: string }>;
   if (!rows.length) return [];
   const spaceIds = [...new Set(rows.flatMap((r) => (r.space_id ? [r.space_id] : [])))];
   const threadIds = [...new Set(rows.flatMap((r) => (r.thread_id ? [r.thread_id] : [])))];
   const none = Promise.resolve({ data: null, error: null });
-  const [spaces, threads] = await Promise.all([
+  const suggested = rows.filter((r) => r.kind === "suggestion").map((r) => r.id);
+  const [spaces, threads, builds] = await Promise.all([
     spaceIds.length ? db.from("spaces").select("id, name").in("id", spaceIds).limit(spaceIds.length) : none,
     threadIds.length ? db.from("openbuild_posts").select("id, title, body").in("id", threadIds).limit(threadIds.length) : none,
+    // RE-16's column, read only for a row that can hold it.
+    suggested.length ? db.from("post_proposals").select("id, build:builds(title)").in("id", suggested).limit(suggested.length) : none,
   ]);
   if (spaces.error) log("list spaces read failed", spaces.error);
   if (threads.error) log("list threads read failed", threads.error);
+  if (builds.error) log("list builds read failed", builds.error);
+  const buildName = new Map(((builds.data ?? []) as Array<{ id: string; build: { title: string | null } | null }>).map((x) => [x.id, x.build?.title ?? null]));
   const spaceName = new Map(((spaces.data ?? []) as Array<{ id: string; name: string }>).map((x) => [x.id, x.name]));
   const threadName = new Map(
     ((threads.data ?? []) as Array<{ id: string; title: string | null; body: string }>).map((x) => [x.id, (x.title ?? x.body.split("\n")[0] ?? "").slice(0, PROPOSAL_TITLE_MAX)]),
   );
   return rows.map((r) => ({
     id: r.id,
-    where: r.kind === "help_post" ? PREPARED_LIST_COPY.help(spaceName.get(r.space_id ?? "") ?? null) : PREPARED_LIST_COPY.reply(threadName.get(r.thread_id ?? "") || null),
+    ...(r.kind === "suggestion" ? { suggestion: true as const } : null),
+    where: r.kind === "suggestion" ? PREPARED_LIST_COPY.suggestion(buildName.get(r.id) ?? null) : r.kind === "help_post" ? PREPARED_LIST_COPY.help(spaceName.get(r.space_id ?? "") ?? null) : PREPARED_LIST_COPY.reply(threadName.get(r.thread_id ?? "") || null),
     expiresAt: r.expires_at,
   }));
 }
@@ -346,7 +356,8 @@ export async function postProposal(
   const db = deps.db ?? client();
   const upload = deps.upload ?? uploadEntryMedia;
   const send = deps.send ?? postFromProposal;
-  if (files.length !== p.attachmentIds.length || files.some((f) => f === null)) throw new PostError("postProposal", PROPOSAL_COPY.errors.BGBND, "BGBND");
+  // A suggestion is a comment on a step (sendSuggestion), never a post.
+  if (p.kind === "suggestion" || files.length !== p.attachmentIds.length || files.some((f) => f === null)) throw new PostError("postProposal", PROPOSAL_COPY.errors.BGBND, "BGBND");
 
   const media: AttachmentInput[] = [];
   const fileNames: Record<string, string> = {};

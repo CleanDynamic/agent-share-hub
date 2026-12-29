@@ -31,7 +31,7 @@ export type Thing =
   | "steps"
   | "your spaces"
   | "this space"
-  | "this post"
+  | "this post" | "this suggestion"
   | "your settings"
   | "your devices"
   | "your messages"

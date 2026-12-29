@@ -24,6 +24,17 @@ export function variablesIn(text: string): string[] {
 export const fillVariables = (text: string, values: Readonly<Record<string, string>>): string =>
   text.replace(VARIABLE, (whole, name: string) => (Object.prototype.hasOwnProperty.call(values, name) && values[name].trim() !== "" ? values[name] : whole));
 
+/** `text` with each value as its variable. Shorter than three characters is too short to be told from the words round it. */
+export function withoutValues(text: string, values: readonly { name: string; value: string }[]): string {
+  let out = text;
+  for (const { name, value } of [...values].sort((a, b) => b.value.length - a.value.length)) {
+    if (value.length < 3) continue;
+    const literal = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+    out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${literal}(?![\\p{L}\\p{N}])`, "giu"), () => `{${name}}`);
+  }
+  return out;
+}
+
 /** A fence longer than any run of backticks in the text, so the text comes through whole. */
 export function fenced(text: string, info = ""): string {
   const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
