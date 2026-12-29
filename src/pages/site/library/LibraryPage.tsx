@@ -16,7 +16,7 @@
    Use in a build; the Changed and Removed tabs;
    In collections (SV-25); the Filters and Sort controls (SV-24). */
 
-import { pieceAddress, pieceHash } from "@/lib/build/addresses";
+import { buildPath, pieceAddress, pieceHash } from "@/lib/build/addresses";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -31,6 +31,9 @@ import {
   LIBRARY_SAVED_KEY,
   requestAddToCollection,
 } from "@/components/library/addToCollection";
+import { Button } from "@/components/brand/Button";
+import { MakeMenu } from "@/components/build/make/MakeMenu";
+import { followAddress } from "@/components/build/make/makeModel";
 import { PageArrival } from "@/components/shell/PageArrival";
 import { PageFailed, PageState } from "@/components/pagestate/PageState";
 import { useSessionPhase } from "@/components/pagestate/useSessionPhase";
@@ -49,6 +52,7 @@ import {
   updateCollection,
   type BuildCollection,
 } from "@/lib/library";
+import { MAKINGS_KEY, listMakings, readMaking, readStepCopies, setMaking, type MakingRow } from "@/lib/making/makings";
 import { usePageReady } from "@/lib/routing/pageReady";
 import {
   collectionSavedBy,
@@ -70,6 +74,7 @@ import { readTopicCards } from "@/lib/openbuilds/feedTopics";
 
 import { LibraryColumns, LibraryHead, LibraryLoadingView, useLibraryLayout } from "./LibraryFrame";
 import { LibraryView, type LibraryPreviewProps, type LibrarySelected, type LibraryTopic } from "./LibraryView";
+import { MAKING_COPY, makingLine, makingPanel, type MakingLine } from "./makingModel";
 import {
   CHANGES_COPY,
   CHANGES_WINDOW_DAYS,
@@ -199,6 +204,25 @@ export default function LibraryPage() {
     refetchOnWindowFocus: false,
   });
 
+  /* RE-12: the builds they are making, above what is saved, on the page as it opens. Theirs alone, so never on someone else's library. */
+  const showsMaking = mine && kind === "all" && address.collection === null;
+  const makings = useQuery({
+    queryKey: [MAKINGS_KEY, viewerId],
+    queryFn: listMakings,
+    enabled: showsMaking,
+    refetchOnWindowFocus: false,
+  });
+  const makingRows = showsMaking ? (makings.data ?? []) : [];
+  /* The one whose panel is open: the address's, or on a desktop the first, until something saved is chosen. */
+  const makingId = makingRows.find((row) => row.id === address.making)?.id ?? (layout === "one" || address.item ? null : (makingRows[0]?.id ?? null));
+  const makingRow = makingRows.find((row) => row.id === makingId) ?? null;
+  const makingState = useQuery({
+    queryKey: [MAKINGS_KEY, viewerId, makingId],
+    queryFn: () => readMaking(makingId as string),
+    enabled: makingId !== null,
+    refetchOnWindowFocus: false,
+  });
+
   /* The open collection: the address's, or a visitor's first. One the list doesn't hold (a shared link) is read alone. */
   const openId = address.collection ?? (visiting ? (list[0]?.id ?? null) : null);
   const listed = list.find((item) => item.id === openId) ?? null;
@@ -252,7 +276,7 @@ export default function LibraryPage() {
   /* A collection the list does not hold (a shared link) is read alone: not found only when that read answers that it is absent. */
   const aloneState: RegionState = openId !== null && !listed ? regionOf([alone], ([row]) => row === null) : "ready";
 
-  const loading = visiting ? ownerState === "loading" || (ownerState === "ready" && collectionsState === "loading") : openId ? collectionBuildsState === "loading" : savedState === "loading";
+  const loading = visiting ? ownerState === "loading" || (ownerState === "ready" && collectionsState === "loading") : openId ? collectionBuildsState === "loading" : savedState === "loading" || regionOf([makings]) === "loading";
   const firstScreen = !loading && !collections.isLoading;
 
   /* CN-09 H12: what happened to the saved pieces: edited, removed or no longer readable. Started once the first screen is up:
@@ -542,6 +566,82 @@ export default function LibraryPage() {
   const chosenBuild = chosen?.build ?? null;
   // UX-07 P4: a saved topic is its own card in the list; it has no selected panel.
   const chosenItem = chosen?.item && chosen.item.kind !== "post" ? chosen.item : null;
+  /* ── RE-12: the builds they are making ── */
+
+  const putAway = async (row: MakingRow) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await setMaking(row.id, { state: "put_away" });
+      if (address.making) move({ making: null }, true);
+      void qc.invalidateQueries({ queryKey: [MAKINGS_KEY] });
+      toast(MAKING_COPY.putAwayDone, {
+        action: {
+          label: MAKING_COPY.putAwayUndo,
+          onClick: () =>
+            void setMaking(row.id, { state: row.state })
+              .then(() => qc.invalidateQueries({ queryKey: [MAKINGS_KEY] }))
+              .catch(() => toast.error(MAKING_COPY.failed)),
+        },
+      });
+    } catch (error) {
+      reportError(error, { source: "action", context: "library-put-away" });
+      toast.error(MAKING_COPY.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copyMakingStep = async (id: string, at: number) => {
+    try {
+      const [copies, { stepText }] = await Promise.all([readStepCopies(id, [at]), import("../../../../supabase/functions/_shared/making/text.ts")]);
+      if (!copies[0] || !(await copyToClipboard(stepText(copies[0], makingRow?.variables ?? {})))) throw new Error("copy failed");
+      toast(MAKING_COPY.copied);
+    } catch {
+      toast.error(MAKING_COPY.copyFailed);
+    }
+  };
+  /* Carry on opens the same choices as the build's own button, at the step they are on. A finished one is posted as a rebuild. */
+  const makingAction = (line: MakingLine, primary: boolean) => {
+    const row = makingRows.find((one) => one.id === line.id);
+    if (!row?.slug || !line.served) return null;
+    const size = layout === "one" ? 44 : 32;
+    if (line.finished)
+      return (
+        <Button variant="secondary" size={size} href={`/rebuild/${row.slug}`} aria-label={MAKING_COPY.postYoursOf(line.title)}>
+          {MAKING_COPY.postYours}
+        </Button>
+      );
+    return (
+      <MakeMenu
+        phone={layout === "one"}
+        source={{
+          what: { slug: row.slug, size: row.what, key: row.what_key ?? undefined, carryOn: { at: row.on_step } },
+          follow: followAddress(row.slug, row.id),
+          text: () => import("@/lib/making/makingText").then(({ makingText }) => makingText(row.id)),
+        }}
+        trigger={
+          <Button variant={primary ? "primary" : "secondary"} size={size} aria-label={MAKING_COPY.carryOnWith(line.title)}>
+            {MAKING_COPY.carryOn}
+          </Button>
+        }
+      />
+    );
+  };
+  const makingLines = makingRows.map((row) => makingLine(row, now));
+  const makingPanelProps =
+    makingRow && makingState.data
+      ? {
+          facts: makingPanel(makingState.data),
+          buildHref: makingRow.slug ? buildPath(makingRow.slug) : null,
+          onPutAway: () => void putAway(makingRow),
+          onCopyStep: (at: number) => void copyMakingStep(makingRow.id, at),
+          busy,
+          ...(layout === "one"
+            ? { onBack: () => move({ making: null }), action: makingAction(makingLine(makingRow, now), true) }
+            : null),
+        }
+      : undefined;
+
   const selected: LibrarySelected | null = chosenBuild
     ? {
         kind: "build",
@@ -702,12 +802,14 @@ export default function LibraryPage() {
           itemColumn: openId ? "Build" : ITEM_COLUMN[kind],
           rows,
           topics: libraryTopics,
-          selected: selectedId,
+          selected: makingRow ? null : selectedId,
           onSelect: (id) => move({ item: id }, true),
           more: moreAvailable ? { loading: moreLoading, onMore: loadMore } : undefined,
         }}
-        selected={selected}
+        selected={makingRow ? null : selected}
         preview={preview}
+        making={makingLines.length > 0 || makings.isError ? { read: enabledOnly([makings]), rows: makingLines, selected: makingId, onSelect: (id) => move({ making: id }, layout !== "one"), action: makingAction } : undefined}
+        makingPanel={makingPanelProps}
       />
     );
 

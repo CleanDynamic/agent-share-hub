@@ -19,6 +19,7 @@ export type Thing =
   | "this breakdown"
   | "your sessions"
   | "your library"
+  | "the builds you're making"
   | "your collections"
   | "builds"
   | "this build"

@@ -50,6 +50,7 @@ import {
   useLibraryLayout,
 } from "./LibraryFrame";
 import { FOOT_FACTS, TILE_BODY, TILE_EYEBROW, TILE_HEAD, TILE_TEXT, TILE_TITLE, tileStyle } from "@/pages/site/compose/tileRecipes";
+import { MakingList, MakingPanel, type MakingListProps, type MakingPanelProps } from "./MakingList";
 import { STATE_WORD, type ChangeTag, type CollectionEntry, type ItemState, type LibraryChange, type LibraryKind, type LibraryRow } from "./libraryModel";
 
 /* ── props ── */
@@ -181,6 +182,10 @@ export interface LibraryViewProps {
   preview?: LibraryPreviewProps;
   /** Topics the reader may follow, as side rows. Absent or empty: the section is not drawn. */
   topicsToFollow?: readonly { id: string; title: string; href: string }[];
+  /** RE-12: the builds they are making, above what is saved. Absent: none, and nothing is drawn. */
+  making?: MakingListProps & { read?: PanelRead };
+  /** The one chosen, first in the side panel, in the saved item's place. With `onBack` (a phone) it is the whole page. */
+  makingPanel?: MakingPanelProps;
 }
 
 /* ── shared ── */
@@ -899,7 +904,7 @@ function TopicsToFollow({ topics }: { topics: NonNullable<LibraryViewProps["topi
 
 /* ── the page ── */
 
-export function LibraryView({ head, kinds, collections, changes, items, selected, preview, topicsToFollow }: LibraryViewProps) {
+export function LibraryView({ head, kinds, collections, changes, items, selected, preview, topicsToFollow, making, makingPanel }: LibraryViewProps) {
   const layout = useLibraryLayout();
   const phone = useIsPhone();
   const selectedId = selected?.id ?? null;
@@ -910,12 +915,27 @@ export function LibraryView({ head, kinds, collections, changes, items, selected
   }, [phone, selectedId]);
   /* "How saving works" is shown while the library is empty (a phone has no side panel to keep it in). */
   const emptyLibrary = Boolean(items.empty.title) && items.rows.length === 0;
+  /* RE-12: on a phone, one being made opens as a page of its own. */
+  if (makingPanel?.onBack)
+    return (
+      <LibraryColumns
+        layout={layout}
+        head={<LibraryHead title={head.title} meta={null} />}
+        main={<div style={{ padding: `0 ${PHONE_MARGIN}px` }}><MakingPanel {...makingPanel} /></div>}
+        side={null}
+      />
+    );
   return (
     <LibraryColumns
       layout={layout}
       head={<LibraryHead title={head.title} meta={head.meta} />}
       main={
         <>
+          {making ? (
+            <PageState read={making.read ?? []} thing="the builds you're making" region="Making" skeleton={null} style={{ marginBottom: 24 }}>
+              {() => <MakingList {...making} />}
+            </PageState>
+          ) : null}
           {kinds ? (
             phone ? (
               /* The kinds are links, so the kind stays in the address (`?kind=`). */
@@ -935,6 +955,7 @@ export function LibraryView({ head, kinds, collections, changes, items, selected
       }
       side={
         <>
+          {makingPanel ? <MakingPanel {...makingPanel} /> : null}
           {phone && selected ? <LibrarySelectedItem item={selected} /> : null}
           <LibraryCollections {...collections} />
           {!phone && selected ? <LibrarySelectedItem item={selected} /> : null}
