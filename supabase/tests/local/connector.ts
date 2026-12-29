@@ -1,4 +1,4 @@
-// The connector over the real SQL, for the recorders (re10-record.ts, re14-record.ts): the server in this process, each database call
+// The connector over the real SQL, for the recorders (re10-record.ts, re14-record.ts, re18-record.ts): the server in this process, each database call
 // through one psql, as a tool or as the person in their browser. On a local database only. Reads PGHOST, PGPORT and PGUSER; the
 // database's name is the first argument.
 import { createMcpHandler } from "@modelcontextprotocol/server";
@@ -7,6 +7,9 @@ import { buildServer } from "../../functions/mcp/index.ts";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 export const USER = "a0000000-0000-4000-8000-0000000010aa";
+/** Who is signed in, for the walks with more than one person (re18-record.ts). */
+let person = USER;
+export const become = (id: string) => void (person = id);
 
 export const say = (line: string) => void Deno.stdout.writeSync(new TextEncoder().encode(`${line}\n`));
 export const must = (said: unknown, label: string, more: unknown = "") => {
@@ -47,7 +50,7 @@ const arg = (value: unknown, type?: string) => value === null || value === undef
   : type && Array.isArray(value) ? `ARRAY[${value.map(quoted).join(",")}]::${type}` : quoted(value);
 
 // --- A signed-in caller: a connected tool, or the builder in their browser when it has no client --------------------------------------
-const claims = (client: string | null) => JSON.stringify({ sub: USER, role: "authenticated", aud: "authenticated", ...(client && { client_id: client, scope: "drafts:write sources:read" }), iat: Math.floor(Date.now() / 1000) + 60 });
+const claims = (client: string | null) => JSON.stringify({ sub: person, role: "authenticated", aud: "authenticated", ...(client && { client_id: client, scope: "drafts:write sources:read proposals:write" }), iat: Math.floor(Date.now() / 1000) + 60 });
 /** One at a time: the server asks some things together, and there is one psql. */
 let last: Promise<unknown> = Promise.resolve();
 function as(client: string | null, text: string): Promise<{ value: string; error: Any }> {
@@ -61,12 +64,16 @@ async function inTurn(client: string | null, text: string) {
   await good(answer.error ? "ROLLBACK TO SAVEPOINT one" : "RESET role; RELEASE SAVEPOINT one");
   return answer;
 }
+let sets: Promise<Set<string>> | null = null;
 /** Told each question to a function and its answer: what re14-record.ts keeps. */
 let told: ((fn: string, args: unknown, answer: { data: Any; error: Any }) => void) | null = null;
 export const tap = (to: NonNullable<typeof told>) => void (told = to);
 export const rpc = async (client: string | null, fn: string, args: Record<string, unknown>) => {
   const types = await (arrays ??= readArrays());
-  const { value, error } = await as(client, `SELECT to_jsonb(public.${fn}(${Object.entries(args).map(([name, v]) => `${name} => ${arg(v, types.get(`${fn}.${name}`))}`).join(", ")}))`);
+  sets ??= good("SELECT string_agg(proname, ' ') FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proretset").then((names) => new Set(names.split(" ")));
+  const asks = `public.${fn}(${Object.entries(args).map(([name, v]) => `${name} => ${arg(v, types.get(`${fn}.${name}`))}`).join(", ")})`;
+  // A function that gives rows gives a list of them, as PostgREST does.
+  const { value, error } = await as(client, (await sets).has(fn) ? `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]') FROM ${asks} t` : `SELECT to_jsonb(${asks})`);
   const answer = { data: value ? JSON.parse(value) : null, error };
   told?.(fn, args, answer);
   return answer;
@@ -80,11 +87,13 @@ function clientOf(client: string) {
     const where: string[] = [];
     const calls: unknown[] = [];
     const steps: Any = {
-      select: (c: string) => (columns = c),
+      // `name:payload->>key` is PostgREST's way to name a value.
+      select: (c: string) => (columns = c.replace(/(\w+):(\w+)->>(\w+)/g, "$2->>'$3' AS $1")),
       eq: (c: string, v: unknown) => where.push(`${c}::text = ${quoted(String(v))}`),
       in: (c: string, v: string[]) => where.push(`${c}::text IN (${v.map(quoted).join(",") || "NULL"})`),
       is: (c: string) => where.push(`${c} IS NULL`),
-      order: (c: string) => (tail = ` ORDER BY ${c}${tail}`),
+      lt: (c: string, v: unknown) => where.push(`${c} < ${quoted(String(v))}`),
+      order: (c: string, o?: { ascending?: boolean }) => (tail = ` ORDER BY ${c}${o?.ascending === false ? " DESC" : ""}${tail}`),
       limit: (n: number) => (tail += ` LIMIT ${n}`),
       range: (a: number, b: number) => (tail += ` OFFSET ${a} LIMIT ${b - a + 1}`),
       maybeSingle: () => (one = true),
@@ -101,7 +110,7 @@ function clientOf(client: string) {
   return { from, rpc: (fn: string, args: Record<string, unknown> = {}) => rpc(client, fn, args) } as Any;
 }
 export async function call(client: string, name: string, args: Any) {
-  const handler = createMcpHandler(() => buildServer(clientOf(client), { id: USER, email: "re10@example.com", scopes: null } as Any, () => Date.now()));
+  const handler = createMcpHandler(() => buildServer(clientOf(client), { id: person, email: "re10@example.com", scopes: null } as Any, () => Date.now()));
   const res = await handler.fetch(new Request("https://example.supabase.co/functions/v1/mcp", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },

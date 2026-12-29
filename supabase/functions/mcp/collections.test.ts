@@ -268,9 +268,9 @@ function library(): World {
     { id: id(309), user_id: STRANGER, kind: "step", build_id: IHT, ref: id(405), source_version: null, note: "private words", snapshot: step("Someone else's copy", "secret", AMARA, IHT) },
   ];
   w.tables.collection_items = [
-    { collection_id: MINE, item_kind: "saved", build_id: null, saved_item_id: LETTER, position: 0 }, { collection_id: MINE, item_kind: "saved", build_id: null, saved_item_id: TABLE_, position: 1 },
-    { collection_id: MINE, item_kind: "saved", build_id: null, saved_item_id: TWIN, position: 2 }, { collection_id: MINE, item_kind: "build", build_id: GONE, saved_item_id: null, position: 3 },
-    { collection_id: THEIRS, item_kind: "build", build_id: IHT, saved_item_id: null, position: 0 }, { collection_id: THEIRS, item_kind: "saved", build_id: null, saved_item_id: id(309), position: 1 },
+    { collection_id: MINE, item_kind: "step", build_id: null, saved_item_id: LETTER, position: 0 }, { collection_id: MINE, item_kind: "step", build_id: null, saved_item_id: TABLE_, position: 1 },
+    { collection_id: MINE, item_kind: "step", build_id: null, saved_item_id: TWIN, position: 2 }, { collection_id: MINE, item_kind: "build", build_id: GONE, saved_item_id: null, position: 3 },
+    { collection_id: THEIRS, item_kind: "build", build_id: IHT, saved_item_id: null, position: 0 }, { collection_id: THEIRS, item_kind: "step", build_id: null, saved_item_id: id(309), position: 1 },
     { collection_id: PRIVATE, item_kind: "build", build_id: IHT, saved_item_id: null, position: 0 },
   ];
   const node = (one: string, buildId: string, at: string): Row => ({ id: one, build_id: buildId, parent_id: null, type: "prompt", updated_at: at, session: null, import_session: null });

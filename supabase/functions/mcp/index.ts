@@ -6564,7 +6564,10 @@ export function buildServer(
       if (state.build_changed) lines.push("The builder has changed the build since this was started. The steps here are as they were then. To make the new one, the person finishes or puts this one away first.");
       if (cursor === undefined) {
         const list = (title: string, items: string[]) => items.length && lines.push("", `## ${title}`, "", ...items);
-        list("Ask the person, all together", questions.map((one) => `- {${one.name}}${one.description ? `: ${oneLine(one.description)}` : ""} · ${one.steps.length} step${one.steps.length === 1 ? "" : "s"}`));
+        list("Ask the person, all together", [
+          ...(state.done === 0 && !state.wants ? ["- What should be different in theirs. Pass what they say as wants, with the making_id."] : []),
+          ...questions.map((one) => `- {${one.name}}${one.description ? `: ${oneLine(one.description)}` : ""} · ${one.steps.length} step${one.steps.length === 1 ? "" : "s"}`),
+        ]);
         list("What it needs", needs.map(needWords));
         list("What installs or runs something", runs.map((run) => `- Step ${run.step}: ${run.what}`));
         list("Marked as missing by the builder", output.gaps.map((gap) => `- Step ${gap.step}: ${gap.what}`));

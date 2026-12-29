@@ -130,7 +130,7 @@ export interface Shown {
   close: () => Promise<void>;
 }
 
-export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedIn = false, phone = false, theme = "dusk", path = `/b2/${BUILD.slug}`, scale = 1, wait = "make-this" }: { rows?: Record<string, unknown[]>; rpcs?: Record<string, unknown>; signedIn?: boolean; phone?: boolean; theme?: string; path?: string; scale?: number; /** What the page is there by. */ wait?: string } = {}): Promise<Shown> {
+export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedIn = false, phone = false, theme = "dusk", path = `/b2/${BUILD.slug}`, scale = 1, wait = "make-this", as, shapes }: { rows?: Record<string, unknown[]>; rpcs?: Record<string, unknown>; signedIn?: boolean; phone?: boolean; theme?: string; path?: string; scale?: number; /** What the page is there by. */ wait?: string; /** Who is signed in, when it isn't the usual member (e2e/connector/there-and-back.spec.ts). */ as?: string; shapes?: NonNullable<Parameters<typeof installFakeDb>[2]>["shapes"] } = {}): Promise<Shown> {
   const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 }, deviceScaleFactor: scale, colorScheme: "dark", reducedMotion: "reduce", isMobile: phone, hasTouch: phone, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage();
   await page.addInitScript((name) => window.localStorage.setItem("bg-theme", name), theme);
@@ -141,9 +141,9 @@ export async function open(browser: Browser, { rows = seed(), rpcs = {}, signedI
     const at = request.url().indexOf("/rest/v1/rpc/");
     if (at >= 0 && request.method() === "POST") asked.push({ name: request.url().slice(at + 13), args: (request.postDataJSON() ?? {}) as Row });
   });
-  const db = await installFakeDb(page, rows as Record<string, Row[]>, { rpcs: { ...(signedIn ? {} : { list_makings: missing("list_makings") }), ...NEAR, ...rpcs } });
+  const db = await installFakeDb(page, rows as Record<string, Row[]>, { rpcs: { ...(signedIn ? {} : { list_makings: missing("list_makings") }), ...NEAR, ...rpcs }, shapes });
   await servePictures(page);
-  if (signedIn) await signIn(page);
+  if (signedIn) await signIn(page, as);
   await page.goto(path, { waitUntil: "load" });
   await page.getByTestId(wait).first().waitFor({ timeout: 45_000 });
   return { page, db, errors, asked, close: () => ctx.close() };
