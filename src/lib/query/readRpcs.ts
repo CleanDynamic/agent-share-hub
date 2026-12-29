@@ -26,6 +26,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   "rebuild_tree",
   "saved_items_used_in",
   "search_build_ids",
+  "published_search",
   "site_hidden_posts_of",
 ]);
 

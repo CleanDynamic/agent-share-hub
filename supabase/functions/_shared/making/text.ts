@@ -73,7 +73,7 @@ export interface CheckWords {
 export function checkWords(payload: Payload | undefined): CheckWords {
   const p = payload ?? {};
   const cases = (Array.isArray(p.cases) ? p.cases : []).flatMap((one) =>
-    typeof one === "string" ? [one] : isRecord(one) ? [[str(one.input), str(one.expected) && `expected ${str(one.expected)}`, str(one.actual) && `got ${str(one.actual)}`].filter(Boolean).join(": ")] : []);
+    typeof one === "string" ? [one] : isRecord(one) ? [[str(one.input), [str(one.expected) && `expected ${str(one.expected)}`, str(one.actual) && `got ${str(one.actual)}`].filter(Boolean).join(", ")].filter(Boolean).join(": ")] : []);
   const evidence = typeof p.evidence === "string" ? p.evidence : isRecord(p.evidence) ? str(p.evidence.text) || str(p.evidence.note) : "";
   return {
     tested: str(p.tested).trim() || null,
@@ -159,6 +159,21 @@ export function stepText({ at, title, step }: StepToText, values: Readonly<Recor
     lines.push(piece.payload === undefined && piece.from ? STEP_TEXT.earlier(piece.from) : pieceText(piece, values, linkOf?.(piece)));
   }
   return lines.join("\n").replace(/\n+$/, "");
+}
+
+/**
+ * A step as it is pasted into an AI on its own: its words with nothing round them, then what goes with it. What an earlier step made
+ * is already in front of that AI, so it is only named; what came back from the step is the builder's, and isn't sent.
+ */
+export function pasteText(step: CopiedPiece & { pieces?: StepPiece[] }, values: Readonly<Record<string, string>>, linkOf?: (piece: { id: string }) => string): string {
+  const words = wordsOf(step);
+  const own = stepIs(step) === "prompt" && words ? fillVariables(words.text, values) : [nameLine(step.title), pieceText(step, values, linkOf?.(step))].filter(Boolean).join("\n\n");
+  const withIt = (step.pieces ?? []).flatMap((piece) => {
+    if (piece.is !== "inside" && piece.is !== "used") return [];
+    const name = `${nameLine(piece.title) || typeWords(piece.type)} (${typeWords(piece.type)})`;
+    return [piece.payload === undefined ? `${name}: use the one from step ${piece.from}.` : `${name}:\n\n${pieceText(piece, values, linkOf?.(piece))}`];
+  });
+  return [own, ...withIt].join("\n\n");
 }
 
 /** Everything a step's own words and its pieces' ask for, each once. */

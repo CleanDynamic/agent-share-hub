@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ReaderAttachmentStrip, MessageMetaLine } from "@/components/build/AttachmentStrip";
 import { Certainty } from "@/components/build/Certainty";
 import { ChangedText } from "@/components/build/ChangedText";
+import { MakingText } from "@/components/build/make/MakingText";
 import { CodeReader } from "@/components/build/CodeReader";
 import { PieceRecord } from "@/components/build/windowParts";
 import { TileCostLines } from "@/components/build/CostLines";
@@ -246,7 +247,9 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
     <>
       {step.attachmentsAt === "after" ? null : strip}
       <WordsBox s={s} prompt>
-        <ChangedText text={step.text} changes={step.changes} />
+        <MakingText id={step.id} text={step.text}>
+          <ChangedText text={step.text} changes={step.changes} />
+        </MakingText>
       </WordsBox>
       {step.attachmentsAt === "after" ? strip : null}
       {defined}
@@ -341,7 +344,7 @@ function AgentBody({ s, step, ctx, parts }: { s: Sizes; step: Step; ctx: StepCar
         const instructions = work.instructions || work.rows.find((row) => row.key === "instructions")?.value;
         return (
           <>
-            {instructions ? <WordsBox s={s}>{instructions}</WordsBox> : null}
+            {instructions ? <WordsBox s={s}><MakingText id={step.id} text={instructions}>{instructions}</MakingText></WordsBox> : null}
             {starts ? (
               <Came s={s} label={STEP_VIEWER_COPY.trigger} testId="step-runs" note={starts.source}>
                 {starts.value}

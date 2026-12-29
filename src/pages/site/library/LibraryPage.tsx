@@ -52,7 +52,9 @@ import {
   updateCollection,
   type BuildCollection,
 } from "@/lib/library";
+import { localMakings } from "@/lib/making/local";
 import { MAKINGS_KEY, listMakings, readMaking, readStepCopies, setMaking, type MakingRow } from "@/lib/making/makings";
+import { moveLocalMakings } from "@/lib/making/moveLocal";
 import { usePageReady } from "@/lib/routing/pageReady";
 import {
   collectionSavedBy,
@@ -212,6 +214,11 @@ export default function LibraryPage() {
     enabled: showsMaking,
     refetchOnWindowFocus: false,
   });
+  /* RE-13: what was made signed out, on this browser, comes here with them. */
+  useEffect(() => {
+    if (!mine || !viewerId || localMakings().length === 0) return;
+    void moveLocalMakings().then((moved) => void (moved > 0 && qc.invalidateQueries({ queryKey: [MAKINGS_KEY] })));
+  }, [mine, viewerId, qc]);
   const makingRows = showsMaking ? (makings.data ?? []) : [];
   /* The one whose panel is open: the address's, or on a desktop the first, until something saved is chosen. */
   const makingId = makingRows.find((row) => row.id === address.making)?.id ?? (layout === "one" || address.item ? null : (makingRows[0]?.id ?? null));

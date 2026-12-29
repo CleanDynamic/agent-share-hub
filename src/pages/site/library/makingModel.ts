@@ -41,7 +41,7 @@ export const MAKING_COPY = {
   putAway: "Put away",
   putAwayDone: "Put away. Make it again from the build and you carry on where you were.",
   putAwayUndo: "Undo",
-  failed: "That didn't save. Try again.",
+  failed: "Couldn't save that. Try again.",
   back: "Back to your library",
   panel: (title: string) => `Making ${title}`,
 } as const;

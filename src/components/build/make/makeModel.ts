@@ -27,7 +27,14 @@ export const MAKE_COPY = {
   copyPart: (n: number) => `Copy part ${n}`,
   copyFailed: "Couldn't copy that. Try again.",
   alsoNeeds: (names: string) => `Also needs: ${names}`,
-  fromStep: (name: string, step: string) => `${name}, from step ${step}`,
+  fromStep: (name: string, step: number) => `${name}, from step ${step}`,
+  onStepIn: (at: number, name: string) => `You're on step ${at}, making ${name}`,
+  nothingToInstall: (accounts: string) => `You need ${accounts}. Nothing to install.`,
+  moved: "What you were making in this browser is in Library now.",
+  fifty: "You're making fifty builds. Put one away in Library first.",
+  couldntStart: "Couldn't start that. Try again.",
+  couldntOpen: "Couldn't open what you're making. Try again.",
+  couldntSave: "Couldn't save that. Try again.",
 } as const;
 
 /** What to make: a build, or a piece of one, at the step they are on when they are carrying on. */

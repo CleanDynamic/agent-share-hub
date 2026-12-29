@@ -1,6 +1,6 @@
 // PhoneStepViewer: the step viewer below 768 (ST-02). The frame is the picture viewer's (`PhoneFrame`); the step's card stands in
 // the picture's place, over the one block of every viewer (`ViewerBlock`, VW-01). A step's conversation, and the build's on the Result,
-// comes up in a sheet.
+// comes up in a sheet. RE-13: while the build is being made its bar is at the foot, in place of the pills and the box.
 
 import { useEffect, useState } from "react";
 
@@ -32,7 +32,7 @@ export function useDrawn(index: number): (at: number) => boolean {
 }
 
 export function PhoneStepViewer(props: StepLayoutProps) {
-  const { items, index, onIndex, onClose, returnTo, ctx } = props;
+  const { items, index, onIndex, onClose, returnTo, ctx, foot } = props;
   const [sheet, setSheet] = useState<{ mode: "comment" | "suggest"; from: HTMLElement; at: number } | null>(null);
   const drawn = useDrawn(index);
   const { build } = props.source;
@@ -47,11 +47,11 @@ export function PhoneStepViewer(props: StepLayoutProps) {
       <ViewerBlock
         item={describeStep(item, props.words)}
         pills={
-          item.kind === "step"
+          foot > 0 ? [] : item.kind === "step"
             ? stepPills({ item, actions: props.actions, published, onSuggest: (from) => openSheet("suggest", from), onComment: (from) => openSheet("comment", from) })
             : buildPills(props.buildActions, (from) => openSheet("comment", from))
         }
-        box={!published ? null : item.kind === "step" ? { build, nodeId: item.id, label: STEP_VIEWER_COPY.commentOn(item.number), back: pieceHash({ kind: "node", id: item.id }) } : { build }}
+        box={!published || foot > 0 ? null : item.kind === "step" ? { build, nodeId: item.id, label: STEP_VIEWER_COPY.commentOn(item.number), back: pieceHash({ kind: "node", id: item.id }) } : { build }}
         current={live}
       />
     </>
@@ -82,7 +82,7 @@ export function PhoneStepViewer(props: StepLayoutProps) {
             aria-label={itemTitle(item)}
             data-viewer-index={at}
             inert={at !== index}
-            style={{ height: `${100 / items.length}%`, position: "relative", boxSizing: "border-box", paddingTop: C.top, display: "flex", flexDirection: "column", overflow: "hidden" }}
+            style={{ height: `${100 / items.length}%`, position: "relative", boxSizing: "border-box", paddingTop: C.top, paddingBottom: foot, display: "flex", flexDirection: "column", overflow: "hidden" }}
           >
             {drawn(at) ? body(item, at === index) : null}
           </section>

@@ -19,7 +19,7 @@ async function answered<T>(what: string, asked: PromiseLike<{ data: unknown; err
 }
 
 /** A function that isn't in the schema: PostgREST's PGRST202, or Postgres 42883. */
-const isMissingFunction = (error: unknown): boolean => ["PGRST202", "42883"].includes((error as { code?: string } | null)?.code ?? "");
+export const isMissingFunction = (error: unknown): boolean => ["PGRST202", "42883"].includes((error as { code?: string } | null)?.code ?? "");
 
 export const MAKINGS_KEY = "makings";
 

@@ -150,6 +150,10 @@ import { bylineLinksOf } from "./bylineLinks";
 import { COMMENTS_SHEET } from "@/components/post/media/ConversationSheet";
 import { headingOf, replyHref, topicHref } from "@/components/post/postCardModel";
 import { listRebuildsMadeInReply, listTopicsAbout, stillOpenTopicsByNode, type TopicsAbout } from "@/lib/openbuilds/connections";
+import { MAKE_COPY } from "@/components/build/make/makeModel";
+import { carryOnSource, localVariablesOf, makeSource, nothingToInstall, type SourceOf } from "@/components/build/make/pageSource";
+import { MakingProvider, useMaking, type MakingPage } from "@/components/build/make/useMaking";
+import { stepsHolding } from "@/lib/making/pageSteps";
 import { EMPTY_DRAFT, discussDraftFor, helpDraftFor, type NewPostDraft } from "@/pages/site/openbuilds/sendPost";
 import { stillOpenMarksOf } from "@/lib/openbuilds/stillOpenMarks";
 import { HelpRequestsProvider } from "@/components/build/HelpRequestLine";
@@ -384,6 +388,8 @@ function useNear(margin = "400px"): [(element: HTMLElement | null) => void, bool
 
 /** Where-next answers change slowly: one answer serves a visit, as the old foot of the page had it. */
 const WHERE_NEXT_STALE = 5 * STALE_TIME;
+
+const loginBack = (to: string) => `/login?redirect=${encodeURIComponent(to)}`;
 
 /* ── the page ── */
 
@@ -936,6 +942,15 @@ function BuildPageBody() {
     };
   }, [build, published, stepUnseen.data, stepPosts, stepRebuilds, openStepThread, navigate, isLoggedIn]);
 
+  /* RE-13: making it, with their AI or on this page. What they typed is never the page's, so only what is kept is given to Copy. */
+  const makingPage = useMemo<MakingPage>(() => ({ build: build ? { id: build.id, slug: build.slug } : null, tree, making: build?.making, userId: viewerId, ready: Boolean(published) && stepsOn }), [build, tree, viewerId, published, stepsOn]);
+  const making = useMaking(makingPage);
+  const startMakingHere = making.start;
+  const makeOf = useMemo<SourceOf | null>(() => (build && published && stepsOn ? { build, builder: (record?.maker?.username ?? "").trim() || null, tree, making: build.making, start: startMakingHere } : null), [build, published, stepsOn, record?.maker?.username, tree, startMakingHere]);
+  const makeNow = making.now;
+  const makeButton = useMemo(() => (makeOf ? ((makeNow ? carryOnSource({ ...makeOf, variables: localVariablesOf(build?.id, makeNow) }, makeNow) : null) ?? makeSource(makeOf)) : null), [makeOf, makeNow, build?.id]);
+  const inSteps = useMemo(() => (makeOf ? stepsHolding(tree) : null), [makeOf, tree]);
+
   /* CS-05: the piece menu's actions on this page. Comment, Suggest an edit, Edit and Rebuild are the windows' (the kit); Save is the
      page's own Save (`connections.save`); Add to a draft reads the published build. Copy is the List's (`StepsList`). */
   const pieceActions = useMemo<PieceActions | null>(() => {
@@ -961,6 +976,14 @@ function BuildPageBody() {
             if (!helpPiece) return;
             const mark = stillOpenMarksOf(build.making, tree).find((one) => one.size === size && one.key === (size === "step" ? piece.id : piece.key));
             setStartingTopic(helpDraftFor({ buildId: build.id, piece: helpPiece, problem: mark?.problem }));
+          }
+        : undefined,
+      /* RE-13: a piece in no step (a setup item, an agent a session built) can't be made on its own. */
+      makeUse: makeOf
+        ? (size, piece) => {
+            const key = size === "step" ? piece.id : piece.key;
+            if (size === "build" || !key || (size === "step" && !inSteps?.has(key))) return null;
+            return () => makeSource(makeOf, size, key);
           }
         : undefined,
       /* CN-03 H11: Discuss in a space: Start a post of the kind Discuss with the step attached. Signed out, sign in first. */
@@ -1002,7 +1025,7 @@ function BuildPageBody() {
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [build, viewerIsCreator, ask, connections, published, isLoggedIn, navigate, tree]);
+  }, [build, viewerIsCreator, ask, connections, published, isLoggedIn, navigate, tree, makeOf, inSteps]);
 
   const onTabChange = useCallback(
     (asked: BuildTabKey) => {
@@ -1150,9 +1173,45 @@ function BuildPageBody() {
   useFinishAction("discuss", build?.id, isLoggedIn && published, (nodeId) => {
     if (build && typeof nodeId === "string") setStartingTopic(discussDraftFor({ buildId: build.id, piece: { size: "step", nodeId } }));
   });
+  useFinishAction("askHelp", build?.id, isLoggedIn && published, (nodeId) => {
+    if (build && typeof nodeId === "string") setStartingTopic(helpDraftFor({ buildId: build.id, piece: { size: "step", nodeId } }));
+  });
   useFinishAction("comment", build?.id, isLoggedIn, (request) => {
     if (request && typeof request === "object") setCommentRequest({ ...(request as CommentRequest), at: Date.now() });
   });
+
+  /* RE-13: from the bar. Each leaves the viewer first: the post window and sign in are the page's. */
+  const closeMaking = making.close;
+  const askMakingHelp = useCallback((nodeId: string) => {
+    if (!build) return;
+    closeMaking();
+    if (isLoggedIn) return setStartingTopic(helpDraftFor({ buildId: build.id, piece: { size: "step", nodeId } }));
+    finishAfterSignIn("askHelp", build.id, nodeId);
+    navigate(loginBack(`/b2/${build.slug}`));
+  }, [build, closeMaking, isLoggedIn, navigate]);
+  const signInFromMaking = useCallback(() => build && navigate(loginBack(`/b2/${build.slug}`)), [build, navigate]);
+  const postMade = useCallback(() => build && navigate(isLoggedIn ? `/rebuild/${build.slug}` : loginBack(`/rebuild/${build.slug}`)), [build, isLoggedIn, navigate]);
+  /* The viewer opens from the steps, so making it here goes to them. */
+  useEffect(() => {
+    if (making.open) onTabChange("anatomy");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [making.open?.n]);
+  /* Library's Carry on: `?follow=` names one of theirs. It is taken out of the address first, because the viewer closes when that moves. */
+  const resumeMaking = making.resume;
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("follow");
+    if (asked) {
+      followed.current = asked;
+      const rest = new URLSearchParams(location.search);
+      rest.delete("follow");
+      navigate({ pathname: location.pathname, search: rest.toString(), hash: location.hash }, { replace: true });
+    } else if (followed.current && viewerId && stepsOn) {
+      const id = followed.current;
+      followed.current = null;
+      void resumeMaking(id);
+    }
+  }, [location, navigate, viewerId, stepsOn, resumeMaking]);
 
   /* ── the states ── */
 
@@ -1191,7 +1250,6 @@ function BuildPageBody() {
     understand: Boolean(understandLayer?.approved),
     broke: breakageRows(tree, record.events, nodeTypes).length > 0 || openGaps(tree).length > 0,
   });
-  const loginBack = (to: string) => `/login?redirect=${encodeURIComponent(to)}`;
 
   /** A card on one of the page's walls: the gallery's own card, its picture signed with the rest. */
   const cardOf = (card: GalleryBuild, size: "rebuild" | "wall", maker?: string | null): CardView => ({
@@ -1346,6 +1404,15 @@ function BuildPageBody() {
         credit: { build: build.title ?? "", by: record.maker?.username ?? "" },
         onBackToPost: postLinks?.onBackToPost,
         groups: postLinks?.groups,
+        make: makeButton
+          ? {
+              source: makeButton,
+              now: makeNow ? (makeNow.what === "build" ? MAKE_COPY.onStep(makeNow.number) : MAKE_COPY.onStepIn(makeNow.number, makeNow.name ?? makeNow.what)) : null,
+              line: nothingToInstall(reader.need),
+              open: making.open,
+              onClosed: making.close,
+            }
+          : undefined,
         viewer: {
           build: { id: build.id, slug: build.slug, title: build.title, builderId: build.creator_id ?? null, published, rebuildCount: rebuilds.data?.length ?? 0, by: record.maker?.username ?? null, builder: build.creator_id ? { id: build.creator_id, handle: record.maker?.username ?? null, name: record.maker?.displayName ?? null, avatarUrl: record.maker?.avatarUrl ?? null } : null },
           tree,
@@ -1417,6 +1484,7 @@ function BuildPageBody() {
       <StepReachProvider value={stepReach}>
       <HelpRequestsProvider requests={discussed.data?.helpRequests}>
       <PieceActionsProvider value={pieceActions ?? {}}>
+      <MakingProvider page={makingPage} open={making.open} onHelp={askMakingHelp} onSignIn={signInFromMaking} onPost={postMade}>
       <BuildView
         fit="content"
         discussed={
@@ -1571,6 +1639,7 @@ function BuildPageBody() {
         timeline={{ ...timeline, onPlay: () => setTab("watch") }}
         steps={stepsView}
       />
+      </MakingProvider>
       </PieceActionsProvider>
       </HelpRequestsProvider>
       </StepReachProvider>
