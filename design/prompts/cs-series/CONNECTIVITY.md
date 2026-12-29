@@ -290,7 +290,7 @@ From the RE series (`design/prompts/re-series/`), for builds made from a finishe
 | Detail | One thing that has to be true of a copy |
 | Open | A detail with no home, a unit nobody read, or a question nobody answered |
 | Output | The finished thing. In the document, `result` |
-| Written from the output | Where such a prompt came from. On screen: "Written by Claude from the output" |
+| Written from the output | Where such a prompt came from. On screen: "Written by Claude from the output" to the builder; "Written from the output" to a reader, in a step's Facts and the step viewer |
 | Making | Following someone else's build to make it yourself. "3 builds you're making". Never "following", which on this site is what you do to a person |
 | As expected, Not as expected, Not looked at, Skipped | What a Check showed the person making it. Never "passed" or "failed" |
 | Your version | What someone made from a build. It becomes a rebuild only when they post it |

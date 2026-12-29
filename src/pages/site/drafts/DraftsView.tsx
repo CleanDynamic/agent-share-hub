@@ -52,6 +52,9 @@ import { FIGTREE } from "@/lib/theme/type";
 
 import type { PreparedSummary } from "@/lib/openbuilds/proposals";
 
+import type { BreakdownRow } from "@/lib/breakdown/breakdowns";
+
+import { BREAKDOWN_START, BreakdownListRow, startLine } from "./BreakdownRows";
 import { DraftsPhone } from "./DraftsPhone";
 import { PreparedGroup } from "./PreparedGroup";
 import { GroupsSection, KeptSection, ReadsSection, SourcesSection, ToolsSection } from "./HubSections";
@@ -92,6 +95,9 @@ import {
 } from "./draftsModel";
 
 /* ── the view's props ── */
+
+/** The one composer piece Drafts uses (UX-07), for the breakdown page as well (RE-08). */
+export { ConfirmDialog };
 
 /** G4: the two reads, as PageState takes them. */
 export type DraftsRead = ReadLike;
@@ -138,6 +144,10 @@ export interface DraftsViewProps {
   onDisconnect?: (tool: HubTool) => void;
   /** MC-14: the posts a connected tool prepared, waiting for review. None, or absent before the migration: no group. */
   prepared?: readonly PreparedSummary[];
+  /** RE-08: the breakdowns in progress, rows among the drafts. Absent, or null before the migration: no row and no button. */
+  breakdowns?: readonly BreakdownRow[] | null;
+  /** RE-08: opens "Make a build from something finished". */
+  onStart?: () => void;
 }
 
 /** A source as the + menu reads it: its latest import, in no draft as far as the menu knows. */
@@ -552,6 +562,9 @@ function DraftsDesktop(props: DraftsViewProps) {
   useSessionPhase();
   const pageFailed = allFailed([draftsRead, sessionsRead]);
   const draftsShown = shownState([draftsRead]) === "ready";
+  const breakdowns = props.breakdowns ?? [];
+  const start = props.breakdowns && props.onStart ? <Button variant="secondary" size={32} onClick={props.onStart}>{BREAKDOWN_START}</Button> : undefined;
+  const fact = draftsShown ? startLine(draftsMeta(drafts.length), breakdowns.length) : null;
   const sessionsShown = shownState([sessionsRead]) === "ready";
 
   const pick = (session: SessionSummary) => (item: MenuItem) => {
@@ -586,11 +599,14 @@ function DraftsDesktop(props: DraftsViewProps) {
         log="[Drafts] drafts read failed"
         style={{ padding: "16px" }}
         skeleton={<RowSkeletons count={6} what="your drafts" />}
-        empty={{ when: () => drafts.length === 0, line: "Nothing in progress." }}
+        empty={{ when: () => drafts.length === 0 && breakdowns.length === 0, line: "Nothing in progress." }}
       >
         {() => (
         <>
           <ul style={list}>
+            {breakdowns.map((row) => (
+              <BreakdownListRow key={row.id} row={row} now={now} />
+            ))}
             {shown.map((draft) => (
               <DraftRow key={draft.id} draft={draft} now={now} onDropSession={onAddToDraft} />
             ))}
@@ -701,7 +717,7 @@ function DraftsDesktop(props: DraftsViewProps) {
     return (
       <>
         <DraftsLayout
-          head={<DraftsHead fact={draftsShown ? draftsMeta(drafts.length) : null} />}
+          head={<DraftsHead fact={fact} start={start} />}
           draftsSection={draftsSection}
           sessionsSection={null}
           connectionsSection={null}
@@ -721,7 +737,7 @@ function DraftsDesktop(props: DraftsViewProps) {
 
   return (
     <DraftsLayout
-      head={<DraftsHead fact={draftsShown ? draftsMeta(drafts.length) : null} />}
+      head={<DraftsHead fact={fact} start={start} />}
       draftsSection={draftsSection}
       sourcesSection={sources?.live ? <Sources sources={sources} now={now} onDelete={onDeleteSource} /> : null}
       sessionsSection={sessionsSection}

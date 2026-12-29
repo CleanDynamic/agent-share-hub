@@ -1,0 +1,385 @@
+{
+ "format": "openbuilds-build",
+ "version": 1,
+ "approach": "from_output",
+ "title": {
+  "value": "A brief from a first call",
+  "source": "ai_written"
+ },
+ "description": {
+  "value": "Notes from a first call become a client brief of one page, in the same five sections every time. A skill asks for what is missing before it writes.",
+  "source": "ai_written"
+ },
+ "made_for": [
+  {
+   "value": "A small design firm that writes a brief after each first call",
+   "source": "from_conversation"
+  }
+ ],
+ "result": {
+  "summary": {
+   "value": "Paste your notes and get a brief you can send: under 400 words, five sections, three costs and four dates. If something is missing, it asks first.",
+   "source": "from_conversation"
+  },
+  "kind": "document"
+ },
+ "parts": [
+  {
+   "key": "p1",
+   "name": {
+    "value": "The first brief",
+    "source": "ai_written"
+   },
+   "sessions": [
+    "first"
+   ]
+  },
+  {
+   "key": "p2",
+   "name": {
+    "value": "The skill",
+    "source": "ai_written"
+   },
+   "sessions": [
+    "skill"
+   ]
+  }
+ ],
+ "sessions": [
+  {
+   "key": "first",
+   "title": {
+    "value": "One brief that reads right",
+    "source": "ai_written"
+   },
+   "harness": {
+    "value": "claude",
+    "source": "ai_written"
+   },
+   "steps": [
+    {
+     "key": "first-1",
+     "kind": "prompt",
+     "text": {
+      "value": "Turn my notes from a first call into a brief we can send. They are below.\n\nIt fits on one page: 400 words at most, tables included. An earlier version ran past 600 words, with an introduction and aims. Leave both out.\n\nFive sections, in this order: What you asked for, What we will make, Dates, Cost, What we need from you.\n\n- Say \"you\" and \"we\". Never \"the client\" or \"the agency\".\n- No bullet points. If it needs a list, make it a table.\n- Never use the words excited, delighted, bespoke, solution or journey.\n- The first section is about them. End it with one line they said, word for word, after \"In your words:\". If they said nothing worth quoting, leave it out.\n- Dates have the weekday, like Tuesday 9 June. The year is only at the top and on the day itself. Times are 6pm, not 18:00.\n- The dates table has four rows. The first is the day they say yes, ten days after the brief.\n- Three lines of cost, never more. No pence. Put \"plus VAT\" after the total and nowhere else.\n- Ask for {deposit} to start, and the rest {days to pay} after.\n- At the top: the brief's number, its date and how long it is valid, {valid for}.\n- End with: \"If anything here is not what you meant, ring us before you sign it.\"\n\n{your notes}",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "response": {
+       "value": "A brief of fewer than 400 words, with a table of dates and a table of costs.",
+       "source": "written_from_output"
+      },
+      "variables": [
+       {
+        "value": "deposit: What you ask for to start. Ours is 40%",
+        "source": "written_from_output"
+       },
+       {
+        "value": "days to pay: How long after the work the rest is due. Ours is 14 days",
+        "source": "written_from_output"
+       },
+       {
+        "value": "valid for: How long the price holds. Ours is 21 days",
+        "source": "written_from_output"
+       },
+       {
+        "value": "your notes: What you wrote down on the call, prices included",
+        "source": "written_from_output"
+       }
+      ]
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "larkfield-brief.md"
+      },
+      {
+       "source_id": "src-client-briefs",
+       "entry": "style-guide.md"
+      },
+      {
+       "source_id": "src-client-briefs",
+       "entry": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl"
+      }
+     ],
+     "pieces": []
+    },
+    {
+     "key": "first-2",
+     "kind": "prompt",
+     "text": {
+      "value": "The visitor should come in through the shop, not the yard. That's the whole point",
+      "source": "quoted",
+      "source_ref": {
+       "source_id": "src-client-briefs",
+       "entry": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl",
+       "record_id": "u10"
+      }
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "sessions/7e2b9c14-3a5d-4f60-8b21-0c4d5e6f7a80.jsonl"
+      }
+     ],
+     "pieces": []
+    },
+    {
+     "key": "first-3",
+     "kind": "check",
+     "text": {
+      "value": "Count the words and add up the costs yourself.",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "passing": {
+       "value": "Fewer than 400 words. The three costs add up to the total, and the first payment is 40% of it.",
+       "source": "written_from_output"
+      },
+      "cases": [
+       {
+        "value": "It never says the client or the agency",
+        "source": "written_from_output"
+       },
+       {
+        "value": "The visitor's evening starts in the shop, and they come back there for the tile they painted",
+        "source": "written_from_output"
+       }
+      ]
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "larkfield-brief.md"
+      }
+     ],
+     "pieces": []
+    }
+   ]
+  },
+  {
+   "key": "skill",
+   "title": {
+    "value": "The same brief every time",
+    "source": "ai_written"
+   },
+   "harness": {
+    "value": "claude",
+    "source": "ai_written"
+   },
+   "steps": [
+    {
+     "key": "skill-1",
+     "kind": "prompt",
+     "text": {
+      "value": "Make this repeatable. From the brief we've just finished, write two files.\n\ntemplate.md: the brief's five sections in order, with what goes in each in curly brackets, and the fixed lines as they are.\nstyle-guide.md: every rule we settled on, one line each.\n\nWe always keep three lines of cost, because people argue with the fourth. Then compare both files with the brief and tell me anything in it that neither explains.",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "response": {
+       "value": "Two files, and what the brief does that they don't explain.",
+       "source": "written_from_output"
+      }
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "template.md"
+      },
+      {
+       "source_id": "src-client-briefs",
+       "entry": "style-guide.md"
+      }
+     ],
+     "pieces": [
+      {
+       "key": "skill-1.1",
+       "kind": "text",
+       "role": "came_back",
+       "order": 1,
+       "name": {
+        "value": "template.md",
+        "source": "ai_written"
+       },
+       "text": {
+        "variant": null,
+        "heading": {
+         "value": "template.md",
+         "source": "ai_written"
+        },
+        "body": {
+         "value": "# {What it is} for {client}\n\nBrief {number} · {day and date} · Valid for 21 days\n\n## What you asked for\n\n{Two or three sentences about where they are now. Then what they want, in one sentence. Then one line they said, in quotation marks, starting \"In your words:\".}\n\n## What we will make\n\n{One sentence with what, when and for how many. Then what a visitor or reader goes through, in order. Then what we do.}\n\n## Dates\n\n| By | What happens |\n| --- | --- |\n| {Weekday, day and month} | {What happens, starting with who does it} |\n\n## Cost\n\n| | |\n| --- | --- |\n| Design | |\n| Print | |\n| {The third thing} | |\n| **Total** | **£{total} plus VAT** |\n\nWe ask for 40% to start, which is £{40% of the total}. The rest is due 14 days after {the thing}.\n\n## What we need from you\n\n{One sentence. No list.}\n\nIf anything here is not what you meant, ring us before you sign it.",
+         "source": "read_from_file",
+         "source_ref": {
+          "source_id": "src-client-briefs",
+          "entry": "template.md"
+         }
+        }
+       }
+      },
+      {
+       "key": "skill-1.2",
+       "kind": "text",
+       "role": "came_back",
+       "order": 2,
+       "name": {
+        "value": "style-guide.md",
+        "source": "ai_written"
+       },
+       "text": {
+        "variant": null,
+        "heading": {
+         "value": "style-guide.md",
+         "source": "ai_written"
+        },
+        "body": {
+         "value": "# How our briefs read\n\n- 400 words at most, tables included.\n- Say \"you\" and \"we\". Never \"the client\" or \"the agency\".\n- No bullet points. If it needs a list, it needs a table.\n- Never \"excited\", \"delighted\", \"bespoke\", \"solution\" or \"journey\".\n- Say what will happen, not how good it will be.\n- One quotation, from the call, word for word. If they said nothing worth quoting, leave it out.\n- Dates have the weekday: Tuesday 9 June. The year only at the top and on the day itself.\n- Times are 6pm, not 18:00.\n- Money has no pence. \"plus VAT\" goes after the total and nowhere else.\n- Three lines of cost, never more. Clients argue with the fourth.\n- The dates table has four rows. The first is the day they say yes, ten days after the brief.\n- The last line is always the same: \"If anything here is not what you meant, ring us before you sign it.\"",
+         "source": "read_from_file",
+         "source_ref": {
+          "source_id": "src-client-briefs",
+          "entry": "style-guide.md"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "skill-2",
+     "kind": "prompt",
+     "text": {
+      "value": "Now write the skill that does it. Call it client-brief. It reads template.md and style-guide.md before writing anything, and asks for everything that is missing in one message, then waits. I've attached the one we use: keep its steps and its order.",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "response": {
+       "value": "A skill called client-brief that saves each brief as <client>-brief.md, in small letters.",
+       "source": "written_from_output"
+      }
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "skill/SKILL.md"
+      }
+     ],
+     "pieces": [
+      {
+       "key": "skill-2.1",
+       "kind": "system_prompt",
+       "role": "sent",
+       "order": 1,
+       "name": {
+        "value": "client-brief",
+        "source": "ai_written"
+       },
+       "fields": {
+        "text": {
+         "value": "---\nname: client-brief\ndescription: Turns notes from a first call into a one-page client brief. Use when someone pastes call notes and asks for a brief.\n---\n\n# Client brief\n\n1. Read `template.md` and `style-guide.md` before writing anything.\n2. From the notes, list what is missing: the date, the number of people, the three costs, one quotation. Ask for all of it in one message. Do not write until it is answered.\n3. Write the brief in the template's order. Do not add or rename a section.\n4. Work out the total and the 40% yourself, and show the sum under the brief so it can be checked. Do not put the sum in the brief.\n5. Count the words. If there are more than 400, cut from \"What we will make\" first. Never cut the quotation.\n6. Read it once as the client. Change any sentence that is about us and not about them.\n7. Save it as `<client>-brief.md`, in small letters.\n\nNever invent a price, a date or something the client said.",
+         "source": "read_from_file",
+         "source_ref": {
+          "source_id": "src-client-briefs",
+          "entry": "skill/SKILL.md"
+         }
+        }
+       }
+      }
+     ]
+    },
+    {
+     "key": "skill-3",
+     "kind": "manual",
+     "text": {
+      "value": "Put the skill in your skills folder as client-brief, with template.md and style-guide.md beside it.",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "where": {
+       "value": "Your skills folder",
+       "source": "written_from_output"
+      }
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "README.md"
+      },
+      {
+       "source_id": "src-client-briefs",
+       "entry": "skill/SKILL.md"
+      }
+     ],
+     "pieces": []
+    },
+    {
+     "key": "skill-4",
+     "kind": "check",
+     "text": {
+      "value": "Start a new chat and give it notes with the date and one price missing.",
+      "source": "written_from_output"
+     },
+     "fields": {
+      "passing": {
+       "value": "One message that asks for both, and nothing written until you answer. Then a brief under 400 words, with the sum under it and not in it.",
+       "source": "written_from_output"
+      },
+      "cases": [
+       {
+        "value": "Notes with no price at all: it asks, and never makes one up",
+        "source": "written_from_output"
+       },
+       {
+        "value": "A brief that is too long is cut from What we will make first, and keeps the quotation",
+        "source": "written_from_output"
+       }
+      ],
+      "evidence": {
+       "value": "With notes from a different call it asked for the date and the print cost, then wrote the brief.",
+       "source": "from_conversation"
+      }
+     },
+     "worked_from": [
+      {
+       "source_id": "src-client-briefs",
+       "entry": "skill/SKILL.md"
+      }
+     ],
+     "pieces": []
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "skill-1.1",
+   "to": "skill-2"
+  },
+  {
+   "from": "skill-1.2",
+   "to": "skill-2"
+  }
+ ],
+ "classification": {
+  "built": [
+   {
+    "value": "document",
+    "source": "ai_written"
+   }
+  ],
+  "method": [
+   {
+    "value": "ai-chat",
+    "source": "ai_written"
+   }
+  ]
+ },
+ "gaps": [
+  {
+   "where": "first-1",
+   "text": {
+    "value": "The builder's own client and their notes are left out.",
+    "source": "from_conversation"
+   }
+  }
+ ]
+}

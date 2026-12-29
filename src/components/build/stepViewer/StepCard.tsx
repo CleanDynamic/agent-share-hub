@@ -45,6 +45,7 @@ import { formatSize } from "@/lib/build/readerSteps";
 import { modelLabel } from "@/lib/models/registry";
 import { t } from "@/lib/theme/tokens";
 import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { VALUE_SOURCE_COPY } from "@/lib/build/valueSource";
 import { ManualThumb } from "@/pages/site/compose/ManualThumb";
 import { NumberBadge } from "@/pages/site/compose/tileRecipes";
 import { OutputChip } from "@/pages/site/build/EdgeTabs";
@@ -255,6 +256,7 @@ function PromptBody({ s, step, ctx }: { s: Sizes; step: Step; ctx: StepCardConte
         </Came>
       ) : null}
       <GapsLine gaps={replyGapsOf(step)} />
+      {step.fromOutput && !subagentFactsIn(step) ? <p data-testid="step-from-output" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{VALUE_SOURCE_COPY.fromOutput}</p> : null}
       {subagentFactsIn(step) ? <PromptFacts step={step} model={settings?.model || step.model} /> : null}
       {step.outputShape ? <ShapeRead shape={step.outputShape} /> : null}
       {step.changes?.length ? <p style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.label, margin: 0 }}>{changesLine(step.changes.length)}</p> : null}

@@ -57,7 +57,7 @@ export interface SessionMeta extends SessionExtras {
   /** A tool id or a typed name; null for a session typed here with no tool. */
   tool: string | null;
   model?: string | null;
-  /** "2026-10-20"; "" on an imported session's entry, whose day is its own. */
+  /** "2026-10-20"; "" on an imported session's entry, whose day is its own, and on one a connected tool wrote without a day. */
   date: string;
   goal?: unknown;
   runs?: unknown;
@@ -403,7 +403,7 @@ export const todayDay = (now: Date = new Date()): string => now.toISOString().sl
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** builds.making.sessions_meta, read defensively: entries without a day are skipped, and only the known keys are kept. */
+/** builds.making.sessions_meta, read defensively: a session made here without a day is skipped, and only the known keys are kept. */
 export function sessionsMetaOf(making: unknown): Record<string, SessionMeta> {
   const raw = asObject(asObject(making).sessions_meta);
   const out: Record<string, SessionMeta> = {};
@@ -412,7 +412,8 @@ export function sessionsMetaOf(making: unknown): Record<string, SessionMeta> {
     const entry = asObject(value);
     const date = typeof entry.date === "string" && ISO_DAY.test(entry.date) ? entry.date : "";
     // A session made here has a day; an imported one keeps its own, and its entry may have none.
-    if (!date && isTypedSession(key)) continue;
+    // RE-10: so may one a connected tool wrote, since a finished project rarely says which day. It says its key in the document.
+    if (!date && isTypedSession(key) && typeof entry.composed_key !== "string") continue;
     const tool = typeof entry.tool === "string" && entry.tool.trim() ? entry.tool.trim() : null;
     const meta: SessionMeta = { tool, date };
     if (typeof entry.model === "string" && entry.model.trim()) meta.model = entry.model.trim();

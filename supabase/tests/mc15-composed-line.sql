@@ -4,6 +4,7 @@
 -- Proves, in Postgres, what 20270103120000_mc15_composed_line.sql claims:
 --
 --   1. A reader of a posted build, signed in or not, gets the line's facts: the tool's name, sessions, tools, rebuilt
+--      RE-09: how the build was made, and its prompts written from the output and quoted, less those the builder changed
 --   2. The facts and nothing else: no sources, values, gaps, secrets or client id
 --   3. A removed rebuilt prompt is not counted; kept and undecided ones are
 --   4. A draft or a hidden build is read by its builder and by admins (for moderation), and by no one else;
@@ -13,7 +14,7 @@
 --   7. composed_drafts itself stays the builder's alone
 --
 -- USAGE, on a local database only:
---   supabase/tests/local/replay.sh mc15 supabase/migrations/20270103120000_mc15_composed_line.sql
+--   supabase/tests/local/replay.sh mc15
 --   psql -X -v ON_ERROR_STOP=1 -d mc15 -f supabase/tests/mc15-composed-line.sql
 --
 -- Everything runs in one transaction and is rolled back.
@@ -88,18 +89,31 @@ SELECT id, (SELECT a FROM ids), 'claude-client', 'Claude', ARRAY['d0000000-0000-
        '[{"kind": "openai_key", "count": 1}]'::jsonb
   FROM public.builds WHERE id IN ((SELECT posted FROM ids), (SELECT draft FROM ids), (SELECT hidden FROM ids));
 
+-- RE-09: two written from the output, one the builder changed, two quoted, one typed, one copied from another build.
+INSERT INTO public.build_nodes (build_id, parent_id, position, type, payload, source_ref)
+SELECT (SELECT posted FROM ids), NULL, n, 'prompt', jsonb_build_object('text', 'Step ' || n), ref::jsonb
+  FROM (VALUES
+    (1, '{"composed": {"key": "s1", "values": {"text": {"source": "written_from_output"}}, "sha": "x"}}'),
+    (2, '{"composed": {"key": "s2", "values": {"text": {"source": "written_from_output"}}, "sha": "x"}}'),
+    (3, '{"composed": {"key": "s3", "values": {"text": {"source": "written_from_output"}}, "sha": "x", "edited": true}}'),
+    (4, '{"composed": {"key": "s4", "values": {"text": {"source": "quoted"}}, "sha": "x"}}'),
+    (5, '{"composed": {"key": "s5", "values": {"text": {"source": "quoted"}}, "sha": "x"}}'),
+    (6, NULL),
+    (7, '{"node_id": "e0000000-0000-4000-8000-000000000001", "composed": {"key": "s6", "values": {"text": {"source": "written_from_output"}}}}')) v(n, ref);
+UPDATE public.composed_drafts SET "values" = "values" || '{"approach": "from_output"}' WHERE build_id = (SELECT posted FROM ids);
+
 -- ---------------------------------------------------------------------------
 -- 1, 2, 3. A posted build, read by anyone
 -- ---------------------------------------------------------------------------
 SET ROLE anon;
 SELECT pg_temp.become(NULL);
 SELECT pg_temp.check(
-  public.composed_line((SELECT posted FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 2}'::jsonb,
-  '1 signed out: the tool, 6 sessions, 6 tools, 2 rebuilt (the removed one not counted)');
+  public.composed_line((SELECT posted FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 2, "approach": "from_output", "written_prompts": 2, "quoted_prompts": 2}'::jsonb,
+  '1 signed out: the tool, 6 sessions, 6 tools, 2 rebuilt (the removed one not counted), 2 written, 2 quoted');
 SELECT pg_temp.check(
   (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(public.composed_line((SELECT posted FROM ids))) k)
-    = ARRAY['composed_by', 'rebuilt', 'sessions', 'tools'],
-  '2 four facts and nothing else');
+    = ARRAY['approach', 'composed_by', 'quoted_prompts', 'rebuilt', 'sessions', 'tools', 'written_prompts'],
+  '2 seven facts and nothing else');
 RESET ROLE;
 
 SET ROLE authenticated;
@@ -115,10 +129,10 @@ SELECT pg_temp.become((SELECT a FROM ids));
 SELECT pg_temp.check((public.composed_line((SELECT draft FROM ids)) ->> 'composed_by') = 'Claude', '4 the builder reads their draft''s line');
 SELECT pg_temp.check((public.composed_line((SELECT hidden FROM ids)) ->> 'rebuilt')::int = 0, '4 the builder reads their hidden build''s line');
 SELECT pg_temp.become((SELECT admin FROM ids));
-SELECT pg_temp.check(public.composed_line((SELECT draft FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0}'::jsonb,
-  '4 an admin reads a draft''s line: the four facts and nothing else');
-SELECT pg_temp.check(public.composed_line((SELECT hidden FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0}'::jsonb,
-  '4 an admin reads a hidden build''s line: the four facts and nothing else');
+SELECT pg_temp.check(public.composed_line((SELECT draft FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0, "approach": null, "written_prompts": 0, "quoted_prompts": 0}'::jsonb,
+  '4 an admin reads a draft''s line: those facts and nothing else');
+SELECT pg_temp.check(public.composed_line((SELECT hidden FROM ids)) = '{"composed_by": "Claude", "sessions": 6, "tools": 6, "rebuilt": 0, "approach": null, "written_prompts": 0, "quoted_prompts": 0}'::jsonb,
+  '4 an admin reads a hidden build''s line: those facts and nothing else');
 RESET ROLE;
 SET ROLE anon;
 SELECT pg_temp.become(NULL);

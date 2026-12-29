@@ -21,6 +21,13 @@ describe("the four kinds", () => {
     expect(KIND_COPY.ask_for_help.questions.filter((question) => !question.optional)).toHaveLength(1);
   });
 
+  it("RE-11: writes each detail of a help post under its own label, and none is required", () => {
+    const answers = { stuck: "It stops.", error: "ERR_MODULE_NOT_FOUND", madeWith: "Claude Code, Opus 5.5", example: "npm start", removed: "The client's name" };
+    expect(bodyOf({ kind: "ask_for_help", answers, explainTerms: false })).toBe(
+      "What are you trying to do, and where are you stuck?\nIt stops.\n\nThe exact error\nERR_MODULE_NOT_FOUND\n\nMade with\nClaude Code, Opus 5.5\n\nAn example\nnpm start\n\nTaken out for privacy\nThe client's name",
+    );
+  });
+
   it("needs work only for Ask for feedback", () => {
     expect(POST_KINDS.filter((kind) => KIND_COPY[kind].needsWork)).toEqual(["ask_for_feedback"]);
   });

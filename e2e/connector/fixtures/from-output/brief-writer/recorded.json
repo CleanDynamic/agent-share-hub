@@ -1,0 +1,4365 @@
+{
+ "breakdown_id": "10000000-0000-4000-8000-000000000001",
+ "build_id": "10000000-0000-4000-8000-000000000002",
+ "agent": "price-checker",
+ "builder": [
+  {
+   "answers": [
+    {
+     "question": "q-1",
+     "answer": "Yes. Keep everyone to three"
+    }
+   ]
+  },
+  {
+   "answers": [
+    {
+     "question": "q-2",
+     "answer": "Us, and anyone who writes up a first call"
+    }
+   ]
+  },
+  {
+   "homes": [
+    {
+     "detail": "kept-agent",
+     "how": "kept_back",
+     "why": "Kept back by the builder on OpenBuilds: price-checker"
+    }
+   ]
+  }
+ ],
+ "story": [
+  {
+   "at": "listed",
+   "row": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "agent",
+    "state": "in_progress",
+    "title": "Client briefs",
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": null,
+    "client_id": "claude-code",
+    "worked_at": "2026-12-18T14:31:00Z",
+    "created_at": "2026-12-18T14:31:00Z",
+    "started_by": null
+   },
+   "units": [
+    {
+     "key": "README.md",
+     "area": "project",
+     "kind": "file",
+     "name": "README.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "larkfield-brief.md",
+     "area": "project",
+     "kind": "file",
+     "name": "larkfield-brief.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+     "area": "project",
+     "kind": "file",
+     "name": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "skill:SKILL.md",
+     "area": "project",
+     "kind": "file",
+     "name": "skill/SKILL.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "style-guide.md",
+     "area": "project",
+     "kind": "file",
+     "name": "style-guide.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "template.md",
+     "area": "project",
+     "kind": "file",
+     "name": "template.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "price-checker",
+     "area": "project",
+     "kind": "agent",
+     "name": ".claude/agents/price-checker.md",
+     "state": "unread",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    }
+   ],
+   "details": [],
+   "questions": [],
+   "passes": [
+    {
+     "id": "10000000-0000-4000-8000-000000000004",
+     "area": null,
+     "done": true,
+     "stage": "list",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    }
+   ]
+  },
+  {
+   "at": "reading",
+   "row": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "agent",
+    "state": "in_progress",
+    "title": "Client briefs",
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": null,
+    "client_id": "claude-code",
+    "worked_at": "2026-12-18T14:31:00Z",
+    "created_at": "2026-12-18T14:31:00Z",
+    "started_by": null
+   },
+   "units": [
+    {
+     "key": "README.md",
+     "area": "project",
+     "kind": "file",
+     "name": "README.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "larkfield-brief.md",
+     "area": "project",
+     "kind": "file",
+     "name": "larkfield-brief.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+     "area": "project",
+     "kind": "file",
+     "name": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "skill:SKILL.md",
+     "area": "project",
+     "kind": "file",
+     "name": "skill/SKILL.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "style-guide.md",
+     "area": "project",
+     "kind": "file",
+     "name": "style-guide.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "template.md",
+     "area": "project",
+     "kind": "file",
+     "name": "template.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "price-checker",
+     "area": "project",
+     "kind": "agent",
+     "name": ".claude/agents/price-checker.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    }
+   ],
+   "details": [
+    {
+     "key": "skill-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "The skill is called client-brief.",
+     "exact": [
+      "client-brief"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-reads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "It reads the template and the style guide before writing.",
+     "exact": [
+      "template.md",
+      "style-guide.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-asks",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "It asks for everything missing in one message, and waits.",
+     "exact": [
+      "Ask for all of it in one message."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-sum",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "It works out the total and the 40% and shows the sum outside the brief.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-cuts",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "When it is too long it cuts from What we will make first, and never the quotation.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-rereads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "It reads the brief once as the client.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-never",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": null,
+     "text": "It never invents a price, a date or something the client said.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "kept-agent",
+     "from": [
+      "price-checker"
+     ],
+     "home": null,
+     "text": "Another agent of the builder's, price-checker, runs after this one",
+     "exact": [],
+     "known": "told",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "length",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "400 words at most, tables included.",
+     "exact": [
+      "400 words"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "one-quote",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "One quotation from the call, word for word, or none.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "weekdays",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Dates have the weekday. The year is only at the top and on the day itself.",
+     "exact": [
+      "Tuesday 9 June"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "times",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Times are written 6pm.",
+     "exact": [
+      "6pm"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "no-pence",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Money has no pence.",
+     "exact": [
+      "pence"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "plus-vat",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Plus VAT goes after the total and nowhere else.",
+     "exact": [
+      "plus VAT"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "three-costs",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Three lines of cost, never more.",
+     "exact": [
+      "Three lines"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "four-dates",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "The dates table has four rows. The first is the day they say yes, ten days after the brief.",
+     "exact": [
+      "four rows",
+      "ten days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "deposit",
+     "from": [
+      "template.md"
+     ],
+     "home": null,
+     "text": "40% to start.",
+     "exact": [
+      "40%"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "balance",
+     "from": [
+      "template.md"
+     ],
+     "home": null,
+     "text": "The rest is due 14 days after.",
+     "exact": [
+      "14 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "valid",
+     "from": [
+      "template.md"
+     ],
+     "home": null,
+     "text": "A brief is valid for 21 days, said at the top beside its number.",
+     "exact": [
+      "21 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "you-and-we",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "It says you and we, never the client or the agency.",
+     "exact": [
+      "the client",
+      "the agency"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "banned-words",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "Five words are never used.",
+     "exact": [
+      "excited",
+      "delighted",
+      "bespoke",
+      "solution",
+      "journey"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "quote-lead",
+     "from": [
+      "template.md"
+     ],
+     "home": null,
+     "text": "The quotation starts In your words.",
+     "exact": [
+      "In your words:"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "sections",
+     "from": [
+      "template.md"
+     ],
+     "home": null,
+     "text": "Five sections in this order.",
+     "exact": [
+      "What you asked for",
+      "What we will make",
+      "Dates",
+      "Cost",
+      "What we need from you"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "last-line",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": null,
+     "text": "The last line never changes.",
+     "exact": [
+      "If anything here is not what you meant, ring us before you sign it."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "shop-first",
+     "from": [
+      "larkfield-brief.md"
+     ],
+     "home": null,
+     "text": "In this brief visitors come in through the shop, and come back for their tile.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    }
+   ],
+   "questions": [],
+   "passes": [
+    {
+     "id": "10000000-0000-4000-8000-000000000005",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "content",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000006",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "does",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000004",
+     "area": null,
+     "done": true,
+     "stage": "list",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000007",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "rules",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000008",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "ai",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    }
+   ]
+  },
+  {
+   "at": "asked",
+   "row": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "agent",
+    "state": "in_progress",
+    "title": "Client briefs",
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": null,
+    "client_id": "claude-code",
+    "worked_at": "2026-12-18T14:31:00Z",
+    "created_at": "2026-12-18T14:31:00Z",
+    "started_by": null
+   },
+   "units": [
+    {
+     "key": "README.md",
+     "area": "project",
+     "kind": "file",
+     "name": "README.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": true
+    },
+    {
+     "key": "larkfield-brief.md",
+     "area": "project",
+     "kind": "file",
+     "name": "larkfield-brief.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+     "area": "project",
+     "kind": "file",
+     "name": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "skill:SKILL.md",
+     "area": "project",
+     "kind": "file",
+     "name": "skill/SKILL.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "style-guide.md",
+     "area": "project",
+     "kind": "file",
+     "name": "style-guide.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "template.md",
+     "area": "project",
+     "kind": "file",
+     "name": "template.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "price-checker",
+     "area": "project",
+     "kind": "agent",
+     "name": ".claude/agents/price-checker.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    }
+   ],
+   "details": [
+    {
+     "key": "skill-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The skill is called client-brief.",
+     "exact": [
+      "client-brief"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-reads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the template and the style guide before writing.",
+     "exact": [
+      "template.md",
+      "style-guide.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-asks",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "It asks for everything missing in one message, and waits.",
+     "exact": [
+      "Ask for all of it in one message."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-sum",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It works out the total and the 40% and shows the sum outside the brief.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-cuts",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "When it is too long it cuts from What we will make first, and never the quotation.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-rereads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the brief once as the client.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-never",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It never invents a price, a date or something the client said.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "kept-agent",
+     "from": [
+      "price-checker"
+     ],
+     "home": {
+      "in": "price-checker",
+      "how": "carried",
+      "why": null
+     },
+     "text": "Another agent of the builder's, price-checker, runs after this one",
+     "exact": [],
+     "known": "told",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "length",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "400 words at most, tables included.",
+     "exact": [
+      "400 words"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "one-quote",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "One quotation from the call, word for word, or none.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "weekdays",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Dates have the weekday. The year is only at the top and on the day itself.",
+     "exact": [
+      "Tuesday 9 June"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "times",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Times are written 6pm.",
+     "exact": [
+      "6pm"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "no-pence",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Money has no pence.",
+     "exact": [
+      "pence"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "plus-vat",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Plus VAT goes after the total and nowhere else.",
+     "exact": [
+      "plus VAT"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "three-costs",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Three lines of cost, never more.",
+     "exact": [
+      "Three lines"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "four-dates",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The dates table has four rows. The first is the day they say yes, ten days after the brief.",
+     "exact": [
+      "four rows",
+      "ten days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "deposit",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "40% to start.",
+     "exact": [
+      "40%"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "balance",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The rest is due 14 days after.",
+     "exact": [
+      "14 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "valid",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "A brief is valid for 21 days, said at the top beside its number.",
+     "exact": [
+      "21 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "you-and-we",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It says you and we, never the client or the agency.",
+     "exact": [
+      "the client",
+      "the agency"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "banned-words",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five words are never used.",
+     "exact": [
+      "excited",
+      "delighted",
+      "bespoke",
+      "solution",
+      "journey"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "quote-lead",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The quotation starts In your words.",
+     "exact": [
+      "In your words:"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "sections",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five sections in this order.",
+     "exact": [
+      "What you asked for",
+      "What we will make",
+      "Dates",
+      "Cost",
+      "What we need from you"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "last-line",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The last line never changes.",
+     "exact": [
+      "If anything here is not what you meant, ring us before you sign it."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "shop-first",
+     "from": [
+      "larkfield-brief.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "In this brief visitors come in through the shop, and come back for their tile.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "no-bullets",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "No bullet points. A list becomes a table.",
+     "exact": [
+      "bullet points"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "looks"
+    },
+    {
+     "key": "file-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The file is named after the client, in small letters.",
+     "exact": [
+      "-brief.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "data"
+    },
+    {
+     "key": "went-long",
+     "from": [
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The first version was more than 600 words, with an introduction and aims.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "went_wrong"
+    }
+   ],
+   "questions": [
+    {
+     "key": "q-1",
+     "text": "Clients argue with the fourth line of cost. Is that this firm's clients, or should everyone keep to three?",
+     "guess": "Keep everyone to three",
+     "answer": null,
+     "details": [
+      "three-costs"
+     ],
+     "answered_by": null
+    },
+    {
+     "key": "q-2",
+     "text": "Who is it for?",
+     "guess": null,
+     "answer": null,
+     "details": [],
+     "answered_by": null
+    },
+    {
+     "key": "q-3",
+     "text": "Is there anything in it that readers shouldn't see?",
+     "guess": null,
+     "answer": null,
+     "details": [],
+     "answered_by": null
+    }
+   ],
+   "passes": [
+    {
+     "id": "10000000-0000-4000-8000-000000000009",
+     "area": null,
+     "done": true,
+     "stage": "plan",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000010",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "runs",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000005",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "content",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000006",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "does",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000011",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "data",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000012",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "connects",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000013",
+     "area": null,
+     "done": true,
+     "stage": "differences",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000014",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "looks",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000015",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000004",
+     "area": null,
+     "done": true,
+     "stage": "list",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000007",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "rules",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000016",
+     "area": null,
+     "done": true,
+     "stage": "again",
+     "units": [
+      "README.md"
+     ],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000017",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000008",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "ai",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000018",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "went_wrong",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    }
+   ]
+  },
+  {
+   "at": "answered",
+   "row": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "agent",
+    "state": "in_progress",
+    "title": "Client briefs",
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": null,
+    "client_id": "claude-code",
+    "worked_at": "2026-12-18T14:31:00Z",
+    "created_at": "2026-12-18T14:31:00Z",
+    "started_by": null
+   },
+   "units": [
+    {
+     "key": "README.md",
+     "area": "project",
+     "kind": "file",
+     "name": "README.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": true
+    },
+    {
+     "key": "larkfield-brief.md",
+     "area": "project",
+     "kind": "file",
+     "name": "larkfield-brief.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+     "area": "project",
+     "kind": "file",
+     "name": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "skill:SKILL.md",
+     "area": "project",
+     "kind": "file",
+     "name": "skill/SKILL.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "style-guide.md",
+     "area": "project",
+     "kind": "file",
+     "name": "style-guide.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "template.md",
+     "area": "project",
+     "kind": "file",
+     "name": "template.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "price-checker",
+     "area": "project",
+     "kind": "agent",
+     "name": ".claude/agents/price-checker.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    }
+   ],
+   "details": [
+    {
+     "key": "skill-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The skill is called client-brief.",
+     "exact": [
+      "client-brief"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-reads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the template and the style guide before writing.",
+     "exact": [
+      "template.md",
+      "style-guide.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-asks",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "It asks for everything missing in one message, and waits.",
+     "exact": [
+      "Ask for all of it in one message."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-sum",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It works out the total and the 40% and shows the sum outside the brief.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-cuts",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "When it is too long it cuts from What we will make first, and never the quotation.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-rereads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the brief once as the client.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-never",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It never invents a price, a date or something the client said.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "kept-agent",
+     "from": [
+      "price-checker"
+     ],
+     "home": {
+      "in": null,
+      "how": "kept_back",
+      "why": "Kept back by the builder on OpenBuilds: price-checker"
+     },
+     "text": "Another agent of the builder's, price-checker, runs after this one",
+     "exact": [],
+     "known": "told",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "length",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "400 words at most, tables included.",
+     "exact": [
+      "400 words"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "one-quote",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "One quotation from the call, word for word, or none.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "weekdays",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Dates have the weekday. The year is only at the top and on the day itself.",
+     "exact": [
+      "Tuesday 9 June"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "times",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Times are written 6pm.",
+     "exact": [
+      "6pm"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "no-pence",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Money has no pence.",
+     "exact": [
+      "pence"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "plus-vat",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Plus VAT goes after the total and nowhere else.",
+     "exact": [
+      "plus VAT"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "three-costs",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Three lines of cost, never more.",
+     "exact": [
+      "Three lines"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "four-dates",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The dates table has four rows. The first is the day they say yes, ten days after the brief.",
+     "exact": [
+      "four rows",
+      "ten days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "deposit",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "40% to start.",
+     "exact": [
+      "40%"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "balance",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The rest is due 14 days after.",
+     "exact": [
+      "14 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "valid",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "A brief is valid for 21 days, said at the top beside its number.",
+     "exact": [
+      "21 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "you-and-we",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It says you and we, never the client or the agency.",
+     "exact": [
+      "the client",
+      "the agency"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "banned-words",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five words are never used.",
+     "exact": [
+      "excited",
+      "delighted",
+      "bespoke",
+      "solution",
+      "journey"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "quote-lead",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The quotation starts In your words.",
+     "exact": [
+      "In your words:"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "sections",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five sections in this order.",
+     "exact": [
+      "What you asked for",
+      "What we will make",
+      "Dates",
+      "Cost",
+      "What we need from you"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "last-line",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The last line never changes.",
+     "exact": [
+      "If anything here is not what you meant, ring us before you sign it."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "shop-first",
+     "from": [
+      "larkfield-brief.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "In this brief visitors come in through the shop, and come back for their tile.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "no-bullets",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "No bullet points. A list becomes a table.",
+     "exact": [
+      "bullet points"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "looks"
+    },
+    {
+     "key": "file-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The file is named after the client, in small letters.",
+     "exact": [
+      "-brief.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "data"
+    },
+    {
+     "key": "went-long",
+     "from": [
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The first version was more than 600 words, with an introduction and aims.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "went_wrong"
+    }
+   ],
+   "questions": [
+    {
+     "key": "q-1",
+     "text": "Clients argue with the fourth line of cost. Is that this firm's clients, or should everyone keep to three?",
+     "guess": "Keep everyone to three",
+     "answer": "Yes. Keep everyone to three",
+     "details": [
+      "three-costs"
+     ],
+     "answered_by": "builder"
+    },
+    {
+     "key": "q-2",
+     "text": "Who is it for?",
+     "guess": null,
+     "answer": "Us, and anyone who writes up a first call",
+     "details": [],
+     "answered_by": "builder"
+    },
+    {
+     "key": "q-3",
+     "text": "Is there anything in it that readers shouldn't see?",
+     "guess": null,
+     "answer": null,
+     "details": [],
+     "answered_by": null
+    }
+   ],
+   "passes": [
+    {
+     "id": "10000000-0000-4000-8000-000000000009",
+     "area": null,
+     "done": true,
+     "stage": "plan",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000010",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "runs",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000005",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "content",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000006",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "does",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000011",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "data",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000012",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "connects",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000013",
+     "area": null,
+     "done": true,
+     "stage": "differences",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000014",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "looks",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000015",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000004",
+     "area": null,
+     "done": true,
+     "stage": "list",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000007",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "rules",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000016",
+     "area": null,
+     "done": true,
+     "stage": "again",
+     "units": [
+      "README.md"
+     ],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000017",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000008",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "ai",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000018",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "went_wrong",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    }
+   ]
+  },
+  {
+   "at": "drafted",
+   "row": {
+    "id": "10000000-0000-4000-8000-000000000001",
+    "kind": "agent",
+    "state": "drafted",
+    "title": "Client briefs",
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "client_id": "claude-code",
+    "worked_at": "2026-12-18T14:31:00Z",
+    "created_at": "2026-12-18T14:31:00Z",
+    "started_by": null
+   },
+   "units": [
+    {
+     "key": "README.md",
+     "area": "project",
+     "kind": "file",
+     "name": "README.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": true
+    },
+    {
+     "key": "larkfield-brief.md",
+     "area": "project",
+     "kind": "file",
+     "name": "larkfield-brief.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+     "area": "project",
+     "kind": "file",
+     "name": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "skill:SKILL.md",
+     "area": "project",
+     "kind": "file",
+     "name": "skill/SKILL.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "style-guide.md",
+     "area": "project",
+     "kind": "file",
+     "name": "style-guide.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "template.md",
+     "area": "project",
+     "kind": "file",
+     "name": "template.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    },
+    {
+     "key": "price-checker",
+     "area": "project",
+     "kind": "agent",
+     "name": ".claude/agents/price-checker.md",
+     "state": "read",
+     "reason": null,
+     "sha256": null,
+     "read_sha256": null,
+     "nothing_here": false
+    }
+   ],
+   "details": [
+    {
+     "key": "skill-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The skill is called client-brief.",
+     "exact": [
+      "client-brief"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-reads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the template and the style guide before writing.",
+     "exact": [
+      "template.md",
+      "style-guide.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-asks",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "It asks for everything missing in one message, and waits.",
+     "exact": [
+      "Ask for all of it in one message."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-sum",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It works out the total and the 40% and shows the sum outside the brief.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-cuts",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "When it is too long it cuts from What we will make first, and never the quotation.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-rereads",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It reads the brief once as the client.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "skill-never",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It never invents a price, a date or something the client said.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "kept-agent",
+     "from": [
+      "price-checker"
+     ],
+     "home": {
+      "in": null,
+      "how": "kept_back",
+      "why": "Kept back by the builder on OpenBuilds: price-checker"
+     },
+     "text": "Another agent of the builder's, price-checker, runs after this one",
+     "exact": [],
+     "known": "told",
+     "against": [],
+     "decided": null,
+     "subject": "ai"
+    },
+    {
+     "key": "length",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "400 words at most, tables included.",
+     "exact": [
+      "400 words"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "one-quote",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "One quotation from the call, word for word, or none.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "weekdays",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Dates have the weekday. The year is only at the top and on the day itself.",
+     "exact": [
+      "Tuesday 9 June"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "times",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Times are written 6pm.",
+     "exact": [
+      "6pm"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "no-pence",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Money has no pence.",
+     "exact": [
+      "pence"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "plus-vat",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Plus VAT goes after the total and nowhere else.",
+     "exact": [
+      "plus VAT"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "three-costs",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Three lines of cost, never more.",
+     "exact": [
+      "Three lines"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "four-dates",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The dates table has four rows. The first is the day they say yes, ten days after the brief.",
+     "exact": [
+      "four rows",
+      "ten days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "deposit",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "40% to start.",
+     "exact": [
+      "40%"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "balance",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The rest is due 14 days after.",
+     "exact": [
+      "14 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "valid",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "A brief is valid for 21 days, said at the top beside its number.",
+     "exact": [
+      "21 days"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    },
+    {
+     "key": "you-and-we",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "It says you and we, never the client or the agency.",
+     "exact": [
+      "the client",
+      "the agency"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "banned-words",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five words are never used.",
+     "exact": [
+      "excited",
+      "delighted",
+      "bespoke",
+      "solution",
+      "journey"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "quote-lead",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The quotation starts In your words.",
+     "exact": [
+      "In your words:"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "sections",
+     "from": [
+      "template.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Five sections in this order.",
+     "exact": [
+      "What you asked for",
+      "What we will make",
+      "Dates",
+      "Cost",
+      "What we need from you"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "last-line",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The last line never changes.",
+     "exact": [
+      "If anything here is not what you meant, ring us before you sign it."
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "shop-first",
+     "from": [
+      "larkfield-brief.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "In this brief visitors come in through the shop, and come back for their tile.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "content"
+    },
+    {
+     "key": "no-bullets",
+     "from": [
+      "style-guide.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "No bullet points. A list becomes a table.",
+     "exact": [
+      "bullet points"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "looks"
+    },
+    {
+     "key": "file-name",
+     "from": [
+      "skill:SKILL.md"
+     ],
+     "home": {
+      "in": "skill-2",
+      "how": "said",
+      "why": null
+     },
+     "text": "The file is named after the client, in small letters.",
+     "exact": [
+      "-brief.md"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "data"
+    },
+    {
+     "key": "went-long",
+     "from": [
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "The first version was more than 600 words, with an introduction and aims.",
+     "exact": [],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "went_wrong"
+    },
+    {
+     "key": "read-through-1",
+     "from": [
+      "README.md"
+     ],
+     "home": {
+      "in": "first-1",
+      "how": "said",
+      "why": null
+     },
+     "text": "Leave both out.",
+     "exact": [
+      "Leave both out"
+     ],
+     "known": "seen",
+     "against": [],
+     "decided": null,
+     "subject": "rules"
+    }
+   ],
+   "questions": [
+    {
+     "key": "q-1",
+     "text": "Clients argue with the fourth line of cost. Is that this firm's clients, or should everyone keep to three?",
+     "guess": "Keep everyone to three",
+     "answer": "Yes. Keep everyone to three",
+     "details": [
+      "three-costs"
+     ],
+     "answered_by": "builder"
+    },
+    {
+     "key": "q-2",
+     "text": "Who is it for?",
+     "guess": null,
+     "answer": "Us, and anyone who writes up a first call",
+     "details": [],
+     "answered_by": "builder"
+    },
+    {
+     "key": "q-3",
+     "text": "Is there anything in it that readers shouldn't see?",
+     "guess": null,
+     "answer": "The client's name and number",
+     "details": [],
+     "answered_by": "builder_in_chat"
+    }
+   ],
+   "passes": [
+    {
+     "id": "10000000-0000-4000-8000-000000000019",
+     "area": null,
+     "done": false,
+     "stage": "write",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000009",
+     "area": null,
+     "done": true,
+     "stage": "plan",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000010",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "runs",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000005",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "content",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000006",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "does",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000011",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "data",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000012",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": true,
+     "subject": "connects",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000013",
+     "area": null,
+     "done": true,
+     "stage": "differences",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000014",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "looks",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000015",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000004",
+     "area": null,
+     "done": true,
+     "stage": "list",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000007",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "rules",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000016",
+     "area": null,
+     "done": true,
+     "stage": "again",
+     "units": [
+      "README.md"
+     ],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000017",
+     "area": null,
+     "done": true,
+     "stage": "questions",
+     "units": [],
+     "nothing": false,
+     "subject": null,
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {}
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000008",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "ai",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    },
+    {
+     "id": "10000000-0000-4000-8000-000000000018",
+     "area": "project",
+     "done": true,
+     "stage": "read",
+     "units": [
+      "README.md",
+      "larkfield-brief.md",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl",
+      "skill:SKILL.md",
+      "style-guide.md",
+      "template.md",
+      "price-checker"
+     ],
+     "nothing": false,
+     "subject": "went_wrong",
+     "lent_until": "2026-12-18T14:31:00Z",
+     "read_units": {
+      "README.md": "",
+      "template.md": "",
+      "price-checker": "",
+      "skill:SKILL.md": "",
+      "style-guide.md": "",
+      "larkfield-brief.md": "",
+      "sessions:10000000-0000-4000-8000-000000000003.jsonl": ""
+     }
+    }
+   ]
+  }
+ ],
+ "rows": {
+  "builds": [
+   {
+    "id": "10000000-0000-4000-8000-000000000002",
+    "slug": "a-brief-from-a-first-call-0f0db104",
+    "shape": "other",
+    "title": "A brief from a first call",
+    "facets": [],
+    "making": {
+     "sessions": [],
+     "part_labels": "numbers",
+     "workstreams": [
+      {
+       "key": "p1",
+       "name": "The first brief"
+      },
+      {
+       "key": "p2",
+       "name": "The skill"
+      }
+     ],
+     "session_order": [
+      "typed-10000000-0000-4000-8000-000000000020",
+      "typed-10000000-0000-4000-8000-000000000021"
+     ],
+     "sessions_meta": {
+      "typed-10000000-0000-4000-8000-000000000020": {
+       "tool": "claude",
+       "title": "One brief that reads right",
+       "workstream": "p1",
+       "composed_key": "first"
+      },
+      "typed-10000000-0000-4000-8000-000000000021": {
+       "tool": "claude",
+       "title": "The same brief every time",
+       "workstream": "p2",
+       "composed_key": "skill"
+      }
+     }
+    },
+    "status": "draft",
+    "outcome": "Notes from a first call become a client brief of one page, in the same five sections every time. A skill asks for what is missing before it writes.",
+    "currency": "GBP",
+    "group_id": null,
+    "is_brief": false,
+    "live_url": null,
+    "made_for": [
+     "A small design firm that writes a brief after each first call"
+    ],
+    "patterns": [],
+    "post_doc": null,
+    "repo_url": null,
+    "in_review": false,
+    "is_hidden": false,
+    "made_with": [
+     "claude"
+    ],
+    "cost_setup": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "creator_id": "00000000-0000-4000-8000-00000000beef",
+    "like_count": 0,
+    "part_count": null,
+    "save_count": 0,
+    "step_count": null,
+    "updated_at": "2026-12-18T14:31:00Z",
+    "agent_count": null,
+    "created_via": null,
+    "models_used": [],
+    "cost_monthly": null,
+    "hero_node_id": null,
+    "prompt_count": 0,
+    "published_at": null,
+    "rebuild_note": null,
+    "ai_turn_count": 0,
+    "comment_count": 0,
+    "rebuild_count": 0,
+    "rebuild_light": false,
+    "root_build_id": null,
+    "session_count": 0,
+    "worked_models": [],
+    "classification": {},
+    "cover_media_id": null,
+    "solves_node_id": null,
+    "in_review_since": null,
+    "parent_build_id": null,
+    "made_for_topic_id": null,
+    "answers_comment_id": null,
+    "allow_as_post_source": true,
+    "forked_from_event_id": null,
+    "rebuild_first_change": null,
+    "source_title_at_fork": null,
+    "time_to_first_result": null,
+    "source_handle_at_fork": null,
+    "source_content_item_id": null
+   }
+  ],
+  "build_nodes": [
+   {
+    "id": "10000000-0000-4000-8000-000000000022",
+    "note": null,
+    "type": "prompt",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "text": "Turn my notes from a first call into a brief we can send. They are below.\n\nIt fits on one page: 400 words at most, tables included. An earlier version ran past 600 words, with an introduction and aims. Leave both out.\n\nFive sections, in this order: What you asked for, What we will make, Dates, Cost, What we need from you.\n\n- Say \"you\" and \"we\". Never \"the client\" or \"the agency\".\n- No bullet points. If it needs a list, make it a table.\n- Never use the words excited, delighted, bespoke, solution or journey.\n- The first section is about them. End it with one line they said, word for word, after \"In your words:\". If they said nothing worth quoting, leave it out.\n- Dates have the weekday, like Tuesday 9 June. The year is only at the top and on the day itself. Times are 6pm, not 18:00.\n- The dates table has four rows. The first is the day they say yes, ten days after the brief.\n- Three lines of cost, never more. No pence. Put \"plus VAT\" after the total and nowhere else.\n- Ask for {deposit} to start, and the rest {days to pay} after.\n- At the top: the brief's number, its date and how long it is valid, {valid for}.\n- End with: \"If anything here is not what you meant, ring us before you sign it.\"\n\n{your notes}",
+     "reply": "A brief of fewer than 400 words, with a table of dates and a table of costs.",
+     "session": "typed-10000000-0000-4000-8000-000000000020",
+     "variables": [
+      "deposit: What you ask for to start. Ours is 40%",
+      "days to pay: How long after the work the rest is due. Ours is 14 days",
+      "valid for: How long the price holds. Ours is 21 days",
+      "your notes: What you wrote down on the call, prices included"
+     ]
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 0,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "first-1",
+      "sha": "e5c0e0b8adc2097329465ce5e5b05960",
+      "values": {
+       "text": {
+        "source": "written_from_output"
+       },
+       "reply": {
+        "source": "written_from_output"
+       },
+       "variables": {
+        "source": "written_from_output"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000023",
+    "note": null,
+    "type": "prompt",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "text": "The visitor should come in through the shop, not the yard. That's the whole point",
+     "session": "typed-10000000-0000-4000-8000-000000000020"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 1,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "first-2",
+      "sha": "fa28676df6a1a41d36adafac417a8316",
+      "values": {
+       "text": {
+        "source": "quoted"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000024",
+    "note": null,
+    "type": "system_prompt",
+    "title": "client-brief",
+    "is_gap": false,
+    "payload": {
+     "step": true,
+     "text": "---\nname: client-brief\ndescription: Turns notes from a first call into a one-page client brief. Use when someone pastes call notes and asks for a brief.\n---\n\n# Client brief\n\n1. Read `template.md` and `style-guide.md` before writing anything.\n2. From the notes, list what is missing: the date, the number of people, the three costs, one quotation. Ask for all of it in one message. Do not write until it is answered.\n3. Write the brief in the template's order. Do not add or rename a section.\n4. Work out the total and the 40% yourself, and show the sum under the brief so it can be checked. Do not put the sum in the brief.\n5. Count the words. If there are more than 400, cut from \"What we will make\" first. Never cut the quotation.\n6. Read it once as the client. Change any sentence that is about us and not about them.\n7. Save it as `<client>-brief.md`, in small letters.\n\nNever invent a price, a date or something the client said.",
+     "order": 1,
+     "session": "typed-10000000-0000-4000-8000-000000000021"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 1,
+    "parent_id": "10000000-0000-4000-8000-000000000025",
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-2.1",
+      "sha": "04897c62a7215cfca4ae745da92085f3",
+      "values": {
+       "text": {
+        "source": "read_from_file"
+       },
+       "title": {
+        "source": "ai_written"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000026",
+    "note": null,
+    "type": "eval_run",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "cases": [
+      "It never says the client or the agency",
+      "The visitor's evening starts in the shop, and they come back there for the tile they painted"
+     ],
+     "tested": "Count the words and add up the costs yourself.",
+     "passing": "Fewer than 400 words. The three costs add up to the total, and the first payment is 40% of it.",
+     "session": "typed-10000000-0000-4000-8000-000000000020"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 2,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "first-3",
+      "sha": "cd39f4b03fc85b19280803a7219d1a16",
+      "values": {
+       "cases": {
+        "source": "written_from_output"
+       },
+       "tested": {
+        "source": "written_from_output"
+       },
+       "passing": {
+        "source": "written_from_output"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000027",
+    "note": null,
+    "type": "prompt",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "text": "Make this repeatable. From the brief we've just finished, write two files.\n\ntemplate.md: the brief's five sections in order, with what goes in each in curly brackets, and the fixed lines as they are.\nstyle-guide.md: every rule we settled on, one line each.\n\nWe always keep three lines of cost, because people argue with the fourth. Then compare both files with the brief and tell me anything in it that neither explains.",
+     "reply": "Two files, and what the brief does that they don't explain.",
+     "session": "typed-10000000-0000-4000-8000-000000000021"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 3,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-1",
+      "sha": "6bdb06a95563c3023f4cd055667423e5",
+      "values": {
+       "text": {
+        "source": "written_from_output"
+       },
+       "reply": {
+        "source": "written_from_output"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000028",
+    "note": null,
+    "type": "text",
+    "title": "template.md",
+    "is_gap": false,
+    "payload": {
+     "text": "# {What it is} for {client}\n\nBrief {number} · {day and date} · Valid for 21 days\n\n## What you asked for\n\n{Two or three sentences about where they are now. Then what they want, in one sentence. Then one line they said, in quotation marks, starting \"In your words:\".}\n\n## What we will make\n\n{One sentence with what, when and for how many. Then what a visitor or reader goes through, in order. Then what we do.}\n\n## Dates\n\n| By | What happens |\n| --- | --- |\n| {Weekday, day and month} | {What happens, starting with who does it} |\n\n## Cost\n\n| | |\n| --- | --- |\n| Design | |\n| Print | |\n| {The third thing} | |\n| **Total** | **£{total} plus VAT** |\n\nWe ask for 40% to start, which is £{40% of the total}. The rest is due 14 days after {the thing}.\n\n## What we need from you\n\n{One sentence. No list.}\n\nIf anything here is not what you meant, ring us before you sign it.",
+     "order": 1,
+     "heading": "template.md",
+     "made_by": "10000000-0000-4000-8000-000000000027",
+     "session": "typed-10000000-0000-4000-8000-000000000021",
+     "variant": null
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 4,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-1.1",
+      "sha": "4fe5e7299d48383d3b845a7d7ba886ad",
+      "values": {
+       "text": {
+        "source": "read_from_file"
+       },
+       "title": {
+        "source": "ai_written"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000029",
+    "note": null,
+    "type": "text",
+    "title": "style-guide.md",
+    "is_gap": false,
+    "payload": {
+     "text": "# How our briefs read\n\n- 400 words at most, tables included.\n- Say \"you\" and \"we\". Never \"the client\" or \"the agency\".\n- No bullet points. If it needs a list, it needs a table.\n- Never \"excited\", \"delighted\", \"bespoke\", \"solution\" or \"journey\".\n- Say what will happen, not how good it will be.\n- One quotation, from the call, word for word. If they said nothing worth quoting, leave it out.\n- Dates have the weekday: Tuesday 9 June. The year only at the top and on the day itself.\n- Times are 6pm, not 18:00.\n- Money has no pence. \"plus VAT\" goes after the total and nowhere else.\n- Three lines of cost, never more. Clients argue with the fourth.\n- The dates table has four rows. The first is the day they say yes, ten days after the brief.\n- The last line is always the same: \"If anything here is not what you meant, ring us before you sign it.\"",
+     "order": 2,
+     "heading": "style-guide.md",
+     "made_by": "10000000-0000-4000-8000-000000000027",
+     "session": "typed-10000000-0000-4000-8000-000000000021",
+     "variant": null
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 5,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-1.2",
+      "sha": "47e6df4840b9d8e4d812c554a78141df",
+      "values": {
+       "text": {
+        "source": "read_from_file"
+       },
+       "title": {
+        "source": "ai_written"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000025",
+    "note": null,
+    "type": "prompt",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "text": "Now write the skill that does it. Call it client-brief. It reads template.md and style-guide.md before writing anything, and asks for everything that is missing in one message, then waits. I've attached the one we use: keep its steps and its order.",
+     "uses": [
+      {
+       "kind": "output",
+       "node_id": "10000000-0000-4000-8000-000000000028"
+      },
+      {
+       "kind": "output",
+       "node_id": "10000000-0000-4000-8000-000000000029"
+      }
+     ],
+     "reply": "A skill called client-brief that saves each brief as <client>-brief.md, in small letters.",
+     "session": "typed-10000000-0000-4000-8000-000000000021"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 6,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-2",
+      "sha": "940298ae16d42728cd11c04472792cd2",
+      "values": {
+       "text": {
+        "source": "written_from_output"
+       },
+       "reply": {
+        "source": "written_from_output"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000030",
+    "note": null,
+    "type": "manual_step",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "text": "Put the skill in your skills folder as client-brief, with template.md and style-guide.md beside it.",
+     "tool": "Your skills folder",
+     "session": "typed-10000000-0000-4000-8000-000000000021"
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 7,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-3",
+      "sha": "33c63d5bcd1d55b3057bf8115d5a4ab8",
+      "values": {
+       "text": {
+        "source": "written_from_output"
+       },
+       "tool": {
+        "source": "written_from_output"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000031",
+    "note": null,
+    "type": "eval_run",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "cases": [
+      "Notes with no price at all: it asks, and never makes one up",
+      "A brief that is too long is cut from What we will make first, and keeps the quotation"
+     ],
+     "tested": "Start a new chat and give it notes with the date and one price missing.",
+     "passing": "One message that asks for both, and nothing written until you answer. Then a brief under 400 words, with the sum under it and not in it.",
+     "session": "typed-10000000-0000-4000-8000-000000000021",
+     "evidence": "With notes from a different call it asked for the date and the print cost, then wrote the brief."
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 8,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "skill-4",
+      "sha": "8746a84f8e7aa99f3a7b43f509904e3c",
+      "values": {
+       "cases": {
+        "source": "written_from_output"
+       },
+       "tested": {
+        "source": "written_from_output"
+       },
+       "passing": {
+        "source": "written_from_output"
+       },
+       "evidence": {
+        "source": "from_conversation"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   },
+   {
+    "id": "10000000-0000-4000-8000-000000000032",
+    "note": null,
+    "type": "result",
+    "title": null,
+    "is_gap": false,
+    "payload": {
+     "kind": "document",
+     "summary": "Paste your notes and get a brief you can send: under 400 words, five sections, three costs and four dates. If something is missing, it asks first."
+    },
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "event_id": null,
+    "position": 9,
+    "parent_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "source_ref": {
+     "composed": {
+      "key": "result",
+      "sha": "4130dd4bd0e8c7e41d766307df3d28b9",
+      "values": {
+       "summary": {
+        "source": "from_conversation"
+       }
+      }
+     }
+    },
+    "updated_at": "2026-12-18T14:31:00Z",
+    "contributor_id": null
+   }
+  ],
+  "build_sessions": [
+   {
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "position": 0,
+    "collapsed": false,
+    "import_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "session_key": "typed-10000000-0000-4000-8000-000000000020"
+   },
+   {
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "position": 1,
+    "collapsed": false,
+    "import_id": null,
+    "created_at": "2026-12-18T14:31:00Z",
+    "session_key": "typed-10000000-0000-4000-8000-000000000021"
+   }
+  ],
+  "composed_drafts": [
+   {
+    "gaps": [
+     {
+      "text": "The builder's own client and their notes are left out.",
+      "node_id": "10000000-0000-4000-8000-000000000022"
+     },
+     {
+      "text": "The builder kept part of this private",
+      "node_id": null,
+      "breakdown": true
+     }
+    ],
+    "tools": [
+     "claude"
+    ],
+    "counts": {
+     "steps": 7,
+     "pieces": 3,
+     "values": 41,
+     "commands": 0,
+     "sessions": 2,
+     "by_source": {
+      "quoted": 1,
+      "rebuilt": 0,
+      "ai_written": 13,
+      "read_from_file": 3,
+      "from_conversation": 4,
+      "written_from_output": 20
+     },
+     "declared_gaps": 0,
+     "quoted_prompts": 1,
+     "written_prompts": 3
+    },
+    "values": {
+     "title": {
+      "source": "ai_written"
+     },
+     "by_key": {
+      "first-1": {
+       "worked_from": [
+        {
+         "entry": "larkfield-brief.md",
+         "source_id": "src-client-briefs"
+        },
+        {
+         "entry": "style-guide.md",
+         "source_id": "src-client-briefs"
+        },
+        {
+         "entry": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "first-2": {
+       "refs": {
+        "text": {
+         "entry": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+         "record_id": "u10",
+         "source_id": "src-client-briefs"
+        }
+       },
+       "worked_from": [
+        {
+         "entry": "sessions/10000000-0000-4000-8000-000000000003.jsonl",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "first-3": {
+       "worked_from": [
+        {
+         "entry": "larkfield-brief.md",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "skill-1": {
+       "worked_from": [
+        {
+         "entry": "template.md",
+         "source_id": "src-client-briefs"
+        },
+        {
+         "entry": "style-guide.md",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "skill-2": {
+       "worked_from": [
+        {
+         "entry": "skill/SKILL.md",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "skill-3": {
+       "worked_from": [
+        {
+         "entry": "README.md",
+         "source_id": "src-client-briefs"
+        },
+        {
+         "entry": "skill/SKILL.md",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "skill-4": {
+       "worked_from": [
+        {
+         "entry": "skill/SKILL.md",
+         "source_id": "src-client-briefs"
+        }
+       ]
+      },
+      "skill-1.1": {
+       "refs": {
+        "text": {
+         "entry": "template.md",
+         "source_id": "src-client-briefs"
+        }
+       }
+      },
+      "skill-1.2": {
+       "refs": {
+        "text": {
+         "entry": "style-guide.md",
+         "source_id": "src-client-briefs"
+        }
+       }
+      },
+      "skill-2.1": {
+       "refs": {
+        "text": {
+         "entry": "skill/SKILL.md",
+         "source_id": "src-client-briefs"
+        }
+       }
+      }
+     },
+     "result": {
+      "source": "from_conversation"
+     },
+     "approach": "from_output",
+     "made_for": {
+      "source": "from_conversation"
+     },
+     "description": {
+      "source": "ai_written"
+     }
+    },
+    "rebuilt": [],
+    "secrets": [],
+    "skipped": [],
+    "user_id": "00000000-0000-4000-8000-00000000beef",
+    "build_id": "10000000-0000-4000-8000-000000000002",
+    "revision": 5,
+    "client_id": "claude",
+    "ai_written": [],
+    "source_ids": [],
+    "updated_at": "2026-12-18T14:31:00Z",
+    "composed_at": "2026-12-18T14:31:00Z",
+    "composed_by": "Claude",
+    "taken_over_at": null,
+    "writing_since": null,
+    "classification": {
+     "built": [],
+     "stack": [],
+     "method": [],
+     "autonomy": null,
+     "labels_converted": 0
+    },
+    "description_ai": true,
+    "idempotency_key": "doc:32dab418449b4b9b74ab3849bab1cb912d29c1617a2ecb9e0eaa23236b6cd17f"
+   }
+  ]
+ },
+ "composed_line": {
+  "tools": 1,
+  "rebuilt": 0,
+  "approach": "from_output",
+  "sessions": 2,
+  "composed_by": "Claude",
+  "quoted_prompts": 1,
+  "written_prompts": 3
+ }
+}

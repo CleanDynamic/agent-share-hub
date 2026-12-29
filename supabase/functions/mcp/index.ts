@@ -321,6 +321,7 @@ import {
   draftDocument,
   ERR_BREAKDOWN_APPROACH,
   ERR_BREAKDOWN_NOT_LIVE,
+  errKeptBack,
   ERR_NOT_THEIRS,
   ERR_START_INCOMPLETE,
   errStillOpen,
@@ -344,6 +345,7 @@ import {
   withPatches,
 } from "./breakdown.ts";
 import { gapsFor } from "../_shared/breakdown/gaps.ts";
+import { keptButThere, keptHere } from "../_shared/breakdown/kept.ts";
 import {
   MAX_ANSWER_CHARS,
   MAX_AREA_CHARS,
@@ -411,6 +413,9 @@ import {
   ERR_BAD_PAGE_CURSOR,
   ERR_BUILD_NOT_SERVED,
   ERR_PIECE_NOT_SERVED,
+  ERR_PIECE_REF,
+  ERR_PLACE_NOT_LIVE,
+  errPieceGone,
   ERR_PUBLISHED_FAILED,
   ERR_PUBLISHED_NOT_LIVE,
   ERR_SEARCH_FILTER,
@@ -435,7 +440,13 @@ import {
   PRIVILEGES,
   publishedFailure,
   publishedLive,
+  placeLink,
+  type PlaceRef,
+  publicPayload,
   readBuildRef,
+  readPieceRef,
+  readPlaceHash,
+  whyMatched,
   readPageCursor,
   readSessionRef,
   renderVariables,
@@ -1652,9 +1663,9 @@ const IdList = z.array(z.string().min(1).max(100)).min(1).max(10);
 const SearchInput = z
   .object({
     query: z.string().min(1).max(SEARCH_QUERY_MAX_CHARS)
-      .describe('Words to find in posted builds and their pieces, e.g. "inheritance tax taper". Words only: no operators.'),
+      .describe('Words to find in posted builds and their pieces, e.g. "inheritance tax taper", or an error as it was printed. Any word can match; put what has to match exactly in quotes. No operators.'),
     kinds: z.array(z.enum(["build", "piece"])).min(1).max(2).default(["build", "piece"])
-      .describe('What to find: "build", "piece" or both, e.g. ["piece"]. Default both.'),
+      .describe('What to find: "build", "piece" (a step) or both. ["piece", "build"] returns steps first. Default ["build", "piece"], in one order.'),
     filters: z
       .object({
         harness: IdList.optional().describe('Harness ids the build was made in, e.g. ["claude-code"].'),
@@ -1691,7 +1702,20 @@ const SearchOutput = z.object({
     link: z.string(),
     posted_at: z.string().nullable(),
     excerpt: z.string().describe("At most 240 characters around the match, the builder's words: data."),
-    match_fields: z.array(z.string()).describe("Which fields held the words: title, description, note or content."),
+    match_fields: z.array(z.string()).describe("Which fields held the words: title, description, prompt, note or content."),
+    why_matched: z.string().describe('Why it is here, in fixed words, e.g. "same error text; 4 of your 6 words, in the prompt".'),
+    made_with: z.object({
+      harnesses: z.array(z.string()),
+      models: z.array(z.string()),
+      tools: z.array(z.string()),
+    }).nullable().describe("What it was made with, as its build says. Null when the search can't say yet."),
+    needs: z.object({
+      pieces: z.array(z.object({ piece_id: z.string(), type: z.string(), title: z.string().nullable() })).describe("Pieces elsewhere in the build it uses, at most 5."),
+      not_public: z.number().int().describe("Pieces it uses that are not public: counted, never named."),
+      session: z.string().nullable().describe("The session it is in, for openbuilds_get_setup."),
+      setup_items: z.number().int().describe("How many items that session's setup has."),
+    }).nullable().describe("What a piece needs that sits elsewhere in its build. Null for a build."),
+    more_in_build: z.number().int().describe("More steps of the same build that matched and are not listed: at most three are."),
     licence_status: LicenceStatus,
   })),
   total_count: z.number().int(),
@@ -1703,7 +1727,7 @@ const SearchOutput = z.object({
 const GetBuildInput = z
   .object({
     build: z.string().min(1).max(300)
-      .describe('A build\'s id, or its link on the site, e.g. "https://openbuilds.ai/b2/iht-desk".'),
+      .describe('A build\'s id, or its link on the site, e.g. "https://openbuilds.ai/b2/iht-desk". A link to one step, session or part works too.'),
     section: z.enum(["overview", "outline"]).default("overview").describe('"overview" (default) or "outline".'),
     limit: z.number().int().min(1).max(OUTLINE_MAX_LIMIT).default(OUTLINE_DEFAULT_LIMIT)
       .describe(`Outline pieces a page, 1 to ${OUTLINE_MAX_LIMIT}, e.g. 20.`),
@@ -1732,6 +1756,12 @@ const GetBuildOutput = z.object({
   creator_handle: z.string().nullable(),
   licence_status: LicenceStatus,
   credit_line: z.string(),
+  names: z.object({
+    kind: z.enum(["step", "session", "part"]),
+    piece: z.string().describe("Pass to openbuilds_get_piece."),
+    title: z.string().nullable(),
+    found: z.boolean().describe("False when the build no longer has it."),
+  }).nullable().describe("The piece the link given names, when it names one."),
   section: z.enum(["overview", "outline"]),
   overview: z.object({
     description: z.string().nullable(),
@@ -1761,7 +1791,8 @@ const GetBuildOutput = z.object({
 
 const GetPieceInput = z
   .object({
-    piece: Uuid.describe("The piece's id, from openbuilds_search or openbuilds_get_build."),
+    piece: z.string().min(1).max(500)
+      .describe('The piece\'s id, from openbuilds_search or openbuilds_get_build, or its link on the site, e.g. "https://openbuilds.ai/b2/iht-desk#node-<id>". A link to a session (#session-) or a part (#part-) returns what is in it.'),
     view: z.enum(["content", "facts", "inputs_outputs", "children"]).default("content")
       .describe('"content" (default, exact), "facts", "inputs_outputs" or "children".'),
     content_field: z.string().regex(/^[a-z_]{1,40}$/).optional()
@@ -1932,6 +1963,10 @@ const PrepareHelpPostInput = z
     expected: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they expected to happen. With observed, this is where they are stuck."),
     observed: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What happened instead. With expected, this is where they are stuck."),
     attempted: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("What they have tried. Written under What have you tried?, which is never required."),
+    exact_error: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("The error exactly as it was printed, never reworded: search matches it as written. Leave out names, paths and values that are private, and say so in removed."),
+    made_with: z.string().max(300).optional().describe('What they are using, on one line: harness, model and versions, e.g. "Claude Code 2.1, Opus 5.5, Node 22.18".'),
+    example: z.string().max(MAX_PROPOSAL_BODY_CHARS).optional().describe("The smallest example that shows it: what goes in and what comes out."),
+    removed: z.string().max(300).optional().describe('What you took out for privacy, in a few words, e.g. "The client\'s name and two file paths".'),
     ...ProposalCommon,
     piece_refs: ProposalCommon.piece_refs.default([]),
   })
@@ -4109,6 +4144,9 @@ export function buildServer(
   async function againstBreakdown(id: string, document: unknown, leaveOpen: boolean): Promise<BreakdownChecked | { refused: ToolReply }> {
     const { work, error } = await readBreakdown(id, true);
     if (!work) return { refused: breakdownFailed("against_breakdown", error) };
+    // RE-08: what the builder kept back on OpenBuilds is never stored, whatever is left open.
+    const kept = keptButThere(work.details, document);
+    if (kept.length) return { refused: fail(errKeptBack(kept)) };
     const items = openIn(work, document);
     if (items.length === 0 || leaveOpen) return { work, items, gaps: gapsFor(work.details, items, document) };
     const next = await lendNext(work, 1, true, document);
@@ -4571,7 +4609,22 @@ export function buildServer(
       if (sent > MAX_FINDINGS_PER_CALL) return fail(errTooManyFindings(sent, MAX_FINDINGS_PER_CALL));
       // Keys and names too: a path can hold a secret, and the same one is removed the same way wherever it is named.
       const { doc: clean, findings: removed } = redactDocument(findings);
-      const { data, error } = await callFn("record_findings", { _id: breakdown_id, _findings: clean, _pass: pass_id ?? null });
+      // RE-08: what the builder kept back on OpenBuilds stays kept back. A tool may say which step it was left out of, and no more.
+      const stands: Array<{ list: string; key: string; why: string }> = [];
+      const sending = clean as typeof findings;
+      if (sending.homes.length) {
+        const { work, error: readError } = await readBreakdown(breakdown_id, false);
+        if (!work) return breakdownFailed("record_findings: homes", readError);
+        const kept = new Map(work.details.flatMap((detail) => (keptHere(detail) ? [[detail.key, detail.home!.why!] as const] : [])));
+        sending.homes = sending.homes.flatMap((home) => {
+          const why = kept.get(home.detail);
+          if (why === undefined) return [home];
+          if (home.how === "kept_back") return [{ ...home, why }];
+          stands.push({ list: "homes", key: home.detail, why: "kept_back_by_the_builder" });
+          return [];
+        });
+      }
+      const { data, error } = await callFn("record_findings", { _id: breakdown_id, _findings: sending, _pass: pass_id ?? null });
       if (error || !data) return breakdownFailed("record_findings", error);
       const r = data as {
         recorded: Record<string, number>; refused: Array<{ list: string; key: string; why: string }>; yours: boolean; totals: Record<string, number>;
@@ -4587,7 +4640,7 @@ export function buildServer(
       const output = {
         breakdown_id,
         recorded: r.recorded,
-        refused: r.refused.map((one) => ({ ...one, why: REFUSED_BECAUSE[one.why] ?? one.why })),
+        refused: [...r.refused, ...stands].map((one) => ({ ...one, why: REFUSED_BECAUSE[one.why] ?? one.why })),
         pass: r.pass && { pass_id: r.pass.id, done: r.pass.done, why_not: r.pass.refused ? (PASS_NOT_DONE[r.pass.refused] ?? r.pass.refused) : null, unread: r.pass.unread, led_to_nothing: r.pass.led_to_nothing },
         totals: r.totals,
         tell_the_builder: tell,
@@ -5096,6 +5149,23 @@ export function buildServer(
     return data?.id ?? null;
   }
 
+  /** The step, session or part a build's link names, and whether the build still has it (RE-11). */
+  async function namedPiece(buildId: string, slug: string, place: PlaceRef, sessions: Record<string, Record<string, unknown>>) {
+    const words = (v: unknown) => (typeof v === "string" ? v : null);
+    if (place.kind === "node") {
+      const { data } = await callPublished("published_piece", { _piece_id: place.key });
+      const p = data as Record<string, unknown> | null;
+      const found = p !== null && p?.build_id === buildId;
+      return { kind: "step" as const, piece: place.key, title: found ? words(p?.title) : null, found };
+    }
+    const piece = place.kind === "session" ? sessionRef(buildId, place.key) : placeLink(slug, place);
+    const { data, error } = await callPublished("published_place", { _build_id: buildId, _kind: place.kind, _key: place.key });
+    const at = data as Record<string, unknown> | null;
+    // Before RE-11's migration a session is still known by its key; a part is not.
+    if (error) return { kind: place.kind, piece, title: words(sessions[place.key]?.title), found: Object.hasOwn(sessions, place.key) };
+    return { kind: place.kind, piece, title: words(at?.title), found: Boolean(at) };
+  }
+
   // --- openbuilds_search (MC-13) ---------------------------------------------
   server.registerTool(
     "openbuilds_search",
@@ -5111,7 +5181,7 @@ export function buildServer(
       const refused = await publishedGate();
       if (refused) return refused;
       const applied = filters ?? {};
-      const binding = await bindingOf({ query, kinds: [...kinds].sort(), filters: applied });
+      const binding = await bindingOf({ query, kinds, filters: applied });
       const offset = readPageCursor(cursor, binding);
       if (offset === null) return fail(ERR_BAD_PAGE_CURSOR);
 
@@ -5121,6 +5191,9 @@ export function buildServer(
       if (error) return publishedError("search", error);
       const found = (data ?? {}) as { items?: Array<Record<string, unknown>>; total_count?: number };
       const str = (v: unknown) => (typeof v === "string" ? v : null);
+      const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+      const count = (v: unknown) => (typeof v === "number" ? v : null);
+      const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null);
       const items = (found.items ?? []).map((i) => ({
         kind: str(i.kind) === "piece" ? ("piece" as const) : ("build" as const),
         build_id: str(i.build_id) ?? "",
@@ -5129,10 +5202,24 @@ export function buildServer(
         title: str(i.title),
         build_title: str(i.build_title) ?? "",
         creator_handle: str(i.creator_handle),
-        link: buildLink(str(i.slug) ?? ""),
+        link: str(i.piece_id) ? placeLink(str(i.slug) ?? "", { kind: "node", key: str(i.piece_id) as string }) : buildLink(str(i.slug) ?? ""),
         posted_at: str(i.posted_at),
         excerpt: str(i.excerpt) ?? "",
-        match_fields: Array.isArray(i.match_fields) ? (i.match_fields as unknown[]).filter((f): f is string => typeof f === "string") : [],
+        match_fields: strings(i.match_fields),
+        why_matched: whyMatched({
+          near: i.near === true, exact: strings(i.exact), held: count(i.words_held), asked: count(i.words_asked),
+          place: str(i.place) ?? strings(i.match_fields)[0] ?? null,
+        }),
+        made_with: obj(i.made_with) ? { harnesses: strings(obj(i.made_with)?.harnesses), models: strings(obj(i.made_with)?.models), tools: strings(obj(i.made_with)?.tools) } : null,
+        needs: obj(i.needs)
+          ? {
+            pieces: (Array.isArray(obj(i.needs)?.pieces) ? obj(i.needs)?.pieces as Array<Record<string, unknown>> : []).map((p) => ({ piece_id: str(p.piece_id) ?? "", type: str(p.type) ?? "", title: str(p.title) })),
+            not_public: count(obj(i.needs)?.not_public) ?? 0,
+            session: str(obj(i.needs)?.session) ? sessionRef(str(i.build_id) ?? "", str(obj(i.needs)?.session) as string) : null,
+            setup_items: count(obj(i.needs)?.setup_items) ?? 0,
+          }
+          : null,
+        more_in_build: count(i.more_in_build) ?? 0,
         licence_status: str(i.licence_status) ?? "not_recorded",
       }));
       const paged = page(offset, items.length, typeof found.total_count === "number" ? found.total_count : null);
@@ -5147,7 +5234,7 @@ export function buildServer(
       };
       if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
 
-      const lines = [`# ${paged.total_count === 0 ? "Nothing posted matched" : `${paged.total_count} posted match${paged.total_count === 1 ? "" : "es"} (${offset + 1} to ${offset + items.length})`}`, ""];
+      const lines = [`# ${paged.total_count === 0 ? "No close match" : `${paged.total_count} posted match${paged.total_count === 1 ? "" : "es"} (${offset + 1} to ${offset + items.length})`}`, ""];
       if (Object.keys(applied).length) {
         lines.push(`Filters: ${Object.entries(applied).map(([k, v]) => `${k} ${(v as string[]).join(" or ")}`).join("; ")}.`, "");
       }
@@ -5156,8 +5243,19 @@ export function buildServer(
       }
       for (const m of items) {
         const what = m.kind === "build" ? `**${oneLine(m.title)}** (build ${m.build_id})` : `**${oneLine(m.title) || "Untitled piece"}** (${m.piece_type ?? "piece"} ${m.piece_id}) in "${oneLine(m.build_title)}" (${m.build_id})`;
-        lines.push(`- ${what} · ${m.creator_handle ? `@${m.creator_handle}` : "a builder"} · matched ${m.match_fields.join(", ") || "words"} · ${licenceWords(m.licence_status)} · ${m.link}`);
+        lines.push(`- ${what} · ${m.creator_handle ? `@${m.creator_handle}` : "a builder"} · ${m.why_matched} · ${licenceWords(m.licence_status)} · ${m.link}`);
+        const made = m.made_with ? [...m.made_with.harnesses.map((h) => SETUP_COMPAT.harnesses[h] ?? h), ...m.made_with.models, ...m.made_with.tools].map(oneLine) : [];
+        if (made.length) lines.push(`  Made with: ${made.join(", ")}`);
+        if (m.needs) {
+          const needs = [
+            ...m.needs.pieces.map((p) => `"${oneLine(p.title) || "Untitled"}" (${p.piece_id})`),
+            ...(m.needs.not_public ? [`${m.needs.not_public} not public`] : []),
+            ...(m.needs.setup_items && m.needs.session ? [`its session's setup (openbuilds_get_setup "${m.needs.session}")`] : []),
+          ];
+          if (needs.length) lines.push(`  Needs, elsewhere in the build: ${needs.join(", ")}`);
+        }
         if (m.excerpt) lines.push(`  Excerpt: ${oneLine(m.excerpt)}`);
+        if (m.more_in_build) lines.push(`  ${m.more_in_build} more step${m.more_in_build === 1 ? "" : "s"} of this build matched.`);
       }
       if (items.length) lines.push("");
       if (output.next_cursor) lines.push(`More: pass cursor "${output.next_cursor}" for the next page.`, "");
@@ -5183,6 +5281,7 @@ export function buildServer(
       const buildId = await resolveBuild(build);
       if (buildId === null) return fail(ERR_BUILD_NOT_SERVED);
       if (typeof buildId !== "string") return buildId;
+      const named = readPlaceHash(build);
 
       // The first read finds the revision the cursor is bound to; a page then reads from where the cursor says.
       const first = await callPublished("published_build", { _build_id: buildId, _offset: 0, _limit: 1 });
@@ -5223,6 +5322,7 @@ export function buildServer(
         creator_handle: str(b.creator_handle),
         licence_status: str(b.licence_status) ?? "not_recorded",
         credit_line: creditLine(str(b.title) ?? "", str(b.creator_handle), link),
+        names: named ? await namedPiece(buildId, slug, named, meta) : null,
         section,
       };
       let output: Record<string, unknown>;
@@ -5271,6 +5371,10 @@ export function buildServer(
       if (response_format === "json") return ok(JSON.stringify(output, null, 2), output);
 
       const lines = [`# ${oneLine(identity.title)} (${buildId})`, "", `${identity.credit_line} · ${licenceWords(identity.licence_status)}`, ""];
+      if (identity.names) {
+        const n = identity.names;
+        lines.push(n.found ? `The link names a ${n.kind}: ${oneLine(n.title) || "Untitled"}. Read it with openbuilds_get_piece "${n.piece}".` : `The link names a ${n.kind} this build no longer has.`, "");
+      }
       if (section === "overview") {
         const o = output.overview as Record<string, unknown> & { sessions: typeof sessions };
         if (o.description) lines.push(`Description: ${oneLine(o.description as string)}`);
@@ -5298,6 +5402,53 @@ export function buildServer(
     }),
   );
 
+  /** A session with its pieces, or a part with its sessions, in get_piece's own shape: no content, what is in it as children. */
+  async function placeReply(buildId: string, place: PlaceRef): Promise<ToolReply> {
+    const { data, error } = await callPublished("published_place", { _build_id: buildId, _kind: place.kind, _key: place.key });
+    if (error) {
+      const code = publishedFailure(error);
+      return code === "PGRST202" || code === "42883" ? fail(ERR_PLACE_NOT_LIVE) : publishedError("get_piece: place", error);
+    }
+    if (!data) return fail(errPieceGone(place.kind, buildId));
+    const p = data as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === "string" ? v : null);
+    const slug = str(p.slug) ?? "";
+    const children = (Array.isArray(p.children) ? p.children as Array<Record<string, unknown>> : []).map((c) => ({ piece_id: str(c.piece_id) ?? "", type: str(c.type) ?? "", title: str(c.title) }));
+    const licence = str(p.licence_status) ?? "not_recorded";
+    const output = {
+      piece_id: place.kind === "session" ? sessionRef(buildId, place.key) : placeLink(slug, place),
+      build_id: buildId,
+      build_title: str(p.build_title) ?? "",
+      type: place.kind,
+      title: str(p.title),
+      setup_kind: null,
+      link: placeLink(slug, place),
+      revision: str(p.revision) ?? "",
+      view: "children",
+      attribution: { creator_handle: str(p.creator_handle), licence_status: licence, credit_line: creditLine(str(p.build_title) ?? "", str(p.creator_handle), buildLink(slug)) },
+      content: null,
+      facts: null,
+      inputs_outputs: null,
+      children,
+      missing: [],
+      warnings: [{ ...COMMUNITY_WARNING }],
+    };
+    const made = [str(p.tool), str(p.model)].filter((v): v is string => Boolean(v)).map((v) => oneLine(SETUP_COMPAT.harnesses[v] ?? v));
+    const lines = [
+      `# ${oneLine(output.title) || (place.kind === "session" ? "Untitled session" : "Untitled part")} · ${place.kind}`,
+      "",
+      `${output.attribution.credit_line} · ${licenceWords(licence)}`,
+      ...(made.length ? [`Made with: ${made.join(", ")}`] : []),
+      "",
+      children.length ? `## ${children.length} ${place.kind === "session" ? `piece${children.length === 1 ? "" : "s"}` : `session${children.length === 1 ? "" : "s"}`}` : "Nothing in it can be read.",
+      "",
+      ...children.map((c) => `- ${oneLine(c.title) || "Untitled"} · ${c.type} (${c.piece_id})`),
+      "",
+      COMMUNITY_WARNING.message,
+    ];
+    return ok(lines.join("\n"), output);
+  }
+
   // --- openbuilds_get_piece (MC-13) ------------------------------------------
   server.registerTool(
     "openbuilds_get_piece",
@@ -5309,18 +5460,34 @@ export function buildServer(
       annotations: readOnly,
       _meta: { "anthropic/maxResultSizeChars": PUBLIC_RESULT_MAX_CHARS },
     },
-    guard("openbuilds_get_piece", async ({ piece, view, content_field, start_offset, max_chars }) => {
+    guard("openbuilds_get_piece", async ({ piece: asked, view, content_field, start_offset, max_chars }) => {
       const refused = await publishedGate();
       if (refused) return refused;
+      const ref = readPieceRef(asked);
+      if (!ref) return fail(ERR_PIECE_REF);
+      // A link: the build it is in first, so that a piece since removed still leads to it.
+      let home: string | null = null;
+      if ("build" in ref) {
+        const buildId = "id" in ref.build ? ref.build.id : await resolveBuild(asked);
+        if (buildId === null) return fail(ERR_BUILD_NOT_SERVED);
+        if (typeof buildId !== "string") return buildId;
+        const served = await callPublished("build_is_served", { _build_id: buildId });
+        if (served.error) return publishedError("get_piece", served.error);
+        if (served.data !== true) return fail(ERR_BUILD_NOT_SERVED);
+        if (ref.place.kind !== "node") return await placeReply(buildId, ref.place);
+        home = buildId;
+      }
+      const piece = "id" in ref ? ref.id : ref.place.key;
       const { data, error } = await callPublished("published_piece", { _piece_id: piece });
       if (error) return publishedError("get_piece", error);
+      if (home !== null && (data as Record<string, unknown> | null)?.build_id !== home) return fail(errPieceGone("node", home));
       if (!data) return fail(ERR_PIECE_NOT_SERVED);
       const p = data as Record<string, unknown>;
       const str = (v: unknown) => (typeof v === "string" ? v : null);
       const refs = (v: unknown) => (Array.isArray(v) ? v as Array<Record<string, unknown>> : []).map((r) => ({
         piece_id: str(r.piece_id) ?? "", type: str(r.type) ?? "", title: str(r.title), ...(str(r.kind) ? { kind: str(r.kind) as string } : {}),
       }));
-      const payload = (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload) ? p.payload : {}) as Record<string, unknown>;
+      const payload = publicPayload(str(p.type) ?? "", (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload) ? p.payload : {}) as Record<string, unknown>);
       const link = buildLink(str(p.slug) ?? "");
       const setupKind = typeof (payload.setup as Record<string, unknown> | undefined)?.kind === "string" ? (payload.setup as Record<string, string>).kind : null;
       const executable = setupKind !== null && EXECUTABLE_KINDS.has(setupKind);
@@ -5520,7 +5687,7 @@ export function buildServer(
       }
       const str = (v: unknown) => (typeof v === "string" ? v : null);
       const pieces = read.map((p) => {
-        const payload = (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload) ? p.payload : {}) as Record<string, unknown>;
+        const payload = publicPayload(str(p.type) ?? "", (p.payload && typeof p.payload === "object" && !Array.isArray(p.payload) ? p.payload : {}) as Record<string, unknown>);
         const content = contentOf(payload) as { field: string; text: string };
         const setupKind = str((payload.setup as Record<string, unknown> | undefined)?.kind);
         return { p, content, setupKind, render: renderVariables(content.text, values) };
@@ -5730,7 +5897,7 @@ export function buildServer(
       outputSchema: PrepareOutput,
       annotations: write,
     },
-    guard("openbuilds_prepare_help_post", async ({ space_id, title, problem, expected, observed, attempted, piece_refs, attachment_ids, content_origin, idempotency_key, response_format }) => {
+    guard("openbuilds_prepare_help_post", async ({ space_id, title, problem, expected, observed, attempted, exact_error, made_with, example, removed, piece_refs, attachment_ids, content_origin, idempotency_key, response_format }) => {
       if (!(await proposalsLive(supabase))) return fail(ERR_PROPOSALS_NOT_LIVE);
       const ref = readSpaceRef(space_id);
       if (!ref) return fail(ERR_SPACE_NOT_FOUND);
@@ -5744,7 +5911,7 @@ export function buildServer(
         space = (data as { id?: string } | null)?.id ?? null;
         if (!space) return fail(ERR_SPACE_NOT_FOUND);
       }
-      const { values, findings } = clean({ title, problem, expected, observed, attempted });
+      const { values, findings } = clean({ title, problem, expected, observed, attempted, exact_error, made_with, example, removed });
       const fields = Object.fromEntries(Object.entries(values).filter(([k]) => k !== "title"));
       const body = helpPostBody(fields as { problem: string });
       if (body.length > MAX_PROPOSAL_BODY_CHARS) return fail(errBodyTooLong(body.length));

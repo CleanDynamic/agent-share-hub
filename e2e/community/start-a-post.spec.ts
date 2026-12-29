@@ -58,5 +58,32 @@ for (const size of SIZES) {
       expect(String(world.created.rpc[0].body)).toContain("On localhost, sign-up works.");
       expect(String(world.created.rpc[0].body)).not.toContain("My Lovable app");
     });
+
+    test("RE-11: Ask for help takes the exact error and more, each shown under its own label", async ({ page }) => {
+      const world = obWorld();
+      await installWorld(page, world, { signedIn: true });
+      await page.goto("/openbuilds/spaces/apps-and-coding");
+      await page.getByRole("button", { name: "Start a post" }).first().click({ timeout: 30_000 });
+      const window = page.getByRole("dialog", { name: "Start a post" });
+      await window.getByRole("radio", { name: /^Ask for help/ }).check();
+      await window.getByRole("textbox", { name: "What is your post about?" }).fill("The importer will not start");
+      await window.getByRole("textbox", { name: /^What are you trying to do/ }).fill("It should read the sheet. It stops at once.");
+      await window.getByRole("button", { name: "Add more detail" }).click();
+      const error = window.getByRole("textbox", { name: /^The exact error/ });
+      await expect(error).toBeFocused();
+      if (size.width < 768) expect((await error.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await page.screenshot({ path: `test-results/community/re11-more-detail-${size.name}.png` });
+      const said = "Error [ERR_MODULE_NOT_FOUND]: Cannot find module ./src/lib/orders.ts";
+      await error.fill(said);
+      await window.getByRole("textbox", { name: /^Made with/ }).fill("Claude Code 2.1, Opus 5.5, Node 22.18");
+      await window.getByRole("textbox", { name: /^An example/ }).fill("npm start");
+      await window.getByRole("textbox", { name: /^Taken out for privacy/ }).fill("The client's name");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await window.getByRole("button", { name: "Post", exact: true }).click();
+      await expect.poll(() => world.created.rpc.length).toBe(1);
+      expect(String(world.created.rpc[0].body)).toBe(
+        `What are you trying to do, and where are you stuck?\nIt should read the sheet. It stops at once.\n\nThe exact error\n${said}\n\nMade with\nClaude Code 2.1, Opus 5.5, Node 22.18\n\nAn example\nnpm start\n\nTaken out for privacy\nThe client's name`,
+      );
+    });
   });
 }

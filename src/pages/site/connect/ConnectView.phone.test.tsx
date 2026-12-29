@@ -37,9 +37,13 @@ describe("ConnectView on a phone", () => {
     draw();
     expect(within(screen.getByRole("list", { name: "What it may do" })).getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByRole("heading", { level: 2, name: "Ask your AI" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy “Put this on OpenBuilds.ai”" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy “Put this on OpenBuilds.ai so someone else can make it”" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Coding tools: add the plugin" })).toBeInTheDocument();
-    expect(screen.getByTestId("plugin-command").textContent).toBe("claude plugin install openbuilds");
+    const [claude, codex] = screen.getAllByTestId("plugin-command").map((code) => code.textContent);
+    expect(claude).toBe("claude plugin marketplace add CleanDynamic/agent-share-hub --sparse .claude-plugin integrations/openbuilds-plugin\nclaude plugin install openbuilds@openbuilds");
+    expect(codex).toBe("codex plugin marketplace add CleanDynamic/agent-share-hub --sparse .agents/plugins --sparse integrations/openbuilds-plugin\ncodex plugin add openbuilds@openbuilds");
+    expect(screen.getByRole("button", { name: "Copy both lines for Claude Code" })).toBeInTheDocument();
+    expect(screen.getByText("/openbuilds make")).toBeInTheDocument();
   });
 
   it("switches tool from pills", () => {

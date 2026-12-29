@@ -555,6 +555,8 @@ export interface DetailsPanelProps extends DetailsHandlers {
   empty?: ReactNode;
   /** MC-06: the selected tile's text was written by this connected tool: "Written by Claude" above it. Absent: no tag. */
   writtenBy?: { tool: string | null } | null;
+  /** RE-09: above a prompt written from the finished project: its tag, its details, and what an edit took out. */
+  fromOutput?: ReactNode;
   /** TR-10 Part 3: what was said about the selected piece on the posted build, oldest first. */
   comments?: readonly PieceComment[];
   /** AG-05: open the Check window on an agent, with the model that reviewed it. Absent: not offered. */
@@ -1017,7 +1019,7 @@ export function DetailsLoading() {
 /** AG-07: what an agent or a team says beyond its four blocks, behind one link. SV-28: its handoffs, unmatched mentions and trust boundary are worked out in their own chunk. */
 const AgentTeamDetails = lazy(() => import("./AgentTeamDetails"));
 
-export function DetailsPanel({ view, comments, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, onAddReviewer, onAnswer }: DetailsPanelProps) {
+export function DetailsPanel({ view, comments, colour = null, build, onEdit, plan, onSelect, onOpenPrompt, empty, writtenBy, fromOutput, onAddReviewer, onAnswer }: DetailsPanelProps) {
   if (!view) return <DetailsFade view={null}>{empty ? <div>{empty}</div> : <p style={{ ...EMPTY, userSelect: "none" }}>{DETAILS_COPY.empty}</p>}</DetailsFade>;
   /* CA-24 P1: a selection that is still loading is six lines of building blocks, scaled to Details' width. */
   if (view.kind === "session" && view.status === "loading") return <DetailsLoading />;
@@ -1025,6 +1027,7 @@ export function DetailsPanel({ view, comments, colour = null, build, onEdit, pla
     <DetailsFade view={view}>
       <div data-testid="details-panel" data-kind={view.kind} style={{ ...COLUMN, fontSize: textStep.body }}>
         {writtenBy ? <div style={{ display: "flex", marginBottom: 12 }}><WrittenByTag tool={writtenBy.tool} /></div> : null}
+        {fromOutput}
         <Body
           view={view}
           comments={comments}

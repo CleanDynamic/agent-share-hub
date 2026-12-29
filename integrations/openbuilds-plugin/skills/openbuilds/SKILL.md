@@ -106,7 +106,7 @@ The bundle folder holds `manifest.json`, `entries/` (every file, secrets removed
 
 ## Ask before sending
 
-Say what will be sent, to which account, and as what: raw, composed, or both. Wait for a yes. "Send this raw" means raw. "Put this on OpenBuilds" means compose a draft; ask whether to send the raw sessions with it (the default is both).
+Say what will be sent, to which account, and as what: raw, composed, or both. Wait for a yes. "Send this raw" means raw. "Put this on OpenBuilds so someone else can make it" means make a build from something finished, above. "Put this on OpenBuilds" about a session means compose a draft; ask whether to send the raw sessions with it (the default is both).
 
 ## Send raw
 

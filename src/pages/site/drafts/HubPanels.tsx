@@ -9,22 +9,22 @@
    be changed), its reads this week (once MC-08's log is there), what it sent, and Disconnect, which blocks the tool and
    revokes its grant and leaves what it sent in the builder's Sources. */
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/brand/Button";
 import { SwitchRow } from "@/components/connect/PermissionSwitches";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useIsPhone } from "@/components/shell/useMinWidth";
 import type { DraftListItem } from "@/lib/build/drafts";
 import { SWITCHES, type HubData, type HubGroup, type HubTool, type Scope } from "@/lib/build/hub";
 import { MENU_ITEM_CLASS } from "@/lib/theme/controls";
 import { r } from "@/lib/theme/radius";
 import { t } from "@/lib/theme/tokens";
-import { DM_MONO, FIGTREE } from "@/lib/theme/type";
+import { DM_MONO } from "@/lib/theme/type";
 
 import { TextButton } from "./DraftsFrame";
 import type { ConfirmDialogComponent } from "./DraftsPhone";
+import { HubSheet, NEW_TAB, label, sub } from "./hubPieces";
 import { draftTitle } from "./draftsModel";
 import {
   HUB_COPY,
@@ -44,31 +44,7 @@ import {
   sourceTitle,
 } from "./hubModel";
 
-const sub: CSSProperties = { fontSize: 13, lineHeight: "18px", color: t.label };
-/** A connected tool opens in its own tab: the anchor `Button` draws carries these through. */
-const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as object;
-const label: CSSProperties = { margin: 0, fontSize: 13, fontWeight: 600, lineHeight: "18px", color: t.text };
 const rule: CSSProperties = { borderTop: `1px solid ${t.control}`, paddingTop: 12 };
-
-/** The sheet both panels sit in: 560 wide on a desktop (as the picture), the whole width on a phone. */
-function HubSheet({ open, onClose, title, description, testId, children }: { open: boolean; onClose: () => void; title: string; description: string; testId: string; children: ReactNode }) {
-  const phone = useIsPhone();
-  return (
-    <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <SheetContent
-        side="right"
-        data-testid={testId}
-        style={{ width: phone ? "100%" : 560, maxWidth: "100%", padding: "20px 24px", overflowY: "auto", fontFamily: FIGTREE, color: t.text, display: "flex", flexDirection: "column", gap: 16 }}
-      >
-        <div style={{ paddingRight: 24 }}>
-          <SheetTitle style={{ margin: 0, fontFamily: FIGTREE, fontSize: 20, fontWeight: 600, lineHeight: "24px", color: t.text }}>{title}</SheetTitle>
-          <SheetDescription style={{ ...sub, marginTop: 4 }}>{description}</SheetDescription>
-        </div>
-        {children}
-      </SheetContent>
-    </Sheet>
-  );
-}
 
 /* ── a group ── */
 

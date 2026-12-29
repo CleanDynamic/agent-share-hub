@@ -22,6 +22,7 @@
 // does the swap: it parks both rows before placing them, because the unique
 // index on (build_id, parent_id, position) is not deferrable.
 
+import { wordsChanged } from "./promptWords";
 import { withMainModel } from "./stepModels";
 import type { ReplyKind } from "./replyKind";
 import { namedFilesOf } from "./attachments";
@@ -175,7 +176,7 @@ export async function savePromptText(node: BuildNode, text: string): Promise<Bui
   const kept = shiftRanges(before, text, changesOf(payload, before));
   if (kept.length > 0) payload.changes = kept as unknown as Json;
   else delete payload.changes;
-  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+  return upsertNode({ ...nodeRow(node), ...wordsChanged(node.source_ref, before, text), payload: payload as Json });
 }
 
 /**
@@ -185,7 +186,7 @@ export async function savePromptText(node: BuildNode, text: string): Promise<Bui
 export async function takeSuggestion(node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null }, credit: Record<string, unknown>): Promise<BuildNode> {
   const payload = withWords("takeSuggestion", node, words);
   payload.credit = credit as unknown as Json;
-  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+  return upsertNode({ ...nodeRow(node), ...wordsChanged(node.source_ref, promptText(node), words.text), payload: payload as Json });
 }
 
 /**
@@ -196,7 +197,7 @@ export async function takeSuggestion(node: BuildNode, words: { text?: string; mo
 export async function takeSourceChange(node: BuildNode, words: { text?: string; model?: string | null; tool?: string | null } | null, answer: Record<string, unknown>): Promise<BuildNode> {
   const payload = words ? withWords("takeSourceChange", node, words) : { ...payloadOf(node) };
   Object.assign(payload, answer);
-  return upsertNode({ ...nodeRow(node), payload: payload as Json });
+  return upsertNode({ ...nodeRow(node), ...wordsChanged(node.source_ref, promptText(node), words?.text), payload: payload as Json });
 }
 
 /** A node's payload with taken words, model and tool in it (Use this, and a source's change). */

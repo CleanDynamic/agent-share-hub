@@ -95,6 +95,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, o
   const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [differs, setDiffers] = useState(false);
+  const [detail, setDetail] = useState(false);
   // What the reader just added is shown from the file itself until it has an address of its own.
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const picked = useRef(restored !== undefined);
@@ -122,6 +123,19 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, o
   // CN-04: the first attached build whose address is known: its steps come first when a reference is typed.
   const buildSlug = draft.attachments.flatMap(({ input }) => ("buildId" in input && input.buildId ? [work.builds.get(input.buildId)?.slug ?? null] : [])).find(Boolean) ?? null;
   const home = postable.find((space) => draft.spaceIds.includes(space.id)) ?? null;
+  const showDetail = () => {
+    setDetail(true);
+    // The link goes when it is pressed: the first field it brings takes the focus.
+    const key = more[0]?.key;
+    window.setTimeout(() => {
+      const field = document.getElementById(`np-${key}`);
+      field?.focus({ preventScroll: true });
+      // Only the window's own content moves: `scrollIntoView` would shift its frame as well, and leave the field under the footer.
+      let body = field?.parentElement ?? null;
+      while (body && !/auto|scroll/.test(getComputedStyle(body).overflowY)) body = body.parentElement;
+      if (field && body) body.scrollTop += field.getBoundingClientRect().top - body.getBoundingClientRect().top - body.clientHeight / 3;
+    }, 0);
+  };
   const change = (patch: Partial<NewPostDraft>) => {
     setNotice(null);
     // What the check found belongs to the words it read: once they change, it no longer applies.
@@ -208,6 +222,9 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, o
   const title = draft.title ?? "";
   const answers = draft.answers ?? {};
   const first = info?.questions.find((question) => !question.optional) ?? null;
+  // RE-11: what is asked for only once "Add more detail" is pressed, or once one of them has an answer.
+  const more = info?.questions.filter((question) => question.more) ?? [];
+  const detailed = detail || more.some((question) => (answers[question.key] ?? "").trim() !== "");
   const missing = missingLabels([
     [kind !== null, KIND_WORDS.choose],
     [title.trim() !== "", KIND_WORDS.title],
@@ -281,7 +298,7 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, o
             <BlockHead label={KIND_WORDS.title} htmlFor="np-title" />
             <FieldInput id="np-title" phone={phone} maxLength={140} value={title} autoFocus={kind !== null} onChange={(event) => change({ title: event.target.value })} />
           </div>
-          {info?.questions.map((question) => (
+          {info?.questions.filter((question) => !question.more || detailed).map((question) => (
             <div key={question.key} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <BlockHead label={question.label} htmlFor={`np-${question.key}`}>
                 {question.optional ? <span style={HINT}>{KIND_WORDS.optional}</span> : null}
@@ -290,6 +307,13 @@ export function NewPostWindow({ spaceSlug, draft: restored, onClose, onReopen, o
               {question.hint ? <Hint>{question.hint}</Hint> : null}
             </div>
           ))}
+          {more.length > 0 && !detailed ? (
+            <div>
+              <TextLink phone={phone} onClick={showDetail}>
+                {KIND_WORDS.moreDetail}
+              </TextLink>
+            </div>
+          ) : null}
           {notice ? <Alert>{notice}</Alert> : null}
           {draft.checkNotes?.length ? (
             <div data-testid="check-notes" role="alert" style={{ fontFamily: FIGTREE, fontSize: 13, lineHeight: "20px", color: t.text }}>

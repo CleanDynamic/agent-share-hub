@@ -2,7 +2,8 @@
 // every secret in them with a copy of the server's scanner that must match the server on every shared case, and never
 // bundles a file from outside the chosen session.
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -419,5 +420,42 @@ describe("the package", () => {
     }
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.md"), "utf8")).toContain("$ARGUMENTS");
     expect(readFileSync(join(PLUGIN, "commands/openbuilds.toml"), "utf8")).toContain("{{args}}");
+  });
+});
+
+describe("RE-10 the marketplace, and the plugin's folder on its own", () => {
+  const ROOT = join(__dirname, "..", "..");
+  const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+
+  it("both marketplaces list the one folder under the name its manifests have", () => {
+    const claude = json(join(ROOT, ".claude-plugin", "marketplace.json"));
+    const codex = json(join(ROOT, ".agents", "plugins", "marketplace.json"));
+    expect([claude.name, codex.name]).toEqual(["openbuilds", "openbuilds"]);
+    expect(claude.plugins).toHaveLength(1);
+    expect(codex.plugins).toHaveLength(1);
+    for (const path of [claude.plugins[0].source, codex.plugins[0].source.path]) expect(join(ROOT, path)).toBe(PLUGIN);
+    for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "gemini-extension.json"]) expect(json(join(PLUGIN, manifest)).name).toBe(claude.plugins[0].name);
+  });
+
+  it("needs nothing outside the folder", () => {
+    const alone = join(home, "alone");
+    cpSync(PLUGIN, alone, { recursive: true });
+    const manifest = json(join(alone, ".claude-plugin", "plugin.json"));
+    for (const agent of manifest.agents) expect(existsSync(join(alone, agent)), agent).toBe(true);
+    expect(existsSync(join(alone, json(join(alone, ".codex-plugin", "plugin.json")).skills, "openbuilds", "SKILL.md"))).toBe(true);
+    // Every file the skill, the commands and the agents point to is in the folder. build.mjs is for this repository only.
+    const script = join(alone, "skills", "openbuilds", "scripts", "openbuilds-local.mjs");
+    for (const file of filesIn(alone).filter((name) => name !== "build.mjs" && name !== "README.md")) {
+      const text = readFileSync(join(alone, file), "utf8");
+      expect(text, file).not.toMatch(/(from|import\()\s*["'](?!node:)[./@a-z]/);
+      expect(text, file).not.toMatch(/\.\.\/\.\.\/(supabase|src|design)/);
+    }
+    // And its script runs there, in a project it was not made in.
+    const project = join(home, "somebody-elses-project");
+    mkdirSync(project, { recursive: true });
+    writeFileSync(join(project, "index.html"), "<h1>Hello</h1>");
+    const out = execFileSync(process.execPath, [script, "units", "--repo", project], { cwd: project, env: { PATH: process.env.PATH, HOME: home }, encoding: "utf8" });
+    expect(out).toContain("1");
+    expect(out).not.toMatch(/error/i);
   });
 });

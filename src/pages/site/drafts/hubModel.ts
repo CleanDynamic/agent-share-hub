@@ -194,12 +194,13 @@ export function askRequest(groupName: string): string {
   return `Compose a build from my "${name}" sources on OpenBuilds. Quote prompts from the sources, and list what's missing.`;
 }
 
-/** The tools that take a prompt in a link. Any other tool gets Copy only. */
+/** The tools that take a prompt in a link. Any other tool gets Copy only, and Copy is always there: neither address is documented by its
+ * maker. ChatGPT's is `prompt`, which only fills the box; `q` was reported in November 2026 to send at once for someone signed out. */
 export function askLinks(request: string): Array<{ label: string; href: string }> {
   const q = encodeURIComponent(request);
   return [
     { label: HUB_COPY.openClaude, href: `https://claude.ai/new?q=${q}` },
-    { label: HUB_COPY.openChatGPT, href: `https://chatgpt.com/?q=${q}` },
+    { label: HUB_COPY.openChatGPT, href: `https://chatgpt.com/?prompt=${q}` },
   ];
 }
 

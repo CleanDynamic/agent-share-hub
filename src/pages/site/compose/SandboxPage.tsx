@@ -138,6 +138,10 @@ import { PictureEditor } from "@/components/build/PictureEditor";
 import { replacePicture } from "@/lib/build/pictureEdit";
 import { DetailsPanel, type DetailsHandlers } from "./DetailsPanel";
 import { COMPOSED_COPY, ComposedPanel } from "./ComposedPanel";
+import { breakdownOfDraft } from "@/lib/breakdown/breakdowns";
+import { promptText } from "@/lib/build/composePrompts";
+import { promptWordsOf } from "@/lib/build/promptWords";
+import { useEarlierWords, WrittenFromOutput } from "./WrittenFromOutput";
 import { composedDraftKey, readComposedDraft, settleRebuilt, takeOverDraft } from "@/lib/build/composedDraft";
 import type { TileEditDialog as TileEditDialogImpl } from "./TileEditDialog";
 import { EditFileDialog } from "./EditFileDialog";
@@ -1657,19 +1661,31 @@ function SandboxPageBody() {
   );
   /* TR-08: a Check whose commands a tool linked opens on them. */
   const openLinked = (id: string) => (select(id), setEditId(id));
+  /* RE-08: the breakdown it was written from, read once a tool composed it. A failed read shows no link. */
+  const breakdownQuery = useQuery({ queryKey: ["breakdown", "ofDraft", buildId], queryFn: () => breakdownOfDraft(buildId as string), enabled: Boolean(buildId && composed && compose.isOwner), staleTime: 60_000 });
   const composedPanel = composed ? (
     <ComposedPanel
       draft={composed}
       stepName={(id) => (stepNumbers.has(id) ? `Step ${stepNumbers.get(id)}` : null)}
       onSettle={compose.isOwner ? settleComposed : undefined}
       onTakeOver={compose.isOwner ? takeOver : undefined}
+      breakdownId={compose.build?.status === "draft" ? breakdownQuery.data : null}
       links={steps.flatMap((step) => (step.check?.tried?.proposed ? [{ id: step.id, name: `Step ${step.number} · ${step.title ?? step.defaultTitle}` }] : []))}
       loose={Object.values(makerUnknownByKey).flat().map((piece) => ({ id: piece.id, name: piece.name }))}
+      fromOutput={steps.flatMap((step) => (step.fromOutput ? [{ id: step.id, name: `Step ${step.number}` }] : []))}
       onOpen={openLinked}
       onShow={select}
     />
   ) : undefined;
-  const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) ? { tool: composed.composedBy } : null;
+  /* RE-09: whose words the selected prompt holds. An edit clears either tag. */
+  const selectedNode = composed && selectedId ? nodeIn(tree, selectedId) : null;
+  const words = promptWordsOf(selectedNode?.source_ref);
+  const writtenBy = composed && selectedId && composed.aiWritten.includes(selectedId) && !words.edited ? { tool: composed.composedBy } : null;
+  const earlierWords = useEarlierWords(composed ? steps : NO_STEPS);
+  const fromOutput = composed && selectedNode && words.source === "written_from_output" ? (
+    <WrittenFromOutput key={selectedNode.id} tool={composed.composedBy} asWritten={!words.edited} breakdownId={breakdownQuery.data ?? null} stepKey={words.key} text={promptText(selectedNode)}
+      earlier={words.edited ? earlierWords(selectedNode.id) : []} onPutBack={compose.isOwner ? (text) => prompts.setTextOf(selectedNode.id, text) : undefined} phone={phone} />
+  ) : null;
   const helpRequests = useQuery({ queryKey: ["openbuilds", "listHelpRequests", buildId], queryFn: () => listHelpRequests(buildId as string), enabled: Boolean(buildId), staleTime: 60_000 });
   const [promptFor, setPromptFor] = useState<string | null>(null);
   const copySetup = (text: string) => void navigator.clipboard?.writeText(text).then(() => buildHistory.notify(DONE.setupCopied, { undo: false }), () => undefined);
@@ -3651,10 +3667,10 @@ function SandboxPageBody() {
         selectedKey={selectedId}
         onEditSelected={selectedId ? () => openTile(selectedId) : undefined}
         renderDetails={(plan) => (
-          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} fromOutput={fromOutput} onAddReviewer={addReviewer} onAnswer={answerOutput} plan={plan} />
         )}
         selection={
-          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} onAddReviewer={addReviewer} onAnswer={answerOutput} />
+          <DetailsPanel phone={phone} view={view} comments={pieceComments} inBuild={inBuild} focusMakes={focusMakes} focusSetup={focusSetup} colour={detailsColour} build={buildFacts} onEdit={selectedId ? () => openTile(selectedId) : undefined} {...detailsStepped} empty={proposalPanel(false) ?? composedPanel} writtenBy={writtenBy} fromOutput={fromOutput} onAddReviewer={addReviewer} onAnswer={answerOutput} />
         }
         panels={panels}
         emptyBuild={emptyBuildProps}
@@ -4073,6 +4089,7 @@ function SandboxPageBody() {
 }
 
 const NO_IDS: readonly string[] = [];
+const NO_STEPS: readonly { id: string; text: string }[] = [];
 
 /** TR-10: said when a file added as a workflow is not one this page can read. */
 const NOT_A_WORKFLOW = (name: string) => `${name} has no nodes this page can read. Add it as a file.`;

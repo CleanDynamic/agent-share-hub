@@ -169,7 +169,7 @@ describe("the hub's words (MC-07)", () => {
     const links = askLinks(request);
     expect(links.map((l) => l.label)).toEqual(["Open in Claude", "Open in ChatGPT"]);
     expect(links[0].href).toBe(`https://claude.ai/new?q=${encodeURIComponent(request)}`);
-    expect(links[1].href.startsWith("https://chatgpt.com/?q=")).toBe(true);
+    expect(links[1].href.startsWith("https://chatgpt.com/?prompt=")).toBe(true);
     expect(askRequest('My "quoted" name')).toContain(`my "My 'quoted' name" sources`);
   });
 

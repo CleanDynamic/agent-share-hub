@@ -119,6 +119,30 @@ describe("MC-06 in Details", () => {
   });
 });
 
+describe("RE-09 prompts written from the finished project", () => {
+  const from = { ...DRAFT, sources: 0, tools: [], rebuilt: [], values: { ...DRAFT.values, quoted: 3, written_from_output: 14 } };
+  const prompts = Array.from({ length: 14 }, (_, at) => ({ id: `n${at}`, name: `Step ${at + 1}` }));
+
+  it("one line for them all, which opens a button for each and asks nothing", () => {
+    const onShow = vi.fn();
+    render(<ComposedPanel draft={from} now={NOW} fromOutput={prompts} onShow={onShow} />);
+    expect(screen.getByText("Today 14:06 · from the finished project")).toBeTruthy();
+    expect(screen.getByText("14 written from the output")).toBeTruthy();
+    const line = screen.getByRole("button", { name: "14 prompts written by Claude from the output" });
+    expect(screen.queryByText("Step 1")).toBeNull();
+    expect(screen.queryByText(COMPOSED_COPY.keep)).toBeNull();
+    fireEvent.click(line);
+    fireEvent.click(screen.getByRole("button", { name: "Step 3" }));
+    expect(onShow).toHaveBeenCalledWith("n2");
+  });
+
+  it("a rebuilt prompt beside them keeps its card, and with none there is no line", () => {
+    render(<ComposedPanel draft={{ ...from, rebuilt: DRAFT.rebuilt }} now={NOW} onSettle={vi.fn()} />);
+    expect(screen.getByText(COMPOSED_COPY.keep)).toBeTruthy();
+    expect(screen.queryByTestId("composed-from-output")).toBeNull();
+  });
+});
+
 describe("RE-06 a draft still being written", () => {
   it("says who is writing it and hands over in one press", async () => {
     const onTakeOver = vi.fn(() => Promise.resolve());
