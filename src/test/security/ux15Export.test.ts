@@ -121,9 +121,12 @@ describe("the export", () => {
       "profile", "builds", "drafts", "topics_and_replies", "post_work", "reposts", "build_likes", "entry_likes", "follows", "followers",
       "saves", "build_saves", "collections", "comments", "comment_work", "messages_sent", "thread_memberships", "notifications", "reports_made", "legal_acceptances",
       "breakdowns", "breakdown_units", "breakdown_details", "breakdown_questions",
+      "makings", "making_steps",
     ]);
     const dropped = ["post_reactions", "build_reproductions", "user_progress", "bounties", "bounty_responses", "solutions", "request_claims", "request_offers"];
     for (const source of SOURCES) expect(dropped, source.key).not.toContain(source.table);
+    // RE-12: a step's copy is its builder's words.
+    expect(SOURCES.find((s) => s.key === "making_steps")?.columns.split(", ")).not.toContain("step");
     expect(SOURCES.find((s) => s.key === "profile")?.columns.split(",").map((c) => c.trim())).not.toContain("level");
   });
 
@@ -146,8 +149,8 @@ describe("the export", () => {
       { table: "build_nodes", columns: ["id", "build_id", "type", "title", "position", "note", "payload", "is_gap", "created_at", "updated_at"] },
       { table: "build_media", columns: ["id", "build_id", "bucket", "path", "mime", "bytes", "caption", "created_at"] },
     ];
-    // RE-02: a newer table is in its migration until the types are made again.
-    const migration = readFileSync("supabase/migrations/20270116120000_re02_breakdowns.sql", "utf8");
+    // RE-02, RE-12: a newer table is in its migration until the types are made again.
+    const migration = ["20270116120000_re02_breakdowns.sql", "20270120120000_re12_makings.sql"].map((file) => readFileSync(`supabase/migrations/${file}`, "utf8")).join("\n");
     const newColumns = (table: string) => [...(migration.match(new RegExp(`TABLE IF NOT EXISTS public\\.${table} \\(\\n([\\s\\S]*?)\\n\\);`))?.[1] ?? "").matchAll(/^ {2}([a-z_0-9]+) /gm)].map((m) => m[1]);
     const newer = new Set(SOURCES.filter((s) => s.newer).map((s) => s.table));
     for (const { table, columns } of wanted) {

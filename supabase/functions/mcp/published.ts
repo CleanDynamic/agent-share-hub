@@ -163,7 +163,7 @@ export function makePageCursor(offset: number, binding: string): string {
 /** The offset a cursor carries when it was made for `binding`; null when it was not, or is not a cursor. */
 export function readPageCursor(cursor: string | undefined, binding: string): number | null {
   if (cursor === undefined) return 0;
-  const m = /^(\d{1,5})\.([0-9a-f]{8})$/.exec(cursor);
+  const m = /^(\d{1,7})\.([0-9a-f]{8})$/.exec(cursor);
   if (!m || m[2] !== binding) return null;
   return Number(m[1]);
 }

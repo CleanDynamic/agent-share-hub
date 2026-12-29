@@ -415,6 +415,20 @@ export const EXPORT_MAX_CHARS = 32_000;
 /** The bound on a public reading reply: the content twice (markdown and structured), escaped, and its facts. */
 export const PUBLIC_RESULT_MAX_CHARS = 100_000;
 
+// --- RE-14: making someone's build ---
+
+/** Steps listed at once by start_making, by title. */
+export const MAKING_STEPS_DEFAULT = 50;
+export const MAKING_STEPS_MAX = 100;
+/** Steps given together, when their sessions ran side by side. */
+export const MAKING_BESIDE_MAX = 5;
+/** One page of a step. It is in the reply twice, as text and as a field, so the most is under half of PUBLIC_RESULT_MAX_CHARS. */
+export const MAKING_PAGE_CHARS = 20_000;
+export const MAKING_PAGE_MIN_CHARS = 1_000;
+export const MAKING_PAGE_MAX_CHARS = 40_000;
+/** The latest changes start_making lists. */
+export const MAKING_CHANGES_SHOWN = 50;
+
 // -----------------------------------------------------------------------------
 // MC-14 — preparing help posts and replies, and the inbox
 // -----------------------------------------------------------------------------

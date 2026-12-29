@@ -1,0 +1,752 @@
+{
+ "about": "RE-12: the numbered steps of a build. Read by src/lib/build/stepRule.test.ts (numberedSteps) and supabase/tests/re12-makings.sql (build_step_ids), so the two rules can't differ unseen.",
+ "cases": [
+  {
+   "name": "each kind that is a step, and each that isn't",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "agent_config",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "team",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "manual_step",
+     "title": null,
+     "payload": {
+      "text": "Print it"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000005",
+     "parent_id": null,
+     "position": 4,
+     "type": "decision",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000006",
+     "parent_id": null,
+     "position": 5,
+     "type": "eval_run",
+     "title": null,
+     "payload": {
+      "tested": "The total"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000007",
+     "parent_id": null,
+     "position": 6,
+     "type": "eval_run",
+     "title": null,
+     "payload": {
+      "tested": "  "
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000008",
+     "parent_id": null,
+     "position": 7,
+     "type": "retrieval_config",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000009",
+     "parent_id": null,
+     "position": 8,
+     "type": "retrieval_config",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000010",
+     "parent_id": null,
+     "position": 9,
+     "type": "integration",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000011",
+     "parent_id": null,
+     "position": 10,
+     "type": "integration",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000012",
+     "parent_id": null,
+     "position": 11,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000013",
+     "parent_id": null,
+     "position": 12,
+     "type": "document",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000014",
+     "parent_id": null,
+     "position": 13,
+     "type": "system_prompt",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000015",
+     "parent_id": null,
+     "position": 14,
+     "type": "dataset",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000016",
+     "parent_id": null,
+     "position": 15,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000017",
+     "parent_id": null,
+     "position": 16,
+     "type": "result",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000018",
+     "parent_id": null,
+     "position": 17,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "x"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000019",
+     "parent_id": null,
+     "position": 18,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it",
+      "setup": {
+       "kind": "rules",
+       "session": "a"
+      }
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000020",
+     "parent_id": null,
+     "position": 19,
+     "type": "command",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000021",
+     "parent_id": null,
+     "position": 20,
+     "type": "text",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000001",
+    "12000000-0000-4000-8000-000000000002",
+    "12000000-0000-4000-8000-000000000003",
+    "12000000-0000-4000-8000-000000000004",
+    "12000000-0000-4000-8000-000000000005",
+    "12000000-0000-4000-8000-000000000006",
+    "12000000-0000-4000-8000-000000000008",
+    "12000000-0000-4000-8000-000000000010",
+    "12000000-0000-4000-8000-000000000012",
+    "12000000-0000-4000-8000-000000000014",
+    "12000000-0000-4000-8000-000000000015",
+    "12000000-0000-4000-8000-000000000016",
+    "12000000-0000-4000-8000-000000000018"
+   ]
+  },
+  {
+   "name": "code a step made, said by made_by, by the transcript and by its own words",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Write the reader"
+     },
+     "source_ref": {
+      "session_id": "s",
+      "index": 4
+     }
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "a",
+      "made_by": "12000000-0000-4000-8000-000000000001"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Now  the sheet"
+     },
+     "source_ref": {
+      "session_id": "s",
+      "index": 8
+     }
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "b"
+     },
+     "source_ref": {
+      "session_id": "s",
+      "index": 9
+     }
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000005",
+     "parent_id": null,
+     "position": 4,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "c"
+     },
+     "source_ref": {
+      "session_id": "s",
+      "index": 12
+     }
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000006",
+     "parent_id": null,
+     "position": 5,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "The dates"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000007",
+     "parent_id": null,
+     "position": 6,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "attached": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000008",
+     "parent_id": null,
+     "position": 7,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "d",
+      "ask": "The   dates "
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000009",
+     "parent_id": null,
+     "position": 8,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "e",
+      "ask": "The dates"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000010",
+     "parent_id": null,
+     "position": 9,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "The dates",
+      "session": "b"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000011",
+     "parent_id": null,
+     "position": 10,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "f",
+      "ask": "The dates"
+     },
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000001",
+    "12000000-0000-4000-8000-000000000003",
+    "12000000-0000-4000-8000-000000000005",
+    "12000000-0000-4000-8000-000000000006",
+    "12000000-0000-4000-8000-000000000010",
+    "12000000-0000-4000-8000-000000000011"
+   ]
+  },
+  {
+   "name": "a file made by a step is in it, and one whose maker isn't a step stands alone",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true,
+      "made_by": "12000000-0000-4000-8000-000000000001"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "agent_config",
+     "title": null,
+     "payload": {},
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true,
+      "made_by": "12000000-0000-4000-8000-000000000009"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000009",
+     "parent_id": "12000000-0000-4000-8000-000000000003",
+     "position": 0,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it"
+     },
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000001",
+    "12000000-0000-4000-8000-000000000003",
+    "12000000-0000-4000-8000-000000000004"
+   ]
+  },
+  {
+   "name": "a file sent with one prompt is part of it; with two, or with an agent, it isn't",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000005",
+     "parent_id": null,
+     "position": 4,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it",
+      "uses": [
+       {
+        "kind": "file",
+        "node_id": "12000000-0000-4000-8000-000000000001"
+       },
+       {
+        "kind": "file",
+        "node_id": "12000000-0000-4000-8000-000000000002"
+       },
+       {
+        "kind": "output",
+        "node_id": "12000000-0000-4000-8000-000000000004"
+       }
+      ]
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000006",
+     "parent_id": null,
+     "position": 5,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it",
+      "uses": [
+       {
+        "kind": "file",
+        "node_id": "12000000-0000-4000-8000-000000000002"
+       }
+      ]
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000007",
+     "parent_id": null,
+     "position": 6,
+     "type": "agent_config",
+     "title": null,
+     "payload": {
+      "uses": [
+       {
+        "kind": "file",
+        "node_id": "12000000-0000-4000-8000-000000000003"
+       }
+      ]
+     },
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000002",
+    "12000000-0000-4000-8000-000000000003",
+    "12000000-0000-4000-8000-000000000004",
+    "12000000-0000-4000-8000-000000000005",
+    "12000000-0000-4000-8000-000000000006",
+    "12000000-0000-4000-8000-000000000007"
+   ]
+  },
+  {
+   "name": "what a session made, and what nobody recorded",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "prompt",
+     "title": null,
+     "payload": {
+      "text": "Do it"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "agent_config",
+     "title": null,
+     "payload": {
+      "made_by": "12000000-0000-4000-8000-000000000001"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "decision",
+     "title": null,
+     "payload": {
+      "made_by": "12000000-0000-4000-8000-000000000001"
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "code",
+     "title": null,
+     "payload": {
+      "code": "x",
+      "unplaced": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000005",
+     "parent_id": null,
+     "position": 4,
+     "type": "document",
+     "title": null,
+     "payload": {
+      "step": true,
+      "unplaced": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000006",
+     "parent_id": null,
+     "position": 5,
+     "type": "team",
+     "title": null,
+     "payload": {
+      "made_by": ""
+     },
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000001",
+    "12000000-0000-4000-8000-000000000005",
+    "12000000-0000-4000-8000-000000000006"
+   ]
+  },
+  {
+   "name": "a repository that is setup, one waiting for its step, and one that is a step",
+   "nodes": [
+    {
+     "id": "12000000-0000-4000-8000-000000000001",
+     "parent_id": null,
+     "position": 0,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "session": "a",
+      "usage": [
+       "dependency",
+       "docs"
+      ]
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000002",
+     "parent_id": null,
+     "position": 1,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "session": "a",
+      "usage": [
+       "context"
+      ]
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000003",
+     "parent_id": null,
+     "position": 2,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "session": "a",
+      "usage": [
+       "context"
+      ],
+      "own_step": true
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000004",
+     "parent_id": null,
+     "position": 3,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "usage": [
+       "dependency"
+      ]
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000005",
+     "parent_id": null,
+     "position": 4,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "session": "a",
+      "usage": []
+     },
+     "source_ref": null
+    },
+    {
+     "id": "12000000-0000-4000-8000-000000000006",
+     "parent_id": null,
+     "position": 5,
+     "type": "repo",
+     "title": null,
+     "payload": {
+      "step": true,
+      "session": "a",
+      "usage": [
+       "dependency",
+       "reference"
+      ]
+     },
+     "source_ref": null
+    }
+   ],
+   "steps": [
+    "12000000-0000-4000-8000-000000000003",
+    "12000000-0000-4000-8000-000000000004",
+    "12000000-0000-4000-8000-000000000005",
+    "12000000-0000-4000-8000-000000000006"
+   ]
+  }
+ ]
+}

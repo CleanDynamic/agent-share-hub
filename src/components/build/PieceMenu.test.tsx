@@ -74,14 +74,14 @@ describe("the piece menu's items", () => {
   it("lists the spec's items in the spec's order on a step and on a session", () => {
     const all = ["Copy", "Copy link", "Comment on this step", "Suggest an edit", "Add to a draft", "Save", "Rebuild from here"];
     /* CN-03: Discuss in a space and Watch on a step, each only where the page gives its action. */
-    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "comment", "suggest", "discuss", "addToDraft", "save", "watch", "rebuild"]);
+    expect(pieceMenuItems("step", false)).toEqual(["copy", "copyLink", "makeUse", "comment", "suggest", "discuss", "addToDraft", "save", "watch", "rebuild"]);
     expect(open("step")).toEqual(all);
     cleanup();
     expect(open("session")).toEqual(all.map((label) => label.replace("step", "session")));
   });
 
   it("leaves out what does not apply to a size, never greying it", () => {
-    expect(pieceMenuItems("part", false)).toEqual(["copy", "copyLink", "comment", "suggest", "addToDraft", "rebuild"]);
+    expect(pieceMenuItems("part", false)).toEqual(["copy", "copyLink", "makeUse", "comment", "suggest", "addToDraft", "rebuild"]);
     expect(open("part")).toEqual(["Copy", "Copy link", "Comment on this part", "Suggest an edit", "Add to a draft", "Rebuild from here"]);
     expect(screen.queryAllByRole("menuitem").filter((item) => item.getAttribute("aria-disabled") === "true")).toEqual([]);
     cleanup();
@@ -89,7 +89,7 @@ describe("the piece menu's items", () => {
   });
 
   it("shows the builder Edit in place of Suggest an edit, in the same place", () => {
-    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "comment", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "rebuild"]);
+    expect(pieceMenuItems("step", true)).toEqual(["copy", "copyLink", "makeUse", "comment", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "rebuild"]);
     expect(open("step", { builder: true })).toEqual(["Copy", "Copy link", "Comment on this step", "Edit", "Add to a draft", "Save", "Rebuild from here"]);
     cleanup();
     expect(open("build", { builder: true })).toEqual(["Copy", "Copy link", "Comment", "Edit", "Add to a draft", "Save", "Rebuild from here"]);

@@ -48,6 +48,7 @@ import { MISSING } from "./buildModel";
 import { BeforeYouSendPanel } from "./BeforeYouSend";
 import { NEED_TILE_PHONE, NeedIcon, NeedName, NeedToUse, needKey, needKinds, needLine, noteGroupOf } from "./needIcon";
 import { ReaderSelectionProvider, rowLit, useSharedSelection } from "./readerSelection";
+import { MakeThis } from "@/components/build/make/MakeThis";
 import { PICK_ROW_LIT, PICK_ROW_PAD, PICK_ROW_RADIUS } from "../compose/detailsRecipes";
 import { DetailsGroup, StepsList, copyTextOf, needDomId, stepDomId } from "./BuildSteps";
 import { AnatomyPanel, DOWNLOAD_COPY, HEAD_ACTIONS_COPY, MadeFromLines, TimelinePanel, Viewer, selectedPart, useAnnouncer, useConfirmed, type BuildViewProps } from "./BuildView";
@@ -408,6 +409,8 @@ export function PhoneBuild(props: BuildViewProps) {
           <PhoneActions actions={actions} announce={announce} />
         </div>
         {hero.thread ? <PhonePost thread={hero.thread} maker={hero.maker?.name} /> : null}
+        {/* RE-13: here, and not over What you need, which is under every step. */}
+        {steps?.make ? <div style={side}><MakeThis make={steps.make} phone /></div> : null}
       </section>
 
       <div data-testid="build-steps-panel" style={{ display: "flex", flexDirection: "column", minWidth: 0, paddingTop: manyTabs ? 8 : 20 }}>

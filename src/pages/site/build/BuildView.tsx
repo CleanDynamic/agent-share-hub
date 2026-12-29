@@ -115,6 +115,7 @@ export interface BuildViewProps {
 }
 
 export { BOTTOM_ROW, BuildViewSkeleton, dropped, HERO_ROW, heroRow, bottomRow, MOCK_ROWS, ProofSkeleton } from "./BuildViewSkeleton";
+import { MakeThis } from "@/components/build/make/MakeThis";
 import { creditLine } from "@/lib/build/contributors";
 import { dropped, bottomRow, wide } from "./BuildViewSkeleton";
 import { PAGE_TITLE, WORK_TITLE } from "@/components/shell/PageHeader";
@@ -879,6 +880,7 @@ function StepsNeed({ steps, details }: { steps: BuildStepsView; details?: readon
   const row = open ? steps.need.flatMap((group) => group.rows).find((candidate) => candidate.id === open) : undefined;
   return (
     <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 32 }}>
+      {steps.make ? <MakeThis make={steps.make} phone={false} /> : null}
       <NeedPanel view={steps} onOpenOther={setOpen} details={details} />
       <BeforeYouSendPanel
         steps={steps.steps}

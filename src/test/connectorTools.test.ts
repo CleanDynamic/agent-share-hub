@@ -30,12 +30,15 @@ const TOOLS = [
   "openbuilds_list_notifications",
   "openbuilds_list_sources",
   "openbuilds_next_pass",
+  "openbuilds_next_step",
   "openbuilds_prepare_help_post",
   "openbuilds_prepare_reply",
   "openbuilds_preview_draft",
   "openbuilds_record_findings",
+  "openbuilds_record_step",
   "openbuilds_search",
   "openbuilds_start_breakdown",
+  "openbuilds_start_making",
   "openbuilds_update_draft",
   "openbuilds_upload_files",
   "openbuilds_whoami",
@@ -46,7 +49,7 @@ function walk(dir: string): string[] {
 }
 
 describe("UX-14 P4 · the connector's tool names", () => {
-  it("registers exactly the thirty-two openbuilds_ tools", () => {
+  it("registers exactly the thirty-five openbuilds_ tools", () => {
     const source = readFileSync(join(MCP, "index.ts"), "utf8");
     const registered = [...source.matchAll(/server\.registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]).sort();
     expect(registered).toEqual(TOOLS);

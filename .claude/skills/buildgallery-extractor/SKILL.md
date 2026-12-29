@@ -188,10 +188,11 @@ was added by the prompt named beside its group.
 | Breakdown | `start_breakdown`, `next_pass`, `record_findings`, `check_breakdown`, `get_breakdown` | RE-03 |
 | Sources hub | `list_my_work`, `list_sources`, `get_source`, `group_sources` | MC-08 |
 | Public reading | `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse` | MC-13; matching, and links to a step, session or part RE-11 |
+| Making | `start_making`, `next_step`, `record_step` | RE-14 |
 | Preparation | `prepare_help_post`, `prepare_reply`, `list_notifications`, `get_notification_context` | MC-14; a help post's exact error, made with, example and removed RE-11 |
 
-All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04): Make a
-build from something finished, Find builds in my work,
+All prefixed `openbuilds_`. Ready-made prompts (MC-04; the first, RE-04; the second, RE-14): Make a
+build from something finished, Make this build with me, Find builds in my work,
 Compose a build, Curate my sessions, Improve my draft, Send this raw.
 
 **Never built:** publish, post, accept a suggestion, set Answered, bulk send,
@@ -199,6 +200,11 @@ install, run, a generic action tool. If a later idea seems to need one, it is a
 design conversation, not an addition.
 
 ### What each kind of tool may touch
+
+- **Making** writes only the caller's own makings, which nobody else can read
+  and the builder isn't told of. A step goes out exactly as its builder wrote
+  it. The stop at a Check is the database's (`making_step_copies`), not the
+  model's; only the person can skip one.
 
 - **Raw sends** write only the caller's own imports and Sources. They never
   write a build.
@@ -350,7 +356,7 @@ false on every one):
 
 | readOnlyHint true | readOnlyHint false |
 |---|---|
-| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `prepare_help_post`, `prepare_reply` |
+| `get_build_format`, `check_build`, `get_draft`, `preview_draft`, `check_breakdown`, `get_breakdown`, `list_my_work`, `list_sources`, `get_source`, `search`, `get_build`, `get_piece`, `get_setup`, `export_reuse`, `list_notifications`, `get_notification_context` | `upload_files`, `create_draft`, `update_draft`, `start_breakdown`, `next_pass`, `record_findings`, `group_sources`, `start_making`, `next_step`, `record_step`, `prepare_help_post`, `prepare_reply` |
 
 Every tool, first or added, holds to the same three commitments:
 
@@ -376,6 +382,9 @@ must never produce a second copy:
   done twice is done once. `openbuilds_start_breakdown` returns the one it just
   started for the same thing. `openbuilds_next_pass` lends a pass for 30
   minutes; one that isn't used is offered again.
+- `openbuilds_start_making` returns the one already being made of the same
+  thing. `openbuilds_record_step` said twice keeps one. `openbuilds_next_step`
+  writes only that a step was given.
 
 A step that implements a write tool implements its mechanism in the same step.
 

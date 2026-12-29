@@ -42,6 +42,8 @@ const ALL_SCOPES: CallerIdentity = { id: USER, email: null, scopes: SWITCH_SCOPE
 const ARGS: Record<string, Record<string, unknown>> = {
   openbuilds_next_pass: { breakdown_id: DRAFT },
   openbuilds_record_findings: { breakdown_id: DRAFT },
+  openbuilds_next_step: { making_id: DRAFT },
+  openbuilds_record_step: { making_id: DRAFT, step: 1 },
   openbuilds_check_breakdown: { breakdown_id: DRAFT },
   openbuilds_get_breakdown: { breakdown_id: DRAFT },
   openbuilds_list_drafts: {},

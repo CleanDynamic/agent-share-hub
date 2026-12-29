@@ -5,10 +5,12 @@
 
 import { useEffect, useState } from "react";
 
-import { visionLibraryProps } from "@/dev/fixtures/vision/library";
+import { visionLibraryProps, visionMakings, visionMakingState } from "@/dev/fixtures/vision/library";
 import { useDesignTheme } from "@/dev/useDesignTheme";
 import { SiteFrameView } from "@/components/shell/SiteFrame";
+import { Button } from "@/components/brand/Button";
 import { LibraryView } from "@/pages/site/library/LibraryView";
+import { MAKING_COPY, makingLine, makingPanel } from "@/pages/site/library/makingModel";
 
 import { devChrome } from "./frameChrome";
 import type { DesignPageProps } from "./KitPages";
@@ -26,6 +28,23 @@ export default function VisionLibrary({ viewport = "desktop", state = "populated
     };
   }, []);
 
+  /* RE-12: `&making=1` adds the builds you're making; `&making=page` is one of them on a phone. */
+  const making = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("making");
+  const now = Date.now();
+  const lines = visionMakings(now).map((row) => makingLine(row, now));
+  const action = (row: (typeof lines)[number], primary: boolean) => (
+    <Button variant={primary ? "primary" : "secondary"} size={viewport === "mobile" ? 44 : 32}>{row.finished ? MAKING_COPY.postYours : MAKING_COPY.carryOn}</Button>
+  );
+  const props = visionLibraryProps(state);
+  const phone = viewport === "mobile";
+  const extra = making
+    ? {
+        selected: null,
+        making: { rows: lines, selected: phone ? null : lines[0].id, onSelect: () => undefined, action },
+        ...(phone && making !== "page" ? null : { makingPanel: { facts: makingPanel(visionMakingState(now)), buildHref: "/b2/inheritance-tax-desk-calculator", onPutAway: () => undefined, onCopyStep: () => undefined, ...(phone ? { onBack: () => undefined, action: action(lines[0], true) } : null) } }),
+      }
+    : null;
+
   return (
     <div
       data-design-ready={fontsReady ? "true" : "false"}
@@ -36,7 +55,7 @@ export default function VisionLibrary({ viewport = "desktop", state = "populated
       style={{ width: viewport === "mobile" ? 390 : 1440 }}
     >
       <SiteFrameView viewport={viewport} fit="board" {...devChrome({ theme, current: "library", trail: [{ label: "Home", href: "/" }, { label: "Library" }], dockCurrent: null })}>
-        <LibraryView {...visionLibraryProps(state)} />
+        <LibraryView {...props} {...extra} />
       </SiteFrameView>
     </div>
   );

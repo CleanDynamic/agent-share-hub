@@ -62,6 +62,10 @@ export const TOOL_SWITCHES: Readonly<Record<string, readonly string[]>> = {
   openbuilds_record_findings: ["drafts:write"],
   openbuilds_check_breakdown: ["drafts:write"],
   openbuilds_get_breakdown: ["drafts:write"],
+  // RE-14: a making is kept and carried on under Compose drafts by the tool that started it; any other needs Read your Sources too (making_gate).
+  openbuilds_start_making: ["drafts:write"],
+  openbuilds_next_step: ["drafts:write"],
+  openbuilds_record_step: ["drafts:write"],
   openbuilds_list_my_work: ["sources:read", "drafts:write"],
   openbuilds_list_sources: ["sources:read"],
   openbuilds_get_source: ["sources:read"],

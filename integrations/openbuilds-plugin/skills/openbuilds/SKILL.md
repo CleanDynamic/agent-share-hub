@@ -1,6 +1,6 @@
 ---
 name: openbuilds
-description: Share work on OpenBuilds.ai. Use when the builder points at something finished and wants it on OpenBuilds so someone else can make it, or asks to share, send or put a build there, find past sessions for one, or compose one from their sessions. Takes a finished project apart, or finds sessions on this computer. Removes secrets here, and sends only what the builder agrees to, through the OpenBuilds connector. Never posts.
+description: Share work on OpenBuilds.ai. Use when the builder points at something finished and wants it on OpenBuilds so someone else can make it, or asks to share, send or put a build there, find past sessions for one, or compose one from their sessions. Also when they give a build's address and want to make it themselves. Takes a finished project apart, or finds sessions on this computer. Removes secrets here, and sends only what the builder agrees to, through the OpenBuilds connector. Never posts.
 ---
 
 # OpenBuilds
@@ -76,6 +76,17 @@ Then tell the builder what changed because of it, in two or three lines. Never w
 **10. Show the builder what readers will see that is theirs** before the draft is last stored, and the pictures with it. They choose which go in. Send those with `openbuilds_upload_files`, with invented data showing, and put each in the step whose prompt makes that screen, so a reader can send it too.
 
 The project's files are never sent as a source. What leaves this computer is the list, the details, and the pieces the builder agreed to show. Before you send a piece taken from a file, look it over for keys and for anything about a real person, and take them out here.
+
+## Make someone else's build
+
+For a build's address with "make this", "help me make this" or "carry on with". How it is done is on the server, in one copy: `openbuilds_get_build_format`, part "make". Read it first and follow it. This section is only what a coding tool adds.
+
+1. `openbuilds_start_making` with the address and `place: "harness"`. With no address, call it with nothing and find the one they named.
+2. Ask which folder it goes in. An empty one of its own, unless they say it belongs in this project. Never write over a file of theirs without asking.
+3. Show the few lines the method asks for, and wait for a yes. Commands and installs still go through this tool's own permission prompts. Leave those on.
+4. Work in that folder. Where a step names a file, that is where it goes.
+5. Where `openbuilds_next_step` gives several steps that ran side by side and this tool has agents, give each agent one step's whole text and its own part of the folder. Take and record the steps yourself, so the Checks are yours to stop at.
+6. A key goes in the place the step names, typed by the person. Never read it back.
 
 ## Find the sessions
 

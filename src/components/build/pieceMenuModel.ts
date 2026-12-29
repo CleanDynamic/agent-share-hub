@@ -5,14 +5,14 @@
 
 import type { WorkSize } from "@/lib/openbuilds/types";
 
-export type PieceItem = "copy" | "copyLink" | "comment" | "suggest" | "edit" | "discuss" | "askHelp" | "addToDraft" | "save" | "watch" | "edits" | "rebuild";
+export type PieceItem = "copy" | "copyLink" | "makeUse" | "comment" | "suggest" | "edit" | "discuss" | "askHelp" | "addToDraft" | "save" | "watch" | "edits" | "rebuild";
 
 /**
  * The order is the spec's. `suggest` and `edit` share a place: a builder gets `edit`. CN-03 H11: "Discuss in a space" follows it. CM-04:
  * "Ask for help with this piece" follows, for the builder only, on a step, a session or a part. CN-03 H29: Watch comes before Rebuild
- * from here (and before the build's Edits).
+ * from here (and before the build's Edits). RE-13: "Use with my AI" follows Copy link; the build has its own button, so its menu has none.
  */
-const ORDER: readonly PieceItem[] = ["copy", "copyLink", "comment", "suggest", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "edits", "rebuild"];
+const ORDER: readonly PieceItem[] = ["copy", "copyLink", "makeUse", "comment", "suggest", "edit", "discuss", "askHelp", "addToDraft", "save", "watch", "edits", "rebuild"];
 /** Items only the piece's builder sees. */
 const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHelp"]);
 
@@ -26,7 +26,7 @@ const BUILDER_ONLY: ReadonlySet<PieceItem> = new Set<PieceItem>(["edit", "askHel
 const APPLIES: Record<WorkSize, ReadonlySet<PieceItem>> = {
   step: new Set(ORDER.filter((item) => item !== "edits")),
   session: new Set(ORDER.filter((item) => item !== "watch" && item !== "edits" && item !== "discuss")),
-  part: new Set<PieceItem>(["copy", "copyLink", "comment", "suggest", "edit", "askHelp", "addToDraft", "rebuild"]),
+  part: new Set<PieceItem>(["copy", "copyLink", "makeUse", "comment", "suggest", "edit", "askHelp", "addToDraft", "rebuild"]),
   /* CN-02 H29: Watch, with its four levels, on the build's menu; H24: Edits, behind EDIT_LOG_ENABLED. Each only where the page gives its action. */
   build: new Set<PieceItem>(["copy", "copyLink", "comment", "edit", "addToDraft", "save", "watch", "edits", "rebuild"]),
 };
@@ -39,7 +39,7 @@ export function pieceMenuItems(size: WorkSize, viewerIsBuilder: boolean, setup =
  * SW-05 Part 5: a session's setup item is a fact about the session, not a step: Copy, Copy link, Comment on this, Suggest an edit (Edit
  * for its builder) and Save. Add to a draft and Rebuild from here are left out, never greyed (CS-05).
  */
-export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["addToDraft", "rebuild", "askHelp", "discuss", "watch"]);
+export const SETUP_LEAVES: ReadonlySet<PieceItem> = new Set<PieceItem>(["makeUse", "addToDraft", "rebuild", "askHelp", "discuss", "watch"]);
 
 /**
  * The contextual extras after a separator, in this order, each only where it applies: in an OpenBuilds post, "Show replies on this
@@ -57,6 +57,8 @@ export function pieceMenuExtras(size: WorkSize, context: { inPost?: boolean; inS
 export const PIECE_MENU_COPY = {
   copy: "Copy",
   copyLink: "Copy link",
+  /** RE-13: the choices of Make this with my AI, for this piece. */
+  makeUse: "Use with my AI",
   /** "Comment on this step"; a build is only "Comment". */
   comment: (size: WorkSize) => (size === "build" ? "Comment" : `Comment on this ${size}`),
   /** In an OpenBuilds post the same item is a reply. */

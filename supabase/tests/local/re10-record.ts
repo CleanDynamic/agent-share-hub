@@ -12,18 +12,15 @@
 //   4. a second tool carries on, and writes the build in stages
 //   5. an exact value is missing from its step: finishing is refused, and nothing changes until it is there
 //   6. a read-through finds one more thing, and it gets a home
-import { createMcpHandler } from "@modelcontextprotocol/server";
-
 import { judge, type Planted } from "../../../scripts/judge-breakdown.ts";
 import { holdsExact, homesOf } from "../../functions/_shared/breakdown/open.ts";
 import { keptHereWhy } from "../../functions/_shared/breakdown/kept.ts";
 import { documentOf } from "../../functions/_shared/format/index.ts";
-import { buildServer } from "../../functions/mcp/index.ts";
+import { call, done, good, must, rpc, say, stop, USER } from "./connector.ts";
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ROOT = new URL("../../../", import.meta.url).pathname;
 const FIXTURES = `${ROOT}e2e/connector/fixtures/from-output`;
-const USER = "a0000000-0000-4000-8000-0000000010aa";
 /** The member the browser walk signs in as (e2e/pagestate/network.ts). */
 const MEMBER = "00000000-0000-4000-8000-00000000beef";
 const json = (path: string): Any => JSON.parse(Deno.readTextFileSync(path));
@@ -55,94 +52,6 @@ const SAMPLES: Record<string, Sample> = {
     forgot: { step: "first-1", text: " Leave both out." }, wrong: { step: "first-1", value: "Tuesday 9 June", instead: "the full date" },
     answers: ["Yes. Keep everyone to three", "Us, and anyone who writes up a first call", "The client's name and number"],
   },
-};
-
-const say = (line: string) => void Deno.stdout.writeSync(new TextEncoder().encode(`${line}\n`));
-const must = (said: unknown, label: string, more: unknown = "") => {
-  if (said) return say(`ok   ${label}`);
-  throw new Error(`${label}\n${typeof more === "string" ? more : JSON.stringify(more)}`.slice(0, 3000));
-};
-
-// --- One psql ---------------------------------------------------------------------------------------------------------------------
-const psql = new Deno.Command("psql", { args: ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=0", "-v", "VERBOSITY=verbose", "-d", Deno.args[0] ?? "re10"], stdin: "piped", stdout: "piped", stderr: "piped" }).spawn();
-const stdin = psql.stdin.getWriter();
-let out = "";
-let err = "";
-const collect = async (from: ReadableStream<Uint8Array>, put: (text: string) => void) => {
-  for await (const text of from.pipeThrough(new TextDecoderStream())) put(text);
-};
-void collect(psql.stdout, (text) => (out += text));
-void collect(psql.stderr, (text) => (err += text));
-let calls = 0;
-async function sql(text: string): Promise<{ value: string; error: Any }> {
-  const mark = `--done-${++calls}--`;
-  out = err = "";
-  await stdin.write(new TextEncoder().encode(`${text};\n\\echo ${mark}\n\\warn ${mark}\n`));
-  while (!out.includes(mark) || !err.includes(mark)) await new Promise((go) => setTimeout(go, 1));
-  const failed = /ERROR:\s+(\w{5}): (.*)/.exec(err);
-  return { value: out.slice(0, out.indexOf(mark)).trim(), error: failed && { code: failed[1], message: failed[2], details: /DETAIL:\s+(.*)/.exec(err)?.[1] } };
-}
-const good = async (text: string): Promise<string> => {
-  const { value, error } = await sql(text);
-  if (error) throw new Error(`${JSON.stringify(error)}\n${text.slice(0, 400)}`);
-  return value;
-};
-const quoted = (value: unknown) => `'${(typeof value === "string" ? value : JSON.stringify(value)).replaceAll("'", "''")}'`;
-const arg = (value: unknown, name = "") => value === null || value === undefined ? "NULL" : typeof value === "number" || typeof value === "boolean" ? String(value)
-  : name === "_source_ids" && Array.isArray(value) ? `ARRAY[${value.map(quoted).join(",")}]::uuid[]` : quoted(value);
-
-// --- A signed-in caller: a connected tool, or the builder in their browser when it has no client --------------------------------------
-const claims = (client: string | null) => JSON.stringify({ sub: USER, role: "authenticated", aud: "authenticated", ...(client && { client_id: client, scope: "drafts:write sources:read" }), iat: Math.floor(Date.now() / 1000) + 60 });
-async function as(client: string | null, text: string) {
-  await good(`SAVEPOINT one; SET LOCAL role authenticated; SELECT set_config('request.jwt.claims', ${quoted(claims(client))}, true)`);
-  const answer = await sql(text);
-  await good(answer.error ? "ROLLBACK TO SAVEPOINT one" : "RESET role; RELEASE SAVEPOINT one");
-  return answer;
-}
-const rpc = async (client: string | null, fn: string, args: Record<string, unknown>) => {
-  const { value, error } = await as(client, `SELECT to_jsonb(public.${fn}(${Object.entries(args).map(([name, v]) => `${name} => ${arg(v, name)}`).join(", ")}))`);
-  return { data: value ? JSON.parse(value) : null, error };
-};
-/** As much of PostgREST as the breakdown and draft tools read with. */
-function clientOf(client: string) {
-  const from = (table: string) => {
-    let columns = "*";
-    let one = false;
-    let tail = "";
-    const where: string[] = [];
-    const chain: Any = {
-      select: (c: string) => ((columns = c), chain),
-      eq: (c: string, v: unknown) => (where.push(`${c}::text = ${quoted(String(v))}`), chain),
-      in: (c: string, v: string[]) => (where.push(`${c}::text IN (${v.map(quoted).join(",") || "NULL"})`), chain),
-      is: (c: string) => (where.push(`${c} IS NULL`), chain),
-      order: (c: string) => ((tail = ` ORDER BY ${c}${tail}`), chain),
-      limit: (n: number) => ((tail += ` LIMIT ${n}`), chain),
-      range: (a: number, b: number) => ((tail += ` OFFSET ${a} LIMIT ${b - a + 1}`), chain),
-      maybeSingle: () => ((one = true), chain),
-      overrideTypes: () => chain,
-      then: (ok: Any, no: Any) => as(client, `SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]') FROM (SELECT ${columns} FROM public.${table}${where.length ? ` WHERE ${where.join(" AND ")}` : ""}${tail}) t`)
-        .then(({ value, error }) => ({ data: error ? null : one ? (JSON.parse(value)[0] ?? null) : JSON.parse(value), error })).then(ok, no),
-    };
-    return chain;
-  };
-  return { from, rpc: (fn: string, args: Record<string, unknown> = {}) => rpc(client, fn, args) } as Any;
-}
-async function call(client: string, name: string, args: Any) {
-  const handler = createMcpHandler(() => buildServer(clientOf(client), { id: USER, email: "re10@example.com", scopes: null } as Any, () => Date.now()));
-  const res = await handler.fetch(new Request("https://example.supabase.co/functions/v1/mcp", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: `openbuilds_${name}`, arguments: args } }),
-  }));
-  const raw = await res.text();
-  const { result, error } = JSON.parse(raw.includes("data: ") ? raw.split("\n").filter((l) => l.startsWith("data: ")).pop()!.slice(6) : raw);
-  if (error) throw new Error(JSON.stringify(error));
-  return { error: result.isError === true, text: result.content.map((c: Any) => c.text).join("\n") as string, out: result.structuredContent as Any };
-}
-const done = async (client: string, name: string, args: Any) => {
-  const answer = await call(client, name, args);
-  if (answer.error) throw new Error(`${name}: ${answer.text.slice(0, 2500)}`);
-  return answer.out;
 };
 
 // --- What the tool knows ----------------------------------------------------------------------------------------------------------
@@ -335,6 +244,5 @@ try {
   say(`FAIL ${error instanceof Error ? error.stack : error}`);
   code = 1;
 }
-await stdin.write(new TextEncoder().encode("ROLLBACK;\n\\q\n"));
-await psql.status;
+await stop();
 Deno.exit(code);

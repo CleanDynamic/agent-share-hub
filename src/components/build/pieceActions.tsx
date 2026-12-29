@@ -8,6 +8,7 @@
 import { buildPath, pieceAddress as addressOf } from "@/lib/build/addresses";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
+import type { MakeSource } from "@/components/build/make/MakeMenu";
 import type { PieceItem } from "@/components/build/pieceMenuModel";
 import type { PieceToCopy } from "@/lib/openbuilds/addPieceToDraft";
 import type { WorkSize } from "@/lib/openbuilds/types";
@@ -57,6 +58,8 @@ export interface PieceActions {
   rebuild?: (size: WorkSize, piece: PieceRef, answers?: string) => void;
   /** Null: the page can save, but this reader cannot (signed out): Save asks to sign in. Absent: no Save. */
   save?: PieceSave | null;
+  /** RE-13: Use with my AI. Null when the piece is in no step of this build; what it hands over is worked out when the choices open. */
+  makeUse?: (size: WorkSize, piece: PieceRef) => (() => MakeSource | null) | null;
   /** What Add to a draft copies, or null when the piece cannot be added. */
   draft?: (size: WorkSize, piece: PieceRef) => PieceToCopy | null;
   /** RP-07: a session opens whole, every step of it in one scroll. */
