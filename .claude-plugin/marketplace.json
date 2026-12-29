@@ -1,0 +1,13 @@
+{
+  "name": "openbuilds",
+  "owner": { "name": "OpenBuilds.ai", "url": "https://openbuilds.ai" },
+  "metadata": { "description": "The OpenBuilds plugin: make a build from something finished, or from your past sessions." },
+  "plugins": [
+    {
+      "name": "openbuilds",
+      "source": "./integrations/openbuilds-plugin",
+      "description": "Take a finished project apart and write the build that makes it again, or find your past sessions on this computer. Never posts.",
+      "homepage": "https://openbuilds.ai/connect"
+    }
+  ]
+}
